@@ -2,7 +2,7 @@
 -- toda tabela do esquema public tem RLS ligado, nenhuma view escapa da RLS,
 -- e anon/authenticated não têm privilégio além do concedido de propósito.
 begin;
-select plan(19);
+select plan(21);
 
 -- 1. Nenhuma tabela de public sem RLS.
 select is_empty(
@@ -42,7 +42,7 @@ select is_empty(
 -- 4. As tabelas desta tarefa existem (os testes acima não passam "por vazio").
 select tables_are(
   'public',
-  array['organizations', 'memberships'],
+  array['organizations', 'memberships', 'permission_catalog', 'roles', 'role_permissions'],
   'public tem exatamente as tabelas esperadas'
 );
 
@@ -58,7 +58,9 @@ select is_empty(
   'anon não tem privilégio em relação de public'
 );
 
--- 6. authenticated: nada além de SELECT em relação de public.
+-- 6. authenticated: nada além de SELECT em relação de public. Exceção deliberada:
+-- INSERT/UPDATE/DELETE em roles e role_permissions (gestão de perfis pelo app; a RLS exige
+-- clinic_settings.roles_edit na clínica e os gatilhos guardam dependência/restrita/protegido).
 select is_empty(
   $$ select c.relname::text || ':' || p.priv
        from pg_class c
@@ -66,8 +68,26 @@ select is_empty(
        cross join unnest(array['INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) as p(priv)
       where n.nspname = 'public'
         and c.relkind in ('r', 'p', 'v', 'm', 'f')
-        and has_table_privilege('authenticated', c.oid, p.priv) $$,
-  'authenticated só tem SELECT em relação de public'
+        and has_table_privilege('authenticated', c.oid, p.priv)
+        and not (c.relname in ('roles', 'role_permissions') and p.priv in ('INSERT', 'UPDATE', 'DELETE')) $$,
+  'authenticated só tem SELECT em relação de public (fora a gestão de perfis)'
+);
+select ok(
+  has_table_privilege('authenticated', 'public.roles', 'INSERT, UPDATE, DELETE')
+  and has_table_privilege('authenticated', 'public.role_permissions', 'INSERT, UPDATE, DELETE')
+  and has_table_privilege('authenticated', 'public.roles', 'SELECT')
+  and has_table_privilege('authenticated', 'public.role_permissions', 'SELECT'),
+  'authenticated escreve em roles e role_permissions (a RLS decide quem)'
+);
+-- Toda política de escrita de roles e role_permissions exige clinic_settings.roles_edit.
+select is_empty(
+  $$ select tablename::text || ':' || policyname::text
+       from pg_policies
+      where schemaname = 'public'
+        and tablename in ('roles', 'role_permissions')
+        and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')
+        and coalesce(qual, '') || coalesce(with_check, '') not like '%clinic_settings.roles_edit%' $$,
+  'toda política de escrita de roles e role_permissions exige clinic_settings.roles_edit'
 );
 
 -- 7. Sequências de public: anon nada; authenticated nada além de SELECT.

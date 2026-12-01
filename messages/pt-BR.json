@@ -5,5 +5,149 @@
   },
   "home": {
     "title": "Início"
+  },
+  "permissions": {
+    "agenda": {
+      "view": "Ver a agenda",
+      "create": "Marcar atendimentos",
+      "edit": "Alterar atendimentos",
+      "delete": "Excluir atendimentos",
+      "change_status": "Mudar a situação do atendimento",
+      "blocks_create": "Criar bloqueios de horário",
+      "blocks_edit": "Alterar bloqueios de horário",
+      "blocks_delete": "Excluir bloqueios de horário"
+    },
+    "patients": {
+      "view": "Ver pacientes",
+      "create": "Cadastrar pacientes",
+      "edit": "Alterar dados de pacientes",
+      "archive": "Arquivar pacientes",
+      "appointments_view": "Ver atendimentos do paciente",
+      "finance_view": "Ver financeiro do paciente",
+      "finance_edit": "Alterar financeiro do paciente",
+      "packages_view": "Ver pacotes e planos do paciente",
+      "documents_view": "Ver documentos do paciente",
+      "documents_manage": "Emitir e apagar documentos do paciente",
+      "files_view": "Ver arquivos do paciente",
+      "files_manage": "Enviar e excluir arquivos do paciente",
+      "records_view": "Ver prontuários",
+      "records_create": "Registrar evoluções",
+      "records_edit": "Alterar evoluções",
+      "questionnaires_send": "Enviar questionários",
+      "questionnaires_status_view": "Acompanhar questionários enviados (sem ver respostas)"
+    },
+    "leads": {
+      "view": "Ver contatos interessados",
+      "create": "Cadastrar contatos interessados",
+      "edit": "Alterar e converter contatos interessados",
+      "delete": "Excluir contatos interessados",
+      "stages_create": "Criar etapas do funil",
+      "stages_edit": "Alterar etapas do funil",
+      "stages_archive": "Arquivar etapas do funil"
+    },
+    "sales": {
+      "view": "Ver vendas",
+      "create": "Registrar vendas",
+      "edit": "Alterar vendas",
+      "cancel": "Cancelar vendas",
+      "finance_view": "Ver totais das vendas"
+    },
+    "finance": {
+      "view": "Ver lançamentos financeiros",
+      "create": "Criar lançamentos financeiros",
+      "edit": "Alterar lançamentos financeiros",
+      "delete": "Excluir lançamentos financeiros",
+      "commissions_view": "Ver comissões",
+      "commissions_create": "Gerar comissões",
+      "commissions_edit": "Alterar comissões",
+      "commissions_delete": "Excluir comissões",
+      "invoices_view": "Ver notas fiscais",
+      "invoices_issue": "Emitir notas fiscais",
+      "invoices_cancel": "Cancelar notas fiscais"
+    },
+    "reports": {
+      "finance": "Relatório financeiro",
+      "appointments": "Relatório de atendimentos",
+      "delinquency": "Relatório de inadimplência",
+      "operational": "Relatório operacional",
+      "leads": "Relatório de contatos interessados",
+      "invoices": "Relatório de notas fiscais"
+    },
+    "clinic_settings": {
+      "profile_view": "Ver dados da clínica",
+      "profile_edit": "Alterar dados da clínica",
+      "team_view": "Ver a equipe",
+      "team_manage": "Convidar, alterar e desativar pessoas da equipe",
+      "roles_view": "Ver perfis de acesso",
+      "roles_edit": "Criar e alterar perfis de acesso",
+      "services_view": "Ver serviços e preços",
+      "services_edit": "Alterar serviços e preços",
+      "rooms_view": "Ver salas e recursos",
+      "rooms_edit": "Alterar salas e recursos",
+      "payment_methods_view": "Ver formas de pagamento",
+      "payment_methods_edit": "Alterar formas de pagamento",
+      "hours_view": "Ver horário de funcionamento",
+      "hours_edit": "Alterar horário de funcionamento",
+      "holidays_create": "Cadastrar feriados",
+      "holidays_delete": "Excluir feriados",
+      "invoice_settings_view": "Ver configuração fiscal",
+      "invoice_settings_edit": "Alterar configuração fiscal"
+    },
+    "templates": {
+      "records_edit": "Alterar modelos de prontuário e questionário",
+      "messages_edit": "Alterar modelos de mensagem",
+      "documents_edit": "Alterar modelos de documento"
+    },
+    "system": {
+      "subscription_view": "Ver assinatura",
+      "subscription_manage": "Alterar assinatura e pagamento",
+      "import": "Importar dados",
+      "audit_view": "Ver o registro de atividades"
+    },
+    "automations": {
+      "whatsapp_view": "Ver a conexão do WhatsApp",
+      "whatsapp_connect": "Conectar o WhatsApp",
+      "whatsapp_disconnect": "Desconectar o WhatsApp",
+      "messages_view": "Ver mensagens automáticas enviadas",
+      "messages_resend": "Reenviar mensagens automáticas",
+      "batch_send": "Enviar mensagens em lote pela agenda",
+      "settings_view": "Ver configurações de envio automático",
+      "settings_edit": "Alterar configurações de envio automático"
+    },
+    "ai_channels": {
+      "agents_view": "Ver agentes de IA",
+      "agents_edit": "Alterar agentes de IA",
+      "agents_publish": "Publicar agentes de IA",
+      "conversations_view": "Ver conversas dos canais",
+      "channels_connect": "Conectar canais",
+      "channels_disconnect": "Desconectar canais",
+      "usage_view": "Ver consumo de IA"
+    },
+    "files": {
+      "view_usage": "Ver uso do espaço de arquivos"
+    }
+  },
+  "permissionAreas": {
+    "agenda": "Agenda",
+    "patients": "Pacientes",
+    "leads": "Contatos interessados",
+    "sales": "Vendas",
+    "finance": "Financeiro",
+    "reports": "Relatórios",
+    "clinic_settings": "Configurações da clínica",
+    "templates": "Modelos",
+    "system": "Sistema",
+    "automations": "Automações",
+    "ai_channels": "IA e canais",
+    "files": "Arquivos"
+  },
+  "permissionScopes": {
+    "own": "Apenas os próprios registros",
+    "team": "Todos os profissionais"
+  },
+  "permissionLevels": {
+    "none": "Sem acesso",
+    "via_record": "Ao registrar a evolução",
+    "free": "Sem exigir evolução"
   }
 }
