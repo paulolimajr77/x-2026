@@ -1,14 +1,14 @@
 // SÓ SERVIDOR. Checagem de permissão para páginas e rotas.
-// (Quando o pacote `server-only` entrar no projeto, troque este comentário por `import 'server-only'`.)
 //
 // A decisão é sempre do BANCO: public.has_permission / public.permission_scope /
 // public.permission_level (wrappers de app.*), avaliadas para o usuário da sessão
 // (auth.uid()) na clínica ativa. A RLS aplica a mesma regra; isto aqui só evita mostrar
 // tela ou rodar rota que o banco recusaria.
+import 'server-only'
 import { notFound } from 'next/navigation'
 import { PERMISSIONS, type PermissionKey, type PermissionScope } from './catalog'
 
-/** Cliente mínimo do banco (o supabase-js ainda não está instalado; o client dele serve). */
+/** Cliente mínimo do banco (o SupabaseClient com a sessão do usuário serve). */
 export type PermissionRpcClient = {
   rpc(
     fn: string,
@@ -25,8 +25,8 @@ export type PermissionContext = {
 
 export type PermissionContextResolver = () => Promise<PermissionContext>
 
-// TODO(0.7): a tarefa 0.7 cria getActiveOrg() e o cliente do Supabase com a sessão; ela
-// registra aqui o resolvedor (setPermissionContextResolver) na inicialização do servidor.
+// Registrado por lib/tenancy/bootstrap.ts (getActiveOrg + cliente da sessão). O app importa
+// as checagens de lib/auth/guards.ts, que carrega o bootstrap antes.
 let resolveContext: PermissionContextResolver | null = null
 
 /** Registra (ou limpa, com null) de onde vêm o cliente da sessão e a clínica ativa. */

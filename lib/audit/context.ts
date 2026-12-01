@@ -1,12 +1,14 @@
 // SÓ SERVIDOR. Usa o segredo AUDIT_CONTEXT_SECRET; nunca importe em componente de cliente.
-// (Quando o pacote `server-only` entrar no projeto, troque este comentário por `import 'server-only'`.)
 //
 // Contexto de auditoria enviado pelo servidor do app ao banco (PostgREST) em cabeçalhos:
-//   x-audit-context   = base64url(JSON {origin, ip?, userAgent?, requestedBy?, confirmedBy?, exp})
+//   x-audit-context   = base64url(JSON {origin, sub?, ip?, userAgent?, requestedBy?, confirmedBy?, exp})
 //   x-audit-signature = hex(HMAC-SHA256(x-audit-context, segredo))
 // O banco (app.current_audit_context) só confia no contexto se a assinatura conferir com o
 // mesmo segredo gravado em app.audit_secret e se `exp` não tiver passado. Sem isso, a
 // escrita de um usuário comum é registrada com origem 'ui'.
+// `sub` = usuário atendido (userId). Para usuário logado o banco exige sub = auth.uid()
+// (senão recusa com wrong_user): uma assinatura emitida para X não serve para Y.
+import 'server-only'
 import { createHmac } from 'node:crypto'
 import { isIP } from 'node:net'
 
@@ -24,6 +26,8 @@ export type AuditOrigin = (typeof AUDIT_ORIGINS)[number]
 
 export type AuditContext = {
   origin: AuditOrigin
+  /** Usuário atendido (vai como `sub`). Obrigatório quando a requisição usa a sessão de um usuário. */
+  userId?: string
   ip?: string
   userAgent?: string
   requestedBy?: string
@@ -53,6 +57,9 @@ function assertValidContext(ctx: AuditContext): void {
   }
   if (ctx.ip !== undefined && isIP(ctx.ip) === 0) {
     throw new Error('IP de auditoria inválido')
+  }
+  if (ctx.userId !== undefined && !UUID_RE.test(ctx.userId)) {
+    throw new Error('userId precisa ser um UUID')
   }
   if (ctx.requestedBy !== undefined && !UUID_RE.test(ctx.requestedBy)) {
     throw new Error('requestedBy precisa ser um UUID')
@@ -90,6 +97,7 @@ export function signAuditContext(
   assertValidSecret(secret)
 
   const payload: Record<string, string | number> = { origin: ctx.origin }
+  if (ctx.userId !== undefined) payload.sub = ctx.userId
   if (ctx.ip !== undefined) payload.ip = ctx.ip
   if (ctx.userAgent !== undefined) payload.userAgent = ctx.userAgent.slice(0, MAX_USER_AGENT_LENGTH)
   if (ctx.requestedBy !== undefined) payload.requestedBy = ctx.requestedBy

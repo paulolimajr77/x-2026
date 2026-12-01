@@ -325,7 +325,7 @@ reset role;
 
 select is(
   (select actor_user_id::text || '|' || organization_id || '|' || patient_id || '|' || origin || '|' || (metadata ->> 'tela')
-     from app.audit_log where entity = 'patients' and entity_id = 'p-001'),
+     from app.audit_log where entity = 'public.patients' and entity_id = 'p-001'),
   '20000000-0000-4000-8000-000000000001|a2000000-0000-4000-8000-00000000000a|20900000-0000-4000-8000-000000000001|ui|ficha',
   'linha de leitura: ator = auth.uid(), clínica, paciente, origem ui e metadata'
 );
@@ -386,8 +386,10 @@ select is(
 );
 
 -- 2) authenticated com contexto ASSINADO e válido: vale o contexto.
+-- (desde a 0.7 o contexto leva sub = usuário da sessão; ver 050_auth_events)
 select set_config('request.headers', pg_temp.signed_headers(jsonb_build_object(
   'origin', 'assistant', 'ip', '192.0.2.10', 'userAgent', 'servidor-app',
+  'sub', '20000000-0000-4000-8000-000000000001',
   'requestedBy', '20000000-0000-4000-8000-000000000003',
   'confirmedBy', '20000000-0000-4000-8000-000000000004', 'exp', pg_temp.epoch(60))), true);
 set local role authenticated;
