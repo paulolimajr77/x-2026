@@ -143,6 +143,30 @@ revoke all on function public.platform_create_clinic(text, text, text, text, tex
   from public, anon, authenticated, service_role;
 grant execute on function public.platform_create_clinic(text, text, text, text, text, text) to authenticated;
 
+-- Pergunta se DÁ para convidar o primeiro administrador. O servidor chama antes de mandar o
+-- e-mail de convite, para não criar conta nem enviar e-mail por uma clínica que o banco
+-- recusaria (a regra final continua em platform_invite_first_admin, com trava).
+create or replace function public.platform_check_invite(p_org uuid)
+returns void
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  perform app.require_platform_admin();
+  if p_org is null or not exists (select 1 from public.organizations o where o.id = p_org) then
+    raise exception using errcode = '22023', message = 'organization_not_found';
+  end if;
+  if exists (select 1 from public.memberships m where m.organization_id = p_org) then
+    raise exception using errcode = '23505', message = 'clinic_already_has_members';
+  end if;
+end;
+$$;
+
+revoke all on function public.platform_check_invite(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.platform_check_invite(uuid) to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- Convidar o primeiro administrador (o usuário já foi criado no Auth pelo servidor,
 -- com auth.admin.inviteUserByEmail; aqui só nasce o vínculo 'invited').
@@ -161,7 +185,10 @@ declare
 begin
   perform app.require_platform_admin();
 
-  if p_org is null or not exists (select 1 from public.organizations o where o.id = p_org) then
+  -- Trava a linha da clínica: dois convites simultâneos não passam juntos pela regra
+  -- "só clínica sem membros".
+  perform 1 from public.organizations o where o.id = p_org for update;
+  if not found then
     raise exception using errcode = '22023', message = 'organization_not_found';
   end if;
   if exists (select 1 from public.memberships m where m.organization_id = p_org) then

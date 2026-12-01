@@ -351,7 +351,8 @@
       "inviteFailed": "A clínica foi criada, mas o convite não pôde ser enviado. Tente de novo abaixo.",
       "invalidEmail": "Informe um e-mail válido.",
       "invalidAllowance": "Franquia inválida: use um número maior ou igual a zero.",
-      "generic": "Não foi possível concluir. Tente de novo."
+      "generic": "Não foi possível concluir. Tente de novo.",
+      "userExists": "Este e-mail já tem conta. Use um e-mail novo para o primeiro administrador."
     }
   },
   "setPassword": {

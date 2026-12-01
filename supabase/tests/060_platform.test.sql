@@ -1,7 +1,7 @@
 -- Administração da plataforma (0.10): quem pode, MFA (aal2), criação de clínica, convite do
 -- primeiro administrador, módulos e leituras sem dado clínico. Tudo em begin/rollback.
 begin;
-select plan(37);
+select plan(48);
 
 insert into app.audit_secret (id, secret) values (true, 'segredo-falso-do-teste-060-0123456789')
   on conflict (id) do update set secret = excluded.secret;
@@ -45,6 +45,17 @@ select ok(
   'anon não executa as funções da plataforma; authenticated sim (a função confere por dentro)'
 );
 
+select is(
+  (select string_agg(p.proname, ',' order by p.proname)
+     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname like 'platform\_%'
+      and (has_function_privilege('anon', p.oid, 'EXECUTE')
+           or not has_function_privilege('authenticated', p.oid, 'EXECUTE')
+           or not p.prosecdef)),
+  null,
+  'toda função public.platform_* é security definer, sem anon e com authenticated'
+);
+
 -- ===========================================================================
 -- Estado do administrador
 -- ===========================================================================
@@ -73,6 +84,30 @@ select throws_ok(
 select throws_ok(
   $$ select * from public.platform_list_members('a6000000-0000-4000-8000-00000000000a') $$,
   '42501', 'platform_admin_required', 'usuário comum não lê membros de clínica nenhuma'
+);
+select throws_ok(
+  $$ select public.platform_invite_first_admin('a6000000-0000-4000-8000-00000000000a', 'x@teste060.local') $$,
+  '42501', 'platform_admin_required', 'usuário comum não executa platform_invite_first_admin'
+);
+select throws_ok(
+  $$ select public.platform_set_module('a6000000-0000-4000-8000-00000000000a', 'ai_agent', true, 1) $$,
+  '42501', 'platform_admin_required', 'usuário comum não executa platform_set_module'
+);
+select throws_ok(
+  $$ select * from public.platform_get_clinic('a6000000-0000-4000-8000-00000000000a') $$,
+  '42501', 'platform_admin_required', 'usuário comum não executa platform_get_clinic'
+);
+select throws_ok(
+  $$ select * from public.platform_list_modules('a6000000-0000-4000-8000-00000000000a') $$,
+  '42501', 'platform_admin_required', 'usuário comum não executa platform_list_modules'
+);
+select throws_ok(
+  $$ select * from public.platform_clinic_counts() $$,
+  '42501', 'platform_admin_required', 'usuário comum não executa platform_clinic_counts'
+);
+select throws_ok(
+  $$ select public.platform_check_invite('a6000000-0000-4000-8000-00000000000a') $$,
+  '42501', 'platform_admin_required', 'usuário comum não executa platform_check_invite'
 );
 select set_config('request.jwt.claims', json_build_object('sub', '60000000-0000-4000-8000-000000000001', 'role', 'authenticated', 'aal', 'aal1')::text, true);
 select throws_ok(
@@ -167,6 +202,18 @@ select throws_ok(
 -- ===========================================================================
 -- Convite do primeiro administrador
 -- ===========================================================================
+select lives_ok(
+  $$ select public.platform_check_invite((select id from t_new)) $$,
+  'platform_check_invite aceita clínica sem membros'
+);
+select throws_ok(
+  $$ select public.platform_invite_first_admin((select id from t_new), 'ninguem@teste060.local') $$,
+  '22023', 'user_not_found', 'e-mail sem conta no Auth é recusado'
+);
+select throws_ok(
+  $$ select public.platform_invite_first_admin('ffffffff-0000-4000-8000-000000000000', 'outro@teste060.local') $$,
+  '22023', 'organization_not_found', 'clínica inexistente é recusada'
+);
 select is(
   (select count(*)::int from (select public.platform_invite_first_admin(
      (select id from t_new), 'Novo.Admin@Teste060.local')) x),
@@ -175,6 +222,10 @@ select is(
 select throws_ok(
   $$ select public.platform_invite_first_admin((select id from t_new), 'outro@teste060.local') $$,
   '23505', 'clinic_already_has_members', 'clínica que já tem equipe não aceita "primeiro administrador"'
+);
+select throws_ok(
+  $$ select public.platform_check_invite((select id from t_new)) $$,
+  '23505', 'clinic_already_has_members', 'platform_check_invite recusa clínica que já tem membro'
 );
 select throws_ok(
   $$ select public.platform_invite_first_admin('a6000000-0000-4000-8000-00000000000a', 'outro@teste060.local') $$,

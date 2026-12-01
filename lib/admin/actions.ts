@@ -46,11 +46,15 @@ async function inviteFirstAdmin(
   orgId: string,
   email: string,
 ): Promise<string | null> {
+  // O banco confirma ANTES que dá para convidar: sem conta nem e-mail por clínica recusada.
+  const { error: checkError } = await client.rpc('platform_check_invite', { p_org: orgId })
+  if (checkError) return errorKey(checkError.message)
+
   const admin = createSupabaseAdminClient()
   const { error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
     redirectTo: `${canonicalOrigin()}/auth/confirm`,
   })
-  if (inviteError) return 'inviteFailed'
+  if (inviteError) return inviteError.code === 'email_exists' ? 'userExists' : 'inviteFailed'
   const { error } = await client.rpc('platform_invite_first_admin', {
     p_org: orgId,
     p_email: email,
@@ -99,11 +103,10 @@ export async function setModule(orgId: string, key: string, fd: FormData): Promi
   const client = await db()
   const enabled = fd.get('enabled') === 'on'
   const raw = text(fd, 'allowance')
-  const reais = raw === '' ? null : Number(raw.replace(',', '.'))
-  if (reais !== null && (!Number.isFinite(reais) || reais < 0)) {
-    redirect(`/admin/clinics/${orgId}?erro=invalidAllowance`)
-  }
-  const cents = reais === null ? null : Math.round(reais * 100)
+  // Dinheiro é inteiro de centavos: valida o texto (12, 12,5 ou 12.50) e converte sem float.
+  const match = /^(\d{1,12})(?:[.,](\d{1,2}))?$/.exec(raw)
+  if (raw !== '' && !match) redirect(`/admin/clinics/${orgId}?erro=invalidAllowance`)
+  const cents = match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : null
   const { error } = await client.rpc('platform_set_module', {
     p_org: orgId,
     p_key: key,
