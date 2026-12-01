@@ -29,18 +29,15 @@ afterEach(() => setPermissionContextResolver(null))
 
 describe('requirePermission', () => {
   it('com permissão devolve o alcance e consulta a clínica ativa', async () => {
-    const { db, calls } = fakeClient({ has_permission: true, permission_scope: 'own' })
+    const { db, calls } = fakeClient({ permission_scope: 'own' })
     setPermissionContextResolver(async () => ({ db, organizationId: ORG }))
 
     await expect(requirePermission('agenda.view')).resolves.toEqual({ scope: 'own' })
-    expect(calls).toEqual([
-      { fn: 'has_permission', args: { p_org: ORG, p_key: 'agenda.view' } },
-      { fn: 'permission_scope', args: { p_org: ORG, p_key: 'agenda.view' } },
-    ])
+    expect(calls).toEqual([{ fn: 'permission_scope', args: { p_org: ORG, p_key: 'agenda.view' } }])
   })
 
   it('sem permissão, em página: notFound()', async () => {
-    const { db } = fakeClient({ has_permission: false })
+    const { db } = fakeClient({ permission_scope: null })
     setPermissionContextResolver(async () => ({ db, organizationId: ORG }))
 
     await expect(requirePermission('finance.view')).rejects.toMatchObject({
@@ -49,7 +46,7 @@ describe('requirePermission', () => {
   })
 
   it('sem permissão, em rota: PermissionDeniedError com status 403', async () => {
-    const { db } = fakeClient({ has_permission: false })
+    const { db } = fakeClient({ permission_scope: null })
     setPermissionContextResolver(async () => ({ db, organizationId: ORG }))
 
     const err = await requirePermission('finance.view', { onDenied: 'forbidden' }).catch(
@@ -61,7 +58,7 @@ describe('requirePermission', () => {
   })
 
   it('sem clínica ativa: nega (falha fechada) e não consulta o banco', async () => {
-    const { db, calls } = fakeClient({ has_permission: true, permission_scope: 'team' })
+    const { db, calls } = fakeClient({ permission_scope: 'team' })
     setPermissionContextResolver(async () => ({ db, organizationId: null }))
 
     await expect(checkPermission('agenda.view')).resolves.toEqual({
@@ -75,11 +72,11 @@ describe('requirePermission', () => {
     const { db } = fakeClient({}, 'boom')
     setPermissionContextResolver(async () => ({ db, organizationId: ORG }))
 
-    await expect(checkPermission('agenda.view')).rejects.toThrow(/has_permission/)
+    await expect(checkPermission('agenda.view')).rejects.toThrow(/permission_scope/)
   })
 
-  it('resposta que não é booleano true conta como negado', async () => {
-    const { db } = fakeClient({ has_permission: 'true' })
+  it('alcance nulo do banco conta como negado', async () => {
+    const { db } = fakeClient({ permission_scope: null })
     setPermissionContextResolver(async () => ({ db, organizationId: ORG }))
 
     await expect(checkPermission('agenda.view')).resolves.toEqual({
@@ -89,7 +86,7 @@ describe('requirePermission', () => {
   })
 
   it('alcance inesperado do banco vira exceção', async () => {
-    const { db } = fakeClient({ has_permission: true, permission_scope: 'everyone' })
+    const { db } = fakeClient({ permission_scope: 'everyone' })
     setPermissionContextResolver(async () => ({ db, organizationId: ORG }))
 
     await expect(checkPermission('agenda.view')).rejects.toThrow(/alcance/)

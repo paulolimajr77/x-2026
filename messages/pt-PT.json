@@ -27,7 +27,7 @@
       "finance_edit": "Alterar a parte financeira do utente",
       "packages_view": "Ver packs e planos do utente",
       "documents_view": "Ver documentos do utente",
-      "documents_manage": "Gerar e eliminar documentos do utente",
+      "documents_manage": "Emitir e apagar documentos do utente",
       "files_view": "Ver ficheiros do utente",
       "files_manage": "Enviar e eliminar ficheiros do utente",
       "records_view": "Ver processos clínicos",
@@ -142,12 +142,12 @@
     "files": "Ficheiros"
   },
   "permissionScopes": {
-    "own": "Só os meus",
-    "team": "Toda a equipa"
+    "own": "Apenas os próprios registos",
+    "team": "Todos os profissionais"
   },
   "permissionLevels": {
     "none": "Sem acesso",
     "via_record": "Ao registar a evolução",
-    "free": "Livremente"
+    "free": "Sem exigir evolução"
   }
 }

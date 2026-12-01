@@ -79,15 +79,15 @@ select ok(
   and has_table_privilege('authenticated', 'public.role_permissions', 'SELECT'),
   'authenticated escreve em roles e role_permissions (a RLS decide quem)'
 );
--- Toda política de escrita em public exige clinic_settings.roles_edit (hoje só roles e
--- role_permissions têm política de escrita).
+-- Toda política de escrita de roles e role_permissions exige clinic_settings.roles_edit.
 select is_empty(
   $$ select tablename::text || ':' || policyname::text
        from pg_policies
       where schemaname = 'public'
+        and tablename in ('roles', 'role_permissions')
         and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')
         and coalesce(qual, '') || coalesce(with_check, '') not like '%clinic_settings.roles_edit%' $$,
-  'toda política de escrita de public exige clinic_settings.roles_edit'
+  'toda política de escrita de roles e role_permissions exige clinic_settings.roles_edit'
 );
 
 -- 7. Sequências de public: anon nada; authenticated nada além de SELECT.

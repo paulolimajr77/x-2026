@@ -242,28 +242,52 @@ as $$
   )
 $$;
 
--- 'own' | 'team' | null (sem a permissão). Permissão sem alcance concedida = 'team'
--- (não há restrição de alcance). Perfil protegido = 'team'.
+-- 'own' | 'team' | null (sem a permissão). Perfil protegido = 'team'.
+-- O alcance é o MAIS ESTREITO ('own' < 'team') entre a própria chave (se tiver alcance) e
+-- as chaves com alcance de que ela depende, direta ou indiretamente. Ex.: com
+-- patients.records_view 'own', patients.records_edit também é 'own'. Sem nenhuma chave
+-- com alcance na cadeia: 'team' (não há restrição).
 create or replace function app.permission_scope(p_org uuid, p_key text)
 returns text
-language sql
+language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
-  select case
-           when not app.has_permission(p_org, p_key) then null
-           else coalesce(
-             (select rp.scope
-                from public.memberships m
-                join public.roles r on r.id = m.role_id and r.organization_id = m.organization_id
-                join public.role_permissions rp on rp.role_id = r.id and rp.permission_key = p_key
-               where m.user_id = auth.uid()
-                 and m.organization_id = p_org
-                 and m.status = 'active'
-                 and not r.is_protected),
-             'team')
-         end
+declare
+  v_role uuid;
+  v_protected boolean;
+  v_own boolean;
+begin
+  if not app.has_permission(p_org, p_key) then
+    return null;
+  end if;
+
+  select r.id, r.is_protected into v_role, v_protected
+    from public.memberships m
+    join public.roles r on r.id = m.role_id and r.organization_id = m.organization_id
+   where m.user_id = auth.uid()
+     and m.organization_id = p_org
+     and m.status = 'active';
+  if v_protected then
+    return 'team';
+  end if;
+
+  with recursive chain(key) as (
+    select p_key
+    union
+    select d.dep
+      from chain ch
+      join public.permission_catalog c on c.key = ch.key
+      cross join lateral unnest(c.depends_on) as d(dep)
+  )
+  select bool_or(rp.scope = 'own') into v_own
+    from chain ch
+    join public.role_permissions rp on rp.role_id = v_role and rp.permission_key = ch.key
+   where rp.scope is not null;
+
+  return case when coalesce(v_own, false) then 'own' else 'team' end;
+end;
 $$;
 
 -- Nível da permissão (só chaves com levels); null sem a permissão ou em chave sem níveis.
@@ -328,9 +352,43 @@ grant execute on function public.permission_scope(uuid, text) to authenticated;
 grant execute on function public.permission_level(uuid, text) to authenticated;
 
 -- ---------------------------------------------------------------------------
+-- Senha de semeadura: prova, impossível de forjar, de que a escrita vem de dentro de
+-- app.seed_default_roles. A função (security definer, dona = postgres) grava aqui
+-- (clínica, transação atual) antes de criar os perfis e apaga no fim; se der erro, o
+-- rollback leva a linha junto. Nenhum papel do app lê ou escreve esta tabela, então um
+-- usuário que mexa em GUC (set_config) não consegue se passar pela semeadura.
+-- Isso permite chamar a semeadura de dentro de outra função security definer executada
+-- por um usuário comum que ainda não é membro da clínica (tarefa 0.10: criar clínica).
+-- ---------------------------------------------------------------------------
+create table app.role_seed_tokens (
+  organization_id uuid not null,
+  txid bigint not null,
+  primary key (organization_id, txid)
+);
+
+comment on table app.role_seed_tokens is
+  'Marca transitória de app.seed_default_roles (clínica, transação). Só funções do dono usam.';
+
+alter table app.role_seed_tokens enable row level security;
+revoke all on table app.role_seed_tokens from public, anon, authenticated, service_role;
+
+create or replace function app.is_seeding_roles(p_org uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from app.role_seed_tokens t
+                  where t.organization_id = p_org and t.txid = txid_current())
+$$;
+
+revoke all on function app.is_seeding_roles(uuid) from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
 -- Guarda dos perfis (BEFORE; zz_ para rodar por último entre os BEFORE).
 --  - INSERT: usuário do app só na própria clínica; perfil protegido só por papel de
---    confiança (app.seed_default_roles), nunca pelo app.
+--    confiança ou de dentro de app.seed_default_roles (senha de semeadura), nunca pelo app.
 --  - UPDATE: perfil protegido não muda; ninguém vira protegido.
 --  - DELETE: perfil protegido só sai junto com a clínica (cascata).
 -- Vale para todos, inclusive postgres.
@@ -343,6 +401,9 @@ set search_path = ''
 as $$
 begin
   if tg_op = 'INSERT' then
+    if app.is_seeding_roles(new.organization_id) then
+      return new;
+    end if;
     if not app.is_trusted_db_role()
        and new.organization_id not in (select app.user_org_ids()) then
       raise exception using errcode = '42501', message = 'not_member';
@@ -406,6 +467,7 @@ begin
   end if;
 
   if not app.is_trusted_db_role()
+     and not app.is_seeding_roles(new.organization_id)
      and new.organization_id not in (select app.user_org_ids()) then
     raise exception using errcode = '42501', message = 'not_member';
   end if;
@@ -593,7 +655,11 @@ select app.enable_audit('public.role_permissions');
 -- Perfis padrão de uma clínica: "Administrador(a)" (protegido) e "Profissional" (exemplo:
 -- agenda só os próprios com status livre; pacientes sem financeiro; prontuário só os
 -- próprios; vendas ver e registrar; comissões próprias). Idempotente. Chamada na criação
--- da clínica (tarefa 0.10). Só papéis da plataforma (service_role) e o dono executam.
+-- da clínica (tarefa 0.10). Só papéis da plataforma (service_role) e o dono executam;
+-- pode ser chamada de dentro de outra função security definer do dono, mesmo quando quem
+-- está logado ainda não é membro da clínica (senha de semeadura, ver app.role_seed_tokens).
+-- Idempotência: o Administrador(a) é achado por is_protected; o "Profissional" é achado
+-- PELO NOME. Se a clínica o renomear, uma nova chamada cria outro "Profissional".
 -- ---------------------------------------------------------------------------
 create or replace function app.seed_default_roles(p_org uuid)
 returns void
@@ -607,6 +673,12 @@ begin
   if p_org is null or not exists (select 1 from public.organizations o where o.id = p_org) then
     raise exception using errcode = '22023', message = 'organization_not_found';
   end if;
+
+  -- Abre a senha de semeadura desta clínica nesta transação (fechada no fim; em erro, o
+  -- rollback a desfaz).
+  insert into app.role_seed_tokens (organization_id, txid)
+  values (p_org, txid_current())
+  on conflict do nothing;
 
   if not exists (select 1 from public.roles r where r.organization_id = p_org and r.is_protected) then
     insert into public.roles (organization_id, name, description, is_protected)
@@ -646,6 +718,9 @@ begin
         ('finance.commissions_create', 'own', null)
       ) as v(key, scope, level);
   end if;
+
+  -- Fecha a senha de semeadura.
+  delete from app.role_seed_tokens t where t.organization_id = p_org and t.txid = txid_current();
 end;
 $$;
 

@@ -3,7 +3,7 @@
 -- gatilhos de dependência, de permissão restrita e de perfil protegido, e RLS por clínica.
 -- Dados próprios (UUIDs fixos deste teste), tudo dentro de begin/rollback.
 begin;
-select plan(105);
+select plan(118);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres, sem usuário agindo)
@@ -257,7 +257,11 @@ select ok(not app.has_permission('a3000000-0000-4000-8000-00000000000a', 'patien
 select ok(app.has_permission('a3000000-0000-4000-8000-00000000000a', 'patients.packages_view'),
   'Profissional vê pacotes e planos do paciente');
 select is(app.permission_scope('a3000000-0000-4000-8000-00000000000a', 'patients.view'), 'team',
-  'permissão sem alcance concedida: alcance team (sem restrição)');
+  'permissão sem alcance e sem pai com alcance: team (sem restrição)');
+select is(app.permission_scope('a3000000-0000-4000-8000-00000000000a', 'patients.records_edit'), 'own',
+  'patients.records_edit herda own de patients.records_view');
+select is(app.permission_scope('a3000000-0000-4000-8000-00000000000a', 'patients.records_create'), 'own',
+  'patients.records_create herda own de patients.records_view');
 select is(app.permission_scope('a3000000-0000-4000-8000-00000000000a', 'patients.finance_view'), null,
   'sem a permissão: alcance nulo');
 select is(app.permission_level('a3000000-0000-4000-8000-00000000000a', 'agenda.change_status'), 'free',
@@ -268,6 +272,29 @@ select ok(not app.has_permission('a3000000-0000-4000-8000-00000000000a', 'financ
   'Profissional NÃO vê o financeiro geral');
 select ok(not app.has_permission('b3000000-0000-4000-8000-00000000000b', 'agenda.view'),
   'Profissional de A não tem nada em B');
+reset role;
+set local request.jwt.claims = '';
+
+-- Herança de alcance: finance.commissions_edit (sem alcance) segue finance.commissions_view.
+insert into public.role_permissions (role_id, organization_id, permission_key)
+select r.id, r.organization_id, 'finance.commissions_edit' from public.roles r
+ where r.organization_id = 'a3000000-0000-4000-8000-00000000000a' and r.name = 'Profissional';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"30000000-0000-4000-8000-000000000002","role":"authenticated"}';
+select is(app.permission_scope('a3000000-0000-4000-8000-00000000000a', 'finance.commissions_edit'), 'own',
+  'commissions_edit com commissions_view own: own');
+reset role;
+set local request.jwt.claims = '';
+update public.role_permissions set scope = 'team'
+ where permission_key = 'finance.commissions_view'
+   and role_id = (select r.id from public.roles r
+                   where r.organization_id = 'a3000000-0000-4000-8000-00000000000a' and r.name = 'Profissional');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"30000000-0000-4000-8000-000000000002","role":"authenticated"}';
+select is(app.permission_scope('a3000000-0000-4000-8000-00000000000a', 'finance.commissions_edit'), 'team',
+  'commissions_edit com commissions_view team: team');
+select is(app.permission_scope('a3000000-0000-4000-8000-00000000000a', 'finance.commissions_create'), 'own',
+  'commissions_create continua own (o próprio alcance é o mais estreito)');
 reset role;
 set local request.jwt.claims = '';
 
@@ -618,6 +645,12 @@ select throws_ok(
   'postgres também respeita dependência (sales.edit sem sales.view)'
 );
 select throws_ok(
+  $$ update public.role_permissions set role_id = '3a000000-0000-4000-8000-000000000001'
+      where role_id = '3a000000-0000-4000-8000-000000000004' and permission_key = 'leads.view' $$,
+  'P0L02', 'immutable_key',
+  'concessão não muda para outro perfil da mesma clínica (role_id imutável)'
+);
+select throws_ok(
   $$ update public.memberships set role_id = '3b000000-0000-4000-8000-000000000001'
       where user_id = '30000000-0000-4000-8000-000000000008'
         and organization_id = 'a3000000-0000-4000-8000-00000000000a' $$,
@@ -638,6 +671,72 @@ select is(
   0,
   'nenhum perfil sobra da clínica apagada'
 );
+
+-- ===========================================================================
+-- Criação de clínica por usuário comum via função security definer (como a 0.10 fará):
+-- a semeadura cria o perfil protegido mesmo com quem chama ainda não sendo membro.
+-- A senha de semeadura não se forja por GUC nem por escrita direta.
+-- ===========================================================================
+insert into public.organizations (id, name, slug, country, currency, locale, timezone) values
+  ('e3000000-0000-4000-8000-00000000000e', 'Clínica E', 'teste-030-e', 'BR', 'BRL', 'pt-BR', 'America/Sao_Paulo');
+create function public.zz_test_030_create_clinic(p_org uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform app.seed_default_roles(p_org);
+end;
+$$;
+grant execute on function public.zz_test_030_create_clinic(uuid) to authenticated;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"30000000-0000-4000-8000-000000000008","role":"authenticated"}';
+select lives_ok(
+  $$ select public.zz_test_030_create_clinic('e3000000-0000-4000-8000-00000000000e') $$,
+  'função security definer chamada por usuário comum, não membro, cria os perfis padrão'
+);
+reset role;
+set local request.jwt.claims = '';
+select results_eq(
+  $$ select name, is_protected from public.roles
+      where organization_id = 'e3000000-0000-4000-8000-00000000000e' order by name $$,
+  $$ values ('Administrador(a)'::text, true), ('Profissional'::text, false) $$,
+  'clínica E ganhou Administrador(a) protegido e Profissional'
+);
+select is_empty(
+  $$ select 1 from app.role_seed_tokens $$,
+  'a senha de semeadura foi fechada no fim'
+);
+
+-- Forjar: u1 (gere perfis em A) liga GUCs à mão e tenta criar perfil protegido.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"30000000-0000-4000-8000-000000000001","role":"authenticated"}';
+select set_config('app.seeding_roles', 'b3000000-0000-4000-8000-00000000000b', true);
+select throws_ok(
+  $$ insert into public.roles (organization_id, name, is_protected)
+     values ('b3000000-0000-4000-8000-00000000000b', 'Dono forjado', true) $$,
+  '42501', null,
+  'GUC forjado não deixa criar perfil protegido em outra clínica'
+);
+select set_config('app.seeding_roles', 'e3000000-0000-4000-8000-00000000000e', true);
+select throws_ok(
+  $$ insert into public.roles (organization_id, name, is_protected)
+     values ('a3000000-0000-4000-8000-00000000000a', 'Dono forjado', true) $$,
+  'P0L07', 'protected_role',
+  'GUC forjado não deixa criar perfil protegido nem na própria clínica'
+);
+select throws_ok(
+  $$ insert into app.role_seed_tokens (organization_id, txid)
+     values ('a3000000-0000-4000-8000-00000000000a', txid_current()) $$,
+  '42501', null,
+  'usuário do app não grava a senha de semeadura'
+);
+select throws_ok(
+  $$ select app.is_seeding_roles('a3000000-0000-4000-8000-00000000000a') $$,
+  '42501', null,
+  'usuário do app não executa app.is_seeding_roles'
+);
+reset role;
+set local request.jwt.claims = '';
+select set_config('app.seeding_roles', '', true);
 
 -- Registro de atividades nos perfis.
 select ok(

@@ -52,15 +52,16 @@ async function callRpc(db: PermissionRpcClient, fn: string, orgId: string, key: 
 export type PermissionCheck =
   { allowed: true; scope: PermissionScope } | { allowed: false; scope: null }
 
-/** Consulta a permissão na clínica ativa. Sem clínica ativa = negado. Erro do banco = exceção. */
+/**
+ * Consulta a permissão na clínica ativa. Sem clínica ativa = negado. Erro do banco = exceção.
+ * Uma consulta só: permission_scope é null exatamente quando has_permission é false.
+ */
 export async function checkPermission(key: PermissionKey): Promise<PermissionCheck> {
   const { db, organizationId } = await getContext()
   if (!organizationId) return { allowed: false, scope: null }
 
-  const allowed = await callRpc(db, 'has_permission', organizationId, key)
-  if (allowed !== true) return { allowed: false, scope: null }
-
   const scope = await callRpc(db, 'permission_scope', organizationId, key)
+  if (scope === null) return { allowed: false, scope: null }
   if (scope !== 'own' && scope !== 'team') {
     throw new Error(`Permissões: alcance inesperado para ${key}: ${String(scope)}`)
   }
