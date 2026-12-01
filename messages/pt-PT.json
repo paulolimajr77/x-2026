@@ -214,5 +214,41 @@
     "all_saints": "Todos os Santos",
     "restoration_independence": "Restauração da Independência",
     "immaculate_conception": "Imaculada Conceição"
+  },
+  "nav": {
+    "home": "Início",
+    "agenda": "Agenda",
+    "conversations": "Conversas",
+    "patients": "Pacientes",
+    "leads": "Leads",
+    "sales": "Vendas",
+    "finance": "Financeiro",
+    "reports": "Relatórios",
+    "agents": "Agentes",
+    "flows": "Fluxos",
+    "knowledge": "Base de conhecimento",
+    "channels": "Canais",
+    "settings": "Definições"
+  },
+  "shell": {
+    "mainMenu": "Menu principal",
+    "openMenu": "Abrir menu",
+    "closeMenu": "Fechar menu",
+    "groupAi": "Inteligência artificial",
+    "close": "Fechar",
+    "cancel": "Cancelar",
+    "videoWatch": "Ver o vídeo",
+    "videoDismiss": "Dispensar"
+  },
+  "playground": {
+    "title": "Componentes",
+    "openPanel": "Abrir painel",
+    "panelTitle": "Novo registo",
+    "panelAction": "Guardar",
+    "emptyTitle": "Nada por aqui ainda",
+    "emptyDescription": "Quando existirem registos, aparecem nesta lista.",
+    "emptyAction": "Criar o primeiro",
+    "videoTitle": "Conheça esta tela em 2 minutos",
+    "videoDescription": "Um vídeo curto mostra o passo a passo."
   }
 }
