@@ -1,0 +1,45 @@
+# --- Documentação e referências: SÓ LOCAL, nunca vão para o git (decisão do dono, 01/12/2026) ---
+/CLAUDE.md
+/AGENTS.md
+/TAREFAS.md
+/HANDOFF.md
+/MEMORIA.md
+/docs/
+/UAICare-Demo/
+*.md
+!/.github/**/*.md
+# imagens de referência e exportações de desenho na raiz
+/*.png
+/*.jpg
+/*.pdf
+
+# --- Segredos ---
+.env
+.env.*
+!.env.example
+
+# --- Node / Next ---
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# --- Testes ---
+playwright-report/
+test-results/
+blob-report/
+
+# --- Supabase local ---
+supabase/.branches/
+supabase/.temp/
+
+# --- Sistema e editores ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
