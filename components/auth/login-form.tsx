@@ -10,15 +10,17 @@ export function LoginForm({
   next,
   googleEnabled,
   oauthError,
+  inviteError = false,
 }: {
   next: string
   googleEnabled: boolean
   oauthError: boolean
+  inviteError?: boolean
 }) {
   const t = useTranslations('login')
   const tErr = useTranslations('errors')
   const [state, formAction, pending] = useActionState(loginWithPassword, INITIAL)
-  const errorKey = state.error ?? (oauthError ? 'oauth' : null)
+  const errorKey = state.error ?? (oauthError ? 'oauth' : inviteError ? 'invite' : null)
 
   return (
     <div className="mt-6 flex flex-col gap-4">

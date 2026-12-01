@@ -16,6 +16,7 @@ export function SidePanel({
   actionLabel,
   onAction,
   actionDisabled,
+  actionFormId,
 }: {
   open: boolean
   onClose: () => void
@@ -24,6 +25,8 @@ export function SidePanel({
   actionLabel?: string
   onAction?: () => void
   actionDisabled?: boolean
+  /** Se informado, o botão de ação envia o formulário com este id (type=submit). */
+  actionFormId?: string
 }) {
   const t = useTranslations('shell')
   const titleId = useId()
@@ -62,8 +65,9 @@ export function SidePanel({
           </button>
           {actionLabel ? (
             <button
-              type="button"
-              onClick={onAction}
+              type={actionFormId ? 'submit' : 'button'}
+              form={actionFormId}
+              onClick={actionFormId ? undefined : onAction}
               disabled={actionDisabled}
               className="rounded-md bg-brand px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
             >

@@ -1,0 +1,118 @@
+'use server'
+// Ações de servidor da administração da plataforma. Cada ação confere o administrador (com
+// MFA) e o banco confere de novo dentro de cada função platform_*. A escrita vai com o
+// contexto de auditoria assinado, origem 'support'.
+import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
+import { requirePlatformAdmin } from '@/lib/admin/guard'
+import { canonicalOrigin } from '@/lib/auth/origin'
+import { createSupabaseAdminClient } from '@/lib/supabase/admin'
+import { createAuditedServerClient } from '@/lib/supabase/server'
+import { getCountryConfig } from '@/lib/country'
+
+export type AdminFormState = { error: string | null }
+
+const text = (fd: FormData, name: string) => {
+  const v = fd.get(name)
+  return typeof v === 'string' ? v.trim() : ''
+}
+
+// Código de erro do banco (message) -> chave do texto em messages › admin.errors.
+const KNOWN_ERRORS: Record<string, string> = {
+  slug_taken: 'slugTaken',
+  invalid_slug: 'invalidSlug',
+  invalid_name: 'invalidName',
+  invalid_country_currency: 'invalidCountry',
+  invalid_locale: 'invalidCountry',
+  invalid_timezone: 'invalidTimezone',
+  clinic_already_has_members: 'alreadyHasMembers',
+  user_not_found: 'inviteFailed',
+  invalid_email: 'invalidEmail',
+  invalid_module: 'generic',
+  invalid_module_value: 'invalidAllowance',
+}
+const errorKey = (message: string | undefined) => KNOWN_ERRORS[message ?? ''] ?? 'generic'
+
+async function db() {
+  await requirePlatformAdmin()
+  const client = await createAuditedServerClient('support')
+  if (!client) throw new Error('Sem sessão')
+  return client
+}
+
+/** Cria o usuário no Auth (convite por e-mail) e o vínculo "convidado" na clínica. */
+async function inviteFirstAdmin(
+  client: Awaited<ReturnType<typeof db>>,
+  orgId: string,
+  email: string,
+): Promise<string | null> {
+  // O banco confirma ANTES que dá para convidar: sem conta nem e-mail por clínica recusada.
+  const { error: checkError } = await client.rpc('platform_check_invite', { p_org: orgId })
+  if (checkError) return errorKey(checkError.message)
+
+  const admin = createSupabaseAdminClient()
+  const { error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
+    redirectTo: `${canonicalOrigin()}/auth/confirm`,
+  })
+  if (inviteError) return inviteError.code === 'email_exists' ? 'userExists' : 'inviteFailed'
+  const { error } = await client.rpc('platform_invite_first_admin', {
+    p_org: orgId,
+    p_email: email,
+  })
+  return error ? errorKey(error.message) : null
+}
+
+export async function createClinic(_prev: AdminFormState, fd: FormData): Promise<AdminFormState> {
+  const client = await db()
+  const country = text(fd, 'country') === 'BR' ? 'BR' : 'PT'
+  const cfg = getCountryConfig(country)
+  const email = text(fd, 'adminEmail')
+  if (!email || email.length > 320 || !email.includes('@')) return { error: 'invalidEmail' }
+
+  const { data, error } = await client.rpc('platform_create_clinic', {
+    p_name: text(fd, 'name'),
+    p_slug: text(fd, 'slug'),
+    p_country: country,
+    p_currency: text(fd, 'currency') || cfg.currency,
+    p_locale: text(fd, 'locale') || cfg.defaultLocale,
+    p_timezone: text(fd, 'timezone') || cfg.defaultTimezone,
+  })
+  if (error || typeof data !== 'string') return { error: errorKey(error?.message) }
+
+  const inviteError = await inviteFirstAdmin(client, data, email)
+  revalidatePath('/admin', 'layout')
+  // A clínica já existe; se o convite falhou, a tela dela deixa tentar de novo.
+  redirect(`/admin/clinics/${data}${inviteError ? `?erro=${inviteError}` : ''}`)
+}
+
+export async function inviteAdmin(
+  orgId: string,
+  _prev: AdminFormState,
+  fd: FormData,
+): Promise<AdminFormState> {
+  const client = await db()
+  const email = text(fd, 'adminEmail')
+  if (!email || email.length > 320 || !email.includes('@')) return { error: 'invalidEmail' }
+  const err = await inviteFirstAdmin(client, orgId, email)
+  if (err) return { error: err }
+  revalidatePath(`/admin/clinics/${orgId}`)
+  return { error: null }
+}
+
+export async function setModule(orgId: string, key: string, fd: FormData): Promise<void> {
+  const client = await db()
+  const enabled = fd.get('enabled') === 'on'
+  const raw = text(fd, 'allowance')
+  // Dinheiro é inteiro de centavos: valida o texto (12, 12,5 ou 12.50) e converte sem float.
+  const match = /^(\d{1,12})(?:[.,](\d{1,2}))?$/.exec(raw)
+  if (raw !== '' && !match) redirect(`/admin/clinics/${orgId}?erro=invalidAllowance`)
+  const cents = match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : null
+  const { error } = await client.rpc('platform_set_module', {
+    p_org: orgId,
+    p_key: key,
+    p_enabled: enabled,
+    p_allowance_cents: cents,
+  })
+  if (error) redirect(`/admin/clinics/${orgId}?erro=${errorKey(error.message)}`)
+  revalidatePath(`/admin/clinics/${orgId}`)
+}
