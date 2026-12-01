@@ -20,9 +20,10 @@ export default defineConfig({
     // no CI testa a versão de produção; localmente, o servidor de desenvolvimento
     command: isCI ? `pnpm build && pnpm start --port ${PORT}` : `pnpm dev --port ${PORT}`,
     url: BASE_URL,
+    // Atenção: um `pnpm dev` já aberto, sem E2E_UI_PLAYGROUND=true, faz /playground dar 404.
     reuseExistingServer: !isCI,
     timeout: 180_000,
     // origem canônica do site = a do próprio teste (login Google e callback usam SITE_URL)
-    env: { SITE_URL: BASE_URL },
+    env: { SITE_URL: BASE_URL, E2E_UI_PLAYGROUND: 'true' },
   },
 })
