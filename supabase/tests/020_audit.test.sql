@@ -244,7 +244,7 @@ select throws_ok($$ truncate app.audit_log $$, '42501', null, 'service_role não
 reset role;
 
 -- ===========================================================================
--- authenticated: sem escrita e, até a tarefa 0.5, sem leitura
+-- authenticated: sem escrita e, sem system.audit_view, sem leitura (ver 031)
 -- ===========================================================================
 set local role authenticated;
 select set_config('request.jwt.claims',
@@ -260,7 +260,7 @@ select throws_ok(
 select throws_ok($$ truncate app.audit_log $$, '42501', null, 'authenticated não esvazia o registro');
 select is_empty(
   $$ select 1 from app.audit_log $$,
-  'até a tarefa 0.5, uA (membro de A) não vê nenhuma linha do registro, nem da própria clínica'
+  'uA (membro de A sem perfil, logo sem system.audit_view) não vê nenhuma linha, nem da própria clínica'
 );
 select throws_ok($$ select * from app.audit_secret $$, '42501', null, 'authenticated não lê o segredo');
 select throws_ok($$ select * from app.audit_redacted_columns $$, '42501', null, 'authenticated não lê a lista de redação');
@@ -274,7 +274,7 @@ select throws_ok(
 );
 reset role;
 
--- uB (membro só de B) não vê linhas de A (e, até a 0.5, nenhuma).
+-- uB (membro só de B, sem perfil) não vê linhas de A (nem nenhuma).
 set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub":"20000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
@@ -282,7 +282,7 @@ select is_empty(
   $$ select 1 from app.audit_log where organization_id = 'a2000000-0000-4000-8000-00000000000a' $$,
   'uB não vê linhas de A'
 );
-select is_empty($$ select 1 from app.audit_log $$, 'até a tarefa 0.5, uB não vê nenhuma linha');
+select is_empty($$ select 1 from app.audit_log $$, 'uB sem system.audit_view não vê nenhuma linha');
 reset role;
 
 -- anon: nada.

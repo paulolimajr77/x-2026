@@ -1,0 +1,113 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import ptBR from '@/messages/pt-BR.json'
+import ptPT from '@/messages/pt-PT.json'
+import { PERMISSION_AREAS, PERMISSIONS, type PermissionKey } from '@/lib/permissions/catalog'
+
+const MIGRATION = fileURLToPath(
+  new URL('../../supabase/migrations/20261201000300_permissions.sql', import.meta.url),
+)
+
+type CatalogRow = {
+  key: string
+  area: string
+  labelKey: string
+  dependsOn: string[]
+  restricted: boolean
+  hasScope: boolean
+  levels: string[] | null
+}
+
+const parseArray = (literal: string): string[] =>
+  literal === '{}' ? [] : literal.replace(/^\{|\}$/g, '').split(',')
+
+// Extrai as linhas do `insert into public.permission_catalog ... values` da migration.
+// Uma linha por permissão: ('chave', 'area', 'label', '{deps}', restricted, has_scope, levels, sort)
+function readCatalogFromMigration(): CatalogRow[] {
+  const sql = readFileSync(MIGRATION, 'utf8')
+  const start = sql.indexOf('insert into public.permission_catalog')
+  expect(start, 'insert do catálogo na migration').toBeGreaterThan(-1)
+  const block = sql.slice(start, sql.indexOf(';', start))
+  const row =
+    /\('([a-z_]+\.[a-z_]+)',\s*'([a-z_]+)',\s*'([a-z_.]+)',\s*'(\{[a-z_.,]*\})',\s*(true|false),\s*(true|false),\s*(null|'\{[a-z_,]*\}'),\s*\d+\)/g
+  return [...block.matchAll(row)].map((m) => ({
+    key: m[1],
+    area: m[2],
+    labelKey: m[3],
+    dependsOn: parseArray(m[4]),
+    restricted: m[5] === 'true',
+    hasScope: m[6] === 'true',
+    levels: m[7] === 'null' ? null : parseArray(m[7].slice(1, -1)),
+  }))
+}
+
+const lookup = (messages: object, path: string): unknown =>
+  path
+    .split('.')
+    .reduce<unknown>(
+      (node, part) =>
+        node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined,
+      messages,
+    )
+
+describe('catálogo de permissões', () => {
+  const rows = readCatalogFromMigration()
+
+  it('a migration lista as mesmas chaves de PERMISSIONS, sem faltar nem sobrar', () => {
+    expect(rows.length).toBeGreaterThan(0)
+    expect(rows.map((r) => r.key).sort()).toEqual(Object.keys(PERMISSIONS).sort())
+  })
+
+  it('não repete chave na migration', () => {
+    expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length)
+  })
+
+  it('tem 12 áreas distintas, as mesmas de PERMISSION_AREAS', () => {
+    const areas = new Set(rows.map((r) => r.area))
+    expect(areas.size).toBe(12)
+    expect([...areas].sort()).toEqual([...PERMISSION_AREAS].sort())
+  })
+
+  it('área, dependências, restrição, alcance e níveis batem com a migration', () => {
+    for (const r of rows) {
+      const p = PERMISSIONS[r.key as PermissionKey]
+      expect({ key: r.key, area: p.area }).toEqual({ key: r.key, area: r.area })
+      expect({ key: r.key, deps: [...p.dependsOn] }).toEqual({ key: r.key, deps: r.dependsOn })
+      expect({ key: r.key, restricted: p.restricted }).toEqual({
+        key: r.key,
+        restricted: r.restricted,
+      })
+      expect({ key: r.key, scoped: p.hasScope }).toEqual({ key: r.key, scoped: r.hasScope })
+      expect({ key: r.key, levels: p.levels ? [...p.levels] : null }).toEqual({
+        key: r.key,
+        levels: r.levels,
+      })
+    }
+  })
+
+  it('label_key é permissions.<chave>', () => {
+    for (const r of rows) expect(r.labelKey).toBe(`permissions.${r.key}`)
+  })
+
+  it('todo label_key existe nos dois arquivos de mensagens', () => {
+    for (const r of rows) {
+      expect(typeof lookup(ptBR, r.labelKey), `${r.labelKey} em pt-BR`).toBe('string')
+      expect(typeof lookup(ptPT, r.labelKey), `${r.labelKey} em pt-PT`).toBe('string')
+    }
+  })
+
+  it('toda área tem nome nos dois arquivos de mensagens', () => {
+    for (const area of PERMISSION_AREAS) {
+      expect(typeof lookup(ptBR, `permissionAreas.${area}`), `${area} em pt-BR`).toBe('string')
+      expect(typeof lookup(ptPT, `permissionAreas.${area}`), `${area} em pt-PT`).toBe('string')
+    }
+  })
+
+  it('inclui as chaves exigidas pelo desenho', () => {
+    expect(PERMISSIONS['system.audit_view'].restricted).toBe(true)
+    expect(PERMISSIONS['files.view_usage'].area).toBe('files')
+    expect(PERMISSIONS['agenda.change_status'].levels).toEqual(['none', 'via_record', 'free'])
+    expect(PERMISSIONS['patients.finance_edit'].dependsOn).toEqual(['patients.finance_view'])
+  })
+})

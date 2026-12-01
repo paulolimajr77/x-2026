@@ -73,12 +73,22 @@ begin
     );
   end loop;
 
-  -- Vínculos (multi@teste.local é ativo nas duas clínicas, para testar a troca de clínica).
-  insert into public.memberships (organization_id, user_id, collaborator_type, status) values
-    (org_br, u_admin_br, 'administrative',      'active'),
-    (org_pt, u_admin_pt, 'administrative',      'active'),
-    (org_pt, u_prof_pt,  'health_professional', 'active'),
-    (org_br, u_multi,    'administrative',      'active'),
-    (org_pt, u_multi,    'administrative',      'active');
+  -- Perfis padrão de cada clínica: Administrador(a) (protegido) e Profissional.
+  perform app.seed_default_roles(org_br);
+  perform app.seed_default_roles(org_pt);
+
+  -- Vínculos (multi@teste.local é ativo nas duas clínicas, para testar a troca de clínica,
+  -- com perfis diferentes: Profissional na BR e Administrador(a) na PT, para testar a
+  -- avaliação de permissão por clínica).
+  insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
+  select v.org, v.usr, v.ctype, 'active',
+         (select r.id from public.roles r where r.organization_id = v.org and r.name = v.role_name)
+    from (values
+      (org_br, u_admin_br, 'administrative',      'Administrador(a)'),
+      (org_pt, u_admin_pt, 'administrative',      'Administrador(a)'),
+      (org_pt, u_prof_pt,  'health_professional', 'Profissional'),
+      (org_br, u_multi,    'health_professional', 'Profissional'),
+      (org_pt, u_multi,    'administrative',      'Administrador(a)')
+    ) as v(org, usr, ctype, role_name);
 end
 $seed$;
