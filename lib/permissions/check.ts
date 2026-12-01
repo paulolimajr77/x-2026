@@ -34,7 +34,8 @@ export function setPermissionContextResolver(resolver: PermissionContextResolver
   resolveContext = resolver
 }
 
-async function getContext(): Promise<PermissionContext> {
+/** Cliente da sessão e clínica ativa (também usado por lib/modules/check.ts). */
+export async function getContext(): Promise<PermissionContext> {
   if (!resolveContext) {
     throw new Error('Permissões: resolvedor da clínica ativa não configurado (tarefa 0.7)')
   }
