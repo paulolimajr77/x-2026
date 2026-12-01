@@ -2,7 +2,7 @@
 -- toda tabela do esquema public tem RLS ligado, nenhuma view escapa da RLS,
 -- e anon/authenticated não têm privilégio além do concedido de propósito.
 begin;
-select plan(14);
+select plan(17);
 
 -- 1. Nenhuma tabela de public sem RLS.
 select is_empty(
@@ -143,6 +143,50 @@ select is_empty(
                   or 'organization_id' = any (string_to_array(encode(t.tgargs, 'escape'), '\000')))
         ) $$,
   'toda tabela de clínica tem app.guard_immutable_keys travando organization_id'
+);
+
+-- 13. Toda tabela do esquema app também tem RLS ligado (defesa extra: app não é exposto).
+select is_empty(
+  $$ select c.relname::text
+       from pg_class c
+       join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'app'
+        and c.relkind in ('r', 'p')
+        and not c.relrowsecurity $$,
+  'toda tabela de app tem RLS ligado'
+);
+
+-- 14. Nenhum papel do app escreve direto em tabela do esquema app
+-- (só funções security definer do dono escrevem lá).
+select is_empty(
+  $$ select c.relname::text || ':' || r.rol || ':' || p.priv
+       from pg_class c
+       join pg_namespace n on n.oid = c.relnamespace
+       cross join unnest(array['anon', 'authenticated', 'service_role']) as r(rol)
+       cross join unnest(array['INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) as p(priv)
+      where n.nspname = 'app'
+        and c.relkind in ('r', 'p', 'v', 'm', 'f')
+        and has_table_privilege(r.rol, c.oid, p.priv) $$,
+  'anon, authenticated e service_role não escrevem em tabela de app'
+);
+
+-- 15. Toda tabela de clínica em public tem o gatilho de registro de atividades.
+select is_empty(
+  $$ select c.relname::text
+       from pg_class c
+       join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public'
+        and c.relkind in ('r', 'p')
+        and (c.relname = 'organizations'
+             or exists (select 1 from pg_attribute a
+                         where a.attrelid = c.oid and a.attname = 'organization_id' and not a.attisdropped))
+        and not exists (
+          select 1 from pg_trigger t
+           where t.tgrelid = c.oid
+             and not t.tgisinternal
+             and t.tgfoid = 'app.audit_row_change()'::regprocedure
+        ) $$,
+  'toda tabela de clínica tem o gatilho app.audit_row_change'
 );
 
 select * from finish();

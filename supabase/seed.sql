@@ -28,6 +28,12 @@ begin
     raise exception 'seed_only_for_empty_local_db';
   end if;
 
+  -- Segredo do contexto de auditoria: valor FALSO e público, só de desenvolvimento local.
+  -- Tem de ser igual a AUDIT_CONTEXT_SECRET do .env local (ver .env.example).
+  -- Na VPS o valor real é gravado à mão, fora do git (ver migration 20261201000200_audit.sql).
+  insert into app.audit_secret (id, secret)
+    values (true, 'dev-local-audit-secret-falso-nao-usar-em-producao');
+
   -- Clínicas
   insert into public.organizations (id, name, slug, country, currency, locale, timezone) values
     (org_br, 'Clínica Teste BR', 'clinica-teste-br', 'BR', 'BRL', 'pt-BR', 'America/Sao_Paulo'),
