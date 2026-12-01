@@ -176,5 +176,43 @@
     "none": "Sem acesso",
     "via_record": "Ao registrar a evolução",
     "free": "Sem exigir evolução"
+  },
+  "paymentMethods": {
+    "pix": "Pix",
+    "cash": "Dinheiro",
+    "debit_card": "Cartão de débito",
+    "credit_card": "Cartão de crédito",
+    "boleto": "Boleto",
+    "bank_transfer": "Transferência bancária",
+    "wallet_link": "Link de carteira",
+    "wellhub": "Wellhub",
+    "totalpass": "TotalPass",
+    "other": "Outro",
+    "mbway": "MB WAY",
+    "multibanco": "Multibanco",
+    "sepa_transfer": "Transferência SEPA"
+  },
+  "holidays": {
+    "new_year": "Confraternização Universal",
+    "good_friday": "Sexta-feira Santa",
+    "tiradentes": "Tiradentes",
+    "labour_day": "Dia do Trabalhador",
+    "independence_br": "Independência do Brasil",
+    "our_lady_aparecida": "Nossa Senhora Aparecida",
+    "all_souls": "Finados",
+    "republic_day": "Proclamação da República",
+    "black_awareness": "Consciência Negra",
+    "christmas": "Natal",
+    "carnival_monday": "Carnaval (segunda-feira)",
+    "carnival_tuesday": "Carnaval (terça-feira)",
+    "corpus_christi": "Corpus Christi",
+    "easter": "Páscoa",
+    "freedom_day": "Dia da Liberdade",
+    "portugal_day": "Dia de Portugal",
+    "assumption": "Assunção de Nossa Senhora",
+    "republic_day_pt": "Implantação da República",
+    "all_saints": "Todos os Santos",
+    "restoration_independence": "Restauração da Independência",
+    "immaculate_conception": "Imaculada Conceição"
   }
 }
