@@ -169,9 +169,12 @@ revoke all on function app.set_audit_context(text, inet, text, uuid, uuid)
 grant execute on function app.set_audit_context(text, inet, text, uuid, uuid) to service_role;
 
 -- ---------------------------------------------------------------------------
--- Contexto assinado vindo do servidor do app. Devolve o JSON decodificado se a
--- assinatura confere com o segredo do banco e a validade está ok; senão, nulo.
--- Nunca lança erro: cabeçalho ruim só faz o contexto ser ignorado.
+-- Contexto assinado vindo do servidor do app.
+--   sem x-audit-context          -> nulo
+--   aceito                       -> {"status":"ok","ctx":{...}}
+--   recusado                     -> {"status":"rejected","reason":"<motivo>"}
+-- Motivos: missing_signature, no_secret, bad_signature, malformed, expired, invalid_origin.
+-- Nunca lança erro: cabeçalho ruim só faz o contexto ser ignorado (e marcado no registro).
 -- Só é chamada de dentro de funções security definer (lê app.audit_secret).
 -- ---------------------------------------------------------------------------
 create or replace function app.audit_verified_context(p_headers jsonb)
@@ -189,19 +192,25 @@ declare
   v_exp numeric;
   v_now numeric := extract(epoch from now());
 begin
-  if v_ctx is null or v_sig is null or length(v_ctx) > 8192 then
+  if v_ctx is null then
     return null;
+  end if;
+  if v_sig is null then
+    return jsonb_build_object('status', 'rejected', 'reason', 'missing_signature');
+  end if;
+  if length(v_ctx) > 8192 then
+    return jsonb_build_object('status', 'rejected', 'reason', 'malformed');
   end if;
 
   select s.secret into v_secret from app.audit_secret s where s.id;
   if v_secret is null then
-    return null;
+    return jsonb_build_object('status', 'rejected', 'reason', 'no_secret');
   end if;
 
   v_expected := encode(extensions.hmac(v_ctx, v_secret, 'sha256'), 'hex');
   -- Comparação resistente a tempo: compara o HMAC dos dois valores, não os valores.
   if extensions.hmac(v_expected, v_secret, 'sha256') <> extensions.hmac(v_sig, v_secret, 'sha256') then
-    return null;
+    return jsonb_build_object('status', 'rejected', 'reason', 'bad_signature');
   end if;
 
   begin
@@ -210,7 +219,7 @@ begin
       'utf8'
     )::jsonb;
     if jsonb_typeof(v_decoded) <> 'object' then
-      return null;
+      return jsonb_build_object('status', 'rejected', 'reason', 'malformed');
     end if;
     v_exp := (v_decoded ->> 'exp')::numeric;
     -- Campos tipados: se algum não converter, o contexto inteiro é descartado.
@@ -218,19 +227,22 @@ begin
             (v_decoded ->> 'requestedBy')::uuid,
             (v_decoded ->> 'confirmedBy')::uuid;
   exception when others then
-    return null;
+    return jsonb_build_object('status', 'rejected', 'reason', 'malformed');
   end;
 
+  if v_exp is null then
+    return jsonb_build_object('status', 'rejected', 'reason', 'malformed');
+  end if;
   -- Validade: não pode ter passado, nem estar a mais de 5 minutos no futuro.
-  if v_exp is null or v_exp < v_now or v_exp > v_now + 300 then
-    return null;
+  if v_exp < v_now or v_exp > v_now + 300 then
+    return jsonb_build_object('status', 'rejected', 'reason', 'expired');
   end if;
 
   if not coalesce(app.is_audit_origin(v_decoded ->> 'origin'), false) then
-    return null;
+    return jsonb_build_object('status', 'rejected', 'reason', 'invalid_origin');
   end if;
 
-  return v_decoded;
+  return jsonb_build_object('status', 'ok', 'ctx', v_decoded);
 end;
 $$;
 
@@ -244,7 +256,9 @@ create or replace function app.current_audit_context(
   out request_ip inet,
   out user_agent text,
   out requested_by uuid,
-  out confirmed_by uuid
+  out confirmed_by uuid,
+  -- Vai para audit_log.metadata: marca de contexto recusado e IP não verificado.
+  out extra jsonb
 )
 language plpgsql
 stable
@@ -252,9 +266,12 @@ set search_path = ''
 as $$
 declare
   v_headers jsonb;
+  v_check jsonb;
   v_signed jsonb;
   v_role text;
+  v_client_ip inet;
 begin
+  extra := '{}';
   begin
     v_headers := nullif(current_setting('request.headers', true), '')::jsonb;
     if jsonb_typeof(v_headers) <> 'object' then
@@ -266,14 +283,18 @@ begin
 
   -- 1) Contexto assinado pelo servidor do app.
   if v_headers is not null then
-    v_signed := app.audit_verified_context(v_headers);
-    if v_signed is not null then
+    v_check := app.audit_verified_context(v_headers);
+    if v_check ->> 'status' = 'ok' then
+      v_signed := v_check -> 'ctx';
       origin := v_signed ->> 'origin';
       request_ip := (v_signed ->> 'ip')::inet;
       user_agent := left(v_signed ->> 'userAgent', 512);
       requested_by := (v_signed ->> 'requestedBy')::uuid;
       confirmed_by := (v_signed ->> 'confirmedBy')::uuid;
       return;
+    elsif v_check ->> 'status' = 'rejected' then
+      -- Cabeçalho presente mas recusado: não vale, mas fica marcado (para investigar).
+      extra := jsonb_build_object('audit_context', 'rejected', 'audit_context_reason', v_check ->> 'reason');
     end if;
   end if;
 
@@ -297,14 +318,18 @@ begin
     return;
   end if;
 
-  -- 3) Qualquer outro papel (authenticated, anon...): origem ui. IP e user agent dos
-  -- cabeçalhos comuns, só informativos (o cliente pode mentir).
+  -- 3) Qualquer outro papel (authenticated, anon...): origem ui. O IP de x-forwarded-for
+  -- não é verificado (o cliente pode mentir): vai para metadata.client_ip_unverified, nunca
+  -- para request_ip. O user agent é só informativo.
   origin := 'ui';
   begin
-    request_ip := nullif(btrim(split_part(v_headers ->> 'x-forwarded-for', ',', 1)), '')::inet;
+    v_client_ip := nullif(btrim(split_part(v_headers ->> 'x-forwarded-for', ',', 1)), '')::inet;
   exception when others then
-    request_ip := null;
+    v_client_ip := null;
   end;
+  if v_client_ip is not null then
+    extra := extra || jsonb_build_object('client_ip_unverified', host(v_client_ip));
+  end if;
   user_agent := left(v_headers ->> 'user-agent', 512);
 end;
 $$;
@@ -392,13 +417,13 @@ begin
 
   insert into app.audit_log (
     organization_id, actor_user_id, origin, action, entity, entity_id, patient_id,
-    before, after, changed_fields, request_ip, user_agent, requested_by, confirmed_by
+    before, after, changed_fields, request_ip, user_agent, requested_by, confirmed_by, metadata
   ) values (
-    v_org, auth.uid(), v_ctx.origin, lower(tg_op), tg_table_name,
+    v_org, auth.uid(), v_ctx.origin, lower(tg_op), tg_table_schema || '.' || tg_table_name,
     v_src ->> 'id', -- tabela sem coluna id (chave composta) fica com entity_id nulo
     v_patient,
     app.audit_redact(v_old), app.audit_redact(v_new), v_changed,
-    v_ctx.request_ip, v_ctx.user_agent, v_ctx.requested_by, v_ctx.confirmed_by
+    v_ctx.request_ip, v_ctx.user_agent, v_ctx.requested_by, v_ctx.confirmed_by, v_ctx.extra
   );
 
   return null;
@@ -408,9 +433,26 @@ $$;
 revoke all on function app.audit_row_change() from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
+-- TRUNCATE não dispara gatilho de linha: em tabela auditada ele apagaria tudo sem
+-- registro. Bloqueado para todos, inclusive o dono. Código próprio P0L04.
+-- ---------------------------------------------------------------------------
+create or replace function app.audit_truncate_blocked()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  raise exception using errcode = 'P0L04', message = 'audit_truncate_blocked';
+end;
+$$;
+
+revoke all on function app.audit_truncate_blocked() from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
 -- Liga o registro numa tabela. Toda migration de tabela com dado de clínica chama:
 --   select app.enable_audit('public.<tabela>');
 -- Idempotente. Recusa tabelas do esquema app (o registro e o segredo não se auditam).
+-- Também tira TRUNCATE dos papéis do app e liga o bloqueio de TRUNCATE.
 -- ---------------------------------------------------------------------------
 create or replace function app.enable_audit(p_table regclass)
 returns void
@@ -430,6 +472,13 @@ begin
   execute format(
     'create trigger audit_row_change after insert or update or delete on %s '
     'for each row execute function app.audit_row_change()',
+    p_table
+  );
+  execute format('revoke truncate on %s from public, anon, authenticated, service_role', p_table);
+  execute format('drop trigger if exists audit_truncate_blocked on %s', p_table);
+  execute format(
+    'create trigger audit_truncate_blocked before truncate on %s '
+    'for each statement execute function app.audit_truncate_blocked()',
     p_table
   );
 end;
@@ -466,7 +515,9 @@ begin
   ) values (
     p_org, coalesce(p_actor_user_id, auth.uid()), v_ctx.origin, p_action, p_entity, p_entity_id,
     p_patient_id, v_ctx.request_ip, v_ctx.user_agent, v_ctx.requested_by, v_ctx.confirmed_by,
-    coalesce(p_metadata, '{}')
+    -- As chaves de marca são do banco: as que vierem do chamador são descartadas.
+    (coalesce(p_metadata, '{}') - 'audit_context' - 'audit_context_reason' - 'client_ip_unverified')
+      || v_ctx.extra
   );
 end;
 $$;

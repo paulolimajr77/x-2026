@@ -1,10 +1,11 @@
 import { createHmac } from 'node:crypto'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   AUDIT_CONTEXT_HEADER,
   AUDIT_CONTEXT_TTL_SECONDS,
   AUDIT_ORIGINS,
   AUDIT_SIGNATURE_HEADER,
+  createAuditFetch,
   signAuditContext,
   withAuditContext,
   type AuditContext,
@@ -113,11 +114,98 @@ describe('signAuditContext', () => {
   })
 })
 
+type FetchArgs = [RequestInfo | URL, RequestInit | undefined]
+
+function fakeBaseFetch() {
+  return vi.fn(async (...args: FetchArgs) => {
+    void args
+    return new Response('{}', { status: 200 })
+  })
+}
+
+function sentHeaders(base: ReturnType<typeof fakeBaseFetch>, call: number): Headers {
+  return new Headers(base.mock.calls[call][1]?.headers)
+}
+
+describe('createAuditFetch', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('assina no momento de cada pedido: dois pedidos com intervalo têm validade e assinatura novas', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW_MS)
+    const base = fakeBaseFetch()
+    const auditFetch = createAuditFetch({ origin: 'automation' }, SECRET, { fetch: base })
+
+    await auditFetch('http://db.local/rest/v1/a')
+    vi.advanceTimersByTime(90_000) // mais que os 60 s de validade
+    await auditFetch('http://db.local/rest/v1/b')
+
+    const first = sentHeaders(base, 0)
+    const second = sentHeaders(base, 1)
+    expect(decode(first.get(AUDIT_CONTEXT_HEADER)!).exp).toBe(NOW_MS / 1000 + 60)
+    expect(decode(second.get(AUDIT_CONTEXT_HEADER)!).exp).toBe(NOW_MS / 1000 + 90 + 60)
+    expect(second.get(AUDIT_SIGNATURE_HEADER)).not.toBe(first.get(AUDIT_SIGNATURE_HEADER))
+    for (const h of [first, second]) {
+      expect(h.get(AUDIT_SIGNATURE_HEADER)).toBe(
+        createHmac('sha256', SECRET).update(h.get(AUDIT_CONTEXT_HEADER)!).digest('hex'),
+      )
+    }
+  })
+
+  it('preserva os cabeçalhos do pedido e sobrescreve um contexto forjado', async () => {
+    const base = fakeBaseFetch()
+    const auditFetch = createAuditFetch({ origin: 'api' }, SECRET, {
+      fetch: base,
+      now: () => NOW_MS,
+    })
+    await auditFetch('http://db.local/rest/v1/a', {
+      headers: { apikey: 'chave-falsa', [AUDIT_CONTEXT_HEADER]: 'forjado' },
+    })
+    const h = sentHeaders(base, 0)
+    expect(h.get('apikey')).toBe('chave-falsa')
+    expect(decode(h.get(AUDIT_CONTEXT_HEADER)!).origin).toBe('api')
+  })
+
+  it('mantém os cabeçalhos de um Request passado sem init', async () => {
+    const base = fakeBaseFetch()
+    const auditFetch = createAuditFetch({ origin: 'api' }, SECRET, {
+      fetch: base,
+      now: () => NOW_MS,
+    })
+    await auditFetch(new Request('http://db.local/x', { headers: { authorization: 'Bearer t' } }))
+    const h = sentHeaders(base, 0)
+    expect(h.get('authorization')).toBe('Bearer t')
+    expect(h.get(AUDIT_SIGNATURE_HEADER)).toMatch(/^[0-9a-f]{64}$/)
+  })
+
+  it('recusa origem fora da lista e segredo curto ao ser criado', () => {
+    expect(() =>
+      createAuditFetch({ origin: 'root' as AuditContext['origin'] }, SECRET, {
+        fetch: fakeBaseFetch(),
+      }),
+    ).toThrow(/origem/i)
+    expect(() => createAuditFetch({ origin: 'ui' }, 'curto', { fetch: fakeBaseFetch() })).toThrow(
+      /segredo/i,
+    )
+  })
+})
+
 describe('withAuditContext', () => {
-  it('cria o cliente com os cabeçalhos assinados e roda fn com ele', async () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  })
+
+  it('cria o cliente com um fetch que assina cada pedido e roda fn com ele', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW_MS)
+    const base = fakeBaseFetch()
     const client = { name: 'cliente-falso' }
-    const createClient = vi.fn((headers: Record<string, string>) => {
-      void headers
+    let captured: typeof fetch | undefined
+    const createClient = vi.fn((auditFetch: typeof fetch) => {
+      captured = auditFetch
       return client
     })
     const result = await withAuditContext(
@@ -125,20 +213,23 @@ describe('withAuditContext', () => {
       { origin: 'automation', ip: '192.0.2.20' },
       async (db) => {
         expect(db).toBe(client)
+        await captured!('http://db.local/1')
+        vi.advanceTimersByTime(120_000) // fn demorada: pedido depois de 2 min
+        await captured!('http://db.local/2')
         return 42
       },
-      { secret: SECRET, now: () => NOW_MS },
+      { secret: SECRET, fetch: base },
     )
     expect(result).toBe(42)
     expect(createClient).toHaveBeenCalledTimes(1)
-    const headers = createClient.mock.calls[0][0]
-    expect(decode(headers[AUDIT_CONTEXT_HEADER])).toEqual({
+    expect(decode(sentHeaders(base, 0).get(AUDIT_CONTEXT_HEADER)!)).toEqual({
       origin: 'automation',
       ip: '192.0.2.20',
       exp: NOW_MS / 1000 + 60,
     })
-    expect(headers[AUDIT_SIGNATURE_HEADER]).toBe(
-      createHmac('sha256', SECRET).update(headers[AUDIT_CONTEXT_HEADER]).digest('hex'),
+    // o pedido tardio leva um contexto ainda válido no momento do envio
+    expect(decode(sentHeaders(base, 1).get(AUDIT_CONTEXT_HEADER)!).exp).toBe(
+      NOW_MS / 1000 + 120 + 60,
     )
   })
 
@@ -156,29 +247,27 @@ describe('withAuditContext', () => {
 
   it('usa AUDIT_CONTEXT_SECRET do ambiente quando não recebe segredo', async () => {
     vi.stubEnv('AUDIT_CONTEXT_SECRET', SECRET)
-    try {
-      const createClient = vi.fn((headers: Record<string, string>) => headers)
-      const headers = await withAuditContext(createClient, { origin: 'ui' }, async (h) => h, {
-        now: () => NOW_MS,
-      })
-      expect(headers[AUDIT_SIGNATURE_HEADER]).toBe(
-        createHmac('sha256', SECRET).update(headers[AUDIT_CONTEXT_HEADER]).digest('hex'),
-      )
-    } finally {
-      vi.unstubAllEnvs()
-    }
+    const base = fakeBaseFetch()
+    await withAuditContext(
+      (f: typeof fetch) => f,
+      { origin: 'ui' },
+      async (f) => {
+        await f('http://db.local/1')
+      },
+      { fetch: base, now: () => NOW_MS },
+    )
+    const h = sentHeaders(base, 0)
+    expect(h.get(AUDIT_SIGNATURE_HEADER)).toBe(
+      createHmac('sha256', SECRET).update(h.get(AUDIT_CONTEXT_HEADER)!).digest('hex'),
+    )
   })
 
   it('sem segredo no ambiente, falha antes de criar o cliente', async () => {
     vi.stubEnv('AUDIT_CONTEXT_SECRET', '')
-    try {
-      const createClient = vi.fn(() => ({}))
-      await expect(withAuditContext(createClient, { origin: 'ui' }, async () => 1)).rejects.toThrow(
-        /AUDIT_CONTEXT_SECRET/,
-      )
-      expect(createClient).not.toHaveBeenCalled()
-    } finally {
-      vi.unstubAllEnvs()
-    }
+    const createClient = vi.fn(() => ({}))
+    await expect(withAuditContext(createClient, { origin: 'ui' }, async () => 1)).rejects.toThrow(
+      /AUDIT_CONTEXT_SECRET/,
+    )
+    expect(createClient).not.toHaveBeenCalled()
   })
 })

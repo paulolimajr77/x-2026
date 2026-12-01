@@ -2,7 +2,7 @@
 -- toda tabela do esquema public tem RLS ligado, nenhuma view escapa da RLS,
 -- e anon/authenticated não têm privilégio além do concedido de propósito.
 begin;
-select plan(17);
+select plan(19);
 
 -- 1. Nenhuma tabela de public sem RLS.
 select is_empty(
@@ -187,6 +187,30 @@ select is_empty(
              and t.tgfoid = 'app.audit_row_change()'::regprocedure
         ) $$,
   'toda tabela de clínica tem o gatilho app.audit_row_change'
+);
+
+-- 16. Tabela auditada: nenhum papel do app tem TRUNCATE (truncate não passa pelo gatilho de linha).
+select is_empty(
+  $$ select c.relname::text || ':' || r.rol
+       from pg_class c
+       cross join unnest(array['anon', 'authenticated', 'service_role']) as r(rol)
+      where exists (select 1 from pg_trigger t
+                     where t.tgrelid = c.oid and t.tgfoid = 'app.audit_row_change()'::regprocedure)
+        and has_table_privilege(r.rol, c.oid, 'TRUNCATE') $$,
+  'nenhum papel do app tem TRUNCATE em tabela auditada'
+);
+
+-- 17. Tabela auditada tem o bloqueio de TRUNCATE (vale até para o dono).
+select is_empty(
+  $$ select c.relname::text
+       from pg_class c
+      where exists (select 1 from pg_trigger t
+                     where t.tgrelid = c.oid and t.tgfoid = 'app.audit_row_change()'::regprocedure)
+        and not exists (select 1 from pg_trigger t
+                         where t.tgrelid = c.oid
+                           and t.tgfoid = 'app.audit_truncate_blocked()'::regprocedure
+                           and (t.tgtype & 32) <> 0) $$,  -- TRUNCATE
+  'toda tabela auditada tem o gatilho de bloqueio de TRUNCATE'
 );
 
 select * from finish();

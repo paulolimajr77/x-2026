@@ -102,26 +102,60 @@ export function signAuditContext(
   return { [AUDIT_CONTEXT_HEADER]: encoded, [AUDIT_SIGNATURE_HEADER]: signature }
 }
 
-export type WithAuditContextOptions = {
-  /** Segredo HMAC. Padrão: process.env.AUDIT_CONTEXT_SECRET. */
-  secret?: string
+export type AuditFetchOptions = {
   /** Relógio (ms). Padrão: Date.now. */
   now?: () => number
+  /** fetch de base. Padrão: o fetch global. */
+  fetch?: typeof fetch
+}
+
+/**
+ * Devolve um `fetch` que assina o contexto NO MOMENTO de cada pedido (validade de 60 s
+ * contada a partir do envio). Assim um pedido feito muito depois do início continua
+ * com contexto válido. Sobrescreve qualquer x-audit-* que já esteja no pedido.
+ *
+ * Valida origem, IP, UUIDs e segredo na criação, antes de qualquer pedido.
+ */
+export function createAuditFetch(
+  ctx: AuditContext,
+  secret: string,
+  options: AuditFetchOptions = {},
+): typeof fetch {
+  assertValidContext(ctx)
+  assertValidSecret(secret)
+  const now = options.now ?? Date.now
+  const baseFetch = options.fetch ?? globalThis.fetch
+
+  return (input, init) => {
+    const headers = new Headers(
+      init?.headers ?? (input instanceof Request ? input.headers : undefined),
+    )
+    for (const [name, value] of Object.entries(signAuditContext(ctx, secret, now()))) {
+      headers.set(name, value)
+    }
+    return baseFetch(input, { ...init, headers })
+  }
+}
+
+export type WithAuditContextOptions = AuditFetchOptions & {
+  /** Segredo HMAC. Padrão: process.env.AUDIT_CONTEXT_SECRET. */
+  secret?: string
 }
 
 /**
  * Roda `fn` com um cliente do banco que leva o contexto de auditoria assinado em todas as
  * requisições. Cada chamada do supabase-js é uma requisição (e uma transação) separada, por
- * isso o contexto vai em cabeçalho e não num RPC prévio.
+ * isso o contexto vai em cabeçalho e não num RPC prévio. A assinatura é feita a cada
+ * pedido (ver createAuditFetch), não uma vez só no início.
  *
- * `createClient` recebe os cabeçalhos e devolve o cliente, por exemplo:
- *   (headers) => createClient(url, key, { global: { headers }, ...auth })
+ * `createClient` recebe o fetch com auditoria e devolve o cliente, por exemplo:
+ *   (auditFetch) => createClient(url, key, { global: { fetch: auditFetch }, ...auth })
  * O tipo do cliente é genérico para este módulo não depender do supabase-js.
  *
  * Valida origem, IP, UUIDs e segredo ANTES de criar o cliente ou rodar `fn`.
  */
 export async function withAuditContext<C, T>(
-  createClient: (headers: Record<string, string>) => C,
+  createClient: (auditFetch: typeof fetch) => C,
   ctx: AuditContext,
   fn: (db: C) => Promise<T>,
   options: WithAuditContextOptions = {},
@@ -131,6 +165,6 @@ export async function withAuditContext<C, T>(
   if (!secret) {
     throw new Error('AUDIT_CONTEXT_SECRET não configurado')
   }
-  const headers = signAuditContext(ctx, secret, (options.now ?? Date.now)())
-  return fn(createClient({ ...headers }))
+  const auditFetch = createAuditFetch(ctx, secret, { now: options.now, fetch: options.fetch })
+  return fn(createClient(auditFetch))
 }
