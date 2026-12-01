@@ -104,6 +104,19 @@ describe('signAuditContext', () => {
     )
   })
 
+  it('leva o usuário atendido em `sub` (o banco recusa se não for o auth.uid(): wrong_user)', () => {
+    const headers = signAuditContext({ origin: 'ui', userId: UX }, SECRET, NOW_MS)
+    expect(decode(headers[AUDIT_CONTEXT_HEADER])).toEqual({
+      origin: 'ui',
+      sub: UX,
+      exp: NOW_MS / 1000 + 60,
+    })
+  })
+
+  it('recusa userId que não é UUID', () => {
+    expect(() => signAuditContext({ origin: 'ui', userId: 'x' }, SECRET, NOW_MS)).toThrow(/userId/)
+  })
+
   it('assistente exige quem pediu e quem confirmou', () => {
     expect(() =>
       signAuditContext({ origin: 'assistant', requestedBy: UX }, SECRET, NOW_MS),

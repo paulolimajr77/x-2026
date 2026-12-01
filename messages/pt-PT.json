@@ -4,7 +4,34 @@
     "description": "Gestão de clínicas com assistente de IA"
   },
   "home": {
-    "title": "Início"
+    "title": "Início",
+    "welcome": "Bem-vindo(a)! Aqui acompanha o dia a dia da sua clínica."
+  },
+  "login": {
+    "title": "Entrar",
+    "subtitle": "Utilize o seu e-mail e palavra-passe para aceder à clínica.",
+    "email": "E-mail",
+    "password": "Palavra-passe",
+    "submit": "Entrar",
+    "submitting": "A entrar...",
+    "or": "ou",
+    "google": "Entrar com Google"
+  },
+  "errors": {
+    "invalidCredentials": "E-mail ou palavra-passe incorretos.",
+    "rateLimited": "Demasiadas tentativas. Aguarde alguns minutos e tente novamente.",
+    "unavailable": "Não foi possível entrar agora. Tente novamente dentro de instantes.",
+    "oauth": "Não foi possível entrar com o Google. Utilize uma conta já registada na clínica."
+  },
+  "noClinic": {
+    "title": "Nenhuma clínica disponível",
+    "description": "O seu utilizador não tem acesso ativo a nenhuma clínica. Peça ao administrador da clínica para ativar o seu acesso."
+  },
+  "header": {
+    "activeClinic": "Clínica ativa",
+    "switchClinic": "Mudar de clínica",
+    "switchSubmit": "Mudar",
+    "logout": "Sair"
   },
   "permissions": {
     "agenda": {

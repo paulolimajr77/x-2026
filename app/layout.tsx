@@ -3,6 +3,8 @@ import { NextIntlClientProvider } from 'next-intl'
 import { getLocale, getTranslations } from 'next-intl/server'
 import { Inter } from 'next/font/google'
 import './globals.css'
+// Liga a clínica ativa às checagens de permissão e módulo (só servidor).
+import '@/lib/tenancy/bootstrap'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 
