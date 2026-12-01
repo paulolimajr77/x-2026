@@ -5,6 +5,16 @@
 -- Senha de todos os usuários de teste: definida UMA vez abaixo (dev_password).
 -- É falsa e pública de propósito (mesmo exemplo comentado no .env.example).
 
+-- Trava: só roda em banco vazio (o `db reset` local deixa vazio). Banco com usuários
+-- ou clínicas (VPS, produção, base de alguém) recusa e não grava nada.
+do $guard$
+begin
+  if exists (select 1 from auth.users) or exists (select 1 from public.organizations) then
+    raise exception 'seed_only_for_empty_local_db';
+  end if;
+end
+$guard$;
+
 do $seed$
 declare
   dev_password constant text := 'senha-dev-local-123';

@@ -86,8 +86,52 @@ revoke all on function app.user_org_ids() from public, anon;
 grant execute on function app.user_org_ids() to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
--- Trava de moeda
+-- Convenção de gatilhos-guarda: nome com prefixo zz_ para rodar POR ÚLTIMO entre os
+-- BEFORE (o Postgres dispara em ordem alfabética). Assim a guarda vê o valor final,
+-- depois de qualquer gatilho que normalize a linha.
+-- Códigos de erro próprios (classe P0L): P0L01 = currency_locked, P0L02 = immutable_key.
 -- ---------------------------------------------------------------------------
+
+-- Chaves de tenant imutáveis. Regra: TODA tabela com dado de clínica ganha este gatilho
+-- com id, organization_id e as demais chaves de vínculo. Vale até para postgres e
+-- service_role: mover uma linha de clínica é vazamento, não edição.
+-- Uso: execute function app.guard_immutable_keys('id', 'organization_id', ...).
+create or replace function app.guard_immutable_keys()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  col text;
+  old_row jsonb := to_jsonb(old);
+  new_row jsonb := to_jsonb(new);
+begin
+  if tg_nargs = 0 then
+    raise exception 'guard_immutable_keys sem colunas em %', tg_table_name;
+  end if;
+  foreach col in array tg_argv loop
+    if not (old_row ? col) then
+      raise exception 'guard_immutable_keys: coluna % não existe em %', col, tg_table_name;
+    end if;
+    if (new_row -> col) is distinct from (old_row -> col) then
+      raise exception using errcode = 'P0L02', message = 'immutable_key';
+    end if;
+  end loop;
+  return new;
+end;
+$$;
+
+revoke all on function app.guard_immutable_keys() from public, anon, authenticated;
+
+create trigger zz_guard_immutable_keys
+  before update on public.organizations
+  for each row execute function app.guard_immutable_keys('id');
+
+create trigger zz_guard_immutable_keys
+  before update on public.memberships
+  for each row execute function app.guard_immutable_keys('id', 'organization_id', 'user_id');
+
+-- Trava de moeda
 create or replace function app.guard_currency_lock()
 returns trigger
 language plpgsql
@@ -98,7 +142,7 @@ begin
     if new.currency_locked_at is null
        or new.country is distinct from old.country
        or new.currency is distinct from old.currency then
-      raise exception 'currency_locked';
+      raise exception using errcode = 'P0L01', message = 'currency_locked';
     end if;
   end if;
   return new;
@@ -107,7 +151,7 @@ $$;
 
 revoke all on function app.guard_currency_lock() from public, anon, authenticated;
 
-create trigger organizations_guard_currency_lock
+create trigger zz_guard_currency_lock
   before update on public.organizations
   for each row execute function app.guard_currency_lock();
 

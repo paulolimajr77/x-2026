@@ -1,7 +1,8 @@
 -- Garantias globais de esquema (fato de SCHEMA, não de estado):
--- toda tabela do esquema public tem RLS ligado e o papel anon não tem privilégio em nenhuma.
+-- toda tabela do esquema public tem RLS ligado, nenhuma view escapa da RLS,
+-- e anon/authenticated não têm privilégio além do concedido de propósito.
 begin;
-select plan(9);
+select plan(14);
 
 -- 1. Nenhuma tabela de public sem RLS.
 select is_empty(
@@ -14,33 +15,86 @@ select is_empty(
   'toda tabela de public tem RLS ligado'
 );
 
--- 2. Pelo menos as tabelas desta tarefa existem (o teste 1 não passa "por vazio").
+-- 2. View em public só com security_invoker (senão roda com o dono e fura a RLS).
+select is_empty(
+  $$ select c.relname::text
+       from pg_class c
+       join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public'
+        and c.relkind = 'v'
+        and not exists (
+          select 1 from unnest(coalesce(c.reloptions, '{}'::text[])) o
+           where lower(o) in ('security_invoker=true', 'security_invoker=on', 'security_invoker=1')
+        ) $$,
+  'toda view de public tem security_invoker'
+);
+
+-- 3. Materialized view e foreign table não têm RLS: proibidas em public.
+select is_empty(
+  $$ select c.relname::text || ':' || c.relkind::text
+       from pg_class c
+       join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public'
+        and c.relkind in ('m', 'f') $$,
+  'public não tem materialized view nem foreign table'
+);
+
+-- 4. As tabelas desta tarefa existem (os testes acima não passam "por vazio").
 select tables_are(
   'public',
   array['organizations', 'memberships'],
   'public tem exatamente as tabelas esperadas'
 );
 
--- 3. anon não tem nenhum privilégio em tabela de public.
+-- 5. anon: nenhum privilégio em tabela, view, matview ou foreign table de public.
 select is_empty(
-  $$ select table_name::text || ':' || privilege_type::text
-       from information_schema.role_table_grants
-      where table_schema = 'public'
-        and grantee in ('anon', 'PUBLIC') $$,
-  'anon e PUBLIC não têm privilégio em tabela de public'
+  $$ select c.relname::text || ':' || p.priv
+       from pg_class c
+       join pg_namespace n on n.oid = c.relnamespace
+       cross join unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) as p(priv)
+      where n.nspname = 'public'
+        and c.relkind in ('r', 'p', 'v', 'm', 'f')
+        and has_table_privilege('anon', c.oid, p.priv) $$,
+  'anon não tem privilégio em relação de public'
 );
 
--- 4. authenticated só tem SELECT nas tabelas de public.
+-- 6. authenticated: nada além de SELECT em relação de public.
 select is_empty(
-  $$ select table_name::text || ':' || privilege_type::text
-       from information_schema.role_table_grants
-      where table_schema = 'public'
-        and grantee = 'authenticated'
-        and privilege_type <> 'SELECT' $$,
-  'authenticated só tem SELECT em public'
+  $$ select c.relname::text || ':' || p.priv
+       from pg_class c
+       join pg_namespace n on n.oid = c.relnamespace
+       cross join unnest(array['INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) as p(priv)
+      where n.nspname = 'public'
+        and c.relkind in ('r', 'p', 'v', 'm', 'f')
+        and has_table_privilege('authenticated', c.oid, p.priv) $$,
+  'authenticated só tem SELECT em relação de public'
 );
 
--- 5. Tabela nova em public não herda privilégio para anon/authenticated (default privileges).
+-- 7. Sequências de public: anon nada; authenticated nada além de SELECT.
+select is_empty(
+  $$ select c.relname::text || ':' || r.rol || ':' || p.priv
+       from pg_class c
+       join pg_namespace n on n.oid = c.relnamespace
+       cross join (values ('anon', 'SELECT'), ('anon', 'USAGE'), ('anon', 'UPDATE'),
+                          ('authenticated', 'USAGE'), ('authenticated', 'UPDATE')) as r(rol, priv)
+       cross join lateral (select r.priv) as p(priv)
+      where n.nspname = 'public'
+        and c.relkind = 'S'
+        and has_sequence_privilege(r.rol, c.oid, p.priv) $$,
+  'anon e authenticated sem privilégio indevido em sequência de public'
+);
+
+-- 8. anon não executa nenhuma função de public.
+select is_empty(
+  $$ select p.oid::regprocedure::text
+       from pg_proc p
+       join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public'
+        and has_function_privilege('anon', p.oid, 'EXECUTE') $$,
+  'anon não executa função de public'
+);
+
+-- 9. Tabela nova em public não herda privilégio para anon/authenticated (default privileges).
 create table public.zz_default_priv_probe (id int);
 select ok(
   not has_table_privilege('anon', 'public.zz_default_priv_probe', 'SELECT')
@@ -49,7 +103,7 @@ select ok(
   'tabela nova em public nasce sem privilégio para anon e authenticated'
 );
 
--- 6. Esquema app: anon não usa; authenticated usa.
+-- 10. Esquema app: anon não usa; authenticated usa.
 select ok(
   not has_schema_privilege('anon', 'app', 'USAGE'),
   'anon não tem USAGE no esquema app'
@@ -59,7 +113,7 @@ select ok(
   'authenticated tem USAGE no esquema app'
 );
 
--- 7. app.user_org_ids: anon não executa; authenticated executa.
+-- 11. app.user_org_ids: anon não executa; authenticated executa.
 select ok(
   not has_function_privilege('anon', 'app.user_org_ids()', 'EXECUTE'),
   'anon não executa app.user_org_ids()'
@@ -67,6 +121,25 @@ select ok(
 select ok(
   has_function_privilege('authenticated', 'app.user_org_ids()', 'EXECUTE'),
   'authenticated executa app.user_org_ids()'
+);
+
+-- 12. Toda tabela com organization_id em public tem a trava de chaves imutáveis.
+select is_empty(
+  $$ select c.relname::text
+       from pg_class c
+       join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public'
+        and c.relkind in ('r', 'p')
+        and (c.relname = 'organizations'
+             or exists (select 1 from pg_attribute a
+                         where a.attrelid = c.oid and a.attname = 'organization_id' and not a.attisdropped))
+        and not exists (
+          select 1 from pg_trigger t
+           where t.tgrelid = c.oid
+             and not t.tgisinternal
+             and t.tgfoid = 'app.guard_immutable_keys()'::regprocedure
+        ) $$,
+  'toda tabela de clínica tem o gatilho app.guard_immutable_keys'
 );
 
 select * from finish();
