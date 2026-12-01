@@ -68,11 +68,16 @@ test('usuário de duas clínicas troca de clínica e o nome no menu muda', async
 test('senha errada mostra o erro, não revela se o e-mail existe e gera login_failed', async ({
   page,
 }) => {
-  const [{ now }] = await query<{ now: Date }>('select now() as now', [])
+  // login_failed repetido do mesmo e-mail colapsa em 5 minutos: olhar a janela inteira
+  // mantém o teste estável se ele rodar de novo logo em seguida.
+  const [{ now }] = await query<{ now: Date }>(`select now() - interval '5 minutes' as now`, [])
 
   await login(page, 'admin.br@teste.local', 'senha-errada-de-proposito')
   await expect(page.getByTestId('login-error')).toHaveText(ptBR.errors.invalidCredentials)
   await expect(page).toHaveURL(/\/login/)
+  // Segunda tentativa errada do mesmo e-mail: não pode virar outra linha.
+  await login(page, 'admin.br@teste.local', 'outra-senha-errada')
+  await expect(page.getByTestId('login-error')).toHaveText(ptBR.errors.invalidCredentials)
 
   // E-mail que não existe: exatamente a mesma mensagem.
   const unknown = `ninguem-${Date.now()}@teste.local`
@@ -81,7 +86,8 @@ test('senha errada mostra o erro, não revela se o e-mail existe e gera login_fa
 
   const known = await query<{ organization_id: string; origin: string; entity: string }>(
     `select organization_id::text, origin, entity from app.audit_log
-      where action = 'login_failed' and actor_user_id = $1 and occurred_at >= $2`,
+      where action = 'login_failed' and actor_user_id is null
+        and metadata ->> 'target_user_id' = $1 and occurred_at >= $2`,
     [ADMIN_BR_ID, now],
   )
   expect(known).toEqual([{ organization_id: ORG_BR.id, origin: 'ui', entity: 'auth.session' }])

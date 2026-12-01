@@ -24,5 +24,9 @@ export function safeNextPath(value: unknown): string {
   if (url.origin !== PLACEHOLDER_ORIGIN) return '/'
   // Não volta para as telas de entrada (evita laço).
   if (url.pathname === '/login' || url.pathname.startsWith('/auth/')) return '/'
-  return `${url.pathname}${url.search}${url.hash}`
+  const out = `${url.pathname}${url.search}${url.hash}`
+  // Depois de normalizar (ex.: '/.//evil.example' vira '//evil.example') ainda tem de
+  // começar com UMA barra (a barra invertida já foi recusada acima).
+  if (!out.startsWith('/') || out.startsWith('//')) return '/'
+  return out
 }

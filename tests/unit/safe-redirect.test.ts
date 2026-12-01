@@ -33,6 +33,20 @@ describe('safeNextPath (sem open redirect)', () => {
     }
   })
 
+  it('recusa saída que vira protocolo relativo depois de normalizar (dot-segments)', () => {
+    for (const bad of ['/.//evil.example', '/a/..//evil.example', '/..//evil.example']) {
+      expect(safeNextPath(bad), bad).toBe('/')
+    }
+    expect(safeNextPath('/a/../b')).toBe('/b')
+  })
+
+  it('é idempotente: a saída aceita passa de novo igual', () => {
+    for (const ok of ['/agenda', '/a/../b?x=1#y', '/pacientes?id=1#ficha']) {
+      const once = safeNextPath(ok)
+      expect(safeNextPath(once)).toBe(once)
+    }
+  })
+
   it('não volta para as próprias telas de entrada (evita laço)', () => {
     expect(safeNextPath('/login')).toBe('/')
     expect(safeNextPath('/auth/callback?code=x')).toBe('/')

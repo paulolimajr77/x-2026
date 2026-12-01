@@ -1,7 +1,7 @@
 -- Eventos de sessão (login, logout, login_failed), contexto de auditoria preso ao usuário
 -- (sub = auth.uid()) e convenção de entity em log_event. Tudo dentro de begin/rollback.
 begin;
-select plan(29);
+select plan(32);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -130,7 +130,8 @@ select public.log_auth_event('login_failed', 'duas.clinicas@TESTE050.local',
 reset role;
 select is(
   (select array_agg(organization_id::text order by organization_id::text) from app.audit_log
-    where action = 'login_failed' and actor_user_id = '50000000-0000-4000-8000-000000000001'),
+    where action = 'login_failed' and actor_user_id is null
+      and metadata ->> 'target_user_id' = '50000000-0000-4000-8000-000000000001'),
   array['a5000000-0000-4000-8000-00000000000a', 'b5000000-0000-4000-8000-00000000000b'],
   'e-mail conhecido: uma linha por clínica com vínculo ativo (a inativa fica de fora)'
 );
@@ -138,8 +139,33 @@ select ok(
   (select bool_and(origin = 'ui' and entity = 'auth.session' and not (metadata ? 'client_ip_unverified')
                    and metadata ->> 'email_sha256' = pg_temp.sha('duas.clinicas@teste050.local'))
      from app.audit_log
-    where action = 'login_failed' and actor_user_id = '50000000-0000-4000-8000-000000000001'),
+    where action = 'login_failed' and actor_user_id is null
+      and metadata ->> 'target_user_id' = '50000000-0000-4000-8000-000000000001'),
   'e-mail conhecido: origem ui, hash do e-mail e IP inválido descartado'
+);
+
+-- Repetição colapsa: mesma clínica e mesmo e-mail em 5 minutos não gera outra linha.
+set local role service_role;
+select public.log_auth_event('login_failed', 'duas.clinicas@teste050.local', '{"user_agent":"navegador-y"}', null);
+select public.log_auth_event('login_failed', 'Ninguem@Teste050.local', '{}', null);
+reset role;
+select is(
+  (select count(*)::int from app.audit_log
+    where action = 'login_failed' and metadata ->> 'target_user_id' = '50000000-0000-4000-8000-000000000001'),
+  2,
+  'login_failed repetido do mesmo e-mail colapsa (continua uma linha por clínica)'
+);
+select is(
+  (select count(*)::int from app.audit_log
+    where action = 'login_failed' and metadata ->> 'email_sha256' = pg_temp.sha('ninguem@teste050.local')),
+  1,
+  'login_failed repetido de e-mail desconhecido colapsa'
+);
+select is(
+  (select count(*)::int from app.audit_log
+    where action = 'login_failed' and actor_user_id is not null),
+  0,
+  'login_failed nunca grava ator'
 );
 
 -- login com o id do usuário da sessão.

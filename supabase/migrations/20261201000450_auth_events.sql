@@ -157,12 +157,16 @@ grant execute on function app.log_event(uuid, text, text, text, uuid, jsonb, uui
 --              e-mail em minúsculas (metadata.email_sha256), para investigar tentativas.
 --   p_metadata só estas chaves são aproveitadas (o resto é descartado):
 --              ip (vira metadata.client_ip_unverified, se for IP válido),
---              user_agent (coluna user_agent, até 512), provider (password | google).
+--              user_agent (coluna user_agent, até 200), provider (password | google).
 --   p_user_id  usuário da sessão (login/logout com sessão conhecida). Sem ele, o usuário
 --              é procurado pelo e-mail.
 -- Linhas: uma por clínica em que o usuário tem vínculo ATIVO (organization_id dela, ator =
 -- o usuário). Usuário sem clínica ativa: uma linha da plataforma (organization_id nulo)
 -- com o ator. Usuário desconhecido: uma linha da plataforma sem ator.
+-- login_failed nunca tem ator (quem errou a senha não provou ser o usuário): o usuário
+-- alvo vai em metadata.target_user_id. Repetição colapsa: se já existe login_failed da
+-- mesma clínica com o mesmo email_sha256 nos últimos 5 minutos, não grava outra linha
+-- (impede encher o registro com tentativas em série).
 -- Origem sempre 'ui' (é o usuário tentando entrar pela tela). Entity 'auth.session'.
 -- ---------------------------------------------------------------------------
 create or replace function public.log_auth_event(
@@ -219,7 +223,7 @@ begin
   if v_ip is not null then
     v_meta := v_meta || jsonb_build_object('client_ip_unverified', host(v_ip));
   end if;
-  v_ua := left(nullif(p_metadata ->> 'user_agent', ''), 512);
+  v_ua := left(nullif(p_metadata ->> 'user_agent', ''), 200);
   if (p_metadata ->> 'provider') in ('password', 'google') then
     v_meta := v_meta || jsonb_build_object('provider', p_metadata ->> 'provider');
   end if;
@@ -236,12 +240,26 @@ begin
     v_orgs := array[null::uuid];
   end if;
 
+  if p_action = 'login_failed' and v_user is not null then
+    v_meta := v_meta || jsonb_build_object('target_user_id', v_user);
+  end if;
+
   foreach v_org in array v_orgs loop
+    if p_action = 'login_failed' and v_email_hash is not null and exists (
+      select 1 from app.audit_log l
+       where l.action = 'login_failed'
+         and l.organization_id is not distinct from v_org
+         and l.metadata ->> 'email_sha256' = v_email_hash
+         and l.occurred_at > now() - interval '5 minutes'
+    ) then
+      continue;
+    end if;
     insert into app.audit_log (
       organization_id, actor_user_id, origin, action, entity, entity_id,
       request_ip, user_agent, metadata
     ) values (
-      v_org, v_user, 'ui', p_action, 'auth.session', null,
+      v_org, case when p_action = 'login_failed' then null else v_user end,
+      'ui', p_action, 'auth.session', null,
       null, v_ua, v_meta
     );
   end loop;

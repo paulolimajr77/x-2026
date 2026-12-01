@@ -4,6 +4,7 @@
 import 'server-only'
 import { headers } from 'next/headers'
 import { isIP } from 'node:net'
+import { trustedClientIp } from '@/lib/auth/client-ip'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 
 export type AuthEventAction = 'login' | 'logout' | 'login_failed'
@@ -16,10 +17,12 @@ export type AuthEventInput = {
 
 async function requestMeta(): Promise<{ ip?: string; user_agent?: string }> {
   const h = await headers()
-  // IP informado pelo cliente/proxy: o banco o guarda como "não verificado".
+  // IP do cabeçalho confiável (TRUSTED_CLIENT_IP_HEADER) ou, na falta dele, o informado pelo
+  // cliente/proxy: o banco o guarda sempre como "não verificado".
   const forwarded = h.get('x-forwarded-for')?.split(',')[0]?.trim()
-  const ip = forwarded && isIP(forwarded) !== 0 ? forwarded : undefined
-  const userAgent = h.get('user-agent')?.slice(0, 512) || undefined
+  const ip =
+    (await trustedClientIp()) ?? (forwarded && isIP(forwarded) !== 0 ? forwarded : undefined)
+  const userAgent = h.get('user-agent')?.slice(0, 200) || undefined
   return { ...(ip ? { ip } : {}), ...(userAgent ? { user_agent: userAgent } : {}) }
 }
 

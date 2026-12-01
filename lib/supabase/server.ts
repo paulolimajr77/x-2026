@@ -11,6 +11,8 @@ import { supabasePublicEnv } from './env'
 type ServerClientOptions = {
   /** fetch alternativo (ex.: o que assina o contexto de auditoria). */
   fetch?: typeof fetch
+  /** cabeçalhos extras para o Supabase (ex.: IP real do cliente para o limite de tentativas). */
+  headers?: Record<string, string>
 }
 
 /**
@@ -35,7 +37,14 @@ export async function createSupabaseServerClient(
         }
       },
     },
-    ...(options.fetch ? { global: { fetch: options.fetch } } : {}),
+    ...(options.fetch || options.headers
+      ? {
+          global: {
+            ...(options.fetch ? { fetch: options.fetch } : {}),
+            ...(options.headers ? { headers: options.headers } : {}),
+          },
+        }
+      : {}),
   })
 }
 

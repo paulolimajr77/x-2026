@@ -2,9 +2,9 @@
 // Ações de servidor da autenticação: entrar (e-mail e senha / Google) e sair.
 // Limite de tentativas: fica com o Supabase Auth ([auth.rate_limit] em supabase/config.toml
 // e GOTRUE_RATE_LIMIT_* na VPS). Quando ele recusa por excesso (HTTP 429), a tela avisa.
-import { headers } from 'next/headers'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { authForwardHeaders } from '@/lib/auth/client-ip'
 import { logAuthEvent } from '@/lib/auth/events'
 import { safeNextPath } from '@/lib/auth/redirect'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
@@ -41,19 +41,20 @@ export async function loginWithPassword(
   const password = field(formData, 'password')
   const next = safeNextPath(field(formData, 'next'))
 
+  // Entrada malformada nem chega ao Supabase e NÃO gera registro: quem manda lixo não
+  // pode encher o registro de atividades.
   if (!email || !password || email.length > MAX_EMAIL || password.length > MAX_PASSWORD) {
-    await logQuietly(() =>
-      logAuthEvent('login_failed', { email: email.slice(0, MAX_EMAIL), provider: 'password' }),
-    )
     return { error: 'invalidCredentials' }
   }
 
-  const supabase = await createSupabaseServerClient()
+  const supabase = await createSupabaseServerClient({ headers: await authForwardHeaders() })
   const { data, error } = await supabase.auth.signInWithPassword({ email, password })
 
   if (error || !data.user) {
+    // Bloqueio por excesso de tentativas (429) também não gera registro.
+    if (error?.status === 429) return { error: 'rateLimited' }
     await logQuietly(() => logAuthEvent('login_failed', { email, provider: 'password' }))
-    return { error: error?.status === 429 ? 'rateLimited' : 'invalidCredentials' }
+    return { error: 'invalidCredentials' }
   }
 
   // Lei 3: tudo é registrado. Se o registro do login falhar, a sessão não fica aberta.
@@ -68,13 +69,18 @@ export async function loginWithPassword(
   redirect(next)
 }
 
-async function requestOrigin(): Promise<string> {
-  const h = await headers()
-  const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost:3000'
-  const proto =
-    h.get('x-forwarded-proto') ??
-    (host.startsWith('localhost') || host.startsWith('127.') ? 'http' : 'https')
-  return `${proto}://${host}`
+/**
+ * Origem canônica do site, vinda da configuração (SITE_URL, ou NEXT_PUBLIC_SITE_URL). Nunca
+ * de cabeçalho da requisição (x-forwarded-host/host podem ser forjados e desviar o retorno
+ * do login Google). Sem configuração, só em desenvolvimento cai em http://localhost:3000.
+ */
+function canonicalOrigin(): string {
+  const configured = process.env.SITE_URL || process.env.NEXT_PUBLIC_SITE_URL
+  if (!configured) {
+    if (process.env.NODE_ENV === 'production') throw new Error('SITE_URL não configurado')
+    return 'http://localhost:3000'
+  }
+  return new URL(configured).origin
 }
 
 /**
@@ -86,7 +92,7 @@ async function requestOrigin(): Promise<string> {
 export async function loginWithGoogle(formData: FormData): Promise<void> {
   if (process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED !== 'true') redirect('/login')
   const next = safeNextPath(field(formData, 'next'))
-  const callback = new URL('/auth/callback', await requestOrigin())
+  const callback = new URL('/auth/callback', canonicalOrigin())
   if (next !== '/') callback.searchParams.set('next', next)
 
   const supabase = await createSupabaseServerClient()
