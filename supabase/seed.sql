@@ -5,16 +5,9 @@
 -- Senha de todos os usuários de teste: definida UMA vez abaixo (dev_password).
 -- É falsa e pública de propósito (mesmo exemplo comentado no .env.example).
 
--- Trava: só roda em banco vazio (o `db reset` local deixa vazio). Banco com usuários
--- ou clínicas (VPS, produção, base de alguém) recusa e não grava nada.
-do $guard$
-begin
-  if exists (select 1 from auth.users) or exists (select 1 from public.organizations) then
-    raise exception 'seed_only_for_empty_local_db';
-  end if;
-end
-$guard$;
-
+-- Todo o seed é UM único bloco `do`: a primeira instrução é a trava de banco vazio.
+-- Se ela disparar, o bloco inteiro aborta e nada é gravado, mesmo rodando com
+-- `psql -f` sem ON_ERROR_STOP. Não acrescente instruções fora deste bloco.
 do $seed$
 declare
   dev_password constant text := 'senha-dev-local-123';
@@ -29,6 +22,12 @@ declare
 
   u record;
 begin
+  -- Trava: só roda em banco vazio (o `db reset` local deixa vazio). Banco com usuários
+  -- ou clínicas (VPS, produção, base de alguém) recusa e não grava nada.
+  if exists (select 1 from auth.users) or exists (select 1 from public.organizations) then
+    raise exception 'seed_only_for_empty_local_db';
+  end if;
+
   -- Clínicas
   insert into public.organizations (id, name, slug, country, currency, locale, timezone) values
     (org_br, 'Clínica Teste BR', 'clinica-teste-br', 'BR', 'BRL', 'pt-BR', 'America/Sao_Paulo'),

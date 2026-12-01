@@ -138,8 +138,11 @@ select is_empty(
            where t.tgrelid = c.oid
              and not t.tgisinternal
              and t.tgfoid = 'app.guard_immutable_keys()'::regprocedure
+             -- fora organizations, organization_id precisa estar entre as colunas travadas
+             and (c.relname = 'organizations'
+                  or 'organization_id' = any (string_to_array(encode(t.tgargs, 'escape'), '\000')))
         ) $$,
-  'toda tabela de clínica tem o gatilho app.guard_immutable_keys'
+  'toda tabela de clínica tem app.guard_immutable_keys travando organization_id'
 );
 
 select * from finish();
