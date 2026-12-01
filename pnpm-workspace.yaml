@@ -1,0 +1,11 @@
+# Pacotes autorizados a rodar script de instalação (o pnpm 10 bloqueia por padrão).
+onlyBuiltDependencies:
+  - '@parcel/watcher'
+  - '@swc/core'
+
+overrides:
+  # A partir da 1.16.12 o binário nativo exige um cache com permissões restritas e
+  # não carrega em Windows com as permissões de pasta padrão desta máquina.
+  # 1.16.2 é a última versão compatível com o next-intl (~1.16.0) que carrega.
+  # Rever quando o SWC corrigir.
+  '@swc/core': '1.16.2'
