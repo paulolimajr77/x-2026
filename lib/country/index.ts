@@ -26,18 +26,20 @@ export type PaymentMethodKey =
   | 'sepa_transfer'
 
 export type CountryConfig = {
-  currency: Currency
-  defaultLocale: MoneyLocale
-  defaultTimezone: string
-  taxIdKinds: TaxIdKind[]
-  phonePrefix: '+55' | '+351'
-  postalCodePattern: RegExp
-  paymentMethods: PaymentMethodKey[]
-  insuranceStarterList: string[]
+  readonly currency: Currency
+  readonly defaultLocale: MoneyLocale
+  readonly defaultTimezone: string
+  readonly taxIdKinds: readonly TaxIdKind[]
+  readonly phonePrefix: '+55' | '+351'
+  readonly postalCodePattern: RegExp
+  readonly paymentMethods: readonly PaymentMethodKey[]
+  readonly insuranceStarterList: readonly string[]
   nationalHolidays: (year: number) => Holiday[]
   suggestedHolidays: (year: number) => Holiday[]
 }
 
 export function getCountryConfig(country: CountryCode): CountryConfig {
-  return country === 'BR' ? BR : PT
+  if (country === 'BR') return BR
+  if (country === 'PT') return PT
+  throw new Error(`País sem configuração: ${String(country)}`)
 }

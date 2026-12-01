@@ -7,7 +7,7 @@ export const PT: CountryConfig = {
   defaultTimezone: 'Europe/Lisbon',
   taxIdKinds: ['nif'],
   phonePrefix: '+351',
-  postalCodePattern: /^\d{4}-\d{3}$/,
+  postalCodePattern: /^\d{4}-?\d{3}$/,
   paymentMethods: [
     'mbway',
     'multibanco',

@@ -19,11 +19,21 @@ describe('validateTaxId', () => {
     expect(validateTaxId('cnpj', '11.222.333/0001-82')).toBe(false)
     expect(validateTaxId('cnpj', '00.000.000/0000-00')).toBe(false)
   })
+  it('CNPJ alfanumérico (a partir de jul/2026)', () => {
+    expect(validateTaxId('cnpj', '12.ABC.345/01DE-35')).toBe(true)
+    expect(validateTaxId('cnpj', '12abc34501de35')).toBe(true)
+    expect(validateTaxId('cnpj', '12.ABC.345/01DE-36')).toBe(false)
+    expect(validateTaxId('cnpj', '12.ABC.345/01DE-3A')).toBe(false)
+  })
+  it('tipo de documento desconhecido é recusado', () => {
+    expect(validateTaxId('ssn' as never, '123456789')).toBe(false)
+  })
   it('NIF: aceita válido e recusa dígito errado, tamanho e prefixo inexistente', () => {
     expect(validateTaxId('nif', '123456789')).toBe(true)
     expect(validateTaxId('nif', '123 456 789')).toBe(true)
     expect(validateTaxId('nif', '123456788')).toBe(false)
     expect(validateTaxId('nif', '12345678')).toBe(false)
     expect(validateTaxId('nif', '423456780')).toBe(false)
+    expect(validateTaxId('nif', '730000000')).toBe(false)
   })
 })
