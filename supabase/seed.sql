@@ -19,6 +19,7 @@ declare
   u_admin_pt constant uuid := '0a000000-0000-4000-8000-000000000002';
   u_prof_pt  constant uuid := '0a000000-0000-4000-8000-000000000003';
   u_multi    constant uuid := '0a000000-0000-4000-8000-000000000004';
+  u_platform constant uuid := '0a000000-0000-4000-8000-000000000005';
 
   u record;
 begin
@@ -46,7 +47,8 @@ begin
       (u_admin_br, 'admin.br@teste.local'),
       (u_admin_pt, 'admin.pt@teste.local'),
       (u_prof_pt,  'prof.pt@teste.local'),
-      (u_multi,    'multi@teste.local')
+      (u_multi,    'multi@teste.local'),
+      (u_platform, 'plataforma@teste.local')
     ) as t(id, email)
   loop
     insert into auth.users (
@@ -96,5 +98,9 @@ begin
   insert into public.org_modules (organization_id, module_key, enabled) values
     (org_pt, 'auto_messages', true),
     (org_pt, 'web_chat', true);
+
+  -- Administrador da plataforma (sem clínica): o MFA é cadastrado na tela /admin/mfa.
+  insert into public.platform_admins (user_id, reason)
+    values (u_platform, 'usuário de teste local (seed)');
 end
 $seed$;

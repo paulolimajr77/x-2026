@@ -21,11 +21,13 @@
     "invalidCredentials": "E-mail ou senha incorretos.",
     "rateLimited": "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
     "unavailable": "Não foi possível entrar agora. Tente de novo em instantes.",
-    "oauth": "Não foi possível entrar com o Google. Use uma conta já cadastrada na clínica."
+    "oauth": "Não foi possível entrar com o Google. Use uma conta já cadastrada na clínica.",
+    "invite": "O convite é inválido ou venceu. Peça um novo."
   },
   "noClinic": {
     "title": "Nenhuma clínica disponível",
-    "description": "Seu usuário não tem acesso ativo a nenhuma clínica. Peça ao administrador da clínica para liberar seu acesso."
+    "description": "Seu usuário não tem acesso ativo a nenhuma clínica. Peça ao administrador da clínica para liberar seu acesso.",
+    "adminLink": "Ir para a administração"
   },
   "header": {
     "activeClinic": "Clínica ativa",
@@ -249,5 +251,115 @@
     "emptyDescription": "Quando houver registros, eles aparecem nesta lista.",
     "videoTitle": "Conheça esta tela em 2 minutos",
     "videoDescription": "Um vídeo curto mostra o passo a passo."
+  },
+  "admin": {
+    "title": "Administração da plataforma",
+    "dashboard": "Visão geral",
+    "clinics": "Clínicas",
+    "backToList": "Voltar para as clínicas",
+    "status": {
+      "trial": "Em teste",
+      "active": "Ativas",
+      "suspended": "Suspensas",
+      "closed": "Encerradas"
+    },
+    "statusOne": {
+      "trial": "Em teste",
+      "active": "Ativa",
+      "suspended": "Suspensa",
+      "closed": "Encerrada"
+    },
+    "countries": {
+      "BR": "Brasil",
+      "PT": "Portugal"
+    },
+    "list": {
+      "search": "Buscar por nome ou endereço",
+      "statusFilter": "Situação",
+      "countryFilter": "País",
+      "all": "Todos",
+      "apply": "Filtrar",
+      "newClinic": "Nova clínica",
+      "empty": "Nenhuma clínica encontrada.",
+      "name": "Nome",
+      "slug": "Endereço",
+      "country": "País",
+      "currency": "Moeda",
+      "statusCol": "Situação",
+      "members": "Usuários"
+    },
+    "form": {
+      "title": "Nova clínica",
+      "name": "Nome da clínica",
+      "slug": "Endereço (letras minúsculas, números e hífen)",
+      "country": "País",
+      "currency": "Moeda",
+      "locale": "Idioma",
+      "timezone": "Fuso horário",
+      "adminEmail": "E-mail do primeiro administrador",
+      "create": "Criar clínica"
+    },
+    "detail": {
+      "data": "Dados",
+      "modules": "Módulos",
+      "members": "Membros",
+      "noMembers": "Esta clínica ainda não tem ninguém.",
+      "inviteTitle": "Convidar o primeiro administrador",
+      "invite": "Enviar convite",
+      "inviteSent": "Convite enviado.",
+      "allowance": "Franquia de IA por mês",
+      "save": "Salvar",
+      "enabled": "Ligado",
+      "email": "E-mail",
+      "role": "Perfil",
+      "statusCol": "Situação",
+      "locale": "Idioma",
+      "timezone": "Fuso horário",
+      "createdAt": "Criada em"
+    },
+    "modulesNames": {
+      "auto_messages": "Mensagens automáticas",
+      "ai_agent": "Agente de atendimento",
+      "internal_assistant": "Assistente interno",
+      "ai_records": "Prontuário com IA",
+      "social_channels": "Canais sociais",
+      "web_chat": "Chat no site"
+    },
+    "memberStatus": {
+      "active": "Ativo",
+      "invited": "Convidado",
+      "inactive": "Inativo"
+    },
+    "mfa": {
+      "title": "Verificação em duas etapas",
+      "loading": "Carregando...",
+      "enrollIntro": "Leia o código QR no aplicativo autenticador (ou digite a chave) e informe o código de 6 dígitos.",
+      "secret": "Chave",
+      "verifyIntro": "Informe o código de 6 dígitos do aplicativo autenticador.",
+      "code": "Código",
+      "verify": "Confirmar",
+      "invalidCode": "Código inválido ou vencido. Tente de novo.",
+      "failed": "Não foi possível iniciar a verificação. Atualize a página."
+    },
+    "errors": {
+      "slugTaken": "Já existe uma clínica com este endereço.",
+      "invalidSlug": "Endereço inválido: use letras minúsculas, números e hífen (3 a 60 caracteres).",
+      "invalidName": "Informe o nome da clínica.",
+      "invalidCountry": "País, moeda ou idioma inválido.",
+      "invalidTimezone": "Fuso horário inválido.",
+      "alreadyHasMembers": "Esta clínica já tem equipe.",
+      "inviteFailed": "A clínica foi criada, mas o convite não pôde ser enviado. Tente de novo abaixo.",
+      "invalidEmail": "Informe um e-mail válido.",
+      "invalidAllowance": "Franquia inválida: use um número maior ou igual a zero.",
+      "generic": "Não foi possível concluir. Tente de novo."
+    }
+  },
+  "setPassword": {
+    "title": "Escolha sua senha",
+    "description": "Defina a senha de acesso à clínica.",
+    "password": "Nova senha",
+    "submit": "Salvar e entrar",
+    "tooWeak": "Senha fraca: use pelo menos 10 caracteres, com letras e números.",
+    "failed": "Não foi possível salvar a senha. O convite pode ter vencido; peça um novo."
   }
 }

@@ -5,7 +5,7 @@ import { createServerClient } from '@supabase/ssr'
 import type { SupabaseClient, User } from '@supabase/supabase-js'
 import { cookies, headers } from 'next/headers'
 import { cache } from 'react'
-import { createAuditFetch } from '@/lib/audit/context'
+import { createAuditFetch, type AuditOrigin } from '@/lib/audit/context'
 import { supabasePublicEnv } from './env'
 
 type ServerClientOptions = {
@@ -65,12 +65,14 @@ export const getSessionUser = cache(async (): Promise<User | null> => {
  * O IP não vai no contexto assinado: atrás de proxy reverso o x-forwarded-for pode ser
  * forjado pelo cliente; o banco já guarda o IP do cabeçalho como "não verificado".
  */
-export async function createAuditedServerClient(): Promise<SupabaseClient | null> {
+export async function createAuditedServerClient(
+  origin: AuditOrigin = 'ui',
+): Promise<SupabaseClient | null> {
   const user = await getSessionUser()
   if (!user) return null
   const secret = process.env.AUDIT_CONTEXT_SECRET
   if (!secret) throw new Error('AUDIT_CONTEXT_SECRET não configurado')
   const userAgent = (await headers()).get('user-agent') ?? undefined
-  const auditFetch = createAuditFetch({ origin: 'ui', userId: user.id, userAgent }, secret)
+  const auditFetch = createAuditFetch({ origin, userId: user.id, userAgent }, secret)
   return createSupabaseServerClient({ fetch: auditFetch })
 }

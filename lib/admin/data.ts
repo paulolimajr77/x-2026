@@ -1,0 +1,58 @@
+// SÓ SERVIDOR. Leituras da administração da plataforma (funções platform_* do banco).
+// Só dado de administração: clínica, módulos e membros (e-mail, perfil, situação).
+import 'server-only'
+import { requirePlatformAdmin } from '@/lib/admin/guard'
+import { createSupabaseServerClient } from '@/lib/supabase/server'
+
+export type ClinicStatus = 'trial' | 'active' | 'suspended' | 'closed'
+export const CLINIC_STATUSES: ClinicStatus[] = ['trial', 'active', 'suspended', 'closed']
+
+export type ClinicRow = {
+  id: string
+  name: string
+  slug: string
+  country: 'BR' | 'PT'
+  currency: 'BRL' | 'EUR'
+  status: ClinicStatus
+  created_at: string
+  members: number
+}
+export type ClinicDetail = ClinicRow & { locale: string; timezone: string }
+export type ModuleRow = { module_key: string; enabled: boolean; ai_allowance_cents: number | null }
+export type MemberRow = {
+  user_id: string
+  email: string
+  role_name: string | null
+  collaborator_type: string
+  status: string
+}
+
+async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  const db = await createSupabaseServerClient()
+  const { data, error } = await db.rpc(fn, args)
+  if (error) {
+    // Página e layout renderizam ao mesmo tempo: se a leitura chegou antes do redirecionamento
+    // do layout, o guard decide (404 ou /admin/mfa) em vez de virar erro 500.
+    if (error.message === 'platform_admin_required') await requirePlatformAdmin()
+    throw new Error(`Admin: falha em ${fn}: ${error.message}`)
+  }
+  return data as T
+}
+
+export const clinicCounts = () =>
+  rpc<{ status: ClinicStatus; total: number }[]>('platform_clinic_counts')
+
+export const listClinics = (filters: { search?: string; status?: string; country?: string }) =>
+  rpc<ClinicRow[]>('platform_list_clinics', {
+    p_search: filters.search || null,
+    p_status: filters.status || null,
+    p_country: filters.country || null,
+  })
+
+export async function getClinic(id: string): Promise<ClinicDetail | null> {
+  const rows = await rpc<ClinicDetail[]>('platform_get_clinic', { p_org: id })
+  return rows[0] ?? null
+}
+
+export const listModules = (id: string) => rpc<ModuleRow[]>('platform_list_modules', { p_org: id })
+export const listMembers = (id: string) => rpc<MemberRow[]>('platform_list_members', { p_org: id })
