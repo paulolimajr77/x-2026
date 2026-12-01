@@ -6,6 +6,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { authForwardHeaders } from '@/lib/auth/client-ip'
 import { logAuthEvent } from '@/lib/auth/events'
+import { canonicalOrigin } from '@/lib/auth/origin'
 import { safeNextPath } from '@/lib/auth/redirect'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
 import { ACTIVE_ORG_COOKIE } from '@/lib/tenancy/active-org'
@@ -67,20 +68,6 @@ export async function loginWithPassword(
   }
 
   redirect(next)
-}
-
-/**
- * Origem canônica do site, vinda da configuração (SITE_URL, ou NEXT_PUBLIC_SITE_URL). Nunca
- * de cabeçalho da requisição (x-forwarded-host/host podem ser forjados e desviar o retorno
- * do login Google). Sem configuração, só em desenvolvimento cai em http://localhost:3000.
- */
-function canonicalOrigin(): string {
-  const configured = process.env.SITE_URL || process.env.NEXT_PUBLIC_SITE_URL
-  if (!configured) {
-    if (process.env.NODE_ENV === 'production') throw new Error('SITE_URL não configurado')
-    return 'http://localhost:3000'
-  }
-  return new URL(configured).origin
 }
 
 /**

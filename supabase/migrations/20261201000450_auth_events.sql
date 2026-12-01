@@ -244,11 +244,16 @@ begin
     v_meta := v_meta || jsonb_build_object('target_user_id', v_user);
   end if;
 
+  -- Tentativas simultâneas do mesmo e-mail se enfileiram: o colapso vale também entre elas.
+  if p_action = 'login_failed' and v_email_hash is not null then
+    perform pg_advisory_xact_lock(hashtextextended(v_email_hash, 0));
+  end if;
+
   foreach v_org in array v_orgs loop
     if p_action = 'login_failed' and v_email_hash is not null and exists (
       select 1 from app.audit_log l
        where l.action = 'login_failed'
-         and l.organization_id is not distinct from v_org
+         and (case when v_org is null then l.organization_id is null else l.organization_id = v_org end)
          and l.metadata ->> 'email_sha256' = v_email_hash
          and l.occurred_at > now() - interval '5 minutes'
     ) then
@@ -269,3 +274,8 @@ $$;
 revoke all on function public.log_auth_event(text, text, jsonb, uuid)
   from public, anon, authenticated, service_role;
 grant execute on function public.log_auth_event(text, text, jsonb, uuid) to service_role;
+
+-- Apoia o colapso de login_failed (busca por hash do e-mail e janela de tempo).
+create index if not exists audit_log_login_failed_email_idx
+  on app.audit_log ((metadata ->> 'email_sha256'), occurred_at desc)
+  where action = 'login_failed';

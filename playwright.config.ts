@@ -22,5 +22,7 @@ export default defineConfig({
     url: BASE_URL,
     reuseExistingServer: !isCI,
     timeout: 180_000,
+    // origem canônica do site = a do próprio teste (login Google e callback usam SITE_URL)
+    env: { SITE_URL: BASE_URL },
   },
 })
