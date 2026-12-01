@@ -10,6 +10,8 @@ import { VideoBanner } from './VideoBanner'
 export function PlaygroundDemo() {
   const t = useTranslations('playground')
   const [open, setOpen] = useState(false)
+  // Campo controlado: cada tecla renderiza de novo (o foco não pode se perder).
+  const [text, setText] = useState('')
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-10">
@@ -38,7 +40,12 @@ export function PlaygroundDemo() {
         actionLabel={t('panelAction')}
         onAction={() => setOpen(false)}
       >
-        <input aria-label={t('panelTitle')} className="w-full rounded-md border px-2 py-1" />
+        <input
+          aria-label={t('panelTitle')}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          className="w-full rounded-md border px-2 py-1"
+        />
       </SidePanel>
     </main>
   )

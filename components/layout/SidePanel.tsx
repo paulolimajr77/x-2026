@@ -1,9 +1,7 @@
 'use client'
 import { useTranslations } from 'next-intl'
-import { useEffect, useId, useRef } from 'react'
-
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'
+import { useId, useRef } from 'react'
+import { useFocusTrap } from './use-focus-trap'
 
 /**
  * Painel que desliza da direita, com fundo escurecido e rodapé fixo (Cancelar / ação).
@@ -30,39 +28,7 @@ export function SidePanel({
   const t = useTranslations('shell')
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
-  const openerRef = useRef<HTMLElement | null>(null)
-
-  useEffect(() => {
-    if (!open) return
-    openerRef.current = document.activeElement as HTMLElement | null
-    const panel = panelRef.current
-    panel?.querySelector<HTMLElement>(FOCUSABLE)?.focus()
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        onClose()
-        return
-      }
-      if (e.key !== 'Tab' || !panel) return
-      const nodes = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)]
-      if (nodes.length === 0) return
-      const first = nodes[0]
-      const last = nodes[nodes.length - 1]
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault()
-        last.focus()
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault()
-        first.focus()
-      }
-    }
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      openerRef.current?.focus()
-    }
-  }, [open, onClose])
+  useFocusTrap(panelRef, open, onClose)
 
   if (!open) return null
 
@@ -86,7 +52,7 @@ export function SidePanel({
             onClick={onClose}
             className="rounded-md px-2 py-1"
           >
-            ✕
+            <span aria-hidden="true">✕</span>
           </button>
         </div>
         <div className="flex-1 overflow-y-auto p-4">{children}</div>

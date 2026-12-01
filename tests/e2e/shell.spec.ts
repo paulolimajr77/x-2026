@@ -50,6 +50,16 @@ test('SidePanel abre, Esc fecha e o foco volta ao botão', async ({ page }) => {
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   await expect(dialog).toHaveAttribute('aria-modal', 'true')
+  // Digitar no painel não rouba o foco, e Tab não escapa dele.
+  const field = dialog.getByRole('textbox')
+  await field.focus()
+  await page.keyboard.type('abc')
+  await expect(field).toBeFocused()
+  await expect(field).toHaveValue('abc')
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('Tab')
+    expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+  }
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(opener).toBeFocused()

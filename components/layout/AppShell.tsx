@@ -1,6 +1,8 @@
 'use client'
 import { useTranslations } from 'next-intl'
-import { useEffect, useRef, useState } from 'react'
+import { usePathname } from 'next/navigation'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useFocusTrap } from './use-focus-trap'
 import { Sidebar, type SidebarItem } from './Sidebar'
 
 /**
@@ -21,21 +23,27 @@ export function AppShell({
 }) {
   const t = useTranslations('shell')
   const [open, setOpen] = useState(false)
+  const pathname = usePathname()
   const toggleRef = useRef<HTMLButtonElement>(null)
   const drawerRef = useRef<HTMLDivElement>(null)
 
+  const close = useCallback(() => setOpen(false), [])
+  useFocusTrap(drawerRef, open, close)
+  // Navegou (inclusive pelo botão voltar): a gaveta fecha.
+  const [lastPath, setLastPath] = useState(pathname)
+  if (pathname !== lastPath) {
+    setLastPath(pathname)
+    setOpen(false)
+  }
+  // Se a tela passar a ser larga com a gaveta aberta, ela fecha (o menu fixo assume).
   useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpen(false)
-        toggleRef.current?.focus()
-      }
+    const mq = window.matchMedia('(min-width: 768px)')
+    const onChange = () => {
+      if (mq.matches) setOpen(false)
     }
-    document.addEventListener('keydown', onKey)
-    drawerRef.current?.querySelector<HTMLElement>('a, button')?.focus()
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open])
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
 
   return (
     <div className="flex min-h-screen">
@@ -54,12 +62,15 @@ export function AppShell({
             type="button"
             aria-label={t('closeMenu')}
             className="absolute inset-0 bg-ink/50"
-            onClick={() => {
-              setOpen(false)
-              toggleRef.current?.focus()
-            }}
+            onClick={close}
           />
-          <div ref={drawerRef} className="relative h-full w-64 max-w-[85%] bg-card shadow-xl">
+          <div
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('mainMenu')}
+            className="relative h-full w-64 max-w-[85%] bg-card shadow-xl"
+          >
             <Sidebar items={items} clinicName={clinicName} onNavigate={() => setOpen(false)} />
           </div>
         </div>
@@ -72,10 +83,11 @@ export function AppShell({
             type="button"
             aria-label={t('openMenu')}
             aria-expanded={open}
+            aria-haspopup="dialog"
             onClick={() => setOpen(true)}
             className="ml-3 rounded-md border px-3 py-1 text-sm md:hidden"
           >
-            ☰
+            <span aria-hidden="true">☰</span>
           </button>
           <div className="min-w-0 flex-1">{header}</div>
         </div>
