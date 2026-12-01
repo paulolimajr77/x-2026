@@ -90,5 +90,11 @@ begin
       (org_br, u_multi,    'health_professional', 'Profissional'),
       (org_pt, u_multi,    'administrative',      'Administrador(a)')
     ) as v(org, usr, ctype, role_name);
+
+  -- Módulos comerciais: a clínica PT (a primeira cliente real) com mensagens automáticas e
+  -- chat no site ligados; a BR só com o módulo-base (que vale sem linha).
+  insert into public.org_modules (organization_id, module_key, enabled) values
+    (org_pt, 'auto_messages', true),
+    (org_pt, 'web_chat', true);
 end
 $seed$;
