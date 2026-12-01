@@ -36,6 +36,8 @@ blob-report/
 # --- Supabase local ---
 supabase/.branches/
 supabase/.temp/
+supabase/snippets/
+supabase/signing_keys.json
 
 # --- Sistema e editores ---
 .DS_Store
