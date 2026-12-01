@@ -1,0 +1,9 @@
+{
+  "app": {
+    "name": "Clinic-AI",
+    "description": "Gestão de clínicas com assistente de IA"
+  },
+  "home": {
+    "title": "Início"
+  }
+}
