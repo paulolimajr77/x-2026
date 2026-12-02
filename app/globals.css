@@ -226,6 +226,33 @@
   }
 }
 
+/*
+ * Acima de 700 px a tabela continua tabela: os títulos quebram linha e a coluna de ações
+ * (data-actions) fica presa à direita, para o botão nunca sumir para o lado.
+ */
+@media (width >= 701px) {
+  .table-cards > thead > tr > th {
+    white-space: normal;
+  }
+  .table-cards [data-actions] {
+    position: sticky;
+    right: 0;
+    background: var(--sf);
+  }
+  .table-cards > thead [data-actions] {
+    background: var(--sf2);
+  }
+}
+
+/* No tablet as colunas ficam mais juntas. */
+@media (701px <= width < 1101px) {
+  .table-cards > thead > tr > th,
+  .table-cards > tbody > tr > td {
+    padding-inline: 7px;
+    letter-spacing: 0.02em;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

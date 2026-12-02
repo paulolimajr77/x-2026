@@ -95,7 +95,7 @@ function MemberRow({
         <Badge variant={STATUS_BADGE[member.status]}>{t(`status.${member.status}`)}</Badge>
       </TableCell>
       {canManage ? (
-        <TableCell data-label={t('table.actions')}>
+        <TableCell data-actions data-label={t('table.actions')}>
           <div className="flex flex-wrap items-center gap-2">
             {invited ? (
               <Button type="button" variant="outline" disabled={pending} onClick={resend}>
@@ -278,7 +278,7 @@ export function TeamView({
                   <TableHead>{t('table.role')}</TableHead>
                   <TableHead>{t('table.agenda')}</TableHead>
                   <TableHead>{t('table.status')}</TableHead>
-                  {canManage ? <TableHead>{t('table.actions')}</TableHead> : null}
+                  {canManage ? <TableHead data-actions>{t('table.actions')}</TableHead> : null}
                 </TableRow>
               </TableHeader>
               <TableBody>

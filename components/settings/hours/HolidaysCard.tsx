@@ -39,7 +39,7 @@ type Props = {
   canDelete: boolean
 }
 
-const row = 'flex flex-wrap items-center gap-x-3 gap-y-1 border-t py-2.5'
+const row = 'flex items-center gap-3 border-t py-2.5'
 const sectionTitle = 'text-sm font-bold text-ink'
 
 /** Cartão "Feriados": a lista do ano, nacionais removíveis e restauráveis, sugeridos e novo. */
@@ -131,8 +131,10 @@ export function HolidaysCard({
                 className={row}
               >
                 <span className="w-14 flex-none font-bold text-ink">{shortDate(h.date)}</span>
-                <span className="min-w-0 flex-1 basis-32 break-words text-ink">{h.label}</span>
-                <Badge variant="neutral">{t(`holidays.kind.${h.kind}`)}</Badge>
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="min-w-0 flex-1 basis-28 break-words text-ink">{h.label}</span>
+                  <Badge variant="neutral">{t(`holidays.kind.${h.kind}`)}</Badge>
+                </span>
                 {canDelete ? (
                   <Button
                     type="button"
@@ -164,7 +166,7 @@ export function HolidaysCard({
               {removed.map((h) => (
                 <li key={h.key} className={row}>
                   <span className="w-14 flex-none text-muted-foreground">{shortDate(h.date)}</span>
-                  <span className="min-w-0 flex-1 basis-32 break-words text-muted-foreground">
+                  <span className="min-w-0 flex-1 break-words text-muted-foreground">
                     {h.label}
                   </span>
                   {canCreate ? (

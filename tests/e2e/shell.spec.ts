@@ -589,6 +589,11 @@ test('horários e formas de pagamento: duas colunas no computador, uma no tablet
     expect(await lowButtons(page, 'card-holidays')).toEqual([])
     await page.setViewportSize({ width: 390, height: 800 })
     expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+    // No celular a ação continua na linha do feriado, ao lado do nome.
+    const first = page.locator('[data-testid^="holiday-"]').first()
+    const line = (await first.boundingBox())!
+    const remove = (await first.getByRole('button').boundingBox())!
+    expect(remove.x).toBeGreaterThan(line.x + line.width / 2)
 
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/configuracoes/pagamentos')
@@ -625,17 +630,37 @@ test('janela do serviço no tablet: botões, abas, "…" e confirmação com pel
   await createTempMember(LAYOUT_SERVICE)
   await db(
     `insert into public.services (organization_id, name, duration_min, sells_single, single_price_cents)
-     values ($1, 'Fisioterapia', 50, true, 4500)`,
+     values ($1, 'Fisioterapia', 50, true, 4500),
+            ($1, 'Consulta de psicologia com um nome de serviço bastante comprido', 60, true, 6000)`,
     [LAYOUT_SERVICE.orgId],
   )
   try {
     await page.setViewportSize({ width: 834, height: 1100 })
     await login(page, LAYOUT_SERVICE.email)
     await page.goto('/configuracoes/servicos')
-    await page
-      .getByRole('button', {
-        name: ptPT.services.rowEditNamed.replace('{name}', 'Fisioterapia'),
+    // "Editar" fica à vista em qualquer largura (a coluna de ações não some para o lado), e a
+    // tabela cabe inteira no computador do desenho e no tablet.
+    const outside = () =>
+      page.getByTestId('services-table').evaluate((table) => {
+        const limit = table.parentElement!.getBoundingClientRect().right + 0.5
+        return [...table.querySelectorAll('tbody button')].filter(
+          (b) => b.getBoundingClientRect().right > limit,
+        ).length
       })
+    const hidden = () =>
+      page
+        .getByTestId('services-table')
+        .evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth)
+    for (const width of [1101, 1440, 834, 701]) {
+      await page.setViewportSize({ width, height: 1000 })
+      await expect.poll(outside, `"Editar" fora em ${width} px`).toBe(0)
+      if (width === 1440 || width === 834) {
+        await expect.poll(hidden, `sobra em ${width} px`).toBe(0)
+      }
+    }
+    await page.setViewportSize({ width: 834, height: 1100 })
+    await page
+      .getByRole('button', { name: ptPT.services.rowEditNamed.replace('{name}', 'Fisioterapia') })
       .click()
     const dialog = page.getByTestId('service-dialog')
     await expect(dialog).toBeVisible()
@@ -765,6 +790,22 @@ test('a administração tem a casca da plataforma, em pt-BR, e cabe no tablet e 
     await expect(page).toHaveURL(/\/admin\/clinics$/)
     await expect(menu.getByTestId('admin-nav-clinics')).toHaveAttribute('aria-current', 'page')
 
+    // Busca e filtros cabem numa linha no computador e no tablet.
+    const middle = async (name: 'search' | 'apply') => {
+      const target =
+        name === 'search'
+          ? page.getByRole('searchbox', { name: ptBR.admin.list.search })
+          : page.getByRole('button', { name: ptBR.admin.list.apply })
+      const b = (await target.boundingBox())!
+      return b.y + b.height / 2
+    }
+    for (const width of [1440, 834]) {
+      await page.setViewportSize({ width, height: 1000 })
+      await expect
+        .poll(async () => Math.abs((await middle('search')) - (await middle('apply'))))
+        .toBeLessThan(4)
+    }
+
     // Tablet: menu só de ícones, com botão que abre o menu inteiro.
     await page.setViewportSize({ width: 834, height: 1100 })
     await page.getByRole('button', { name: ptBR.shell.openFullMenu }).click()
@@ -781,6 +822,11 @@ test('a administração tem a casca da plataforma, em pt-BR, e cabe no tablet e 
     await expect(open).toBeInViewport({ ratio: 1 })
     expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+    // Os filtros têm largura para mostrar a escolha inteira.
+    for (const name of [ptBR.admin.list.countryFilter, ptBR.admin.list.statusFilter]) {
+      const select = (await page.getByRole('combobox', { name }).boundingBox())!
+      expect(select.width, name).toBeGreaterThanOrEqual(145)
+    }
 
     await open.click()
     await expect(page).toHaveURL(new RegExp(`/admin/clinics/${OWNER.orgId}$`))

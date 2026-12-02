@@ -49,9 +49,9 @@ export async function ClinicsCard({
         <form
           action="/admin/clinics"
           role="search"
-          className="flex min-w-0 flex-wrap items-center gap-2 max-tab:w-full"
+          className="flex min-w-0 flex-1 basis-[34rem] flex-wrap items-center justify-end gap-2 max-tab:basis-full"
         >
-          <div className="relative min-w-0 flex-1 basis-60 max-tab:basis-full">
+          <div className="relative min-w-0 flex-1 basis-40 max-tab:basis-full">
             <Search
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -65,7 +65,7 @@ export async function ClinicsCard({
               className="bg-background pl-9"
             />
           </div>
-          <div className="min-w-0 flex-1 basis-36">
+          <div className="w-36 min-w-0 max-tab:flex-1 max-tab:basis-[150px]">
             <NativeSelect
               name="country"
               defaultValue={country}
@@ -78,7 +78,7 @@ export async function ClinicsCard({
               <NativeSelectOption value="PT">{t('countries.PT')}</NativeSelectOption>
             </NativeSelect>
           </div>
-          <div className="min-w-0 flex-1 basis-40">
+          <div className="w-40 min-w-0 max-tab:flex-1 max-tab:basis-[150px]">
             <NativeSelect name="status" defaultValue={status} aria-label={t('list.statusFilter')}>
               <NativeSelectOption value="">
                 {t('list.statusFilter')}: {t('list.all')}
@@ -90,7 +90,7 @@ export async function ClinicsCard({
               ))}
             </NativeSelect>
           </div>
-          <Button type="submit" variant="outline">
+          <Button type="submit" variant="outline" className="max-tab:w-full">
             {t('list.apply')}
           </Button>
         </form>
@@ -107,7 +107,7 @@ export async function ClinicsCard({
                 <TableHead>{t('list.country')}</TableHead>
                 <TableHead>{t('list.members')}</TableHead>
                 <TableHead>{t('list.statusCol')}</TableHead>
-                <TableHead>
+                <TableHead data-actions>
                   <span className="sr-only">{t('list.actions')}</span>
                 </TableHead>
               </TableRow>
@@ -136,7 +136,7 @@ export async function ClinicsCard({
                       {t(`statusOne.${c.status}`)}
                     </Badge>
                   </TableCell>
-                  <TableCell data-label={t('list.actions')} className="text-right">
+                  <TableCell data-actions data-label={t('list.actions')} className="text-right">
                     <Button asChild variant="outline">
                       <Link href={`/admin/clinics/${c.id}`}>{t('list.open')}</Link>
                     </Button>

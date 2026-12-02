@@ -181,7 +181,7 @@ export function ServicesView({
                     {showVat ? <TableHead>{columns.vat}</TableHead> : null}
                     <TableHead>{columns.status}</TableHead>
                     {canEdit ? (
-                      <TableHead>
+                      <TableHead data-actions>
                         <span className="sr-only">{columns.actions}</span>
                       </TableHead>
                     ) : null}
@@ -198,7 +198,7 @@ export function ServicesView({
                         onClick={canEdit ? () => setEditingId(s.id) : undefined}
                       >
                         <TableCell data-label={columns.service} className="whitespace-normal">
-                          <div className="min-w-36">
+                          <div className="min-w-28">
                             <span className="font-bold break-words text-ink">{s.name}</span>
                             {s.is_group_class ? (
                               <Badge variant="neutral" className="ml-2">
@@ -233,7 +233,11 @@ export function ServicesView({
                           </Badge>
                         </TableCell>
                         {canEdit ? (
-                          <TableCell data-label={columns.actions} className="text-right">
+                          <TableCell
+                            data-actions
+                            data-label={columns.actions}
+                            className="text-right"
+                          >
                             <Button
                               type="button"
                               variant="outline"
