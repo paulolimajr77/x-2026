@@ -104,9 +104,19 @@ describe('sendEmail (log)', () => {
     expect(JSON.parse(lines[0])).toMatchObject({ to: 'a@b.pt', subject: 'Assunto' })
   })
 
-  it('lança erro em produção', async () => {
+  it('lança erro em produção sem a flag', async () => {
     vi.stubEnv('EMAIL_TRANSPORT', 'log')
     vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('EMAIL_ALLOW_LOG_IN_PRODUCTION', '')
     await expect(sendEmail(msg, { config })).rejects.toThrow()
+  })
+
+  it('produção com a flag explícita funciona', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'outbox-')), 'out.jsonl')
+    vi.stubEnv('EMAIL_TRANSPORT', 'log')
+    vi.stubEnv('EMAIL_OUTBOX_FILE', file)
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('EMAIL_ALLOW_LOG_IN_PRODUCTION', '1')
+    expect((await sendEmail(msg, { config })).ok).toBe(true)
   })
 })

@@ -31,7 +31,11 @@ export function formatFrom(config: Pick<EmailConfig, 'fromEmail' | 'fromName'>):
 export async function sendEmail(msg: EmailMessage, deps: SendDeps = {}): Promise<SendResult> {
   if (process.env.EMAIL_TRANSPORT === 'log') {
     // Só para testes: grava a mensagem inteira (com link) num arquivo. Nunca em produção.
-    if (process.env.NODE_ENV === 'production') {
+    // Em produção só com a flag explícita, definida apenas pela config do Playwright (E2E do CI).
+    if (
+      process.env.NODE_ENV === 'production' &&
+      process.env.EMAIL_ALLOW_LOG_IN_PRODUCTION !== '1'
+    ) {
       throw new Error('EMAIL_TRANSPORT=log não é permitido em produção')
     }
     if (msg.to.length > 320 || !RECIPIENT.test(msg.to)) {

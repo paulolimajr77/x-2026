@@ -30,6 +30,8 @@ export default defineConfig({
       E2E_UI_PLAYGROUND: 'true',
       // E-mail nos testes: nada sai pela internet; as mensagens vão para um arquivo.
       EMAIL_TRANSPORT: 'log',
+      // O CI sobe o app com `pnpm start` (NODE_ENV=production): sem isto o modo log é recusado.
+      EMAIL_ALLOW_LOG_IN_PRODUCTION: '1',
       EMAIL_OUTBOX_FILE: OUTBOX_FILE,
       // Chave de cifragem FALSA, só dos testes (32 bytes em base64).
       APP_ENCRYPTION_KEY: 'dGVzdGUtZTJlLWNoYXZlLWZhbHNhLTMyLWJ5dGVzISE=',
