@@ -18,6 +18,10 @@
     "google": "Entrar com Google"
   },
   "errors": {
+    "unexpectedTitle": "Algo deu errado",
+    "unexpectedBody": "Não foi possível concluir. Tente de novo; se continuar, fale com o suporte.",
+    "code": "Código: {code}",
+    "retry": "Tentar de novo",
     "invalidCredentials": "E-mail ou senha incorretos.",
     "rateLimited": "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
     "unavailable": "Não foi possível entrar agora. Tente de novo em instantes.",

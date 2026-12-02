@@ -138,7 +138,9 @@ services:
     extra_hosts:
       - '${APP_DOMAIN}:host-gateway'
     mem_limit: 1g
-    logging: *log
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '5' }
     networks: [internal]
 
 volumes:
