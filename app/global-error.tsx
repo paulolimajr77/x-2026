@@ -4,13 +4,7 @@ import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
 
 // Fora do layout raiz não há provedor de i18n: o idioma vem do navegador.
-export default function GlobalError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string }
-  reset: () => void
-}) {
+export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
   const isPT = typeof navigator !== 'undefined' && navigator.language.startsWith('pt-PT')
   const t = (isPT ? ptPT : ptBR).errors
   return (
@@ -22,7 +16,7 @@ export default function GlobalError({
           <h1>{t.unexpectedTitle}</h1>
           <p>{t.unexpectedBody}</p>
           {error.digest ? <p>{t.code.replace('{code}', error.digest)}</p> : null}
-          <button type="button" onClick={reset}>
+          <button type="button" onClick={() => window.location.reload()}>
             {t.retry}
           </button>
         </div>

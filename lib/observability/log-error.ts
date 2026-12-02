@@ -4,7 +4,9 @@
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi
 const JWT = /eyJ[\w-]*\.[\w-]*\.[\w-]*/g
 const EMAIL = /[^\s@<>()"',;]+@[^\s@<>()"',;]+\.[^\s@<>()"',;]+/g
-const QUERY = /\?\S+/g
+const QUERY = /\?(?=\S)[^\r\n]*/g
+const PG_KEY = /Key \(([^)]*)\)=\([^)]*\)/g
+const DETAILS = /details:[^\r\n]*/gi
 const LONG_TOKEN = /[A-Za-z0-9+/_=-]{32,}/g
 const NUMBER = /\+?\(?\d[\d\s.\-()]*\d/g
 
@@ -25,7 +27,11 @@ function sanitizePart(text: string): string {
 /** Remove dado pessoal e segredo de um texto. UUID fica (serve para achar a clínica). */
 export function sanitizeForLog(text: string): string {
   // a query some primeiro, no texto inteiro: um UUID dentro dela não pode cortar o contexto
-  const clean = text.slice(0, MAX_INPUT).replace(QUERY, '?[…]')
+  const clean = text
+    .slice(0, MAX_INPUT)
+    .replace(QUERY, '?[…]')
+    .replace(PG_KEY, 'Key ($1)=([…])')
+    .replace(DETAILS, 'details: […]')
   const uuids = clean.match(UUID) ?? []
   const parts = clean.split(UUID).map(sanitizePart)
   return parts.reduce((acc, part, i) => acc + (i > 0 ? uuids[i - 1] : '') + part, '')

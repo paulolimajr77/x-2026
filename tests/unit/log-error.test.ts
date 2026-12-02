@@ -25,6 +25,18 @@ describe('sanitizeForLog', () => {
   })
 })
 
+describe('valores de banco', () => {
+  it('mascara valor de Key (campo)=(valor)', () => {
+    const out = sanitizeForLog('duplicate: Key (full_name)=(Maria Silva) already exists')
+    expect(out).not.toMatch(/Maria|Silva/)
+    expect(out).toContain('full_name')
+  })
+  it('mascara details e query com espaço', () => {
+    expect(sanitizeForLog('details: Maria Silva')).not.toMatch(/Maria|Silva/)
+    expect(sanitizeForLog('/p?q=ana silva')).not.toContain('silva')
+  })
+})
+
 describe('robustez', () => {
   it('texto longo sem espaço é rápido', () => {
     const big = 'a'.repeat(100000)
