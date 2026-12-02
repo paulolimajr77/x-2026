@@ -357,7 +357,9 @@
       "invalidEmail": "Informe um e-mail válido.",
       "invalidAllowance": "Franquia inválida: use um número maior ou igual a zero.",
       "generic": "Não foi possível concluir. Tente de novo.",
-      "userExists": "Este e-mail já tem conta. Use um e-mail novo para o primeiro administrador."
+      "userExists": "Este e-mail já tem conta. Use um e-mail novo para o primeiro administrador.",
+      "rateLimited": "Muitos convites para este e-mail. Tente de novo em uma hora.",
+      "emailNotConfigured": "O convite foi criado, mas o e-mail não saiu: configure o e-mail da plataforma em E-mail e reenvie."
     }
   },
   "setPassword": {

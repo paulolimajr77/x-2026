@@ -1,6 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
+import Link from 'next/link'
 import { useActionState } from 'react'
 import { loginWithGoogle, loginWithPassword, type LoginState } from '@/lib/auth/actions'
 
@@ -59,6 +60,15 @@ export function LoginForm({
           {pending ? t('submitting') : t('submit')}
         </button>
       </form>
+      <p className="text-center text-sm">
+        <Link
+          href="/login/recuperar"
+          className="text-brand hover:underline"
+          data-testid="forgot-link"
+        >
+          {t('forgot')}
+        </Link>
+      </p>
       {googleEnabled ? (
         <>
           <p className="text-center text-xs text-muted-foreground">{t('or')}</p>

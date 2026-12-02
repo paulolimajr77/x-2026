@@ -7,7 +7,13 @@ import { isIP } from 'node:net'
 import { trustedClientIp } from '@/lib/auth/client-ip'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 
-export type AuthEventAction = 'login' | 'logout' | 'login_failed'
+export type AuthEventAction =
+  | 'login'
+  | 'logout'
+  | 'login_failed'
+  | 'password_reset_requested'
+  | 'password_changed'
+  | 'invite_accepted'
 
 export type AuthEventInput = {
   email?: string

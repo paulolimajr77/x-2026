@@ -24,10 +24,15 @@ export async function setPasswordAndActivate(
   if (error) {
     return { error: error.code === 'weak_password' ? 'tooWeak' : 'failed' }
   }
-  const { error: activateError } = await supabase.rpc('activate_my_invitations')
+  const { data: activated, error: activateError } = await supabase.rpc('activate_my_invitations')
   if (activateError) return { error: 'failed' }
 
   try {
+    await logAuthEvent('password_changed', { userId: user.id })
+    // Primeiro acesso por convite: havia vínculo "convidado" e ele acabou de ser ativado.
+    if (typeof activated === 'number' && activated > 0) {
+      await logAuthEvent('invite_accepted', { userId: user.id })
+    }
     await logAuthEvent('login', { userId: user.id, provider: 'password' })
   } catch (err) {
     console.error(err instanceof Error ? err.message : 'falha ao registrar login')

@@ -2,6 +2,7 @@
 // Ações de servidor da administração da plataforma. Cada ação confere o administrador (com
 // MFA) e o banco confere de novo dentro de cada função platform_*. A escrita vai com o
 // contexto de auditoria assinado, origem 'support'.
+import { createHash } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { requirePlatformAdmin } from '@/lib/admin/guard'
@@ -9,6 +10,8 @@ import { canonicalOrigin } from '@/lib/auth/origin'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { createAuditedServerClient } from '@/lib/supabase/server'
 import { getCountryConfig } from '@/lib/country'
+import { sendEmail } from '@/lib/email/send'
+import { inviteEmail, type EmailLocale } from '@/lib/email/templates'
 
 export type AdminFormState = { error: string | null }
 
@@ -31,6 +34,7 @@ const KNOWN_ERRORS: Record<string, string> = {
   invalid_module: 'generic',
   invalid_module_value: 'invalidAllowance',
 }
+
 const errorKey = (message: string | undefined) => KNOWN_ERRORS[message ?? ''] ?? 'generic'
 
 async function db() {
@@ -40,7 +44,10 @@ async function db() {
   return client
 }
 
-/** Cria o usuário no Auth (convite por e-mail) e o vínculo "convidado" na clínica. */
+/**
+ * Gera o convite no Auth (cria o usuário e devolve o token do link, sem mandar e-mail) e o
+ * vínculo "convidado" na clínica. O e-mail sai pelo app (Resend), com link para /auth/accept.
+ */
 async function inviteFirstAdmin(
   client: Awaited<ReturnType<typeof db>>,
   orgId: string,
@@ -50,16 +57,43 @@ async function inviteFirstAdmin(
   const { error: checkError } = await client.rpc('platform_check_invite', { p_org: orgId })
   if (checkError) return errorKey(checkError.message)
 
+  const clinicRes = await client.rpc('platform_get_clinic', { p_org: orgId })
+  const clinic = (Array.isArray(clinicRes.data) ? clinicRes.data[0] : null) as {
+    name: string
+    locale: string
+  } | null
+  if (!clinic) return 'generic'
+
   const admin = createSupabaseAdminClient()
-  const { error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
-    redirectTo: `${canonicalOrigin()}/auth/confirm`,
+  const { data: allowed } = await admin.rpc('allow_email_request', {
+    p_email_sha256: createHash('sha256').update(email.toLowerCase()).digest('hex'),
+    p_kind: 'invite',
   })
-  if (inviteError) return inviteError.code === 'email_exists' ? 'userExists' : 'inviteFailed'
+  if (allowed !== true) return 'rateLimited'
+
+  const { data: link, error: linkError } = await admin.auth.admin.generateLink({
+    type: 'invite',
+    email,
+  })
+  const tokenHash = link?.properties?.hashed_token
+  if (linkError || !tokenHash) {
+    return linkError?.code === 'email_exists' ? 'userExists' : 'inviteFailed'
+  }
   const { error } = await client.rpc('platform_invite_first_admin', {
     p_org: orgId,
     p_email: email,
   })
-  return error ? errorKey(error.message) : null
+  if (error) return errorKey(error.message)
+
+  const url = new URL('/auth/accept', canonicalOrigin())
+  url.searchParams.set('token_hash', tokenHash)
+  url.searchParams.set('type', 'invite')
+  const locale: EmailLocale = clinic.locale === 'pt-PT' ? 'pt-PT' : 'pt-BR'
+  const sent = await sendEmail({
+    to: email,
+    ...inviteEmail({ locale, clinicName: clinic.name, actionUrl: url.toString() }),
+  })
+  return sent.ok ? null : sent.error === 'not_configured' ? 'emailNotConfigured' : 'inviteFailed'
 }
 
 export async function createClinic(_prev: AdminFormState, fd: FormData): Promise<AdminFormState> {

@@ -7,7 +7,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { supabasePublicEnv } from '@/lib/supabase/env'
 
-const PUBLIC_EXACT = new Set(['/login', '/api/health'])
+const PUBLIC_EXACT = new Set(['/login', '/login/recuperar', '/api/health'])
 const PUBLIC_PREFIXES = ['/auth/']
 
 function isPublic(pathname: string): boolean {

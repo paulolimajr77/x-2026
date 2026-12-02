@@ -17,6 +17,9 @@ const ADMIN_ERRORS = [
   'inviteFailed',
   'invalidEmail',
   'invalidAllowance',
+  'userExists',
+  'rateLimited',
+  'emailNotConfigured',
   'generic',
 ]
 const SYMBOL = { EUR: '€', BRL: 'R$' } as const

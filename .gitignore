@@ -45,3 +45,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.log
+
+# Saída do e-mail em modo de teste (EMAIL_TRANSPORT=log)
+.email-outbox*.jsonl
