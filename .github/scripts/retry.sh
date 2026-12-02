@@ -10,12 +10,13 @@ limit=$2
 shift 2
 
 for ((i = 1; i <= attempts; i++)); do
-  timeout "$limit" "$@" && exit 0
+  # -k: se o comando ignorar o aviso de parada, é encerrado à força.
+  timeout -k 30s "$limit" "$@" && exit 0
   status=$?
   echo "::warning::tentativa $i de $attempts falhou (código $status): $*"
   if ((i < attempts)); then
     if [ -n "${RETRY_CLEANUP:-}" ]; then
-      bash -c "$RETRY_CLEANUP" || true
+      timeout -k 10s 2m bash -c "$RETRY_CLEANUP" || true
     fi
     sleep "${RETRY_WAIT:-30}"
   fi

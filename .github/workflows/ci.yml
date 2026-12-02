@@ -45,12 +45,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Baixa imagens de um registro externo: falha por rede/limite de pedidos de vez em quando.
       - name: Sobe o Supabase local (com novas tentativas)
-        run: RETRY_CLEANUP="pnpm db:stop" bash .github/scripts/retry.sh 3 7m pnpm db:start
+        run: RETRY_CLEANUP="pnpm exec supabase stop --no-backup" bash .github/scripts/retry.sh 3 7m pnpm db:start
       - run: pnpm test:db
 
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -60,7 +60,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Sobe o Supabase local (com novas tentativas)
-        run: RETRY_CLEANUP="pnpm db:stop" bash .github/scripts/retry.sh 3 7m pnpm db:start
+        run: RETRY_CLEANUP="pnpm exec supabase stop --no-backup" bash .github/scripts/retry.sh 3 7m pnpm db:start
       - name: Variáveis do app (chaves do Supabase LOCAL do runner)
         run: |
           pnpm exec supabase status -o env > supabase.env
@@ -73,6 +73,9 @@ jobs:
           } >> "$GITHUB_ENV"
           rm supabase.env
       - name: Instala o navegador dos testes (com novas tentativas)
+        env:
+          # O instalador usa apt-get como root: se for cortado, libera o dpkg antes de repetir.
+          RETRY_CLEANUP: sudo pkill -9 -x apt-get; sudo pkill -9 -x dpkg; sudo dpkg --configure -a
         run: bash .github/scripts/retry.sh 2 6m pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
       - if: ${{ !cancelled() }}
@@ -84,7 +87,7 @@ jobs:
 
   image:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # O build costuma levar cerca de 1 minuto, mas às vezes trava sem erro: corta e repete.
