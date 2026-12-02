@@ -1,11 +1,9 @@
 // Caixa de saída dos e-mails em teste (EMAIL_TRANSPORT=log): um arquivo JSONL que o app grava
 // e os testes leem. O playwright.config.ts passa o mesmo caminho ao servidor.
 import { existsSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { DEFAULT_OUTBOX_FILE } from '../../../lib/email/outbox-path'
 
-export const OUTBOX_FILE =
-  process.env.EMAIL_OUTBOX_FILE ?? join(tmpdir(), 'clinic-ai-e2e-outbox.jsonl')
+export const OUTBOX_FILE = process.env.EMAIL_OUTBOX_FILE ?? DEFAULT_OUTBOX_FILE
 
 export type OutboxMessage = { to: string; subject: string; html: string; text: string; at: string }
 

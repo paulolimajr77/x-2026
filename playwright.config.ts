@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import { OUTBOX_FILE } from './tests/e2e/helpers/outbox'
+import { DEFAULT_OUTBOX_FILE } from './lib/email/outbox-path'
 
 // porta própria dos testes, para não colidir com um `pnpm dev` aberto
 const PORT = 3100
@@ -32,7 +32,7 @@ export default defineConfig({
       EMAIL_TRANSPORT: 'log',
       // O CI sobe o app com `pnpm start` (NODE_ENV=production): sem isto o modo log é recusado.
       EMAIL_ALLOW_LOG_IN_PRODUCTION: '1',
-      EMAIL_OUTBOX_FILE: OUTBOX_FILE,
+      EMAIL_OUTBOX_FILE: process.env.EMAIL_OUTBOX_FILE ?? DEFAULT_OUTBOX_FILE,
       // Chave de cifragem FALSA, só dos testes (32 bytes em base64).
       APP_ENCRYPTION_KEY: 'dGVzdGUtZTJlLWNoYXZlLWZhbHNhLTMyLWJ5dGVzISE=',
     },
