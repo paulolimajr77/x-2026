@@ -521,6 +521,14 @@ test('editar membro tem "Inativar pessoa", com confirmação; em si mesmo não a
     await expect(panel).toHaveCount(0)
 
     await other.getByRole('button', { name: ptPT.team.actions.edit, exact: true }).click()
+    // A confirmação abre com o foco no "não"; desistir devolve o foco a quem abriu.
+    const opener = panel.getByTestId('team-edit-deactivate')
+    await opener.click()
+    const keep = panel.getByRole('button', { name: ptPT.team.actions.deactivateNo, exact: true })
+    await expect(keep).toBeFocused()
+    await keep.click()
+    await expect(opener).toBeFocused()
+
     await panel.getByTestId('team-edit-deactivate').click()
     await panel.getByTestId('team-edit-deactivate-yes').click()
     await expect(panel).toHaveCount(0)
@@ -722,12 +730,15 @@ test('todas as telas de entrada usam o mesmo cartão', async ({ page }) => {
     await page.goto(path)
     await expectAuthCard(page)
   }
-  // Link inválido: mesmo cartão, com o caminho para pedir outro.
+  // Link inválido: mesmo cartão. Quem foi convidado não é mandado para a recuperação de senha
+  // (ela não ativa o convite): o texto manda pedir o reenvio à clínica.
   await page.goto('/auth/accept')
   await expectAuthCard(page)
   await expect(page.getByTestId('accept-invalid')).toBeVisible()
-  await page.getByRole('link', { name: ptBR.accept.requestNew }).click()
-  await expect(page).toHaveURL(/\/login\/recuperar$/)
+  await expect(page.getByTestId('auth-card')).toContainText(ptBR.accept.invalidHelp)
+  await expect(page.locator('a[href="/login/recuperar"]')).toHaveCount(0)
+  await page.getByRole('link', { name: ptBR.accept.toLogin }).click()
+  await expect(page).toHaveURL(/\/login$/)
 
   // Sem clínica, definir senha e segundo fator: com uma pessoa sem vínculo.
   await ensurePlatformAdmin(ENTRY_PLATFORM, 'plataforma.entrada@teste.local')

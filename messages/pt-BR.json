@@ -1000,10 +1000,10 @@
     "descriptionRecovery": "Clique para escolher uma nova senha.",
     "descriptionMagiclink": "Clique para entrar.",
     "button": "Continuar",
-    "invalid": "Este link é inválido ou venceu. Peça um novo.",
+    "invalid": "Este link é inválido ou venceu.",
     "toLogin": "Ir para o login",
     "invalidTitle": "Link sem validade",
-    "requestNew": "Pedir novo link"
+    "invalidHelp": "Se era um convite, peça à clínica que o reenvie. Se você já tem conta, volte ao login: lá há a opção \"Esqueci minha senha\"."
   },
   "adminEmail": {
     "nav": "E-mail",

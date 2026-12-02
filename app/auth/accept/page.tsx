@@ -1,5 +1,4 @@
 import { getTranslations } from 'next-intl/server'
-import Link from 'next/link'
 import { AuthCard } from '@/components/auth/AuthCard'
 import { AuthLink } from '@/components/auth/AuthLink'
 import { Alert } from '@/components/ui/alert'
@@ -16,15 +15,15 @@ export default async function AcceptPage({ searchParams }: Props) {
   const sp = await searchParams
   const parsed = parseAcceptParams(sp.token_hash, sp.type, sp.org)
 
+  // Link inválido: sem botão para pedir outro. A recuperação de senha não ativa um convite; quem
+  // foi convidado precisa do reenvio pela clínica.
   if (!parsed) {
     return (
       <AuthCard title={t('invalidTitle')}>
         <Alert variant="danger" data-testid="accept-invalid">
           {t('invalid')}
         </Alert>
-        <Button asChild className="w-full">
-          <Link href="/login/recuperar">{t('requestNew')}</Link>
-        </Button>
+        <p className="text-center break-words text-muted-foreground">{t('invalidHelp')}</p>
         <AuthLink href="/login">{t('toLogin')}</AuthLink>
       </AuthCard>
     )

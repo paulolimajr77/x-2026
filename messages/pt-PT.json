@@ -1000,10 +1000,10 @@
     "descriptionRecovery": "Clique para escolher uma nova palavra-passe.",
     "descriptionMagiclink": "Clique para entrar.",
     "button": "Continuar",
-    "invalid": "Esta ligação é inválida ou expirou. Peça uma nova.",
+    "invalid": "Esta ligação é inválida ou expirou.",
     "toLogin": "Ir para o início de sessão",
     "invalidTitle": "Ligação sem validade",
-    "requestNew": "Pedir nova ligação"
+    "invalidHelp": "Se era um convite, peça à clínica que o reenvie. Se já tem conta, volte ao início de sessão: lá existe a opção \"Esqueci-me da palavra-passe\"."
   },
   "adminEmail": {
     "nav": "E-mail",

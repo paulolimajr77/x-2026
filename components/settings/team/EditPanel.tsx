@@ -1,6 +1,7 @@
 'use client'
 import { useTranslations } from 'next-intl'
-import { useActionState, useId, useState, useTransition } from 'react'
+import { useActionState, useEffect, useId, useRef, useState, useTransition } from 'react'
+import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -36,6 +37,16 @@ export function EditPanel({
   const [confirming, setConfirming] = useState(false)
   const [deactivateError, setDeactivateError] = useState<string | null>(null)
   const [deactivating, startTransition] = useTransition()
+  const openerRef = useRef<HTMLButtonElement>(null)
+  const keepRef = useRef<HTMLButtonElement>(null)
+  const wasConfirming = useRef(false)
+
+  // A confirmação abre com o foco no "não"; desistir devolve o foco a "Inativar pessoa".
+  useEffect(() => {
+    if (confirming) keepRef.current?.focus()
+    else if (wasConfirming.current) openerRef.current?.focus()
+    wasConfirming.current = confirming
+  }, [confirming])
   const [state, formAction, pending] = useActionState<TeamFormState, FormData>(async (prev, fd) => {
     const result = await updateMember(member.membership_id, prev, fd)
     if (result.status === 'saved') onClose()
@@ -61,7 +72,13 @@ export function EditPanel({
       actionFormId={formId}
       actionDisabled={pending}
     >
-      <form id={formId} action={formAction} noValidate className="flex flex-col gap-4">
+      <form
+        id={formId}
+        action={formAction}
+        onSubmit={keepValues(formAction)}
+        noValidate
+        className="flex flex-col gap-4"
+      >
         <div className="flex min-w-0 items-center gap-3 py-1">
           <MemberAvatar name={name} className="size-16 text-lg" />
           <div className="min-w-0">
@@ -115,7 +132,12 @@ export function EditPanel({
                   >
                     {t('actions.deactivateYes')}
                   </Button>
-                  <Button type="button" variant="outline" onClick={() => setConfirming(false)}>
+                  <Button
+                    ref={keepRef}
+                    type="button"
+                    variant="outline"
+                    onClick={() => setConfirming(false)}
+                  >
                     {t('actions.deactivateNo')}
                   </Button>
                 </div>
@@ -123,6 +145,7 @@ export function EditPanel({
             </Alert>
           ) : (
             <Button
+              ref={openerRef}
               type="button"
               variant="destructive"
               data-testid="team-edit-deactivate"
