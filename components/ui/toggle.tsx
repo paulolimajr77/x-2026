@@ -16,6 +16,9 @@ const toggleVariants = cva(
         filter:
           'rounded-full border border-border bg-card font-semibold aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-card data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-card',
         // Escolha (atalho, dia, vigência): ligada, fica na cor principal suave.
+        // Opção de um controle segmentado (dentro de uma faixa suave): ligada, vira cartão.
+        segment:
+          'border border-transparent bg-transparent font-semibold hover:bg-card/60 data-[state=on]:border-border data-[state=on]:bg-card data-[state=on]:text-primary-ink',
         choice:
           'border border-border bg-card font-semibold aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-ink data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:text-primary-ink',
       },

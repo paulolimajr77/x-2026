@@ -1,35 +1,39 @@
+import { Users } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { usagePercent } from '@/lib/team/schema'
+import { Card, CardContent } from '@/components/ui/card'
+import { Progress } from '@/components/ui/progress'
 
 /** Cartão "Usuários do plano — N de M em uso" com a barra e quantas vagas restam. */
 export function UsageCard({ used, max }: { used: number; max: number }) {
   const t = useTranslations('team.usage')
   const left = Math.max(0, max - used)
-  const percent = usagePercent(used, max)
   return (
-    <section className="mb-6 rounded-lg border bg-card p-4" data-testid="team-usage">
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-sm font-medium text-ink">{t('title')}</h3>
-        <p className="text-sm text-ink" data-testid="team-usage-count">
-          {t('count', { used, max })}
-        </p>
-      </div>
-      <div
-        role="progressbar"
-        aria-label={t('barLabel')}
-        aria-valuemin={0}
-        aria-valuemax={max}
-        aria-valuenow={Math.min(used, max)}
-        className="mt-3 h-2 overflow-hidden rounded-full bg-accent"
-      >
-        <div
-          className={`h-full ${left === 0 ? 'bg-destructive' : 'bg-brand'}`}
-          style={{ width: `${percent}%` }}
+    <Card data-testid="team-usage">
+      <CardContent className="flex flex-col gap-3">
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="flex size-9 flex-none items-center justify-center rounded-lg bg-primary-soft text-primary-ink [&>svg]:size-[18px]"
+          >
+            <Users />
+          </span>
+          <h2 className="min-w-0 text-[1.1em] font-semibold break-words">{t('title')}</h2>
+        </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <p className="font-bold" data-testid="team-usage-count">
+            {t('count', { used, max })}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {left === 0 ? t('full') : `${t('remaining', { count: left })} · ${t('fromPlan')}`}
+          </p>
+        </div>
+        <Progress
+          aria-label={t('barLabel')}
+          value={Math.min(used, max)}
+          max={Math.max(max, 1)}
+          indicatorClassName={left === 0 ? 'bg-destructive' : undefined}
         />
-      </div>
-      <p className="mt-2 text-xs text-muted-foreground">
-        {left === 0 ? t('full') : t('remaining', { count: left })}
-      </p>
-    </section>
+      </CardContent>
+    </Card>
   )
 }

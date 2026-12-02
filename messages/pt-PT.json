@@ -1051,7 +1051,8 @@
       "count": "{used} de {max} em uso",
       "remaining": "{count, plural, one {resta # utilizador} other {restam # utilizadores}}",
       "full": "Todos os utilizadores do plano estão em uso. Para convidar mais pessoas, inative alguém ou fale com o suporte.",
-      "barLabel": "Utilizadores em uso"
+      "barLabel": "Utilizadores em uso",
+      "fromPlan": "o limite vem do plano"
     },
     "invite": {
       "button": "Convidar pessoa",
@@ -1093,7 +1094,8 @@
       "label": "Pessoas da equipa",
       "noJobTitle": "Sem cargo",
       "noRole": "Sem perfil",
-      "agenda": "Agenda"
+      "agenda": "Agenda",
+      "title": "Pessoas"
     },
     "status": {
       "active": "Ativo",
@@ -1125,7 +1127,8 @@
     "edit": {
       "title": "Editar pessoa",
       "save": "Salvar",
-      "saving": "Salvando..."
+      "saving": "Salvando...",
+      "deactivate": "Inativar pessoa"
     },
     "cancel": "Cancelar",
     "notices": {

@@ -1,15 +1,34 @@
 'use client'
-import { Ellipsis } from 'lucide-react'
+import { Plus, Users } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 import { EmptyState } from '@/components/layout/EmptyState'
+import { RowMenu } from '@/components/layout/RowMenu'
+import { SettingsHeader } from '@/components/settings/SettingsHeader'
+import { Alert } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { cancelInvite, resendInvite, setMemberStatus } from '@/lib/team/actions'
 import type { TeamFormState, TeamMember, TeamRole } from '@/lib/team/schema'
 import { EditPanel } from './EditPanel'
 import { InvitePanel } from './InvitePanel'
+import { MemberAvatar } from './MemberAvatar'
+import { TeamTabs, type TeamTab } from './TeamTabs'
 import { UsageCard } from './UsageCard'
 
 type Panel = { mode: 'invite' } | { mode: 'edit'; member: TeamMember } | null
+type Message = { kind: 'ok' | 'error'; text: string }
+const STATUS_BADGE = { active: 'ok', invited: 'warn', inactive: 'neutral' } as const
 
 function MemberRow({
   member,
@@ -22,13 +41,16 @@ function MemberRow({
   isSelf: boolean
   canManage: boolean
   onEdit: () => void
-  onMessage: (m: { kind: 'ok' | 'error'; text: string }) => void
+  onMessage: (m: Message) => void
 }) {
   const t = useTranslations('team')
   const [menu, setMenu] = useState(false)
   const [confirm, setConfirm] = useState<'deactivate' | 'cancel' | null>(null)
   const [pending, startTransition] = useTransition()
   const name = member.full_name ?? member.email
+  const invited = member.status === 'invited'
+  // "…" só quando há o que fazer: a própria pessoa ativa não tem ações.
+  const hasMenu = invited || member.status === 'inactive' || !isSelf
 
   const errorText = (code: string | null) =>
     code && t.has(`errors.${code}` as never) ? t(`errors.${code}` as never) : t('errors.generic')
@@ -40,155 +62,146 @@ function MemberRow({
       if (result.status === 'error') onMessage({ kind: 'error', text: errorText(result.error) })
       else if (okText) onMessage({ kind: 'ok', text: okText })
     })
+  const resend = () => run(() => resendInvite(member.membership_id), t('actions.resent'))
 
-  const item = 'block w-full rounded px-3 py-2 text-left text-sm hover:bg-accent'
   return (
-    <tr data-testid="team-row" data-status={member.status} className="border-t align-top">
-      <td className="py-3 pr-3">
-        <div className="font-medium text-ink">{name}</div>
-        {member.full_name ? (
-          <div className="text-xs text-muted-foreground">{member.email}</div>
-        ) : null}
-        {isSelf ? <div className="text-xs text-muted-foreground">{t('you')}</div> : null}
-      </td>
-      <td className="py-3 pr-3 text-sm">{member.job_title ?? t('table.noJobTitle')}</td>
-      <td className="py-3 pr-3 text-sm">{member.role_name ?? t('table.noRole')}</td>
-      <td className="py-3 pr-3 text-sm" data-testid="team-status">
-        {t(`status.${member.status}`)}
-      </td>
-      <td className="py-3 text-right">
-        {canManage ? (
-          <div className="relative inline-block text-left">
-            <button
-              type="button"
-              aria-label={t('actions.open', { name })}
-              aria-expanded={menu}
-              aria-haspopup="menu"
-              data-testid="team-menu"
-              onClick={() => {
-                setMenu((v) => !v)
-                setConfirm(null)
-              }}
-              className="rounded-md p-1 hover:bg-accent"
-            >
-              <Ellipsis aria-hidden="true" className="size-5" />
-            </button>
-            {menu ? (
-              <div
-                role="menu"
-                className="absolute right-0 z-10 mt-1 w-60 rounded-md border bg-card p-1 shadow-md"
+    <TableRow data-testid="team-row" data-status={member.status}>
+      <TableCell data-label={t('table.person')} className="whitespace-normal">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <MemberAvatar name={name} className="max-tab:hidden" />
+          <div className="min-w-0">
+            <p className="font-bold break-words text-ink">{name}</p>
+            {member.full_name ? (
+              <p className="text-xs break-all text-muted-foreground">{member.email}</p>
+            ) : null}
+            {isSelf ? <p className="text-xs text-muted-foreground">{t('you')}</p> : null}
+          </div>
+        </div>
+      </TableCell>
+      <TableCell data-label={t('table.jobTitle')} className="whitespace-normal">
+        <span className="break-words">{member.job_title ?? t('table.noJobTitle')}</span>
+      </TableCell>
+      <TableCell data-label={t('table.role')} className="whitespace-normal">
+        <span className="break-words">{member.role_name ?? t('table.noRole')}</span>
+      </TableCell>
+      <TableCell data-label={t('table.agenda')} className="whitespace-normal">
+        {member.collaborator_type === 'health_professional' ? (
+          <span>{t('agenda.appears')}</span>
+        ) : (
+          <span className="text-muted-foreground">{t('agenda.administrative')}</span>
+        )}
+      </TableCell>
+      <TableCell data-label={t('table.status')} data-testid="team-status">
+        <Badge variant={STATUS_BADGE[member.status]}>{t(`status.${member.status}`)}</Badge>
+      </TableCell>
+      {canManage ? (
+        <TableCell data-label={t('table.actions')}>
+          <div className="flex flex-wrap items-center gap-2">
+            {invited ? (
+              <Button type="button" variant="outline" disabled={pending} onClick={resend}>
+                {t('actions.resendShort')}
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" data-testid="team-edit" onClick={onEdit}>
+                {t('actions.edit')}
+              </Button>
+            )}
+            {hasMenu ? (
+              <RowMenu
+                label={t('actions.open', { name })}
+                testId="team-menu"
+                open={menu}
+                onOpenChange={(next) => {
+                  setMenu(next)
+                  setConfirm(null)
+                }}
               >
                 {confirm ? (
-                  <div className="flex flex-col gap-2 p-2 text-sm">
-                    <p>
+                  <>
+                    <p className="px-3 py-2 text-sm break-words">
                       {confirm === 'cancel'
                         ? t('actions.cancelInviteConfirm', { email: member.email })
                         : t('actions.deactivateConfirm', { name })}
                     </p>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        disabled={pending}
-                        data-testid="team-confirm-yes"
-                        onClick={() =>
-                          run(() =>
-                            confirm === 'cancel'
-                              ? cancelInvite(member.membership_id)
-                              : setMemberStatus(member.membership_id, 'inactive'),
-                          )
-                        }
-                        className="rounded-md bg-brand px-3 py-1 text-primary-foreground disabled:opacity-50"
-                      >
-                        {confirm === 'cancel'
-                          ? t('actions.cancelInviteYes')
-                          : t('actions.deactivateYes')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirm(null)}
-                        className="rounded-md border px-3 py-1"
-                      >
-                        {confirm === 'cancel'
-                          ? t('actions.cancelInviteNo')
-                          : t('actions.deactivateNo')}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    {member.status === 'invited' ? (
-                      <>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          disabled={pending}
-                          data-testid="team-resend"
-                          onClick={() =>
-                            run(() => resendInvite(member.membership_id), t('actions.resent'))
-                          }
-                          className={item}
-                        >
-                          {t('actions.resend')}
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          data-testid="team-cancel-invite"
-                          onClick={() => setConfirm('cancel')}
-                          className={item}
-                        >
-                          {t('actions.cancelInvite')}
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          data-testid="team-edit"
-                          onClick={() => {
-                            setMenu(false)
-                            onEdit()
-                          }}
-                          className={item}
-                        >
-                          {t('actions.edit')}
-                        </button>
-                        {member.status === 'active' && !isSelf ? (
-                          <button
-                            type="button"
-                            role="menuitem"
-                            data-testid="team-deactivate"
-                            onClick={() => setConfirm('deactivate')}
-                            className={item}
-                          >
-                            {t('actions.deactivate')}
-                          </button>
-                        ) : null}
-                        {member.status === 'inactive' ? (
-                          <button
-                            type="button"
-                            role="menuitem"
-                            disabled={pending}
-                            data-testid="team-reactivate"
-                            onClick={() =>
-                              run(() => setMemberStatus(member.membership_id, 'active'))
-                            }
-                            className={item}
-                          >
-                            {t('actions.reactivate')}
-                          </button>
-                        ) : null}
-                      </>
-                    )}
+                    <DropdownMenuItem
+                      variant="destructive"
+                      disabled={pending}
+                      data-testid="team-confirm-yes"
+                      className="font-bold"
+                      onSelect={(event) => {
+                        event.preventDefault()
+                        run(() =>
+                          confirm === 'cancel'
+                            ? cancelInvite(member.membership_id)
+                            : setMemberStatus(member.membership_id, 'inactive'),
+                        )
+                      }}
+                    >
+                      {confirm === 'cancel'
+                        ? t('actions.cancelInviteYes')
+                        : t('actions.deactivateYes')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={(event) => {
+                        event.preventDefault()
+                        setConfirm(null)
+                      }}
+                    >
+                      {confirm === 'cancel'
+                        ? t('actions.cancelInviteNo')
+                        : t('actions.deactivateNo')}
+                    </DropdownMenuItem>
                   </>
+                ) : invited ? (
+                  <>
+                    <DropdownMenuItem
+                      disabled={pending}
+                      data-testid="team-resend"
+                      onSelect={(event) => {
+                        event.preventDefault()
+                        resend()
+                      }}
+                    >
+                      {t('actions.resend')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      data-testid="team-cancel-invite"
+                      onSelect={(event) => {
+                        event.preventDefault()
+                        setConfirm('cancel')
+                      }}
+                    >
+                      {t('actions.cancelInvite')}
+                    </DropdownMenuItem>
+                  </>
+                ) : member.status === 'inactive' ? (
+                  <DropdownMenuItem
+                    disabled={pending}
+                    data-testid="team-reactivate"
+                    onSelect={(event) => {
+                      event.preventDefault()
+                      run(() => setMemberStatus(member.membership_id, 'active'))
+                    }}
+                  >
+                    {t('actions.reactivate')}
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem
+                    data-testid="team-deactivate"
+                    onSelect={(event) => {
+                      event.preventDefault()
+                      setConfirm('deactivate')
+                    }}
+                  >
+                    {t('actions.deactivate')}
+                  </DropdownMenuItem>
                 )}
-              </div>
+              </RowMenu>
             ) : null}
           </div>
-        ) : null}
-      </td>
-    </tr>
+        </TableCell>
+      ) : null}
+    </TableRow>
   )
 }
 
@@ -198,87 +211,92 @@ export function TeamView({
   roles,
   currentUserId,
   canManage,
+  allowedTabs,
 }: {
   members: TeamMember[]
   usage: { used: number; max: number }
   roles: TeamRole[]
   currentUserId: string
   canManage: boolean
+  allowedTabs: TeamTab[]
 }) {
   const t = useTranslations('team')
   const [panel, setPanel] = useState<Panel>(null)
-  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  const [message, setMessage] = useState<Message | null>(null)
   const close = () => setPanel(null)
   const inviteButton = canManage ? (
-    <button
+    <Button
       type="button"
       data-testid="team-invite"
       onClick={() => {
         setMessage(null)
         setPanel({ mode: 'invite' })
       }}
-      className="rounded-md bg-brand px-4 py-2 text-sm text-primary-foreground"
     >
+      <Plus aria-hidden="true" />
       {t('invite.button')}
-    </button>
+    </Button>
   ) : null
   // Só a própria pessoa na lista: estado vazio do desenho.
   const alone = members.every((m) => m.user_id === currentUserId)
 
   return (
     <>
-      <UsageCard used={usage.used} max={usage.max} />
-      <div className="mb-4 flex justify-end">{inviteButton}</div>
-      {message ? (
-        <p
-          role={message.kind === 'error' ? 'alert' : 'status'}
-          data-testid="team-message"
-          className={`mb-4 rounded-md border px-3 py-2 text-sm ${
-            message.kind === 'error' ? 'border-destructive text-destructive' : 'text-ink'
-          }`}
-        >
-          {message.text}
-        </p>
-      ) : null}
-      {alone ? (
-        <EmptyState
-          title={t('empty.title')}
-          description={canManage ? t('empty.description') : t('empty.descriptionReadOnly')}
-          action={inviteButton}
-        />
-      ) : (
-        <div className="overflow-x-auto">
-          <table
-            className="w-full text-left"
-            aria-label={t('table.label')}
-            data-testid="team-table"
+      <SettingsHeader
+        title={t('title')}
+        subtitle={t('subtitle')}
+        actions={alone ? null : inviteButton}
+      />
+      <TeamTabs tab="team" allowed={allowedTabs}>
+        <UsageCard used={usage.used} max={usage.max} />
+        {message ? (
+          <Alert
+            variant={message.kind === 'error' ? 'danger' : 'ok'}
+            role={message.kind === 'error' ? 'alert' : 'status'}
+            data-testid="team-message"
           >
-            <thead className="text-xs text-muted-foreground">
-              <tr>
-                <th className="pb-2 font-medium">{t('table.person')}</th>
-                <th className="pb-2 font-medium">{t('table.jobTitle')}</th>
-                <th className="pb-2 font-medium">{t('table.role')}</th>
-                <th className="pb-2 font-medium">{t('table.status')}</th>
-                <th className="pb-2 text-right font-medium">
-                  <span className="sr-only">{t('table.actions')}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {members.map((m) => (
-                <MemberRow
-                  key={m.membership_id}
-                  member={m}
-                  isSelf={m.user_id === currentUserId}
-                  canManage={canManage}
-                  onEdit={() => setPanel({ mode: 'edit', member: m })}
-                  onMessage={setMessage}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+            {message.text}
+          </Alert>
+        ) : null}
+        {alone ? (
+          <EmptyState
+            title={t('empty.title')}
+            description={canManage ? t('empty.description') : t('empty.descriptionReadOnly')}
+            icon={<Users />}
+            action={inviteButton}
+          />
+        ) : (
+          <Card className="gap-0 py-0">
+            <h2 className="border-b px-[18px] py-4 text-[1.1em] font-semibold max-tab:px-3.5">
+              {t('table.title')}
+            </h2>
+            <Table className="table-cards" aria-label={t('table.label')} data-testid="team-table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('table.person')}</TableHead>
+                  <TableHead>{t('table.jobTitle')}</TableHead>
+                  <TableHead>{t('table.role')}</TableHead>
+                  <TableHead>{t('table.agenda')}</TableHead>
+                  <TableHead>{t('table.status')}</TableHead>
+                  {canManage ? <TableHead>{t('table.actions')}</TableHead> : null}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {members.map((m) => (
+                  <MemberRow
+                    key={m.membership_id}
+                    member={m}
+                    isSelf={m.user_id === currentUserId}
+                    canManage={canManage}
+                    onEdit={() => setPanel({ mode: 'edit', member: m })}
+                    onMessage={setMessage}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+          </Card>
+        )}
+      </TeamTabs>
       {panel?.mode === 'invite' ? (
         <InvitePanel
           roles={roles}
@@ -299,6 +317,7 @@ export function TeamView({
           key={panel.member.membership_id}
           member={panel.member}
           roles={roles}
+          canDeactivate={panel.member.status === 'active' && panel.member.user_id !== currentUserId}
           onClose={close}
         />
       ) : null}

@@ -417,9 +417,16 @@ test('em 390 px a equipe vira cartões: rótulo em cada linha e botão de editar
     .poll(() => cell.evaluate((el) => getComputedStyle(el, '::before').content))
     .toBe(`"${ptPT.team.table.role}"`)
   const edit = row.getByRole('button', { name: ptPT.team.actions.edit, exact: true })
-  await expect(edit).toBeInViewport()
+  await edit.scrollIntoViewIfNeeded()
+  await expect(edit).toBeInViewport({ ratio: 1 })
   expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+  // Nem a tabela rola de lado: o cartão cabe inteiro.
+  expect(
+    await page
+      .getByTestId('team-table')
+      .evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth),
+  ).toBe(0)
 
   // No computador volta a ser tabela, sem o rótulo repetido.
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -465,4 +472,64 @@ test('a lista de clínicas não reabre sozinha depois de trocar por outro menu',
   await page.waitForTimeout(500)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('body')).not.toHaveAttribute('data-reopened', 'true')
+})
+
+// Clínica própria com duas pessoas: inativar alguém do seed quebraria os testes em paralelo.
+const TEAM_ADMIN: TempMember = {
+  userId: '0a000000-0000-4000-8000-0000000012c2',
+  orgId: '0b000000-0000-4000-8000-0000000012c2',
+  slug: 'clinica-equipa-visual',
+  orgName: 'Clínica da Equipa Visual',
+  email: 'equipa.admin@teste.local',
+  password: DEV_PASSWORD,
+  role: 'admin',
+}
+const TEAM_OTHER: TempMember = {
+  userId: '0a000000-0000-4000-8000-0000000012c3',
+  orgId: '0b000000-0000-4000-8000-0000000012c3',
+  slug: 'clinica-equipa-outra',
+  orgName: 'Clínica da Outra Pessoa',
+  email: 'equipa.outra@teste.local',
+  password: DEV_PASSWORD,
+  role: 'admin',
+}
+
+test('editar membro tem "Inativar pessoa", com confirmação; em si mesmo não aparece', async ({
+  page,
+}) => {
+  await createTempMember(TEAM_ADMIN)
+  await createTempMember(TEAM_OTHER)
+  await db(
+    `insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
+     select $1::uuid, $2::uuid, 'health_professional', 'active', r.id
+       from public.roles r where r.organization_id = $1::uuid and r.name = 'Profissional'`,
+    [TEAM_ADMIN.orgId, TEAM_OTHER.userId],
+  )
+  try {
+    await login(page, TEAM_ADMIN.email)
+    await page.goto('/configuracoes/equipe')
+    const mine = page.getByTestId('team-row').filter({ hasText: TEAM_ADMIN.email })
+    const other = page.getByTestId('team-row').filter({ hasText: TEAM_OTHER.email })
+    const panel = page.getByTestId('side-panel')
+
+    await mine.getByRole('button', { name: ptPT.team.actions.edit, exact: true }).click()
+    await expect(panel).toBeVisible()
+    await expect(panel.getByTestId('team-edit-deactivate')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+
+    await other.getByRole('button', { name: ptPT.team.actions.edit, exact: true }).click()
+    await panel.getByTestId('team-edit-deactivate').click()
+    await panel.getByTestId('team-edit-deactivate-yes').click()
+    await expect(panel).toHaveCount(0)
+    await expect(other.getByTestId('team-status')).toHaveText(ptPT.team.status.inactive)
+    const [row] = await db<{ status: string }>(
+      'select status from public.memberships where organization_id = $1 and user_id = $2',
+      [TEAM_ADMIN.orgId, TEAM_OTHER.userId],
+    )
+    expect(row.status).toBe('inactive')
+  } finally {
+    await removeTempMember(TEAM_ADMIN)
+    await removeTempMember(TEAM_OTHER)
+  }
 })
