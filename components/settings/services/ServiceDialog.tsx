@@ -2,6 +2,7 @@
 import { useTranslations } from 'next-intl'
 import { useId, useMemo, useState, useTransition } from 'react'
 import { CenterDialog } from '@/components/layout/CenterDialog'
+import { Button } from '@/components/ui/button'
 import { deleteService, saveService, setServiceStatus } from '@/lib/services/actions'
 import { FIELD_STEP, parseServiceDraft, type ServiceDraft } from '@/lib/services/schema'
 import { BasicsSection, SellSection, ValuesSection, type FieldContext } from './ServiceFields'
@@ -148,18 +149,18 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
             >
               {isDiscard ? t('wizard.keepEditing') : t('edit.cancel')}
             </button>
-            <button
+            <Button
               type="button"
               onClick={isDiscard ? onClose : remove}
               disabled={pending}
-              className="rounded-md bg-destructive px-4 py-2 text-sm text-white disabled:opacity-50"
+              variant="destructive"
             >
               {isDiscard
                 ? t('wizard.discard')
                 : pending
                   ? t('edit.deleting')
                   : t('edit.deleteConfirm')}
-            </button>
+            </Button>
           </>
         }
       >

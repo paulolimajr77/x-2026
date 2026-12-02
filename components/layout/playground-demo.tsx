@@ -90,6 +90,21 @@ export function PlaygroundDemo() {
     </Field>
   )
 
+  const menuItems = [
+    {
+      key: 'panel',
+      label: t('menuPanelLabel'),
+      description: t('menuPanelDescription'),
+      onSelect: () => setOpen(true),
+    },
+    {
+      key: 'top',
+      label: t('menuTopLabel'),
+      description: t('menuTopDescription'),
+      href: '/playground',
+    },
+  ]
+
   return (
     <main className="px-7 pt-6 pb-12 max-tab:px-3.5 max-tab:pt-4">
       <PageHeader
@@ -102,22 +117,7 @@ export function PlaygroundDemo() {
               <PanelRightIcon aria-hidden="true" />
               {t('openPanel')}
             </Button>
-            <MoreMenu
-              items={[
-                {
-                  key: 'panel',
-                  label: t('menuPanelLabel'),
-                  description: t('menuPanelDescription'),
-                  onSelect: () => setOpen(true),
-                },
-                {
-                  key: 'top',
-                  label: t('menuTopLabel'),
-                  description: t('menuTopDescription'),
-                  href: '/playground',
-                },
-              ]}
-            />
+            <MoreMenu items={menuItems} />
           </>
         }
       />
@@ -155,6 +155,7 @@ export function PlaygroundDemo() {
               <Button type="button" disabled>
                 {t('buttonDisabled')}
               </Button>
+              <MoreMenu items={menuItems} />
             </div>
             <div className="flex flex-wrap gap-2.5">
               {BADGES.map(([variant, key]) => (

@@ -220,7 +220,7 @@ export function SegmentsForm({ profile }: Props) {
           {SPECIALTIES.map((value) => (
             <label
               key={value}
-              className="flex items-center gap-2 rounded-full border px-3 py-1 text-sm has-[:checked]:border-brand has-[:checked]:bg-accent"
+              className="flex items-center gap-2 rounded-full border px-3 py-1 text-sm has-[:checked]:border-brand has-[:checked]:bg-primary-soft"
             >
               <input
                 type="checkbox"
@@ -239,7 +239,7 @@ export function SegmentsForm({ profile }: Props) {
           {TEAM_SIZES.map((value) => (
             <label
               key={value}
-              className="flex items-center gap-2 rounded-full border px-3 py-1 text-sm has-[:checked]:border-brand has-[:checked]:bg-accent"
+              className="flex items-center gap-2 rounded-full border px-3 py-1 text-sm has-[:checked]:border-brand has-[:checked]:bg-primary-soft"
             >
               <input
                 type="radio"

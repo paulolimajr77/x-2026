@@ -73,7 +73,7 @@ export function BasicsSection({ draft, patch, error }: SectionProps) {
               type="button"
               aria-pressed={draft.durationMin.trim() === String(min)}
               onClick={() => patch({ durationMin: String(min) })}
-              className="rounded-full border px-3 py-1 text-xs aria-pressed:border-brand aria-pressed:bg-accent"
+              className="rounded-full border px-3 py-1 text-xs aria-pressed:border-brand aria-pressed:bg-primary-soft"
             >
               {t('minutes', { min })}
             </button>
@@ -115,7 +115,7 @@ export function SellSection({ draft, patch, error }: SectionProps) {
       {options.map(({ key, field }) => (
         <label
           key={key}
-          className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[:checked]:border-brand has-[:checked]:bg-accent"
+          className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[:checked]:border-brand has-[:checked]:bg-primary-soft"
         >
           <input
             type="checkbox"
@@ -405,7 +405,7 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
                     disabled={months === 1}
                     title={months === 1 ? t('fields.termLocked') : undefined}
                     onClick={() => toggleTerm(months)}
-                    className="h-8 min-w-8 rounded-md border px-2 text-sm aria-pressed:border-brand aria-pressed:bg-accent disabled:cursor-not-allowed"
+                    className="h-8 min-w-8 rounded-md border px-2 text-sm aria-pressed:border-brand aria-pressed:bg-primary-soft disabled:cursor-not-allowed"
                   >
                     {months}
                   </button>

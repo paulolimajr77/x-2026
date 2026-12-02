@@ -56,7 +56,7 @@ export function Sidebar({
                   data-testid={`nav-${item.key}`}
                   className={cn(
                     'rounded-md px-2 py-2 text-sm text-ink hover:bg-accent',
-                    active && 'bg-accent font-medium text-brand',
+                    active && 'bg-primary-soft font-medium text-primary-ink hover:bg-primary-soft',
                   )}
                 >
                   {item.label}
