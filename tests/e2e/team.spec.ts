@@ -6,7 +6,7 @@ import { Client } from 'pg'
 import ptBR from '../../messages/pt-BR.json' with { type: 'json' }
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { DB_URL, db } from './helpers/db'
-import { acceptLink, waitForOutbox } from './helpers/outbox'
+import { acceptLink, readOutbox, waitForOutbox } from './helpers/outbox'
 import { ensurePlatformAdmin, platformLoginWithMfa } from './helpers/platform-admin'
 
 test.describe.configure({ mode: 'serial' })
@@ -29,6 +29,8 @@ async function login(page: Page, email: string) {
 
 // A clínica PT do seed tem 3 pessoas ativas; o plano de teste comporta 5.
 async function reset(max = 5) {
+  // Limite de 3 pedidos de e-mail por hora por endereço: cada teste começa do zero.
+  await db('delete from app.email_requests')
   await db(
     `delete from auth.users where email in ($1, 'reenvio@teste.local', 'corrida1@teste.local', 'corrida2@teste.local')`,
     [NEW_EMAIL],
@@ -60,6 +62,12 @@ async function fillInvite(page: Page, email: string, message = '') {
   return panel
 }
 
+// A caixa de saída acumula entre execuções: cada teste lê só as mensagens NOVAS.
+const sentCount = (to: string) => readOutbox(to).length
+async function newMails(to: string, before: number, n: number) {
+  return (await waitForOutbox(to, before + n)).slice(before)
+}
+
 const submit = (page: Page) =>
   page.getByTestId('side-panel').getByRole('button', { name: T.invite.send })
 
@@ -68,6 +76,7 @@ test('admin.pt convida recepcao: linha "Convidado", e-mail com a mensagem e o co
   browser,
 }) => {
   await login(page, 'admin.pt@teste.local')
+  const before = sentCount(NEW_EMAIL)
   await page.goto('/configuracoes/equipe')
   await expect(page.getByTestId('team-usage-count')).toHaveText('3 de 5 em uso')
 
@@ -81,7 +90,7 @@ test('admin.pt convida recepcao: linha "Convidado", e-mail com a mensagem e o co
   await expect(row.getByTestId('team-status')).toHaveText(T.status.invited)
   await expect(page.getByTestId('team-usage-count')).toHaveText('4 de 5 em uso')
 
-  const [mail] = await waitForOutbox(NEW_EMAIL, 1)
+  const [mail] = await newMails(NEW_EMAIL, before, 1)
   expect(mail.text).toContain('Bem-vinda à equipa!')
   expect(mail.subject).toContain('Clínica Teste PT')
 
@@ -127,6 +136,7 @@ test('reenviar convite gera link novo que funciona; cancelar libera a vaga', asy
   page,
   browser,
 }) => {
+  const before = sentCount('reenvio@teste.local')
   await login(page, 'admin.pt@teste.local')
   await openInvite(page)
   await fillInvite(page, 'reenvio@teste.local')
@@ -134,12 +144,12 @@ test('reenviar convite gera link novo que funciona; cancelar libera a vaga', asy
   await expect(page.getByTestId('side-panel')).toHaveCount(0)
   const row = page.getByTestId('team-row').filter({ hasText: 'reenvio@teste.local' })
   await expect(row).toBeVisible()
-  await waitForOutbox('reenvio@teste.local', 1)
+  await newMails('reenvio@teste.local', before, 1)
 
   await row.getByTestId('team-menu').click()
   await row.getByTestId('team-resend').click()
   await expect(page.getByTestId('team-message')).toHaveText(T.actions.resent)
-  const mails = await waitForOutbox('reenvio@teste.local', 2)
+  const mails = await newMails('reenvio@teste.local', before, 2)
   expect(mails).toHaveLength(2)
 
   // O link novo funciona (conta ainda sem aceite: convite de novo, define a senha).
@@ -185,13 +195,14 @@ test('pessoa que já tem conta recebe link de entrada e o vínculo vira ativo no
   page,
   browser,
 }) => {
+  const before = sentCount('admin.br@teste.local')
   await login(page, 'admin.pt@teste.local')
   await openInvite(page)
   await fillInvite(page, 'admin.br@teste.local')
   await submit(page).click()
   await expect(page.getByTestId('side-panel')).toHaveCount(0)
 
-  const [mail] = await waitForOutbox('admin.br@teste.local', 1)
+  const [mail] = await newMails('admin.br@teste.local', before, 1)
   expect(mail.subject).toContain('Clínica Teste PT')
   expect(acceptLink(mail)).toContain('type=magiclink')
   const guest = await (await browser.newContext()).newPage()
