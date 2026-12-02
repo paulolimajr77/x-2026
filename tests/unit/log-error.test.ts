@@ -25,6 +25,32 @@ describe('sanitizeForLog', () => {
   })
 })
 
+describe('robustez', () => {
+  it('texto longo sem espaço é rápido', () => {
+    const big = 'a'.repeat(100000)
+    let t = performance.now()
+    sanitizeForLog(big)
+    expect(performance.now() - t).toBeLessThan(200)
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    t = performance.now()
+    logError(new Error(big), { route: big })
+    expect(performance.now() - t).toBeLessThan(200)
+    spy.mockRestore()
+  })
+  it('query com UUID antes é toda mascarada', () => {
+    const out = sanitizeForLog('/x?clinic=6f1c2d3e-0000-4000-8000-000000000001&q=ana')
+    expect(out).toBe('/x?[…]')
+  })
+  it('route passa pelo sanitizador', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    logError(new Error('x'), { route: '/convite/' + 'Ab1'.repeat(20) })
+    const o = JSON.parse(spy.mock.calls[0][0] as string)
+    expect(o.route).toContain('[token]')
+    expect(o.route).not.toContain('Ab1Ab1')
+    spy.mockRestore()
+  })
+})
+
 describe('logError', () => {
   afterEach(() => vi.restoreAllMocks())
 

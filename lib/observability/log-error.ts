@@ -12,18 +12,22 @@ function maskNumbers(text: string): string {
   return text.replace(NUMBER, (m) => (m.replace(/\D/g, '').length >= 8 ? '[num]' : m))
 }
 
+// Teto de entrada: as regexes de e-mail e número são quadráticas em texto longo sem espaço.
+const MAX_INPUT = 4000
+
 function sanitizePart(text: string): string {
   let out = text.replace(JWT, '[token]')
   out = out.replace(EMAIL, '[email]')
-  out = out.replace(QUERY, '?[…]')
   out = out.replace(LONG_TOKEN, '[token]')
   return maskNumbers(out)
 }
 
 /** Remove dado pessoal e segredo de um texto. UUID fica (serve para achar a clínica). */
 export function sanitizeForLog(text: string): string {
-  const uuids = text.match(UUID) ?? []
-  const parts = text.split(UUID).map(sanitizePart)
+  // a query some primeiro, no texto inteiro: um UUID dentro dela não pode cortar o contexto
+  const clean = text.slice(0, MAX_INPUT).replace(QUERY, '?[…]')
+  const uuids = clean.match(UUID) ?? []
+  const parts = clean.split(UUID).map(sanitizePart)
   return parts.reduce((acc, part, i) => acc + (i > 0 ? uuids[i - 1] : '') + part, '')
 }
 
@@ -38,9 +42,10 @@ const MAX_STACK_LINES = 10
 
 export function logError(error: unknown, ctx: LogErrorContext): void {
   const err = error instanceof Error ? error : undefined
-  const message = err ? err.message : typeof error === 'string' ? error : 'erro desconhecido'
-  const stack = err?.stack ? err.stack.split('\n').slice(0, MAX_STACK_LINES).join('\n') : undefined
-  const route = ctx.route ? ctx.route.split('?')[0] : undefined
+  const raw = err ? err.message : typeof error === 'string' ? error : 'erro desconhecido'
+  const message = raw.slice(0, 2000)
+  const stack = err?.stack ? err.stack.slice(0, 4000).split('\n').slice(0, MAX_STACK_LINES).join('\n') : undefined
+  const route = ctx.route ? sanitizeForLog(ctx.route.split('?')[0].slice(0, 500)) : undefined
   console.error(
     JSON.stringify({
       ts: new Date().toISOString(),
