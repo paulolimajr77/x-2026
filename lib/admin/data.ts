@@ -56,3 +56,9 @@ export async function getClinic(id: string): Promise<ClinicDetail | null> {
 
 export const listModules = (id: string) => rpc<ModuleRow[]>('platform_list_modules', { p_org: id })
 export const listMembers = (id: string) => rpc<MemberRow[]>('platform_list_members', { p_org: id })
+
+export type ClinicUsage = { used: number; max: number }
+export async function getClinicUsage(id: string): Promise<ClinicUsage> {
+  const rows = await rpc<ClinicUsage[]>('platform_clinic_usage', { p_org: id })
+  return rows[0] ?? { used: 0, max: 0 }
+}

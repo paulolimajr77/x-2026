@@ -3,8 +3,8 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { InviteAdminForm } from '@/components/admin/invite-admin-form'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { setModule } from '@/lib/admin/actions'
-import { getClinic, listMembers, listModules } from '@/lib/admin/data'
+import { setMaxUsers, setModule } from '@/lib/admin/actions'
+import { getClinic, getClinicUsage, listMembers, listModules } from '@/lib/admin/data'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const ADMIN_ERRORS = [
@@ -20,6 +20,8 @@ const ADMIN_ERRORS = [
   'userExists',
   'rateLimited',
   'emailNotConfigured',
+  'invalidMaxUsers',
+  'belowCurrentUsage',
   'generic',
 ]
 const SYMBOL = { EUR: '€', BRL: 'R$' } as const
@@ -37,7 +39,11 @@ export default async function ClinicDetailPage({
   const t = await getTranslations('admin')
   const clinic = await getClinic(id)
   if (!clinic) notFound()
-  const [modules, members] = await Promise.all([listModules(id), listMembers(id)])
+  const [modules, members, usage] = await Promise.all([
+    listModules(id),
+    listMembers(id),
+    getClinicUsage(id),
+  ])
   const errKey = typeof sp.erro === 'string' ? sp.erro : null
   const error = errKey && ADMIN_ERRORS.includes(errKey) ? errKey : null
 
@@ -86,6 +92,37 @@ export default async function ClinicDetailPage({
             <dd>{t(`statusOne.${clinic.status}`)}</dd>
           </div>
         </dl>
+      </section>
+
+      <section className="mb-8 rounded-lg border bg-card p-4" aria-labelledby="sec-users">
+        <h2 id="sec-users" className="mb-3 font-semibold">
+          {t('detail.maxUsers')}
+        </h2>
+        <form
+          action={setMaxUsers.bind(null, id)}
+          className="flex flex-wrap items-center gap-3"
+          data-testid="max-users-form"
+        >
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-muted-foreground">{t('detail.maxUsers')}</span>
+            <input
+              name="maxUsers"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={500}
+              defaultValue={usage.max}
+              className="w-24 rounded-md border bg-background px-2 py-1"
+            />
+          </label>
+          <span className="text-sm text-muted-foreground" data-testid="max-users-usage">
+            {t('detail.usage', { used: usage.used })}
+          </span>
+          <button type="submit" className="rounded-md border px-3 py-1 text-sm">
+            {t('detail.save')}
+          </button>
+        </form>
+        <p className="mt-2 text-xs text-muted-foreground">{t('detail.maxUsersHelp')}</p>
       </section>
 
       <section className="mb-8 rounded-lg border bg-card p-4" aria-labelledby="sec-modules">
