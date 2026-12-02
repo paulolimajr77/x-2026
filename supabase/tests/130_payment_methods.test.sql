@@ -3,7 +3,7 @@
 -- clinic_settings.payment_methods_edit, leitura por membro, isolamento A x B, registro.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(36);
+select plan(37);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = BR, B = PT
@@ -181,6 +181,11 @@ select throws_ok(
   $$ insert into public.org_payment_methods (organization_id, method_key, accepted)
      values ('a1300000-0000-4000-8000-00000000000a', 'cash', false) $$,
   '42501', null, 'membro de B não grava na clínica A'
+);
+select throws_ok(
+  $$ insert into public.org_payment_methods (organization_id, method_key, accepted)
+     values ('a1300000-0000-4000-8000-00000000000a', 'mbway', false) $$,
+  '42501', null, 'B inserindo em A com chave inválida para A recebe 42501, sem revelar o país de A'
 );
 select lives_ok(
   $$ update public.org_payment_methods set accepted = true

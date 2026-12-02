@@ -51,6 +51,12 @@ as $$
 declare
   v_country text;
 begin
+  -- Quem age por sessão só mexe na sua clínica. Esta checagem vem ANTES de ler o país: o
+  -- gatilho roda antes do WITH CHECK da RLS e, sem ela, o erro revelaria o país de outra clínica.
+  if auth.uid() is not null and new.organization_id not in (select app.user_org_ids()) then
+    raise exception using errcode = '42501', message = 'insufficient_privilege';
+  end if;
+
   select o.country into v_country from public.organizations o where o.id = new.organization_id;
   if v_country is null
      or not (new.method_key = any (app.country_payment_methods(v_country))) then
