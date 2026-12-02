@@ -13,7 +13,7 @@ export function SettingsHeader({
   group = 'clinic',
 }: {
   title: string
-  subtitle?: string
+  subtitle?: React.ReactNode
   actions?: React.ReactNode
   group?: SettingsNavGroup
 }) {

@@ -1,6 +1,14 @@
 'use client'
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useActionState, useRef, useState, useTransition } from 'react'
+import { Alert } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import {
   addCustomHoliday,
   deleteCustomHoliday,
@@ -31,11 +39,10 @@ type Props = {
   canDelete: boolean
 }
 
-const inputClass = 'mt-1 w-full rounded-md border bg-card px-3 py-2 text-sm text-ink'
-const smallButton = 'rounded-md border px-2 py-1 text-xs hover:bg-accent disabled:opacity-50'
-const dayOf = (date: string) => String(Number(date.slice(8, 10)))
+const row = 'flex flex-wrap items-center gap-x-3 gap-y-1 border-t py-2.5'
+const sectionTitle = 'text-sm font-bold text-ink'
 
-/** Cartão "Feriados": por mês, nacionais removíveis e restauráveis, sugeridos e "Novo feriado". */
+/** Cartão "Feriados": a lista do ano, nacionais removíveis e restauráveis, sugeridos e novo. */
 export function HolidaysCard({
   year,
   items,
@@ -65,234 +72,209 @@ export function HolidaysCard({
     INITIAL_HOURS_STATE,
   )
 
-  const byMonth = monthNames
-    .map((name, index) => ({
-      name,
-      list: items.filter((h) => Number(h.date.slice(5, 7)) === index + 1),
-    }))
-    .filter((m) => m.list.length > 0)
+  /** "1 jan": dia e as três primeiras letras do mês no idioma da clínica. */
+  const shortDate = (date: string) =>
+    `${Number(date.slice(8, 10))} ${(monthNames[Number(date.slice(5, 7)) - 1] ?? '').slice(0, 3)}`
   const message = (code: string | null) =>
     code
       ? t.has(`errors.${code}` as never)
         ? t(`errors.${code}` as never)
         : t('errors.generic')
       : null
+  const fieldError = (name: string) =>
+    addState.fieldErrors[name] ? (
+      <p role="alert" className="text-xs text-destructive">
+        {message(addState.fieldErrors[name])}
+      </p>
+    ) : null
 
   return (
-    <section data-testid="card-holidays" className="rounded-lg border bg-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-base font-semibold text-ink">{t('holidays.title')}</h3>
-        <nav aria-label={t('holidays.year')} className="flex items-center gap-2 text-sm">
-          <a
-            href={`?ano=${year - 1}`}
-            aria-label={t('holidays.previousYear')}
-            className="rounded-md border px-2 py-1"
-          >
-            ‹
-          </a>
-          <span data-testid="holidays-year" className="font-medium text-ink">
-            {year}
-          </span>
-          <a
-            href={`?ano=${year + 1}`}
-            aria-label={t('holidays.nextYear')}
-            className="rounded-md border px-2 py-1"
-          >
-            ›
-          </a>
-        </nav>
-      </div>
-      <p className="mt-1 text-sm text-muted-foreground">{t('holidays.subtitle')}</p>
-
-      {error ? (
-        <p role="alert" className="mt-2 text-sm text-destructive">
-          {message(error)}
-        </p>
-      ) : null}
-
-      {byMonth.length === 0 ? (
-        <p className="mt-3 text-sm text-muted-foreground">{t('holidays.empty')}</p>
-      ) : (
-        <div className="mt-3 flex flex-col gap-3">
-          {byMonth.map((m) => (
-            <div key={m.name}>
-              <h4 className="text-xs font-semibold uppercase text-muted-foreground">{m.name}</h4>
-              <ul className="mt-1 flex flex-col gap-1">
-                {m.list.map((h) => (
-                  <li
-                    key={`${h.kind}-${h.date}-${h.key ?? h.id}`}
-                    data-testid={`holiday-${h.date}`}
-                    className="flex items-center justify-between gap-2 rounded-md border px-3 py-1.5 text-sm"
-                  >
-                    <span className="min-w-0">
-                      <span className="inline-block w-6 font-medium text-ink">{dayOf(h.date)}</span>
-                      <span className="text-ink">{h.label}</span>
-                      <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-xs text-muted-foreground">
-                        {t(`holidays.kind.${h.kind}`)}
-                      </span>
-                    </span>
-                    {canDelete ? (
-                      <button
-                        type="button"
-                        disabled={pending}
-                        className={smallButton}
-                        onClick={() =>
-                          run(() =>
-                            h.kind === 'custom'
-                              ? deleteCustomHoliday(h.id ?? '')
-                              : h.kind === 'national'
-                                ? setNationalHolidayOff(h.key ?? '', true)
-                                : setSuggestedHolidayOn(h.key ?? '', false),
-                          )
-                        }
-                      >
-                        {h.kind === 'custom' ? t('holidays.delete') : t('holidays.remove')}
-                      </button>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+    <Card
+      data-testid="card-holidays"
+      role="region"
+      aria-labelledby="holidays-title"
+      className="min-w-0"
+    >
+      <CardContent className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="holidays-title" className="text-[1.1em] font-semibold">
+            {t('holidays.title')}
+          </h2>
+          <nav aria-label={t('holidays.year')} className="flex items-center gap-2">
+            <Button asChild variant="outline" size="icon">
+              <a href={`?ano=${year - 1}`} aria-label={t('holidays.previousYear')}>
+                <ChevronLeft aria-hidden="true" />
+              </a>
+            </Button>
+            <span data-testid="holidays-year" className="font-bold text-ink">
+              {year}
+            </span>
+            <Button asChild variant="outline" size="icon">
+              <a href={`?ano=${year + 1}`} aria-label={t('holidays.nextYear')}>
+                <ChevronRight aria-hidden="true" />
+              </a>
+            </Button>
+          </nav>
         </div>
-      )}
+        <p className="text-xs text-muted-foreground">{t('holidays.subtitle')}</p>
 
-      {removed.length > 0 ? (
-        <div className="mt-4" data-testid="holidays-removed">
-          <h4 className="text-sm font-medium text-ink">{t('holidays.removedTitle')}</h4>
-          <ul className="mt-1 flex flex-col gap-1">
-            {removed.map((h) => (
+        {error ? <Alert variant="danger">{message(error)}</Alert> : null}
+
+        {items.length === 0 ? (
+          <p className="border-t pt-3 text-muted-foreground">{t('holidays.empty')}</p>
+        ) : (
+          <ul className="flex flex-col">
+            {items.map((h) => (
               <li
-                key={h.key}
-                className="flex items-center justify-between gap-2 rounded-md border px-3 py-1.5 text-sm"
+                key={`${h.kind}-${h.date}-${h.key ?? h.id}`}
+                data-testid={`holiday-${h.date}`}
+                className={row}
               >
-                <span className="text-muted-foreground">
-                  {dayOf(h.date)}/{h.date.slice(5, 7)} · {h.label}
-                </span>
-                {canCreate ? (
-                  <button
+                <span className="w-14 flex-none font-bold text-ink">{shortDate(h.date)}</span>
+                <span className="min-w-0 flex-1 basis-32 break-words text-ink">{h.label}</span>
+                <Badge variant="neutral">{t(`holidays.kind.${h.kind}`)}</Badge>
+                {canDelete ? (
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     disabled={pending}
-                    className={smallButton}
-                    onClick={() => run(() => setNationalHolidayOff(h.key, false))}
+                    onClick={() =>
+                      run(() =>
+                        h.kind === 'custom'
+                          ? deleteCustomHoliday(h.id ?? '')
+                          : h.kind === 'national'
+                            ? setNationalHolidayOff(h.key ?? '', true)
+                            : setSuggestedHolidayOn(h.key ?? '', false),
+                      )
+                    }
                   >
-                    {t('holidays.restore')}
-                  </button>
+                    {h.kind === 'custom' ? t('holidays.delete') : t('holidays.remove')}
+                  </Button>
                 ) : null}
               </li>
             ))}
           </ul>
-        </div>
-      ) : null}
+        )}
 
-      {suggestions.length > 0 ? (
-        <div className="mt-4" data-testid="holidays-suggested">
-          <h4 className="text-sm font-medium text-ink">{t('holidays.suggestedTitle')}</h4>
-          <ul className="mt-1 flex flex-col gap-1">
-            {suggestions.map((h) => (
-              <li
-                key={h.key}
-                className="flex items-center justify-between gap-2 rounded-md border px-3 py-1.5 text-sm"
-              >
-                <span className="text-muted-foreground">
-                  {dayOf(h.date)}/{h.date.slice(5, 7)} · {h.label}
-                </span>
-                {canCreate ? (
-                  <button
-                    type="button"
-                    disabled={pending}
-                    aria-label={`${t('holidays.add')}: ${h.label}`}
-                    className={smallButton}
-                    onClick={() => run(() => setSuggestedHolidayOn(h.key, true))}
-                  >
-                    + {t('holidays.add')}
-                  </button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {canCreate ? (
-        <form
-          ref={formRef}
-          action={addAction}
-          className="mt-4 border-t pt-4"
-          data-testid="new-holiday"
-        >
-          <h4 className="text-sm font-medium text-ink">{t('holidays.newTitle')}</h4>
-          <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_5rem_9rem]">
-            <div>
-              <label htmlFor="holiday-name" className="text-sm font-medium text-ink">
-                {t('holidays.name')}
-              </label>
-              <input
-                id="holiday-name"
-                name="name"
-                maxLength={60}
-                aria-invalid={addState.fieldErrors.name ? true : undefined}
-                className={inputClass}
-              />
-              {addState.fieldErrors.name ? (
-                <p role="alert" className="mt-1 text-xs text-destructive">
-                  {message(addState.fieldErrors.name)}
-                </p>
-              ) : null}
-            </div>
-            <div>
-              <label htmlFor="holiday-day" className="text-sm font-medium text-ink">
-                {t('holidays.day')}
-              </label>
-              <input
-                id="holiday-day"
-                name="day"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={31}
-                aria-invalid={addState.fieldErrors.day ? true : undefined}
-                className={inputClass}
-              />
-              {addState.fieldErrors.day ? (
-                <p role="alert" className="mt-1 text-xs text-destructive">
-                  {message(addState.fieldErrors.day)}
-                </p>
-              ) : null}
-            </div>
-            <div>
-              <label htmlFor="holiday-month" className="text-sm font-medium text-ink">
-                {t('holidays.month')}
-              </label>
-              <select id="holiday-month" name="month" defaultValue="" className={inputClass}>
-                <option value="" disabled />
-                {monthNames.map((name, index) => (
-                  <option key={name} value={index + 1}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-              {addState.fieldErrors.month ? (
-                <p role="alert" className="mt-1 text-xs text-destructive">
-                  {message(addState.fieldErrors.month)}
-                </p>
-              ) : null}
-            </div>
+        {removed.length > 0 ? (
+          <div data-testid="holidays-removed" className="flex flex-col">
+            <h3 className={`${sectionTitle} pb-2`}>{t('holidays.removedTitle')}</h3>
+            <ul className="flex flex-col">
+              {removed.map((h) => (
+                <li key={h.key} className={row}>
+                  <span className="w-14 flex-none text-muted-foreground">{shortDate(h.date)}</span>
+                  <span className="min-w-0 flex-1 basis-32 break-words text-muted-foreground">
+                    {h.label}
+                  </span>
+                  {canCreate ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={pending}
+                      onClick={() => run(() => setNationalHolidayOff(h.key, false))}
+                    >
+                      {t('holidays.restore')}
+                    </Button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
           </div>
-          {addState.error && Object.keys(addState.fieldErrors).length === 0 ? (
-            <p role="alert" className="mt-2 text-sm text-destructive">
-              {message(addState.error)}
-            </p>
-          ) : null}
-          <button
-            type="submit"
-            disabled={adding}
-            className="mt-3 rounded-md bg-brand px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
+        ) : null}
+
+        {suggestions.length > 0 ? (
+          <div data-testid="holidays-suggested" className="flex flex-col gap-2 border-t pt-3">
+            <h3 className={sectionTitle}>{t('holidays.suggestedTitle')}</h3>
+            <ul className="flex flex-wrap gap-2">
+              {suggestions.map((h) => (
+                <li key={h.key} className="min-w-0">
+                  {canCreate ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={pending}
+                      aria-label={`${t('holidays.add')}: ${h.label}`}
+                      className="h-auto min-h-10 max-w-full py-1.5 text-left whitespace-normal max-desk:h-auto max-desk:min-h-11"
+                      onClick={() => run(() => setSuggestedHolidayOn(h.key, true))}
+                    >
+                      <Plus aria-hidden="true" />
+                      <span>
+                        {h.label}{' '}
+                        <span className="font-normal text-muted-foreground">
+                          · {shortDate(h.date)}
+                        </span>
+                      </span>
+                    </Button>
+                  ) : (
+                    <Badge variant="neutral">
+                      {h.label} · {shortDate(h.date)}
+                    </Badge>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {canCreate ? (
+          <form
+            ref={formRef}
+            action={addAction}
+            className="flex flex-col gap-3 border-t pt-3"
+            data-testid="new-holiday"
           >
-            {adding ? t('holidays.creating') : t('holidays.create')}
-          </button>
-        </form>
-      ) : null}
-    </section>
+            <h3 className={sectionTitle}>{t('holidays.newTitle')}</h3>
+            <div className="grid grid-cols-1 items-start gap-3 tab:grid-cols-[1fr_5rem_9rem]">
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <Label htmlFor="holiday-name">{t('holidays.name')}</Label>
+                <Input
+                  id="holiday-name"
+                  name="name"
+                  maxLength={60}
+                  aria-invalid={addState.fieldErrors.name ? true : undefined}
+                />
+                {fieldError('name')}
+              </div>
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <Label htmlFor="holiday-day">{t('holidays.day')}</Label>
+                <Input
+                  id="holiday-day"
+                  name="day"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={31}
+                  aria-invalid={addState.fieldErrors.day ? true : undefined}
+                />
+                {fieldError('day')}
+              </div>
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <Label htmlFor="holiday-month">{t('holidays.month')}</Label>
+                <NativeSelect id="holiday-month" name="month" defaultValue="">
+                  <NativeSelectOption value="" disabled />
+                  {monthNames.map((name, index) => (
+                    <NativeSelectOption key={name} value={index + 1}>
+                      {name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+                {fieldError('month')}
+              </div>
+            </div>
+            {addState.error && Object.keys(addState.fieldErrors).length === 0 ? (
+              <Alert variant="danger">{message(addState.error)}</Alert>
+            ) : null}
+            <div>
+              <Button type="submit" variant="outline" disabled={adding}>
+                <Plus aria-hidden="true" />
+                {adding ? t('holidays.creating') : t('holidays.create')}
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </CardContent>
+    </Card>
   )
 }

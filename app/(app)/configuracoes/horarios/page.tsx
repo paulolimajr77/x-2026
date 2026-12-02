@@ -1,9 +1,8 @@
 import { getLocale, getTranslations } from 'next-intl/server'
 import { notFound, redirect } from 'next/navigation'
-import { ConfirmBar } from '@/components/settings/hours/ConfirmBar'
 import { HolidaysCard, type HolidayItem } from '@/components/settings/hours/HolidaysCard'
 import { HoursCard, type DayView } from '@/components/settings/hours/HoursCard'
-import { SettingsHeader } from '@/components/settings/SettingsHeader'
+import { HoursHeader } from '@/components/settings/hours/HoursHeader'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { effectiveHolidays, type ClinicHolidayRow } from '@/lib/clinic/holidays'
 import { WEEKDAYS, trimTime } from '@/lib/clinic/hours'
@@ -115,11 +114,11 @@ export default async function HoursPage({
   const canEdit = grants.has('clinic_settings.hours_edit')
   return (
     <>
-      <SettingsHeader title={t('title')} subtitle={t('subtitle')} />
+      <HoursHeader needsConfirm={canEdit && !settingsRes.data?.hours_confirmed_at} />
       {!canEdit && !grants.has('clinic_settings.holidays_create') ? (
-        <p className="mb-4 text-sm text-muted-foreground">{t('readOnly')}</p>
+        <p className="mb-4 text-muted-foreground">{t('readOnly')}</p>
       ) : null}
-      <div className="flex flex-col gap-6">
+      <div className="grid items-start gap-4 desk:grid-cols-2">
         <HoursCard days={days} canEdit={canEdit} />
         <HolidaysCard
           year={year}
@@ -131,7 +130,6 @@ export default async function HoursPage({
           canDelete={grants.has('clinic_settings.holidays_delete')}
         />
       </div>
-      {canEdit && !settingsRes.data?.hours_confirmed_at ? <ConfirmBar /> : null}
     </>
   )
 }

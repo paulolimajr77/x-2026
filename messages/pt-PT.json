@@ -852,7 +852,6 @@
   },
   "paymentSettings": {
     "title": "Formas de pagamento",
-    "subtitle": "Escolha as formas de pagamento que a sua clínica aceita.",
     "notice": "As formas aceites aparecem ao registar vendas, receitas e despesas. Os registos antigos não mudam.",
     "acceptedTitle": "Aceites",
     "notAcceptedTitle": "Não aceites",

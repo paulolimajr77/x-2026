@@ -533,3 +533,76 @@ test('editar membro tem "Inativar pessoa", com confirmação; em si mesmo não a
     await removeTempMember(TEAM_OTHER)
   }
 })
+
+// Clínica própria (a semeadura cria horários e formas de pagamento): os testes das telas mudam e
+// confirmam coisas nas clínicas do seed em paralelo.
+const LAYOUT: TempMember = {
+  userId: '0a000000-0000-4000-8000-0000000012c4',
+  orgId: '0b000000-0000-4000-8000-0000000012c4',
+  slug: 'clinica-colunas',
+  orgName: 'Clínica das Colunas',
+  email: 'colunas@teste.local',
+  password: DEV_PASSWORD,
+  role: 'admin',
+}
+
+const box = async (page: Page, testId: string) => (await page.getByTestId(testId).boundingBox())!
+/** Botões visíveis dentro de um bloco com menos de 44 px de altura. */
+const lowButtons = (page: Page, testId: string) =>
+  page
+    .getByTestId(testId)
+    .evaluate((el) =>
+      [...el.querySelectorAll('button, a[href], summary')]
+        .filter((b) => b.getClientRects().length > 0 && b.getBoundingClientRect().height < 43.5)
+        .map((b) => b.outerHTML.slice(0, 80)),
+    )
+
+test('horários e formas de pagamento: duas colunas no computador, uma no tablet e celular', async ({
+  page,
+}) => {
+  await createTempMember(LAYOUT)
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await login(page, LAYOUT.email)
+
+    await page.goto('/configuracoes/horarios')
+    // O botão de confirmar fica no cabeçalho, e o aviso explica por quê.
+    await expect(
+      page
+        .locator('header')
+        .filter({ has: page.getByRole('heading', { level: 1, name: ptPT.hours.title }) })
+        .getByRole('button', { name: ptPT.hours.confirm.button }),
+    ).toBeVisible()
+    await expect(page.getByTestId('confirm-hours-bar')).toContainText(ptPT.hours.confirm.text)
+    let days = await box(page, 'card-hours')
+    let holidays = await box(page, 'card-holidays')
+    expect(holidays.x).toBeGreaterThanOrEqual(days.x + days.width)
+    expect(Math.abs(holidays.y - days.y)).toBeLessThan(4)
+
+    await page.setViewportSize({ width: 834, height: 1100 })
+    days = await box(page, 'card-hours')
+    holidays = await box(page, 'card-holidays')
+    expect(holidays.y).toBeGreaterThanOrEqual(days.y + days.height)
+    expect(await lowButtons(page, 'card-hours')).toEqual([])
+    expect(await lowButtons(page, 'card-holidays')).toEqual([])
+    await page.setViewportSize({ width: 390, height: 800 })
+    expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/configuracoes/pagamentos')
+    // O aviso é o próprio subtítulo da página, como no desenho.
+    await expect(page.locator('header').getByTestId('payment-notice')).toBeVisible()
+    let yes = await box(page, 'column-accepted')
+    let no = await box(page, 'column-refused')
+    expect(no.x).toBeGreaterThanOrEqual(yes.x + yes.width)
+    await page.setViewportSize({ width: 834, height: 1100 })
+    yes = await box(page, 'column-accepted')
+    no = await box(page, 'column-refused')
+    expect(no.y).toBeGreaterThanOrEqual(yes.y + yes.height)
+    expect(await lowButtons(page, 'column-accepted')).toEqual([])
+    await page.setViewportSize({ width: 390, height: 800 })
+    expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+  } finally {
+    await removeTempMember(LAYOUT)
+  }
+})
