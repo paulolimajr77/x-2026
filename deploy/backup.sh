@@ -5,7 +5,7 @@
 #     (o restore.sh confere contra ela)
 #   - apaga SÓ os backups deste script com mais de RETENTION_DAYS dias (padrão 14)
 # Variáveis (todas opcionais):
-#   DB_CONTAINER   contêiner do Postgres        (padrão: clinicai-supabase-db)
+#   DB_CONTAINER   contêiner do Postgres        (padrão: clinic-ai-db)
 #   DB_USER        usuário com leitura total    (padrão: supabase_admin)
 #   DB_NAME        banco                        (padrão: postgres)
 #   BACKUP_DIR     destino na VPS               (padrão: /var/backups/clinic-ai)
@@ -14,7 +14,7 @@
 set -euo pipefail
 umask 077
 
-DB_CONTAINER="${DB_CONTAINER:-clinicai-supabase-db}"
+DB_CONTAINER="${DB_CONTAINER:-clinic-ai-db}"
 DB_USER="${DB_USER:-supabase_admin}"
 DB_NAME="${DB_NAME:-postgres}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/clinic-ai}"

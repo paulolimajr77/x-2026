@@ -6,13 +6,13 @@
 # nome dado). O script RECUSA nomes que pareçam produção e recusa nome que já exista.
 # Ele NÃO apaga nada: para remover o banco de teste depois, o comando vem impresso no fim
 # e quem roda é uma pessoa.
-# Variáveis: DB_CONTAINER (padrão clinicai-supabase-db), DB_USER (padrão supabase_admin).
+# Variáveis: DB_CONTAINER (padrão clinic-ai-db), DB_USER (padrão supabase_admin).
 set -euo pipefail
 umask 077
 
 [ $# -ge 1 ] && [ $# -le 2 ] || { echo "uso: $0 <arquivo.dump> [nome-do-banco-novo]" >&2; exit 2; }
 dump="$1"
-DB_CONTAINER="${DB_CONTAINER:-clinicai-supabase-db}"
+DB_CONTAINER="${DB_CONTAINER:-clinic-ai-db}"
 DB_USER="${DB_USER:-supabase_admin}"
 target="${2:-clinic_restore_$(date +%Y%m%d%H%M%S)}"
 
