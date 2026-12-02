@@ -1,0 +1,74 @@
+// Textos dos e-mails da plataforma. O texto vem de messages/<idioma>.json › emails (i18n);
+// todo valor que entra no HTML é escapado. O e-mail NUNCA leva dado de saúde.
+import ptBR from '@/messages/pt-BR.json'
+import ptPT from '@/messages/pt-PT.json'
+
+export type EmailLocale = 'pt-BR' | 'pt-PT'
+
+export type TemplateInput = {
+  locale: EmailLocale
+  clinicName?: string
+  actionUrl?: string
+  personalMessage?: string
+}
+
+export type Rendered = { subject: string; html: string; text: string }
+
+const CATALOG = { 'pt-BR': ptBR.emails, 'pt-PT': ptPT.emails }
+
+type Block = { subject: string; heading: string; body: string; button?: string }
+
+const escapeHtml = (v: string) =>
+  v
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+
+const fill = (tpl: string, vars: Record<string, string>, esc: (v: string) => string) =>
+  tpl.replace(/\{(\w+)\}/g, (_, k: string) => esc(vars[k] ?? ''))
+
+function render(
+  kind: 'invite' | 'addedToClinic' | 'resetPassword' | 'test',
+  input: TemplateInput,
+): Rendered {
+  const cat = CATALOG[input.locale] ?? CATALOG['pt-BR']
+  const block = cat[kind] as Block
+  const vars = { clinicName: input.clinicName ?? '' }
+  const subject = fill(block.subject, vars, (v) => v).replace(/[\r\n]+/g, ' ')
+  const heading = fill(block.heading, vars, escapeHtml)
+  const bodyHtml = fill(block.body, vars, escapeHtml)
+  const bodyText = fill(block.body, vars, (v) => v)
+  const url = input.actionUrl
+  const message = input.personalMessage?.trim()
+
+  const html = [
+    `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1c2b33">`,
+    `<h1 style="font-size:20px">${heading}</h1>`,
+    `<p>${bodyHtml}</p>`,
+    message ? `<p style="white-space:pre-line">${escapeHtml(message)}</p>` : '',
+    url && block.button
+      ? `<p><a href="${escapeHtml(url)}" style="display:inline-block;padding:10px 18px;background:#0f766e;color:#fff;border-radius:6px;text-decoration:none">${escapeHtml(block.button)}</a></p>` +
+        `<p style="font-size:12px;color:#5b6b73">${escapeHtml(cat.common.linkFallback)}<br>${escapeHtml(url)}</p>`
+      : '',
+    `<p style="font-size:12px;color:#5b6b73">${escapeHtml(cat.common.ignore)}</p>`,
+    `</div>`,
+  ].join('')
+
+  const text = [
+    fill(block.heading, vars, (v) => v),
+    '',
+    bodyText,
+    message ? `\n${message}` : '',
+    url && block.button ? `\n${block.button}: ${url}` : '',
+    `\n${cat.common.ignore}`,
+  ].join('\n')
+
+  return { subject, html, text }
+}
+
+export const inviteEmail = (i: TemplateInput) => render('invite', i)
+export const addedToClinicEmail = (i: TemplateInput) => render('addedToClinic', i)
+export const resetPasswordEmail = (i: TemplateInput) => render('resetPassword', i)
+export const testEmail = (i: TemplateInput) => render('test', i)

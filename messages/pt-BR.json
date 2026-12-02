@@ -15,7 +15,8 @@
     "submit": "Entrar",
     "submitting": "Entrando...",
     "or": "ou",
-    "google": "Entrar com Google"
+    "google": "Entrar com Google",
+    "forgot": "Esqueci minha senha"
   },
   "errors": {
     "unexpectedTitle": "Algo deu errado",
@@ -832,6 +833,82 @@
       "tooLong": "Texto longo demais.",
       "invalidCapacity": "Capacidade inválida: use um número de 1 a 99.",
       "nameTaken": "Já existe uma sala ativa com este nome."
+    }
+  },
+  "emails": {
+    "common": {
+      "linkFallback": "Se o botão não funcionar, copie e cole este endereço no navegador:",
+      "ignore": "Se você não esperava este e-mail, pode ignorá-lo. Nada será alterado."
+    },
+    "invite": {
+      "subject": "Convite para acessar {clinicName}",
+      "heading": "Você foi convidado(a)",
+      "body": "Você recebeu um convite para acessar a clínica {clinicName}. Clique no botão para escolher sua senha e entrar.",
+      "button": "Aceitar convite"
+    },
+    "addedToClinic": {
+      "subject": "Você foi adicionado(a) à clínica {clinicName}",
+      "heading": "Novo acesso liberado",
+      "body": "Você agora tem acesso à clínica {clinicName}. Clique no botão para entrar.",
+      "button": "Entrar"
+    },
+    "resetPassword": {
+      "subject": "Redefinição de senha",
+      "heading": "Redefinir sua senha",
+      "body": "Recebemos um pedido para redefinir a senha da sua conta. Clique no botão para escolher uma nova senha. O link vale por tempo limitado.",
+      "button": "Escolher nova senha"
+    },
+    "test": {
+      "subject": "Teste de envio de e-mail",
+      "heading": "Teste de envio",
+      "body": "Se você recebeu esta mensagem, o envio de e-mail da plataforma está funcionando."
+    }
+  },
+  "recover": {
+    "title": "Recuperar senha",
+    "description": "Informe o e-mail da sua conta. Se ele estiver cadastrado, enviaremos um link para escolher uma nova senha.",
+    "email": "E-mail",
+    "submit": "Enviar link",
+    "submitting": "Enviando...",
+    "sent": "Se o e-mail estiver cadastrado, você receberá um link em instantes. Confira também a caixa de spam.",
+    "back": "Voltar para o login"
+  },
+  "accept": {
+    "title": "Continuar",
+    "descriptionInvite": "Clique para aceitar o convite e escolher sua senha.",
+    "descriptionRecovery": "Clique para escolher uma nova senha.",
+    "descriptionMagiclink": "Clique para entrar.",
+    "button": "Continuar",
+    "invalid": "Este link é inválido ou venceu. Peça um novo.",
+    "toLogin": "Ir para o login"
+  },
+  "adminEmail": {
+    "nav": "E-mail",
+    "title": "E-mail da plataforma",
+    "description": "Envio de convites e de redefinição de senha. A chave fica cifrada e nunca é exibida por inteiro.",
+    "provider": "Provedor",
+    "providerResend": "Resend",
+    "apiKey": "Chave da API",
+    "apiKeyNone": "Nenhuma chave cadastrada",
+    "apiKeyReplace": "Trocar chave",
+    "apiKeyCancel": "Manter a chave atual",
+    "apiKeyPlaceholder": "Cole a chave da API",
+    "fromEmail": "E-mail remetente",
+    "fromName": "Nome do remetente",
+    "replyTo": "Responder para",
+    "save": "Salvar",
+    "saved": "Configuração salva.",
+    "sendTest": "Enviar teste",
+    "testSent": "Mensagem de teste enviada para o seu e-mail.",
+    "envHint": "Sem configuração salva aqui, o envio usa as variáveis do servidor (se existirem).",
+    "errors": {
+      "invalidKey": "Chave inválida.",
+      "invalidEmail": "Informe um e-mail válido.",
+      "invalidName": "Nome do remetente inválido.",
+      "notConfigured": "Cadastre a chave e o e-mail remetente antes de testar.",
+      "providerError": "O provedor recusou o envio. Confira a chave e o domínio do remetente.",
+      "encryptionKey": "A chave de cifragem do servidor (APP_ENCRYPTION_KEY) não está configurada.",
+      "generic": "Não foi possível concluir. Tente de novo."
     }
   }
 }

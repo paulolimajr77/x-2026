@@ -15,7 +15,8 @@
     "submit": "Entrar",
     "submitting": "A entrar...",
     "or": "ou",
-    "google": "Entrar com Google"
+    "google": "Entrar com Google",
+    "forgot": "Esqueci-me da palavra-passe"
   },
   "errors": {
     "unexpectedTitle": "Algo correu mal",
@@ -832,6 +833,82 @@
       "tooLong": "Texto demasiado longo.",
       "invalidCapacity": "Capacidade inválida: use um número de 1 a 99.",
       "nameTaken": "Já existe uma sala ativa com este nome."
+    }
+  },
+  "emails": {
+    "common": {
+      "linkFallback": "Se o botão não funcionar, copie e cole esta morada no navegador:",
+      "ignore": "Se não esperava este e-mail, pode ignorá-lo. Nada será alterado."
+    },
+    "invite": {
+      "subject": "Convite para aceder a {clinicName}",
+      "heading": "Foi convidado(a)",
+      "body": "Recebeu um convite para aceder à clínica {clinicName}. Clique no botão para escolher a sua palavra-passe e entrar.",
+      "button": "Aceitar convite"
+    },
+    "addedToClinic": {
+      "subject": "Foi adicionado(a) à clínica {clinicName}",
+      "heading": "Novo acesso disponível",
+      "body": "Passou a ter acesso à clínica {clinicName}. Clique no botão para entrar.",
+      "button": "Entrar"
+    },
+    "resetPassword": {
+      "subject": "Redefinição de palavra-passe",
+      "heading": "Redefinir a sua palavra-passe",
+      "body": "Recebemos um pedido para redefinir a palavra-passe da sua conta. Clique no botão para escolher uma nova palavra-passe. A ligação é válida por tempo limitado.",
+      "button": "Escolher nova palavra-passe"
+    },
+    "test": {
+      "subject": "Teste de envio de e-mail",
+      "heading": "Teste de envio",
+      "body": "Se recebeu esta mensagem, o envio de e-mail da plataforma está a funcionar."
+    }
+  },
+  "recover": {
+    "title": "Recuperar palavra-passe",
+    "description": "Indique o e-mail da sua conta. Se estiver registado, enviaremos uma ligação para escolher uma nova palavra-passe.",
+    "email": "E-mail",
+    "submit": "Enviar ligação",
+    "submitting": "A enviar...",
+    "sent": "Se o e-mail estiver registado, receberá uma ligação dentro de instantes. Verifique também o spam.",
+    "back": "Voltar ao início de sessão"
+  },
+  "accept": {
+    "title": "Continuar",
+    "descriptionInvite": "Clique para aceitar o convite e escolher a sua palavra-passe.",
+    "descriptionRecovery": "Clique para escolher uma nova palavra-passe.",
+    "descriptionMagiclink": "Clique para entrar.",
+    "button": "Continuar",
+    "invalid": "Esta ligação é inválida ou expirou. Peça uma nova.",
+    "toLogin": "Ir para o início de sessão"
+  },
+  "adminEmail": {
+    "nav": "E-mail",
+    "title": "E-mail da plataforma",
+    "description": "Envio de convites e de redefinição de palavra-passe. A chave fica cifrada e nunca é apresentada por inteiro.",
+    "provider": "Fornecedor",
+    "providerResend": "Resend",
+    "apiKey": "Chave da API",
+    "apiKeyNone": "Nenhuma chave registada",
+    "apiKeyReplace": "Trocar chave",
+    "apiKeyCancel": "Manter a chave atual",
+    "apiKeyPlaceholder": "Cole a chave da API",
+    "fromEmail": "E-mail remetente",
+    "fromName": "Nome do remetente",
+    "replyTo": "Responder para",
+    "save": "Guardar",
+    "saved": "Configuração guardada.",
+    "sendTest": "Enviar teste",
+    "testSent": "Mensagem de teste enviada para o seu e-mail.",
+    "envHint": "Sem configuração guardada aqui, o envio usa as variáveis do servidor (se existirem).",
+    "errors": {
+      "invalidKey": "Chave inválida.",
+      "invalidEmail": "Indique um e-mail válido.",
+      "invalidName": "Nome do remetente inválido.",
+      "notConfigured": "Registe a chave e o e-mail remetente antes de testar.",
+      "providerError": "O fornecedor recusou o envio. Verifique a chave e o domínio do remetente.",
+      "encryptionKey": "A chave de cifragem do servidor (APP_ENCRYPTION_KEY) não está configurada.",
+      "generic": "Não foi possível concluir. Tente novamente."
     }
   }
 }
