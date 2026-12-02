@@ -205,12 +205,19 @@ test('clínica recusada mantém país, moeda e idioma escolhidos; reenviar cria 
   )
   expect(row).toEqual({ country: 'PT', currency: 'EUR', locale: 'pt-BR' })
 
-  // Máximo abaixo de quem já está na equipe: o número digitado continua no campo.
+  // Máximo abaixo de quem já está na equipe: o número digitado continua no campo. A segunda
+  // pessoa é só deste teste: vincular alguém do seed mudaria o registro de acesso dele nos
+  // testes que rodam depois ou em paralelo.
+  const [{ id: extra }] = await db<{ id: string }>(
+    `insert into auth.users (id, email, email_confirmed_at)
+     values (gen_random_uuid(), $1, now()) returning id`,
+    [`extra-${stamp}@teste.local`],
+  )
   await db(
     `insert into public.memberships (organization_id, user_id, collaborator_type, status)
-     select o.id, '0a000000-0000-4000-8000-000000000001', 'administrative', 'active'
-       from public.organizations o where o.slug = $1`,
-    [slug],
+     select o.id, $2::uuid, 'administrative', 'active' from public.organizations o
+      where o.slug = $1`,
+    [slug, extra],
   )
   await page.reload()
   const max = page.getByTestId('max-users-form').getByRole('spinbutton')

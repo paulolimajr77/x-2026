@@ -367,14 +367,25 @@ const EDITOR: TempMember = {
   role: 'admin',
 }
 
+const EDITOR_OTHER: TempMember = {
+  userId: '0a000000-0000-4000-8000-0000000012d2',
+  orgId: '0b000000-0000-4000-8000-0000000012d2',
+  slug: 'clinica-edicao-outra',
+  orgName: 'Clínica da Segunda Pessoa',
+  email: 'edicao.outra@teste.local',
+  password: DEV_PASSWORD,
+  role: 'admin',
+}
+
 test('edição recusada mantém o perfil e o cargo escolhidos', async ({ page }) => {
   await createTempMember(EDITOR)
+  await createTempMember(EDITOR_OTHER)
   // Uma segunda pessoa (sozinha, a tela mostra o estado vazio, sem lista).
   await db(
     `insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
      select $1::uuid, $2::uuid, 'administrative', 'active', r.id
        from public.roles r where r.organization_id = $1::uuid and r.name = 'Profissional'`,
-    [EDITOR.orgId, ADMIN_BR],
+    [EDITOR.orgId, EDITOR_OTHER.userId],
   )
   try {
     await login(page, EDITOR.email)
@@ -395,5 +406,6 @@ test('edição recusada mantém o perfil e o cargo escolhidos', async ({ page })
     await expect(panel.getByLabel(T.fields.jobTitle, { exact: true })).toHaveValue('Fisioterapeuta')
   } finally {
     await removeTempMember(EDITOR)
+    await removeTempMember(EDITOR_OTHER)
   }
 })
