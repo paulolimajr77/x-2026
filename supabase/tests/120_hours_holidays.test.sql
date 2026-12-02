@@ -33,6 +33,7 @@ insert into auth.users (id, email) values
   ('12000000-0000-4000-8000-000000000004', 'uc@teste120.local'),
   ('12000000-0000-4000-8000-000000000005', 'ud@teste120.local');
 
+update public.organizations set max_users = 50; -- limite do plano (1.6): este teste usa mais pessoas que o padrão
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
 select v.org, v.usr, v.ctype, 'active',
        coalesce(v.role_id,
