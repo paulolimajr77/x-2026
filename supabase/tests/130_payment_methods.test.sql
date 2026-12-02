@@ -3,7 +3,7 @@
 -- clinic_settings.payment_methods_edit, leitura por membro, isolamento A x B, registro.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(37);
+select plan(35);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = BR, B = PT
@@ -127,7 +127,7 @@ select throws_ok(
 select throws_ok(
   $$ update public.org_payment_methods set organization_id = 'b1300000-0000-4000-8000-00000000000b'
       where organization_id = 'a1300000-0000-4000-8000-00000000000a' and method_key = 'boleto' $$,
-  'P0L02', 'immutable_key', 'a linha não muda de clínica'
+  '42501', null, 'a linha não muda de clínica (o gatilho recusa antes da guarda de chaves)'
 );
 select throws_ok(
   $$ delete from public.org_payment_methods
