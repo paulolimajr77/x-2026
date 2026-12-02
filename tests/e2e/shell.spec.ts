@@ -606,3 +606,58 @@ test('horários e formas de pagamento: duas colunas no computador, uma no tablet
     await removeTempMember(LAYOUT)
   }
 })
+
+const LAYOUT_SERVICE: TempMember = {
+  userId: '0a000000-0000-4000-8000-0000000012c5',
+  orgId: '0b000000-0000-4000-8000-0000000012c5',
+  slug: 'clinica-janela-servico',
+  orgName: 'Clínica da Janela',
+  email: 'janela.servico@teste.local',
+  password: DEV_PASSWORD,
+  role: 'admin',
+}
+
+test('janela do serviço no tablet: botões, abas, "…" e confirmação com pelo menos 44 px', async ({
+  page,
+}) => {
+  await createTempMember(LAYOUT_SERVICE)
+  await db(
+    `insert into public.services (organization_id, name, duration_min, sells_single, single_price_cents)
+     values ($1, 'Fisioterapia', 50, true, 4500)`,
+    [LAYOUT_SERVICE.orgId],
+  )
+  try {
+    await page.setViewportSize({ width: 834, height: 1100 })
+    await login(page, LAYOUT_SERVICE.email)
+    await page.goto('/configuracoes/servicos')
+    await page
+      .getByRole('button', {
+        name: ptPT.services.rowEditNamed.replace('{name}', 'Fisioterapia'),
+      })
+      .click()
+    const dialog = page.getByTestId('service-dialog')
+    await expect(dialog).toBeVisible()
+    const more = (await dialog.getByRole('button', { name: ptPT.shell.moreActions }).boundingBox())!
+    expect(Math.round(more.height)).toBeGreaterThanOrEqual(44)
+    expect(Math.round(more.width)).toBeGreaterThanOrEqual(44)
+    // Rodapé, abas e fechar.
+    for (const name of [ptPT.services.edit.cancel, ptPT.services.edit.save, ptPT.shell.close]) {
+      const b = (await dialog.getByRole('button', { name, exact: true }).boundingBox())!
+      expect(Math.round(b.height), name).toBeGreaterThanOrEqual(44)
+    }
+    for (const tab of await dialog.getByRole('tab').all()) {
+      expect(Math.round((await tab.boundingBox())!.height)).toBeGreaterThanOrEqual(44)
+    }
+    // Confirmação de excluir: o botão ao lado do destrutivo é a mesma peça, do mesmo tamanho.
+    await dialog.getByRole('button', { name: ptPT.shell.moreActions }).click()
+    await page.getByRole('menuitem', { name: ptPT.services.edit.delete }).click()
+    const confirm = page.getByTestId('delete-dialog')
+    for (const name of [ptPT.services.edit.cancel, ptPT.services.edit.deleteConfirm]) {
+      const button = confirm.getByRole('button', { name, exact: true })
+      await expect(button).toHaveAttribute('data-slot', 'button')
+      expect(Math.round((await button.boundingBox())!.height), name).toBeGreaterThanOrEqual(44)
+    }
+  } finally {
+    await removeTempMember(LAYOUT_SERVICE)
+  }
+})
