@@ -1,0 +1,239 @@
+'use server'
+// Ações de servidor da equipe (doc 12 §30). Cada ação: confere a clínica ativa e
+// clinic_settings.team_manage, valida com zod e chama as funções team_* do banco, que conferem
+// a permissão, o limite de usuários e o perfil DE NOVO. A clínica vem de getActiveOrg(), nunca
+// do formulário. O e-mail sai pelo app (Resend) com link para /auth/accept; o Auth só gera o link.
+import { createHash } from 'node:crypto'
+import { revalidatePath } from 'next/cache'
+import { checkPermission, getActiveOrg, type ActiveOrg } from '@/lib/auth/guards'
+import { canonicalOrigin } from '@/lib/auth/origin'
+import { sendEmail } from '@/lib/email/send'
+import { addedToClinicEmail, inviteEmail } from '@/lib/email/templates'
+import { logError } from '@/lib/observability/log-error'
+import { createSupabaseAdminClient } from '@/lib/supabase/admin'
+import { createAuditedServerClient } from '@/lib/supabase/server'
+import {
+  INITIAL_TEAM_STATE,
+  inviteLinkType,
+  inviteSchema,
+  mapTeamDbError,
+  memberEditSchema,
+  type TeamFormState,
+} from './schema'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const PATH = '/configuracoes/equipe'
+
+const fail = (error: string, fieldErrors: Record<string, string> = {}): TeamFormState => ({
+  status: 'error',
+  error,
+  fieldErrors,
+})
+const ok = (status: 'sent' | 'saved'): TeamFormState => ({ ...INITIAL_TEAM_STATE, status })
+
+const text = (fd: FormData, name: string) => {
+  const v = fd.get(name)
+  return typeof v === 'string' ? v : ''
+}
+
+async function context() {
+  const org = await getActiveOrg()
+  if (!org) return null
+  const permission = await checkPermission('clinic_settings.team_manage')
+  if (!permission.allowed) return null
+  const client = await createAuditedServerClient()
+  return client ? { org, client } : null
+}
+
+function dbFailure(error: { message: string }, orgId: string, field?: string): TeamFormState {
+  const key = mapTeamDbError(error)
+  if (key === 'generic') logError(error, { route: 'team', orgId })
+  return field && key !== 'generic' && key !== 'forbidden'
+    ? fail('invalidValue', { [field]: key })
+    : fail(key)
+}
+
+type LinkResult = { ok: true; url: string } | { ok: false; error: string }
+
+/**
+ * Pede ao Auth o link do convite (cria a conta nova, sem mandar e-mail) ou de entrada
+ * (conta que já tem senha). Antes, o limite de 3 pedidos por e-mail por hora (no banco).
+ */
+async function issueLink(email: string, kind: 'new_user' | 'existing_user'): Promise<LinkResult> {
+  const type = inviteLinkType(kind)
+  const admin = createSupabaseAdminClient()
+  const { data: allowed } = await admin.rpc('allow_email_request', {
+    p_email_sha256: createHash('sha256').update(email.toLowerCase()).digest('hex'),
+    p_kind: type,
+  })
+  if (allowed !== true) return { ok: false, error: 'rateLimited' }
+
+  const { data, error } = await admin.auth.admin.generateLink({ type, email })
+  const tokenHash = data?.properties?.hashed_token
+  if (error || !tokenHash) {
+    return { ok: false, error: error?.code === 'email_exists' ? 'userExists' : 'inviteFailed' }
+  }
+  const url = new URL('/auth/accept', canonicalOrigin())
+  url.searchParams.set('token_hash', tokenHash)
+  url.searchParams.set('type', type)
+  return { ok: true, url: url.toString() }
+}
+
+async function sendInvite(
+  org: ActiveOrg,
+  email: string,
+  kind: 'new_user' | 'existing_user',
+  url: string,
+  message: string | null,
+): Promise<TeamFormState> {
+  const input = {
+    locale: org.locale,
+    clinicName: org.name,
+    actionUrl: url,
+    personalMessage: message ?? undefined,
+  }
+  const sent = await sendEmail({
+    to: email,
+    ...(kind === 'new_user' ? inviteEmail(input) : addedToClinicEmail(input)),
+  })
+  if (sent.ok) return ok('sent')
+  // O vínculo já existe ("Convidado"): a tela oferece "Reenviar convite".
+  return fail(sent.error === 'not_configured' ? 'emailNotConfigured' : 'emailFailed')
+}
+
+export async function inviteMember(_: TeamFormState, fd: FormData): Promise<TeamFormState> {
+  const ctx = await context()
+  if (!ctx) return fail('forbidden')
+  const parsed = inviteSchema.safeParse({
+    email: text(fd, 'email'),
+    jobTitle: text(fd, 'jobTitle'),
+    roleId: text(fd, 'roleId'),
+    collaboratorType: text(fd, 'collaboratorType'),
+    message: text(fd, 'message'),
+  })
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {}
+    for (const issue of parsed.error.issues) {
+      const name = String(issue.path[0] ?? '')
+      if (name && !(name in fieldErrors)) fieldErrors[name] = issue.message
+    }
+    return fail('invalidValue', fieldErrors)
+  }
+  const { org, client } = ctx
+  const v = parsed.data
+
+  // 1. O banco diz se dá (limite, já é da equipe) e se a conta é nova.
+  const check = await client.rpc('team_check_invite', { p_org: org.id, p_email: v.email })
+  if (check.error)
+    return dbFailure(
+      check.error,
+      org.id,
+      check.error.message === 'already_member' ? 'email' : undefined,
+    )
+  const kind = check.data === 'existing_user' ? 'existing_user' : 'new_user'
+
+  // 2. Link do Auth (cria a conta nova, se for o caso).
+  const link = await issueLink(v.email, kind)
+  if (!link.ok) return fail(link.error)
+
+  // 3. O vínculo "convidado": o banco acha o usuário pelo e-mail (o uuid nunca vem do cliente)
+  // e trava o limite DE NOVO, com a clínica travada.
+  const added = await client.rpc('team_add_invited', {
+    p_org: org.id,
+    p_email: v.email,
+    p_role_id: v.roleId,
+    p_collaborator_type: v.collaboratorType,
+    p_job_title: v.jobTitle,
+    p_message: v.message,
+  })
+  if (added.error) return dbFailure(added.error, org.id)
+  revalidatePath(PATH)
+
+  // 4. O e-mail. Se falhar, o vínculo já existe e a tela oferece "Reenviar convite".
+  return sendInvite(org, v.email, kind, link.url, v.message)
+}
+
+export async function resendInvite(membershipId: string): Promise<TeamFormState> {
+  const ctx = await context()
+  if (!ctx || !UUID.test(membershipId)) return fail('forbidden')
+  const { org, client } = ctx
+  const target = await client.rpc('team_invite_target', {
+    p_org: org.id,
+    p_membership_id: membershipId,
+  })
+  if (target.error) return dbFailure(target.error, org.id)
+  const row = (target.data as { email: string; kind: string; message: string | null }[])?.[0]
+  if (!row) return fail('notInvited')
+  const kind = row.kind === 'existing_user' ? 'existing_user' : 'new_user'
+
+  const link = await issueLink(row.email, kind)
+  if (!link.ok) return fail(link.error)
+  const result = await sendInvite(org, row.email, kind, link.url, row.message)
+  if (result.status === 'sent') {
+    await client.rpc('team_touch_invite', { p_org: org.id, p_membership_id: membershipId })
+    revalidatePath(PATH)
+  }
+  return result
+}
+
+export async function cancelInvite(membershipId: string): Promise<TeamFormState> {
+  const ctx = await context()
+  if (!ctx || !UUID.test(membershipId)) return fail('forbidden')
+  const { error } = await ctx.client.rpc('team_cancel_invite', {
+    p_org: ctx.org.id,
+    p_membership_id: membershipId,
+  })
+  if (error) return dbFailure(error, ctx.org.id)
+  revalidatePath(PATH)
+  return ok('saved')
+}
+
+export async function setMemberStatus(
+  membershipId: string,
+  status: 'active' | 'inactive',
+): Promise<TeamFormState> {
+  const ctx = await context()
+  if (!ctx || !UUID.test(membershipId) || (status !== 'active' && status !== 'inactive')) {
+    return fail('forbidden')
+  }
+  const { error } = await ctx.client.rpc('team_set_status', {
+    p_org: ctx.org.id,
+    p_membership_id: membershipId,
+    p_status: status,
+  })
+  if (error) return dbFailure(error, ctx.org.id)
+  revalidatePath(PATH)
+  return ok('saved')
+}
+
+export async function updateMember(
+  membershipId: string,
+  _: TeamFormState,
+  fd: FormData,
+): Promise<TeamFormState> {
+  const ctx = await context()
+  if (!ctx || !UUID.test(membershipId)) return fail('forbidden')
+  const parsed = memberEditSchema.safeParse({
+    jobTitle: text(fd, 'jobTitle'),
+    roleId: text(fd, 'roleId'),
+    collaboratorType: text(fd, 'collaboratorType'),
+  })
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {}
+    for (const issue of parsed.error.issues) {
+      const name = String(issue.path[0] ?? '')
+      if (name && !(name in fieldErrors)) fieldErrors[name] = issue.message
+    }
+    return fail('invalidValue', fieldErrors)
+  }
+  const { error } = await ctx.client.rpc('team_update_member', {
+    p_org: ctx.org.id,
+    p_membership_id: membershipId,
+    p_role_id: parsed.data.roleId,
+    p_collaborator_type: parsed.data.collaboratorType,
+    p_job_title: parsed.data.jobTitle,
+  })
+  if (error) return dbFailure(error, ctx.org.id)
+  revalidatePath(PATH)
+  return ok('saved')
+}

@@ -36,9 +36,10 @@ begin
     values (true, 'dev-local-audit-secret-falso-nao-usar-em-producao');
 
   -- Clínicas
-  insert into public.organizations (id, name, slug, country, currency, locale, timezone) values
-    (org_br, 'Clínica Teste BR', 'clinica-teste-br', 'BR', 'BRL', 'pt-BR', 'America/Sao_Paulo'),
-    (org_pt, 'Clínica Teste PT', 'clinica-teste-pt', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon');
+  -- max_users 10: o plano padrão (2) não comporta os três vínculos de teste da clínica PT.
+  insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
+    (org_br, 'Clínica Teste BR', 'clinica-teste-br', 'BR', 'BRL', 'pt-BR', 'America/Sao_Paulo', 10),
+    (org_pt, 'Clínica Teste PT', 'clinica-teste-pt', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon', 10);
 
   -- Usuários (formato aceito pelo GoTrue para login por e-mail e senha:
   -- e-mail confirmado, senha bcrypt, colunas de token como string vazia).

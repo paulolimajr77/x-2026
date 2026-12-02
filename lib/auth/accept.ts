@@ -21,6 +21,14 @@ export async function acceptEmailLink(formData: FormData): Promise<void> {
 
   if (parsed.type === 'magiclink') {
     try {
+      // Conta que já tinha senha e foi convidada para outra clínica: abrir o link de entrada
+      // aceita o convite (o vínculo "convidado" do próprio usuário vira ativo).
+      const { data: activated, error: activateError } =
+        await supabase.rpc('activate_my_invitations')
+      if (activateError) throw new Error('falha ao ativar convites')
+      if (typeof activated === 'number' && activated > 0) {
+        await logAuthEvent('invite_accepted', { userId: data.user.id })
+      }
       await logAuthEvent('login', { userId: data.user.id })
     } catch (err) {
       console.error(err instanceof Error ? err.message : 'falha ao registrar login')

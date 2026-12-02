@@ -19,6 +19,7 @@ insert into auth.users (id, email) values
   ('10000000-0000-4000-8000-000000000006', 'umixed@teste010.local'),
   ('10000000-0000-4000-8000-000000000007', 'unone@teste010.local');
 
+update public.organizations set max_users = 50; -- limite do plano (1.6): este teste usa mais pessoas que o padrão
 insert into public.memberships (organization_id, user_id, collaborator_type, status) values
   ('a0000000-0000-4000-8000-00000000000a', '10000000-0000-4000-8000-000000000001', 'administrative', 'active'),
   ('a0000000-0000-4000-8000-00000000000a', '10000000-0000-4000-8000-000000000002', 'administrative', 'active'),

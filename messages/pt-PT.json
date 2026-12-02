@@ -320,7 +320,10 @@
       "statusCol": "Situação",
       "locale": "Idioma",
       "timezone": "Fuso horário",
-      "createdAt": "Criada em"
+      "createdAt": "Criada em",
+      "maxUsers": "Máximo de utilizadores",
+      "maxUsersHelp": "Inclui pessoas ativas e convidadas.",
+      "usage": "{used} em uso"
     },
     "modulesNames": {
       "auto_messages": "Mensagens automáticas",
@@ -359,7 +362,9 @@
       "generic": "Não foi possível concluir. Tente de novo.",
       "userExists": "Este e-mail já tem conta. Use um e-mail novo para o primeiro administrador.",
       "rateLimited": "Demasiados convites para este e-mail. Tente novamente dentro de uma hora.",
-      "emailNotConfigured": "O convite foi criado, mas o e-mail não saiu: configure o e-mail da plataforma em E-mail e reenvie."
+      "emailNotConfigured": "O convite foi criado, mas o e-mail não saiu: configure o e-mail da plataforma em E-mail e reenvie.",
+      "invalidMaxUsers": "Informe um número inteiro de 1 a 500.",
+      "belowCurrentUsage": "O máximo não pode ficar abaixo de quem já está na equipa. Inative alguém antes."
     }
   },
   "setPassword": {
@@ -911,6 +916,123 @@
       "providerError": "O fornecedor recusou o envio. Verifique a chave e o domínio do remetente.",
       "encryptionKey": "A chave de cifragem do servidor (APP_ENCRYPTION_KEY) não está configurada.",
       "generic": "Não foi possível concluir. Tente novamente."
+    }
+  },
+  "team": {
+    "title": "Equipa e acessos",
+    "subtitle": "Quem trabalha na clínica e o que cada pessoa pode fazer.",
+    "tabsLabel": "Seções",
+    "tabs": {
+      "team": "Equipa",
+      "roles": "Perfis de acesso"
+    },
+    "rolesPlaceholder": {
+      "title": "Perfis de acesso",
+      "description": "Os perfis ficam disponíveis na próxima etapa. Por enquanto, a equipa usa os perfis que já existem."
+    },
+    "usage": {
+      "title": "Utilizadores do plano",
+      "count": "{used} de {max} em uso",
+      "remaining": "{count, plural, one {resta # utilizador} other {restam # utilizadores}}",
+      "full": "Todos os utilizadores do plano estão em uso. Para convidar mais pessoas, inative alguém ou fale com o suporte.",
+      "barLabel": "Utilizadores em uso"
+    },
+    "invite": {
+      "button": "Convidar pessoa",
+      "title": "Convidar pessoa",
+      "send": "Enviar convite",
+      "sending": "Enviando...",
+      "lastSeat": "Esta pessoa vai ocupar o último utilizador do plano. Ela recebe um e-mail para criar a senha.",
+      "fullBlocked": "O plano não tem mais utilizadores livres."
+    },
+    "fields": {
+      "email": "E-mail",
+      "emailHint": "O convite vai para este endereço.",
+      "jobTitle": "Cargo",
+      "jobTitlePlaceholder": "Ex.: Recepção, Fisioterapeuta",
+      "role": "Perfil de acesso",
+      "roleHint": "Define o que a pessoa pode ver e fazer. Você pode trocar depois.",
+      "rolePlaceholder": "Escolha um perfil",
+      "collaboratorType": "Tipo de colaborador",
+      "message": "Mensagem para a pessoa (opcional)",
+      "messagePlaceholder": "Bem-vindo(a) à equipa!",
+      "messageCount": "{count} de 280"
+    },
+    "collaborator": {
+      "administrative": {
+        "label": "Administrativo",
+        "hint": "Não aparece como profissional na agenda."
+      },
+      "health_professional": {
+        "label": "Profissional de saúde",
+        "hint": "Aparece na agenda e recebe atendimentos."
+      }
+    },
+    "table": {
+      "person": "Pessoa",
+      "jobTitle": "Cargo",
+      "role": "Perfil de acesso",
+      "status": "Situação",
+      "actions": "Ações",
+      "label": "Pessoas da equipa",
+      "noJobTitle": "Sem cargo",
+      "noRole": "Sem perfil"
+    },
+    "status": {
+      "active": "Ativo",
+      "invited": "Convidado",
+      "inactive": "Inativo"
+    },
+    "you": "Você não pode inativar a si mesmo",
+    "actions": {
+      "open": "Ações de {name}",
+      "edit": "Editar",
+      "deactivate": "Inativar",
+      "reactivate": "Reativar",
+      "resend": "Reenviar convite",
+      "cancelInvite": "Cancelar convite",
+      "cancelInviteConfirm": "Cancelar o convite de {email}? A vaga volta a ficar livre.",
+      "cancelInviteYes": "Cancelar convite",
+      "cancelInviteNo": "Manter",
+      "deactivateConfirm": "Inativar {name}? A pessoa perde o acesso agora e a vaga volta a ficar livre.",
+      "deactivateYes": "Inativar",
+      "deactivateNo": "Manter",
+      "resent": "Convite reenviado."
+    },
+    "empty": {
+      "title": "Você é a única pessoa por aqui",
+      "description": "Convide a recepção, outros profissionais ou o financeiro. Cada pessoa entra com o próprio perfil de acesso.",
+      "descriptionReadOnly": "Ainda não há mais ninguém na equipa."
+    },
+    "edit": {
+      "title": "Editar pessoa",
+      "save": "Salvar",
+      "saving": "Salvando..."
+    },
+    "cancel": "Cancelar",
+    "notices": {
+      "emailFailed": "O convite foi criado, mas o e-mail não saiu. Use \"Reenviar convite\" na linha da pessoa.",
+      "emailNotConfigured": "O convite foi criado, mas o envio de e-mail ainda não está configurado na plataforma. Fale com o suporte e depois use \"Reenviar convite\"."
+    },
+    "errors": {
+      "generic": "Não foi possível concluir agora. Tente novamente.",
+      "forbidden": "Você não tem permissão para gerenciar a equipa.",
+      "invalidValue": "Confira os campos.",
+      "invalidEmail": "Informe um e-mail válido.",
+      "invalidRole": "Escolha um perfil de acesso da clínica.",
+      "tooLong": "Texto longo demais.",
+      "userLimitReached": "O plano não tem mais utilizadores livres. Inative alguém ou fale com o suporte.",
+      "alreadyMember": "Esta pessoa já faz parte da clínica.",
+      "roleExceedsOwn": "Você só pode entregar um perfil com acessos que você mesmo tem.",
+      "cannotDeactivateSelf": "Você não pode inativar a si mesmo.",
+      "lastAdmin": "A clínica precisa de pelo menos um administrador ativo.",
+      "notFound": "Esta pessoa não está mais na equipa. Atualize a página.",
+      "notInvited": "Este convite não está mais pendente. Atualize a página.",
+      "rateLimited": "Muitos pedidos para este e-mail. Tente de novo mais tarde.",
+      "userExists": "Esta conta já existe. Atualize a página e tente de novo.",
+      "inviteFailed": "Não foi possível gerar o convite. Tente novamente.",
+      "emailFailed": "O convite foi criado, mas o e-mail não saiu. Use \"Reenviar convite\".",
+      "emailNotConfigured": "O envio de e-mail ainda não está configurado na plataforma. Fale com o suporte."
     }
   }
 }

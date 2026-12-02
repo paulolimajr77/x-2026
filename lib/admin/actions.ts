@@ -33,6 +33,8 @@ const KNOWN_ERRORS: Record<string, string> = {
   invalid_email: 'invalidEmail',
   invalid_module: 'generic',
   invalid_module_value: 'invalidAllowance',
+  invalid_max_users: 'invalidMaxUsers',
+  below_current_usage: 'belowCurrentUsage',
 }
 
 const errorKey = (message: string | undefined) => KNOWN_ERRORS[message ?? ''] ?? 'generic'
@@ -146,6 +148,19 @@ export async function setModule(orgId: string, key: string, fd: FormData): Promi
     p_key: key,
     p_enabled: enabled,
     p_allowance_cents: cents,
+  })
+  if (error) redirect(`/admin/clinics/${orgId}?erro=${errorKey(error.message)}`)
+  revalidatePath(`/admin/clinics/${orgId}`)
+}
+
+/** Máximo de usuários (ativos + convidados) do plano da clínica. O banco confere tudo de novo. */
+export async function setMaxUsers(orgId: string, fd: FormData): Promise<void> {
+  const client = await db()
+  const raw = text(fd, 'maxUsers')
+  if (!/^\d{1,3}$/.test(raw)) redirect(`/admin/clinics/${orgId}?erro=invalidMaxUsers`)
+  const { error } = await client.rpc('platform_set_max_users', {
+    p_org: orgId,
+    p_max: Number(raw),
   })
   if (error) redirect(`/admin/clinics/${orgId}?erro=${errorKey(error.message)}`)
   revalidatePath(`/admin/clinics/${orgId}`)
