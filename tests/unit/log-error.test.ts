@@ -56,7 +56,12 @@ describe('logError', () => {
 
   it('escreve uma linha JSON sem dado pessoal', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    logError(new Error('x ana@x.pt'), { route: '/pacientes?q=ana', method: 'GET', digest: 'd1', orgId: 'o1' })
+    logError(new Error('x ana@x.pt'), {
+      route: '/pacientes?q=ana',
+      method: 'GET',
+      digest: 'd1',
+      orgId: 'o1',
+    })
     expect(spy).toHaveBeenCalledTimes(1)
     const o = JSON.parse(spy.mock.calls[0][0] as string)
     expect(o.route).toBe('/pacientes')

@@ -15,7 +15,9 @@ export default function GlobalError({
   const t = (isPT ? ptPT : ptBR).errors
   return (
     <html lang={isPT ? 'pt-PT' : 'pt-BR'}>
-      <body style={{ fontFamily: 'system-ui, sans-serif', textAlign: 'center', padding: '4rem 1rem' }}>
+      <body
+        style={{ fontFamily: 'system-ui, sans-serif', textAlign: 'center', padding: '4rem 1rem' }}
+      >
         <div role="alert">
           <h1>{t.unexpectedTitle}</h1>
           <p>{t.unexpectedBody}</p>

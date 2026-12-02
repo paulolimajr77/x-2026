@@ -44,7 +44,9 @@ export function logError(error: unknown, ctx: LogErrorContext): void {
   const err = error instanceof Error ? error : undefined
   const raw = err ? err.message : typeof error === 'string' ? error : 'erro desconhecido'
   const message = raw.slice(0, 2000)
-  const stack = err?.stack ? err.stack.slice(0, 4000).split('\n').slice(0, MAX_STACK_LINES).join('\n') : undefined
+  const stack = err?.stack
+    ? err.stack.slice(0, 4000).split('\n').slice(0, MAX_STACK_LINES).join('\n')
+    : undefined
   const route = ctx.route ? sanitizeForLog(ctx.route.split('?')[0].slice(0, 500)) : undefined
   console.error(
     JSON.stringify({
