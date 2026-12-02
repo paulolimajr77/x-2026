@@ -2,6 +2,7 @@
 import { Minus, Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useActionState, useId, useState } from 'react'
+import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -68,7 +69,13 @@ export function RoomPanel({
       actionFormId={formId}
       actionDisabled={pending}
     >
-      <form id={formId} action={formAction} noValidate className="flex flex-col gap-5">
+      <form
+        id={formId}
+        action={formAction}
+        onSubmit={keepValues(formAction)}
+        noValidate
+        className="flex flex-col gap-5"
+      >
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${formId}-name`}>{t('fields.name')}</Label>
           <Input

@@ -72,3 +72,18 @@ test('usuário comum recebe 404 em /admin/email', async ({ page }) => {
   const res = await page.goto('/admin/email')
   expect(res?.status()).toBe(404)
 })
+
+test('configuração recusada mantém o que foi digitado', async ({ page }) => {
+  test.setTimeout(120_000)
+  await ensurePlatformAdmin(ID, EMAIL)
+  await db('delete from app.platform_email_settings')
+  await platformLoginWithMfa(page, ID, EMAIL)
+  await page.goto('/admin/email')
+  await page.getByTestId('email-api-key').fill('curta')
+  await page.getByLabel(ptBR.adminEmail.fromEmail).fill('suporte@exemplo.test')
+  await page.getByLabel(ptBR.adminEmail.fromName).fill('Nome Digitado')
+  await page.getByRole('button', { name: ptBR.adminEmail.save, exact: true }).click()
+  await expect(page.getByTestId('email-error')).toHaveText(ptBR.adminEmail.errors.invalidKey)
+  await expect(page.getByLabel(ptBR.adminEmail.fromEmail)).toHaveValue('suporte@exemplo.test')
+  await expect(page.getByLabel(ptBR.adminEmail.fromName)).toHaveValue('Nome Digitado')
+})

@@ -155,3 +155,84 @@ test('administrador com MFA cria a clínica, liga módulo e o convidado entra', 
   await expect(guest).toHaveURL(/\/login\?error=invite/)
   await guestContext.close()
 })
+
+test('clínica recusada mantém país, moeda e idioma escolhidos; reenviar cria assim', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const stamp = Date.now()
+  const slug = `recusada-${stamp}`
+  const adminEmail = `recusada-${stamp}@teste.local`
+  await platformLoginWithMfa(page)
+  await page.goto('/admin/clinics')
+  await page.getByRole('button', { name: ptBR.admin.list.newClinic }).click()
+  const dialog = page.getByRole('dialog')
+  const name = dialog.getByLabel(ptBR.admin.form.name)
+  const submit = dialog.getByRole('button', { name: ptBR.admin.form.create })
+
+  // A conferência do navegador continua valendo: campo obrigatório vazio não envia.
+  await submit.click()
+  expect(await name.evaluate((el) => el.matches(':invalid'))).toBe(true)
+  await expect(page.getByTestId('admin-form-error')).toHaveCount(0)
+
+  await name.fill('Clínica Recusada')
+  await dialog.getByLabel(ptBR.admin.form.slug).fill('clinica-teste-pt')
+  const country = dialog.getByLabel(ptBR.admin.form.country)
+  await country.selectOption('PT')
+  await dialog.getByLabel(ptBR.admin.form.locale).selectOption('pt-BR')
+  await dialog.getByLabel(ptBR.admin.form.adminEmail).fill(adminEmail)
+  await submit.click()
+  await expect(page.getByTestId('admin-form-error')).toHaveText(ptBR.admin.errors.slugTaken)
+  await expect(country).toHaveValue('PT')
+  await expect(dialog.locator('input[name="currency"]')).toHaveValue('EUR')
+  await expect(dialog.getByLabel(ptBR.admin.form.locale)).toHaveValue('pt-BR')
+  await expect(name).toHaveValue('Clínica Recusada')
+
+  await dialog.getByLabel(ptBR.admin.form.slug).fill(slug)
+  await submit.click()
+  await expect(page).toHaveURL(/\/admin\/clinics\/[0-9a-f-]{36}/)
+  const [row] = await db<{ country: string; currency: string; locale: string }>(
+    'select country, currency, locale from public.organizations where slug = $1',
+    [slug],
+  )
+  expect(row).toEqual({ country: 'PT', currency: 'EUR', locale: 'pt-BR' })
+
+  // Máximo abaixo de quem já está na equipe: o número digitado continua no campo.
+  await db(
+    `insert into public.memberships (organization_id, user_id, collaborator_type, status)
+     select o.id, '0a000000-0000-4000-8000-000000000001', 'administrative', 'active'
+       from public.organizations o where o.slug = $1`,
+    [slug],
+  )
+  await page.reload()
+  const max = page.getByTestId('max-users-form').getByRole('spinbutton')
+  await max.fill('1')
+  await page
+    .getByTestId('max-users-form')
+    .getByRole('button', { name: ptBR.admin.detail.save })
+    .click()
+  await expect(page.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.belowCurrentUsage)
+  await expect(max).toHaveValue('1')
+
+  // Módulo recusado (franquia inválida): o interruptor e o valor continuam como a pessoa deixou.
+  const mod = page.getByTestId('module-ai_agent')
+  await mod.getByRole('checkbox').check()
+  await mod.getByRole('textbox').fill('abc')
+  await mod.getByRole('button', { name: ptBR.admin.detail.save }).click()
+  await expect(page.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.invalidAllowance)
+  await expect(mod.getByRole('checkbox')).toBeChecked()
+  await expect(mod.getByRole('textbox')).toHaveValue('abc')
+  await mod.getByRole('textbox').fill('15')
+  await mod.getByRole('button', { name: ptBR.admin.detail.save }).click()
+  await expect
+    .poll(async () => {
+      const rows = await db<{ cents: string }>(
+        `select m.ai_allowance_cents::text as cents from public.org_modules m
+           join public.organizations o on o.id = m.organization_id
+          where o.slug = $1 and m.module_key = 'ai_agent' and m.enabled`,
+        [slug],
+      )
+      return rows[0]?.cents
+    })
+    .toBe('1500')
+})

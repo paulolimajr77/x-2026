@@ -105,3 +105,34 @@ test('prof.pt em /configuracoes recebe 404', async ({ page }) => {
   const res = await page.goto('/configuracoes')
   expect(res?.status()).toBe(404)
 })
+
+test('envio recusado mantém "pessoa física" e o que foi digitado; reenviar grava isso', async ({
+  page,
+}) => {
+  await login(page, 'admin.pt@teste.local')
+  await page.goto('/configuracoes')
+  await page
+    .getByTestId('card-identification')
+    .getByRole('button', { name: ptPT.clinicProfile.edit })
+    .click()
+  const panel = page.getByTestId('side-panel')
+  const type = panel.getByLabel(ptPT.clinicProfile.accountType.label)
+  await type.selectOption('individual')
+  const name = panel.getByLabel(ptPT.clinicProfile.labels.legalName.individual)
+  await name.fill('Maria Exemplo')
+  await panel.getByLabel('NIF').fill('123')
+  await panel.getByRole('button', { name: ptPT.clinicProfile.save }).click()
+  await expect(panel.getByText(ptPT.clinicProfile.errors.invalidTaxId)).toBeVisible()
+  await expect(type).toHaveValue('individual')
+  await expect(name).toHaveValue('Maria Exemplo')
+  await expect(panel.getByLabel('NIF')).toHaveValue('123')
+
+  await panel.getByLabel('NIF').fill('')
+  await panel.getByRole('button', { name: ptPT.clinicProfile.save }).click()
+  await expect(panel).toHaveCount(0)
+  const [row] = await db<{ account_type: string; legal_name: string }>(
+    'select account_type, legal_name from public.clinic_profiles where organization_id = $1',
+    [ORG_PT],
+  )
+  expect(row).toEqual({ account_type: 'individual', legal_name: 'Maria Exemplo' })
+})

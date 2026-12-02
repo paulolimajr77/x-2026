@@ -2,6 +2,7 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useActionState, useRef, useState, useTransition } from 'react'
+import { keepValues } from '@/components/forms/keep-values'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -224,6 +225,7 @@ export function HolidaysCard({
           <form
             ref={formRef}
             action={addAction}
+            onSubmit={keepValues(addAction)}
             className="flex flex-col gap-3 border-t pt-3"
             data-testid="new-holiday"
           >

@@ -2,6 +2,7 @@
 import { Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useActionState, useId, useState } from 'react'
+import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -46,7 +47,12 @@ export function NewClinicPanel() {
         actionFormId={FORM_ID}
         actionDisabled={pending}
       >
-        <form id={FORM_ID} action={action} className="flex flex-col gap-4">
+        <form
+          id={FORM_ID}
+          action={action}
+          onSubmit={keepValues(action)}
+          className="flex flex-col gap-4"
+        >
           <Row label={t('form.name')}>
             {(id) => <Input id={id} name="name" required maxLength={120} />}
           </Row>

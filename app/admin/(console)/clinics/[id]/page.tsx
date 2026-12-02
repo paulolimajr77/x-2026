@@ -5,6 +5,7 @@ import { getTranslations } from 'next-intl/server'
 import { CURRENCY_SYMBOL, MEMBER_STATUS_BADGE } from '@/components/admin/clinic-format'
 import { InviteAdminForm } from '@/components/admin/invite-admin-form'
 import { MaxUsersField } from '@/components/admin/MaxUsersField'
+import { KeepValuesForm } from '@/components/forms/KeepValuesForm'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -101,7 +102,7 @@ export default async function ClinicDetailPage({
             <ul>
               {modules.map((m) => (
                 <li key={m.module_key} className="border-t py-3">
-                  <form
+                  <KeepValuesForm
                     action={setModule.bind(null, id, m.module_key)}
                     className="flex flex-col gap-2"
                     data-testid={`module-${m.module_key}`}
@@ -139,7 +140,7 @@ export default async function ClinicDetailPage({
                         {t('detail.save')}
                       </Button>
                     </div>
-                  </form>
+                  </KeepValuesForm>
                 </li>
               ))}
             </ul>
@@ -152,7 +153,7 @@ export default async function ClinicDetailPage({
               <h2 id="sec-users" className="text-[1.1em] font-semibold">
                 {t('detail.maxUsers')}
               </h2>
-              <form
+              <KeepValuesForm
                 action={setMaxUsers.bind(null, id)}
                 className="flex flex-col items-start gap-3"
                 data-testid="max-users-form"
@@ -164,7 +165,7 @@ export default async function ClinicDetailPage({
                   </span>
                 </div>
                 <Button type="submit">{t('detail.save')}</Button>
-              </form>
+              </KeepValuesForm>
               <p className="text-xs text-muted-foreground">{t('detail.maxUsersHelp')}</p>
             </CardContent>
           </Card>

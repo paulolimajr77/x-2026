@@ -2,6 +2,7 @@
 import { Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { createContext, useActionState, useContext, useId, useState } from 'react'
+import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -112,7 +113,12 @@ export function ProfileCard({
         actionFormId={formId}
         actionDisabled={pending}
       >
-        <form id={formId} action={formAction} className="flex flex-col gap-4">
+        <form
+          id={formId}
+          action={formAction}
+          onSubmit={keepValues(formAction)}
+          className="flex flex-col gap-4"
+        >
           <FormErrorsContext.Provider value={state.fieldErrors}>
             {children}
           </FormErrorsContext.Provider>

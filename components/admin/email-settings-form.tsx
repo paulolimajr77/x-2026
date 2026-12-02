@@ -2,6 +2,7 @@
 import { Send } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useActionState, useId, useState, useTransition } from 'react'
+import { keepValues } from '@/components/forms/keep-values'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -87,6 +88,7 @@ export function EmailSettingsForm({
       <form
         id={formId}
         action={action}
+        onSubmit={keepValues(action)}
         className="grid items-start gap-4 desk:grid-cols-2"
         data-testid="email-form"
       >
