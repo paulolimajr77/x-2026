@@ -42,7 +42,7 @@ select is_empty(
 -- 4. As tabelas desta tarefa existem (os testes acima não passam "por vazio").
 select tables_are(
   'public',
-  array['organizations', 'memberships', 'org_modules', 'permission_catalog', 'roles', 'role_permissions', 'platform_admins', 'clinic_profiles'],
+  array['organizations', 'memberships', 'org_modules', 'permission_catalog', 'roles', 'role_permissions', 'platform_admins', 'clinic_profiles', 'business_hours', 'org_settings', 'clinic_holidays'],
   'public tem exatamente as tabelas esperadas'
 );
 
@@ -61,7 +61,9 @@ select is_empty(
 -- 6. authenticated: nada além de SELECT em relação de public. Exceção deliberada:
 -- INSERT/UPDATE/DELETE em roles e role_permissions (gestão de perfis pelo app; a RLS exige
 -- clinic_settings.roles_edit na clínica e os gatilhos guardam dependência/restrita/protegido)
--- e UPDATE em clinic_profiles (dados da clínica; a RLS exige clinic_settings.profile_edit).
+-- UPDATE em clinic_profiles (dados da clínica; a RLS exige clinic_settings.profile_edit),
+-- UPDATE em business_hours (horário; hours_edit) e INSERT/DELETE em clinic_holidays
+-- (feriados; holidays_create / holidays_delete conforme o tipo).
 select is_empty(
   $$ select c.relname::text || ':' || p.priv
        from pg_class c
@@ -71,8 +73,10 @@ select is_empty(
         and c.relkind in ('r', 'p', 'v', 'm', 'f')
         and has_table_privilege('authenticated', c.oid, p.priv)
         and not (c.relname in ('roles', 'role_permissions') and p.priv in ('INSERT', 'UPDATE', 'DELETE'))
-        and not (c.relname = 'clinic_profiles' and p.priv = 'UPDATE') $$,
-  'authenticated só tem SELECT em relação de public (fora a gestão de perfis e os dados da clínica)'
+        and not (c.relname = 'clinic_profiles' and p.priv = 'UPDATE')
+        and not (c.relname = 'business_hours' and p.priv = 'UPDATE')
+        and not (c.relname = 'clinic_holidays' and p.priv in ('INSERT', 'DELETE')) $$,
+  'authenticated só tem SELECT em relação de public (fora a gestão de perfis, os dados da clínica, o horário e os feriados)'
 );
 select ok(
   has_table_privilege('authenticated', 'public.roles', 'INSERT, UPDATE, DELETE')
