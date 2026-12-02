@@ -7,6 +7,7 @@ import '@/lib/tenancy/bootstrap'
 export {
   PermissionDeniedError,
   checkPermission,
+  getMyPermissions,
   getPermissionLevel,
   requirePermission,
 } from '@/lib/permissions/check'

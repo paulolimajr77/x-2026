@@ -1,11 +1,12 @@
 // SÓ SERVIDOR. Checagem de permissão para páginas e rotas.
 //
-// A decisão é sempre do BANCO: public.has_permission / public.permission_scope /
-// public.permission_level (wrappers de app.*), avaliadas para o usuário da sessão
-// (auth.uid()) na clínica ativa. A RLS aplica a mesma regra; isto aqui só evita mostrar
+// A decisão é sempre do BANCO: public.my_permissions (a mesma regra de has_permission /
+// permission_scope / permission_level), avaliada para o usuário da sessão (auth.uid()) na
+// clínica ativa. A RLS aplica a mesma regra; isto aqui só evita mostrar
 // tela ou rodar rota que o banco recusaria.
 import 'server-only'
 import { notFound } from 'next/navigation'
+import { cache } from 'react'
 import { PERMISSIONS, type PermissionKey, type PermissionScope } from './catalog'
 
 /** Cliente mínimo do banco (o SupabaseClient com a sessão do usuário serve). */
@@ -42,31 +43,58 @@ export async function getContext(): Promise<PermissionContext> {
   return resolveContext()
 }
 
-async function callRpc(db: PermissionRpcClient, fn: string, orgId: string, key: PermissionKey) {
-  const { data, error } = await db.rpc(fn, { p_org: orgId, p_key: key })
-  if (error) {
-    throw new Error(`Permissões: falha em ${fn}: ${error.message}`)
-  }
-  return data
-}
+export type PermissionGrant = { scope: PermissionScope; level: string | null }
+
+/**
+ * Todas as permissões do usuário da sessão na clínica ativa, numa consulta só
+ * (public.my_permissions, mesma regra de has_permission / permission_scope / permission_level).
+ * Memorizada por requisição (cache do React): o menu e as páginas de uma mesma requisição
+ * dividem uma chamada ao banco. Sem clínica ativa: mapa vazio (nega). Erro do banco: exceção.
+ * Chave que o app não conhece (banco mais novo) é ignorada.
+ */
+export const getMyPermissions = cache(
+  async (): Promise<ReadonlyMap<PermissionKey, PermissionGrant>> => {
+    const { db, organizationId } = await getContext()
+    const grants = new Map<PermissionKey, PermissionGrant>()
+    if (!organizationId) return grants
+
+    const { data, error } = await db.rpc('my_permissions', { p_org: organizationId })
+    if (error) {
+      throw new Error(`Permissões: falha em my_permissions: ${error.message}`)
+    }
+    if (!Array.isArray(data)) {
+      throw new Error('Permissões: resposta inesperada de my_permissions')
+    }
+    for (const row of data as Array<Record<string, unknown>>) {
+      const key = row.permission_key
+      if (typeof key !== 'string' || !(key in PERMISSIONS)) continue
+      const { scope, level } = row
+      if (scope !== 'own' && scope !== 'team') {
+        throw new Error(`Permissões: alcance inesperado para ${key}: ${String(scope)}`)
+      }
+      const levels: readonly string[] | null = PERMISSIONS[key as PermissionKey].levels
+      if (level !== null && level !== undefined) {
+        if (typeof level !== 'string' || !levels?.includes(level)) {
+          throw new Error(`Permissões: nível inesperado para ${key}: ${String(level)}`)
+        }
+      }
+      grants.set(key as PermissionKey, { scope, level: (level as string | null) ?? null })
+    }
+    return grants
+  },
+)
 
 export type PermissionCheck =
   { allowed: true; scope: PermissionScope } | { allowed: false; scope: null }
 
 /**
  * Consulta a permissão na clínica ativa. Sem clínica ativa = negado. Erro do banco = exceção.
- * Uma consulta só: permission_scope é null exatamente quando has_permission é false.
+ * Lê do mapa de getMyPermissions (uma consulta por requisição, qualquer que seja o número
+ * de checagens).
  */
 export async function checkPermission(key: PermissionKey): Promise<PermissionCheck> {
-  const { db, organizationId } = await getContext()
-  if (!organizationId) return { allowed: false, scope: null }
-
-  const scope = await callRpc(db, 'permission_scope', organizationId, key)
-  if (scope === null) return { allowed: false, scope: null }
-  if (scope !== 'own' && scope !== 'team') {
-    throw new Error(`Permissões: alcance inesperado para ${key}: ${String(scope)}`)
-  }
-  return { allowed: true, scope }
+  const grant = (await getMyPermissions()).get(key)
+  return grant ? { allowed: true, scope: grant.scope } : { allowed: false, scope: null }
 }
 
 /** Negado numa rota: vira resposta 403. */
@@ -110,15 +138,6 @@ export async function requirePermission(
  * na clínica ativa. Sem permissão ou sem clínica ativa: 'none'.
  */
 export async function getPermissionLevel(key: PermissionKey): Promise<string> {
-  const levels = PERMISSIONS[key].levels
-  if (!levels) throw new Error(`Permissões: ${key} não tem níveis`)
-  const { db, organizationId } = await getContext()
-  if (!organizationId) return 'none'
-
-  const level = await callRpc(db, 'permission_level', organizationId, key)
-  if (level === null) return 'none'
-  if (typeof level !== 'string' || !(levels as readonly string[]).includes(level)) {
-    throw new Error(`Permissões: nível inesperado para ${key}: ${String(level)}`)
-  }
-  return level
+  if (!PERMISSIONS[key].levels) throw new Error(`Permissões: ${key} não tem níveis`)
+  return (await getMyPermissions()).get(key)?.level ?? 'none'
 }

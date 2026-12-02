@@ -34,6 +34,7 @@ const SETTINGS = [
   'clinic_settings.rooms_view',
   'clinic_settings.payment_methods_view',
   'clinic_settings.hours_view',
+  'system.import',
 ] as const satisfies readonly PermissionKey[]
 
 export const NAV: NavItem[] = [
@@ -116,15 +117,17 @@ export const NAV: NavItem[] = [
   },
 ]
 
+type Gated = Pick<NavItem, 'permission' | 'module'>
+
 const asList = (p: NavItem['permission']): readonly PermissionKey[] =>
   p === undefined ? [] : typeof p === 'string' ? [p] : p
 
 /** Itens que o usuário pode ver, na ordem original. */
-export function visibleNav(
-  items: readonly NavItem[],
+export function visibleNav<T extends Gated>(
+  items: readonly T[],
   can: (key: PermissionKey) => boolean,
   has: (module: ModuleKey) => boolean,
-): NavItem[] {
+): T[] {
   return items.filter((item) => {
     if (item.module && !has(item.module)) return false
     const needed = asList(item.permission)
@@ -133,11 +136,11 @@ export function visibleNav(
 }
 
 /** Todas as permissões que o menu consulta (sem repetir), para checar de uma vez só. */
-export function neededPermissions(items: readonly NavItem[]): PermissionKey[] {
+export function neededPermissions(items: readonly Gated[]): PermissionKey[] {
   return [...new Set(items.flatMap((i) => asList(i.permission)))]
 }
 
 /** Módulos que o menu consulta (sem repetir). */
-export function neededModules(items: readonly NavItem[]): ModuleKey[] {
+export function neededModules(items: readonly Gated[]): ModuleKey[] {
   return [...new Set(items.flatMap((i) => (i.module ? [i.module] : [])))]
 }

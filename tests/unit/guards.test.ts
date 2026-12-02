@@ -4,7 +4,12 @@ import { describe, expect, it, vi } from 'vitest'
 // lib/auth/guards já registra o resolvedor (sem configuração manual de quem chama).
 const ORG = '0b000000-0000-4000-8000-000000000002'
 const rpc = vi.fn(async (fn: string) => ({
-  data: fn === 'permission_scope' ? 'team' : fn === 'has_module' ? true : null,
+  data:
+    fn === 'my_permissions'
+      ? [{ permission_key: 'agenda.view', scope: 'team', level: null }]
+      : fn === 'has_module'
+        ? true
+        : null,
   error: null,
 }))
 const getActiveOrg = vi.fn(async () => ({ id: ORG }) as { id: string } | null)
@@ -23,7 +28,7 @@ describe('lib/auth/guards (bootstrap do resolvedor)', () => {
 
     await expect(requirePermission('agenda.view')).resolves.toEqual({ scope: 'team' })
     await expect(hasModule('web_chat')).resolves.toBe(true)
-    expect(rpc).toHaveBeenCalledWith('permission_scope', { p_org: ORG, p_key: 'agenda.view' })
+    expect(rpc).toHaveBeenCalledWith('my_permissions', { p_org: ORG })
     expect(rpc).toHaveBeenCalledWith('has_module', { p_org: ORG, p_key: 'web_chat' })
   })
 

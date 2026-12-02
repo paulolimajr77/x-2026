@@ -362,5 +362,132 @@
     "submit": "Salvar e entrar",
     "tooWeak": "Senha fraca: use pelo menos 10 caracteres, com letras e números.",
     "failed": "Não foi possível salvar a senha. O convite pode ter vencido; peça um novo."
+  },
+  "settingsNav": {
+    "title": "Configurações",
+    "menuLabel": "Menu de configurações",
+    "groups": {
+      "clinic": "Clínica",
+      "account": "Conta"
+    },
+    "profile": "Dados da clínica",
+    "team": "Equipe e acessos",
+    "services": "Serviços",
+    "rooms": "Salas",
+    "hours": "Horários",
+    "payments": "Formas de pagamento",
+    "import": "Importar dados"
+  },
+  "clinicProfile": {
+    "title": "Dados da clínica",
+    "subtitle": "Estas informações aparecem nos documentos e nas mensagens enviadas aos pacientes.",
+    "missing": "{count, plural, one {Falta # dado} other {Faltam # dados}}",
+    "complete": "Dados completos",
+    "completeLink": "Completar",
+    "fields": {
+      "legal_name": "nome",
+      "tax_id": "documento fiscal",
+      "email": "e-mail",
+      "phone": "telefone",
+      "address": "endereço"
+    },
+    "edit": "Editar",
+    "save": "Salvar",
+    "saving": "Salvando...",
+    "notProvided": "Não informado",
+    "readOnly": "Você pode ver estes dados, mas não alterá-los.",
+    "noName": "Clínica sem nome cadastrado",
+    "cards": {
+      "identification": "Identificação",
+      "legalRep": "Responsável legal (opcional)",
+      "contact": "Contato",
+      "social": "Redes e site",
+      "address": "Endereço",
+      "segments": "Áreas de atuação e equipe"
+    },
+    "accountType": {
+      "label": "Tipo de conta",
+      "company": "Pessoa jurídica",
+      "individual": "Pessoa física",
+      "changeHint": "Ao passar para pessoa física, o nome fantasia e o responsável legal são removidos ao salvar. Clientes, agenda, vendas e lançamentos não mudam."
+    },
+    "labels": {
+      "legalName": {
+        "company": "Razão social",
+        "individual": "Nome completo"
+      },
+      "tradeName": "Nome fantasia",
+      "taxId": {
+        "cnpj": "CNPJ",
+        "cpf": "CPF",
+        "nif": "NIF"
+      },
+      "email": "E-mail da clínica",
+      "phone": "Telefone ou WhatsApp",
+      "website": "Site",
+      "instagram": "Instagram",
+      "facebook": "Facebook",
+      "linkedin": "LinkedIn",
+      "youtube": "YouTube",
+      "tiktok": "TikTok",
+      "postalCode": "CEP",
+      "state": "Estado",
+      "city": "Cidade",
+      "district": "Bairro",
+      "street": "Rua",
+      "streetNumber": "Número",
+      "complement": "Complemento",
+      "legalRepName": "Nome completo",
+      "legalRepRole": "Cargo ou função",
+      "legalRepEmail": "E-mail",
+      "legalRepPhone": "Telefone",
+      "specialties": "Áreas de atuação",
+      "teamSize": "Tamanho da equipe"
+    },
+    "placeholders": {
+      "cnpj": "00.000.000/0000-00",
+      "cpf": "000.000.000-00",
+      "nif": "000 000 000",
+      "phone": "(11) 91234-5678",
+      "postalCode": "00000-000",
+      "social": "Link ou @usuário"
+    },
+    "hints": {
+      "email": "Aparece nos documentos e nas mensagens aos pacientes.",
+      "social": "Aceita o link completo ou só o usuário.",
+      "legalRep": "Preencha se o responsável for diferente de quem administra a conta. Para remover, deixe todos os campos vazios.",
+      "specialties": "Ao escolher uma área, ela fica registrada para os modelos que virão nas próximas versões."
+    },
+    "specialties": {
+      "physiotherapy": "Fisioterapia",
+      "pilates_pe": "Pilates e Educação Física",
+      "psychology": "Psicologia",
+      "nutrition": "Nutrição",
+      "speech_therapy": "Fonoaudiologia",
+      "occupational_therapy": "Terapia Ocupacional",
+      "aesthetics": "Estética",
+      "medicine": "Medicina",
+      "dentistry": "Odontologia",
+      "none": "Sem especialidade"
+    },
+    "teamSize": {
+      "solo": "Só eu",
+      "2_5": "2 a 5",
+      "6_10": "6 a 10",
+      "10_plus": "Mais de 10",
+      "unset": "Não informado"
+    },
+    "errors": {
+      "generic": "Não foi possível salvar agora. Tente novamente.",
+      "forbidden": "Você não tem permissão para alterar estes dados.",
+      "tooLong": "Texto longo demais.",
+      "invalidEmail": "E-mail inválido.",
+      "invalidPhone": "Telefone inválido. Informe o DDD e o número.",
+      "invalidTaxId": "Documento inválido. Confira os números.",
+      "invalidWebsite": "Endereço do site inválido.",
+      "invalidPostalCode": "CEP inválido. Use o formato 00000-000.",
+      "noneIsExclusive": "\"Sem especialidade\" não pode ser combinado com outras áreas.",
+      "invalidValue": "Valor inválido."
+    }
   }
 }

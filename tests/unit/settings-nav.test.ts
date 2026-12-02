@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest'
+import { PERMISSIONS, type PermissionKey } from '@/lib/permissions/catalog'
+import { SETTINGS_NAV, visibleSettingsGroups } from '@/lib/settings-nav'
+import ptBR from '@/messages/pt-BR.json'
+import ptPT from '@/messages/pt-PT.json'
+
+const all = () => true
+const none = () => false
+const flat = (g: ReturnType<typeof visibleSettingsGroups>) =>
+  g.flatMap((x) => x.items.map((i) => i.key))
+
+describe('menu de Configurações', () => {
+  it('com tudo liberado: grupos clinic e account na ordem do desenho', () => {
+    const g = visibleSettingsGroups(all)
+    expect(g.map((x) => x.group)).toEqual(['clinic', 'account'])
+    expect(flat(g)).toEqual(['profile', 'team', 'services', 'rooms', 'hours', 'payments', 'import'])
+  })
+
+  it('sem system.import, "Importar dados" some e o grupo account some', () => {
+    const can = (k: PermissionKey) => k !== 'system.import'
+    const g = visibleSettingsGroups(can)
+    expect(flat(g)).not.toContain('import')
+    expect(g.map((x) => x.group)).toEqual(['clinic'])
+  })
+
+  it('sem nenhuma permissão *_view, o grupo clinic some', () => {
+    const can = (k: PermissionKey) => k === 'system.import'
+    expect(visibleSettingsGroups(can).map((x) => x.group)).toEqual(['account'])
+    expect(visibleSettingsGroups(none)).toEqual([])
+  })
+
+  it('Equipe e acessos aparece com team_view OU roles_view', () => {
+    expect(flat(visibleSettingsGroups((k) => k === 'clinic_settings.roles_view'))).toEqual(['team'])
+    expect(flat(visibleSettingsGroups((k) => k === 'clinic_settings.team_view'))).toEqual(['team'])
+  })
+
+  it('rotas únicas, permissões no catálogo e texto nos dois idiomas', () => {
+    expect(new Set(SETTINGS_NAV.map((i) => i.href)).size).toBe(SETTINGS_NAV.length)
+    for (const item of SETTINGS_NAV) {
+      const perms = Array.isArray(item.permission) ? item.permission : [item.permission]
+      for (const p of perms) expect(PERMISSIONS[p as PermissionKey], item.key).toBeDefined()
+      const name = item.labelKey.replace(/^settingsNav\./, '')
+      expect((ptBR.settingsNav as Record<string, unknown>)[name], item.key).toBeTruthy()
+      expect((ptPT.settingsNav as Record<string, unknown>)[name], item.key).toBeTruthy()
+    }
+    expect(ptBR.settingsNav.groups.clinic).toBeTruthy()
+    expect(ptPT.settingsNav.groups.account).toBeTruthy()
+  })
+})

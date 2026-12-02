@@ -3,27 +3,15 @@
 // os e-mails de convite. O segundo fator (TOTP) é cadastrado pela própria tela /admin/mfa.
 import { createHmac } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
-import { Client } from 'pg'
 import ptBR from '../../messages/pt-BR.json' with { type: 'json' }
+import { db } from './helpers/db'
 
 // Os testes mexem nos fatores de MFA do mesmo usuário da plataforma: um de cada vez.
 test.describe.configure({ mode: 'serial' })
 
 const DEV_PASSWORD = 'senha-dev-local-123'
-const DB_URL =
-  process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
 const MAILPIT = process.env.MAILPIT_URL ?? 'http://127.0.0.1:54324'
 const PLATFORM_USER_ID = '0a000000-0000-4000-8000-000000000005'
-
-async function db<T>(sql: string, params: unknown[] = []): Promise<T[]> {
-  const client = new Client({ connectionString: DB_URL })
-  await client.connect()
-  try {
-    return (await client.query(sql, params)).rows as T[]
-  } finally {
-    await client.end()
-  }
-}
 
 // TOTP (RFC 6238): HMAC-SHA1, passo de 30 s, 6 dígitos. A chave vem em base32.
 function base32Decode(input: string): Buffer {
