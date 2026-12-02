@@ -69,10 +69,10 @@ test('admin.pt vê só as formas de Portugal, sem o grupo de plataformas', async
   )
 })
 
-test('profissional vê a lista sem os botões Remover', async ({ page }) => {
+test('profissional (sem permissão de Configurações) não vê a tela', async ({ page }) => {
   await login(page, 'prof.pt@teste.local')
   await page.goto('/configuracoes/pagamentos')
-  await expect(page.getByTestId('counter-accepted')).toContainText('8 de 8')
+  await expect(page.getByTestId('counter-accepted')).toHaveCount(0)
   await expect(
     page.getByRole('button', { name: new RegExp(ptPT.paymentSettings.remove) }),
   ).toHaveCount(0)
