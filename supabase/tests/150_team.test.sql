@@ -208,11 +208,11 @@ select throws_ok(
        (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and name = 'Profissional'),
        'administrative', repeat('x', 61), null) $$,
   '22023', 'invalid_value', 'cargo com mais de 60 caracteres');
-select throws_ok(
-  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'inexistente@teste150.local',
-       (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and name = 'Profissional'),
-       'administrative', null, null) $$,
-  '22023', 'user_not_found', 'e-mail sem conta = user_not_found');
+select is(
+  public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'inexistente@teste150.local',
+    (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and name = 'Profissional'),
+    'administrative', null, null),
+  null::uuid, 'e-mail sem conta = null (sem erro, para contar no limite)');
 
 -- Perfil de outra clínica
 select throws_ok(
@@ -401,7 +401,7 @@ select is((select count(*)::int from public.memberships
 update public.organizations set max_users = 3 where slug = 'teste-150-a';
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', '15000000-0000-4000-8000-000000000006', 'role', 'authenticated', 'aal', 'aal1')::text, true);
-select is(public.activate_my_invitations(), 1, 'o convidado ativa o próprio vínculo com a clínica no limite');
+select is(public.activate_my_invitation('a1500000-0000-4000-8000-00000000000a'), 1, 'o convidado ativa o próprio vínculo com a clínica no limite');
 
 -- ===========================================================================
 -- Plataforma: máximo de usuários
