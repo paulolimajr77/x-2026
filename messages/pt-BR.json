@@ -493,5 +493,70 @@
       "noneIsExclusive": "\"Sem especialidade\" não pode ser combinado com outras áreas.",
       "invalidValue": "Valor inválido."
     }
+  },
+  "rooms": {
+    "title": "Salas",
+    "subtitle": "Os lugares de atendimento. A agenda usa a capacidade para impedir lotação.",
+    "new": "Nova sala",
+    "save": "Salvar",
+    "saving": "Salvando…",
+    "empty": {
+      "title": "Nenhuma sala cadastrada",
+      "description": "Cadastre a primeira sala para poder agendar atendimentos nela.",
+      "descriptionReadOnly": "Peça a quem administra a clínica para cadastrar as salas."
+    },
+    "card": {
+      "unlimited": "Sem limite",
+      "simultaneous": "{count, plural, one {# simultâneo} other {# simultâneos}}"
+    },
+    "panel": {
+      "newTitle": "Nova sala",
+      "editTitle": "Editar sala"
+    },
+    "fields": {
+      "name": "Nome",
+      "namePlaceholder": "Ex.: Sala de pilates",
+      "capacity": "Capacidade",
+      "description": "Descrição (opcional)",
+      "descriptionPlaceholder": "Ex.: Maca elétrica e eletroterapia",
+      "icon": "Ícone"
+    },
+    "capacity": {
+      "unlimited": "Sem limite",
+      "limited": "Definir limite",
+      "decrease": "Diminuir",
+      "increase": "Aumentar",
+      "value": "Atendimentos ao mesmo tempo",
+      "shortcuts": "Atalhos de capacidade",
+      "limitedHint": "A agenda impede mais de {count} atendimentos ao mesmo tempo nesta sala.",
+      "unlimitedHint": "Sem limite: a agenda não bloqueia horários por lotação desta sala."
+    },
+    "icons": {
+      "default": "Padrão",
+      "therapy": "Terapia",
+      "pilates": "Pilates",
+      "assessment": "Avaliação",
+      "recovery": "Recuperação",
+      "equipment": "Equipamentos",
+      "hydro": "Hidro",
+      "home_care": "Domiciliar"
+    },
+    "menu": {
+      "open": "Opções da sala {name}",
+      "edit": "Editar",
+      "archive": "Arquivar",
+      "archiveConfirm": "Arquivar a sala {name}? Ela deixa de aparecer na agenda.",
+      "archiveYes": "Arquivar",
+      "archiveNo": "Cancelar"
+    },
+    "errors": {
+      "generic": "Não foi possível salvar agora. Tente novamente.",
+      "forbidden": "Você não tem permissão para alterar as salas.",
+      "invalidValue": "Valor inválido.",
+      "required": "Informe o nome da sala.",
+      "tooLong": "Texto longo demais.",
+      "invalidCapacity": "Capacidade inválida: use um número de 1 a 99.",
+      "nameTaken": "Já existe uma sala ativa com este nome."
+    }
   }
 }

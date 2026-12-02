@@ -1,0 +1,105 @@
+'use server'
+// Ações de servidor das salas. Cada ação: confere a clínica ativa e clinic_settings.rooms_edit,
+// valida com zod e grava com o contexto de auditoria assinado. A clínica vem de getActiveOrg(),
+// nunca do formulário; o banco confere de novo (RLS, unicidade do nome, capacidade 1–99).
+import { revalidatePath } from 'next/cache'
+import { checkPermission, getActiveOrg } from '@/lib/auth/guards'
+import { logError } from '@/lib/observability/log-error'
+import { createAuditedServerClient } from '@/lib/supabase/server'
+import {
+  INITIAL_ROOM_STATE,
+  mapRoomDbError,
+  parseRoomForm,
+  roomSchema,
+  type RoomFormState,
+} from './rooms'
+
+const fail = (error: string, fieldErrors: Record<string, string> = {}): RoomFormState => ({
+  ok: false,
+  error,
+  fieldErrors,
+})
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+async function context() {
+  const org = await getActiveOrg()
+  if (!org) return null
+  const permission = await checkPermission('clinic_settings.rooms_edit')
+  if (!permission.allowed) return null
+  return org
+}
+
+function dbFailure(error: { code?: string | null; message: string }, orgId: string): RoomFormState {
+  const key = mapRoomDbError(error)
+  if (key === 'nameTaken') return fail('invalidValue', { name: 'nameTaken' })
+  if (key === 'generic') logError(error, { route: 'rooms', orgId })
+  return fail(key)
+}
+
+function parse(form: FormData) {
+  const parsed = roomSchema.safeParse(parseRoomForm(form))
+  if (parsed.success) return { data: parsed.data }
+  const fieldErrors: Record<string, string> = {}
+  for (const issue of parsed.error.issues) {
+    const name = String(issue.path[0] ?? '')
+    if (name && !(name in fieldErrors)) fieldErrors[name] = issue.message
+  }
+  return { errors: fail('invalidValue', fieldErrors) }
+}
+
+export async function createRoom(_: RoomFormState, form: FormData): Promise<RoomFormState> {
+  const org = await context()
+  if (!org) return fail('forbidden')
+  const { data, errors } = parse(form)
+  if (!data) return errors
+  const client = await createAuditedServerClient()
+  if (!client) return fail('forbidden')
+  const { error } = await client.from('rooms').insert({ ...data, organization_id: org.id })
+  if (error) return dbFailure(error, org.id)
+  revalidatePath('/configuracoes/salas')
+  return { ...INITIAL_ROOM_STATE, ok: true }
+}
+
+export async function updateRoom(
+  roomId: string,
+  _: RoomFormState,
+  form: FormData,
+): Promise<RoomFormState> {
+  const org = await context()
+  if (!org || !UUID.test(roomId)) return fail('forbidden')
+  const { data, errors } = parse(form)
+  if (!data) return errors
+  const client = await createAuditedServerClient()
+  if (!client) return fail('forbidden')
+  const { data: rows, error } = await client
+    .from('rooms')
+    .update(data)
+    .eq('id', roomId)
+    .eq('organization_id', org.id)
+    .is('archived_at', null)
+    .select('id')
+  if (error) return dbFailure(error, org.id)
+  // RLS ou filtro que não encontra a linha devolve 0 linhas, sem erro: é recusa.
+  if (!rows || rows.length !== 1) return fail('forbidden')
+  revalidatePath('/configuracoes/salas')
+  return { ...INITIAL_ROOM_STATE, ok: true }
+}
+
+export async function archiveRoom(roomId: string): Promise<RoomFormState> {
+  const org = await context()
+  if (!org || !UUID.test(roomId)) return fail('forbidden')
+  const client = await createAuditedServerClient()
+  if (!client) return fail('forbidden')
+  const { data: rows, error } = await client
+    .from('rooms')
+    .update({ archived_at: new Date().toISOString() })
+    .eq('id', roomId)
+    .eq('organization_id', org.id)
+    .is('archived_at', null)
+    .select('id')
+  if (error) return dbFailure(error, org.id)
+  if (!rows || rows.length !== 1) return fail('forbidden')
+  revalidatePath('/configuracoes/salas')
+  return { ...INITIAL_ROOM_STATE, ok: true }
+}
