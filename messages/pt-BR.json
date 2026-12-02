@@ -8,13 +8,12 @@
     "welcome": "Bem-vindo(a)! Aqui você acompanha o dia a dia da sua clínica."
   },
   "login": {
-    "title": "Entrar",
-    "subtitle": "Use seu e-mail e senha para acessar a clínica.",
+    "title": "Bem-vindo",
+    "subtitle": "Entre na sua clínica.",
     "email": "E-mail",
     "password": "Senha",
     "submit": "Entrar",
     "submitting": "Entrando...",
-    "or": "ou",
     "google": "Entrar com Google",
     "forgot": "Esqueci minha senha"
   },
@@ -30,9 +29,10 @@
     "invite": "O convite é inválido ou venceu. Peça um novo."
   },
   "noClinic": {
-    "title": "Nenhuma clínica disponível",
-    "description": "Seu usuário não tem acesso ativo a nenhuma clínica. Peça ao administrador da clínica para liberar seu acesso.",
-    "adminLink": "Ir para a administração"
+    "title": "Ainda sem clínica",
+    "description": "Sua conta não está ligada a nenhuma clínica ativa.",
+    "adminLink": "Ir para a administração",
+    "help": "Peça ao administrador da clínica para liberar o seu acesso."
   },
   "header": {
     "switchClinic": "Trocar de clínica",
@@ -465,8 +465,8 @@
     "menu": "Menu da plataforma"
   },
   "setPassword": {
-    "title": "Escolha sua senha",
-    "description": "Defina a senha de acesso à clínica.",
+    "title": "Crie a senha",
+    "description": "Pelo menos 10 caracteres, com letras e números.",
     "password": "Nova senha",
     "submit": "Salvar e entrar",
     "tooWeak": "Senha fraca: use pelo menos 10 caracteres, com letras e números.",
@@ -983,7 +983,7 @@
     }
   },
   "recover": {
-    "title": "Recuperar senha",
+    "title": "Recuperar acesso",
     "description": "Informe o e-mail da sua conta. Se ele estiver cadastrado, enviaremos um link para escolher uma nova senha.",
     "email": "E-mail",
     "submit": "Enviar link",
@@ -999,7 +999,8 @@
     "button": "Continuar",
     "invalid": "Este link é inválido ou venceu. Peça um novo.",
     "toLogin": "Ir para o login",
-    "invalidTitle": "Link sem validade"
+    "invalidTitle": "Link sem validade",
+    "requestNew": "Pedir novo link"
   },
   "adminEmail": {
     "nav": "E-mail",

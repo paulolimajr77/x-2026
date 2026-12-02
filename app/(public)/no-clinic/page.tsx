@@ -1,6 +1,9 @@
 import { getTranslations } from 'next-intl/server'
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
+import { AuthCard } from '@/components/auth/AuthCard'
+import { AuthLink } from '@/components/auth/AuthLink'
+import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { platformAdminStatus } from '@/lib/admin/guard'
 import { logout } from '@/lib/auth/actions'
 import { getActiveOrg } from '@/lib/auth/guards'
@@ -16,19 +19,20 @@ export default async function NoClinicPage() {
   const isPlatformAdmin = (await platformAdminStatus()) !== 'none'
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-4 py-10">
-      <h1 className="text-2xl font-semibold">{t('title')}</h1>
-      <p className="text-sm text-muted-foreground">{t('description')}</p>
+    <AuthCard title={t('title')} subtitle={t('description')}>
+      <Alert variant="warn" role="note">
+        {t('help')}
+      </Alert>
       {isPlatformAdmin ? (
-        <Link href="/admin" className="text-sm text-brand hover:underline" data-testid="admin-link">
+        <AuthLink href="/admin" testId="admin-link">
           {t('adminLink')}
-        </Link>
+        </AuthLink>
       ) : null}
       <form action={logout}>
-        <button type="submit" className="rounded-md border px-3 py-2 text-sm">
+        <Button type="submit" variant="outline" className="w-full">
           {tHeader('logout')}
-        </button>
+        </Button>
       </form>
-    </main>
+    </AuthCard>
   )
 }

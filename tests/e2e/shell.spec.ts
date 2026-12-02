@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import ptBR from '../../messages/pt-BR.json' with { type: 'json' }
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
+import { ensurePlatformAdmin } from './helpers/platform-admin'
 import { createTempMember, removeTempMember, type TempMember } from './helpers/temp-member'
 
 const DEV_PASSWORD = 'senha-dev-local-123'
@@ -660,4 +661,54 @@ test('janela do serviço no tablet: botões, abas, "…" e confirmação com pel
   } finally {
     await removeTempMember(LAYOUT_SERVICE)
   }
+})
+
+// Administrador da plataforma só deste arquivo: abrir /admin/mfa mexe nos fatores da pessoa, e os
+// outros arquivos rodam em paralelo.
+const ENTRY_PLATFORM = '0e000000-0000-4000-8000-0000000012e7'
+
+/** O que toda tela de entrada tem: um cartão, logotipo, um título, sem rolagem e alvos de 44 px. */
+async function expectAuthCard(page: Page) {
+  await expect(page.getByTestId('auth-card')).toHaveCount(1)
+  await expect(page.getByTestId('auth-logo')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+  expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+  const low = await page
+    .getByTestId('auth-card')
+    .evaluate((el) =>
+      [...el.querySelectorAll('button, input:not([type="hidden"]), a[href]')]
+        .filter((x) => x.getClientRects().length > 0 && x.getBoundingClientRect().height < 43.5)
+        .map((x) => x.outerHTML.slice(0, 80)),
+    )
+  expect(low).toEqual([])
+}
+
+test('todas as telas de entrada usam o mesmo cartão', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 390, height: 800 })
+  for (const path of ['/login', '/login/recuperar', '/auth/accept?token_hash=abc&type=invite']) {
+    await page.goto(path)
+    await expectAuthCard(page)
+  }
+  // Link inválido: mesmo cartão, com o caminho para pedir outro.
+  await page.goto('/auth/accept')
+  await expectAuthCard(page)
+  await expect(page.getByTestId('accept-invalid')).toBeVisible()
+  await page.getByRole('link', { name: ptBR.accept.requestNew }).click()
+  await expect(page).toHaveURL(/\/login\/recuperar$/)
+
+  // Sem clínica, definir senha e segundo fator: com uma pessoa sem vínculo.
+  await ensurePlatformAdmin(ENTRY_PLATFORM, 'plataforma.entrada@teste.local')
+  await db('delete from auth.mfa_factors where user_id = $1', [ENTRY_PLATFORM])
+  await page.goto('/login')
+  await page.locator('input[type="email"]').fill('plataforma.entrada@teste.local')
+  await page.locator('input[type="password"]').fill(DEV_PASSWORD)
+  await page.locator('button[type="submit"]').first().click()
+  await expect(page).toHaveURL(/\/no-clinic$/)
+  await expectAuthCard(page)
+  await page.goto('/auth/set-password')
+  await expectAuthCard(page)
+  await page.goto('/admin/mfa')
+  await expect(page.getByTestId('mfa-secret')).toBeVisible()
+  await expectAuthCard(page)
 })

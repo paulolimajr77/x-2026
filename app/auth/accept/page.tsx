@@ -1,5 +1,9 @@
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
+import { AuthCard } from '@/components/auth/AuthCard'
+import { AuthLink } from '@/components/auth/AuthLink'
+import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { acceptEmailLink } from '@/lib/auth/accept'
 import { parseAcceptParams } from '@/lib/auth/accept-params'
 
@@ -14,14 +18,15 @@ export default async function AcceptPage({ searchParams }: Props) {
 
   if (!parsed) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
-        <p role="alert" className="text-sm text-destructive" data-testid="accept-invalid">
+      <AuthCard title={t('invalidTitle')}>
+        <Alert variant="danger" data-testid="accept-invalid">
           {t('invalid')}
-        </p>
-        <Link href="/login" className="mt-4 text-sm text-brand hover:underline">
-          {t('toLogin')}
-        </Link>
-      </main>
+        </Alert>
+        <Button asChild className="w-full">
+          <Link href="/login/recuperar">{t('requestNew')}</Link>
+        </Button>
+        <AuthLink href="/login">{t('toLogin')}</AuthLink>
+      </AuthCard>
     )
   }
 
@@ -32,21 +37,15 @@ export default async function AcceptPage({ searchParams }: Props) {
   }[parsed.type]
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
-      <h1 className="text-2xl font-semibold">{t('title')}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">{description}</p>
-      <form action={acceptEmailLink} className="mt-6">
+    <AuthCard title={t('title')} subtitle={description}>
+      <form action={acceptEmailLink}>
         <input type="hidden" name="token_hash" value={parsed.tokenHash} />
         <input type="hidden" name="type" value={parsed.type} />
         {parsed.org && <input type="hidden" name="org" value={parsed.org} />}
-        <button
-          type="submit"
-          data-testid="accept-continue"
-          className="rounded-md bg-brand px-4 py-2 text-sm text-primary-foreground"
-        >
+        <Button type="submit" data-testid="accept-continue" className="w-full">
           {t('button')}
-        </button>
+        </Button>
       </form>
-    </main>
+    </AuthCard>
   )
 }

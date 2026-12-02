@@ -1,54 +1,43 @@
 'use client'
 import { useTranslations } from 'next-intl'
-import Link from 'next/link'
-import { useActionState } from 'react'
+import { useActionState, useId } from 'react'
+import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { requestPasswordReset } from '@/lib/auth/recover'
 import type { RecoverState } from '@/lib/auth/recover-core'
+import { AuthLink } from './AuthLink'
 
 const INITIAL: RecoverState = { status: 'idle' }
 
 export function RecoverForm() {
   const t = useTranslations('recover')
   const tErr = useTranslations('admin.errors')
+  const id = useId()
   const [state, action, pending] = useActionState(requestPasswordReset, INITIAL)
 
   return (
-    <div className="mt-6 flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       {state.status === 'sent' ? (
-        <p role="status" data-testid="recover-sent" className="text-sm">
+        <Alert variant="ok" role="status" data-testid="recover-sent">
           {t('sent')}
-        </p>
+        </Alert>
       ) : (
-        <form action={action} className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-sm">
-            {t('email')}
-            <input
-              type="email"
-              name="email"
-              required
-              autoComplete="email"
-              className="rounded-md border bg-background px-3 py-2"
-            />
-          </label>
+        <form action={action} className="flex flex-col gap-3.5">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}-email`}>{t('email')}</Label>
+            <Input id={`${id}-email`} type="email" name="email" required autoComplete="email" />
+          </div>
           {state.status === 'invalid' ? (
-            <p role="alert" className="text-sm text-destructive">
-              {tErr('invalidEmail')}
-            </p>
+            <Alert variant="danger">{tErr('invalidEmail')}</Alert>
           ) : null}
-          <button
-            type="submit"
-            disabled={pending}
-            className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
-          >
+          <Button type="submit" disabled={pending} className="w-full">
             {pending ? t('submitting') : t('submit')}
-          </button>
+          </Button>
         </form>
       )}
-      <p className="text-center text-sm">
-        <Link href="/login" className="text-brand hover:underline">
-          {t('back')}
-        </Link>
-      </p>
+      <AuthLink href="/login">{t('back')}</AuthLink>
     </div>
   )
 }

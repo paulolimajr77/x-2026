@@ -8,13 +8,12 @@
     "welcome": "Bem-vindo(a)! Aqui acompanha o dia a dia da sua clínica."
   },
   "login": {
-    "title": "Entrar",
-    "subtitle": "Utilize o seu e-mail e palavra-passe para aceder à clínica.",
+    "title": "Bem-vindo",
+    "subtitle": "Entre na sua clínica.",
     "email": "E-mail",
     "password": "Palavra-passe",
     "submit": "Entrar",
     "submitting": "A entrar...",
-    "or": "ou",
     "google": "Entrar com Google",
     "forgot": "Esqueci-me da palavra-passe"
   },
@@ -30,9 +29,10 @@
     "invite": "O convite é inválido ou expirou. Peça um novo."
   },
   "noClinic": {
-    "title": "Nenhuma clínica disponível",
-    "description": "O seu utilizador não tem acesso ativo a nenhuma clínica. Peça ao administrador da clínica para ativar o seu acesso.",
-    "adminLink": "Ir para a administração"
+    "title": "Ainda sem clínica",
+    "description": "A sua conta não está ligada a nenhuma clínica ativa.",
+    "adminLink": "Ir para a administração",
+    "help": "Peça ao administrador da clínica para ativar o seu acesso."
   },
   "header": {
     "switchClinic": "Mudar de clínica",
@@ -465,8 +465,8 @@
     "menu": "Menu da plataforma"
   },
   "setPassword": {
-    "title": "Escolha a sua palavra-passe",
-    "description": "Defina a palavra-passe de acesso à clínica.",
+    "title": "Crie a palavra-passe",
+    "description": "Pelo menos 10 caracteres, com letras e números.",
     "password": "Nova palavra-passe",
     "submit": "Guardar e entrar",
     "tooWeak": "Palavra-passe fraca: use pelo menos 10 caracteres, com letras e números.",
@@ -983,7 +983,7 @@
     }
   },
   "recover": {
-    "title": "Recuperar palavra-passe",
+    "title": "Recuperar acesso",
     "description": "Indique o e-mail da sua conta. Se estiver registado, enviaremos uma ligação para escolher uma nova palavra-passe.",
     "email": "E-mail",
     "submit": "Enviar ligação",
@@ -999,7 +999,8 @@
     "button": "Continuar",
     "invalid": "Esta ligação é inválida ou expirou. Peça uma nova.",
     "toLogin": "Ir para o início de sessão",
-    "invalidTitle": "Ligação sem validade"
+    "invalidTitle": "Ligação sem validade",
+    "requestNew": "Pedir nova ligação"
   },
   "adminEmail": {
     "nav": "E-mail",
