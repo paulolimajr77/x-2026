@@ -9,7 +9,11 @@ import { logAuthEvent } from '@/lib/auth/events'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export async function acceptEmailLink(formData: FormData): Promise<void> {
-  const parsed = parseAcceptParams(formData.get('token_hash'), formData.get('type'))
+  const parsed = parseAcceptParams(
+    formData.get('token_hash'),
+    formData.get('type'),
+    formData.get('org'),
+  )
   if (!parsed) redirect('/login?error=invite')
 
   const supabase = await createSupabaseServerClient({ headers: await authForwardHeaders() })
@@ -22,12 +26,16 @@ export async function acceptEmailLink(formData: FormData): Promise<void> {
   if (parsed.type === 'magiclink') {
     try {
       // Conta que já tinha senha e foi convidada para outra clínica: abrir o link de entrada
-      // aceita o convite (o vínculo "convidado" do próprio usuário vira ativo).
-      const { data: activated, error: activateError } =
-        await supabase.rpc('activate_my_invitations')
-      if (activateError) throw new Error('falha ao ativar convites')
-      if (typeof activated === 'number' && activated > 0) {
-        await logAuthEvent('invite_accepted', { userId: data.user.id })
+      // aceita SÓ o convite da clínica do link. Link de entrada sem clínica não aceita nada.
+      if (parsed.org) {
+        const { data: activated, error: activateError } = await supabase.rpc(
+          'activate_my_invitation',
+          { p_org: parsed.org },
+        )
+        if (activateError) throw new Error('falha ao ativar o convite')
+        if (typeof activated === 'number' && activated > 0) {
+          await logAuthEvent('invite_accepted', { userId: data.user.id })
+        }
       }
       await logAuthEvent('login', { userId: data.user.id })
     } catch (err) {
@@ -37,5 +45,5 @@ export async function acceptEmailLink(formData: FormData): Promise<void> {
     }
     redirect('/')
   }
-  redirect('/auth/set-password')
+  redirect(parsed.org ? `/auth/set-password?org=${parsed.org}` : '/auth/set-password')
 }

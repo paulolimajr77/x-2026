@@ -133,7 +133,7 @@ test('administrador com MFA cria a clínica, liga módulo e o convidado entra', 
   // Abrir o link não gasta o convite: só o clique em "Continuar".
   await expect(guest).toHaveURL(/\/auth\/accept\?/)
   await guest.getByTestId('accept-continue').click()
-  await expect(guest).toHaveURL(/\/auth\/set-password$/)
+  await expect(guest).toHaveURL(/\/auth\/set-password\?org=/)
   await guest.locator('input[name="password"]').fill(`Senha${stamp}abc`)
   await guest.locator('button[type="submit"]').click()
   await expect(guest.getByTestId('active-clinic-name')).toHaveText('GO4 Teste')

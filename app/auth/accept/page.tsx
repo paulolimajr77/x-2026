@@ -10,7 +10,7 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 export default async function AcceptPage({ searchParams }: Props) {
   const t = await getTranslations('accept')
   const sp = await searchParams
-  const parsed = parseAcceptParams(sp.token_hash, sp.type)
+  const parsed = parseAcceptParams(sp.token_hash, sp.type, sp.org)
 
   if (!parsed) {
     return (
@@ -38,6 +38,7 @@ export default async function AcceptPage({ searchParams }: Props) {
       <form action={acceptEmailLink} className="mt-6">
         <input type="hidden" name="token_hash" value={parsed.tokenHash} />
         <input type="hidden" name="type" value={parsed.type} />
+        {parsed.org && <input type="hidden" name="org" value={parsed.org} />}
         <button
           type="submit"
           data-testid="accept-continue"

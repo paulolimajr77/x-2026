@@ -10,5 +10,7 @@ export function GET(request: NextRequest) {
   const type = searchParams.get('type')
   if (tokenHash) target.searchParams.set('token_hash', tokenHash.slice(0, 512))
   if (type) target.searchParams.set('type', type)
+  const org = searchParams.get('org')
+  if (org) target.searchParams.set('org', org.slice(0, 36))
   return NextResponse.redirect(target)
 }

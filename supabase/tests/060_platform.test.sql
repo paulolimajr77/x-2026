@@ -242,9 +242,9 @@ select is(
 -- Quem foi convidado ativa SÓ o próprio convite.
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', '60000000-0000-4000-8000-000000000004', 'role', 'authenticated', 'aal', 'aal1')::text, true);
-select is(public.activate_my_invitations(), 0, 'outro usuário não ativa convite de terceiros');
+select is(public.activate_my_invitation((select id from t_new)), 0, 'outro usuário não ativa convite de terceiros');
 select set_config('request.jwt.claims', json_build_object('sub', '60000000-0000-4000-8000-000000000003', 'role', 'authenticated', 'aal', 'aal1')::text, true);
-select is(public.activate_my_invitations(), 1, 'o convidado ativa o próprio convite');
+select is(public.activate_my_invitation((select id from t_new)), 1, 'o convidado ativa o próprio convite');
 reset role;
 select is(
   (select status from public.memberships where user_id = '60000000-0000-4000-8000-000000000003'),

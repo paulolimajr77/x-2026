@@ -1,7 +1,8 @@
 'use server'
-// Quem foi convidado escolhe a senha e ativa o PRÓPRIO convite (public.activate_my_invitations
-// só mexe nos vínculos "convidado" do próprio usuário da sessão).
+// Quem foi convidado escolhe a senha e ativa o PRÓPRIO convite, só o da clínica do link
+// (public.activate_my_invitation mexe apenas no vínculo "convidado" do usuário da sessão).
 import { redirect } from 'next/navigation'
+import { parseOrgParam } from '@/lib/auth/accept-params'
 import { authForwardHeaders } from '@/lib/auth/client-ip'
 import { logAuthEvent } from '@/lib/auth/events'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
@@ -24,8 +25,14 @@ export async function setPasswordAndActivate(
   if (error) {
     return { error: error.code === 'weak_password' ? 'tooWeak' : 'failed' }
   }
-  const { data: activated, error: activateError } = await supabase.rpc('activate_my_invitations')
-  if (activateError) return { error: 'failed' }
+  // Sem clínica (redefinição de senha comum) nada é aceito.
+  const org = parseOrgParam(formData.get('org'))
+  let activated: unknown = 0
+  if (org) {
+    const result = await supabase.rpc('activate_my_invitation', { p_org: org })
+    if (result.error) return { error: 'failed' }
+    activated = result.data
+  }
 
   try {
     await logAuthEvent('password_changed', { userId: user.id })

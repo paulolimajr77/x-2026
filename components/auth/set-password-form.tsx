@@ -5,12 +5,13 @@ import { setPasswordAndActivate, type SetPasswordState } from '@/lib/auth/invite
 
 const INITIAL: SetPasswordState = { error: null }
 
-export function SetPasswordForm() {
+export function SetPasswordForm({ org }: { org: string | null }) {
   const t = useTranslations('setPassword')
   const [state, action, pending] = useActionState(setPasswordAndActivate, INITIAL)
 
   return (
     <form action={action} className="mt-6 flex flex-col gap-3">
+      {org && <input type="hidden" name="org" value={org} />}
       <label className="flex flex-col gap-1 text-sm">
         {t('password')}
         <input

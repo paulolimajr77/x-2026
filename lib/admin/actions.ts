@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { requirePlatformAdmin } from '@/lib/admin/guard'
+import { acceptPath } from '@/lib/auth/accept-params'
 import { canonicalOrigin } from '@/lib/auth/origin'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { createAuditedServerClient } from '@/lib/supabase/server'
@@ -87,9 +88,7 @@ async function inviteFirstAdmin(
   })
   if (error) return errorKey(error.message)
 
-  const url = new URL('/auth/accept', canonicalOrigin())
-  url.searchParams.set('token_hash', tokenHash)
-  url.searchParams.set('type', 'invite')
+  const url = new URL(acceptPath(tokenHash, 'invite', orgId), canonicalOrigin())
   const locale: EmailLocale = clinic.locale === 'pt-PT' ? 'pt-PT' : 'pt-BR'
   const sent = await sendEmail({
     to: email,

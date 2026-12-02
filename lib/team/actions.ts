@@ -5,6 +5,7 @@
 // do formulário. O e-mail sai pelo app (Resend) com link para /auth/accept; o Auth só gera o link.
 import { createHash } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
+import { acceptPath } from '@/lib/auth/accept-params'
 import { checkPermission, getActiveOrg, type ActiveOrg } from '@/lib/auth/guards'
 import { canonicalOrigin } from '@/lib/auth/origin'
 import { sendEmail } from '@/lib/email/send'
@@ -59,7 +60,11 @@ type LinkResult = { ok: true; url: string } | { ok: false; error: string }
  * Pede ao Auth o link do convite (cria a conta nova, sem mandar e-mail) ou de entrada
  * (conta que já tem senha). Antes, o limite de 3 pedidos por e-mail por hora (no banco).
  */
-async function issueLink(email: string, kind: 'new_user' | 'existing_user'): Promise<LinkResult> {
+async function issueLink(
+  email: string,
+  kind: 'new_user' | 'existing_user',
+  orgId: string,
+): Promise<LinkResult> {
   const type = inviteLinkType(kind)
   const admin = createSupabaseAdminClient()
   const { data: allowed } = await admin.rpc('allow_email_request', {
@@ -73,10 +78,10 @@ async function issueLink(email: string, kind: 'new_user' | 'existing_user'): Pro
   if (error || !tokenHash) {
     return { ok: false, error: error?.code === 'email_exists' ? 'userExists' : 'inviteFailed' }
   }
-  const url = new URL('/auth/accept', canonicalOrigin())
-  url.searchParams.set('token_hash', tokenHash)
-  url.searchParams.set('type', type)
-  return { ok: true, url: url.toString() }
+  return {
+    ok: true,
+    url: new URL(acceptPath(tokenHash, type, orgId), canonicalOrigin()).toString(),
+  }
 }
 
 async function sendInvite(
@@ -133,7 +138,7 @@ export async function inviteMember(_: TeamFormState, fd: FormData): Promise<Team
   const kind = check.data === 'existing_user' ? 'existing_user' : 'new_user'
 
   // 2. Link do Auth (cria a conta nova, se for o caso).
-  const link = await issueLink(v.email, kind)
+  const link = await issueLink(v.email, kind, org.id)
   if (!link.ok) return fail(link.error)
 
   // 3. O vínculo "convidado": o banco acha o usuário pelo e-mail (o uuid nunca vem do cliente)
@@ -147,6 +152,8 @@ export async function inviteMember(_: TeamFormState, fd: FormData): Promise<Team
     p_message: v.message,
   })
   if (added.error) return dbFailure(added.error, org.id)
+  // null = o banco não achou a conta (sem erro, para a tentativa contar no limite).
+  if (!added.data) return fail('inviteFailed')
   revalidatePath(PATH)
 
   // 4. O e-mail. Se falhar, o vínculo já existe e a tela oferece "Reenviar convite".
@@ -166,7 +173,7 @@ export async function resendInvite(membershipId: string): Promise<TeamFormState>
   if (!row) return fail('notInvited')
   const kind = row.kind === 'existing_user' ? 'existing_user' : 'new_user'
 
-  const link = await issueLink(row.email, kind)
+  const link = await issueLink(row.email, kind, org.id)
   if (!link.ok) return fail(link.error)
   const result = await sendInvite(org, row.email, kind, link.url, row.message)
   if (result.status === 'sent') {
