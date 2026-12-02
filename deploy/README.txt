@@ -29,11 +29,32 @@ RESTAURAR E CONFERIR (restore.sh, sempre num banco NOVO)
   backup (imprime CONFERE ou NÃO CONFERE). NÃO apaga nada; o comando para remover o banco de teste
   fica impresso e só roda com a confirmação do dono.
 
+SUBIR DO ZERO (compose.yml)
+Pilha: banco (supabase/postgres), Auth (GoTrue), REST (PostgREST) e o app. Sem Studio, Storage,
+Realtime, funções de borda nem pooler (entram quando alguma tarefa precisar). Tudo publica só em
+127.0.0.1 (app 3400, REST 3401, Auth 3402); o nginx do host atende a internet.
+1) Clonar o repositório na VPS (é público) e entrar em deploy/.
+2) ./gen-secrets.sh https://<dominio-do-app>   (cria o .env com segredos aleatórios, sem imprimi-los;
+   recusa sobrescrever .env existente). Guarde uma cópia do .env em lugar seguro: sem ele não há como
+   religar o sistema com os mesmos segredos.
+3) docker compose --env-file .env -f compose.yml up -d --build
+4) ./apply-migrations.sh    (aplica as migrations em ordem, uma vez cada, e grava o segredo de
+   auditoria no banco). NUNCA rodar seed nem "db reset" na VPS.
+5) nginx: instalar o nginx-clinicai.conf (guardando cópia do atual), nginx -t e reload; certificado
+   pelo certbot.
+6) Conferir: https://<dominio>/api/health responde {"ok":true}, e o login funciona.
+7) Conceder o primeiro administrador da plataforma por SQL (com motivo) e, NA MESMA HORA, entrar e
+   cadastrar o segundo fator (TOTP) em /admin/mfa: quem chegar primeiro cadastra o fator.
+- Novas versões: git pull, docker compose ... up -d --build, ./apply-migrations.sh (só aplica o que falta).
+- E-mail de convite: o Auth só envia com SMTP configurado (SMTP_* no .env). Sem SMTP o convite não sai.
+  O modelo do e-mail de convite (link com token_hash para /auth/confirm) ainda precisa ser configurado
+  no Auth (template de convite) antes de convidar clientes.
+
 PROXY (nginx-clinicai.conf)
 - Modelo: troque __DOMINIO__ pelo domínio do app. Guarde cópia do arquivo atual antes de qualquer troca;
   depois: nginx -t e reload.
-- Ele sobrescreve X-Real-IP com o IP real. No app: TRUSTED_CLIENT_IP_HEADER=x-real-ip.
-- PENDENTE para o compose: o app deve falar com o Auth por URL INTERNA (rede do Docker), para o limite
-  de tentativas ver o IP de cada usuário; GoTrue com GOTRUE_RATE_LIMIT_HEADER=x-forwarded-for,
-  GOTRUE_DISABLE_SIGNUP=true e SITE_URL=<origem do app>; AUDIT_CONTEXT_SECRET (app) igual a
-  app.audit_secret (banco); AUTH_COOKIE_SECRET; SUPABASE_SERVICE_ROLE_KEY. Segredos só no servidor.
+- De fora, o nginx sobrescreve o IP do cliente. O app (no contêiner) chama o próprio domínio pelo gateway
+  do Docker e manda o IP do usuário em X-Forwarded-For; só nessa origem (172.16/12) o nginx confia nele, e
+  assim o limite de tentativas do Auth vale por usuário e não pelo servidor.
+- No app: TRUSTED_CLIENT_IP_HEADER=x-real-ip. No Auth: GOTRUE_RATE_LIMIT_HEADER=x-forwarded-for,
+  cadastro aberto desligado, senha com 10+ caracteres, MFA TOTP ligado (já no compose.yml).

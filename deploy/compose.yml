@@ -1,0 +1,149 @@
+# Clinic-AI em produção: Supabase enxuto (banco, Auth, REST) + app. Sem Studio, Storage, Realtime,
+# funções de borda nem pooler: o produto ainda não usa nada disso (entram junto com a tarefa que usar).
+# Tudo publica SÓ em 127.0.0.1; quem atende a internet é o nginx do host (nginx-clinicai.conf).
+# Segredos vêm do arquivo .env ao lado (gerado por gen-secrets.sh, permissão 600, nunca no git).
+# Uso:  docker compose --env-file .env -f compose.yml up -d --build
+name: clinic-ai
+
+x-log: &log
+  driver: json-file
+  options: { max-size: '10m', max-file: '3' }
+
+services:
+  db:
+    image: supabase/postgres:17.6.1.136
+    container_name: clinic-ai-db
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'postgres', '-h', 'localhost']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      PGPORT: 5432
+      POSTGRES_PORT: 5432
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: postgres
+      POSTGRES_DB: postgres
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXP: ${JWT_EXP:-3600}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - db-config:/etc/postgresql-custom
+      - ./db/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
+      - ./db/jwt.sql:/docker-entrypoint-initdb.d/init-scripts/99-jwt.sql:ro
+    logging: *log
+    networks: [internal]
+
+  auth:
+    image: supabase/gotrue:v2.196.0
+    container_name: clinic-ai-auth
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ['127.0.0.1:${AUTH_PORT:-3402}:9999']
+    healthcheck:
+      test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://localhost:9999/health']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: ${SITE_URL}/auth/v1
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      GOTRUE_SITE_URL: ${SITE_URL}
+      # URLs exatas, sem curinga.
+      GOTRUE_URI_ALLOW_LIST: ${SITE_URL}/auth/callback
+      # Cadastro aberto DESLIGADO: a equipe entra por convite (BLOQUEIO da tarefa 0.12).
+      GOTRUE_DISABLE_SIGNUP: 'true'
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: 'false'
+      GOTRUE_EXTERNAL_PHONE_ENABLED: 'false'
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_EXP: ${JWT_EXP:-3600}
+      GOTRUE_JWT_SECRET: ${JWT_SECRET}
+      # Limite de tentativas por IP: o IP real vem no x-forwarded-for (o nginx o define; o app o repassa).
+      GOTRUE_RATE_LIMIT_HEADER: x-forwarded-for
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: ${RATE_LIMIT_EMAIL_SENT:-30}
+      # Senha: mínimo 10 caracteres, com letras e números.
+      GOTRUE_PASSWORD_MIN_LENGTH: 10
+      GOTRUE_PASSWORD_REQUIRED_CHARACTERS: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789'
+      GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION: 'true'
+      # Segundo fator (TOTP) dos administradores da plataforma.
+      GOTRUE_MFA_TOTP_ENROLL_ENABLED: 'true'
+      GOTRUE_MFA_TOTP_VERIFY_ENABLED: 'true'
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: 'true'
+      GOTRUE_MAILER_AUTOCONFIRM: 'false'
+      # E-mail de convite: sem SMTP configurado o convite NÃO sai (ver README.txt).
+      GOTRUE_SMTP_HOST: ${SMTP_HOST:-}
+      GOTRUE_SMTP_PORT: ${SMTP_PORT:-587}
+      GOTRUE_SMTP_USER: ${SMTP_USER:-}
+      GOTRUE_SMTP_PASS: ${SMTP_PASS:-}
+      GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:-}
+      GOTRUE_SMTP_SENDER_NAME: Clinic-AI
+    logging: *log
+    networks: [internal]
+
+  rest:
+    image: postgrest/postgrest:v14.17
+    container_name: clinic-ai-rest
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ['127.0.0.1:${REST_PORT:-3401}:3000']
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres
+      # Só o esquema public é exposto. O esquema app (funções internas) NUNCA.
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+      PGRST_DB_USE_LEGACY_GUCS: 'false'
+      PGRST_APP_SETTINGS_JWT_SECRET: ${JWT_SECRET}
+      PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXP:-3600}
+    command: ['postgrest']
+    logging: *log
+    networks: [internal]
+
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${SITE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY}
+        APP_VERSION: ${APP_VERSION:-prod}
+    image: clinic-ai-app:${APP_VERSION:-prod}
+    container_name: clinic-ai-app
+    restart: unless-stopped
+    depends_on:
+      auth: { condition: service_healthy }
+      rest: { condition: service_started }
+    ports: ['127.0.0.1:${APP_PORT:-3400}:3000']
+    environment:
+      NEXT_PUBLIC_SUPABASE_URL: ${SITE_URL}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      AUDIT_CONTEXT_SECRET: ${AUDIT_CONTEXT_SECRET}
+      AUTH_COOKIE_SECRET: ${AUTH_COOKIE_SECRET}
+      SITE_URL: ${SITE_URL}
+      TRUSTED_CLIENT_IP_HEADER: x-real-ip
+      NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED: 'false'
+    # As chamadas do app ao próprio domínio (Auth e REST) vão ao nginx do host pelo gateway do Docker:
+    # o nginx então vê o IP interno e confia no x-forwarded-for que o app manda (ver nginx-clinicai.conf).
+    extra_hosts:
+      - '${APP_DOMAIN}:host-gateway'
+    mem_limit: 1g
+    logging: *log
+    networks: [internal]
+
+volumes:
+  db-data:
+  db-config:
+
+networks:
+  internal:
