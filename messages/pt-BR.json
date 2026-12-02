@@ -557,5 +557,177 @@
       "invalidDay": "Esse dia não existe nesse mês.",
       "duplicate": "Já existe um feriado nessa data ou com essa chave."
     }
+  },
+  "services": {
+    "title": "Serviços",
+    "subtitle": "Defina o que a clínica oferece, com duração e preço.",
+    "new": "Novo serviço",
+    "searchLabel": "Buscar serviço",
+    "searchPlaceholder": "Buscar por nome",
+    "filtersLabel": "Filtrar por situação",
+    "filters": {
+      "all": "Todos {count}",
+      "active": "Ativos {count}",
+      "inactive": "Inativos {count}"
+    },
+    "empty": {
+      "title": "Nenhum serviço cadastrado",
+      "description": "Cadastre o primeiro serviço para poder marcar atendimentos e vender pacotes e planos.",
+      "filtered": "Nenhum serviço encontrado com esse filtro."
+    },
+    "columns": {
+      "service": "Serviço",
+      "duration": "Duração",
+      "single": "Avulso por atendimento",
+      "package": "Pacote por atendimento",
+      "plan": "Plano por mês",
+      "status": "Situação"
+    },
+    "minutes": "{min} min",
+    "fromQty": "a partir de {qty}",
+    "perMonth": "{price}/mês",
+    "noValue": "—",
+    "status": {
+      "active": "Ativo",
+      "inactive": "Inativo"
+    },
+    "groupBadge": "Aula em grupo",
+    "wizard": {
+      "title": "Novo serviço",
+      "progress": "Andamento do cadastro",
+      "stepOf": "Passo {current} de {total}",
+      "steps": {
+        "basics": "O básico",
+        "sell": "Como vender",
+        "values": "Valores"
+      },
+      "back": "Voltar",
+      "next": "Continuar",
+      "create": "Criar serviço",
+      "creating": "Criando...",
+      "discardTitle": "Descartar este serviço?",
+      "discardBody": "Você já preencheu algumas informações. Se fechar agora, elas serão perdidas.",
+      "keepEditing": "Continuar editando",
+      "discard": "Descartar"
+    },
+    "edit": {
+      "title": "Editar serviço",
+      "tabsLabel": "Seções do serviço",
+      "tabs": {
+        "basics": "O básico",
+        "sell": "Como vender",
+        "values": "Valores"
+      },
+      "save": "Salvar serviço",
+      "saving": "Salvando...",
+      "cancel": "Cancelar",
+      "menu": "Mais ações",
+      "inactivate": "Inativar serviço",
+      "activate": "Reativar serviço",
+      "delete": "Excluir serviço",
+      "deleteTitle": "Excluir este serviço?",
+      "deleteBody": "O serviço e os seus valores serão apagados. Isso não pode ser desfeito. Para só tirá-lo das escolhas, use Inativar.",
+      "deleteConfirm": "Excluir",
+      "deleting": "Excluindo...",
+      "back": "Voltar",
+      "closeUnsavedTitle": "Descartar as alterações?",
+      "closeUnsavedBody": "Se fechar agora, as alterações feitas neste serviço serão perdidas."
+    },
+    "fields": {
+      "name": "Nome do serviço",
+      "namePlaceholder": "Ex.: Fisioterapia",
+      "duration": "Duração (min)",
+      "durationHint": "Tempo reservado na agenda para cada atendimento.",
+      "durationShortcuts": "Atalhos de duração",
+      "description": "Descrição (opcional)",
+      "descriptionHint": "Aparece para a equipe na agenda e nas vendas. Não inclua dados de clientes.",
+      "groupClass": "Aula em grupo",
+      "groupClassHint": "Clientes marcados no mesmo horário, sala e profissional aparecem juntos na agenda, como uma turma. O limite de vagas vem da capacidade da sala.",
+      "sellTitle": "Como você vende este serviço?",
+      "sellNote": "Você pode marcar mais de uma e mudar depois.",
+      "sell": {
+        "single": {
+          "title": "Por atendimento",
+          "description": "O cliente paga a cada atendimento (avulso ou experimental). Ex.: 150 por atendimento."
+        },
+        "package": {
+          "title": "Pacote de atendimentos",
+          "description": "Vários atendimentos, geralmente com desconto. Ex.: 10 atendimentos por 1.200 = 120 cada."
+        },
+        "plan": {
+          "title": "Plano mensal",
+          "description": "Mensalidade com atendimentos por semana. Ex.: 2 por semana por 480 ao mês."
+        }
+      },
+      "valuesTitle": "Quanto você cobra?",
+      "valuesHint": "Pacotes e planos são vendidos na tela de Vendas; aqui você define os valores.",
+      "singlePrice": "Atendimento avulso",
+      "singlePriceHint": "Valor de cada atendimento avulso ou experimental. Digite 100 para 100,00.",
+      "packageTitle": "Pacote de atendimentos",
+      "discountToggle": "Desconto por quantidade",
+      "discountHint": "Quem compra mais atendimentos paga menos por atendimento. Desligado, o pacote custa o valor avulso vezes a quantidade.",
+      "tierN": "Faixa {n}",
+      "tierFrom": "A partir de (atendimentos)",
+      "tierPrice": "Valor por atendimento",
+      "tierRemove": "Remover",
+      "tierAdd": "Adicionar faixa",
+      "tierSuggest": "Sugerir descontos por quantidade",
+      "tierRangeClosed": "Vale de {from} a {to} atendimentos. Pacote de {from}: {total} · economia de {saving}",
+      "tierRangeOpen": "Vale {from} atendimentos ou mais. Pacote de {from}: {total} · economia de {saving}",
+      "planTitle": "Plano mensal",
+      "monthly": "Mensalidade",
+      "monthlyHint": "Valor do plano de 1 mês, separado do atendimento avulso.",
+      "sessionsPerWeek": "Atendimentos por semana",
+      "sessionsLess": "Menos um atendimento por semana",
+      "sessionsMore": "Mais um atendimento por semana",
+      "terms": "Vigências oferecidas",
+      "termsCount": "{count} de 12 oferecidas",
+      "termMonth": "{months, plural, one {# mês} other {# meses}}",
+      "termLocked": "Mensal é sempre incluída",
+      "termPrice": "Mensalidade para {months} meses",
+      "termsSuggest": "Sugerir descontos para 3, 6 e 12 meses",
+      "vatTitle": "IVA",
+      "vatMode": "Tratamento do IVA",
+      "vatRate": "Taxa (%)",
+      "vatRateValue": "Taxa de IVA (%)",
+      "vatExempt": "Isento (motivo)",
+      "vatReason": "Motivo da isenção",
+      "vatReasonPlaceholder": "Ex.: Isento nos termos do art. 9.º do CIVA"
+    },
+    "summary": {
+      "title": "Resumo para conferência",
+      "single": "Atendimento avulso: {price}",
+      "tierFull": "{range}: {price} cada (valor integral)",
+      "tierRow": "{range}: {price} cada · pacote de {qty} = {total} (−{pct}%)",
+      "rangeClosed": "{from} a {to} atendimentos",
+      "rangeOpen": "{from} ou mais atendimentos",
+      "plan": "Plano: {sessions, plural, one {# atendimento} other {# atendimentos}} por semana",
+      "term": "{months, plural, one {# mês} other {# meses}}: {price} por mês",
+      "vatRate": "IVA: {rate}%",
+      "vatExempt": "IVA: isento ({reason})"
+    },
+    "errors": {
+      "generic": "Não foi possível salvar agora. Tente novamente.",
+      "forbidden": "Você não tem permissão para alterar os serviços.",
+      "notFound": "Este serviço não existe mais. Atualize a página.",
+      "inUse": "Este serviço já foi usado e não pode ser excluído. Use Inativar.",
+      "invalidValue": "Confira os campos destacados.",
+      "nameRequired": "Informe o nome do serviço.",
+      "tooLong": "Texto longo demais.",
+      "invalidDuration": "A duração deve ser um número inteiro de 5 a 600 minutos.",
+      "sellRequired": "Marque pelo menos uma forma de venda.",
+      "invalidMoney": "Valor inválido. Digite, por exemplo, 150 ou 150,50.",
+      "moneyPositive": "O valor tem de ser maior que zero.",
+      "invalidQty": "A quantidade deve ser um número inteiro de 2 a 999.",
+      "duplicateTier": "Há duas faixas com a mesma quantidade.",
+      "tierNotLower": "O valor de cada faixa deve ser menor que o da faixa anterior (e que o avulso).",
+      "tiersNeedDiscount": "Ligue o desconto por quantidade para usar faixas.",
+      "invalidFrequency": "Atendimentos por semana: de 1 a 14.",
+      "monthlyRequired": "Informe a mensalidade do plano de 1 mês.",
+      "invalidTerm": "Vigência inválida: de 2 a 12 meses.",
+      "vatRequired": "Informe o tratamento do IVA: taxa ou isento.",
+      "invalidVatRate": "Taxa de IVA inválida: de 0 a 100.",
+      "vatReasonRequired": "Informe o motivo da isenção de IVA."
+    }
   }
 }

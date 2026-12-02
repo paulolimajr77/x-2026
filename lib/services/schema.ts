@@ -1,0 +1,296 @@
+// Formulário de serviço (doc 12 §31, §53, §63): rascunho em texto (como se digita), validação
+// e conversão para o que o banco recebe (public.save_service). Módulo puro: serve à tela
+// (passo a passo), à Server Action e aos testes. Dinheiro sempre em centavos inteiros.
+// As mensagens de erro são CHAVES de messages/*.json › services.errors.*.
+import type { CountryCode } from '@/lib/country'
+import { centsToInput, parseMoneyInput, type MoneyLocale } from '@/lib/money'
+
+export type VatMode = '' | 'rate' | 'exempt'
+
+export type DraftTier = { minQty: string; unitPrice: string }
+/** Vigência de 2 a 12 meses (a de 1 mês é a mensalidade, sempre incluída). */
+export type DraftTerm = { months: number; price: string }
+
+/** O que se digita. Tudo texto (valor e quantidade), para a tela editar sem perder o que digitou. */
+export type ServiceDraft = {
+  id?: string
+  name: string
+  durationMin: string
+  description: string
+  isGroupClass: boolean
+  sellsSingle: boolean
+  sellsPackage: boolean
+  sellsPlan: boolean
+  singlePrice: string
+  packageDiscountEnabled: boolean
+  tiers: DraftTier[]
+  planSessionsPerWeek: number
+  monthlyPrice: string
+  terms: DraftTerm[]
+  vatMode: VatMode
+  vatRate: string
+  vatReason: string
+}
+
+export function emptyDraft(country: CountryCode): ServiceDraft {
+  void country
+  return {
+    name: '',
+    durationMin: '60',
+    description: '',
+    isGroupClass: false,
+    sellsSingle: true,
+    sellsPackage: false,
+    sellsPlan: false,
+    singlePrice: '',
+    packageDiscountEnabled: false,
+    tiers: [],
+    planSessionsPerWeek: 2,
+    monthlyPrice: '',
+    terms: [],
+    vatMode: '',
+    vatRate: '',
+    vatReason: '',
+  }
+}
+
+/** Corpo de public.save_service (p_service, p_tiers, p_terms). */
+export type ServicePayload = {
+  service: {
+    id?: string
+    name: string
+    duration_min: number
+    description: string | null
+    is_group_class: boolean
+    sells_single: boolean
+    sells_package: boolean
+    sells_plan: boolean
+    single_price_cents: number | null
+    package_discount_enabled: boolean
+    plan_sessions_per_week: number | null
+    vat_mode: 'rate' | 'exempt' | null
+    vat_rate_bp: number | null
+    vat_exemption_reason: string | null
+  }
+  tiers: { min_qty: number; unit_price_cents: number }[]
+  terms: { months: number; monthly_price_cents: number }[]
+}
+
+export type ServiceParseResult =
+  { ok: true; value: ServicePayload } | { ok: false; fieldErrors: Record<string, string> }
+
+const INTEGER = /^\d{1,6}$/
+
+/**
+ * Valida o rascunho pelas regras do banco (e dá mensagem de tela). Campos de forma de venda
+ * desligada são descartados (faixas sem pacote com desconto, vigências sem plano, IVA no Brasil).
+ * Chaves de erro por campo: name, durationMin, description, sell, singlePrice, tiers, plan,
+ * monthlyPrice, terms, vat.
+ */
+export function parseServiceDraft(
+  d: ServiceDraft,
+  locale: MoneyLocale,
+  country: CountryCode,
+): ServiceParseResult {
+  const errors: Record<string, string> = {}
+  const fail = (field: string, key: string) => {
+    if (!(field in errors)) errors[field] = key
+  }
+
+  const name = d.name.trim()
+  if (name === '') fail('name', 'nameRequired')
+  else if (name.length > 80) fail('name', 'tooLong')
+
+  const durationText = d.durationMin.trim()
+  const duration = INTEGER.test(durationText) ? Number(durationText) : NaN
+  if (!(duration >= 5 && duration <= 600)) fail('durationMin', 'invalidDuration')
+
+  const description = d.description.trim()
+  if (description.length > 500) fail('description', 'tooLong')
+
+  if (!d.sellsSingle && !d.sellsPackage && !d.sellsPlan) fail('sell', 'sellRequired')
+
+  // Valor avulso (também é o valor cheio do pacote).
+  let singleCents: number | null = null
+  if (d.sellsSingle || d.sellsPackage) {
+    const cents = parseMoneyInput(d.singlePrice, locale)
+    if (cents === null) fail('singlePrice', 'invalidMoney')
+    else if (cents <= 0) fail('singlePrice', 'moneyPositive')
+    else singleCents = cents
+  }
+
+  // Faixas do pacote.
+  const tiers: ServicePayload['tiers'] = []
+  if (d.sellsPackage && d.packageDiscountEnabled) {
+    for (const t of d.tiers) {
+      const qtyText = t.minQty.trim()
+      const qty = INTEGER.test(qtyText) ? Number(qtyText) : NaN
+      const cents = parseMoneyInput(t.unitPrice, locale)
+      if (!(qty >= 2 && qty <= 999)) fail('tiers', 'invalidQty')
+      else if (cents === null || cents <= 0) fail('tiers', 'invalidMoney')
+      else tiers.push({ min_qty: qty, unit_price_cents: cents })
+    }
+    tiers.sort((a, b) => a.min_qty - b.min_qty)
+    tiers.forEach((t, i) => {
+      if (i > 0 && t.min_qty === tiers[i - 1].min_qty) fail('tiers', 'duplicateTier')
+      const previous = i > 0 ? tiers[i - 1].unit_price_cents : singleCents
+      if (previous !== null && t.unit_price_cents >= previous) fail('tiers', 'tierNotLower')
+    })
+  }
+
+  // Plano mensal: a mensalidade é a vigência de 1 mês (sempre incluída).
+  const terms: ServicePayload['terms'] = []
+  let sessionsPerWeek: number | null = null
+  if (d.sellsPlan) {
+    if (
+      !Number.isInteger(d.planSessionsPerWeek) ||
+      d.planSessionsPerWeek < 1 ||
+      d.planSessionsPerWeek > 14
+    ) {
+      fail('plan', 'invalidFrequency')
+    } else sessionsPerWeek = d.planSessionsPerWeek
+
+    const monthly = parseMoneyInput(d.monthlyPrice, locale)
+    if (monthly === null) fail('monthlyPrice', 'invalidMoney')
+    else if (monthly <= 0) fail('monthlyPrice', 'moneyPositive')
+    else terms.push({ months: 1, monthly_price_cents: monthly })
+
+    for (const t of d.terms) {
+      const cents = parseMoneyInput(t.price, locale)
+      if (!Number.isInteger(t.months) || t.months < 2 || t.months > 12) fail('terms', 'invalidTerm')
+      else if (cents === null || cents <= 0) fail('terms', 'invalidMoney')
+      else if (terms.some((x) => x.months === t.months)) fail('terms', 'invalidTerm')
+      else terms.push({ months: t.months, monthly_price_cents: cents })
+    }
+    terms.sort((a, b) => a.months - b.months)
+  }
+
+  // IVA: só Portugal (no Brasil o banco recusa, aqui o campo é descartado).
+  let vatMode: 'rate' | 'exempt' | null = null
+  let vatRateBp: number | null = null
+  let vatReason: string | null = null
+  if (country === 'PT') {
+    if (d.vatMode === 'rate') {
+      const bp = parseMoneyInput(d.vatRate, locale) // "23" -> 2300 = 23,00%
+      if (bp === null || bp > 10000) fail('vat', 'invalidVatRate')
+      else {
+        vatMode = 'rate'
+        vatRateBp = bp
+      }
+    } else if (d.vatMode === 'exempt') {
+      const reason = d.vatReason.trim()
+      if (reason === '') fail('vat', 'vatReasonRequired')
+      else if (reason.length > 200) fail('vat', 'tooLong')
+      else {
+        vatMode = 'exempt'
+        vatReason = reason
+      }
+    } else fail('vat', 'vatRequired')
+  }
+
+  if (Object.keys(errors).length > 0) return { ok: false, fieldErrors: errors }
+
+  return {
+    ok: true,
+    value: {
+      service: {
+        ...(d.id ? { id: d.id } : {}),
+        name,
+        duration_min: duration,
+        description: description === '' ? null : description,
+        is_group_class: d.isGroupClass,
+        sells_single: d.sellsSingle,
+        sells_package: d.sellsPackage,
+        sells_plan: d.sellsPlan,
+        single_price_cents: singleCents,
+        package_discount_enabled: d.sellsPackage && d.packageDiscountEnabled,
+        plan_sessions_per_week: sessionsPerWeek,
+        vat_mode: vatMode,
+        vat_rate_bp: vatRateBp,
+        vat_exemption_reason: vatReason,
+      },
+      tiers,
+      terms,
+    },
+  }
+}
+
+/** Passo do assistente (1 O básico, 2 Como vender, 3 Valores) em que cada campo de erro mora. */
+export const FIELD_STEP: Record<string, 1 | 2 | 3> = {
+  name: 1,
+  durationMin: 1,
+  description: 1,
+  sell: 2,
+  singlePrice: 3,
+  tiers: 3,
+  plan: 3,
+  monthlyPrice: 3,
+  terms: 3,
+  vat: 3,
+}
+
+// ---------------------------------------------------------------------------
+// Leitura: linhas do banco e rascunho de edição
+// ---------------------------------------------------------------------------
+
+/** Linha de public.services. */
+export type ServiceRow = {
+  id: string
+  name: string
+  duration_min: number
+  description: string | null
+  is_group_class: boolean
+  sells_single: boolean
+  sells_package: boolean
+  sells_plan: boolean
+  single_price_cents: number | null
+  package_discount_enabled: boolean
+  plan_sessions_per_week: number | null
+  vat_mode: 'rate' | 'exempt' | null
+  vat_rate_bp: number | null
+  vat_exemption_reason: string | null
+  status: 'active' | 'inactive'
+}
+
+export type ServiceWithPrices = ServiceRow & {
+  tiers: { minQty: number; unitCents: number }[]
+  terms: { months: number; monthlyCents: number }[]
+}
+
+/** Serviço gravado -> rascunho para o editor (valores em texto, com vírgula). */
+export function draftFromService(s: ServiceWithPrices): ServiceDraft {
+  const money = (cents: number | null) => (cents === null ? '' : centsToInput(cents))
+  return {
+    id: s.id,
+    name: s.name,
+    durationMin: String(s.duration_min),
+    description: s.description ?? '',
+    isGroupClass: s.is_group_class,
+    sellsSingle: s.sells_single,
+    sellsPackage: s.sells_package,
+    sellsPlan: s.sells_plan,
+    singlePrice: money(s.single_price_cents),
+    packageDiscountEnabled: s.package_discount_enabled,
+    tiers: [...s.tiers]
+      .sort((a, b) => a.minQty - b.minQty)
+      .map((t) => ({ minQty: String(t.minQty), unitPrice: centsToInput(t.unitCents) })),
+    planSessionsPerWeek: s.plan_sessions_per_week ?? 2,
+    monthlyPrice: money(s.terms.find((t) => t.months === 1)?.monthlyCents ?? null),
+    terms: s.terms
+      .filter((t) => t.months > 1)
+      .sort((a, b) => a.months - b.months)
+      .map((t) => ({ months: t.months, price: centsToInput(t.monthlyCents) })),
+    vatMode: s.vat_mode ?? '',
+    vatRate: s.vat_rate_bp === null ? '' : centsToInput(s.vat_rate_bp).replace(/,00$/, ''),
+    vatReason: s.vat_exemption_reason ?? '',
+  }
+}
+
+/** Estado devolvido pela ação de salvar. */
+export type ServiceFormState = {
+  ok: boolean
+  /** Chave de services.errors.* (erro geral). */
+  error: string | null
+  /** Campo -> chave de services.errors.*. */
+  fieldErrors: Record<string, string>
+}

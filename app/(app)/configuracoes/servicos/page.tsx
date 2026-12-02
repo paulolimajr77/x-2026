@@ -1,0 +1,69 @@
+import { getTranslations } from 'next-intl/server'
+import { notFound, redirect } from 'next/navigation'
+import { ServicesView } from '@/components/settings/services/ServicesView'
+import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
+import type { ServiceRow, ServiceWithPrices } from '@/lib/services/schema'
+import { visibleSettingsGroups } from '@/lib/settings-nav'
+import { createSupabaseServerClient } from '@/lib/supabase/server'
+
+type TierRow = { service_id: string; min_qty: number; unit_price_cents: number }
+type TermRow = { service_id: string; months: number; monthly_price_cents: number }
+
+// Serviços (doc 12 §31, §53, §63). Confere a clínica ativa e clinic_settings.services_view no
+// servidor; o banco confere de novo (RLS). Quem só vê, não edita (services_edit).
+export default async function ServicesPage() {
+  const org = await getActiveOrg()
+  if (!org) notFound()
+  const grants = await getMyPermissions()
+
+  if (!grants.has('clinic_settings.services_view')) {
+    // Quem não vê esta tela mas vê outra de Configurações vai para a primeira dela.
+    const first = visibleSettingsGroups((key) => grants.has(key))[0]?.items[0]
+    if (first) redirect(first.href)
+    notFound()
+  }
+
+  const db = await createSupabaseServerClient()
+  const [services, tiers, terms] = await Promise.all([
+    db.from('services').select('*').eq('organization_id', org.id).order('name'),
+    db
+      .from('service_package_tiers')
+      .select('service_id, min_qty, unit_price_cents')
+      .eq('organization_id', org.id),
+    db
+      .from('service_plan_terms')
+      .select('service_id, months, monthly_price_cents')
+      .eq('organization_id', org.id),
+  ])
+  const failure = services.error ?? tiers.error ?? terms.error
+  if (failure) throw new Error(`Serviços: falha ao ler: ${failure.message}`)
+
+  const list: ServiceWithPrices[] = ((services.data ?? []) as ServiceRow[]).map((s) => ({
+    ...s,
+    tiers: ((tiers.data ?? []) as TierRow[])
+      .filter((x) => x.service_id === s.id)
+      .map((x) => ({ minQty: x.min_qty, unitCents: Number(x.unit_price_cents) })),
+    terms: ((terms.data ?? []) as TermRow[])
+      .filter((x) => x.service_id === s.id)
+      .map((x) => ({ months: x.months, monthlyCents: Number(x.monthly_price_cents) })),
+  }))
+
+  const t = await getTranslations('services')
+  return (
+    <>
+      <h2 className="text-xl font-semibold text-ink">{t('title')}</h2>
+      <div className="mt-6">
+        <ServicesView
+          services={list.map((s) => ({
+            ...s,
+            single_price_cents: s.single_price_cents === null ? null : Number(s.single_price_cents),
+          }))}
+          canEdit={grants.has('clinic_settings.services_edit')}
+          country={org.country}
+          currency={org.currency}
+          locale={org.locale}
+        />
+      </div>
+    </>
+  )
+}
