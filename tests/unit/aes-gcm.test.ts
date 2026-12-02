@@ -14,18 +14,25 @@ describe('aes-gcm', () => {
     expect(decryptSecret(payload, k)).toBe('re_test_123')
   })
 
-  it('trocar o último caractere do conteúdo cifrado falha', () => {
+  // Mexe num byte de verdade (trocar só o último caractere do base64 pode mexer só nos bits de
+  // preenchimento e não mudar nada).
+  const flip = (b64url: string, index: number) => {
+    const bytes = Buffer.from(b64url, 'base64url')
+    bytes[index] ^= 0x01
+    return bytes.toString('base64url')
+  }
+
+  it('alterar o conteúdo cifrado (último byte) falha', () => {
     const k = key()
     const parts = encryptSecret('re_test_123', k).split('.')
-    const data = parts[3]
-    parts[3] = data.slice(0, -1) + (data.endsWith('A') ? 'B' : 'A')
+    parts[3] = flip(parts[3], Buffer.from(parts[3], 'base64url').length - 1)
     expect(() => decryptSecret(parts.join('.'), k)).toThrow()
   })
 
-  it('trocar a etiqueta de autenticação falha', () => {
+  it('alterar a etiqueta de autenticação falha', () => {
     const k = key()
     const parts = encryptSecret('re_test_123', k).split('.')
-    parts[2] = parts[2].slice(0, -2) + (parts[2].slice(-2) === 'AA' ? 'BB' : 'AA')
+    parts[2] = flip(parts[2], 0)
     expect(() => decryptSecret(parts.join('.'), k)).toThrow()
   })
 
