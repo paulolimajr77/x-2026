@@ -494,69 +494,68 @@
       "invalidValue": "Valor inválido."
     }
   },
-  "rooms": {
-    "title": "Salas",
-    "subtitle": "Os espaços de atendimento. A agenda usa a capacidade para impedir lotação.",
-    "new": "Nova sala",
-    "save": "Guardar",
-    "saving": "A guardar…",
-    "empty": {
-      "title": "Nenhuma sala registada",
-      "description": "Registe a primeira sala para poder fazer marcações nela.",
-      "descriptionReadOnly": "Peça a quem administra a clínica para registar as salas."
+  "hours": {
+    "title": "Horários e feriados",
+    "subtitle": "Define quando a clínica atende. A agenda avisa quando uma marcação cai fora do horário ou num feriado.",
+    "readOnly": "Pode consultar os horários, mas não os alterar.",
+    "days": {
+      "1": "Segunda-feira",
+      "2": "Terça-feira",
+      "3": "Quarta-feira",
+      "4": "Quinta-feira",
+      "5": "Sexta-feira",
+      "6": "Sábado",
+      "7": "Domingo"
     },
-    "card": {
-      "unlimited": "Sem limite",
-      "simultaneous": "{count, plural, one {# simultâneo} other {# simultâneos}}"
+    "hoursCard": {
+      "title": "Horário de funcionamento",
+      "open": "Aberto",
+      "closed": "Fechado",
+      "start": "Início",
+      "end": "Fim",
+      "shortcuts": "Atalhos",
+      "save": "Guardar horários",
+      "saving": "A guardar...",
+      "saved": "Horários guardados."
     },
-    "panel": {
-      "newTitle": "Nova sala",
-      "editTitle": "Editar sala"
+    "confirm": {
+      "text": "Confirme os horários para a agenda passar a usá-los.",
+      "button": "Confirmar horários",
+      "confirming": "A confirmar..."
     },
-    "fields": {
+    "holidays": {
+      "title": "Feriados",
+      "subtitle": "Os feriados nacionais já vêm marcados. Retire os que a clínica trabalha, ative os sugeridos e acrescente os da sua localidade.",
+      "year": "Ano",
+      "previousYear": "Ano anterior",
+      "nextYear": "Próximo ano",
+      "empty": "Nenhum feriado neste ano.",
+      "kind": {
+        "national": "Nacional",
+        "suggested": "Sugerido",
+        "custom": "Da clínica"
+      },
+      "remove": "Retirar",
+      "restore": "Devolver",
+      "delete": "Eliminar",
+      "add": "Ativar",
+      "removedTitle": "Nacionais retirados",
+      "suggestedTitle": "Feriados sugeridos",
+      "newTitle": "Novo feriado",
       "name": "Nome",
-      "namePlaceholder": "Ex.: Sala de pilates",
-      "capacity": "Capacidade",
-      "description": "Descrição (opcional)",
-      "descriptionPlaceholder": "Ex.: Marquesa elétrica e eletroterapia",
-      "icon": "Ícone"
-    },
-    "capacity": {
-      "unlimited": "Sem limite",
-      "limited": "Definir limite",
-      "decrease": "Diminuir",
-      "increase": "Aumentar",
-      "value": "Atendimentos em simultâneo",
-      "shortcuts": "Atalhos de capacidade",
-      "limitedHint": "A agenda impede mais de {count} atendimentos em simultâneo nesta sala.",
-      "unlimitedHint": "Sem limite: a agenda não bloqueia horários por lotação desta sala."
-    },
-    "icons": {
-      "default": "Predefinido",
-      "therapy": "Terapia",
-      "pilates": "Pilates",
-      "assessment": "Avaliação",
-      "recovery": "Recuperação",
-      "equipment": "Equipamentos",
-      "hydro": "Hidro",
-      "home_care": "Domicílio"
-    },
-    "menu": {
-      "open": "Opções da sala {name}",
-      "edit": "Editar",
-      "archive": "Arquivar",
-      "archiveConfirm": "Arquivar a sala {name}? Deixa de aparecer na agenda.",
-      "archiveYes": "Arquivar",
-      "archiveNo": "Cancelar"
+      "day": "Dia",
+      "month": "Mês",
+      "create": "Adicionar feriado",
+      "creating": "A adicionar...",
+      "removedLabel": "{name} (retirado)"
     },
     "errors": {
-      "generic": "Não foi possível guardar agora. Tente novamente.",
-      "forbidden": "Não tem permissão para alterar as salas.",
+      "generic": "Não foi possível guardar. Tente de novo.",
+      "forbidden": "Não tem permissão para esta ação.",
       "invalidValue": "Valor inválido.",
-      "required": "Indique o nome da sala.",
-      "tooLong": "Texto demasiado longo.",
-      "invalidCapacity": "Capacidade inválida: use um número de 1 a 99.",
-      "nameTaken": "Já existe uma sala ativa com este nome."
+      "endBeforeStart": "O fim precisa ser depois do início.",
+      "invalidDay": "Esse dia não existe nesse mês.",
+      "duplicate": "Já existe um feriado nessa data."
     }
   },
   "services": {
@@ -768,6 +767,71 @@
       "generic": "Não foi possível guardar. Tente novamente.",
       "forbidden": "Não tem permissão para alterar as formas de pagamento.",
       "invalid_payment_method": "Esta forma de pagamento não existe para o país da clínica."
+    }
+  },
+  "rooms": {
+    "title": "Salas",
+    "subtitle": "Os espaços de atendimento. A agenda usa a capacidade para impedir lotação.",
+    "new": "Nova sala",
+    "save": "Guardar",
+    "saving": "A guardar…",
+    "empty": {
+      "title": "Nenhuma sala registada",
+      "description": "Registe a primeira sala para poder fazer marcações nela.",
+      "descriptionReadOnly": "Peça a quem administra a clínica para registar as salas."
+    },
+    "card": {
+      "unlimited": "Sem limite",
+      "simultaneous": "{count, plural, one {# simultâneo} other {# simultâneos}}"
+    },
+    "panel": {
+      "newTitle": "Nova sala",
+      "editTitle": "Editar sala"
+    },
+    "fields": {
+      "name": "Nome",
+      "namePlaceholder": "Ex.: Sala de pilates",
+      "capacity": "Capacidade",
+      "description": "Descrição (opcional)",
+      "descriptionPlaceholder": "Ex.: Marquesa elétrica e eletroterapia",
+      "icon": "Ícone"
+    },
+    "capacity": {
+      "unlimited": "Sem limite",
+      "limited": "Definir limite",
+      "decrease": "Diminuir",
+      "increase": "Aumentar",
+      "value": "Atendimentos em simultâneo",
+      "shortcuts": "Atalhos de capacidade",
+      "limitedHint": "A agenda impede mais de {count} atendimentos em simultâneo nesta sala.",
+      "unlimitedHint": "Sem limite: a agenda não bloqueia horários por lotação desta sala."
+    },
+    "icons": {
+      "default": "Predefinido",
+      "therapy": "Terapia",
+      "pilates": "Pilates",
+      "assessment": "Avaliação",
+      "recovery": "Recuperação",
+      "equipment": "Equipamentos",
+      "hydro": "Hidro",
+      "home_care": "Domicílio"
+    },
+    "menu": {
+      "open": "Opções da sala {name}",
+      "edit": "Editar",
+      "archive": "Arquivar",
+      "archiveConfirm": "Arquivar a sala {name}? Deixa de aparecer na agenda.",
+      "archiveYes": "Arquivar",
+      "archiveNo": "Cancelar"
+    },
+    "errors": {
+      "generic": "Não foi possível guardar agora. Tente novamente.",
+      "forbidden": "Não tem permissão para alterar as salas.",
+      "invalidValue": "Valor inválido.",
+      "required": "Indique o nome da sala.",
+      "tooLong": "Texto demasiado longo.",
+      "invalidCapacity": "Capacidade inválida: use um número de 1 a 99.",
+      "nameTaken": "Já existe uma sala ativa com este nome."
     }
   }
 }

@@ -1,0 +1,137 @@
+import { getLocale, getTranslations } from 'next-intl/server'
+import { notFound, redirect } from 'next/navigation'
+import { ConfirmBar } from '@/components/settings/hours/ConfirmBar'
+import { HolidaysCard, type HolidayItem } from '@/components/settings/hours/HolidaysCard'
+import { HoursCard, type DayView } from '@/components/settings/hours/HoursCard'
+import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
+import { effectiveHolidays, type ClinicHolidayRow } from '@/lib/clinic/holidays'
+import { WEEKDAYS, trimTime } from '@/lib/clinic/hours'
+import { getCountryConfig } from '@/lib/country'
+import { visibleSettingsGroups } from '@/lib/settings-nav'
+import { createSupabaseServerClient } from '@/lib/supabase/server'
+
+// Horários e feriados (doc 12 §20b e §41). Confere a clínica ativa e clinic_settings.hours_view
+// no servidor; o banco confere de novo (RLS).
+export default async function HoursPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ano?: string }>
+}) {
+  const org = await getActiveOrg()
+  if (!org) notFound()
+  const grants = await getMyPermissions()
+  if (!grants.has('clinic_settings.hours_view')) {
+    const first = visibleSettingsGroups((key) => grants.has(key))[0]?.items[0]
+    if (first) redirect(first.href)
+    notFound()
+  }
+
+  // "Hoje" no fuso da clínica; ?ano= escolhe outro ano (2000 a 2100).
+  const currentYear = Number(
+    new Intl.DateTimeFormat('en-CA', { timeZone: org.timezone, year: 'numeric' }).format(
+      new Date(),
+    ),
+  )
+  const asked = Number((await searchParams).ano)
+  const year = Number.isInteger(asked) && asked >= 2000 && asked <= 2100 ? asked : currentYear
+
+  const db = await createSupabaseServerClient()
+  const [hoursRes, holidaysRes, settingsRes] = await Promise.all([
+    db
+      .from('business_hours')
+      .select('weekday, is_open, opens_at, closes_at')
+      .eq('organization_id', org.id),
+    db
+      .from('clinic_holidays')
+      .select('id, kind, holiday_key, name, month, day')
+      .eq('organization_id', org.id),
+    db
+      .from('org_settings')
+      .select('hours_confirmed_at')
+      .eq('organization_id', org.id)
+      .maybeSingle(),
+  ])
+  for (const res of [hoursRes, holidaysRes, settingsRes]) {
+    if (res.error) throw new Error(`Horários: falha ao ler: ${res.error.message}`)
+  }
+
+  const [t, th, locale] = await Promise.all([
+    getTranslations('hours'),
+    getTranslations('holidays'),
+    getLocale(),
+  ])
+  const hours = hoursRes.data ?? []
+  const days: DayView[] = WEEKDAYS.map((weekday) => {
+    const row = hours.find((h) => h.weekday === weekday)
+    return {
+      weekday,
+      is_open: row?.is_open ?? false,
+      opens: trimTime(row?.opens_at),
+      closes: trimTime(row?.closes_at),
+    }
+  })
+
+  const rows = (holidaysRes.data ?? []) as (ClinicHolidayRow & { id: string })[]
+  const holidayName = (key: string) => (th.has(key as never) ? th(key as never) : key)
+  const items: HolidayItem[] = effectiveHolidays(org.country, year, rows).map((h) => ({
+    date: h.date,
+    kind: h.kind,
+    key: h.key,
+    label: h.kind === 'custom' ? (h.name ?? '') : holidayName(h.key ?? ''),
+    id:
+      h.kind === 'custom'
+        ? rows.find(
+            (r) =>
+              r.kind === 'custom' &&
+              r.month === Number(h.date.slice(5, 7)) &&
+              r.day === Number(h.date.slice(8, 10)),
+          )?.id
+        : undefined,
+  }))
+
+  const config = getCountryConfig(org.country)
+  const off = new Set(rows.filter((r) => r.kind === 'national_off').map((r) => r.holiday_key))
+  const on = new Set(rows.filter((r) => r.kind === 'suggested_on').map((r) => r.holiday_key))
+  const candidate = (h: { key: string; date: string }) => ({
+    key: h.key,
+    date: h.date,
+    label: holidayName(h.key),
+  })
+  const removed = config
+    .nationalHolidays(year)
+    .filter((h) => off.has(h.key))
+    .map(candidate)
+  const suggestions = config
+    .suggestedHolidays(year)
+    .filter((h) => !on.has(h.key))
+    .map(candidate)
+
+  const monthFormat = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' })
+  const monthNames = Array.from({ length: 12 }, (_, i) =>
+    monthFormat.format(new Date(Date.UTC(2027, i, 15))),
+  )
+
+  const canEdit = grants.has('clinic_settings.hours_edit')
+  return (
+    <>
+      <h2 className="text-xl font-semibold text-ink">{t('title')}</h2>
+      <p className="mt-1 mb-6 text-sm text-muted-foreground">{t('subtitle')}</p>
+      {!canEdit && !grants.has('clinic_settings.holidays_create') ? (
+        <p className="mb-4 text-sm text-muted-foreground">{t('readOnly')}</p>
+      ) : null}
+      <div className="flex flex-col gap-6">
+        <HoursCard days={days} canEdit={canEdit} />
+        <HolidaysCard
+          year={year}
+          items={items}
+          removed={removed}
+          suggestions={suggestions}
+          monthNames={monthNames}
+          canCreate={grants.has('clinic_settings.holidays_create')}
+          canDelete={grants.has('clinic_settings.holidays_delete')}
+        />
+      </div>
+      {canEdit && !settingsRes.data?.hours_confirmed_at ? <ConfirmBar /> : null}
+    </>
+  )
+}
