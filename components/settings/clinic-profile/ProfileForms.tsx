@@ -1,6 +1,10 @@
 'use client'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import {
   SPECIALTIES,
   TEAM_SIZES,
@@ -15,7 +19,8 @@ import { Field } from './Field'
 
 type Props = { profile: ClinicProfile; country: CountryCode }
 
-const selectClass = 'mt-1 w-full rounded-md border bg-card px-3 py-2 text-sm text-ink'
+const CHIP =
+  'flex min-h-9 cursor-pointer items-center gap-2 rounded-full border px-3 text-sm has-data-checked:border-primary has-data-checked:bg-primary-soft has-data-checked:text-primary-ink max-desk:min-h-11'
 
 /** Identificação: tipo de conta, nome, nome comercial e documento fiscal do país. */
 export function IdentificationForm({ profile, country }: Props) {
@@ -24,22 +29,19 @@ export function IdentificationForm({ profile, country }: Props) {
   const kind = taxIdKindFor(country, accountType)
   return (
     <>
-      <div>
-        <label htmlFor="account_type" className="text-sm font-medium text-ink">
-          {t('accountType.label')}
-        </label>
-        <select
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="account_type">{t('accountType.label')}</Label>
+        <NativeSelect
           id="account_type"
           name="account_type"
           value={accountType}
           onChange={(e) => setAccountType(e.target.value as AccountType)}
-          className={selectClass}
         >
-          <option value="company">{t('accountType.company')}</option>
-          <option value="individual">{t('accountType.individual')}</option>
-        </select>
+          <NativeSelectOption value="company">{t('accountType.company')}</NativeSelectOption>
+          <NativeSelectOption value="individual">{t('accountType.individual')}</NativeSelectOption>
+        </NativeSelect>
         {accountType !== profile.account_type && accountType === 'individual' ? (
-          <p role="note" className="mt-1 text-xs text-muted-foreground">
+          <p role="note" className="text-xs text-muted-foreground">
             {t('accountType.changeHint')}
           </p>
         ) : null}
@@ -218,12 +220,8 @@ export function SegmentsForm({ profile }: Props) {
         <p className="mt-1 text-xs text-muted-foreground">{t('hints.specialties')}</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {SPECIALTIES.map((value) => (
-            <label
-              key={value}
-              className="flex items-center gap-2 rounded-full border px-3 py-1 text-sm has-[:checked]:border-brand has-[:checked]:bg-primary-soft"
-            >
-              <input
-                type="checkbox"
+            <label key={value} className={CHIP}>
+              <Checkbox
                 name="specialties"
                 value={value}
                 defaultChecked={profile.specialties.includes(value)}
@@ -235,22 +233,18 @@ export function SegmentsForm({ profile }: Props) {
       </fieldset>
       <fieldset>
         <legend className="text-sm font-medium text-ink">{t('labels.teamSize')}</legend>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <RadioGroup
+          name="team_size"
+          defaultValue={profile.team_size ?? undefined}
+          className="mt-2 flex flex-wrap gap-2"
+        >
           {TEAM_SIZES.map((value) => (
-            <label
-              key={value}
-              className="flex items-center gap-2 rounded-full border px-3 py-1 text-sm has-[:checked]:border-brand has-[:checked]:bg-primary-soft"
-            >
-              <input
-                type="radio"
-                name="team_size"
-                value={value}
-                defaultChecked={profile.team_size === value}
-              />
+            <label key={value} className={CHIP}>
+              <RadioGroupItem value={value} />
               {t(`teamSize.${value}`)}
             </label>
           ))}
-        </div>
+        </RadioGroup>
       </fieldset>
     </>
   )

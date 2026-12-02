@@ -343,7 +343,7 @@
   },
   "admin": {
     "title": "Administração da plataforma",
-    "dashboard": "Visão geral",
+    "dashboard": "Painel",
     "clinics": "Clínicas",
     "backToList": "Voltar para as clínicas",
     "status": {
@@ -375,7 +375,9 @@
       "country": "País",
       "currency": "Moeda",
       "statusCol": "Situação",
-      "members": "Usuários"
+      "members": "Usuários",
+      "open": "Abrir",
+      "actions": "Ações"
     },
     "form": {
       "title": "Nova clínica",
@@ -449,7 +451,18 @@
       "emailNotConfigured": "O convite foi criado, mas o e-mail não saiu: configure o e-mail da plataforma em E-mail e reenvie.",
       "invalidMaxUsers": "Informe um número inteiro de 1 a 500.",
       "belowCurrentUsage": "O máximo não pode ficar abaixo de quem já está na equipe. Inative alguém antes."
-    }
+    },
+    "platform": "Plataforma",
+    "operation": "Operação",
+    "installation": "Instalação",
+    "dashboardTitle": "Painel da plataforma",
+    "dashboardSubtitle": "Todas as clínicas em um lugar. Dados clínicos ficam ocultos.",
+    "clinicsSubtitle": "Criar e acompanhar clínicas.",
+    "modeBadge": "Modo plataforma",
+    "modeNotice": "Você vê todas as clínicas. Conversas e prontuários não aparecem aqui.",
+    "exitToClinic": "Sair para minha clínica",
+    "roleName": "Administrador",
+    "menu": "Menu da plataforma"
   },
   "setPassword": {
     "title": "Escolha sua senha",
@@ -587,7 +600,11 @@
       "invalidPostalCode": "CEP inválido. Use o formato 00000-000.",
       "noneIsExclusive": "\"Sem especialidade\" não pode ser combinado com outras áreas.",
       "invalidValue": "Valor inválido."
-    }
+    },
+    "add": "Adicionar",
+    "addNamed": "Adicionar {field}",
+    "cardMissing": "{count, plural, one {falta #} other {faltam #}}",
+    "progressLabel": "Dados obrigatórios preenchidos"
   },
   "hours": {
     "title": "Horários e feriados",
@@ -676,7 +693,9 @@
       "single": "Avulso por atendimento",
       "package": "Pacote por atendimento",
       "plan": "Plano por mês",
-      "status": "Situação"
+      "status": "Situação",
+      "vat": "IVA",
+      "actions": "Ações"
     },
     "minutes": "{min} min",
     "fromQty": "a partir de {qty}",
@@ -726,7 +745,10 @@
       "deleting": "Excluindo...",
       "back": "Voltar",
       "closeUnsavedTitle": "Descartar as alterações?",
-      "closeUnsavedBody": "Se fechar agora, as alterações feitas neste serviço serão perdidas."
+      "closeUnsavedBody": "Se fechar agora, as alterações feitas neste serviço serão perdidas.",
+      "inactivateHint": "Sai das escolhas de novas marcações e vendas; nada é apagado.",
+      "activateHint": "Volta a aparecer nas escolhas.",
+      "deleteHint": "Apaga o serviço e os valores. Pede confirmação."
     },
     "fields": {
       "name": "Nome do serviço",
@@ -823,7 +845,10 @@
       "vatRequired": "Informe o tratamento do IVA: taxa ou isento.",
       "invalidVatRate": "Taxa de IVA inválida: de 0 a 100.",
       "vatReasonRequired": "Informe o motivo da isenção de IVA."
-    }
+    },
+    "rowEdit": "Editar",
+    "vatExemptShort": "Isento",
+    "rowEditNamed": "Editar {name}"
   },
   "paymentSettings": {
     "title": "Formas de pagamento",
@@ -974,7 +999,8 @@
     "descriptionMagiclink": "Clique para entrar.",
     "button": "Continuar",
     "invalid": "Este link é inválido ou venceu. Peça um novo.",
-    "toLogin": "Ir para o login"
+    "toLogin": "Ir para o login",
+    "invalidTitle": "Link sem validade"
   },
   "adminEmail": {
     "nav": "E-mail",
@@ -1003,7 +1029,10 @@
       "providerError": "O provedor recusou o envio. Confira a chave e o domínio do remetente.",
       "encryptionKey": "A chave de cifragem do servidor (APP_ENCRYPTION_KEY) não está configurada.",
       "generic": "Não foi possível concluir. Tente de novo."
-    }
+    },
+    "group": "Instalação",
+    "sender": "Remetente",
+    "lastTest": "Último teste"
   },
   "team": {
     "title": "Equipe e acessos",
@@ -1063,7 +1092,8 @@
       "actions": "Ações",
       "label": "Pessoas da equipe",
       "noJobTitle": "Sem cargo",
-      "noRole": "Sem perfil"
+      "noRole": "Sem perfil",
+      "agenda": "Agenda"
     },
     "status": {
       "active": "Ativo",
@@ -1084,7 +1114,8 @@
       "deactivateConfirm": "Inativar {name}? A pessoa perde o acesso agora e a vaga volta a ficar livre.",
       "deactivateYes": "Inativar",
       "deactivateNo": "Manter",
-      "resent": "Convite reenviado."
+      "resent": "Convite reenviado.",
+      "resendShort": "Reenviar"
     },
     "empty": {
       "title": "Você é a única pessoa por aqui",
@@ -1120,6 +1151,10 @@
       "inviteFailed": "Não foi possível gerar o convite. Tente novamente.",
       "emailFailed": "O convite foi criado, mas o e-mail não saiu. Use \"Reenviar convite\".",
       "emailNotConfigured": "O envio de e-mail ainda não está configurado na plataforma. Fale com o suporte."
+    },
+    "agenda": {
+      "appears": "Aparece",
+      "administrative": "Administrativo"
     }
   }
 }

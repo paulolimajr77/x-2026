@@ -32,8 +32,12 @@ const CARD =
 export function ClinicCard({ org, orgs }: { org: ShellOrg; orgs: ActiveOrg[] }) {
   const t = useTranslations('header')
   const canSwitch = orgs.length > 1
-  // A lista fica aberta só para a clínica em que foi aberta: ao trocar, fecha sozinha.
-  const [openFor, setOpenFor] = useState<string | null>(null)
+  // Trocou a clínica ativa (por este menu, pela gaveta ou por outra aba): a lista volta a ficar
+  // fechada. Ajuste durante o desenho, sem esperar um efeito.
+  const [list, setList] = useState({ orgId: org.id, open: false })
+  if (list.orgId !== org.id) setList({ orgId: org.id, open: false })
+  const open = list.orgId === org.id && list.open
+  const setOpen = (next: boolean) => setList({ orgId: org.id, open: next })
 
   const content = (
     <>
@@ -58,7 +62,7 @@ export function ClinicCard({ org, orgs }: { org: ShellOrg; orgs: ActiveOrg[] }) 
   }
 
   return (
-    <Popover open={openFor === org.id} onOpenChange={(next) => setOpenFor(next ? org.id : null)}>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         type="button"
         data-testid="clinic-switcher"
@@ -93,7 +97,7 @@ export function ClinicCard({ org, orgs }: { org: ShellOrg; orgs: ActiveOrg[] }) 
                     type="button"
                     aria-current="true"
                     className={row}
-                    onClick={() => setOpenFor(null)}
+                    onClick={() => setOpen(false)}
                   >
                     {label}
                     <Check aria-hidden="true" className="size-4 flex-none" />

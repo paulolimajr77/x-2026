@@ -1,8 +1,14 @@
 'use client'
-import { Ellipsis, Infinity as InfinityIcon, Users } from 'lucide-react'
+import { DoorOpen, Infinity as InfinityIcon, Plus, Users } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 import { EmptyState } from '@/components/layout/EmptyState'
+import { RowMenu } from '@/components/layout/RowMenu'
+import { SettingsHeader } from '@/components/settings/SettingsHeader'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { archiveRoom, createRoom, updateRoom } from '@/lib/rooms-actions'
 import { capacityLabelParts, type Room, type RoomFormState } from '@/lib/rooms'
 import { ROOM_ICON_COMPONENTS } from './room-icons'
@@ -27,114 +33,100 @@ function RoomCard({ room, canEdit, onEdit }: { room: Room; canEdit: boolean; onE
     })
 
   return (
-    <li
-      data-testid="room-card"
-      className="relative flex flex-col gap-2 rounded-lg border bg-card p-4"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <span className="flex size-10 items-center justify-center rounded-md bg-accent text-brand">
-          <Icon aria-hidden="true" className="size-5" />
-        </span>
-        {canEdit ? (
-          <div className="relative">
-            <button
-              type="button"
-              aria-label={t('menu.open', { name: room.name })}
-              aria-expanded={menu}
-              aria-haspopup="menu"
-              data-testid="room-menu"
-              onClick={() => {
-                setMenu((v) => !v)
-                setConfirming(false)
-                setError(null)
-              }}
-              className="rounded-md p-1 hover:bg-accent"
-            >
-              <Ellipsis aria-hidden="true" className="size-5" />
-            </button>
-            {menu ? (
-              <div
-                role="menu"
-                className="absolute right-0 z-10 mt-1 w-56 rounded-md border bg-card p-1 shadow-md"
+    <li data-testid="room-card" className="min-w-0">
+      <Card className="h-full">
+        <CardContent className="flex h-full flex-col items-start gap-3">
+          <div className="flex w-full flex-wrap items-start justify-between gap-2">
+            <span className="flex size-12 items-center justify-center rounded-lg bg-primary-soft text-primary-ink">
+              <Icon aria-hidden="true" className="size-5" />
+            </span>
+            <Badge variant="brand" data-testid="room-capacity">
+              {cap.kind === 'unlimited' ? (
+                <>
+                  <InfinityIcon aria-hidden="true" />
+                  {t('card.unlimited')}
+                </>
+              ) : (
+                <>
+                  <Users aria-hidden="true" />
+                  {t('card.simultaneous', { count: cap.count })}
+                </>
+              )}
+            </Badge>
+          </div>
+          <h2 className="max-w-full text-[1.1em] font-semibold break-words text-ink">
+            {room.name}
+          </h2>
+          {room.description ? (
+            <p className="max-w-full break-words text-muted-foreground">{room.description}</p>
+          ) : null}
+          {canEdit ? (
+            <div className="mt-auto flex gap-2 pt-1">
+              <Button type="button" variant="outline" onClick={onEdit}>
+                {t('menu.edit')}
+              </Button>
+              <RowMenu
+                label={t('menu.open', { name: room.name })}
+                testId="room-menu"
+                open={menu}
+                onOpenChange={(next) => {
+                  setMenu(next)
+                  setConfirming(false)
+                  setError(null)
+                }}
               >
                 {confirming ? (
-                  <div className="flex flex-col gap-2 p-2 text-sm">
-                    <p>{t('menu.archiveConfirm', { name: room.name })}</p>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        disabled={pending}
-                        data-testid="room-archive-confirm"
-                        onClick={archive}
-                        className="rounded-md bg-brand px-3 py-1 text-primary-foreground disabled:opacity-50"
-                      >
-                        {t('menu.archiveYes')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirming(false)}
-                        className="rounded-md border px-3 py-1"
-                      >
-                        {t('menu.archiveNo')}
-                      </button>
-                    </div>
+                  <>
+                    <p className="px-3 py-2 text-sm">
+                      {t('menu.archiveConfirm', { name: room.name })}
+                    </p>
+                    <DropdownMenuItem
+                      variant="destructive"
+                      disabled={pending}
+                      data-testid="room-archive-confirm"
+                      className="font-bold"
+                      onSelect={(event) => {
+                        event.preventDefault()
+                        archive()
+                      }}
+                    >
+                      {t('menu.archiveYes')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={(event) => {
+                        event.preventDefault()
+                        setConfirming(false)
+                      }}
+                    >
+                      {t('menu.archiveNo')}
+                    </DropdownMenuItem>
                     {error ? (
-                      <p role="alert" className="text-xs text-destructive">
+                      <p role="alert" className="px-3 py-2 text-xs text-destructive">
                         {t.has(`errors.${error}` as never)
                           ? t(`errors.${error}` as never)
                           : t('errors.generic')}
                       </p>
                     ) : null}
-                  </div>
+                  </>
                 ) : (
                   <>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMenu(false)
-                        onEdit()
-                      }}
-                      className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-accent"
-                    >
-                      {t('menu.edit')}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
+                    <DropdownMenuItem onSelect={onEdit}>{t('menu.edit')}</DropdownMenuItem>
+                    <DropdownMenuItem
                       data-testid="room-archive"
-                      onClick={() => setConfirming(true)}
-                      className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-accent"
+                      onSelect={(event) => {
+                        event.preventDefault()
+                        setConfirming(true)
+                      }}
                     >
                       {t('menu.archive')}
-                    </button>
+                    </DropdownMenuItem>
                   </>
                 )}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-      <h3 className="text-base font-semibold text-ink">{room.name}</h3>
-      <p
-        data-testid="room-capacity"
-        className="flex items-center gap-1 text-sm text-muted-foreground"
-      >
-        {cap.kind === 'unlimited' ? (
-          <>
-            <InfinityIcon aria-hidden="true" className="size-4" />
-            {t('card.unlimited')}
-          </>
-        ) : (
-          <>
-            <Users aria-hidden="true" className="size-4" />
-            {t('card.simultaneous', { count: cap.count })}
-          </>
-        )}
-      </p>
-      {room.description ? (
-        <p className="text-sm text-muted-foreground break-words">{room.description}</p>
-      ) : null}
+              </RowMenu>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
     </li>
   )
 }
@@ -144,33 +136,36 @@ export function RoomsView({ rooms, canEdit }: { rooms: Room[]; canEdit: boolean 
   const [panel, setPanel] = useState<Panel>(null)
   const close = () => setPanel(null)
   const newButton = canEdit ? (
-    <button
-      type="button"
-      data-testid="room-new"
-      onClick={() => setPanel({ mode: 'new' })}
-      className="rounded-md bg-brand px-4 py-2 text-sm text-primary-foreground"
-    >
+    <Button type="button" data-testid="room-new" onClick={() => setPanel({ mode: 'new' })}>
+      <Plus aria-hidden="true" />
       {t('new')}
-    </button>
+    </Button>
   ) : null
 
   return (
     <>
-      <div className="mb-4 flex justify-end">{rooms.length > 0 ? newButton : null}</div>
+      <SettingsHeader
+        title={t('title')}
+        subtitle={t('subtitle')}
+        actions={rooms.length > 0 ? newButton : null}
+      />
       {rooms.length === 0 ? (
         <EmptyState
           title={t('empty.title')}
           description={canEdit ? t('empty.description') : t('empty.descriptionReadOnly')}
+          icon={<DoorOpen />}
           action={newButton}
         />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,17.5rem),1fr))]">
           {rooms.map((room) => (
             <RoomCard
               key={room.id}
               room={room}
               canEdit={canEdit}
-              onEdit={() => setPanel({ mode: 'edit', room })}
+              onEdit={() => {
+                setPanel({ mode: 'edit', room })
+              }}
             />
           ))}
         </ul>

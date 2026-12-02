@@ -2,7 +2,11 @@
 import { useTranslations } from 'next-intl'
 import { useId, useMemo, useState, useTransition } from 'react'
 import { CenterDialog } from '@/components/layout/CenterDialog'
+import { MoreMenu } from '@/components/layout/MoreMenu'
+import { Alert } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { deleteService, saveService, setServiceStatus } from '@/lib/services/actions'
 import { FIELD_STEP, parseServiceDraft, type ServiceDraft } from '@/lib/services/schema'
 import { BasicsSection, SellSection, ValuesSection, type FieldContext } from './ServiceFields'
@@ -34,7 +38,6 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
   const [showErrors, setShowErrors] = useState(false)
   const [generalError, setGeneralError] = useState<string | null>(null)
   const [serverFieldErrors, setServerFieldErrors] = useState<Record<string, string>>({})
-  const [menuOpen, setMenuOpen] = useState(false)
   const [pending, startTransition] = useTransition()
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial)
@@ -105,7 +108,6 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
   }
 
   const changeStatus = (next: 'active' | 'inactive') => {
-    setMenuOpen(false)
     startTransition(async () => {
       const result = await setServiceStatus(draft.id ?? '', next)
       if (result.ok) onClose()
@@ -142,13 +144,9 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
         testId={isDiscard ? 'discard-dialog' : 'delete-dialog'}
         footer={
           <>
-            <button
-              type="button"
-              onClick={() => setView('form')}
-              className="rounded-md border px-4 py-2 text-sm"
-            >
+            <Button type="button" variant="outline" onClick={() => setView('form')}>
               {isDiscard ? t('wizard.keepEditing') : t('edit.cancel')}
-            </button>
+            </Button>
             <Button
               type="button"
               onClick={isDiscard ? onClose : remove}
@@ -180,139 +178,101 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
     mode === 'edit' ? (
       <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         {status ? (
-          <span
-            className="rounded-full border px-2 py-0.5 text-xs"
+          <Badge
+            variant={status === 'active' ? 'ok' : 'neutral'}
             data-testid="service-status-badge"
           >
             {t(`status.${status}`)}
-          </span>
+          </Badge>
         ) : null}
-        {headerSummary ? <span>{headerSummary}</span> : null}
-        <div className="relative ml-auto">
-          <button
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            aria-label={t('edit.menu')}
-            onClick={() => setMenuOpen((o) => !o)}
-            className="rounded-md border px-2 py-0.5"
-          >
-            <span aria-hidden="true">…</span>
-          </button>
-          {menuOpen ? (
-            <div
-              role="menu"
-              className="absolute right-0 z-10 mt-1 w-48 rounded-md border bg-card py-1 shadow-lg"
-            >
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => changeStatus(status === 'inactive' ? 'active' : 'inactive')}
-                className="block w-full px-3 py-2 text-left text-sm hover:bg-accent"
-              >
-                {status === 'inactive' ? t('edit.activate') : t('edit.inactivate')}
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false)
-                  setView('delete')
-                }}
-                className="block w-full px-3 py-2 text-left text-sm text-destructive hover:bg-accent"
-              >
-                {t('edit.delete')}
-              </button>
-            </div>
-          ) : null}
+        {headerSummary ? <span className="min-w-0 break-words">{headerSummary}</span> : null}
+        <div className="ml-auto">
+          <MoreMenu
+            items={[
+              status === 'inactive'
+                ? {
+                    key: 'activate',
+                    label: t('edit.activate'),
+                    description: t('edit.activateHint'),
+                    onSelect: () => changeStatus('active'),
+                  }
+                : {
+                    key: 'inactivate',
+                    label: t('edit.inactivate'),
+                    description: t('edit.inactivateHint'),
+                    onSelect: () => changeStatus('inactive'),
+                  },
+              {
+                key: 'delete',
+                label: t('edit.delete'),
+                description: t('edit.deleteHint'),
+                onSelect: () => setView('delete'),
+              },
+            ]}
+          />
         </div>
       </div>
-    ) : null
+    ) : (
+      <p className="mt-1 text-xs text-muted-foreground">
+        {t('wizard.stepOf', { current: step, total: 3 })}
+      </p>
+    )
 
-  const nav =
-    mode === 'create' ? (
-      <div className="mb-4">
-        <div
-          role="progressbar"
-          aria-label={t('wizard.progress')}
-          aria-valuemin={1}
-          aria-valuemax={3}
-          aria-valuenow={step}
-          aria-valuetext={t('wizard.stepOf', { current: step, total: 3 })}
-          className="h-1.5 w-full rounded-full bg-muted"
-        >
-          <div className="h-full rounded-full bg-brand" style={{ width: `${(step / 3) * 100}%` }} />
+  const progress = (
+    <div
+      role="progressbar"
+      aria-label={t('wizard.progress')}
+      aria-valuemin={1}
+      aria-valuemax={3}
+      aria-valuenow={step}
+      aria-valuetext={t('wizard.stepOf', { current: step, total: 3 })}
+      className="mb-4 grid grid-cols-3 gap-2"
+    >
+      {STEP_KEYS.map((key, i) => (
+        <div key={key} className="min-w-0">
+          <div className={`h-[5px] rounded-full ${i < step ? 'bg-primary' : 'bg-muted'}`} />
+          <p className="mt-1.5 text-xs font-bold break-words">
+            {i + 1} · {t(`wizard.steps.${key}`)}
+          </p>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          {t('wizard.stepOf', { current: step, total: 3 })} ·{' '}
-          {t(`wizard.steps.${STEP_KEYS[step - 1]}`)}
-        </p>
-      </div>
-    ) : (
-      <div role="tablist" aria-label={t('edit.tabsLabel')} className="mb-4 flex gap-1 border-b">
-        {STEP_KEYS.map((key, i) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={step === i + 1}
-            onClick={() => setStep((i + 1) as Step)}
-            className="border-b-2 border-transparent px-3 py-2 text-sm aria-selected:border-brand aria-selected:font-medium"
-          >
-            {t(`edit.tabs.${key}`)}
-          </button>
-        ))}
-      </div>
-    )
+      ))}
+    </div>
+  )
 
-  const footer =
-    mode === 'create' ? (
-      <>
-        {step > 1 ? (
-          <button
-            type="button"
-            onClick={() => setStep((step - 1) as Step)}
-            className="rounded-md border px-4 py-2 text-sm"
-          >
-            {t('wizard.back')}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={requestClose}
-            className="rounded-md border px-4 py-2 text-sm"
-          >
-            {t('edit.cancel')}
-          </button>
-        )}
-        <button
-          type="submit"
-          form={formId}
-          disabled={pending}
-          className="rounded-md bg-brand px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
-        >
-          {step < 3 ? t('wizard.next') : pending ? t('wizard.creating') : t('wizard.create')}
-        </button>
-      </>
-    ) : (
-      <>
-        <button
-          type="button"
-          onClick={requestClose}
-          className="rounded-md border px-4 py-2 text-sm"
-        >
-          {t('edit.cancel')}
-        </button>
-        <button
-          type="submit"
-          form={formId}
-          disabled={pending}
-          className="rounded-md bg-brand px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
-        >
-          {pending ? t('edit.saving') : t('edit.save')}
-        </button>
-      </>
-    )
+  const submitLabel =
+    mode === 'edit'
+      ? pending
+        ? t('edit.saving')
+        : t('edit.save')
+      : step < 3
+        ? t('wizard.next')
+        : pending
+          ? t('wizard.creating')
+          : t('wizard.create')
+
+  const footer = (
+    <>
+      <Button type="button" variant="outline" onClick={requestClose}>
+        {t('edit.cancel')}
+      </Button>
+      {mode === 'create' && step > 1 ? (
+        <Button type="button" variant="outline" onClick={() => setStep((step - 1) as Step)}>
+          {t('wizard.back')}
+        </Button>
+      ) : null}
+      <Button type="submit" form={formId} disabled={pending}>
+        {submitLabel}
+      </Button>
+    </>
+  )
+
+  const section = (
+    <>
+      {step === 1 ? <BasicsSection {...sections} /> : null}
+      {step === 2 ? <SellSection {...sections} /> : null}
+      {step === 3 ? <ValuesSection {...sections} /> : null}
+    </>
+  )
 
   return (
     <CenterDialog
@@ -331,16 +291,27 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
           primary()
         }}
       >
-        {nav}
-        <div role={mode === 'edit' ? 'tabpanel' : undefined}>
-          {step === 1 ? <BasicsSection {...sections} /> : null}
-          {step === 2 ? <SellSection {...sections} /> : null}
-          {step === 3 ? <ValuesSection {...sections} /> : null}
-        </div>
+        {mode === 'create' ? (
+          <>
+            {progress}
+            {section}
+          </>
+        ) : (
+          <Tabs value={String(step)} onValueChange={(v) => setStep(Number(v) as Step)}>
+            <TabsList aria-label={t('edit.tabsLabel')} className="mb-1">
+              {STEP_KEYS.map((key, i) => (
+                <TabsTrigger key={key} value={String(i + 1)}>
+                  {t(`edit.tabs.${key}`)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <TabsContent value={String(step)}>{section}</TabsContent>
+          </Tabs>
+        )}
         {generalError ? (
-          <p role="alert" className="mt-4 text-sm text-destructive">
+          <Alert variant="danger" className="mt-4">
             {errorText(generalError)}
-          </p>
+          </Alert>
         ) : null}
       </form>
     </CenterDialog>

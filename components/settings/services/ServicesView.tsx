@@ -1,7 +1,22 @@
 'use client'
+import { ClipboardList, Plus, Search } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useMemo, useState } from 'react'
 import { EmptyState } from '@/components/layout/EmptyState'
+import { SettingsHeader } from '@/components/settings/SettingsHeader'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Toggle } from '@/components/ui/toggle'
 import { formatMoney, type Currency, type MoneyLocale } from '@/lib/money'
 import { packageListing } from '@/lib/services/pricing'
 import { draftFromService, emptyDraft, type ServiceWithPrices } from '@/lib/services/schema'
@@ -84,127 +99,162 @@ export function ServicesView({
     return { single, pack, plan }
   }
 
+  const vatOf = (s: ServiceWithPrices) =>
+    s.vat_mode === 'exempt'
+      ? t('vatExemptShort')
+      : s.vat_mode === 'rate' && s.vat_rate_bp !== null
+        ? `${new Intl.NumberFormat(locale).format(s.vat_rate_bp / 100)}%`
+        : null
+  const showVat = country === 'PT'
+  const columns = {
+    service: t('columns.service'),
+    duration: t('columns.duration'),
+    single: t('columns.single'),
+    package: t('columns.package'),
+    plan: t('columns.plan'),
+    vat: t('columns.vat'),
+    status: t('columns.status'),
+    actions: t('columns.actions'),
+  }
+
+  const newButton = canEdit ? (
+    <Button type="button" onClick={() => setCreating(true)}>
+      <Plus aria-hidden="true" />
+      {t('new')}
+    </Button>
+  ) : null
+
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
-        {canEdit ? (
-          <button
-            type="button"
-            onClick={() => setCreating(true)}
-            className="rounded-md bg-brand px-4 py-2 text-sm text-primary-foreground"
-          >
-            {t('new')}
-          </button>
-        ) : null}
-      </div>
+      <SettingsHeader title={t('title')} subtitle={t('subtitle')} actions={newButton} />
 
       {services.length === 0 ? (
         <EmptyState
           title={t('empty.title')}
           description={t('empty.description')}
-          action={
-            canEdit ? (
-              <button
-                type="button"
-                onClick={() => setCreating(true)}
-                className="rounded-md bg-brand px-4 py-2 text-sm text-primary-foreground"
-              >
-                {t('new')}
-              </button>
-            ) : undefined
-          }
+          icon={<ClipboardList />}
+          action={newButton}
         />
       ) : (
-        <>
-          <div className="mb-3 flex flex-wrap items-center gap-3">
-            <input
-              type="search"
-              aria-label={t('searchLabel')}
-              placeholder={t('searchPlaceholder')}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="w-full max-w-xs rounded-md border bg-card px-3 py-2 text-sm"
-            />
-            <div role="group" aria-label={t('filtersLabel')} className="flex gap-2">
+        <Card className="gap-0 py-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-[18px] py-3.5 max-tab:px-3.5">
+            <div className="relative w-full max-w-md min-w-0 flex-1 basis-60">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                type="search"
+                aria-label={t('searchLabel')}
+                placeholder={t('searchPlaceholder')}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="bg-background pl-9"
+              />
+            </div>
+            <div role="group" aria-label={t('filtersLabel')} className="flex flex-wrap gap-2">
               {(['all', 'active', 'inactive'] as const).map((f) => (
-                <button
+                <Toggle
                   key={f}
-                  type="button"
-                  aria-pressed={filter === f}
-                  onClick={() => setFilter(f)}
-                  className="rounded-full border px-3 py-1 text-sm aria-pressed:border-brand aria-pressed:bg-primary-soft"
+                  variant="filter"
+                  pressed={filter === f}
+                  onPressedChange={() => setFilter(f)}
                 >
                   {t(`filters.${f}`, { count: counts[f] })}
-                </button>
+                </Toggle>
               ))}
             </div>
           </div>
 
           {shown.length === 0 ? (
-            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-              {t('empty.filtered')}
-            </p>
+            <p className="border-t p-6 text-center text-muted-foreground">{t('empty.filtered')}</p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border bg-card">
-              <table className="w-full text-left text-sm" data-testid="services-table">
-                <thead className="border-b text-xs text-muted-foreground">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">{t('columns.service')}</th>
-                    <th className="px-3 py-2 font-medium">{t('columns.duration')}</th>
-                    <th className="px-3 py-2 font-medium">{t('columns.single')}</th>
-                    <th className="px-3 py-2 font-medium">{t('columns.package')}</th>
-                    <th className="px-3 py-2 font-medium">{t('columns.plan')}</th>
-                    <th className="px-3 py-2 font-medium">{t('columns.status')}</th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="border-t">
+              <Table className="table-cards" data-testid="services-table">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{columns.service}</TableHead>
+                    <TableHead>{columns.duration}</TableHead>
+                    <TableHead>{columns.single}</TableHead>
+                    <TableHead>{columns.package}</TableHead>
+                    <TableHead>{columns.plan}</TableHead>
+                    {showVat ? <TableHead>{columns.vat}</TableHead> : null}
+                    <TableHead>{columns.status}</TableHead>
+                    {canEdit ? (
+                      <TableHead>
+                        <span className="sr-only">{columns.actions}</span>
+                      </TableHead>
+                    ) : null}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {shown.map((s) => {
                     const cells = priceCells(s)
                     return (
-                      <tr
+                      <TableRow
                         key={s.id}
                         data-testid={`service-row-${s.name}`}
-                        className={`border-b last:border-0 ${canEdit ? 'cursor-pointer hover:bg-accent' : ''}`}
+                        className={canEdit ? 'cursor-pointer' : undefined}
                         onClick={canEdit ? () => setEditingId(s.id) : undefined}
                       >
-                        <td className="px-3 py-2">
-                          {canEdit ? (
-                            <button
+                        <TableCell data-label={columns.service} className="whitespace-normal">
+                          <div className="min-w-36">
+                            <span className="font-bold break-words text-ink">{s.name}</span>
+                            {s.is_group_class ? (
+                              <Badge variant="neutral" className="ml-2">
+                                {t('groupBadge')}
+                              </Badge>
+                            ) : null}
+                            {s.description ? (
+                              <p className="text-xs break-words text-muted-foreground">
+                                {s.description}
+                              </p>
+                            ) : null}
+                          </div>
+                        </TableCell>
+                        <TableCell data-label={columns.duration}>
+                          {t('minutes', { min: s.duration_min })}
+                        </TableCell>
+                        <TableCell data-label={columns.single}>
+                          {cells.single ?? t('noValue')}
+                        </TableCell>
+                        <TableCell data-label={columns.package} className="whitespace-normal">
+                          {cells.pack ?? t('noValue')}
+                        </TableCell>
+                        <TableCell data-label={columns.plan}>
+                          {cells.plan ?? t('noValue')}
+                        </TableCell>
+                        {showVat ? (
+                          <TableCell data-label={columns.vat}>{vatOf(s) ?? t('noValue')}</TableCell>
+                        ) : null}
+                        <TableCell data-label={columns.status}>
+                          <Badge variant={s.status === 'active' ? 'ok' : 'neutral'}>
+                            {t(`status.${s.status}`)}
+                          </Badge>
+                        </TableCell>
+                        {canEdit ? (
+                          <TableCell data-label={columns.actions} className="text-right">
+                            <Button
                               type="button"
+                              variant="outline"
+                              aria-label={t('rowEditNamed', { name: s.name })}
                               onClick={(e) => {
                                 e.stopPropagation()
                                 setEditingId(s.id)
                               }}
-                              className="text-left font-medium text-ink underline-offset-2 hover:underline"
                             >
-                              {s.name}
-                            </button>
-                          ) : (
-                            <span className="font-medium text-ink">{s.name}</span>
-                          )}
-                          {s.is_group_class ? (
-                            <span className="ml-2 rounded-full border px-2 py-0.5 text-xs">
-                              {t('groupBadge')}
-                            </span>
-                          ) : null}
-                          {s.description ? (
-                            <p className="text-xs text-muted-foreground">{s.description}</p>
-                          ) : null}
-                        </td>
-                        <td className="px-3 py-2">{t('minutes', { min: s.duration_min })}</td>
-                        <td className="px-3 py-2">{cells.single ?? t('noValue')}</td>
-                        <td className="px-3 py-2">{cells.pack ?? t('noValue')}</td>
-                        <td className="px-3 py-2">{cells.plan ?? t('noValue')}</td>
-                        <td className="px-3 py-2">{t(`status.${s.status}`)}</td>
-                      </tr>
+                              {t('rowEdit')}
+                            </Button>
+                          </TableCell>
+                        ) : null}
+                      </TableRow>
                     )
                   })}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )}
-        </>
+        </Card>
       )}
 
       {creating ? (

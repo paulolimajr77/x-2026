@@ -402,3 +402,67 @@ test('a janela central não fecha no clique fora; Esc fecha e devolve o foco', a
   await expect(dialog).toHaveCount(0)
   await expect(opener).toBeFocused()
 })
+
+test('em 390 px a equipe vira cartões: rótulo em cada linha e botão de editar visível', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await login(page, 'admin.pt@teste.local')
+  await page.goto('/configuracoes/equipe')
+  const row = page.getByTestId('team-row').filter({ hasText: 'admin.pt@teste.local' })
+  const cell = row.locator(`td[data-label="${ptPT.team.table.role}"]`)
+  await expect(cell).toBeVisible()
+  // O rótulo é desenhado pelo CSS (classe table-cards) a partir do data-label.
+  await expect
+    .poll(() => cell.evaluate((el) => getComputedStyle(el, '::before').content))
+    .toBe(`"${ptPT.team.table.role}"`)
+  const edit = row.getByRole('button', { name: ptPT.team.actions.edit, exact: true })
+  await expect(edit).toBeInViewport()
+  expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+
+  // No computador volta a ser tabela, sem o rótulo repetido.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect
+    .poll(() => cell.evaluate((el) => getComputedStyle(el, '::before').content))
+    .toBe('none')
+})
+
+test('a tela de entrada mostra o logotipo e não rola de lado em 390 px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/login')
+  await expect(page.getByTestId('auth-logo')).toBeVisible()
+  expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+})
+
+test('a lista de clínicas não reabre sozinha depois de trocar por outro menu', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await login(page, 'multi@teste.local')
+  const sidebar = page.getByTestId('sidebar-desktop')
+  const name = sidebar.getByTestId('active-clinic-name')
+  await expect(name).toHaveText('Clínica Teste BR')
+  // Troca para a PT pelo menu fixo (que fica montado com o estado da lista).
+  await sidebar.getByTestId('clinic-switcher').click()
+  await page.getByRole('button', { name: 'Clínica Teste PT' }).click()
+  await expect(name).toHaveText('Clínica Teste PT')
+
+  // Volta para a BR pela gaveta do tablet, que é outra cópia do menu.
+  await page.setViewportSize({ width: 834, height: 1100 })
+  await page.getByRole('button', { name: ptPT.shell.openFullMenu }).click()
+  const drawer = page.getByTestId('drawer')
+  await drawer.getByTestId('clinic-switcher').click()
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      const open = document.querySelector(
+        '[data-testid="sidebar-desktop"] [data-testid="clinic-switcher"][data-state="open"]',
+      )
+      if (open) document.body.setAttribute('data-reopened', 'true')
+    }).observe(document.body, { subtree: true, childList: true, attributes: true })
+  })
+  await page.getByRole('button', { name: 'Clínica Teste BR' }).click()
+  await expect(drawer).toHaveCount(0)
+  await expect(name).toHaveText('Clínica Teste BR')
+  await page.waitForTimeout(500)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('body')).not.toHaveAttribute('data-reopened', 'true')
+})

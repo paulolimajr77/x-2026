@@ -1,7 +1,14 @@
 'use client'
+import { Minus, Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useActionState, useId, useState } from 'react'
 import { SidePanel } from '@/components/layout/SidePanel'
+import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Toggle } from '@/components/ui/toggle'
 import {
   CAPACITY_SHORTCUTS,
   INITIAL_ROOM_STATE,
@@ -15,9 +22,6 @@ import {
 import { ROOM_ICON_COMPONENTS } from './room-icons'
 
 type RoomAction = (prev: RoomFormState, form: FormData) => Promise<RoomFormState>
-
-const inputClass =
-  'mt-1 w-full rounded-md border bg-card px-3 py-2 text-sm text-ink aria-[invalid=true]:border-destructive'
 
 /**
  * Painel "Nova sala" / "Editar sala". O formulário só monta com o painel aberto, então cada
@@ -65,11 +69,9 @@ export function RoomPanel({
       actionDisabled={pending}
     >
       <form id={formId} action={formAction} noValidate className="flex flex-col gap-5">
-        <div>
-          <label htmlFor={`${formId}-name`} className="text-sm font-medium text-ink">
-            {t('fields.name')}
-          </label>
-          <input
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${formId}-name`}>{t('fields.name')}</Label>
+          <Input
             id={`${formId}-name`}
             name="name"
             type="text"
@@ -79,10 +81,9 @@ export function RoomPanel({
             placeholder={t('fields.namePlaceholder')}
             aria-invalid={nameError ? true : undefined}
             aria-describedby={nameError ? `${formId}-name-error` : undefined}
-            className={inputClass}
           />
           {nameError ? (
-            <p id={`${formId}-name-error`} role="alert" className="mt-1 text-xs text-destructive">
+            <p id={`${formId}-name-error`} role="alert" className="text-xs text-destructive">
               {nameError}
             </p>
           ) : null}
@@ -91,34 +92,32 @@ export function RoomPanel({
         <fieldset>
           <legend className="text-sm font-medium text-ink">{t('fields.capacity')}</legend>
           <input type="hidden" name="capacity_mode" value={limited ? 'limited' : 'unlimited'} />
-          <div className="mt-2 inline-flex rounded-md border p-0.5" role="group">
+          <div className="mt-2 flex flex-wrap gap-2" role="group">
             {[false, true].map((isLimited) => (
-              <button
+              <Toggle
                 key={String(isLimited)}
-                type="button"
-                aria-pressed={limited === isLimited}
+                variant="choice"
+                pressed={limited === isLimited}
                 data-testid={isLimited ? 'capacity-limited' : 'capacity-unlimited'}
-                onClick={() => setLimited(isLimited)}
-                className={`rounded px-3 py-1 text-sm ${
-                  limited === isLimited ? 'bg-brand text-primary-foreground' : 'text-ink'
-                }`}
+                onPressedChange={() => setLimited(isLimited)}
               >
                 {isLimited ? t('capacity.limited') : t('capacity.unlimited')}
-              </button>
+              </Toggle>
             ))}
           </div>
           {limited ? (
             <div className="mt-3 flex flex-col gap-2">
               <div className="flex items-center gap-2">
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="icon"
                   aria-label={t('capacity.decrease')}
                   onClick={() => setCapacity((c) => clamp(c - 1))}
-                  className="size-9 rounded-md border text-lg"
                 >
-                  −
-                </button>
-                <input
+                  <Minus aria-hidden="true" />
+                </Button>
+                <Input
                   name="capacity"
                   type="number"
                   inputMode="numeric"
@@ -128,29 +127,32 @@ export function RoomPanel({
                   onChange={(e) => setCapacity(e.target.value === '' ? 0 : Number(e.target.value))}
                   aria-label={t('capacity.value')}
                   aria-invalid={capacityError ? true : undefined}
-                  className="w-20 rounded-md border bg-card px-3 py-2 text-center text-sm text-ink aria-[invalid=true]:border-destructive"
+                  className="w-20 text-center"
                 />
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="icon"
                   aria-label={t('capacity.increase')}
                   onClick={() => setCapacity((c) => clamp(c + 1))}
-                  className="size-9 rounded-md border text-lg"
                 >
-                  +
-                </button>
+                  <Plus aria-hidden="true" />
+                </Button>
               </div>
-              <div className="flex flex-wrap gap-1" aria-label={t('capacity.shortcuts')}>
+              <div className="flex flex-wrap gap-2" aria-label={t('capacity.shortcuts')}>
                 {CAPACITY_SHORTCUTS.map((n) => (
-                  <button
+                  <Button
                     key={n}
                     type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={() => setCapacity(n)}
-                    className={`rounded-full border px-3 py-1 text-xs ${
-                      capacity === n ? 'border-brand text-brand' : 'text-ink'
+                    className={`min-w-11 rounded-full ${
+                      capacity === n ? 'border-primary bg-primary-soft text-primary-ink' : ''
                     }`}
                   >
                     {n}
-                  </button>
+                  </Button>
                 ))}
               </div>
               <p className="text-xs text-muted-foreground">
@@ -167,18 +169,15 @@ export function RoomPanel({
           )}
         </fieldset>
 
-        <div>
-          <label htmlFor={`${formId}-desc`} className="text-sm font-medium text-ink">
-            {t('fields.description')}
-          </label>
-          <textarea
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${formId}-desc`}>{t('fields.description')}</Label>
+          <Textarea
             id={`${formId}-desc`}
             name="description"
             rows={3}
             maxLength={ROOM_DESCRIPTION_MAX}
             defaultValue={room?.description ?? ''}
             placeholder={t('fields.descriptionPlaceholder')}
-            className={inputClass}
           />
         </div>
 
@@ -189,30 +188,28 @@ export function RoomPanel({
             {ROOM_ICONS.map((key) => {
               const Icon = ROOM_ICON_COMPONENTS[key]
               return (
-                <button
+                <Toggle
                   key={key}
-                  type="button"
-                  aria-pressed={icon === key}
+                  variant="choice"
+                  pressed={icon === key}
                   data-testid={`icon-${key}`}
-                  onClick={() => setIcon(key)}
-                  className={`flex flex-col items-center gap-1 rounded-md border p-2 text-xs ${
-                    icon === key ? 'border-brand text-brand' : 'text-ink'
-                  }`}
+                  onPressedChange={() => setIcon(key)}
+                  className="h-auto min-w-0 flex-col gap-1 px-1 py-2 text-xs whitespace-normal max-desk:h-auto"
                 >
                   <Icon aria-hidden="true" className="size-5" />
-                  {t(`icons.${key}`)}
-                </button>
+                  <span className="max-w-full break-words">{t(`icons.${key}`)}</span>
+                </Toggle>
               )
             })}
           </div>
         </fieldset>
 
         {state.error ? (
-          <p role="alert" className="text-sm text-destructive">
+          <Alert variant="danger">
             {t.has(`errors.${state.error}` as never)
               ? t(`errors.${state.error}` as never)
               : t('errors.generic')}
-          </p>
+          </Alert>
         ) : null}
       </form>
     </SidePanel>

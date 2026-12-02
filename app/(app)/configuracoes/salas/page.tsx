@@ -1,7 +1,5 @@
-import { getTranslations } from 'next-intl/server'
 import { notFound, redirect } from 'next/navigation'
 import { RoomsView } from '@/components/settings/rooms/RoomsView'
-import { SettingsHeader } from '@/components/settings/SettingsHeader'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import type { Room } from '@/lib/rooms'
 import { visibleSettingsGroups } from '@/lib/settings-nav'
@@ -29,14 +27,7 @@ export default async function RoomsPage() {
     .order('name', { ascending: true })
   if (error) throw new Error(`Salas: falha ao ler: ${error.message}`)
 
-  const t = await getTranslations('rooms')
   return (
-    <>
-      <SettingsHeader title={t('title')} subtitle={t('subtitle')} />
-      <RoomsView
-        rooms={(data ?? []) as Room[]}
-        canEdit={grants.has('clinic_settings.rooms_edit')}
-      />
-    </>
+    <RoomsView rooms={(data ?? []) as Room[]} canEdit={grants.has('clinic_settings.rooms_edit')} />
   )
 }
