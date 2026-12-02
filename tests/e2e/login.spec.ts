@@ -198,3 +198,17 @@ test('sair encerra a sessão e registra logout', async ({ page }) => {
     await removeTempMember(LEAVER)
   }
 })
+
+test('senha errada mantém o e-mail e limpa só a senha', async ({ page }) => {
+  // E-mail que não existe: não mistura registros de falha com os outros testes.
+  const email = `engano-${Date.now()}@teste.local`
+  await login(page, email, 'senha-errada-123')
+  await expect(page.getByTestId('login-error')).toHaveText(ptBR.errors.invalidCredentials)
+  await expect(page.locator('input[type="password"]')).toHaveValue('')
+  await expect(page.locator('input[type="email"]')).toHaveValue(email)
+})
+
+test('convite vencido no login orienta a pedir o reenvio à clínica', async ({ page }) => {
+  await page.goto('/login?error=invite')
+  await expect(page.getByTestId('login-error')).toContainText('peça à clínica que o reenvie')
+})

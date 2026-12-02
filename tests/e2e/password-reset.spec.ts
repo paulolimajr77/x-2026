@@ -95,3 +95,12 @@ test('4º pedido na mesma hora: mesma resposta, sem nova mensagem', async ({ pag
   expect(readOutbox(KNOWN).length - before).toBe(3)
   expect(sent.length).toBeGreaterThanOrEqual(before + 3)
 })
+
+test('e-mail recusado continua no campo', async ({ page }) => {
+  await page.goto('/login/recuperar')
+  // O navegador aceita sem ponto no domínio; o servidor recusa.
+  await page.locator('input[type="email"]').fill('maria@clinica')
+  await page.getByRole('button', { name: ptBR.recover.submit, exact: true }).click()
+  await expect(page.getByText(ptBR.admin.errors.invalidEmail)).toBeVisible()
+  await expect(page.locator('input[type="email"]')).toHaveValue('maria@clinica')
+})
