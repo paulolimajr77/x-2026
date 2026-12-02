@@ -27,3 +27,36 @@ function toDecimalString(cents: bigint): `${number}` {
 
   return `${sign}${absolute / 100n}.${fraction}` as `${number}`
 }
+
+// Maior valor aceito num campo de dinheiro (100 milhões na moeda): longe do limite de precisão.
+const MAX_INPUT_CENTS = 10_000_000_000
+
+/**
+ * Texto digitado num campo de valor -> centavos inteiros, ou null se não for um valor válido.
+ * Aceita decimal ("100" = 100,00; "12,5" = 12,50), milhar com ponto ou espaço ("1.234,56")
+ * e o símbolo da moeda. Não aceita negativo nem mais de duas casas. O "maior que zero" é
+ * regra de quem usa o valor. `locale` fica na assinatura porque a tela é por idioma; os dois
+ * idiomas da casa usam a vírgula como decimal.
+ */
+export function parseMoneyInput(text: string, locale: MoneyLocale): number | null {
+  void locale
+  const cleaned = text.replace(/R\$|€/g, '').trim()
+  if (cleaned === '') return null
+
+  let intPart: string
+  let fraction = ''
+  const comma = /^(\d{1,3}(?:[. \u00a0\u202f]\d{3})+|\d+)(?:,(\d{1,2}))?$/.exec(cleaned)
+  if (comma) {
+    intPart = comma[1].replace(/[. \u00a0\u202f]/g, '')
+    fraction = comma[2] ?? ''
+  } else {
+    // "12.5": um único ponto seguido de 1 ou 2 dígitos é decimal ("1.234" segue sendo milhar).
+    const dot = /^(\d+)\.(\d{1,2})$/.exec(cleaned)
+    if (!dot) return null
+    intPart = dot[1]
+    fraction = dot[2]
+  }
+
+  const cents = Number(intPart) * 100 + Number(fraction.padEnd(2, '0'))
+  return Number.isSafeInteger(cents) && cents <= MAX_INPUT_CENTS ? cents : null
+}
