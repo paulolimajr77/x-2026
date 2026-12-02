@@ -1,37 +1,17 @@
 // Administração da plataforma contra o Supabase LOCAL com o seed (ver login.spec.ts).
-// Pré-requisitos: `pnpm db:start` + `pnpm db:reset`; o Mailpit local (porta 54324) guarda
-// os e-mails de convite. O segundo fator (TOTP) é cadastrado pela própria tela /admin/mfa.
-import { createHmac } from 'node:crypto'
+// Pré-requisitos: `pnpm db:start` + `pnpm db:reset`; o e-mail de convite vai para a caixa de
+// saída de teste (EMAIL_TRANSPORT=log). O segundo fator (TOTP) é cadastrado pela própria tela /admin/mfa.
 import { expect, test, type Page } from '@playwright/test'
 import ptBR from '../../messages/pt-BR.json' with { type: 'json' }
 import { db } from './helpers/db'
+import { acceptLink, waitForOutbox } from './helpers/outbox'
+import { totp } from './helpers/totp'
 
 // Os testes mexem nos fatores de MFA do mesmo usuário da plataforma: um de cada vez.
 test.describe.configure({ mode: 'serial' })
 
 const DEV_PASSWORD = 'senha-dev-local-123'
-const MAILPIT = process.env.MAILPIT_URL ?? 'http://127.0.0.1:54324'
 const PLATFORM_USER_ID = '0a000000-0000-4000-8000-000000000005'
-
-// TOTP (RFC 6238): HMAC-SHA1, passo de 30 s, 6 dígitos. A chave vem em base32.
-function base32Decode(input: string): Buffer {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
-  let bits = ''
-  for (const ch of input.replace(/=+$/, '').toUpperCase()) {
-    bits += alphabet.indexOf(ch).toString(2).padStart(5, '0')
-  }
-  const bytes: number[] = []
-  for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2))
-  return Buffer.from(bytes)
-}
-function totp(secret: string, atMs = Date.now()): string {
-  const counter = Buffer.alloc(8)
-  counter.writeBigUInt64BE(BigInt(Math.floor(atMs / 1000 / 30)))
-  const hmac = createHmac('sha1', base32Decode(secret)).update(counter).digest()
-  const offset = hmac[hmac.length - 1] & 0xf
-  const code = (hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000
-  return code.toString().padStart(6, '0')
-}
 
 async function login(page: Page, email: string, password = DEV_PASSWORD) {
   await page.goto('/login')
@@ -140,32 +120,38 @@ test('administrador com MFA cria a clínica, liga módulo e o convidado entra', 
   )
   expect(audit.map((a) => a.origin)).toEqual(['support'])
 
-  // O convite chegou por e-mail: abre o link, escolhe a senha e entra na clínica.
-  let link: string | null = null
-  for (let i = 0; i < 20 && !link; i++) {
-    const list = await (
-      await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${adminEmail}`)}`)
-    ).json()
-    const id = list.messages?.[0]?.ID
-    if (id) {
-      const msg = await (await fetch(`${MAILPIT}/api/v1/message/${id}`)).json()
-      const match = /href="([^"]*\/auth\/confirm[^"]*)"/.exec(msg.HTML ?? '')
-      link = match ? match[1].replaceAll('&amp;', '&') : null
-    }
-    if (!link) await new Promise((r) => setTimeout(r, 500))
-  }
-  expect(link, 'e-mail de convite').toBeTruthy()
-  const invited = new URL(link as string)
+  // O convite chegou por e-mail (caixa de saída de teste): o link leva à página intermediária.
+  const [invite] = await waitForOutbox(adminEmail, 1)
+  expect(invite, 'e-mail de convite').toBeTruthy()
+  const link = acceptLink(invite)
+  expect(link).toContain('/auth/accept?token_hash=')
+  expect(link).toContain('type=invite')
+  const invited = new URL(link)
   const guestContext = await browser.newContext()
   const guest = await guestContext.newPage()
   await guest.goto(`${baseURL}${invited.pathname}${invited.search}`)
+  // Abrir o link não gasta o convite: só o clique em "Continuar".
+  await expect(guest).toHaveURL(/\/auth\/accept\?/)
+  await guest.getByTestId('accept-continue').click()
   await expect(guest).toHaveURL(/\/auth\/set-password$/)
   await guest.locator('input[name="password"]').fill(`Senha${stamp}abc`)
   await guest.locator('button[type="submit"]').click()
   await expect(guest.getByTestId('active-clinic-name')).toHaveText('GO4 Teste')
+  // Eventos de acesso do primeiro acesso por convite (§15b).
+  const events = await db<{ action: string }>(
+    `select l.action from app.audit_log l join auth.users u on u.id = l.actor_user_id
+      where u.email = $1 and l.action in ('password_changed', 'invite_accepted', 'login')`,
+    [adminEmail],
+  )
+  expect(events.map((e) => e.action).sort()).toEqual([
+    'invite_accepted',
+    'login',
+    'password_changed',
+  ])
   // O link é de uso único.
   await guest.context().clearCookies()
   await guest.goto(`${baseURL}${invited.pathname}${invited.search}`)
+  await guest.getByTestId('accept-continue').click()
   await expect(guest).toHaveURL(/\/login\?error=invite/)
   await guestContext.close()
 })

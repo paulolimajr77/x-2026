@@ -9,6 +9,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   await requirePlatformAdmin()
   const t = await getTranslations('admin')
   const tHeader = await getTranslations('header')
+  const tEmail = await getTranslations('adminEmail')
 
   return (
     <div className="min-h-screen">
@@ -20,6 +21,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </Link>
           <Link href="/admin/clinics" className="hover:underline" data-testid="admin-nav-clinics">
             {t('clinics')}
+          </Link>
+          <Link href="/admin/email" className="hover:underline" data-testid="admin-nav-email">
+            {tEmail('nav')}
           </Link>
         </nav>
         <form action={logout}>
