@@ -2,6 +2,7 @@
 import { TriangleAlert } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useActionState, useId, useState } from 'react'
+import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
@@ -70,7 +71,13 @@ export function InvitePanel({
       actionFormId={formId}
       actionDisabled={pending}
     >
-      <form id={formId} action={formAction} noValidate className="flex flex-col gap-4">
+      <form
+        id={formId}
+        action={formAction}
+        onSubmit={keepValues(formAction)}
+        noValidate
+        className="flex flex-col gap-4"
+      >
         {lastSeat ? (
           <Alert variant="warn" role="note" data-testid="invite-last-seat">
             <TriangleAlert aria-hidden="true" />
