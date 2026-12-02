@@ -1,7 +1,10 @@
 'use client'
+import { XIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useId, useRef } from 'react'
-import { useFocusTrap } from './use-focus-trap'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { Orbit } from './Orbit'
+import { useReturnFocus } from './use-return-focus'
 
 /**
  * Janela central com fundo escurecido (assistentes e editores maiores que um painel lateral).
@@ -25,41 +28,39 @@ export function CenterDialog({
   testId?: string
 }) {
   const t = useTranslations('shell')
-  const titleId = useId()
-  const ref = useRef<HTMLDivElement>(null)
-  useFocusTrap(ref, true, onClose)
+  const returnFocus = useReturnFocus(true)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" data-testid={testId}>
-      <div className="absolute inset-0 bg-ink/50" aria-hidden="true" />
-      <div
-        ref={ref}
-        role="dialog"
+    <Dialog open onOpenChange={(next) => (next ? undefined : onClose())}>
+      <DialogContent
+        data-testid={testId}
         aria-modal="true"
-        aria-labelledby={titleId}
-        className="relative flex max-h-full w-full max-w-2xl flex-col rounded-lg bg-card shadow-xl"
+        aria-describedby={undefined}
+        onCloseAutoFocus={returnFocus}
+        onInteractOutside={(event) => event.preventDefault()}
+        className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 p-0 tab:max-w-2xl"
       >
-        <div className="flex items-start justify-between gap-3 border-b px-5 py-4">
-          <div className="min-w-0">
-            <h2 id={titleId} className="text-lg font-semibold text-ink">
-              {title}
-            </h2>
+        <div className="flex flex-none items-start justify-between gap-3 border-b px-[22px] py-[18px] max-tab:px-3.5">
+          <div className="min-w-0 flex-1">
+            <DialogTitle>{title}</DialogTitle>
+            <Orbit />
             {header}
           </div>
-          <button
-            type="button"
-            aria-label={t('close')}
-            onClick={onClose}
-            className="rounded-md px-2 py-1"
-          >
-            <span aria-hidden="true">✕</span>
-          </button>
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon" aria-label={t('close')}>
+              <XIcon aria-hidden="true" />
+            </Button>
+          </DialogClose>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[22px] py-5 max-tab:px-3.5">
+          {children}
+        </div>
         {footer ? (
-          <div className="flex items-center justify-end gap-2 border-t px-5 py-3">{footer}</div>
+          <div className="flex flex-none flex-wrap items-center justify-end gap-3 border-t px-[22px] py-4 max-tab:px-3.5">
+            {footer}
+          </div>
         ) : null}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

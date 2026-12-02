@@ -2,41 +2,122 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
-@custom-variant dark (&:is(.dark *));
+/* O tema escuro é o atributo data-theme="dark": vale no próprio elemento e nos descendentes. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
-/* Cores da marca e variáveis que os componentes do shadcn/ui esperam (só tema claro). */
+/*
+ * Cores e medidas do desenho aprovado. --bg fundo, --sf superfície, --sf2 superfície 2,
+ * --ink texto, --mut apoio, --ln linha, --p principal, --ps principal suave, --pt texto sobre o
+ * suave, --on texto sobre o principal; --ai/--ais/--ait só para o que envolve IA;
+ * --ok/--oks, --wa/--was, --er/--ers situação; --r canto de cartão, --rs canto de controle,
+ * --bw espessura da borda.
+ */
 :root {
-  --brand: #0e7c74;
-  --ink: #12202a;
-  --canvas: #f4f6f7;
+  color-scheme: light;
 
-  --radius: 0.625rem;
-  --background: var(--canvas);
+  --bg: #f4f6fb;
+  --sf: #ffffff;
+  --sf2: #f0f2f8;
+  --ink: #141c33;
+  --mut: #556079;
+  --ln: #dde1ec;
+  --p: #0a6e78;
+  --ps: #dff2f3;
+  --pt: #07555d;
+  --on: #ffffff;
+  --ai: #5b43c4;
+  --ais: #efebfd;
+  --ait: #432f9c;
+  --ok: #1e6b45;
+  --oks: #e2f3ea;
+  --wa: #7a4b00;
+  --was: #fdf1da;
+  --er: #9b2318;
+  --ers: #fce7e4;
+  --r: 14px;
+  --rs: 10px;
+  --bw: 1px;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #141414;
+  --sf: #1c1c1c;
+  --sf2: #262626;
+  --ink: #ededed;
+  --mut: #adadad;
+  --ln: #333333;
+  --p: #4fd1db;
+  --ps: #1f3234;
+  --pt: #9be8ee;
+  --on: #141414;
+  --ai: #b4a3ff;
+  --ais: #27223a;
+  --ait: #d3c9ff;
+  --ok: #8bdcb0;
+  --oks: #18291f;
+  --wa: #f4cd7e;
+  --was: #2e2613;
+  --er: #ffa79c;
+  --ers: #38201e;
+  --r: 14px;
+  --rs: 10px;
+  --bw: 1px;
+}
+
+/*
+ * Variáveis que os componentes do shadcn/ui esperam, apontando para as do desenho. Repetidas no
+ * seletor do tema para serem recalculadas também quando o atributo não está na raiz.
+ */
+:root,
+[data-theme] {
+  --brand: var(--p);
+  --radius: var(--rs);
+  --background: var(--bg);
   --foreground: var(--ink);
-  --card: #ffffff;
+  --card: var(--sf);
   --card-foreground: var(--ink);
-  --popover: #ffffff;
+  --popover: var(--sf);
   --popover-foreground: var(--ink);
-  --primary: var(--brand);
-  --primary-foreground: #ffffff;
-  --secondary: #e8edef;
+  --primary: var(--p);
+  --primary-foreground: var(--on);
+  --secondary: var(--sf2);
   --secondary-foreground: var(--ink);
-  --muted: #e8edef;
-  --muted-foreground: #52636e;
-  --accent: #e3f1f0;
+  --muted: var(--sf2);
+  --muted-foreground: var(--mut);
+  --accent: var(--sf2);
   --accent-foreground: var(--ink);
-  --destructive: #c0362c;
-  --border: #dbe2e5;
-  --input: #dbe2e5;
-  --ring: var(--brand);
+  --destructive: var(--er);
+  --border: var(--ln);
+  --input: var(--ln);
+  --ring: var(--p);
 }
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sora), var(--font-figtree), ui-sans-serif, sans-serif;
+
+  /* Computador acima de 1100 px (desk), tablet de 701 a 1100 (tab), celular até 700. */
+  --breakpoint-tab: 701px;
+  --breakpoint-desk: 1101px;
+
+  --default-border-width: var(--bw);
 
   --color-brand: var(--brand);
   --color-ink: var(--ink);
-  --color-canvas: var(--canvas);
+
+  --color-primary-soft: var(--ps);
+  --color-primary-ink: var(--pt);
+  --color-ai: var(--ai);
+  --color-ai-soft: var(--ais);
+  --color-ai-ink: var(--ait);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--oks);
+  --color-warn: var(--wa);
+  --color-warn-soft: var(--was);
+  --color-danger: var(--er);
+  --color-danger-soft: var(--ers);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -57,17 +138,31 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* Controles com --rs (10 px) e cartões com --r (14 px). */
+  --radius-sm: calc(var(--rs) - 4px);
+  --radius-md: var(--rs);
+  --radius-lg: var(--rs);
+  --radius-xl: var(--r);
+  --radius-2xl: calc(var(--r) + 4px);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  :focus-visible {
+    outline: 3px solid var(--p);
+    outline-offset: 2px;
+  }
   body {
     @apply bg-background text-foreground font-sans;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.01em;
   }
 }
