@@ -1,7 +1,9 @@
 // Casca da área logada contra o Supabase LOCAL com o seed (ver login.spec.ts).
 import { expect, test, type Page } from '@playwright/test'
+import ptBR from '../../messages/pt-BR.json' with { type: 'json' }
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
+import { createTempMember, removeTempMember, type TempMember } from './helpers/temp-member'
 
 const DEV_PASSWORD = 'senha-dev-local-123'
 
@@ -77,6 +79,15 @@ test('em 1440 px o menu é agrupado e o botão de recolher é lembrado', async (
   await menu.getByRole('button', { name: ptPT.shell.expandMenu }).click()
   await expect.poll(width).toBeGreaterThan(150)
 
+  // Pelo teclado, recolher e expandir deixam o foco no mesmo botão.
+  await menu.getByRole('button', { name: ptPT.shell.collapseMenu }).focus()
+  await page.keyboard.press('Enter')
+  const expand = menu.getByRole('button', { name: ptPT.shell.expandMenu })
+  await expect(expand).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(menu.getByRole('button', { name: ptPT.shell.collapseMenu })).toBeFocused()
+  await expect.poll(width).toBeGreaterThan(150)
+
   // No computador o submenu de Configurações fica fixo, sem botão para abrir.
   await page.goto('/configuracoes')
   await expect(page.getByTestId('settings-nav')).toBeVisible()
@@ -98,6 +109,13 @@ test('em 834 px o menu mostra só ícones e o submenu de Configurações vira pa
       return box.width >= 44 && box.width <= 56 && box.height >= 44
     })
     .toBe(true)
+
+  // No menu de ícones, o cartão do usuário abre uma caixa com nome acessível.
+  const userMenu = ptPT.shell.userMenu.replace('{name}', 'admin.pt')
+  await menu.getByRole('button', { name: userMenu }).click()
+  await expect(page.getByRole('dialog', { name: userMenu })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 
   // O menu inteiro abre por cima, fecha com Esc e devolve o foco.
   const full = page.getByRole('button', { name: ptPT.shell.openFullMenu })
@@ -138,6 +156,9 @@ test('em 834 px o Profissional não vê o submenu nem o item Configurações', a
   await expect(page.getByTestId('sidebar-desktop').getByTestId('nav-agenda')).toBeVisible()
   for (const path of ['/', '/configuracoes']) {
     await page.goto(path)
+    // Primeiro algo positivo: ausência em página que não carregou não prova nada.
+    await expect(page).toHaveURL(new RegExp(`${path}$`))
+    await expect(page.getByTestId('sidebar-desktop').getByTestId('nav-agenda')).toBeVisible()
     await expect(page.getByTestId('settings-menu-button')).toHaveCount(0)
     await expect(page.getByTestId('nav-settings')).toHaveCount(0)
   }
@@ -173,64 +194,56 @@ test('no celular dá para trocar de clínica pela gaveta, e ela se fecha', async
   await expect(name).toHaveText('Clínica Teste PT')
 })
 
+test('a aba Perfis de acesso tem o mesmo cabeçalho da aba Equipe', async ({ page }) => {
+  await login(page, 'admin.pt@teste.local')
+  for (const path of ['/configuracoes/equipe', '/configuracoes/equipe?tab=roles']) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1, name: ptPT.team.title })).toBeVisible()
+  }
+  await expect(page.getByTestId('roles-placeholder')).toBeVisible()
+})
+
+test('clicar na clínica já ativa só fecha a lista, sem enviar a troca', async ({ page }) => {
+  await login(page, 'multi@teste.local')
+  await expect(page.getByTestId('active-clinic-name')).toHaveText('Clínica Teste BR')
+  const switcher = page.getByTestId('clinic-switcher')
+  await switcher.click()
+  const list = page.getByRole('dialog', { name: ptBR.header.switchClinic })
+  await expect(list).toBeVisible()
+  const posts: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST') posts.push(r.url())
+  })
+  await list.getByRole('button', { name: 'Clínica Teste BR' }).click()
+  await expect(list).toHaveCount(0)
+  await expect(switcher).toBeFocused()
+  // Um envio sairia na hora do clique; a folga cobre o pedido que demorasse a aparecer.
+  await page.waitForTimeout(1000)
+  expect(posts).toEqual([])
+})
+
 // Clínica e pessoa próprias deste teste: renomear as do seed quebraria os testes em paralelo.
-const LONG = {
-  user: '0a000000-0000-4000-8000-0000000012b5',
-  org: '0b000000-0000-4000-8000-0000000012b5',
-}
-const LONG_EMAIL = 'nome.longo@teste.local'
 const LONG_CLINIC = 'Clínica de Fisioterapia, Psicologia e Reabilitação Integrada do Atlântico'
 const LONG_PERSON = 'Maria da Conceição Albuquerque de Vasconcelos e Sousa Magalhães Figueiredo'
-
-async function removeLongNames() {
-  await db('delete from public.organizations where id = $1', [LONG.org])
-  await db('delete from auth.users where id = $1', [LONG.user])
-}
-
-async function createLongNames() {
-  await removeLongNames()
-  await db(
-    `insert into public.organizations (id, name, slug, country, currency, locale, timezone)
-     values ($1, 'Clínica curta', 'clinica-nome-longo', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon')`,
-    [LONG.org],
-  )
-  await db(
-    `insert into auth.users (
-       instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-       raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token,
-       recovery_token, email_change_token_new, email_change, email_change_token_current,
-       phone_change, phone_change_token, reauthentication_token)
-     values ('00000000-0000-0000-0000-000000000000', $1, 'authenticated', 'authenticated', $2,
-       extensions.crypt($3, extensions.gen_salt('bf')), now(),
-       '{"provider":"email","providers":["email"]}'::jsonb,
-       jsonb_build_object('full_name', $4::text), now(), now(), '', '', '', '', '', '', '', '')`,
-    [LONG.user, LONG_EMAIL, DEV_PASSWORD, LONG_PERSON],
-  )
-  await db(
-    `insert into auth.identities (
-       id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
-     values (gen_random_uuid(), $1::uuid, $1::text, 'email',
-       jsonb_build_object('sub', $1::text, 'email', $2::text, 'email_verified', true),
-       now(), now(), now())`,
-    [LONG.user, LONG_EMAIL],
-  )
-  await db('select app.seed_default_roles($1)', [LONG.org])
-  await db(
-    `insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
-     select $1::uuid, $2::uuid, 'administrative', 'active', r.id
-       from public.roles r where r.organization_id = $1::uuid and r.is_protected`,
-    [LONG.org, LONG.user],
-  )
-  // O helper renomeia para um nome com mais de 70 caracteres.
-  await db('update public.organizations set name = $2 where id = $1', [LONG.org, LONG_CLINIC])
+const LONG: TempMember = {
+  userId: '0a000000-0000-4000-8000-0000000012b5',
+  orgId: '0b000000-0000-4000-8000-0000000012b5',
+  slug: 'clinica-nome-longo',
+  orgName: 'Clínica curta',
+  email: 'nome.longo@teste.local',
+  password: DEV_PASSWORD,
+  role: 'admin',
+  fullName: LONG_PERSON,
 }
 
 test('nomes muito longos em 390 px são cortados e não criam rolagem', async ({ page }) => {
   expect(LONG_CLINIC.length).toBeGreaterThanOrEqual(70)
-  await createLongNames()
+  await createTempMember(LONG)
+  // O helper renomeia para um nome com mais de 70 caracteres.
+  await db('update public.organizations set name = $2 where id = $1', [LONG.orgId, LONG_CLINIC])
   try {
     await page.setViewportSize({ width: 390, height: 800 })
-    await login(page, LONG_EMAIL)
+    await login(page, LONG.email)
     const cut = (testId: string) =>
       page
         .getByTestId(testId)
@@ -263,7 +276,7 @@ test('nomes muito longos em 390 px são cortados e não criam rolagem', async ({
     ).toBe(true)
     await expect(drawer.getByRole('button', { name: ptPT.header.logout })).toBeInViewport()
   } finally {
-    await removeLongNames()
+    await removeTempMember(LONG)
   }
 })
 

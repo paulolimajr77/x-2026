@@ -90,52 +90,39 @@ export function MenuContent({
   return (
     <nav aria-label={t('mainMenu')} className="flex h-full min-h-0 flex-col">
       <SidebarHeader className="gap-2.5 px-3 pt-3.5 pb-2.5">
-        <div className="flex min-w-0 items-center justify-between gap-1 rail:justify-center">
+        <div className="flex min-w-0 items-center justify-between gap-1 rail:flex-col rail:justify-center rail:gap-2.5">
           <Logo className="rail:hidden" />
           <Logo showName={false} className="hidden rail:inline-flex" />
           {inDrawer ? null : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="rail:hidden"
-              aria-label={t('collapseMenu')}
-              title={t('collapseMenu')}
-              onClick={onCollapse}
-            >
-              <PanelLeft aria-hidden="true" />
-            </Button>
+            <>
+              {/* Computador: um botão só para recolher e expandir; o foco do teclado fica nele. */}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="max-desk:hidden"
+                aria-label={rail ? t('expandMenu') : t('collapseMenu')}
+                title={rail ? t('expandMenu') : t('collapseMenu')}
+                onClick={rail ? onExpand : onCollapse}
+              >
+                <PanelLeft aria-hidden="true" />
+              </Button>
+              {/* Tablet: abre o menu inteiro por cima. */}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="hidden max-desk:inline-flex"
+                aria-label={t('openFullMenu')}
+                aria-haspopup="dialog"
+                title={t('openFullMenu')}
+                onClick={onOpenFull}
+              >
+                <Menu aria-hidden="true" />
+              </Button>
+            </>
           )}
         </div>
-        {inDrawer ? null : (
-          <>
-            {/* Computador com o menu recolhido. */}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="hidden self-center rail:inline-flex max-desk:rail:hidden"
-              aria-label={t('expandMenu')}
-              title={t('expandMenu')}
-              onClick={onExpand}
-            >
-              <PanelLeft aria-hidden="true" />
-            </Button>
-            {/* Tablet: abre o menu inteiro por cima. */}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="hidden self-center max-desk:inline-flex"
-              aria-label={t('openFullMenu')}
-              aria-haspopup="dialog"
-              title={t('openFullMenu')}
-              onClick={onOpenFull}
-            >
-              <Menu aria-hidden="true" />
-            </Button>
-          </>
-        )}
         <ClinicCard org={org} orgs={orgs} />
       </SidebarHeader>
 

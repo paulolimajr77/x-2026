@@ -56,7 +56,12 @@ export function UserCard({ name, roleName }: { name: string; roleName: string })
           >
             <ShellAvatar name={name} />
           </PopoverTrigger>
-          <PopoverContent side="right" align="end" className="w-60 gap-0.5 p-3">
+          <PopoverContent
+            side="right"
+            align="end"
+            aria-label={t('userMenu', { name })}
+            className="w-60 gap-0.5 p-3"
+          >
             <p className="truncate font-bold">{name}</p>
             <p className="truncate text-[0.86em] text-muted-foreground">{roleName}</p>
             <LogoutButton className="min-h-9 text-left max-desk:m-0" />

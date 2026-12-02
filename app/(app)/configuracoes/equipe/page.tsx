@@ -58,8 +58,7 @@ export default async function TeamPage({ searchParams }: Props) {
   if (tab === 'roles') {
     return (
       <>
-        <h2 className="text-xl font-semibold text-ink">{t('title')}</h2>
-        <p className="mt-1 mb-6 text-sm text-muted-foreground">{t('subtitle')}</p>
+        <SettingsHeader title={t('title')} subtitle={t('subtitle')} />
         {tabs}
         <p className="text-sm text-muted-foreground" data-testid="roles-placeholder">
           {t('rolesPlaceholder.description')}

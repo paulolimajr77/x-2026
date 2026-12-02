@@ -1,6 +1,7 @@
 'use client'
 import { Check, ChevronRight } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import { useState } from 'react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover'
 import { initials } from '@/lib/display-name'
@@ -31,6 +32,8 @@ const CARD =
 export function ClinicCard({ org, orgs }: { org: ShellOrg; orgs: ActiveOrg[] }) {
   const t = useTranslations('header')
   const canSwitch = orgs.length > 1
+  // A lista fica aberta só para a clínica em que foi aberta: ao trocar, fecha sozinha.
+  const [openFor, setOpenFor] = useState<string | null>(null)
 
   const content = (
     <>
@@ -55,8 +58,7 @@ export function ClinicCard({ org, orgs }: { org: ShellOrg; orgs: ActiveOrg[] }) 
   }
 
   return (
-    // A chave fecha a lista quando a clínica ativa muda.
-    <Popover key={org.id}>
+    <Popover open={openFor === org.id} onOpenChange={(next) => setOpenFor(next ? org.id : null)}>
       <PopoverTrigger
         type="button"
         data-testid="clinic-switcher"
@@ -67,29 +69,43 @@ export function ClinicCard({ org, orgs }: { org: ShellOrg; orgs: ActiveOrg[] }) 
         <span className="sr-only">{t('switchClinic')}</span>
         <ChevronRight aria-hidden="true" className="size-4 flex-none rail:hidden" />
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 max-w-[calc(100vw-2rem)] gap-1">
+      <PopoverContent
+        align="start"
+        aria-label={t('switchClinic')}
+        className="w-64 max-w-[calc(100vw-2rem)] gap-1"
+      >
         <PopoverTitle className="px-2 py-1 text-xs text-muted-foreground">
           {t('switchClinic')}
         </PopoverTitle>
         <ul className="flex max-h-[60vh] flex-col gap-px overflow-y-auto">
           {orgs.map((o) => {
             const active = o.id === org.id
+            const row = cn(
+              'flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left hover:bg-muted max-desk:min-h-11',
+              active && 'font-bold text-primary-ink',
+            )
+            const label = <span className="min-w-0 flex-1 truncate">{o.name}</span>
             return (
               <li key={o.id}>
-                <form action={switchClinic}>
-                  <input type="hidden" name="orgId" value={o.id} />
+                {active ? (
+                  // Já é a clínica ativa: só fecha a lista, sem pedir troca ao servidor.
                   <button
-                    type="submit"
-                    aria-current={active ? 'true' : undefined}
-                    className={cn(
-                      'flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left hover:bg-muted max-desk:min-h-11',
-                      active && 'font-bold text-primary-ink',
-                    )}
+                    type="button"
+                    aria-current="true"
+                    className={row}
+                    onClick={() => setOpenFor(null)}
                   >
-                    <span className="min-w-0 flex-1 truncate">{o.name}</span>
-                    {active ? <Check aria-hidden="true" className="size-4 flex-none" /> : null}
+                    {label}
+                    <Check aria-hidden="true" className="size-4 flex-none" />
                   </button>
-                </form>
+                ) : (
+                  <form action={switchClinic}>
+                    <input type="hidden" name="orgId" value={o.id} />
+                    <button type="submit" className={row}>
+                      {label}
+                    </button>
+                  </form>
+                )}
               </li>
             )
           })}

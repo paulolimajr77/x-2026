@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { displayName, initials } from '@/lib/display-name'
 import { loadClinicCity, loadMyRoleName } from '@/lib/tenancy/shell-data'
 
@@ -74,4 +74,40 @@ describe('leituras da casca (sempre presas à clínica ativa)', () => {
     })
     expect(await loadClinicCity(fakeDb(null).db, 'org-a')).toBeNull()
   })
+})
+
+/** Banco que falha: devolvendo erro ou rejeitando a consulta. */
+function brokenDb(mode: 'error' | 'reject') {
+  const query = {
+    select: () => query,
+    eq: () => query,
+    maybeSingle: async () => {
+      if (mode === 'reject') throw new Error('fetch failed')
+      return { data: null, error: { message: 'falha de teste para ana@exemplo.pt' } }
+    },
+  }
+  return { from: () => query } as never
+}
+
+describe('falha nas leituras da casca não derruba a área logada', () => {
+  const ORG = '0b000000-0000-4000-8000-000000000002'
+  const USER = '0a000000-0000-4000-8000-000000000002'
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  for (const mode of ['error', 'reject'] as const) {
+    it(`${mode}: segue sem perfil e sem cidade, e registra sem dado pessoal`, async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+      expect(await loadMyRoleName(brokenDb(mode), ORG, USER)).toBe('')
+      expect(await loadClinicCity(brokenDb(mode), ORG)).toBeNull()
+      expect(log).toHaveBeenCalledTimes(2)
+      const lines = log.mock.calls.map((c) => String(c[0]))
+      for (const line of lines) {
+        expect(JSON.parse(line)).toMatchObject({ level: 'error', orgId: ORG })
+        expect(line).not.toContain(USER)
+        expect(line).not.toContain('ana@exemplo.pt')
+      }
+    })
+  }
 })

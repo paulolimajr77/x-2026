@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { Client } from 'pg'
 import ptBR from '../../messages/pt-BR.json' with { type: 'json' }
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
+import { createTempMember, removeTempMember, type TempMember } from './helpers/temp-member'
 
 // Senha FALSA e pública dos usuários do seed local (a mesma de supabase/seed.sql).
 const DEV_PASSWORD = 'senha-dev-local-123'
@@ -158,30 +159,42 @@ test('cookie active_org adulterado não troca a clínica (vale a do próprio usu
   }
 })
 
+// Pessoa e clínica só deste teste: "Sair" encerra todas as sessões da pessoa, e os registros de
+// outro teste com a mesma pessoa se misturariam.
+const LEAVER: TempMember = {
+  userId: '0a000000-0000-4000-8000-0000000012c1',
+  orgId: '0b000000-0000-4000-8000-0000000012c1',
+  slug: 'clinica-sair',
+  orgName: 'Clínica do Teste de Saída',
+  email: 'quem.sai@teste.local',
+  password: DEV_PASSWORD,
+  role: 'Profissional',
+}
+
 test('sair encerra a sessão e registra logout', async ({ page }) => {
-  const [{ now }] = await query<{ now: Date }>('select now() as now', [])
-  await login(page, 'prof.pt@teste.local')
-  await expect(page.getByTestId('active-clinic-name')).toHaveText(ORG_PT.name)
+  await createTempMember(LEAVER)
+  try {
+    const [{ now }] = await query<{ now: Date }>('select now() as now', [])
+    await login(page, LEAVER.email)
+    await expect(page.getByTestId('active-clinic-name')).toHaveText(LEAVER.orgName)
 
-  // O cartão do usuário mostra o nome (parte do e-mail) e o perfil do próprio vínculo.
-  const me = page.getByTestId('user-card')
-  await expect(me).toContainText('prof.pt')
-  await expect(me).toContainText('Profissional')
-  await me.getByRole('button', { name: ptPT.header.logout, exact: true }).click()
-  await expect(page).toHaveURL(/\/login$/)
-  await page.goto('/')
-  await expect(page).toHaveURL(/\/login$/)
+    // O cartão do usuário mostra o nome (parte do e-mail) e o perfil do próprio vínculo.
+    const me = page.getByTestId('user-card')
+    await expect(me).toContainText('quem.sai')
+    await expect(me).toContainText('Profissional')
+    await me.getByRole('button', { name: ptPT.header.logout, exact: true }).click()
+    await expect(page).toHaveURL(/\/login$/)
+    await page.goto('/')
+    await expect(page).toHaveURL(/\/login$/)
 
-  const rows = await query<{ action: string }>(
-    `select action from app.audit_log
-      where actor_user_id = '0a000000-0000-4000-8000-000000000003' and occurred_at >= $1
-        and action in ('login', 'logout') order by id`,
-    [now],
-  )
-  // Outros testes entram com a mesma pessoa em paralelo (só logins a mais): este é o único que
-  // sai, então há um logout só e um login antes dele.
-  const actions = rows.map((r) => r.action)
-  expect(actions.filter((a) => a === 'logout')).toHaveLength(1)
-  expect(actions.indexOf('login')).toBeGreaterThanOrEqual(0)
-  expect(actions.indexOf('login')).toBeLessThan(actions.indexOf('logout'))
+    const rows = await query<{ action: string }>(
+      `select action from app.audit_log
+        where actor_user_id = $1 and occurred_at >= $2
+          and action in ('login', 'logout') order by id`,
+      [LEAVER.userId, now],
+    )
+    expect(rows.map((r) => r.action)).toEqual(['login', 'logout'])
+  } finally {
+    await removeTempMember(LEAVER)
+  }
 })

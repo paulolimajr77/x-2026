@@ -38,6 +38,15 @@ describe('menu lateral', () => {
     }
   })
 
+  it('os nomes do menu são os do desenho, nos dois idiomas', () => {
+    for (const messages of [ptBR, ptPT]) {
+      expect(messages.nav.agents).toBe('Agentes de IA')
+      expect(messages.nav.flows).toBe('Follow-up')
+      expect(messages.nav.knowledge).toBe('Conhecimento')
+      expect(messages.settingsNav.hours).toBe('Horários e feriados')
+    }
+  })
+
   it('sem finance.view, Financeiro some', () => {
     const can = (k: PermissionKey) => k !== 'finance.view'
     const shown = keys(visibleNav(NAV, can, allModules))
