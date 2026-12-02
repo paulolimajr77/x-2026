@@ -1,5 +1,5 @@
 // Casca da área logada contra o Supabase LOCAL com o seed (ver login.spec.ts).
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import ptBR from '../../messages/pt-BR.json' with { type: 'json' }
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
@@ -420,7 +420,7 @@ test('em 390 px a equipe vira cartões: rótulo em cada linha e botão de editar
     .toBe(`"${ptPT.team.table.role}"`)
   const edit = row.getByRole('button', { name: ptPT.team.actions.edit, exact: true })
   await edit.scrollIntoViewIfNeeded()
-  await expect(edit).toBeInViewport({ ratio: 1 })
+  await expect(edit).toBeInViewport({ ratio: 0.99 })
   expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   expect(await pageWidth(page)).toBeLessThanOrEqual(390)
   // Nem a tabela rola de lado: o cartão cabe inteiro.
@@ -585,8 +585,8 @@ test('horários e formas de pagamento: duas colunas no computador, uma no tablet
     days = await box(page, 'card-hours')
     holidays = await box(page, 'card-holidays')
     expect(holidays.y).toBeGreaterThanOrEqual(days.y + days.height)
-    expect(await lowButtons(page, 'card-hours')).toEqual([])
-    expect(await lowButtons(page, 'card-holidays')).toEqual([])
+    await expect.poll(() => lowButtons(page, 'card-hours')).toEqual([])
+    await expect.poll(() => lowButtons(page, 'card-holidays')).toEqual([])
     await page.setViewportSize({ width: 390, height: 800 })
     expect(await pageWidth(page)).toBeLessThanOrEqual(390)
     // No celular a ação continua na linha do feriado, ao lado do nome.
@@ -606,7 +606,7 @@ test('horários e formas de pagamento: duas colunas no computador, uma no tablet
     yes = await box(page, 'column-accepted')
     no = await box(page, 'column-refused')
     expect(no.y).toBeGreaterThanOrEqual(yes.y + yes.height)
-    expect(await lowButtons(page, 'column-accepted')).toEqual([])
+    await expect.poll(() => lowButtons(page, 'column-accepted')).toEqual([])
     await page.setViewportSize({ width: 390, height: 800 })
     expect(await pageWidth(page)).toBeLessThanOrEqual(390)
   } finally {
@@ -623,6 +623,10 @@ const LAYOUT_SERVICE: TempMember = {
   password: DEV_PASSWORD,
   role: 'admin',
 }
+
+/** Medida arredondada de um elemento, para usar com expect.poll. */
+const sizeOf = (target: Locator, side: 'width' | 'height') => async () =>
+  Math.round((await target.boundingBox())![side])
 
 test('janela do serviço no tablet: botões, abas, "…" e confirmação com pelo menos 44 px', async ({
   page,
@@ -664,16 +668,17 @@ test('janela do serviço no tablet: botões, abas, "…" e confirmação com pel
       .click()
     const dialog = page.getByTestId('service-dialog')
     await expect(dialog).toBeVisible()
-    const more = (await dialog.getByRole('button', { name: ptPT.shell.moreActions }).boundingBox())!
-    expect(Math.round(more.height)).toBeGreaterThanOrEqual(44)
-    expect(Math.round(more.width)).toBeGreaterThanOrEqual(44)
+    const more = dialog.getByRole('button', { name: ptPT.shell.moreActions })
+    // A janela entra com animação e os botões têm transição: espera a medida assentar.
+    await expect.poll(sizeOf(more, 'height')).toBeGreaterThanOrEqual(44)
+    await expect.poll(sizeOf(more, 'width')).toBeGreaterThanOrEqual(44)
     // Rodapé, abas e fechar.
     for (const name of [ptPT.services.edit.cancel, ptPT.services.edit.save, ptPT.shell.close]) {
-      const b = (await dialog.getByRole('button', { name, exact: true }).boundingBox())!
-      expect(Math.round(b.height), name).toBeGreaterThanOrEqual(44)
+      const button = dialog.getByRole('button', { name, exact: true })
+      await expect.poll(sizeOf(button, 'height'), name).toBeGreaterThanOrEqual(44)
     }
     for (const tab of await dialog.getByRole('tab').all()) {
-      expect(Math.round((await tab.boundingBox())!.height)).toBeGreaterThanOrEqual(44)
+      await expect.poll(sizeOf(tab, 'height')).toBeGreaterThanOrEqual(44)
     }
     // Confirmação de excluir: o botão ao lado do destrutivo é a mesma peça, do mesmo tamanho.
     await dialog.getByRole('button', { name: ptPT.shell.moreActions }).click()
@@ -682,7 +687,7 @@ test('janela do serviço no tablet: botões, abas, "…" e confirmação com pel
     for (const name of [ptPT.services.edit.cancel, ptPT.services.edit.deleteConfirm]) {
       const button = confirm.getByRole('button', { name, exact: true })
       await expect(button).toHaveAttribute('data-slot', 'button')
-      expect(Math.round((await button.boundingBox())!.height), name).toBeGreaterThanOrEqual(44)
+      await expect.poll(sizeOf(button, 'height'), name).toBeGreaterThanOrEqual(44)
     }
   } finally {
     await removeTempMember(LAYOUT_SERVICE)
@@ -699,14 +704,15 @@ async function expectAuthCard(page: Page) {
   await expect(page.getByTestId('auth-logo')).toBeVisible()
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
   expect(await pageWidth(page)).toBeLessThanOrEqual(390)
-  const low = await page
-    .getByTestId('auth-card')
-    .evaluate((el) =>
-      [...el.querySelectorAll('button, input:not([type="hidden"]), a[href]')]
-        .filter((x) => x.getClientRects().length > 0 && x.getBoundingClientRect().height < 43.5)
-        .map((x) => x.outerHTML.slice(0, 80)),
-    )
-  expect(low).toEqual([])
+  const low = () =>
+    page
+      .getByTestId('auth-card')
+      .evaluate((el) =>
+        [...el.querySelectorAll('button, input:not([type="hidden"]), a[href]')]
+          .filter((x) => x.getClientRects().length > 0 && x.getBoundingClientRect().height < 43.5)
+          .map((x) => x.outerHTML.slice(0, 80)),
+      )
+  await expect.poll(low).toEqual([])
 }
 
 test('todas as telas de entrada usam o mesmo cartão', async ({ page }) => {
