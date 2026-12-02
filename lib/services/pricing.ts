@@ -95,3 +95,14 @@ export function suggestPlanTerms(monthlyCents: number): Record<3 | 6 | 12, numbe
     12: discountedToUnit(monthlyCents, 15),
   }
 }
+
+/** Coluna "Pacote por atendimento" da lista: valor da primeira faixa e a partir de quantos. */
+export function packageListing(
+  s: PricedService,
+  tiers: readonly Tier[],
+): { unitCents: number; fromQty: number | null } {
+  const first = activeTiers(s, tiers)[0]
+  return first
+    ? { unitCents: first.unitCents, fromQty: first.minQty }
+    : { unitCents: s.singlePriceCents, fromQty: null }
+}

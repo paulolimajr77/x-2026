@@ -60,3 +60,13 @@ export function parseMoneyInput(text: string, locale: MoneyLocale): number | nul
   const cents = Number(intPart) * 100 + Number(fraction.padEnd(2, '0'))
   return Number.isSafeInteger(cents) && cents <= MAX_INPUT_CENTS ? cents : null
 }
+
+/** Centavos -> texto de um campo de valor ("15000" -> "150,00"). Volta por parseMoneyInput. */
+export function centsToInput(cents: number): string {
+  if (!Number.isInteger(cents) || cents < 0) {
+    throw new TypeError(
+      `Os centavos têm de ser um inteiro não negativo (recebido: ${String(cents)})`,
+    )
+  }
+  return `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')}`
+}
