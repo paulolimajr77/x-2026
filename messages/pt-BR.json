@@ -493,5 +493,69 @@
       "noneIsExclusive": "\"Sem especialidade\" não pode ser combinado com outras áreas.",
       "invalidValue": "Valor inválido."
     }
+  },
+  "hours": {
+    "title": "Horários e feriados",
+    "subtitle": "Define quando a clínica atende. A agenda avisa quando uma marcação cai fora do horário ou num feriado.",
+    "readOnly": "Você pode consultar os horários, mas não alterá-los.",
+    "days": {
+      "1": "Segunda-feira",
+      "2": "Terça-feira",
+      "3": "Quarta-feira",
+      "4": "Quinta-feira",
+      "5": "Sexta-feira",
+      "6": "Sábado",
+      "7": "Domingo"
+    },
+    "hoursCard": {
+      "title": "Horário de funcionamento",
+      "open": "Aberto",
+      "closed": "Fechado",
+      "start": "Início",
+      "end": "Fim",
+      "shortcuts": "Atalhos",
+      "save": "Salvar horários",
+      "saving": "Salvando...",
+      "saved": "Horários salvos."
+    },
+    "confirm": {
+      "text": "Confira os horários e confirme para a agenda passar a usá-los.",
+      "button": "Confirmar horários",
+      "confirming": "Confirmando..."
+    },
+    "holidays": {
+      "title": "Feriados",
+      "subtitle": "Os feriados nacionais já vêm marcados. Tire os que a clínica trabalha, ative os sugeridos e acrescente os da sua cidade.",
+      "year": "Ano",
+      "previousYear": "Ano anterior",
+      "nextYear": "Próximo ano",
+      "empty": "Nenhum feriado neste ano.",
+      "kind": {
+        "national": "Nacional",
+        "suggested": "Sugerido",
+        "custom": "Da clínica"
+      },
+      "remove": "Tirar",
+      "restore": "Devolver",
+      "delete": "Excluir",
+      "add": "Ativar",
+      "removedTitle": "Nacionais tirados",
+      "suggestedTitle": "Feriados sugeridos",
+      "newTitle": "Novo feriado",
+      "name": "Nome",
+      "day": "Dia",
+      "month": "Mês",
+      "create": "Adicionar feriado",
+      "creating": "Adicionando...",
+      "removedLabel": "{name} (tirado)"
+    },
+    "errors": {
+      "generic": "Não foi possível salvar. Tente de novo.",
+      "forbidden": "Você não tem permissão para esta ação.",
+      "invalidValue": "Valor inválido.",
+      "endBeforeStart": "O fim precisa ser depois do início.",
+      "invalidDay": "Esse dia não existe nesse mês.",
+      "duplicate": "Já existe um feriado nessa data ou com essa chave."
+    }
   }
 }
