@@ -4,7 +4,7 @@
 -- A concorrência (dois convites na última vaga) é testada em tests/e2e/team.spec.ts, porque
 -- precisa de duas transações de verdade.
 begin;
-select plan(78);
+select plan(94);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A (max_users 2) e B
@@ -23,7 +23,9 @@ insert into auth.users (id, email, email_confirmed_at) values
   ('15000000-0000-4000-8000-000000000005', 'gestor.a@teste150.local', now()),
   ('15000000-0000-4000-8000-000000000006', 'novo.a@teste150.local', now()),
   ('15000000-0000-4000-8000-000000000007', 'pendente@teste150.local', null),
-  ('15000000-0000-4000-8000-000000000008', 'plataforma@teste150.local', now());
+  ('15000000-0000-4000-8000-000000000008', 'plataforma@teste150.local', now()),
+  ('15000000-0000-4000-8000-000000000009', 'gestorown@teste150.local', now()),
+  ('15000000-0000-4000-8000-00000000000a', 'alvo@teste150.local', now());
 insert into public.platform_admins (user_id, reason)
   values ('15000000-0000-4000-8000-000000000008', 'teste 150');
 
@@ -65,9 +67,13 @@ select ok(
       and tgname in ('zz_guard_membership_limit', 'zz_guard_last_admin')),
   'os dois gatilhos de guarda estão em memberships'
 );
+select hasnt_function('public', 'team_add_invited', array['uuid','uuid','uuid','text','text','text'],
+  'team_add_invited não aceita mais uuid de usuário vindo do cliente');
+select has_function('public', 'team_add_invited', array['uuid','text','uuid','text','text','text'],
+  'team_add_invited recebe o e-mail');
 select ok(
-  not has_function_privilege('anon', 'public.team_add_invited(uuid,uuid,uuid,text,text,text)', 'EXECUTE')
-  and has_function_privilege('authenticated', 'public.team_add_invited(uuid,uuid,uuid,text,text,text)', 'EXECUTE')
+  not has_function_privilege('anon', 'public.team_add_invited(uuid,text,uuid,text,text,text)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.team_add_invited(uuid,text,uuid,text,text,text)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.team_list(uuid)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.platform_set_max_users(uuid,integer)', 'EXECUTE'),
   'funções team_* e platform_set_max_users: sem anon'
@@ -92,7 +98,7 @@ select throws_ok(
   $$ select public.team_check_invite('a1500000-0000-4000-8000-00000000000a', 'novo.a@teste150.local') $$,
   'P0L20', 'user_limit_reached', 'team_check_invite: clínica cheia recusa');
 select throws_ok(
-  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', '15000000-0000-4000-8000-000000000006',
+  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'novo.a@teste150.local',
        (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and name = 'Profissional'),
        'health_professional', 'Fisio', null) $$,
   'P0L20', 'user_limit_reached', 'team_add_invited: com 2 ativos e max 2, recusa');
@@ -123,9 +129,21 @@ select throws_ok(
   $$ select public.team_check_invite('a1500000-0000-4000-8000-00000000000a', 'isto nao e email') $$,
   '22023', 'invalid_email', 'e-mail inválido');
 
+-- Limite de consultas (enumeração): 3 por e-mail por hora e 30 por clínica por hora
+select lives_ok($$ select public.team_check_invite('a1500000-0000-4000-8000-00000000000a', 'limite@teste150.local') $$, 'consulta 1 do mesmo e-mail');
+select lives_ok($$ select public.team_check_invite('a1500000-0000-4000-8000-00000000000a', 'limite@teste150.local') $$, 'consulta 2 do mesmo e-mail');
+select lives_ok($$ select public.team_check_invite('a1500000-0000-4000-8000-00000000000a', 'LIMITE@teste150.local') $$, 'consulta 3 do mesmo e-mail (sem diferenciar caixa)');
+select throws_ok(
+  $$ select public.team_check_invite('a1500000-0000-4000-8000-00000000000a', 'limite@teste150.local') $$,
+  'P0L22', 'rate_limited', 'a 4ª consulta do mesmo e-mail na hora = rate_limited');
+select throws_ok(
+  $$ select public.team_check_invite('a1500000-0000-4000-8000-00000000000a', 'em.massa' || g || '@teste150.local')
+       from generate_series(1, 60) g $$,
+  'P0L22', 'rate_limited', 'varrer e-mails em laço estoura o teto da clínica = rate_limited');
+
 -- Convite de verdade: ocupa a vaga
 select lives_ok(
-  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', '15000000-0000-4000-8000-000000000006',
+  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'novo.a@teste150.local',
        (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and name = 'Profissional'),
        'health_professional', ' Fisioterapeuta ', ' Bem-vinda! ') $$,
   'team_add_invited cria o vínculo');
@@ -142,7 +160,7 @@ select throws_ok(
   $$ select public.team_set_status('a1500000-0000-4000-8000-00000000000a', 'd1500000-0000-4000-8000-000000000002', 'active') $$,
   'P0L20', 'user_limit_reached', 'reativar o inativo com a clínica cheia recusa');
 select throws_ok(
-  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', '15000000-0000-4000-8000-000000000006',
+  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'novo.a@teste150.local',
        (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and name = 'Profissional'),
        'health_professional', null, null) $$,
   'P0L20', 'user_limit_reached', 'clínica cheia: convidar de novo também recusa pelo limite');
@@ -176,29 +194,29 @@ select throws_ok(
 
 -- Validações de valor
 select throws_ok(
-  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', '15000000-0000-4000-8000-000000000006',
+  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'novo.a@teste150.local',
        (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and name = 'Profissional'),
        'dono', null, null) $$,
   '22023', 'invalid_value', 'tipo de colaborador desconhecido');
 select throws_ok(
-  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', '15000000-0000-4000-8000-000000000006',
+  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'novo.a@teste150.local',
        (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and name = 'Profissional'),
        'administrative', null, repeat('x', 281)) $$,
   '22023', 'invalid_value', 'mensagem com mais de 280 caracteres');
 select throws_ok(
-  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', '15000000-0000-4000-8000-000000000006',
+  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'novo.a@teste150.local',
        (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and name = 'Profissional'),
        'administrative', repeat('x', 61), null) $$,
   '22023', 'invalid_value', 'cargo com mais de 60 caracteres');
 select throws_ok(
-  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', '15000000-0000-4000-8000-0000000000ff',
+  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'inexistente@teste150.local',
        (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and name = 'Profissional'),
        'administrative', null, null) $$,
-  '22023', 'user_not_found', 'usuário que não existe');
+  '22023', 'user_not_found', 'e-mail sem conta = user_not_found');
 
 -- Perfil de outra clínica
 select throws_ok(
-  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', '15000000-0000-4000-8000-000000000006',
+  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'novo.a@teste150.local',
        (select id from public.roles where organization_id = 'b1500000-0000-4000-8000-00000000000b' and name = 'Profissional'),
        'administrative', null, null) $$,
   '22023', 'invalid_role', 'perfil da clínica B ao convidar para A = invalid_role');
@@ -241,7 +259,7 @@ update public.memberships set status = 'active', deactivated_at = null where id 
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', '15000000-0000-4000-8000-000000000002', 'role', 'authenticated', 'aal', 'aal1')::text, true);
 select throws_ok(
-  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', '15000000-0000-4000-8000-000000000006',
+  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'novo.a@teste150.local',
        (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and name = 'Profissional'),
        'administrative', null, null) $$,
   '42501', 'forbidden', 'Profissional: team_add_invited = forbidden');
@@ -276,7 +294,7 @@ select throws_ok(
   $$ select * from public.team_usage('a1500000-0000-4000-8000-00000000000a') $$,
   '42501', 'forbidden', 'administrador de B: team_usage(A) = forbidden');
 select throws_ok(
-  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', '15000000-0000-4000-8000-000000000006',
+  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'novo.a@teste150.local',
        (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and name = 'Profissional'),
        'administrative', null, null) $$,
   '42501', 'forbidden', 'administrador de B: team_add_invited(A) = forbidden');
@@ -308,21 +326,21 @@ values ('d1500000-0000-4000-8000-000000000005', 'a1500000-0000-4000-8000-0000000
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', '15000000-0000-4000-8000-000000000005', 'role', 'authenticated', 'aal', 'aal1')::text, true);
 select throws_ok(
-  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', '15000000-0000-4000-8000-000000000006',
+  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'novo.a@teste150.local',
        (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and name = 'Administrador(a)'),
        'administrative', null, null) $$,
   '22023', 'role_exceeds_own', 'Gestor não convida para o perfil protegido');
 select throws_ok(
-  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', '15000000-0000-4000-8000-000000000006',
+  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'novo.a@teste150.local',
        (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and name = 'Profissional'),
        'administrative', null, null) $$,
   '22023', 'role_exceeds_own', 'Gestor não entrega perfil com permissão que ele não tem (Profissional tem agenda)');
 select lives_ok(
-  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', '15000000-0000-4000-8000-000000000006',
+  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'novo.a@teste150.local',
        'c1500000-0000-4000-8000-000000000001', 'administrative', null, null) $$,
   'Gestor convida para um perfil que ele mesmo tem por inteiro');
 select throws_ok(
-  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', '15000000-0000-4000-8000-000000000002',
+  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'prof.a@teste150.local',
        'c1500000-0000-4000-8000-000000000001', 'administrative', null, null) $$,
   '23505', 'already_member', 'convidar quem já tem vínculo (mesmo inativo) = already_member');
 select throws_ok(
@@ -411,6 +429,72 @@ select throws_ok(
   '22023', 'invalid_max_users', 'limite 501 recusado');
 reset role;
 select is((select max_users from public.organizations where slug = 'teste-150-a'), 10, 'max_users virou 10');
+
+-- ===========================================================================
+-- Escopo, nível e hierarquia (ninguém dá o que não tem, nem mais largo, nem mais alto)
+-- ===========================================================================
+reset role;
+select set_config('request.jwt.claims', '', true); -- postgres sem sessão de usuário
+update public.organizations set max_users = 20 where slug = 'teste-150-a';
+insert into public.roles (id, organization_id, name) values
+  ('c1500000-0000-4000-8000-000000000002', 'a1500000-0000-4000-8000-00000000000a', 'GestorOwn'),
+  ('c1500000-0000-4000-8000-000000000003', 'a1500000-0000-4000-8000-00000000000a', 'AgendaTeam'),
+  ('c1500000-0000-4000-8000-000000000004', 'a1500000-0000-4000-8000-00000000000a', 'AgendaOwn'),
+  ('c1500000-0000-4000-8000-000000000005', 'a1500000-0000-4000-8000-00000000000a', 'AgendaFree');
+insert into public.role_permissions (role_id, organization_id, permission_key, scope, level) values
+  ('c1500000-0000-4000-8000-000000000002', 'a1500000-0000-4000-8000-00000000000a', 'clinic_settings.team_view', null, null),
+  ('c1500000-0000-4000-8000-000000000002', 'a1500000-0000-4000-8000-00000000000a', 'clinic_settings.team_manage', null, null),
+  ('c1500000-0000-4000-8000-000000000002', 'a1500000-0000-4000-8000-00000000000a', 'agenda.view', 'own', null),
+  ('c1500000-0000-4000-8000-000000000002', 'a1500000-0000-4000-8000-00000000000a', 'agenda.change_status', 'own', 'via_record'),
+  ('c1500000-0000-4000-8000-000000000003', 'a1500000-0000-4000-8000-00000000000a', 'agenda.view', 'team', null),
+  ('c1500000-0000-4000-8000-000000000004', 'a1500000-0000-4000-8000-00000000000a', 'agenda.view', 'own', null),
+  ('c1500000-0000-4000-8000-000000000005', 'a1500000-0000-4000-8000-00000000000a', 'agenda.view', 'own', null),
+  ('c1500000-0000-4000-8000-000000000005', 'a1500000-0000-4000-8000-00000000000a', 'agenda.change_status', 'own', 'free');
+insert into public.memberships (id, organization_id, user_id, collaborator_type, status, role_id) values
+  ('d1500000-0000-4000-8000-000000000009', 'a1500000-0000-4000-8000-00000000000a', '15000000-0000-4000-8000-000000000009', 'administrative', 'active', 'c1500000-0000-4000-8000-000000000002');
+-- Convite pendente de um ADMINISTRADOR (feito pelo postgres) e um administrador ativo
+insert into public.memberships (id, organization_id, user_id, collaborator_type, status, role_id, invited_at)
+values ('d1500000-0000-4000-8000-00000000000b', 'a1500000-0000-4000-8000-00000000000a',
+        '15000000-0000-4000-8000-000000000007', 'administrative', 'invited',
+        (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and is_protected), now());
+update public.memberships set status = 'active' where id = 'd1500000-0000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claims', json_build_object('sub', '15000000-0000-4000-8000-000000000009', 'role', 'authenticated', 'aal', 'aal1')::text, true);
+select throws_ok(
+  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'alvo@teste150.local',
+       'c1500000-0000-4000-8000-000000000003', 'administrative', null, null) $$,
+  '22023', 'role_exceeds_own', 'escopo "own" não entrega perfil com escopo "team"');
+select throws_ok(
+  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'alvo@teste150.local',
+       'c1500000-0000-4000-8000-000000000005', 'administrative', null, null) $$,
+  '22023', 'role_exceeds_own', 'nível "via_record" não entrega perfil com nível "free"');
+select lives_ok(
+  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'alvo@teste150.local',
+       'c1500000-0000-4000-8000-000000000004', 'administrative', null, null) $$,
+  'mesmo escopo e nível menor: passa');
+select throws_ok(
+  $$ select public.team_update_member('a1500000-0000-4000-8000-00000000000a', 'd1500000-0000-4000-8000-000000000001',
+       (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and is_protected),
+       'health_professional', 'Dono') $$,
+  '22023', 'role_exceeds_own', 'Gestor não edita tipo/cargo de um Administrador (mesmo sem trocar o perfil)');
+select throws_ok(
+  $$ select public.team_cancel_invite('a1500000-0000-4000-8000-00000000000a', 'd1500000-0000-4000-8000-00000000000b') $$,
+  '22023', 'role_exceeds_own', 'Gestor não cancela convite de um Administrador');
+reset role;
+select is((select status from public.memberships where id = 'd1500000-0000-4000-8000-00000000000b'), 'invited',
+  'o convite do administrador continua lá');
+select is((select job_title from public.memberships where id = 'd1500000-0000-4000-8000-000000000001'), null,
+  'o cargo do administrador não mudou');
+set local role authenticated;
+select set_config('request.jwt.claims', json_build_object('sub', '15000000-0000-4000-8000-000000000001', 'role', 'authenticated', 'aal', 'aal1')::text, true);
+select lives_ok(
+  $$ select public.team_cancel_invite('a1500000-0000-4000-8000-00000000000a', 'd1500000-0000-4000-8000-00000000000b') $$,
+  'o próprio Administrador cancela esse convite');
+select set_config('request.jwt.claims', json_build_object('sub', '15000000-0000-4000-8000-000000000003', 'role', 'authenticated', 'aal', 'aal1')::text, true);
+select throws_ok(
+  $$ select public.team_cancel_invite('b1500000-0000-4000-8000-00000000000b', 'd1500000-0000-4000-8000-000000000009') $$,
+  '22023', 'not_invited', 'administrador de B não cancela vínculo de A pela clínica B');
+reset role;
 
 select * from finish();
 rollback;

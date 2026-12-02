@@ -226,10 +226,10 @@ test('Profissional não acessa a tela de equipe (404)', async ({ page }) => {
 
 test('duas pessoas convidando ao mesmo tempo para a última vaga: só um convite passa', async () => {
   await db('update public.organizations set max_users = 4 where id = $1', [ORG_PT])
-  const users = await db<{ id: string }>(
+  await db(
     `insert into auth.users (id, email, email_confirmed_at)
      values (gen_random_uuid(), 'corrida1@teste.local', now()), (gen_random_uuid(), 'corrida2@teste.local', now())
-     returning id`,
+     `,
   )
   const [{ id: role }] = await db<{ id: string }>(
     `select id from public.roles where organization_id = $1 and name = 'Profissional'`,
@@ -246,10 +246,10 @@ test('duas pessoas convidando ao mesmo tempo para a última vaga: só um convite
     ])
     return c
   }
-  const invite = (c: Client, userId: string) =>
+  const invite = (c: Client, email: string) =>
     c.query('select public.team_add_invited($1, $2, $3, $4, null, null)', [
       ORG_PT,
-      userId,
+      email,
       role,
       'administrative',
     ])
@@ -257,9 +257,9 @@ test('duas pessoas convidando ao mesmo tempo para a última vaga: só um convite
   const first = await open()
   const second = await open()
   try {
-    await invite(first, users[0].id) // ocupa a última vaga e segura a trava da clínica
+    await invite(first, 'corrida1@teste.local') // ocupa a última vaga e segura a trava da clínica
     let secondDone = false
-    const secondCall = invite(second, users[1].id).then(
+    const secondCall = invite(second, 'corrida2@teste.local').then(
       () => ({ ok: true as const }),
       (e: Error & { code?: string }) => ({ ok: false as const, message: e.message, code: e.code }),
     )

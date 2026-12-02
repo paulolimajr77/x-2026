@@ -52,6 +52,8 @@ const DB_ERRORS: Record<string, string> = {
   role_exceeds_own: 'roleExceedsOwn',
   cannot_deactivate_self: 'cannotDeactivateSelf',
   last_admin: 'lastAdmin',
+  rate_limited: 'rateLimited',
+  user_not_found: 'inviteFailed',
   forbidden: 'forbidden',
   not_found: 'notFound',
   not_invited: 'notInvited',

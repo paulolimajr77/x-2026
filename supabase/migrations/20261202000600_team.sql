@@ -26,6 +26,34 @@ alter table public.memberships
   add column invite_message text check (char_length(invite_message) <= 280),
   add column deactivated_at timestamptz;
 
+-- Limites de consulta da equipe (enumeração de e-mails): reaproveitam app.email_requests com
+-- tipos próprios. team_check = por e-mail; team_check_org e team_add_org = por clínica.
+alter table app.email_requests drop constraint email_requests_kind_check;
+alter table app.email_requests add constraint email_requests_kind_check
+  check (kind in ('recovery', 'invite', 'magiclink', 'team_check', 'team_check_org', 'team_add_org'));
+
+create or replace function app.team_rate_ok(p_key text, p_kind text, p_limit integer)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_hash text := encode(sha256(convert_to(p_key, 'utf8')), 'hex');
+begin
+  perform pg_advisory_xact_lock(hashtextextended(v_hash || ':' || p_kind, 0));
+  if (select count(*) from app.email_requests r
+       where r.email_sha256 = v_hash and r.kind = p_kind
+         and r.requested_at > now() - interval '1 hour') >= p_limit then
+    return false;
+  end if;
+  insert into app.email_requests (email_sha256, kind) values (v_hash, p_kind);
+  return true;
+end;
+$$;
+
+revoke all on function app.team_rate_ok(text, text, integer) from public, anon, authenticated, service_role;
+
 -- ---------------------------------------------------------------------------
 -- Limite de usuários (BEFORE INSERT/UPDATE em memberships)
 -- ---------------------------------------------------------------------------
@@ -170,8 +198,17 @@ begin
       return 'role_exceeds_own';
     end if;
   elsif exists (
-    select 1 from public.role_permissions rp
-     where rp.role_id = p_role and not app.has_permission(p_org, rp.permission_key)
+    -- Em NENHUMA permissão o perfil alvo pode ser mais largo (escopo) nem mais alto (nível)
+    -- do que o do chamador.
+    select 1
+      from public.role_permissions rp
+      join public.permission_catalog c on c.key = rp.permission_key
+     where rp.role_id = p_role
+       and (not app.has_permission(p_org, rp.permission_key)
+            or (rp.scope = 'team' and app.permission_scope(p_org, rp.permission_key) = 'own')
+            or (rp.level is not null and c.levels is not null
+                and coalesce(array_position(c.levels, rp.level), 0)
+                    > coalesce(array_position(c.levels, app.permission_level(p_org, rp.permission_key)), 0)))
   ) then
     return 'role_exceeds_own';
   end if;
@@ -231,7 +268,6 @@ $$;
 create or replace function public.team_check_invite(p_org uuid, p_email text)
 returns text
 language plpgsql
-stable
 security definer
 set search_path = ''
 as $$
@@ -245,6 +281,11 @@ begin
   perform app.team_require(p_org, 'clinic_settings.team_manage');
   if not app.is_valid_email(v_email) then
     raise exception using errcode = '22023', message = 'invalid_email';
+  end if;
+  -- Antes de olhar auth.users: 3 consultas por e-mail e 30 por clínica, por hora.
+  if not app.team_rate_ok(v_email, 'team_check', 3)
+     or not app.team_rate_ok(p_org::text, 'team_check_org', 30) then
+    raise exception using errcode = 'P0L22', message = 'rate_limited';
   end if;
 
   select u.id, u.email_confirmed_at into v_user, v_confirmed
@@ -270,7 +311,7 @@ end;
 $$;
 
 create or replace function public.team_add_invited(
-  p_org uuid, p_user_id uuid, p_role_id uuid, p_collaborator_type text,
+  p_org uuid, p_email text, p_role_id uuid, p_collaborator_type text,
   p_job_title text, p_message text
 )
 returns uuid
@@ -282,9 +323,13 @@ declare
   v_title text := nullif(btrim(coalesce(p_job_title, '')), '');
   v_message text := nullif(btrim(coalesce(p_message, '')), '');
   v_problem text;
+  v_user uuid;
   v_id uuid;
 begin
   perform app.team_require(p_org, 'clinic_settings.team_manage');
+  if not app.team_rate_ok(p_org::text, 'team_add_org', 30) then
+    raise exception using errcode = 'P0L22', message = 'rate_limited';
+  end if;
   if p_collaborator_type is null or p_collaborator_type not in ('administrative', 'health_professional') then
     raise exception using errcode = '22023', message = 'invalid_value';
   end if;
@@ -296,7 +341,11 @@ begin
   if v_problem is not null then
     raise exception using errcode = '22023', message = v_problem;
   end if;
-  if p_user_id is null or not exists (select 1 from auth.users u where u.id = p_user_id and u.deleted_at is null) then
+  -- O uuid nunca vem do cliente: resolve pelo e-mail, dentro da função.
+  select u.id into v_user from auth.users u
+   where lower(u.email) = lower(btrim(coalesce(p_email, ''))) and u.deleted_at is null
+   order by u.created_at limit 1;
+  if v_user is null then
     raise exception using errcode = '22023', message = 'user_not_found';
   end if;
 
@@ -305,7 +354,7 @@ begin
       (organization_id, user_id, role_id, collaborator_type, job_title, status,
        invited_at, invited_by, invite_message)
     values
-      (p_org, p_user_id, p_role_id, p_collaborator_type, v_title, 'invited',
+      (p_org, v_user, p_role_id, p_collaborator_type, v_title, 'invited',
        now(), auth.uid(), v_message)
     returning id into v_id;
   exception when unique_violation then
@@ -362,13 +411,24 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_role uuid;
+  v_problem text;
 begin
   perform app.team_require(p_org, 'clinic_settings.team_manage');
-  delete from public.memberships m
+  select m.role_id into v_role from public.memberships m
    where m.id = p_membership_id and m.organization_id = p_org and m.status = 'invited';
   if not found then
     raise exception using errcode = '22023', message = 'not_invited';
   end if;
+  if v_role is not null then
+    v_problem := app.team_role_problem(p_org, v_role);
+    if v_problem is not null then
+      raise exception using errcode = '22023', message = v_problem;
+    end if;
+  end if;
+  delete from public.memberships m
+   where m.id = p_membership_id and m.organization_id = p_org and m.status = 'invited';
 end;
 $$;
 
@@ -398,13 +458,13 @@ begin
   if not found then
     raise exception using errcode = '22023', message = 'not_found';
   end if;
-  -- Quem muda o perfil de alguém precisa poder entregar o perfil de antes e o de depois.
-  if v_current is distinct from p_role_id then
-    v_problem := coalesce(app.team_role_problem(p_org, p_role_id),
-                          case when v_current is null then null else app.team_role_problem(p_org, v_current) end);
-    if v_problem is not null then
-      raise exception using errcode = '22023', message = v_problem;
-    end if;
+  -- Quem edita alguém precisa poder entregar o perfil ATUAL dele (mesmo sem trocá-lo) e o novo.
+  v_problem := case when v_current is null then null else app.team_role_problem(p_org, v_current) end;
+  if v_problem is null and v_current is distinct from p_role_id then
+    v_problem := app.team_role_problem(p_org, p_role_id);
+  end if;
+  if v_problem is not null then
+    raise exception using errcode = '22023', message = v_problem;
   end if;
 
   update public.memberships m
@@ -509,7 +569,7 @@ begin
     'public.team_list(uuid)',
     'public.team_usage(uuid)',
     'public.team_check_invite(uuid,text)',
-    'public.team_add_invited(uuid,uuid,uuid,text,text,text)',
+    'public.team_add_invited(uuid,text,uuid,text,text,text)',
     'public.team_invite_target(uuid,uuid)',
     'public.team_touch_invite(uuid,uuid)',
     'public.team_cancel_invite(uuid,uuid)',

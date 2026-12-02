@@ -59,6 +59,7 @@ describe('mapTeamDbError', () => {
     ['role_exceeds_own', 'roleExceedsOwn'],
     ['cannot_deactivate_self', 'cannotDeactivateSelf'],
     ['last_admin', 'lastAdmin'],
+    ['rate_limited', 'rateLimited'],
     ['forbidden', 'forbidden'],
     ['not_found', 'notFound'],
     ['not_invited', 'notInvited'],

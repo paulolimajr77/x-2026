@@ -53,7 +53,7 @@ function dbFailure(error: { message: string }, orgId: string, field?: string): T
     : fail(key)
 }
 
-type LinkResult = { ok: true; userId: string | null; url: string } | { ok: false; error: string }
+type LinkResult = { ok: true; url: string } | { ok: false; error: string }
 
 /**
  * Pede ao Auth o link do convite (cria a conta nova, sem mandar e-mail) ou de entrada
@@ -76,7 +76,7 @@ async function issueLink(email: string, kind: 'new_user' | 'existing_user'): Pro
   const url = new URL('/auth/accept', canonicalOrigin())
   url.searchParams.set('token_hash', tokenHash)
   url.searchParams.set('type', type)
-  return { ok: true, userId: data.user?.id ?? null, url: url.toString() }
+  return { ok: true, url: url.toString() }
 }
 
 async function sendInvite(
@@ -132,15 +132,15 @@ export async function inviteMember(_: TeamFormState, fd: FormData): Promise<Team
     )
   const kind = check.data === 'existing_user' ? 'existing_user' : 'new_user'
 
-  // 2. Link do Auth (cria a conta nova); o id do usuário vem do próprio retorno.
+  // 2. Link do Auth (cria a conta nova, se for o caso).
   const link = await issueLink(v.email, kind)
   if (!link.ok) return fail(link.error)
-  if (!link.userId) return fail('inviteFailed')
 
-  // 3. O vínculo "convidado" (o banco trava o limite DE NOVO, com a clínica travada).
+  // 3. O vínculo "convidado": o banco acha o usuário pelo e-mail (o uuid nunca vem do cliente)
+  // e trava o limite DE NOVO, com a clínica travada.
   const added = await client.rpc('team_add_invited', {
     p_org: org.id,
-    p_user_id: link.userId,
+    p_email: v.email,
     p_role_id: v.roleId,
     p_collaborator_type: v.collaboratorType,
     p_job_title: v.jobTitle,
