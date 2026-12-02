@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -12,8 +12,17 @@ const config: EmailConfig = {
 }
 const msg = { to: 'a@b.pt', subject: 'Assunto', html: '<p>oi</p>', text: 'oi' }
 
+// Pastas temporárias criadas pelo teste em andamento.
+const outboxDirs: string[] = []
+function tempOutbox(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'outbox-'))
+  outboxDirs.push(dir)
+  return join(dir, 'out.jsonl')
+}
+
 afterEach(() => {
   vi.unstubAllEnvs()
+  for (const dir of outboxDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
 describe('sendEmail (resend)', () => {
@@ -91,7 +100,7 @@ describe('sendEmail (resend)', () => {
 
 describe('sendEmail (log)', () => {
   it('acrescenta a mensagem no arquivo de saída e não chama o fetch', async () => {
-    const file = join(mkdtempSync(join(tmpdir(), 'outbox-')), 'out.jsonl')
+    const file = tempOutbox()
     vi.stubEnv('EMAIL_TRANSPORT', 'log')
     vi.stubEnv('EMAIL_OUTBOX_FILE', file)
     vi.stubEnv('NODE_ENV', 'test')
@@ -112,7 +121,7 @@ describe('sendEmail (log)', () => {
   })
 
   it('produção com a flag explícita funciona', async () => {
-    const file = join(mkdtempSync(join(tmpdir(), 'outbox-')), 'out.jsonl')
+    const file = tempOutbox()
     vi.stubEnv('EMAIL_TRANSPORT', 'log')
     vi.stubEnv('EMAIL_OUTBOX_FILE', file)
     vi.stubEnv('NODE_ENV', 'production')
