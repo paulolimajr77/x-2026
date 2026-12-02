@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 import { AppHeader } from '@/components/layout/app-header'
 import { AppShell } from '@/components/layout/AppShell'
 import type { SidebarItem } from '@/components/layout/Sidebar'
-import { checkPermission, getActiveOrg, getUserOrgs, hasModule } from '@/lib/auth/guards'
+import { getActiveOrg, getMyPermissions, getUserOrgs, hasModule } from '@/lib/auth/guards'
 import { NAV, neededModules, neededPermissions, visibleNav } from '@/lib/nav'
 import { getSessionUser } from '@/lib/supabase/server'
 
@@ -18,14 +18,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!org) redirect('/no-clinic')
   const orgs = await getUserOrgs()
 
-  const permissionKeys = neededPermissions(NAV)
+  // As permissões vêm numa consulta só (my_permissions); o menu não pergunta chave por chave.
   const moduleKeys = neededModules(NAV)
-  const [permissionResults, moduleResults, t] = await Promise.all([
-    Promise.all(permissionKeys.map((k) => checkPermission(k))),
+  const [grants, moduleResults, t] = await Promise.all([
+    getMyPermissions(),
     Promise.all(moduleKeys.map((m) => hasModule(m))),
     getTranslations(),
   ])
-  const allowed = new Set(permissionKeys.filter((_, i) => permissionResults[i].allowed))
+  const allowed = new Set(neededPermissions(NAV).filter((k) => grants.has(k)))
   const enabled = new Set(moduleKeys.filter((_, i) => moduleResults[i]))
 
   const items: SidebarItem[] = visibleNav(

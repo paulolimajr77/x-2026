@@ -366,5 +366,132 @@
     "submit": "Guardar e entrar",
     "tooWeak": "Palavra-passe fraca: use pelo menos 10 caracteres, com letras e números.",
     "failed": "Não foi possível guardar a palavra-passe. O convite pode ter expirado; peça um novo."
+  },
+  "settingsNav": {
+    "title": "Definições",
+    "menuLabel": "Menu de definições",
+    "groups": {
+      "clinic": "Clínica",
+      "account": "Conta"
+    },
+    "profile": "Dados da clínica",
+    "team": "Equipa e acessos",
+    "services": "Serviços",
+    "rooms": "Salas",
+    "hours": "Horários",
+    "payments": "Formas de pagamento",
+    "import": "Importar dados"
+  },
+  "clinicProfile": {
+    "title": "Dados da clínica",
+    "subtitle": "Estas informações aparecem nos documentos e nas mensagens enviadas aos utentes.",
+    "missing": "{count, plural, one {Falta # dado} other {Faltam # dados}}",
+    "complete": "Dados completos",
+    "completeLink": "Completar",
+    "fields": {
+      "legal_name": "nome",
+      "tax_id": "documento fiscal",
+      "email": "e-mail",
+      "phone": "telefone",
+      "address": "morada"
+    },
+    "edit": "Editar",
+    "save": "Guardar",
+    "saving": "A guardar...",
+    "notProvided": "Não indicado",
+    "readOnly": "Pode consultar estes dados, mas não os alterar.",
+    "noName": "Clínica sem nome registado",
+    "cards": {
+      "identification": "Identificação",
+      "legalRep": "Responsável legal (opcional)",
+      "contact": "Contacto",
+      "social": "Redes e site",
+      "address": "Morada",
+      "segments": "Áreas de atuação e equipa"
+    },
+    "accountType": {
+      "label": "Tipo de conta",
+      "company": "Pessoa coletiva",
+      "individual": "Pessoa singular",
+      "changeHint": "Ao passar para pessoa singular, o nome comercial e o responsável legal são removidos ao guardar. Utentes, agenda, vendas e lançamentos não mudam."
+    },
+    "labels": {
+      "legalName": {
+        "company": "Denominação social",
+        "individual": "Nome completo"
+      },
+      "tradeName": "Nome comercial",
+      "taxId": {
+        "cnpj": "CNPJ",
+        "cpf": "CPF",
+        "nif": "NIF"
+      },
+      "email": "E-mail da clínica",
+      "phone": "Telefone ou telemóvel",
+      "website": "Site",
+      "instagram": "Instagram",
+      "facebook": "Facebook",
+      "linkedin": "LinkedIn",
+      "youtube": "YouTube",
+      "tiktok": "TikTok",
+      "postalCode": "Código postal",
+      "state": "Distrito",
+      "city": "Localidade",
+      "district": "Freguesia",
+      "street": "Morada",
+      "streetNumber": "Número de porta",
+      "complement": "Andar ou complemento",
+      "legalRepName": "Nome completo",
+      "legalRepRole": "Cargo ou função",
+      "legalRepEmail": "E-mail",
+      "legalRepPhone": "Telefone",
+      "specialties": "Áreas de atuação",
+      "teamSize": "Dimensão da equipa"
+    },
+    "placeholders": {
+      "cnpj": "00.000.000/0000-00",
+      "cpf": "000.000.000-00",
+      "nif": "000 000 000",
+      "phone": "912 345 678",
+      "postalCode": "0000-000",
+      "social": "Ligação ou @utilizador"
+    },
+    "hints": {
+      "email": "Aparece nos documentos e nas mensagens aos utentes.",
+      "social": "Aceita a ligação completa ou só o utilizador.",
+      "legalRep": "Preencha se o responsável for diferente de quem administra a conta. Para remover, deixe todos os campos vazios.",
+      "specialties": "Ao escolher uma área, ela fica registada para os modelos que virão nas próximas versões."
+    },
+    "specialties": {
+      "physiotherapy": "Fisioterapia",
+      "pilates_pe": "Pilates e Educação Física",
+      "psychology": "Psicologia",
+      "nutrition": "Nutrição",
+      "speech_therapy": "Terapia da fala",
+      "occupational_therapy": "Terapia ocupacional",
+      "aesthetics": "Estética",
+      "medicine": "Medicina",
+      "dentistry": "Medicina dentária",
+      "none": "Sem especialidade"
+    },
+    "teamSize": {
+      "solo": "Só eu",
+      "2_5": "2 a 5",
+      "6_10": "6 a 10",
+      "10_plus": "Mais de 10",
+      "unset": "Não indicado"
+    },
+    "errors": {
+      "generic": "Não foi possível guardar agora. Tente novamente.",
+      "forbidden": "Não tem permissão para alterar estes dados.",
+      "tooLong": "Texto demasiado longo.",
+      "invalidEmail": "E-mail inválido.",
+      "invalidPhone": "Telefone inválido. Indique o número com 9 dígitos.",
+      "invalidTaxId": "Documento inválido. Confira os números.",
+      "invalidWebsite": "Endereço do site inválido.",
+      "invalidPostalCode": "Código postal inválido. Utilize o formato 0000-000.",
+      "noneIsExclusive": "\"Sem especialidade\" não pode ser combinado com outras áreas.",
+      "invalidValue": "Valor inválido."
+    }
   }
 }
