@@ -1,13 +1,29 @@
 'use client'
+import { Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useActionState, useState } from 'react'
+import { useActionState, useId, useState } from 'react'
 import { SidePanel } from '@/components/layout/SidePanel'
+import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { createClinic, type AdminFormState } from '@/lib/admin/actions'
 import { getCountryConfig, type CountryCode } from '@/lib/country'
+import { CURRENCY_SYMBOL } from './clinic-format'
 
 const INITIAL: AdminFormState = { error: null }
 const FORM_ID = 'new-clinic-form'
-const SYMBOL = { EUR: '€', BRL: 'R$' } as const
+
+function Row({ label, children }: { label: string; children: (id: string) => React.ReactNode }) {
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      {children(id)}
+    </div>
+  )
+}
 
 export function NewClinicPanel() {
   const t = useTranslations('admin')
@@ -18,13 +34,10 @@ export function NewClinicPanel() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="rounded-md bg-brand px-4 py-2 text-sm text-primary-foreground"
-      >
+      <Button type="button" onClick={() => setOpen(true)}>
+        <Plus aria-hidden="true" />
         {t('list.newClinic')}
-      </button>
+      </Button>
       <SidePanel
         open={open}
         onClose={() => setOpen(false)}
@@ -33,83 +46,77 @@ export function NewClinicPanel() {
         actionFormId={FORM_ID}
         actionDisabled={pending}
       >
-        <form id={FORM_ID} action={action} className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-sm">
-            {t('form.name')}
-            <input
-              name="name"
-              required
-              maxLength={120}
-              className="rounded-md border bg-background px-3 py-2"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            {t('form.slug')}
-            <input
-              name="slug"
-              required
-              minLength={3}
-              maxLength={60}
-              pattern="[a-z0-9]+(-[a-z0-9]+)*"
-              className="rounded-md border bg-background px-3 py-2"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            {t('form.country')}
-            <select
-              name="country"
-              value={country}
-              onChange={(e) => setCountry(e.target.value as CountryCode)}
-              className="rounded-md border bg-background px-3 py-2"
-            >
-              <option value="BR">{t('countries.BR')}</option>
-              <option value="PT">{t('countries.PT')}</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            {t('form.currency')}
-            <input
-              name="currency"
-              value={cfg.currency}
-              readOnly
-              aria-label={SYMBOL[cfg.currency]}
-              className="rounded-md border bg-muted px-3 py-2"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            {t('form.locale')}
-            <select
-              key={`l-${country}`}
-              name="locale"
-              defaultValue={cfg.defaultLocale}
-              className="rounded-md border bg-background px-3 py-2"
-            >
-              <option value="pt-BR">pt-BR</option>
-              <option value="pt-PT">pt-PT</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            {t('form.timezone')}
-            <input
-              key={`t-${country}`}
-              name="timezone"
-              defaultValue={cfg.defaultTimezone}
-              className="rounded-md border bg-background px-3 py-2"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            {t('form.adminEmail')}
-            <input
-              type="email"
-              name="adminEmail"
-              required
-              className="rounded-md border bg-background px-3 py-2"
-            />
-          </label>
+        <form id={FORM_ID} action={action} className="flex flex-col gap-4">
+          <Row label={t('form.name')}>
+            {(id) => <Input id={id} name="name" required maxLength={120} />}
+          </Row>
+          <Row label={t('form.slug')}>
+            {(id) => (
+              <Input
+                id={id}
+                name="slug"
+                required
+                minLength={3}
+                maxLength={60}
+                pattern="[a-z0-9]+(-[a-z0-9]+)*"
+              />
+            )}
+          </Row>
+          <Row label={t('form.country')}>
+            {(id) => (
+              <NativeSelect
+                id={id}
+                name="country"
+                value={country}
+                onChange={(e) => setCountry(e.target.value as CountryCode)}
+              >
+                <NativeSelectOption value="BR">{t('countries.BR')}</NativeSelectOption>
+                <NativeSelectOption value="PT">{t('countries.PT')}</NativeSelectOption>
+              </NativeSelect>
+            )}
+          </Row>
+          <Row label={t('form.currency')}>
+            {(id) => (
+              <Input
+                id={id}
+                name="currency"
+                value={cfg.currency}
+                readOnly
+                aria-label={CURRENCY_SYMBOL[cfg.currency]}
+                className="bg-muted"
+              />
+            )}
+          </Row>
+          <Row label={t('form.locale')}>
+            {(id) => (
+              <NativeSelect
+                id={id}
+                key={`l-${country}`}
+                name="locale"
+                defaultValue={cfg.defaultLocale}
+              >
+                <NativeSelectOption value="pt-BR">pt-BR</NativeSelectOption>
+                <NativeSelectOption value="pt-PT">pt-PT</NativeSelectOption>
+              </NativeSelect>
+            )}
+          </Row>
+          <Row label={t('form.timezone')}>
+            {(id) => (
+              <Input
+                id={id}
+                key={`t-${country}`}
+                name="timezone"
+                defaultValue={cfg.defaultTimezone}
+              />
+            )}
+          </Row>
+          <Row label={t('form.adminEmail')}>
+            {(id) => <Input id={id} type="email" name="adminEmail" required />}
+          </Row>
           {state.error ? (
-            <p role="alert" className="text-sm text-destructive" data-testid="admin-form-error">
+            <Alert variant="danger" data-testid="admin-form-error">
               {t(`errors.${state.error as 'generic'}`)}
-            </p>
+            </Alert>
           ) : null}
         </form>
       </SidePanel>

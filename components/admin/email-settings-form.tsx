@@ -1,10 +1,17 @@
 'use client'
+import { Send } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useActionState, useState, useTransition } from 'react'
+import { useActionState, useId, useState, useTransition } from 'react'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { saveEmailSettings, sendTestEmail, type EmailFormState } from '@/lib/email/actions'
 
 const INITIAL: EmailFormState = { status: 'idle' }
-const input = 'rounded-md border bg-background px-3 py-2'
 
 export function EmailSettingsForm({
   initial,
@@ -12,6 +19,8 @@ export function EmailSettingsForm({
   initial: { last4: string | null; fromEmail: string; fromName: string; replyTo: string }
 }) {
   const t = useTranslations('adminEmail')
+  const tAdmin = useTranslations('admin')
+  const formId = useId()
   const [replacing, setReplacing] = useState(initial.last4 === null)
   const [state, action, pending] = useActionState(async (prev: EmailFormState, fd: FormData) => {
     const result = await saveEmailSettings(prev, fd)
@@ -22,116 +31,135 @@ export function EmailSettingsForm({
   const [testState, setTestState] = useState<EmailFormState>(INITIAL)
   const [testing, startTest] = useTransition()
 
+  const field = (
+    name: 'fromEmail' | 'fromName' | 'replyTo',
+    type: 'email' | 'text',
+    required = false,
+  ) => (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={`${formId}-${name}`}>{t(name)}</Label>
+      <Input
+        id={`${formId}-${name}`}
+        type={type}
+        name={name}
+        required={required}
+        defaultValue={initial[name]}
+      />
+    </div>
+  )
+
   return (
-    <div className="flex max-w-xl flex-col gap-6">
-      <form action={action} className="flex flex-col gap-4" data-testid="email-form">
-        <label className="flex flex-col gap-1 text-sm">
-          {t('provider')}
-          <select name="provider" disabled className={input} defaultValue="resend">
-            <option value="resend">{t('providerResend')}</option>
-          </select>
-        </label>
+    <>
+      <PageHeader
+        breadcrumb={`${tAdmin('platform')} / ${t('group')}`}
+        title={t('title')}
+        subtitle={t('description')}
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={testing}
+              onClick={() => startTest(async () => setTestState(await sendTestEmail()))}
+              data-testid="email-send-test"
+            >
+              <Send aria-hidden="true" />
+              {t('sendTest')}
+            </Button>
+            <Button type="submit" form={formId} disabled={pending}>
+              {t('save')}
+            </Button>
+          </>
+        }
+      />
 
-        <div className="flex flex-col gap-1 text-sm">
-          <span>{t('apiKey')}</span>
-          {replacing ? (
-            <div className="flex gap-2">
-              <input
-                type="password"
-                name="apiKey"
-                autoComplete="off"
-                placeholder={t('apiKeyPlaceholder')}
-                aria-label={t('apiKey')}
-                className={`${input} flex-1`}
-                data-testid="email-api-key"
-              />
-              {initial.last4 ? (
-                <button
-                  type="button"
-                  onClick={() => setReplacing(false)}
-                  className="rounded-md border px-3 py-2"
-                >
-                  {t('apiKeyCancel')}
-                </button>
-              ) : null}
+      {state.status === 'saved' ? (
+        <Alert variant="ok" role="status" className="mb-4" data-testid="email-saved">
+          {t('saved')}
+        </Alert>
+      ) : null}
+      {state.status === 'error' && state.error ? (
+        <Alert variant="danger" className="mb-4" data-testid="email-error">
+          {t(`errors.${state.error}`)}
+        </Alert>
+      ) : null}
+
+      <form
+        id={formId}
+        action={action}
+        className="grid items-start gap-4 desk:grid-cols-2"
+        data-testid="email-form"
+      >
+        <Card className="min-w-0">
+          <CardContent className="flex flex-col gap-3.5">
+            <h2 className="text-[1.1em] font-semibold">{t('provider')}</h2>
+            <NativeSelect name="provider" disabled aria-label={t('provider')} defaultValue="resend">
+              <NativeSelectOption value="resend">{t('providerResend')}</NativeSelectOption>
+            </NativeSelect>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium">{t('apiKey')}</span>
+              {replacing ? (
+                <div className="flex flex-wrap gap-2">
+                  <Input
+                    type="password"
+                    name="apiKey"
+                    autoComplete="off"
+                    placeholder={t('apiKeyPlaceholder')}
+                    aria-label={t('apiKey')}
+                    className="min-w-0 flex-1 basis-48"
+                    data-testid="email-api-key"
+                  />
+                  {initial.last4 ? (
+                    <Button type="button" variant="outline" onClick={() => setReplacing(false)}>
+                      {t('apiKeyCancel')}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="flex flex-col items-start gap-2">
+                  <span
+                    data-testid="email-key-last4"
+                    className="flex min-h-10 w-full items-center rounded-lg border bg-muted px-3 font-mono"
+                  >
+                    {`••••${initial.last4}`}
+                  </span>
+                  <Button type="button" variant="outline" onClick={() => setReplacing(true)}>
+                    {t('apiKeyReplace')}
+                  </Button>
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="flex items-center gap-3">
-              <span data-testid="email-key-last4" className="font-mono">
-                {`••••${initial.last4}`}
-              </span>
-              <button
-                type="button"
-                onClick={() => setReplacing(true)}
-                className="rounded-md border px-3 py-1"
-              >
-                {t('apiKeyReplace')}
-              </button>
-            </div>
-          )}
-        </div>
+          </CardContent>
+        </Card>
 
-        <label className="flex flex-col gap-1 text-sm">
-          {t('fromEmail')}
-          <input
-            type="email"
-            name="fromEmail"
-            required
-            defaultValue={initial.fromEmail}
-            className={input}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          {t('fromName')}
-          <input type="text" name="fromName" defaultValue={initial.fromName} className={input} />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          {t('replyTo')}
-          <input type="email" name="replyTo" defaultValue={initial.replyTo} className={input} />
-        </label>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="submit"
-            disabled={pending}
-            className="rounded-md bg-brand px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
-          >
-            {t('save')}
-          </button>
-          {state.status === 'saved' ? (
-            <p role="status" data-testid="email-saved" className="text-sm">
-              {t('saved')}
-            </p>
-          ) : null}
-          {state.status === 'error' && state.error ? (
-            <p role="alert" data-testid="email-error" className="text-sm text-destructive">
-              {t(`errors.${state.error}`)}
-            </p>
-          ) : null}
-        </div>
+        <Card className="min-w-0">
+          <CardContent className="flex flex-col gap-3.5">
+            <h2 className="text-[1.1em] font-semibold">{t('sender')}</h2>
+            {field('fromEmail', 'email', true)}
+            {field('fromName', 'text')}
+            {field('replyTo', 'email')}
+          </CardContent>
+        </Card>
       </form>
 
-      <div className="flex flex-wrap items-center gap-3 border-t pt-4">
-        <button
-          type="button"
-          disabled={testing}
-          onClick={() => startTest(async () => setTestState(await sendTestEmail()))}
-          className="rounded-md border px-4 py-2 text-sm disabled:opacity-50"
-          data-testid="email-send-test"
-        >
-          {t('sendTest')}
-        </button>
-        {testState.status === 'tested' ? (
-          <p role="status" data-testid="email-tested" className="text-sm">
-            {t('testSent')}
-          </p>
-        ) : null}
-        {testState.status === 'error' && testState.error ? (
-          <p role="alert" data-testid="email-test-error" className="text-sm text-destructive">
-            {t(`errors.${testState.error}`)}
-          </p>
-        ) : null}
-      </div>
-    </div>
+      {testState.status === 'tested' || (testState.status === 'error' && testState.error) ? (
+        <Card className="mt-4">
+          <CardContent className="flex flex-col gap-3">
+            <h2 className="text-[1.1em] font-semibold">{t('lastTest')}</h2>
+            {testState.status === 'tested' ? (
+              <Alert variant="ok" role="status" data-testid="email-tested">
+                {t('testSent')}
+              </Alert>
+            ) : (
+              <Alert variant="danger" data-testid="email-test-error">
+                {t(`errors.${testState.error!}`)}
+              </Alert>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <p className="mt-4 text-xs text-muted-foreground">{t('envHint')}</p>
+    </>
   )
 }

@@ -1,10 +1,28 @@
-import { getTranslations } from 'next-intl/server'
+import { ChevronLeft } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { getTranslations } from 'next-intl/server'
+import { CURRENCY_SYMBOL, MEMBER_STATUS_BADGE } from '@/components/admin/clinic-format'
 import { InviteAdminForm } from '@/components/admin/invite-admin-form'
+import { MaxUsersField } from '@/components/admin/MaxUsersField'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { Alert } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { setMaxUsers, setModule } from '@/lib/admin/actions'
 import { getClinic, getClinicUsage, listMembers, listModules } from '@/lib/admin/data'
+import { ADMIN_LOCALE } from '@/lib/admin/locale'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const ADMIN_ERRORS = [
@@ -24,7 +42,6 @@ const ADMIN_ERRORS = [
   'belowCurrentUsage',
   'generic',
 ]
-const SYMBOL = { EUR: '€', BRL: 'R$' } as const
 
 export default async function ClinicDetailPage({
   params,
@@ -36,7 +53,7 @@ export default async function ClinicDetailPage({
   const { id } = await params
   if (!UUID.test(id)) notFound()
   const sp = await searchParams
-  const t = await getTranslations('admin')
+  const t = await getTranslations({ locale: ADMIN_LOCALE, namespace: 'admin' })
   const clinic = await getClinic(id)
   if (!clinic) notFound()
   const [modules, members, usage] = await Promise.all([
@@ -46,153 +63,170 @@ export default async function ClinicDetailPage({
   ])
   const errKey = typeof sp.erro === 'string' ? sp.erro : null
   const error = errKey && ADMIN_ERRORS.includes(errKey) ? errKey : null
+  const symbol = CURRENCY_SYMBOL[clinic.currency]
+  const data = [
+    [t('list.country'), t(`countries.${clinic.country}`)],
+    [t('list.currency'), symbol],
+    [t('detail.locale'), clinic.locale],
+    [t('detail.timezone'), clinic.timezone],
+    [t('list.statusCol'), t(`statusOne.${clinic.status}`)],
+  ]
 
   return (
     <>
-      <p className="mb-2 text-sm">
-        <Link href="/admin/clinics" className="text-brand hover:underline">
+      <Button asChild variant="link" className="mb-1 h-8 px-0">
+        <Link href="/admin/clinics">
+          <ChevronLeft aria-hidden="true" />
           {t('backToList')}
         </Link>
-      </p>
-      <PageHeader title={clinic.name} subtitle={clinic.slug} />
+      </Button>
+      <PageHeader
+        breadcrumb={`${t('platform')} / ${t('clinics')}`}
+        title={clinic.name}
+        subtitle={clinic.slug}
+      />
 
       {error ? (
-        <p
-          role="alert"
-          className="mb-4 rounded-md border border-destructive px-3 py-2 text-sm text-destructive"
-          data-testid="admin-error"
-        >
+        <Alert variant="danger" className="mb-4" data-testid="admin-error">
           {t(`errors.${error as 'generic'}`)}
-        </p>
+        </Alert>
       ) : null}
 
-      <section className="mb-8 rounded-lg border bg-card p-4" aria-labelledby="sec-data">
-        <h2 id="sec-data" className="mb-3 font-semibold">
-          {t('detail.data')}
-        </h2>
-        <dl className="grid gap-2 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-muted-foreground">{t('list.country')}</dt>
-            <dd>{t(`countries.${clinic.country}`)}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{t('list.currency')}</dt>
-            <dd>{SYMBOL[clinic.currency]}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{t('detail.locale')}</dt>
-            <dd>{clinic.locale}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{t('detail.timezone')}</dt>
-            <dd>{clinic.timezone}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{t('list.statusCol')}</dt>
-            <dd>{t(`statusOne.${clinic.status}`)}</dd>
-          </div>
-        </dl>
-      </section>
+      <div className="grid items-start gap-4 desk:grid-cols-2">
+        <Card className="min-w-0" role="region" aria-labelledby="sec-modules">
+          <CardContent>
+            <h2 id="sec-modules" className="pb-3 text-[1.1em] font-semibold">
+              {t('detail.modules')}
+            </h2>
+            <ul>
+              {modules.map((m) => (
+                <li key={m.module_key} className="border-t py-3">
+                  <form
+                    action={setModule.bind(null, id, m.module_key)}
+                    className="flex flex-col gap-2"
+                    data-testid={`module-${m.module_key}`}
+                  >
+                    <label className="flex min-h-11 items-center justify-between gap-3">
+                      <span className="min-w-0 font-bold break-words">
+                        {t(`modulesNames.${m.module_key as 'ai_agent'}`)}
+                      </span>
+                      {/* Interruptor no desenho; para o leitor de tela é uma caixa de marcar. A
+                          chave remonta com o valor salvo, porque o envio zera o formulário. */}
+                      <Switch
+                        key={String(m.enabled)}
+                        role="checkbox"
+                        name="enabled"
+                        defaultChecked={m.enabled}
+                      />
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                        <span className="text-xs text-muted-foreground">
+                          {t('detail.allowance')} ({symbol})
+                        </span>
+                        <Input
+                          name="allowance"
+                          inputMode="decimal"
+                          defaultValue={
+                            m.ai_allowance_cents === null
+                              ? ''
+                              : (m.ai_allowance_cents / 100).toFixed(2)
+                          }
+                          className="w-28"
+                        />
+                      </label>
+                      <Button type="submit" variant="outline">
+                        {t('detail.save')}
+                      </Button>
+                    </div>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
 
-      <section className="mb-8 rounded-lg border bg-card p-4" aria-labelledby="sec-users">
-        <h2 id="sec-users" className="mb-3 font-semibold">
-          {t('detail.maxUsers')}
-        </h2>
-        <form
-          action={setMaxUsers.bind(null, id)}
-          className="flex flex-wrap items-center gap-3"
-          data-testid="max-users-form"
-        >
-          <label className="flex items-center gap-2 text-sm">
-            <span className="text-muted-foreground">{t('detail.maxUsers')}</span>
-            <input
-              name="maxUsers"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={500}
-              defaultValue={usage.max}
-              className="w-24 rounded-md border bg-background px-2 py-1"
-            />
-          </label>
-          <span className="text-sm text-muted-foreground" data-testid="max-users-usage">
-            {t('detail.usage', { used: usage.used })}
-          </span>
-          <button type="submit" className="rounded-md border px-3 py-1 text-sm">
-            {t('detail.save')}
-          </button>
-        </form>
-        <p className="mt-2 text-xs text-muted-foreground">{t('detail.maxUsersHelp')}</p>
-      </section>
-
-      <section className="mb-8 rounded-lg border bg-card p-4" aria-labelledby="sec-modules">
-        <h2 id="sec-modules" className="mb-3 font-semibold">
-          {t('detail.modules')}
-        </h2>
-        <ul className="flex flex-col gap-3">
-          {modules.map((m) => (
-            <li key={m.module_key}>
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card role="region" aria-labelledby="sec-users">
+            <CardContent className="flex flex-col gap-3">
+              <h2 id="sec-users" className="text-[1.1em] font-semibold">
+                {t('detail.maxUsers')}
+              </h2>
               <form
-                action={setModule.bind(null, id, m.module_key)}
-                className="flex flex-wrap items-center gap-3"
-                data-testid={`module-${m.module_key}`}
+                action={setMaxUsers.bind(null, id)}
+                className="flex flex-col items-start gap-3"
+                data-testid="max-users-form"
               >
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name="enabled" defaultChecked={m.enabled} />
-                  <span>{t(`modulesNames.${m.module_key as 'ai_agent'}`)}</span>
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <span className="text-muted-foreground">
-                    {t('detail.allowance')} ({SYMBOL[clinic.currency]})
+                <div className="flex flex-wrap items-center gap-3">
+                  <MaxUsersField key={usage.max} initial={usage.max} />
+                  <span className="text-muted-foreground" data-testid="max-users-usage">
+                    {t('detail.usage', { used: usage.used })}
                   </span>
-                  <input
-                    name="allowance"
-                    inputMode="decimal"
-                    defaultValue={
-                      m.ai_allowance_cents === null ? '' : (m.ai_allowance_cents / 100).toFixed(2)
-                    }
-                    className="w-28 rounded-md border bg-background px-2 py-1"
-                  />
-                </label>
-                <button type="submit" className="rounded-md border px-3 py-1 text-sm">
-                  {t('detail.save')}
-                </button>
+                </div>
+                <Button type="submit">{t('detail.save')}</Button>
               </form>
-            </li>
-          ))}
-        </ul>
-      </section>
+              <p className="text-xs text-muted-foreground">{t('detail.maxUsersHelp')}</p>
+            </CardContent>
+          </Card>
 
-      <section className="rounded-lg border bg-card p-4" aria-labelledby="sec-members">
-        <h2 id="sec-members" className="mb-3 font-semibold">
+          <Card role="region" aria-labelledby="sec-data">
+            <CardContent className="flex flex-col gap-3">
+              <h2 id="sec-data" className="text-[1.1em] font-semibold">
+                {t('detail.data')}
+              </h2>
+              <dl className="flex flex-col gap-2">
+                {data.map(([label, value]) => (
+                  <div key={label} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-3">
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className="font-semibold break-words">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      <Card className="mt-4 gap-0 py-0" role="region" aria-labelledby="sec-members">
+        <h2 id="sec-members" className="px-[18px] py-4 text-[1.1em] font-semibold max-tab:px-3.5">
           {t('detail.members')}
         </h2>
         {members.length === 0 ? (
-          <>
-            <p className="mb-3 text-sm text-muted-foreground">{t('detail.noMembers')}</p>
+          <div className="flex flex-col gap-3 border-t p-[18px] max-tab:p-3.5">
+            <p className="text-muted-foreground">{t('detail.noMembers')}</p>
             <InviteAdminForm orgId={id} />
-          </>
+          </div>
         ) : (
-          <table className="w-full text-left text-sm" data-testid="members-table">
-            <thead className="text-muted-foreground">
-              <tr>
-                <th className="py-1">{t('detail.email')}</th>
-                <th className="py-1">{t('detail.role')}</th>
-                <th className="py-1">{t('detail.statusCol')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {members.map((m) => (
-                <tr key={m.user_id}>
-                  <td className="py-1">{m.email}</td>
-                  <td className="py-1">{m.role_name ?? '—'}</td>
-                  <td className="py-1">{t(`memberStatus.${m.status as 'active'}`)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="border-t">
+            <Table className="table-cards" data-testid="members-table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('detail.email')}</TableHead>
+                  <TableHead>{t('detail.role')}</TableHead>
+                  <TableHead>{t('detail.statusCol')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {members.map((m) => (
+                  <TableRow key={m.user_id}>
+                    <TableCell data-label={t('detail.email')} className="whitespace-normal">
+                      <span className="break-all">{m.email}</span>
+                    </TableCell>
+                    <TableCell data-label={t('detail.role')} className="whitespace-normal">
+                      <span className="break-words">{m.role_name ?? '—'}</span>
+                    </TableCell>
+                    <TableCell data-label={t('detail.statusCol')}>
+                      <Badge variant={MEMBER_STATUS_BADGE[m.status] ?? 'neutral'}>
+                        {t(`memberStatus.${m.status as 'active'}`)}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         )}
-      </section>
+      </Card>
     </>
   )
 }

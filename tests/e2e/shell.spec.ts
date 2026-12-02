@@ -5,6 +5,7 @@ import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
 import { ensurePlatformAdmin } from './helpers/platform-admin'
 import { createTempMember, removeTempMember, type TempMember } from './helpers/temp-member'
+import { totp } from './helpers/totp'
 
 const DEV_PASSWORD = 'senha-dev-local-123'
 
@@ -711,4 +712,93 @@ test('todas as telas de entrada usam o mesmo cartão', async ({ page }) => {
   await page.goto('/admin/mfa')
   await expect(page.getByTestId('mfa-secret')).toBeVisible()
   await expectAuthCard(page)
+})
+
+// Pessoa deste teste que é administradora da plataforma E tem uma clínica em pt-PT.
+const OWNER: TempMember = {
+  userId: '0a000000-0000-4000-8000-0000000012c8',
+  orgId: '0b000000-0000-4000-8000-0000000012c8',
+  slug: 'clinica-do-dono',
+  orgName: 'Clínica do Dono',
+  email: 'dono.plataforma@teste.local',
+  password: DEV_PASSWORD,
+  role: 'admin',
+}
+
+test('a administração tem a casca da plataforma, em pt-BR, e cabe no tablet e no celular', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  await createTempMember(OWNER)
+  await db(
+    `insert into public.platform_admins (user_id, reason) values ($1, 'usuário de teste E2E')`,
+    [OWNER.userId],
+  )
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await login(page, OWNER.email)
+    await page.goto('/admin')
+    await expect(page).toHaveURL(/\/admin\/mfa$/)
+    const secret = (await page.getByTestId('mfa-secret').textContent())?.trim() ?? ''
+    // A clínica é pt-PT, mas a administração fala pt-BR.
+    await page.getByLabel(ptBR.admin.mfa.code).fill(totp(secret))
+    await page.getByRole('button', { name: ptBR.admin.mfa.verify }).click()
+    await expect(page).toHaveURL(/\/admin$/)
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: ptBR.admin.dashboardTitle }),
+    ).toBeVisible()
+    await expect(page.getByText(ptBR.admin.modeNotice)).toBeVisible()
+    await expect(page.getByRole('link', { name: ptBR.admin.exitToClinic })).toHaveAttribute(
+      'href',
+      '/',
+    )
+    // Só o que funciona: Painel, Clínicas e E-mail.
+    const menu = page.getByTestId('sidebar-desktop')
+    await expect(menu.getByRole('link')).toHaveText([
+      ptBR.admin.dashboard,
+      ptBR.admin.clinics,
+      ptBR.adminEmail.nav,
+    ])
+
+    await menu.getByTestId('admin-nav-clinics').click()
+    await expect(page).toHaveURL(/\/admin\/clinics$/)
+    await expect(menu.getByTestId('admin-nav-clinics')).toHaveAttribute('aria-current', 'page')
+
+    // Tablet: menu só de ícones, com botão que abre o menu inteiro.
+    await page.setViewportSize({ width: 834, height: 1100 })
+    await page.getByRole('button', { name: ptBR.shell.openFullMenu }).click()
+    await expect(page.getByTestId('drawer').getByTestId('admin-nav-email')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('drawer')).toHaveCount(0)
+
+    // Celular: a lista vira cartões, com "Abrir" à vista, e nada rola de lado.
+    await page.setViewportSize({ width: 390, height: 800 })
+    const row = page.getByTestId(`clinic-row-${OWNER.slug}`)
+    await expect(row.locator(`td[data-label="${ptBR.admin.list.members}"]`)).toBeVisible()
+    const open = row.getByRole('link', { name: ptBR.admin.list.open, exact: true })
+    await open.scrollIntoViewIfNeeded()
+    await expect(open).toBeInViewport({ ratio: 1 })
+    expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+
+    await open.click()
+    await expect(page).toHaveURL(new RegExp(`/admin/clinics/${OWNER.orgId}$`))
+    await expect(page.getByTestId('members-table')).toBeVisible()
+    expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+
+    await page.getByRole('button', { name: ptBR.shell.openMenu }).click()
+    await page.getByTestId('drawer').getByTestId('admin-nav-email').click()
+    await expect(page).toHaveURL(/\/admin\/email$/)
+    await expect(page.getByTestId('drawer')).toHaveCount(0)
+    await expect(page.getByTestId('email-send-test')).toBeVisible()
+    expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+
+    await page.getByRole('link', { name: ptBR.admin.exitToClinic }).click()
+    await expect(page.getByTestId('topbar-clinic-name')).toHaveText(OWNER.orgName)
+    await expect(page.locator('html')).toHaveAttribute('lang', 'pt-PT')
+  } finally {
+    await db('delete from public.platform_admins where user_id = $1', [OWNER.userId])
+    await removeTempMember(OWNER)
+  }
 })

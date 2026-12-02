@@ -377,7 +377,8 @@
       "statusCol": "Situação",
       "members": "Usuários",
       "open": "Abrir",
-      "actions": "Ações"
+      "actions": "Ações",
+      "since": "desde {date}"
     },
     "form": {
       "title": "Nova clínica",
@@ -409,7 +410,9 @@
       "createdAt": "Criada em",
       "maxUsers": "Máximo de usuários",
       "maxUsersHelp": "Inclui pessoas ativas e convidadas.",
-      "usage": "{used} em uso"
+      "usage": "{used} em uso",
+      "decrease": "Diminuir",
+      "increase": "Aumentar"
     },
     "modulesNames": {
       "auto_messages": "Mensagens automáticas",

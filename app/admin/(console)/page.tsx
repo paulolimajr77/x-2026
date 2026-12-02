@@ -1,29 +1,39 @@
-import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
+import { getTranslations } from 'next-intl/server'
+import { ClinicsCard } from '@/components/admin/ClinicsCard'
+import { NewClinicPanel } from '@/components/admin/new-clinic-panel'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { clinicCounts } from '@/lib/admin/data'
+import { Card, CardContent } from '@/components/ui/card'
+import { clinicCounts, listClinics } from '@/lib/admin/data'
+import { ADMIN_LOCALE } from '@/lib/admin/locale'
 
 export default async function AdminHome() {
-  const t = await getTranslations('admin')
-  const counts = await clinicCounts()
+  const t = await getTranslations({ locale: ADMIN_LOCALE, namespace: 'admin' })
+  const [counts, clinics] = await Promise.all([clinicCounts(), listClinics({})])
 
   return (
     <>
-      <PageHeader title={t('dashboard')} />
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <PageHeader
+        breadcrumb={t('platform')}
+        title={t('dashboardTitle')}
+        subtitle={t('dashboardSubtitle')}
+        actions={<NewClinicPanel />}
+      />
+      <ul className="mb-4 grid grid-cols-2 gap-4 desk:grid-cols-4">
         {counts.map((c) => (
-          <li
-            key={c.status}
-            className="rounded-lg border bg-card p-4"
-            data-testid={`count-${c.status}`}
-          >
-            <Link href={`/admin/clinics?status=${c.status}`} className="block">
-              <span className="block text-3xl font-semibold text-ink">{c.total}</span>
-              <span className="text-sm text-muted-foreground">{t(`status.${c.status}`)}</span>
+          <li key={c.status} className="min-w-0" data-testid={`count-${c.status}`}>
+            <Link href={`/admin/clinics?status=${c.status}`} className="block h-full rounded-xl">
+              <Card className="h-full transition-colors hover:bg-muted">
+                <CardContent className="flex flex-col gap-1.5">
+                  <span className="text-muted-foreground">{t(`status.${c.status}`)}</span>
+                  <span className="font-heading text-3xl font-bold text-ink">{c.total}</span>
+                </CardContent>
+              </Card>
             </Link>
           </li>
         ))}
       </ul>
+      <ClinicsCard clinics={clinics} />
     </>
   )
 }
