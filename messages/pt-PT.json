@@ -665,5 +665,44 @@
       "invalidVatRate": "Taxa de IVA inválida: de 0 a 100.",
       "vatReasonRequired": "Informe o motivo da isenção de IVA."
     }
+  },
+  "paymentSettings": {
+    "title": "Formas de pagamento",
+    "subtitle": "Escolha as formas de pagamento que a sua clínica aceita.",
+    "notice": "As formas aceites aparecem ao registar vendas, receitas e despesas. Os registos antigos não mudam.",
+    "acceptedTitle": "Aceites",
+    "notAcceptedTitle": "Não aceites",
+    "counter": "{accepted} de {total}",
+    "notAcceptedCount": "{count}",
+    "groups": {
+      "means": "Meios de pagamento",
+      "platforms": "Convénios e plataformas"
+    },
+    "remove": "Remover",
+    "accept": "Aceitar",
+    "emptyMeans": "Todas as formas de pagamento estão aceites.",
+    "emptyPlatforms": "Todos os convénios estão aceites.",
+    "emptyAccepted": "Nenhuma forma aceite neste grupo.",
+    "readOnly": "Pode ver as formas de pagamento, mas não as alterar.",
+    "hints": {
+      "pix": "Transferência instantânea",
+      "cash": "Pagamento em numerário",
+      "debit_card": "No terminal de pagamento",
+      "credit_card": "A pronto ou em prestações",
+      "boleto": "Bancário, com vencimento",
+      "bank_transfer": "Transferência entre bancos",
+      "wallet_link": "Apple Pay, Google Pay e ligação de pagamento",
+      "wellhub": "Convénio com repasse da plataforma",
+      "totalpass": "Convénio com repasse da plataforma",
+      "other": "Qualquer meio fora da lista",
+      "mbway": "Pagamento pelo telemóvel",
+      "multibanco": "Referência Multibanco",
+      "sepa_transfer": "Transferência bancária em euros"
+    },
+    "errors": {
+      "generic": "Não foi possível guardar. Tente novamente.",
+      "forbidden": "Não tem permissão para alterar as formas de pagamento.",
+      "invalid_payment_method": "Esta forma de pagamento não existe para o país da clínica."
+    }
   }
 }
