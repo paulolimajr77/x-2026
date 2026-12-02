@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { Client } from 'pg'
 import ptBR from '../../messages/pt-BR.json' with { type: 'json' }
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
+import { createTempMember, removeTempMember, type TempMember } from './helpers/temp-member'
 
 // Senha FALSA e pública dos usuários do seed local (a mesma de supabase/seed.sql).
 const DEV_PASSWORD = 'senha-dev-local-123'
@@ -42,8 +43,8 @@ test('admin.pt entra e vê o Início em pt-PT', async ({ page }) => {
   await expect(page.getByText(ptBR.home.welcome)).toHaveCount(0)
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-PT')
   await expect(page.getByTestId('active-clinic-name')).toHaveText(ORG_PT.name)
-  // Uma clínica só: sem seletor.
-  await expect(page.locator('#clinic-switcher')).toHaveCount(0)
+  // Uma clínica só: o cartão da clínica não vira botão de troca.
+  await expect(page.getByTestId('clinic-switcher')).toHaveCount(0)
 })
 
 test('usuário de duas clínicas troca de clínica e o nome no menu muda', async ({ page }) => {
@@ -51,16 +52,16 @@ test('usuário de duas clínicas troca de clínica e o nome no menu muda', async
 
   // Primeira clínica válida (vínculo mais antigo; empate pelo id): a BR, em pt-BR.
   await expect(page.getByTestId('active-clinic-name')).toHaveText(ORG_BR.name)
-  await page.getByLabel(ptBR.header.switchClinic).selectOption(ORG_PT.id)
-  await page.getByRole('button', { name: ptBR.header.switchSubmit, exact: true }).click()
+  await page.getByTestId('clinic-switcher').click()
+  await page.getByRole('button', { name: ORG_PT.name }).click()
 
   await expect(page.getByTestId('active-clinic-name')).toHaveText(ORG_PT.name)
   // O idioma acompanha a clínica ativa.
   await expect(page.getByText(ptPT.home.welcome)).toBeVisible()
 
   // E volta.
-  await page.getByLabel(ptPT.header.switchClinic).selectOption(ORG_BR.id)
-  await page.getByRole('button', { name: ptPT.header.switchSubmit, exact: true }).click()
+  await page.getByTestId('clinic-switcher').click()
+  await page.getByRole('button', { name: ORG_BR.name }).click()
   await expect(page.getByTestId('active-clinic-name')).toHaveText(ORG_BR.name)
   await expect(page.getByText(ptBR.home.welcome)).toBeVisible()
 })
@@ -158,21 +159,42 @@ test('cookie active_org adulterado não troca a clínica (vale a do próprio usu
   }
 })
 
+// Pessoa e clínica só deste teste: "Sair" encerra todas as sessões da pessoa, e os registros de
+// outro teste com a mesma pessoa se misturariam.
+const LEAVER: TempMember = {
+  userId: '0a000000-0000-4000-8000-0000000012c1',
+  orgId: '0b000000-0000-4000-8000-0000000012c1',
+  slug: 'clinica-sair',
+  orgName: 'Clínica do Teste de Saída',
+  email: 'quem.sai@teste.local',
+  password: DEV_PASSWORD,
+  role: 'Profissional',
+}
+
 test('sair encerra a sessão e registra logout', async ({ page }) => {
-  const [{ now }] = await query<{ now: Date }>('select now() as now', [])
-  await login(page, 'prof.pt@teste.local')
-  await expect(page.getByTestId('active-clinic-name')).toHaveText(ORG_PT.name)
+  await createTempMember(LEAVER)
+  try {
+    const [{ now }] = await query<{ now: Date }>('select now() as now', [])
+    await login(page, LEAVER.email)
+    await expect(page.getByTestId('active-clinic-name')).toHaveText(LEAVER.orgName)
 
-  await page.getByRole('button', { name: ptPT.header.logout, exact: true }).click()
-  await expect(page).toHaveURL(/\/login$/)
-  await page.goto('/')
-  await expect(page).toHaveURL(/\/login$/)
+    // O cartão do usuário mostra o nome (parte do e-mail) e o perfil do próprio vínculo.
+    const me = page.getByTestId('user-card')
+    await expect(me).toContainText('quem.sai')
+    await expect(me).toContainText('Profissional')
+    await me.getByRole('button', { name: ptPT.header.logout, exact: true }).click()
+    await expect(page).toHaveURL(/\/login$/)
+    await page.goto('/')
+    await expect(page).toHaveURL(/\/login$/)
 
-  const rows = await query<{ action: string }>(
-    `select action from app.audit_log
-      where actor_user_id = '0a000000-0000-4000-8000-000000000003' and occurred_at >= $1
-        and action in ('login', 'logout') order by id`,
-    [now],
-  )
-  expect(rows.map((r) => r.action)).toEqual(['login', 'logout'])
+    const rows = await query<{ action: string }>(
+      `select action from app.audit_log
+        where actor_user_id = $1 and occurred_at >= $2
+          and action in ('login', 'logout') order by id`,
+      [LEAVER.userId, now],
+    )
+    expect(rows.map((r) => r.action)).toEqual(['login', 'logout'])
+  } finally {
+    await removeTempMember(LEAVER)
+  }
 })

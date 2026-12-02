@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server'
 import { notFound, redirect } from 'next/navigation'
 import { ClinicProfileView } from '@/components/settings/clinic-profile/ClinicProfileView'
+import { SettingsHeader } from '@/components/settings/SettingsHeader'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { emptyClinicProfile, type ClinicProfile } from '@/lib/clinic/profile'
 import { visibleSettingsGroups } from '@/lib/settings-nav'
@@ -33,8 +34,7 @@ export default async function ClinicProfilePage() {
 
   return (
     <>
-      <h2 className="text-xl font-semibold text-ink">{t('title')}</h2>
-      <p className="mt-1 mb-6 text-sm text-muted-foreground">{t('subtitle')}</p>
+      <SettingsHeader title={t('title')} subtitle={t('subtitle')} />
       <ClinicProfileView
         profile={profile}
         country={org.country}

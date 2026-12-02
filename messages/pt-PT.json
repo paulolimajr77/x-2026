@@ -35,9 +35,7 @@
     "adminLink": "Ir para a administração"
   },
   "header": {
-    "activeClinic": "Clínica ativa",
     "switchClinic": "Mudar de clínica",
-    "switchSubmit": "Mudar",
     "logout": "Sair"
   },
   "permissions": {
@@ -231,9 +229,9 @@
     "sales": "Vendas",
     "finance": "Financeiro",
     "reports": "Relatórios",
-    "agents": "Agentes",
-    "flows": "Fluxos",
-    "knowledge": "Base de conhecimento",
+    "agents": "Agentes de IA",
+    "flows": "Follow-up",
+    "knowledge": "Conhecimento",
     "channels": "Canais",
     "settings": "Definições"
   },
@@ -241,12 +239,19 @@
     "mainMenu": "Menu principal",
     "openMenu": "Abrir menu",
     "closeMenu": "Fechar menu",
-    "groupAi": "Inteligência artificial",
+    "groupAi": "Inteligência",
     "close": "Fechar",
     "cancel": "Cancelar",
     "videoWatch": "Ver o vídeo",
     "videoDismiss": "Dispensar",
-    "moreActions": "Mais ações"
+    "moreActions": "Mais ações",
+    "groupCare": "Atendimento",
+    "groupBusiness": "Negócio",
+    "groupSettings": "Clínica",
+    "collapseMenu": "Recolher menu",
+    "expandMenu": "Expandir menu",
+    "openFullMenu": "Abrir menu completo",
+    "userMenu": "Menu do utilizador: {name}"
   },
   "playground": {
     "title": "Mostruário das peças",
@@ -459,15 +464,18 @@
     "menuLabel": "Menu de definições",
     "groups": {
       "clinic": "Clínica",
+      "templates": "Modelos",
       "account": "Conta"
     },
     "profile": "Dados da clínica",
     "team": "Equipa e acessos",
     "services": "Serviços",
     "rooms": "Salas",
-    "hours": "Horários",
+    "hours": "Horários e feriados",
     "payments": "Formas de pagamento",
-    "import": "Importar dados"
+    "import": "Importar dados",
+    "openMenu": "Menu de definições",
+    "closeMenu": "Fechar menu de definições"
   },
   "clinicProfile": {
     "title": "Dados da clínica",

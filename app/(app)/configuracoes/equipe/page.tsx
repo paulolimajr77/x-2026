@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { TeamView } from '@/components/settings/team/TeamView'
+import { SettingsHeader } from '@/components/settings/SettingsHeader'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { visibleSettingsGroups } from '@/lib/settings-nav'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
@@ -57,8 +58,7 @@ export default async function TeamPage({ searchParams }: Props) {
   if (tab === 'roles') {
     return (
       <>
-        <h2 className="text-xl font-semibold text-ink">{t('title')}</h2>
-        <p className="mt-1 mb-6 text-sm text-muted-foreground">{t('subtitle')}</p>
+        <SettingsHeader title={t('title')} subtitle={t('subtitle')} />
         {tabs}
         <p className="text-sm text-muted-foreground" data-testid="roles-placeholder">
           {t('rolesPlaceholder.description')}
@@ -85,8 +85,7 @@ export default async function TeamPage({ searchParams }: Props) {
 
   return (
     <>
-      <h2 className="text-xl font-semibold text-ink">{t('title')}</h2>
-      <p className="mt-1 mb-6 text-sm text-muted-foreground">{t('subtitle')}</p>
+      <SettingsHeader title={t('title')} subtitle={t('subtitle')} />
       {tabs}
       <TeamView
         members={(membersRes.data ?? []) as TeamMember[]}

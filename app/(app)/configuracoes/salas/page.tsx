@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server'
 import { notFound, redirect } from 'next/navigation'
 import { RoomsView } from '@/components/settings/rooms/RoomsView'
+import { SettingsHeader } from '@/components/settings/SettingsHeader'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import type { Room } from '@/lib/rooms'
 import { visibleSettingsGroups } from '@/lib/settings-nav'
@@ -31,8 +32,7 @@ export default async function RoomsPage() {
   const t = await getTranslations('rooms')
   return (
     <>
-      <h2 className="text-xl font-semibold text-ink">{t('title')}</h2>
-      <p className="mt-1 mb-6 text-sm text-muted-foreground">{t('subtitle')}</p>
+      <SettingsHeader title={t('title')} subtitle={t('subtitle')} />
       <RoomsView
         rooms={(data ?? []) as Room[]}
         canEdit={grants.has('clinic_settings.rooms_edit')}

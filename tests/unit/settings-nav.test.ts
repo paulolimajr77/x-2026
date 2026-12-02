@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PERMISSIONS, type PermissionKey } from '@/lib/permissions/catalog'
-import { SETTINGS_NAV, visibleSettingsGroups } from '@/lib/settings-nav'
+import { SETTINGS_GROUPS, SETTINGS_NAV, visibleSettingsGroups } from '@/lib/settings-nav'
 import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
 
@@ -14,6 +14,14 @@ describe('menu de Configurações', () => {
     const g = visibleSettingsGroups(all)
     expect(g.map((x) => x.group)).toEqual(['clinic', 'account'])
     expect(flat(g)).toEqual(['profile', 'team', 'services', 'rooms', 'hours', 'payments', 'import'])
+  })
+
+  it('o grupo "Modelos" existe entre Clínica e Conta, mas sem item não aparece', () => {
+    expect(SETTINGS_GROUPS).toEqual(['clinic', 'templates', 'account'])
+    expect(SETTINGS_NAV.some((i) => i.group === 'templates')).toBe(false)
+    expect(visibleSettingsGroups(all).map((x) => x.group)).not.toContain('templates')
+    expect(ptBR.settingsNav.groups.templates).toBe('Modelos')
+    expect(ptPT.settingsNav.groups.templates).toBe('Modelos')
   })
 
   it('sem system.import, "Importar dados" some e o grupo account some', () => {

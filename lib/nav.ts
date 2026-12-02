@@ -4,7 +4,10 @@
 import type { ModuleKey } from '@/lib/modules/catalog'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 
-export type NavGroup = 'main' | 'ai' | 'settings'
+export type NavGroup = 'main' | 'care' | 'business' | 'ai' | 'settings'
+
+/** Ordem dos grupos no menu (o grupo "main" não tem título). */
+export const NAV_GROUPS: readonly NavGroup[] = ['main', 'care', 'business', 'ai', 'settings']
 
 export type NavItem = {
   key: string
@@ -58,23 +61,29 @@ export const NAV: NavItem[] = [
     href: '/pacientes',
     labelKey: 'nav.patients',
     permission: 'patients.view',
-    group: 'main',
+    group: 'care',
   },
-  { key: 'leads', href: '/leads', labelKey: 'nav.leads', permission: 'leads.view', group: 'main' },
-  { key: 'sales', href: '/vendas', labelKey: 'nav.sales', permission: 'sales.view', group: 'main' },
+  { key: 'leads', href: '/leads', labelKey: 'nav.leads', permission: 'leads.view', group: 'care' },
+  {
+    key: 'sales',
+    href: '/vendas',
+    labelKey: 'nav.sales',
+    permission: 'sales.view',
+    group: 'business',
+  },
   {
     key: 'finance',
     href: '/financeiro',
     labelKey: 'nav.finance',
     permission: 'finance.view',
-    group: 'main',
+    group: 'business',
   },
   {
     key: 'reports',
     href: '/relatorios',
     labelKey: 'nav.reports',
     permission: REPORTS,
-    group: 'main',
+    group: 'business',
   },
   {
     key: 'agents',

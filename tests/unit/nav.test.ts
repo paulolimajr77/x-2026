@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ModuleKey } from '@/lib/modules/catalog'
-import { NAV, neededPermissions, visibleNav } from '@/lib/nav'
+import { NAV_ICONS } from '@/components/layout/nav-icons'
+import { NAV, NAV_GROUPS, neededPermissions, visibleNav } from '@/lib/nav'
 import { PERMISSIONS, type PermissionKey } from '@/lib/permissions/catalog'
 import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
@@ -12,6 +13,38 @@ const keys = (items: { key: string }[]) => items.map((i) => i.key)
 describe('menu lateral', () => {
   it('com tudo liberado, aparecem 13 itens', () => {
     expect(visibleNav(NAV, allPerms, allModules)).toHaveLength(13)
+  })
+
+  it('os grupos seguem a ordem do desenho, cada um com os seus itens', () => {
+    expect(NAV_GROUPS).toEqual(['main', 'care', 'business', 'ai', 'settings'])
+    const of = (group: string) => keys(NAV.filter((i) => i.group === group))
+    expect(of('main')).toEqual(['home', 'agenda', 'conversations'])
+    expect(of('care')).toEqual(['patients', 'leads'])
+    expect(of('business')).toEqual(['sales', 'finance', 'reports'])
+    expect(of('ai')).toEqual(['agents', 'flows', 'knowledge', 'channels'])
+    expect(of('settings')).toEqual(['settings'])
+    // A lista já vem na ordem dos grupos: ninguém precisa reordenar na tela.
+    expect(NAV_GROUPS.flatMap(of)).toEqual(keys(NAV))
+  })
+
+  it('todo item tem ícone e os títulos dos grupos existem nos dois idiomas', () => {
+    for (const item of NAV) expect(NAV_ICONS[item.key], item.key).toBeDefined()
+    for (const messages of [ptBR, ptPT]) {
+      const shell = messages.shell as Record<string, string>
+      expect(shell.groupCare).toBe('Atendimento')
+      expect(shell.groupBusiness).toBe('Negócio')
+      expect(shell.groupAi).toBe('Inteligência')
+      expect(shell.groupSettings).toBe('Clínica')
+    }
+  })
+
+  it('os nomes do menu são os do desenho, nos dois idiomas', () => {
+    for (const messages of [ptBR, ptPT]) {
+      expect(messages.nav.agents).toBe('Agentes de IA')
+      expect(messages.nav.flows).toBe('Follow-up')
+      expect(messages.nav.knowledge).toBe('Conhecimento')
+      expect(messages.settingsNav.hours).toBe('Horários e feriados')
+    }
   })
 
   it('sem finance.view, Financeiro some', () => {

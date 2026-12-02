@@ -1,98 +1,142 @@
 'use client'
-import { useTranslations } from 'next-intl'
+import { Menu } from 'lucide-react'
 import { usePathname } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { useFocusTrap } from './use-focus-trap'
-import { Sidebar, type SidebarItem } from './Sidebar'
+import { useTranslations } from 'next-intl'
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { Button } from '@/components/ui/button'
+import { Sidebar, SidebarProvider, useSidebar } from '@/components/ui/sidebar'
+import { useViewport } from '@/hooks/use-viewport'
+import type { ActiveOrg } from '@/lib/tenancy/active-org'
+import type { ShellOrg } from './ClinicCard'
+import { MenuContent, type ShellUser, type SidebarItem } from './Sidebar'
+import { CONTENT_ID, useDrawerFocus } from './use-drawer-focus'
+
+// Preferência de quem usa este navegador (menu recolhido no computador). Sem armazenamento
+// (janela privativa, bloqueio), vale só até recarregar a página.
+const STORAGE_KEY = 'clinic-ai:menu-collapsed'
+const listeners = new Set<() => void>()
+let memory: boolean | null = null
+
+function readCollapsed() {
+  if (memory !== null) return memory
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeCollapsed(value: boolean) {
+  memory = value
+  try {
+    window.localStorage.setItem(STORAGE_KEY, value ? '1' : '0')
+  } catch {
+    // Só deixa de ser lembrado.
+  }
+  for (const listener of listeners) listener()
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+type ShellProps = {
+  items: SidebarItem[]
+  org: ShellOrg
+  orgs: ActiveOrg[]
+  user: ShellUser
+  /** Força o menu recolhido no computador (ex.: a agenda). */
+  collapsed?: boolean
+  children: React.ReactNode
+}
 
 /**
- * Casca da área logada: menu lateral fixo a partir de 768 px; abaixo disso vira gaveta
- * aberta pelo botão do topo (Esc fecha e o foco volta ao botão). `header` é o cabeçalho
- * (clínica ativa, troca de clínica, sair), montado no servidor.
+ * Casca da área logada. Computador: menu completo, que pode recolher para ícones. Tablet: menu
+ * só de ícones, com botão que abre o menu inteiro por cima. Celular: menu escondido, aberto pelo
+ * hambúrguer do topo.
  */
-export function AppShell({
-  items,
-  clinicName,
-  header,
-  children,
-}: {
-  items: SidebarItem[]
-  clinicName: string
-  header: React.ReactNode
-  children: React.ReactNode
-}) {
-  const t = useTranslations('shell')
-  const [open, setOpen] = useState(false)
-  const pathname = usePathname()
-  const toggleRef = useRef<HTMLButtonElement>(null)
-  const drawerRef = useRef<HTMLDivElement>(null)
-
-  const close = useCallback(() => setOpen(false), [])
-  useFocusTrap(drawerRef, open, close)
-  // Navegou (inclusive pelo botão voltar): a gaveta fecha.
-  const [lastPath, setLastPath] = useState(pathname)
-  if (pathname !== lastPath) {
-    setLastPath(pathname)
-    setOpen(false)
-  }
-  // Se a tela passar a ser larga com a gaveta aberta, ela fecha (o menu fixo assume).
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 768px)')
-    const onChange = () => {
-      if (mq.matches) setOpen(false)
-    }
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
+export function AppShell({ collapsed = false, ...props }: ShellProps) {
+  const viewport = useViewport()
+  const preference = useSyncExternalStore(subscribe, readCollapsed, () => false)
+  const open = viewport === 'desktop' && !preference && !collapsed
+  const setOpen = useCallback((next: boolean) => writeCollapsed(!next), [])
 
   return (
-    <div className="flex min-h-screen">
-      <aside
-        className="hidden w-60 shrink-0 border-r bg-card md:block"
+    <SidebarProvider open={open} onOpenChange={setOpen}>
+      <Shell {...props} forced={collapsed} />
+    </SidebarProvider>
+  )
+}
+
+function Shell({
+  items,
+  org,
+  orgs,
+  user,
+  forced,
+  children,
+}: Omit<ShellProps, 'collapsed'> & { forced: boolean }) {
+  const t = useTranslations('shell')
+  const pathname = usePathname()
+  const viewport = useViewport()
+  const { state, setOpen, openMobile, setOpenMobile } = useSidebar()
+  const { remember, restore } = useDrawerFocus()
+
+  // Navegou, trocou de clínica ou a janela mudou de tamanho: a gaveta fecha.
+  useEffect(() => {
+    setOpenMobile(false)
+  }, [pathname, viewport, org.id, setOpenMobile])
+
+  const openDrawer = () => {
+    remember()
+    setOpenMobile(true)
+  }
+  const menu = { items, org, orgs, user }
+
+  return (
+    <>
+      <Sidebar
+        collapsible="icon"
         data-testid="sidebar-desktop"
+        drawer={{
+          title: t('mainMenu'),
+          closeLabel: t('closeMenu'),
+          onCloseAutoFocus: restore,
+          content: <MenuContent {...menu} inDrawer onNavigate={() => setOpenMobile(false)} />,
+        }}
       >
-        <div className="sticky top-0 h-screen">
-          <Sidebar items={items} clinicName={clinicName} />
-        </div>
-      </aside>
+        <MenuContent
+          {...menu}
+          rail={state === 'collapsed'}
+          onCollapse={() => setOpen(false)}
+          // Recolhido à força pela tela: o botão abre o menu por cima.
+          onExpand={forced ? openDrawer : () => setOpen(true)}
+          onOpenFull={openDrawer}
+        />
+      </Sidebar>
 
-      {open ? (
-        <div className="fixed inset-0 z-40 md:hidden" data-testid="drawer">
-          <button
+      <div id={CONTENT_ID} tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
+        <div className="flex items-center gap-2.5 border-b bg-card px-3.5 py-2.5 tab:hidden">
+          <Button
             type="button"
-            aria-label={t('closeMenu')}
-            className="absolute inset-0 bg-ink/50"
-            onClick={close}
-          />
-          <div
-            ref={drawerRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label={t('mainMenu')}
-            className="relative h-full w-64 max-w-[85%] bg-card shadow-xl"
-          >
-            <Sidebar items={items} clinicName={clinicName} onNavigate={() => setOpen(false)} />
-          </div>
-        </div>
-      ) : null}
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center border-b bg-card">
-          <button
-            ref={toggleRef}
-            type="button"
+            variant="outline"
+            size="icon"
             aria-label={t('openMenu')}
-            aria-expanded={open}
+            aria-expanded={openMobile}
             aria-haspopup="dialog"
-            onClick={() => setOpen(true)}
-            className="ml-3 rounded-md border px-3 py-1 text-sm md:hidden"
+            onClick={openDrawer}
           >
-            <span aria-hidden="true">☰</span>
-          </button>
-          <div className="min-w-0 flex-1">{header}</div>
+            <Menu aria-hidden="true" />
+          </Button>
+          <span className="min-w-0 flex-1 truncate font-bold" data-testid="topbar-clinic-name">
+            {org.name}
+          </span>
         </div>
-        <div className="flex-1">{children}</div>
+        <div className="flex flex-1 flex-col">{children}</div>
       </div>
-    </div>
+    </>
   )
 }

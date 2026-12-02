@@ -1,9 +1,9 @@
-// Menu interno de Configurações (doc 12 §35). O grupo "Modelos" entra nas Ondas 2 e 3.
+// Menu interno de Configurações (doc 12 §35). O grupo "Modelos" só ganha itens nas Ondas 2 e 3.
 // Esconder o item é só conforto: cada página confere de novo no servidor e o banco aplica a RLS.
 import { visibleNav, type NavItem } from '@/lib/nav'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 
-export type SettingsNavGroup = 'clinic' | 'account'
+export type SettingsNavGroup = 'clinic' | 'templates' | 'account'
 
 export type SettingsNavItem = {
   key: string
@@ -15,7 +15,7 @@ export type SettingsNavItem = {
   group: SettingsNavGroup
 }
 
-export const SETTINGS_GROUPS: readonly SettingsNavGroup[] = ['clinic', 'account']
+export const SETTINGS_GROUPS: readonly SettingsNavGroup[] = ['clinic', 'templates', 'account']
 
 export const SETTINGS_NAV: readonly SettingsNavItem[] = [
   {

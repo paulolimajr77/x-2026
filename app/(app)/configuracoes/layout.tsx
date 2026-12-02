@@ -1,7 +1,6 @@
 import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
-import { PageHeader } from '@/components/layout/PageHeader'
-import { SettingsNav } from '@/components/settings/SettingsNav'
+import { SettingsMenu } from '@/components/settings/SettingsNav'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { visibleSettingsGroups } from '@/lib/settings-nav'
 
@@ -26,14 +25,9 @@ export default async function SettingsLayout({ children }: { children: React.Rea
   }))
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <PageHeader title={t('title')} />
-      <div className="flex flex-col gap-6 md:flex-row">
-        <div className="md:w-56 md:shrink-0">
-          <SettingsNav groups={view} label={t('menuLabel')} />
-        </div>
-        <div className="min-w-0 flex-1">{children}</div>
-      </div>
-    </main>
+    <div className="flex flex-1 items-stretch max-desk:flex-col">
+      <SettingsMenu groups={view} title={t('title')} />
+      <main className="min-w-0 flex-1 px-7 pt-6 pb-12 max-tab:px-3.5 max-tab:pt-4">{children}</main>
+    </div>
   )
 }
