@@ -42,8 +42,8 @@ test('admin.pt entra e vê o Início em pt-PT', async ({ page }) => {
   await expect(page.getByText(ptBR.home.welcome)).toHaveCount(0)
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-PT')
   await expect(page.getByTestId('active-clinic-name')).toHaveText(ORG_PT.name)
-  // Uma clínica só: sem seletor.
-  await expect(page.locator('#clinic-switcher')).toHaveCount(0)
+  // Uma clínica só: o cartão da clínica não vira botão de troca.
+  await expect(page.getByTestId('clinic-switcher')).toHaveCount(0)
 })
 
 test('usuário de duas clínicas troca de clínica e o nome no menu muda', async ({ page }) => {
@@ -51,16 +51,16 @@ test('usuário de duas clínicas troca de clínica e o nome no menu muda', async
 
   // Primeira clínica válida (vínculo mais antigo; empate pelo id): a BR, em pt-BR.
   await expect(page.getByTestId('active-clinic-name')).toHaveText(ORG_BR.name)
-  await page.getByLabel(ptBR.header.switchClinic).selectOption(ORG_PT.id)
-  await page.getByRole('button', { name: ptBR.header.switchSubmit, exact: true }).click()
+  await page.getByTestId('clinic-switcher').click()
+  await page.getByRole('button', { name: ORG_PT.name }).click()
 
   await expect(page.getByTestId('active-clinic-name')).toHaveText(ORG_PT.name)
   // O idioma acompanha a clínica ativa.
   await expect(page.getByText(ptPT.home.welcome)).toBeVisible()
 
   // E volta.
-  await page.getByLabel(ptPT.header.switchClinic).selectOption(ORG_BR.id)
-  await page.getByRole('button', { name: ptPT.header.switchSubmit, exact: true }).click()
+  await page.getByTestId('clinic-switcher').click()
+  await page.getByRole('button', { name: ORG_BR.name }).click()
   await expect(page.getByTestId('active-clinic-name')).toHaveText(ORG_BR.name)
   await expect(page.getByText(ptBR.home.welcome)).toBeVisible()
 })
@@ -163,7 +163,11 @@ test('sair encerra a sessão e registra logout', async ({ page }) => {
   await login(page, 'prof.pt@teste.local')
   await expect(page.getByTestId('active-clinic-name')).toHaveText(ORG_PT.name)
 
-  await page.getByRole('button', { name: ptPT.header.logout, exact: true }).click()
+  // O cartão do usuário mostra o nome (parte do e-mail) e o perfil do próprio vínculo.
+  const me = page.getByTestId('user-card')
+  await expect(me).toContainText('prof.pt')
+  await expect(me).toContainText('Profissional')
+  await me.getByRole('button', { name: ptPT.header.logout, exact: true }).click()
   await expect(page).toHaveURL(/\/login$/)
   await page.goto('/')
   await expect(page).toHaveURL(/\/login$/)
@@ -174,5 +178,10 @@ test('sair encerra a sessão e registra logout', async ({ page }) => {
         and action in ('login', 'logout') order by id`,
     [now],
   )
-  expect(rows.map((r) => r.action)).toEqual(['login', 'logout'])
+  // Outros testes entram com a mesma pessoa em paralelo (só logins a mais): este é o único que
+  // sai, então há um logout só e um login antes dele.
+  const actions = rows.map((r) => r.action)
+  expect(actions.filter((a) => a === 'logout')).toHaveLength(1)
+  expect(actions.indexOf('login')).toBeGreaterThanOrEqual(0)
+  expect(actions.indexOf('login')).toBeLessThan(actions.indexOf('logout'))
 })

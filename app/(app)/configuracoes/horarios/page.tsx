@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { ConfirmBar } from '@/components/settings/hours/ConfirmBar'
 import { HolidaysCard, type HolidayItem } from '@/components/settings/hours/HolidaysCard'
 import { HoursCard, type DayView } from '@/components/settings/hours/HoursCard'
+import { SettingsHeader } from '@/components/settings/SettingsHeader'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { effectiveHolidays, type ClinicHolidayRow } from '@/lib/clinic/holidays'
 import { WEEKDAYS, trimTime } from '@/lib/clinic/hours'
@@ -114,8 +115,7 @@ export default async function HoursPage({
   const canEdit = grants.has('clinic_settings.hours_edit')
   return (
     <>
-      <h2 className="text-xl font-semibold text-ink">{t('title')}</h2>
-      <p className="mt-1 mb-6 text-sm text-muted-foreground">{t('subtitle')}</p>
+      <SettingsHeader title={t('title')} subtitle={t('subtitle')} />
       {!canEdit && !grants.has('clinic_settings.holidays_create') ? (
         <p className="mb-4 text-sm text-muted-foreground">{t('readOnly')}</p>
       ) : null}

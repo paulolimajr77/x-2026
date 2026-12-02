@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server'
 import { notFound, redirect } from 'next/navigation'
 import { ServicesView } from '@/components/settings/services/ServicesView'
+import { SettingsHeader } from '@/components/settings/SettingsHeader'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import type { ServiceRow, ServiceWithPrices } from '@/lib/services/schema'
 import { visibleSettingsGroups } from '@/lib/settings-nav'
@@ -51,8 +52,8 @@ export default async function ServicesPage() {
   const t = await getTranslations('services')
   return (
     <>
-      <h2 className="text-xl font-semibold text-ink">{t('title')}</h2>
-      <div className="mt-6">
+      <SettingsHeader title={t('title')} />
+      <div>
         <ServicesView
           services={list.map((s) => ({
             ...s,

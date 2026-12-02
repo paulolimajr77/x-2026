@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server'
 import { notFound, redirect } from 'next/navigation'
 import { PaymentMethodsView } from '@/components/settings/payment-methods/PaymentMethodsView'
+import { SettingsHeader } from '@/components/settings/SettingsHeader'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { getCountryConfig } from '@/lib/country'
 import { acceptedPaymentMethods } from '@/lib/payment-methods'
@@ -33,8 +34,7 @@ export default async function PaymentMethodsPage() {
 
   return (
     <>
-      <h2 className="text-xl font-semibold text-ink">{t('title')}</h2>
-      <p className="mt-1 mb-6 text-sm text-muted-foreground">{t('subtitle')}</p>
+      <SettingsHeader title={t('title')} subtitle={t('subtitle')} />
       <PaymentMethodsView
         all={all}
         accepted={accepted}

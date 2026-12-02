@@ -35,9 +35,7 @@
     "adminLink": "Ir para a administração"
   },
   "header": {
-    "activeClinic": "Clínica ativa",
     "switchClinic": "Trocar de clínica",
-    "switchSubmit": "Trocar",
     "logout": "Sair"
   },
   "permissions": {
@@ -241,12 +239,19 @@
     "mainMenu": "Menu principal",
     "openMenu": "Abrir menu",
     "closeMenu": "Fechar menu",
-    "groupAi": "Inteligência artificial",
+    "groupAi": "Inteligência",
     "close": "Fechar",
     "cancel": "Cancelar",
     "videoWatch": "Assistir ao vídeo",
     "videoDismiss": "Dispensar",
-    "moreActions": "Mais ações"
+    "moreActions": "Mais ações",
+    "groupCare": "Atendimento",
+    "groupBusiness": "Negócio",
+    "groupSettings": "Clínica",
+    "collapseMenu": "Recolher menu",
+    "expandMenu": "Expandir menu",
+    "openFullMenu": "Abrir menu completo",
+    "userMenu": "Menu do usuário: {name}"
   },
   "playground": {
     "title": "Mostruário das peças",
@@ -459,6 +464,7 @@
     "menuLabel": "Menu de configurações",
     "groups": {
       "clinic": "Clínica",
+      "templates": "Modelos",
       "account": "Conta"
     },
     "profile": "Dados da clínica",
@@ -467,7 +473,9 @@
     "rooms": "Salas",
     "hours": "Horários",
     "payments": "Formas de pagamento",
-    "import": "Importar dados"
+    "import": "Importar dados",
+    "openMenu": "Menu de configurações",
+    "closeMenu": "Fechar menu de configurações"
   },
   "clinicProfile": {
     "title": "Dados da clínica",

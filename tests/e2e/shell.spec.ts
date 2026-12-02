@@ -1,6 +1,7 @@
 // Casca da área logada contra o Supabase LOCAL com o seed (ver login.spec.ts).
 import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
+import { db } from './helpers/db'
 
 const DEV_PASSWORD = 'senha-dev-local-123'
 
@@ -9,8 +10,18 @@ async function login(page: Page, email: string) {
   await page.locator('input[type="email"]').fill(email)
   await page.locator('input[type="password"]').fill(DEV_PASSWORD)
   await page.locator('button[type="submit"]').first().click()
-  await expect(page.getByTestId('active-clinic-name')).toBeVisible()
+  // No celular o menu fica escondido: quem mostra o nome da clínica é a barra do topo.
+  await expect(
+    page
+      .getByTestId('active-clinic-name')
+      .or(page.getByTestId('topbar-clinic-name'))
+      .filter({ visible: true }),
+  ).toBeVisible()
 }
+
+const pageWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth)
+const focusLost = (page: Page) =>
+  page.evaluate(() => !document.activeElement || document.activeElement === document.body)
 
 test('o Profissional do seed não vê Financeiro nem Configurações', async ({ page }) => {
   await login(page, 'prof.pt@teste.local')
@@ -40,6 +51,220 @@ test('em 390 px o menu vira gaveta', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(drawer).toHaveCount(0)
   await expect(toggle).toBeFocused()
+
+  // Configurações não ganha rolagem horizontal, e o submenu é um botão.
+  await page.goto('/configuracoes')
+  await expect(page.getByTestId('settings-menu-button')).toBeVisible()
+  expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+})
+
+test('em 1440 px o menu é agrupado e o botão de recolher é lembrado', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await login(page, 'admin.pt@teste.local')
+  const menu = page.getByTestId('sidebar-desktop')
+  await expect(menu.getByText(ptPT.shell.groupCare, { exact: true })).toBeVisible()
+  await expect(menu.getByText(ptPT.shell.groupBusiness, { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: ptPT.shell.openMenu })).toBeHidden()
+
+  // Sem caixa (página ainda carregando) vale NaN: nenhuma comparação passa e o poll insiste.
+  const width = async () =>
+    Math.round((await menu.getByTestId('nav-agenda').boundingBox())?.width ?? Number.NaN)
+  expect(await width()).toBeGreaterThan(150)
+  await menu.getByRole('button', { name: ptPT.shell.collapseMenu }).click()
+  await expect.poll(width).toBeLessThan(60)
+  await page.reload()
+  await expect.poll(width).toBeLessThan(60)
+  await menu.getByRole('button', { name: ptPT.shell.expandMenu }).click()
+  await expect.poll(width).toBeGreaterThan(150)
+
+  // No computador o submenu de Configurações fica fixo, sem botão para abrir.
+  await page.goto('/configuracoes')
+  await expect(page.getByTestId('settings-nav')).toBeVisible()
+  await expect(page.getByTestId('settings-menu-button')).toBeHidden()
+})
+
+test('em 834 px o menu mostra só ícones e o submenu de Configurações vira painel', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 834, height: 1100 })
+  await login(page, 'admin.pt@teste.local')
+  const menu = page.getByTestId('sidebar-desktop')
+  const agenda = menu.getByTestId('nav-agenda')
+  await expect(agenda).toBeVisible()
+  await expect(agenda).toHaveAccessibleName(ptPT.nav.agenda)
+  await expect
+    .poll(async () => {
+      const box = (await agenda.boundingBox())!
+      return box.width >= 44 && box.width <= 56 && box.height >= 44
+    })
+    .toBe(true)
+
+  // O menu inteiro abre por cima, fecha com Esc e devolve o foco.
+  const full = page.getByRole('button', { name: ptPT.shell.openFullMenu })
+  await full.click()
+  const drawer = page.getByTestId('drawer')
+  await expect(drawer.getByText(ptPT.shell.groupCare, { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+  await expect(full).toBeFocused()
+
+  await page.goto('/configuracoes')
+  await expect(page.getByTestId('settings-nav')).toBeHidden()
+  const button = page.getByTestId('settings-menu-button')
+  await button.click()
+  const sub = page.getByTestId('settings-drawer')
+  await expect(sub.getByTestId('settings-nav-rooms')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(sub).toHaveCount(0)
+  await expect(button).toBeFocused()
+
+  // Escolher uma tela fecha o painel.
+  await button.click()
+  await sub.getByTestId('settings-nav-rooms').click()
+  await expect(page).toHaveURL(/\/configuracoes\/salas$/)
+  await expect(sub).toHaveCount(0)
+
+  // Painel aberto e a janela alarga: fecha, e o foco não se perde.
+  await button.click()
+  await expect(sub).toBeVisible()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(sub).toHaveCount(0)
+  await expect.poll(() => focusLost(page)).toBe(false)
+})
+
+test('em 834 px o Profissional não vê o submenu nem o item Configurações', async ({ page }) => {
+  await page.setViewportSize({ width: 834, height: 1100 })
+  await login(page, 'prof.pt@teste.local')
+  await expect(page.getByTestId('sidebar-desktop').getByTestId('nav-agenda')).toBeVisible()
+  for (const path of ['/', '/configuracoes']) {
+    await page.goto(path)
+    await expect(page.getByTestId('settings-menu-button')).toHaveCount(0)
+    await expect(page.getByTestId('nav-settings')).toHaveCount(0)
+  }
+})
+
+test('menu aberto no celular e janela alargada: a gaveta some e o foco não se perde', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await login(page, 'admin.pt@teste.local')
+  await page.getByRole('button', { name: ptPT.shell.openMenu }).click()
+  const drawer = page.getByTestId('drawer')
+  await expect(drawer).toBeVisible()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(drawer).toHaveCount(0)
+  await expect(page.getByTestId('sidebar-desktop')).toBeVisible()
+  await expect.poll(() => focusLost(page)).toBe(false)
+  // A página volta a aceitar cliques.
+  await page.getByTestId('sidebar-desktop').getByTestId('nav-settings').click()
+  await expect(page).toHaveURL(/\/configuracoes$/)
+})
+
+test('no celular dá para trocar de clínica pela gaveta, e ela se fecha', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await login(page, 'multi@teste.local')
+  const name = page.getByTestId('topbar-clinic-name')
+  await expect(name).toHaveText('Clínica Teste BR')
+  await page.getByRole('button', { name: ptPT.shell.openMenu }).click()
+  const drawer = page.getByTestId('drawer')
+  await drawer.getByTestId('clinic-switcher').click()
+  await page.getByRole('button', { name: 'Clínica Teste PT' }).click()
+  await expect(drawer).toHaveCount(0)
+  await expect(name).toHaveText('Clínica Teste PT')
+})
+
+// Clínica e pessoa próprias deste teste: renomear as do seed quebraria os testes em paralelo.
+const LONG = {
+  user: '0a000000-0000-4000-8000-0000000012b5',
+  org: '0b000000-0000-4000-8000-0000000012b5',
+}
+const LONG_EMAIL = 'nome.longo@teste.local'
+const LONG_CLINIC = 'Clínica de Fisioterapia, Psicologia e Reabilitação Integrada do Atlântico'
+const LONG_PERSON = 'Maria da Conceição Albuquerque de Vasconcelos e Sousa Magalhães Figueiredo'
+
+async function removeLongNames() {
+  await db('delete from public.organizations where id = $1', [LONG.org])
+  await db('delete from auth.users where id = $1', [LONG.user])
+}
+
+async function createLongNames() {
+  await removeLongNames()
+  await db(
+    `insert into public.organizations (id, name, slug, country, currency, locale, timezone)
+     values ($1, 'Clínica curta', 'clinica-nome-longo', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon')`,
+    [LONG.org],
+  )
+  await db(
+    `insert into auth.users (
+       instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+       raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token,
+       recovery_token, email_change_token_new, email_change, email_change_token_current,
+       phone_change, phone_change_token, reauthentication_token)
+     values ('00000000-0000-0000-0000-000000000000', $1, 'authenticated', 'authenticated', $2,
+       extensions.crypt($3, extensions.gen_salt('bf')), now(),
+       '{"provider":"email","providers":["email"]}'::jsonb,
+       jsonb_build_object('full_name', $4::text), now(), now(), '', '', '', '', '', '', '', '')`,
+    [LONG.user, LONG_EMAIL, DEV_PASSWORD, LONG_PERSON],
+  )
+  await db(
+    `insert into auth.identities (
+       id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
+     values (gen_random_uuid(), $1::uuid, $1::text, 'email',
+       jsonb_build_object('sub', $1::text, 'email', $2::text, 'email_verified', true),
+       now(), now(), now())`,
+    [LONG.user, LONG_EMAIL],
+  )
+  await db('select app.seed_default_roles($1)', [LONG.org])
+  await db(
+    `insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
+     select $1::uuid, $2::uuid, 'administrative', 'active', r.id
+       from public.roles r where r.organization_id = $1::uuid and r.is_protected`,
+    [LONG.org, LONG.user],
+  )
+  // O helper renomeia para um nome com mais de 70 caracteres.
+  await db('update public.organizations set name = $2 where id = $1', [LONG.org, LONG_CLINIC])
+}
+
+test('nomes muito longos em 390 px são cortados e não criam rolagem', async ({ page }) => {
+  expect(LONG_CLINIC.length).toBeGreaterThanOrEqual(70)
+  await createLongNames()
+  try {
+    await page.setViewportSize({ width: 390, height: 800 })
+    await login(page, LONG_EMAIL)
+    const cut = (testId: string) =>
+      page
+        .getByTestId(testId)
+        .evaluate(
+          (el) =>
+            getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth,
+        )
+    await expect(page.getByTestId('topbar-clinic-name')).toHaveText(LONG_CLINIC)
+    expect(await cut('topbar-clinic-name')).toBe(true)
+    expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+
+    await page.goto('/configuracoes')
+    await expect(page.getByTestId('settings-menu-button')).toBeVisible()
+    expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+
+    await page.getByRole('button', { name: ptPT.shell.openMenu }).click()
+    const drawer = page.getByTestId('drawer')
+    await expect(drawer.getByText(LONG_PERSON)).toBeVisible()
+    expect(await cut('active-clinic-name')).toBe(true)
+    expect(await cut('user-name')).toBe(true)
+    // Nada dentro da gaveta passa da largura dela.
+    // (O botão de fechar fica de propósito ao lado da gaveta; a conta é sobre o menu.)
+    expect(
+      await drawer.getByRole('navigation').evaluate((el) => {
+        const edge = el.closest('[data-testid="drawer"]')!.getBoundingClientRect().right
+        return [...el.querySelectorAll('a, button')].every(
+          (node) => node.getBoundingClientRect().right <= edge + 0.5,
+        )
+      }),
+    ).toBe(true)
+    await expect(drawer.getByRole('button', { name: ptPT.header.logout })).toBeInViewport()
+  } finally {
+    await removeLongNames()
+  }
 })
 
 test('SidePanel abre, Esc fecha e o foco volta ao botão', async ({ page }) => {
