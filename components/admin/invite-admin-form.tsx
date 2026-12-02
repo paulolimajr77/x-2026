@@ -1,6 +1,7 @@
 'use client'
 import { useTranslations } from 'next-intl'
 import { useActionState, useId } from 'react'
+import { keepValues } from '@/components/forms/keep-values'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -15,7 +16,7 @@ export function InviteAdminForm({ orgId }: { orgId: string }) {
   const [state, action, pending] = useActionState(inviteAdmin.bind(null, orgId), INITIAL)
 
   return (
-    <form action={action} className="flex flex-wrap items-end gap-3">
+    <form action={action} onSubmit={keepValues(action)} className="flex flex-wrap items-end gap-3">
       <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1.5">
         <Label htmlFor={id}>{t('detail.inviteTitle')}</Label>
         <Input id={id} type="email" name="adminEmail" required />

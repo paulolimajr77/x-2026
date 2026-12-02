@@ -1,7 +1,8 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { useActionState, useId } from 'react'
+import { useActionState, useEffect, useId, useRef } from 'react'
+import { keepValues } from '@/components/forms/keep-values'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -26,11 +27,16 @@ export function LoginForm({
   const tErr = useTranslations('errors')
   const id = useId()
   const [state, formAction, pending] = useActionState(loginWithPassword, INITIAL)
+  const passwordRef = useRef<HTMLInputElement>(null)
+  // Envio recusado: o e-mail fica, a senha é digitada de novo.
+  useEffect(() => {
+    if (state.error && passwordRef.current) passwordRef.current.value = ''
+  }, [state])
   const errorKey = state.error ?? (oauthError ? 'oauth' : inviteError ? 'invite' : null)
 
   return (
     <div className="flex flex-col gap-3">
-      <form action={formAction} className="flex flex-col gap-3.5">
+      <form action={formAction} onSubmit={keepValues(formAction)} className="flex flex-col gap-3.5">
         <input type="hidden" name="next" value={next} />
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-email`}>{t('email')}</Label>
@@ -39,6 +45,7 @@ export function LoginForm({
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-password`}>{t('password')}</Label>
           <Input
+            ref={passwordRef}
             id={`${id}-password`}
             type="password"
             name="password"

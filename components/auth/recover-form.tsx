@@ -1,6 +1,7 @@
 'use client'
 import { useTranslations } from 'next-intl'
 import { useActionState, useId } from 'react'
+import { keepValues } from '@/components/forms/keep-values'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -24,7 +25,7 @@ export function RecoverForm() {
           {t('sent')}
         </Alert>
       ) : (
-        <form action={action} className="flex flex-col gap-3.5">
+        <form action={action} onSubmit={keepValues(action)} className="flex flex-col gap-3.5">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${id}-email`}>{t('email')}</Label>
             <Input id={`${id}-email`} type="email" name="email" required autoComplete="email" />
