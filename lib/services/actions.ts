@@ -1,0 +1,112 @@
+'use server'
+// Ações de servidor dos serviços. Cada ação: confere a clínica ativa e a permissão
+// clinic_settings.services_edit, valida com o mesmo esquema da tela e grava com o contexto de
+// auditoria assinado. A clínica vem de getActiveOrg(), nunca do formulário; o banco confere de
+// novo (RLS, restrições, gatilhos). Erro do banco vira chave de services.errors.*; o que não
+// é conhecido vira "generic" e vai para o registro de erros.
+import { revalidatePath } from 'next/cache'
+import { checkPermission, getActiveOrg } from '@/lib/auth/guards'
+import { logError } from '@/lib/observability/log-error'
+import { createAuditedServerClient } from '@/lib/supabase/server'
+import { parseServiceDraft, type ServiceDraft, type ServiceFormState } from './schema'
+
+const fail = (error: string, fieldErrors: Record<string, string> = {}): ServiceFormState => ({
+  ok: false,
+  error,
+  fieldErrors,
+})
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// Mensagem do banco -> chave de services.errors.*
+const DB_ERRORS: [needle: string, key: string][] = [
+  ['plan_requires_monthly_term', 'monthlyRequired'],
+  ['tiers_require_discount', 'tiersNeedDiscount'],
+  ['terms_require_plan', 'generic'],
+  ['service_not_found', 'notFound'],
+  ['vat_not_applicable', 'generic'],
+]
+
+function mapDbError(error: { message: string; code?: string }, orgId: string): string {
+  for (const [needle, key] of DB_ERRORS) if (error.message.includes(needle)) return key
+  if (error.code === '42501') return 'forbidden'
+  if (error.code === '23503') return 'inUse'
+  logError(new Error(`services: ${error.code ?? ''} ${error.message}`), {
+    route: 'services',
+    orgId,
+  })
+  return 'generic'
+}
+
+async function context() {
+  const org = await getActiveOrg()
+  if (!org) return null
+  const permission = await checkPermission('clinic_settings.services_edit')
+  if (!permission.allowed) return null
+  const client = await createAuditedServerClient()
+  if (!client) return null
+  return { org, client }
+}
+
+/** Cria (sem id) ou atualiza (com id) o serviço, e troca faixas e vigências na mesma transação. */
+export async function saveService(draft: ServiceDraft): Promise<ServiceFormState> {
+  const ctx = await context()
+  if (!ctx) return fail('forbidden')
+  const { org, client } = ctx
+
+  if (draft.id !== undefined && !UUID_RE.test(draft.id)) return fail('notFound')
+  const parsed = parseServiceDraft(draft, org.locale, org.country)
+  if (!parsed.ok) return fail('invalidValue', parsed.fieldErrors)
+
+  const { service, tiers, terms } = parsed.value
+  const { error } = await client.rpc('save_service', {
+    p_org: org.id,
+    p_service: service,
+    p_tiers: tiers,
+    p_terms: terms,
+  })
+  if (error) return fail(mapDbError(error, org.id))
+
+  revalidatePath('/configuracoes/servicos')
+  return { ok: true, error: null, fieldErrors: {} }
+}
+
+/** Inativa ou reativa o serviço (some das escolhas novas; o histórico continua). */
+export async function setServiceStatus(
+  id: string,
+  status: 'active' | 'inactive',
+): Promise<ServiceFormState> {
+  const ctx = await context()
+  if (!ctx) return fail('forbidden')
+  if (!UUID_RE.test(id) || (status !== 'active' && status !== 'inactive')) return fail('notFound')
+  const { org, client } = ctx
+  const { data, error } = await client
+    .from('services')
+    .update({ status })
+    .eq('id', id)
+    .eq('organization_id', org.id)
+    .select('id')
+  if (error) return fail(mapDbError(error, org.id))
+  // RLS que não encontra a linha devolve 0 linhas, sem erro: é recusa.
+  if (!data || data.length !== 1) return fail('notFound')
+  revalidatePath('/configuracoes/servicos')
+  return { ok: true, error: null, fieldErrors: {} }
+}
+
+/** Exclui o serviço (e as faixas e vigências). Serviço já usado por atendimentos/vendas é recusado. */
+export async function deleteService(id: string): Promise<ServiceFormState> {
+  const ctx = await context()
+  if (!ctx) return fail('forbidden')
+  if (!UUID_RE.test(id)) return fail('notFound')
+  const { org, client } = ctx
+  const { data, error } = await client
+    .from('services')
+    .delete()
+    .eq('id', id)
+    .eq('organization_id', org.id)
+    .select('id')
+  if (error) return fail(mapDbError(error, org.id))
+  if (!data || data.length !== 1) return fail('notFound')
+  revalidatePath('/configuracoes/servicos')
+  return { ok: true, error: null, fieldErrors: {} }
+}
