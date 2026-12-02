@@ -2,7 +2,8 @@
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useActionState } from 'react'
-import { requestPasswordReset, type RecoverState } from '@/lib/auth/recover'
+import { requestPasswordReset } from '@/lib/auth/recover'
+import type { RecoverState } from '@/lib/auth/recover-core'
 
 const INITIAL: RecoverState = { status: 'idle' }
 

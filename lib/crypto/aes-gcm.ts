@@ -1,6 +1,7 @@
 // SÓ SERVIDOR. Cifra segredos (chave do Resend; na 2.6, chaves BYOK) com AES-256-GCM.
 // Formato: v1.<iv>.<tag>.<dados>, tudo em base64url. IV aleatório de 12 bytes a cada cifragem.
 // A chave mestra (APP_ENCRYPTION_KEY) tem 32 bytes em base64 e nunca vai ao banco.
+import 'server-only'
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 
 const VERSION = 'v1'

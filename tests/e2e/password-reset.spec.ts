@@ -40,7 +40,8 @@ test('e-mail conhecido: 1 mensagem; abrir o link não troca a sessão; "Continua
   // Outra pessoa/robô abre o link: nada acontece, não há sessão.
   const ctx = await browser.newContext()
   const guest = await ctx.newPage()
-  await guest.goto(link)
+  const opened = await guest.goto(link)
+  expect(opened?.headers()['referrer-policy']).toBe('no-referrer')
   await expect(guest).toHaveURL(/\/auth\/accept\?/)
   const cookies = await ctx.cookies()
   expect(cookies.filter((c) => c.name.startsWith('sb-'))).toHaveLength(0)
