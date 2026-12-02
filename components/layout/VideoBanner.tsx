@@ -1,6 +1,8 @@
 'use client'
+import { PlayIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
+import { Button } from '@/components/ui/button'
 
 /** Faixa com vídeo de ajuda da tela. Pode ser dispensada (só nesta visita). */
 export function VideoBanner({
@@ -18,29 +20,23 @@ export function VideoBanner({
 
   return (
     <aside
-      className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-accent px-4 py-3"
+      className="mb-[18px] flex flex-wrap items-center justify-between gap-3 rounded-xl bg-primary-soft px-4 py-[13px] text-primary-ink"
       data-testid="video-banner"
     >
       <div className="min-w-0">
-        <p className="text-sm font-medium text-ink">{title}</p>
-        {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+        <p className="font-bold break-words">{title}</p>
+        {description ? <p className="break-words">{description}</p> : null}
       </div>
-      <div className="flex items-center gap-2">
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="rounded-md bg-brand px-3 py-1 text-sm text-primary-foreground"
-        >
-          {t('videoWatch')}
-        </a>
-        <button
-          type="button"
-          onClick={() => setHidden(true)}
-          className="rounded-md border px-3 py-1 text-sm"
-        >
+      <div className="flex flex-wrap items-center gap-2.5">
+        <Button asChild>
+          <a href={href} target="_blank" rel="noopener noreferrer">
+            <PlayIcon aria-hidden="true" />
+            {t('videoWatch')}
+          </a>
+        </Button>
+        <Button type="button" variant="outline" onClick={() => setHidden(true)}>
           {t('videoDismiss')}
-        </button>
+        </Button>
       </div>
     </aside>
   )

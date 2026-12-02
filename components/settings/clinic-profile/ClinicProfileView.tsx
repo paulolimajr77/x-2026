@@ -104,7 +104,7 @@ export async function ClinicProfileView({
           </p>
         ) : (
           <p
-            className="rounded-full bg-accent px-3 py-1 text-sm text-ink"
+            className="rounded-full bg-ok-soft px-3 py-1 text-sm font-medium text-ok"
             data-testid="profile-complete"
           >
             {t('complete')}

@@ -133,7 +133,7 @@ export function ServicesView({
                   type="button"
                   aria-pressed={filter === f}
                   onClick={() => setFilter(f)}
-                  className="rounded-full border px-3 py-1 text-sm aria-pressed:border-brand aria-pressed:bg-accent"
+                  className="rounded-full border px-3 py-1 text-sm aria-pressed:border-brand aria-pressed:bg-primary-soft"
                 >
                   {t(`filters.${f}`, { count: counts[f] })}
                 </button>
