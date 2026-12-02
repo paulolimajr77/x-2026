@@ -170,10 +170,18 @@ test('clínica recusada mantém país, moeda e idioma escolhidos; reenviar cria 
   const name = dialog.getByLabel(ptBR.admin.form.name)
   const submit = dialog.getByRole('button', { name: ptBR.admin.form.create })
 
-  // A conferência do navegador continua valendo: campo obrigatório vazio não envia.
+  // A conferência do navegador continua valendo: campo obrigatório vazio não envia nada.
+  const posts: string[] = []
+  const countPost = (r: { method(): string; url(): string }) => {
+    if (r.method() === 'POST') posts.push(r.url())
+  }
+  page.on('request', countPost)
   await submit.click()
   expect(await name.evaluate((el) => el.matches(':invalid'))).toBe(true)
-  await expect(page.getByTestId('admin-form-error')).toHaveCount(0)
+  // Um envio sairia na hora do clique; a folga cobre o pedido que demorasse a aparecer.
+  await page.waitForTimeout(1000)
+  expect(posts).toEqual([])
+  page.off('request', countPost)
 
   await name.fill('Clínica Recusada')
   await dialog.getByLabel(ptBR.admin.form.slug).fill('clinica-teste-pt')
@@ -219,7 +227,8 @@ test('clínica recusada mantém país, moeda e idioma escolhidos; reenviar cria 
   await mod.getByRole('checkbox').check()
   await mod.getByRole('textbox').fill('abc')
   await mod.getByRole('button', { name: ptBR.admin.detail.save }).click()
-  await expect(page.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.invalidAllowance)
+  // Cada formulário mostra o próprio aviso.
+  await expect(mod.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.invalidAllowance)
   await expect(mod.getByRole('checkbox')).toBeChecked()
   await expect(mod.getByRole('textbox')).toHaveValue('abc')
   await mod.getByRole('textbox').fill('15')
@@ -235,4 +244,60 @@ test('clínica recusada mantém país, moeda e idioma escolhidos; reenviar cria 
       return rows[0]?.cents
     })
     .toBe('1500')
+})
+
+test('falha ao gravar módulo ou máximo mostra aviso e mantém o digitado', async ({ page }) => {
+  test.setTimeout(120_000)
+  const ORG_PT = '0b000000-0000-4000-8000-000000000002'
+  await platformLoginWithMfa(page)
+  await page.goto(`/admin/clinics/${ORG_PT}`)
+  const mod = page.getByTestId('module-ai_agent')
+  const max = page.getByTestId('max-users-form')
+  const save = { name: ptBR.admin.detail.save }
+
+  // O servidor responde 500 (ou a ação sumiu depois de uma publicação): nada é gravado.
+  const url = `**/admin/clinics/${ORG_PT}`
+  await page.route(url, (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 500, contentType: 'text/plain', body: 'erro' })
+      : route.continue(),
+  )
+  await mod.getByRole('textbox').fill('33')
+  await mod.getByRole('button', save).click()
+  await expect(mod.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.notSaved)
+  await expect(mod.getByRole('textbox')).toHaveValue('33')
+
+  // Sem rede.
+  await page.unroute(url)
+  await page.route(url, (route) =>
+    route.request().method() === 'POST' ? route.abort() : route.continue(),
+  )
+  await max.getByRole('spinbutton').fill('7')
+  await max.getByRole('button', save).click()
+  await expect(max.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.notSaved)
+  await expect(max.getByRole('spinbutton')).toHaveValue('7')
+  await expect(page).toHaveURL(new RegExp(`/admin/clinics/${ORG_PT}$`))
+})
+
+test('convite do primeiro administrador recusado mantém o e-mail digitado', async ({ page }) => {
+  test.setTimeout(120_000)
+  const orgId = '0b000000-0000-4000-8000-0000000012e1'
+  await db('delete from public.organizations where id = $1', [orgId])
+  await db('delete from app.email_requests')
+  await db(
+    `insert into public.organizations (id, name, slug, country, currency, locale, timezone)
+     values ($1, 'Clínica Sem Ninguém', 'clinica-sem-ninguem', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon')`,
+    [orgId],
+  )
+  try {
+    await platformLoginWithMfa(page)
+    await page.goto(`/admin/clinics/${orgId}`)
+    const email = page.getByLabel(ptBR.admin.detail.inviteTitle)
+    await email.fill('prof.pt@teste.local')
+    await page.getByRole('button', { name: ptBR.admin.detail.invite }).click()
+    await expect(page.getByText(ptBR.admin.errors.userExists)).toBeVisible()
+    await expect(email).toHaveValue('prof.pt@teste.local')
+  } finally {
+    await db('delete from public.organizations where id = $1', [orgId])
+  }
 })

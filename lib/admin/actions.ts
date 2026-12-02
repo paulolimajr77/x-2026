@@ -134,13 +134,14 @@ export async function inviteAdmin(
   return { error: null }
 }
 
-export async function setModule(orgId: string, key: string, fd: FormData): Promise<void> {
+/** Liga ou desliga um módulo e a franquia de IA. A recusa volta no estado, para a tela avisar. */
+export async function setModule(orgId: string, key: string, fd: FormData): Promise<AdminFormState> {
   const client = await db()
   const enabled = fd.get('enabled') === 'on'
   const raw = text(fd, 'allowance')
   // Dinheiro é inteiro de centavos: valida o texto (12, 12,5 ou 12.50) e converte sem float.
   const match = /^(\d{1,12})(?:[.,](\d{1,2}))?$/.exec(raw)
-  if (raw !== '' && !match) redirect(`/admin/clinics/${orgId}?erro=invalidAllowance`)
+  if (raw !== '' && !match) return { error: 'invalidAllowance' }
   const cents = match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : null
   const { error } = await client.rpc('platform_set_module', {
     p_org: orgId,
@@ -148,19 +149,21 @@ export async function setModule(orgId: string, key: string, fd: FormData): Promi
     p_enabled: enabled,
     p_allowance_cents: cents,
   })
-  if (error) redirect(`/admin/clinics/${orgId}?erro=${errorKey(error.message)}`)
+  if (error) return { error: errorKey(error.message) }
   revalidatePath(`/admin/clinics/${orgId}`)
+  return { error: null }
 }
 
 /** Máximo de usuários (ativos + convidados) do plano da clínica. O banco confere tudo de novo. */
-export async function setMaxUsers(orgId: string, fd: FormData): Promise<void> {
+export async function setMaxUsers(orgId: string, fd: FormData): Promise<AdminFormState> {
   const client = await db()
   const raw = text(fd, 'maxUsers')
-  if (!/^\d{1,3}$/.test(raw)) redirect(`/admin/clinics/${orgId}?erro=invalidMaxUsers`)
+  if (!/^\d{1,3}$/.test(raw)) return { error: 'invalidMaxUsers' }
   const { error } = await client.rpc('platform_set_max_users', {
     p_org: orgId,
     p_max: Number(raw),
   })
-  if (error) redirect(`/admin/clinics/${orgId}?erro=${errorKey(error.message)}`)
+  if (error) return { error: errorKey(error.message) }
   revalidatePath(`/admin/clinics/${orgId}`)
+  return { error: null }
 }

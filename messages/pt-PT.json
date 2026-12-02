@@ -26,7 +26,7 @@
     "rateLimited": "Demasiadas tentativas. Aguarde alguns minutos e tente novamente.",
     "unavailable": "Não foi possível entrar agora. Tente novamente dentro de instantes.",
     "oauth": "Não foi possível entrar com o Google. Utilize uma conta já registada na clínica.",
-    "invite": "O convite é inválido ou expirou. Peça um novo."
+    "invite": "A ligação é inválida ou expirou. Se era um convite, peça à clínica que o reenvie."
   },
   "noClinic": {
     "title": "Ainda sem clínica",
@@ -453,7 +453,8 @@
       "rateLimited": "Demasiados convites para este e-mail. Tente novamente dentro de uma hora.",
       "emailNotConfigured": "O convite foi criado, mas o e-mail não saiu: configure o e-mail da plataforma em E-mail e reenvie.",
       "invalidMaxUsers": "Informe um número inteiro de 1 a 500.",
-      "belowCurrentUsage": "O máximo não pode ficar abaixo de quem já está na equipa. Inative alguém antes."
+      "belowCurrentUsage": "O máximo não pode ficar abaixo de quem já está na equipa. Inative alguém antes.",
+      "notSaved": "Não foi possível guardar. Verifique a ligação e tente de novo; se continuar, atualize a página."
     },
     "platform": "Plataforma",
     "operation": "Operação",

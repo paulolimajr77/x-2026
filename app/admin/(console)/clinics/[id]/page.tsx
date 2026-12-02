@@ -3,9 +3,9 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 import { CURRENCY_SYMBOL, MEMBER_STATUS_BADGE } from '@/components/admin/clinic-format'
+import { AdminActionForm } from '@/components/admin/AdminActionForm'
 import { InviteAdminForm } from '@/components/admin/invite-admin-form'
 import { MaxUsersField } from '@/components/admin/MaxUsersField'
-import { KeepValuesForm } from '@/components/forms/KeepValuesForm'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -102,7 +102,7 @@ export default async function ClinicDetailPage({
             <ul>
               {modules.map((m) => (
                 <li key={m.module_key} className="border-t py-3">
-                  <KeepValuesForm
+                  <AdminActionForm
                     action={setModule.bind(null, id, m.module_key)}
                     className="flex flex-col gap-2"
                     data-testid={`module-${m.module_key}`}
@@ -112,7 +112,7 @@ export default async function ClinicDetailPage({
                         {t(`modulesNames.${m.module_key as 'ai_agent'}`)}
                       </span>
                       {/* Interruptor no desenho; para o leitor de tela é uma caixa de marcar. A
-                          chave remonta com o valor salvo, porque o envio zera o formulário. */}
+                          chave remonta quando o valor salvo muda, para refletir o banco. */}
                       <Switch
                         key={String(m.enabled)}
                         role="checkbox"
@@ -140,7 +140,7 @@ export default async function ClinicDetailPage({
                         {t('detail.save')}
                       </Button>
                     </div>
-                  </KeepValuesForm>
+                  </AdminActionForm>
                 </li>
               ))}
             </ul>
@@ -153,7 +153,7 @@ export default async function ClinicDetailPage({
               <h2 id="sec-users" className="text-[1.1em] font-semibold">
                 {t('detail.maxUsers')}
               </h2>
-              <KeepValuesForm
+              <AdminActionForm
                 action={setMaxUsers.bind(null, id)}
                 className="flex flex-col items-start gap-3"
                 data-testid="max-users-form"
@@ -165,7 +165,7 @@ export default async function ClinicDetailPage({
                   </span>
                 </div>
                 <Button type="submit">{t('detail.save')}</Button>
-              </KeepValuesForm>
+              </AdminActionForm>
               <p className="text-xs text-muted-foreground">{t('detail.maxUsersHelp')}</p>
             </CardContent>
           </Card>
