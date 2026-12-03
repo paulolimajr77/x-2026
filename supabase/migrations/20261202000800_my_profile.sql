@@ -334,7 +334,8 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- Nomes dos colegas (agenda, vendas, Início). Só para membro ATIVO da clínica. De quem ainda
--- não aceitou o convite não sai nada do perfil pessoal (a clínica só conhece o e-mail).
+-- não aceitou o convite o nome é só a parte do e-mail: nem perfil nem metadado da conta (a
+-- clínica só conhece o e-mail que convidou).
 -- ---------------------------------------------------------------------------
 create or replace function public.org_directory(p_org uuid)
 returns table (
@@ -352,17 +353,18 @@ begin
   end if;
   return query
     select m.user_id,
-           coalesce(
-             nullif(btrim(p.preferred_name), ''),
-             nullif(btrim(p.full_name), ''),
-             nullif(btrim(u.raw_user_meta_data ->> 'full_name'), ''),
-             nullif(btrim(u.raw_user_meta_data ->> 'name'), ''),
-             split_part(u.email::text, '@', 1)
-           ),
+           case when m.status = 'invited' then split_part(u.email::text, '@', 1)
+                else coalesce(
+                  nullif(btrim(p.preferred_name), ''),
+                  nullif(btrim(p.full_name), ''),
+                  nullif(btrim(u.raw_user_meta_data ->> 'full_name'), ''),
+                  nullif(btrim(u.raw_user_meta_data ->> 'name'), ''),
+                  split_part(u.email::text, '@', 1))
+           end,
            m.job_title, m.collaborator_type, m.agenda_color, m.status
       from public.memberships m
       join auth.users u on u.id = m.user_id
-      left join public.user_profiles p on p.user_id = m.user_id and m.status <> 'invited'
+      left join public.user_profiles p on p.user_id = m.user_id
      where m.organization_id = p_org
      order by m.created_at, m.id;
 end;
@@ -402,6 +404,50 @@ $$;
 -- (postgres no local, supabase_admin na VPS), que alcança o esquema auth.
 -- plpgsql: as colunas de auth.sessions só são conferidas na execução.
 -- ---------------------------------------------------------------------------
+-- Sessão que ainda vale: não vencida e usada nas últimas 168 h (a mesma inatividade do Auth,
+-- GOTRUE_SESSIONS_INACTIVITY_TIMEOUT). refreshed_at (UTC sem fuso) é a última renovação.
+create or replace function app.session_is_live(
+  p_not_after timestamptz, p_refreshed_at timestamp, p_updated_at timestamptz,
+  p_created_at timestamptz
+)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select (p_not_after is null or p_not_after > now())
+     and coalesce(p_refreshed_at at time zone 'UTC', p_updated_at, p_created_at)
+         > now() - interval '168 hours'
+$$;
+
+revoke all on function app.session_is_live(timestamptz, timestamp, timestamptz, timestamptz)
+  from public, anon, authenticated, service_role;
+
+-- O token de acesso continua assinado e válido por até uma hora depois de a sessão acabar.
+-- Quem mexe em sessões tem de apresentar uma sessão que exista, seja dele e ainda valha.
+create or replace function app.require_live_session()
+returns void
+language plpgsql
+stable
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    raise exception using errcode = '42501', message = 'not_authenticated';
+  end if;
+  if not exists (
+    select 1 from auth.sessions s
+     where s.id::text = auth.jwt() ->> 'session_id'
+       and s.user_id = auth.uid()
+       and app.session_is_live(s.not_after, s.refreshed_at, s.updated_at, s.created_at)
+  ) then
+    raise exception using errcode = '42501', message = 'session_not_active';
+  end if;
+end;
+$$;
+
+revoke all on function app.require_live_session() from public, anon, authenticated, service_role;
+
 create or replace function public.my_sessions()
 returns table (
   id uuid, created_at timestamptz, updated_at timestamptz, user_agent text, ip text,
@@ -415,18 +461,16 @@ as $$
 declare
   v_current text := auth.jwt() ->> 'session_id';
 begin
-  if auth.uid() is null then
-    raise exception using errcode = '42501', message = 'not_authenticated';
-  end if;
+  perform app.require_live_session();
   return query
     select s.id, s.created_at,
-           -- refreshed_at (UTC sem fuso) é a última renovação, ou seja, o último uso.
+           -- a última renovação é o último uso
            coalesce(s.refreshed_at at time zone 'UTC', s.updated_at, s.created_at),
            s.user_agent, host(s.ip),
            coalesce(s.id::text = v_current, false)
       from auth.sessions s
      where s.user_id = auth.uid()
-       and (s.not_after is null or s.not_after > now())
+       and app.session_is_live(s.not_after, s.refreshed_at, s.updated_at, s.created_at)
      order by 6 desc, 3 desc, 1;
 end;
 $$;
@@ -558,8 +602,13 @@ as $$
 declare
   v_headers jsonb;
 begin
-  if auth.uid() is null then
-    raise exception using errcode = '42501', message = 'not_authenticated';
+  perform app.require_live_session();
+  -- Quem tem segundo fator só derruba aparelhos depois de passar por ele nesta sessão.
+  if coalesce(auth.jwt() ->> 'aal', '') <> 'aal2' and exists (
+    select 1 from auth.mfa_factors f
+     where f.user_id = auth.uid() and f.status::text = 'verified'
+  ) then
+    raise exception using errcode = '42501', message = 'mfa_required';
   end if;
   if p_session_id::text = auth.jwt() ->> 'session_id' then
     raise exception using errcode = '22023', message = 'cannot_end_current';

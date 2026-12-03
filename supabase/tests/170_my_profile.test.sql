@@ -19,7 +19,7 @@ insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) value
   ('17000000-0000-4000-8000-000000000003', 'prof2.a@teste170.local', now(), '{"full_name":"  ","name":"Meta Nome"}'),
   ('17000000-0000-4000-8000-000000000004', 'so.b@teste170.local', now(), '{}'),
   ('17000000-0000-4000-8000-000000000005', 'gestor.a@teste170.local', now(), '{}'),
-  ('17000000-0000-4000-8000-000000000006', 'convidado@teste170.local', now(), '{}');
+  ('17000000-0000-4000-8000-000000000006', 'convidado@teste170.local', now(), '{"full_name":"Meta Convidado"}');
 
 insert into public.roles (id, organization_id, name)
   values ('c1700000-0000-4000-8000-000000000001', 'a1700000-0000-4000-8000-00000000000a', 'Gestor');
@@ -191,7 +191,7 @@ select results_eq(
     ('17000000-0000-4000-8000-000000000003', 'Meta Nome'),
     ('17000000-0000-4000-8000-000000000005', 'Gestora Completa'),
     ('17000000-0000-4000-8000-000000000006', 'convidado') $$,
-  'nome: preferido, completo, metadado, e-mail; vazio conta como nulo; convite não expõe o perfil');
+  'nome: preferido, completo, metadado, e-mail; de convidado, só a parte do e-mail');
 select is(
   (select agenda_color from public.org_directory('a1700000-0000-4000-8000-00000000000a')
     where user_id = '17000000-0000-4000-8000-000000000002'),
@@ -212,7 +212,7 @@ select is(
 select is(
   (select full_name from public.team_list('a1700000-0000-4000-8000-00000000000a')
     where user_id = '17000000-0000-4000-8000-000000000006'),
-  null, 'team_list não mostra o perfil de quem só foi convidado');
+  'Meta Convidado', 'team_list não mostra o perfil de quem só foi convidado');
 
 -- ===========================================================================
 -- set_my_membership_prefs: só o próprio vínculo
@@ -309,7 +309,15 @@ insert into auth.sessions (id, user_id, created_at, updated_at, user_agent, ip) 
   ('e1700000-0000-4000-8000-000000000004', '17000000-0000-4000-8000-000000000004', now(), now(), 'UA de B', '10.0.0.4');
 insert into auth.sessions (id, user_id, created_at, updated_at, not_after)
   values ('e1700000-0000-4000-8000-000000000003', '17000000-0000-4000-8000-000000000002',
-          now() - interval '9 day', now() - interval '9 day', now() - interval '1 day');
+          now() - interval '1 day', now(), now() - interval '1 minute');
+-- parada há mais de 168 h (05) e criada há muito mas renovada agora (06)
+insert into auth.sessions (id, user_id, created_at, updated_at)
+  values ('e1700000-0000-4000-8000-000000000005', '17000000-0000-4000-8000-000000000002',
+          now() - interval '20 day', now() - interval '169 hours');
+insert into auth.sessions (id, user_id, created_at, updated_at, refreshed_at, user_agent, ip)
+  values ('e1700000-0000-4000-8000-000000000006', '17000000-0000-4000-8000-000000000002',
+          now() - interval '30 day', now() - interval '30 day',
+          (now() - interval '3 day') at time zone 'UTC', 'UA renovada', '10.0.0.6');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"17000000-0000-4000-8000-000000000002","role":"authenticated","session_id":"e1700000-0000-4000-8000-000000000001"}', true);
@@ -317,8 +325,9 @@ select results_eq(
   $$ select id::text, user_agent, ip, is_current from public.my_sessions() $$,
   $$ values
     ('e1700000-0000-4000-8000-000000000001', 'UA atual', '10.0.0.1', true),
-    ('e1700000-0000-4000-8000-000000000002', 'UA outro', '10.0.0.2', false) $$,
-  'my_sessions: só as próprias, não vencidas, a atual primeiro e marcada');
+    ('e1700000-0000-4000-8000-000000000002', 'UA outro', '10.0.0.2', false),
+    ('e1700000-0000-4000-8000-000000000006', 'UA renovada', '10.0.0.6', false) $$,
+  'my_sessions: só as próprias, não vencidas nem paradas há mais de 168 h; a atual primeiro');
 select lives_ok(
   $$ select public.end_my_session('e1700000-0000-4000-8000-000000000004') $$,
   'pedir para encerrar sessão de outra pessoa não dá erro nem revela nada');
@@ -344,12 +353,67 @@ select results_eq(
   $$ values ('a1700000-0000-4000-8000-00000000000a', '17000000-0000-4000-8000-000000000002') $$,
   'session_ended registrado uma vez (só o que encerrou de fato), na clínica da pessoa');
 
+-- ---------------------------------------------------------------------------
+-- O token de uma sessão que já não vale não lista nem encerra nada.
+-- ---------------------------------------------------------------------------
+create function pg_temp.claims(p_user int, p_session text, p_aal text default 'aal1')
+returns text language sql as $f$
+  select set_config('request.jwt.claims', jsonb_strip_nulls(jsonb_build_object(
+    'sub', '17000000-0000-4000-8000-00000000000' || p_user, 'role', 'authenticated', 'aal', p_aal,
+    'session_id', 'e1700000-0000-4000-8000-00000000000' || p_session))::text, true);
+$f$;
+grant execute on function pg_temp.claims(int, text, text) to authenticated;
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"17000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+select pg_temp.claims(4, '4');
 select results_eq(
   $$ select id::text, is_current from public.my_sessions() $$,
-  $$ values ('e1700000-0000-4000-8000-000000000004', false) $$,
-  'outra pessoa vê só a dela; sem session_id no token nenhuma é a atual');
+  $$ values ('e1700000-0000-4000-8000-000000000004', true) $$,
+  'outra pessoa vê só a dela');
+select pg_temp.claims(2, null);
+select throws_ok($$ select * from public.my_sessions() $$,
+  '42501', 'session_not_active', 'sem session_id no token: recusado');
+select throws_ok(
+  $$ select public.end_my_session('e1700000-0000-4000-8000-000000000006') $$,
+  '42501', 'session_not_active', 'sem session_id não encerra');
+select pg_temp.claims(2, '2');
+select throws_ok($$ select * from public.my_sessions() $$,
+  '42501', 'session_not_active', 'sessão já encerrada não lista');
+select throws_ok(
+  $$ select public.end_my_session('e1700000-0000-4000-8000-000000000001') $$,
+  '42501', 'session_not_active', 'sessão já encerrada não derruba as outras');
+select pg_temp.claims(2, '4');
+select throws_ok($$ select * from public.my_sessions() $$,
+  '42501', 'session_not_active', 'session_id de outra pessoa não vale');
+select pg_temp.claims(2, '3');
+select throws_ok($$ select * from public.my_sessions() $$,
+  '42501', 'session_not_active', 'sessão vencida não vale');
+select pg_temp.claims(2, '5');
+select throws_ok(
+  $$ select public.end_my_session('e1700000-0000-4000-8000-000000000006') $$,
+  '42501', 'session_not_active', 'sessão parada há mais de 168 h não vale');
+reset role;
+select is(
+  (select count(*)::int from auth.sessions
+    where id in ('e1700000-0000-4000-8000-000000000001', 'e1700000-0000-4000-8000-000000000006')),
+  2, 'nada foi encerrado pelas recusas');
+
+-- Quem tem segundo fator verificado só encerra com a sessão em aal2.
+insert into auth.mfa_factors (id, user_id, factor_type, status, friendly_name, created_at, updated_at, secret)
+  values (gen_random_uuid(), '17000000-0000-4000-8000-000000000002', 'totp', 'verified', 't', now(), now(), 'x');
+set local role authenticated;
+select pg_temp.claims(2, '1');
+select throws_ok(
+  $$ select public.end_my_session('e1700000-0000-4000-8000-000000000006') $$,
+  '42501', 'mfa_required', 'com fator verificado, aal1 não encerra');
+select pg_temp.claims(2, '1', 'aal2');
+select lives_ok(
+  $$ select public.end_my_session('e1700000-0000-4000-8000-000000000006') $$,
+  'em aal2 encerra');
+reset role;
+select is(
+  (select count(*)::int from auth.sessions where id = 'e1700000-0000-4000-8000-000000000006'),
+  0, 'a sessão saiu');
+set local role authenticated;
 select set_config('request.jwt.claims', '{}', true);
 select throws_ok($$ select * from public.my_sessions() $$, '42501', 'not_authenticated', 'sem usuário: recusado');
 select throws_ok(
