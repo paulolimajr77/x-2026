@@ -419,9 +419,13 @@ test('em 390 px a equipe vira cartões: rótulo em cada linha e botão de editar
     .poll(() => cell.evaluate((el) => getComputedStyle(el, '::before').content))
     .toBe(`"${ptPT.team.table.role}"`)
   const edit = row.getByRole('button', { name: ptPT.team.actions.edit, exact: true })
-  await edit.scrollIntoViewIfNeeded()
+  // Centralizar: rolar "só se preciso" deixa o botão meio pixel fora da janela no Linux do CI.
+  await edit.evaluate((el) => el.scrollIntoView({ block: 'center' }))
   await expect(edit).toBeInViewport({ ratio: 0.99 })
-  expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  const box = (await edit.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(390)
+  expect(box.height).toBeGreaterThanOrEqual(44)
   expect(await pageWidth(page)).toBeLessThanOrEqual(390)
   // Nem a tabela rola de lado: o cartão cabe inteiro.
   expect(
