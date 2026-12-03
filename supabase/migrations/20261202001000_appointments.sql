@@ -239,8 +239,9 @@ $$;
 revoke all on function app.check_appointment_sales_owner() from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
--- Lotação da sala. Agendado e Realizado ocupam; Desmarcado e Falta não. Conta os atendimentos
--- que se sobrepõem ao novo (menos ele mesmo); capacidade nula = sem limite.
+-- Lotação da sala. Agendado e Realizado ocupam; Desmarcado e Falta não. Recusa quando, em algum
+-- instante do intervalo novo, os atendimentos simultâneos (menos ele mesmo) já enchem a sala;
+-- quem termina quando o outro começa não é simultâneo. Capacidade nula = sem limite.
 -- security definer: a contagem precisa ver os atendimentos de todos os profissionais (o alcance
 -- "só os meus" não pode esconder a lotação). Antes de ler, confere a clínica de quem chama.
 -- ---------------------------------------------------------------------------
@@ -285,16 +286,28 @@ begin
     return new;
   end if;
 
-  select count(*) into v_taken
-    from public.appointments a
-   where a.organization_id = new.organization_id
-     and a.room_id = new.room_id
-     and a.id <> new.id
-     and a.status in ('scheduled', 'done')
-     and a.starts_at < new.ends_at
-     -- Nenhum atendimento dura mais de 720 minutos: limita o trecho do índice.
-     and a.starts_at > new.starts_at - interval '720 minutes'
-     and a.ends_at > new.starts_at;
+  -- Pico de atendimentos ao mesmo tempo dentro do intervalo novo. A ocupação só sobe quando um
+  -- começa: basta contar no início do novo e em cada início dentro dele.
+  with others as (
+    select a.starts_at, a.ends_at
+      from public.appointments a
+     where a.organization_id = new.organization_id
+       and a.room_id = new.room_id
+       and a.id <> new.id
+       and a.status in ('scheduled', 'done')
+       and a.starts_at < new.ends_at
+       -- Nenhum atendimento dura mais de 720 minutos: limita o trecho do índice.
+       and a.starts_at > new.starts_at - interval '720 minutes'
+       and a.ends_at > new.starts_at
+  ),
+  instants as (
+    select new.starts_at as at
+    union
+    select o.starts_at from others o where o.starts_at > new.starts_at
+  )
+  select max((select count(*) from others o where o.starts_at <= i.at and o.ends_at > i.at))
+    into v_taken
+    from instants i;
 
   if v_taken >= v_capacity then
     raise exception using errcode = '23514', message = 'room_full';

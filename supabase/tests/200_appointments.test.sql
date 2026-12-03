@@ -5,7 +5,7 @@
 -- A corrida entre duas conexões não cabe num arquivo pgTAP: é conferida à parte, com psql.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(128);
+select plan(137);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -380,6 +380,39 @@ select throws_ok(
             '20000000-0000-4000-8000-000000000002', '2027-02-03T09:00:00Z', 60, 'courtesy'
        from generate_series(1, 2) $$,
   '23514', 'room_full', 'duas linhas no mesmo envio também contam'
+);
+
+-- A lotação é o pico de atendimentos ao mesmo tempo, não o total dos que se sobrepõem.
+select lives_ok(pg_temp.ins('60', '02', '2027-02-04T09:00:00Z', 'a3', 'scheduled', 30), 'sala de dois: 09:00-09:30');
+select lives_ok(pg_temp.ins('61', '02', '2027-02-04T09:30:00Z', 'a3', 'scheduled', 30), 'sala de dois: 09:30-10:00');
+select lives_ok(
+  pg_temp.ins('62', '03', '2027-02-04T09:00:00Z', 'a3'),
+  'sala de dois: 09:00-10:00 entra por cima de dois que não são simultâneos'
+);
+select throws_ok(
+  pg_temp.ins('63', '03', '2027-02-04T09:15:00Z', 'a3', 'scheduled', 30),
+  '23514', 'room_full', 'sala de dois: com dois ao mesmo tempo no trecho, recusa'
+);
+select lives_ok(
+  pg_temp.ins('64', '03', '2027-02-04T10:00:00Z', 'a3'),
+  'começar no fim dos outros não é sobreposição'
+);
+select lives_ok(
+  pg_temp.ins('65', '03', '2027-02-04T08:00:00Z', 'a3'),
+  'terminar no início dos outros não é sobreposição'
+);
+select lives_ok(
+  pg_temp.ins('66', '02', '2027-02-05T10:15:00Z', 'a3', 'scheduled', 30)
+    || '; ' || pg_temp.ins('67', '03', '2027-02-05T10:15:00Z', 'a3', 'scheduled', 30),
+  'sala de dois: par no meio da hora'
+);
+select throws_ok(
+  pg_temp.ins('68', '02', '2027-02-05T10:00:00Z', 'a3'),
+  '23514', 'room_full', 'pico no meio do intervalo novo também recusa'
+);
+select lives_ok(
+  pg_temp.ins('69', '02', '2027-02-05T10:45:00Z', 'a3', 'scheduled', 30),
+  'depois do pico há vaga'
 );
 
 -- ===========================================================================
