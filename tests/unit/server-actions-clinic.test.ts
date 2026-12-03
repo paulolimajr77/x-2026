@@ -1,0 +1,219 @@
+// Guarda contra gravar na clínica errada (duas abas, duas clínicas).
+//
+// 1. Varre todos os arquivos 'use server': nenhum obtém a clínica ativa por conta própria e todo
+//    arquivo (e toda ação exportada) está na tabela de protegidas ou na lista de exceções, com o
+//    motivo. Ação nova que não entrar numa das duas faz o teste falhar.
+// 2. Chama cada ação protegida com a clínica ativa B e a tela da clínica A (ou sem clínica): é
+//    recusada antes de abrir qualquer cliente do banco.
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import ptBR from '@/messages/pt-BR.json'
+import ptPT from '@/messages/pt-PT.json'
+import { saveAppearance } from '@/lib/appearance/actions'
+import * as clinic from '@/lib/clinic/actions'
+import * as hours from '@/lib/clinic/hours-actions'
+import { setPaymentMethodAccepted } from '@/lib/clinic/payment-actions'
+import * as rooms from '@/lib/rooms-actions'
+import * as services from '@/lib/services/actions'
+import * as team from '@/lib/team/actions'
+
+const A = 'a0000000-0000-4000-8000-00000000000a'
+const B = 'b0000000-0000-4000-8000-00000000000b'
+const ID = 'c0000000-0000-4000-8000-00000000000c'
+
+const spies = vi.hoisted(() => ({
+  audited: vi.fn(async () => null),
+  admin: vi.fn(),
+  permission: vi.fn(async () => ({ allowed: true, scope: 'team' })),
+  revalidate: vi.fn(),
+}))
+const orgB = vi.hoisted(() => ({
+  id: 'b0000000-0000-4000-8000-00000000000b',
+  name: 'Clínica B',
+  country: 'PT',
+  currency: 'EUR',
+  locale: 'pt-PT',
+  timezone: 'Europe/Lisbon',
+}))
+vi.mock('@/lib/tenancy/active-org', () => ({ getActiveOrg: async () => orgB }))
+vi.mock('@/lib/auth/guards', () => ({
+  getActiveOrg: async () => orgB,
+  checkPermission: spies.permission,
+}))
+vi.mock('@/lib/supabase/server', () => ({
+  createAuditedServerClient: spies.audited,
+  createSupabaseServerClient: vi.fn(),
+  getSessionUser: vi.fn(),
+}))
+vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: spies.admin }))
+vi.mock('next/cache', () => ({ revalidatePath: spies.revalidate }))
+vi.mock('next/headers', () => ({ cookies: vi.fn(), headers: vi.fn() }))
+
+type Result = { ok?: boolean; error?: string | null }
+type Call = (rendered: never) => Promise<Result>
+
+const form = (values: Record<string, string> = {}) => {
+  const data = new FormData()
+  for (const [name, value] of Object.entries(values)) data.set(name, value)
+  return data
+}
+const appearanceForm = () =>
+  form({
+    theme: 'dark',
+    accent: '#0A6E78',
+    font_size: 'default',
+    border_width: 'thin',
+    radius: 'soft',
+  })
+const roomForm = () => form({ name: 'Sala', capacity_mode: 'unlimited', icon: 'default' })
+const ANY = {} as never
+
+/** Cada ação protegida, com argumentos válidos o bastante para chegar à gravação. */
+const PROTECTED: Record<string, Record<string, Call>> = {
+  'lib/appearance/actions.ts': {
+    saveAppearance: (o) => saveAppearance(o, ANY, appearanceForm()),
+  },
+  'lib/clinic/actions.ts': {
+    saveIdentification: (o) => clinic.saveIdentification(o, ANY, form({ account_type: 'company' })),
+    saveLegalRep: (o) => clinic.saveLegalRep(o, ANY, form()),
+    saveContact: (o) => clinic.saveContact(o, ANY, form()),
+    saveSocial: (o) => clinic.saveSocial(o, ANY, form()),
+    saveAddress: (o) => clinic.saveAddress(o, ANY, form()),
+    saveSegments: (o) => clinic.saveSegments(o, ANY, form()),
+  },
+  'lib/clinic/hours-actions.ts': {
+    saveBusinessHours: (o) => hours.saveBusinessHours(o, ANY, form()),
+    confirmBusinessHours: (o) => hours.confirmBusinessHours(o),
+    addCustomHoliday: (o) =>
+      hours.addCustomHoliday(o, ANY, form({ name: 'Dia da casa', day: '3', month: '5' })),
+    deleteCustomHoliday: (o) => hours.deleteCustomHoliday(o, ID),
+    setNationalHolidayOff: (o) => hours.setNationalHolidayOff(o, 'new_year', true),
+    setSuggestedHolidayOn: (o) => hours.setSuggestedHolidayOn(o, 'carnival', true),
+  },
+  'lib/clinic/payment-actions.ts': {
+    setPaymentMethodAccepted: (o) => setPaymentMethodAccepted(o, 'mbway', false),
+  },
+  'lib/rooms-actions.ts': {
+    createRoom: (o) => rooms.createRoom(o, ANY, roomForm()),
+    updateRoom: (o) => rooms.updateRoom(o, ID, ANY, roomForm()),
+    archiveRoom: (o) => rooms.archiveRoom(o, ID),
+  },
+  'lib/services/actions.ts': {
+    saveService: (o) => services.saveService(o, ANY),
+    setServiceStatus: (o) => services.setServiceStatus(o, ID, 'inactive'),
+    deleteService: (o) => services.deleteService(o, ID),
+  },
+  'lib/team/actions.ts': {
+    inviteMember: (o) => team.inviteMember(o, ANY, form()),
+    resendInvite: (o) => team.resendInvite(o, ID),
+    cancelInvite: (o) => team.cancelInvite(o, ID),
+    setMemberStatus: (o) => team.setMemberStatus(o, ID, 'inactive'),
+    updateMember: (o) => team.updateMember(o, ID, ANY, form()),
+  },
+}
+
+/** Arquivos 'use server' que não gravam com base na clínica ativa. */
+const EXEMPT_FILES: Record<string, string> = {
+  'lib/admin/actions.ts': '/admin: a clínica vem explícita no endereço, só admin da plataforma',
+  'lib/email/actions.ts': '/admin/email: configuração da plataforma, sem clínica',
+  'lib/auth/accept.ts': 'aceite do link de e-mail: a clínica vem do link e o banco confere',
+  'lib/auth/actions.ts': 'entrar e sair: sem clínica',
+  'lib/auth/invite.ts': 'senha do convidado: a clínica vem do link e o banco confere',
+  'lib/auth/recover.ts': 'redefinição de senha: sem clínica',
+  'lib/tenancy/actions.ts': 'é a própria troca de clínica',
+}
+/** Ações soltas, dentro de arquivo protegido, que não tocam em dado de clínica. */
+const EXEMPT_ACTIONS: Record<string, string> = {
+  setThemePreference: 'só grava o cookie de tema deste navegador',
+}
+/** Arquivos 'use server' autorizados a ler a clínica ativa direto (nenhum hoje). */
+const DIRECT_ORG_ALLOWED: Record<string, string> = {}
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url))
+const sources = ['app', 'components', 'lib'].flatMap((dir) =>
+  readdirSync(join(ROOT, dir), { recursive: true, encoding: 'utf8' })
+    .filter((name) => /\.tsx?$/.test(name))
+    .map((name) => join(ROOT, dir, name)),
+)
+const code = (path: string) =>
+  readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, '$1')
+const serverFiles = sources
+  .map((path) => ({ file: relative(ROOT, path).replaceAll('\\', '/'), text: code(path) }))
+  .filter(({ text }) => /^\s*['"]use server['"]/m.test(text))
+
+describe("arquivos 'use server' (varredura)", () => {
+  it('todo arquivo está na tabela de protegidas ou nas exceções', () => {
+    expect(serverFiles.map((f) => f.file).sort()).toEqual(
+      [...Object.keys(PROTECTED), ...Object.keys(EXEMPT_FILES)].sort(),
+    )
+  })
+
+  it('nenhum lê a clínica ativa por conta própria', () => {
+    const offenders = serverFiles
+      .filter(({ text }) =>
+        /\b(getActiveOrg|getUserOrgs|loadActiveOrg|listActiveOrgs)\b/.test(text),
+      )
+      .map((f) => f.file)
+      .filter((file) => !(file in DIRECT_ORG_ALLOWED))
+    expect(offenders).toEqual([])
+  })
+
+  it.each(Object.keys(PROTECTED))('%s: toda ação exportada está na tabela', (file) => {
+    const { text } = serverFiles.find((f) => f.file === file)!
+    const exported = [...text.matchAll(/^export\s+(?!type\b)(?:async\s+)?\w+\s+(\w+)/gm)]
+      .map((m) => m[1])
+      .filter((name) => !(name in EXEMPT_ACTIONS))
+    expect(exported.sort()).toEqual(Object.keys(PROTECTED[file]).sort())
+    expect(text).not.toMatch(/^export\s*[{*]|^export\s+default/m)
+  })
+})
+
+describe('cada ação protegida recusa tela de outra clínica', () => {
+  const actions = Object.values(PROTECTED).flatMap((group) => Object.entries(group))
+  beforeEach(() => vi.clearAllMocks())
+
+  it.each(actions)('%s', async (_, call) => {
+    for (const rendered of [A, undefined, '']) {
+      expect((await call(rendered as never)).error).toBe('clinicChanged')
+    }
+    expect(spies.audited).not.toHaveBeenCalled()
+    expect(spies.admin).not.toHaveBeenCalled()
+    expect(spies.revalidate).not.toHaveBeenCalled()
+  })
+
+  // Controle: com a tela da própria clínica ativa a ação segue adiante (o teste acima não passa
+  // só porque os argumentos são ruins).
+  it.each(actions)('%s segue quando a clínica é a mesma', async (_, call) => {
+    const result = await call(B as never).catch(() => ({ error: 'seguiu' }))
+    expect(result.error).not.toBe('clinicChanged')
+    expect(spies.permission).toHaveBeenCalled()
+  })
+})
+
+describe('texto do aviso', () => {
+  const NAMESPACES = [
+    'appearance',
+    'clinicProfile',
+    'hours',
+    'paymentSettings',
+    'rooms',
+    'services',
+    'team',
+  ] as const
+
+  it.each([
+    ['pt-BR', ptBR],
+    ['pt-PT', ptPT],
+  ])('%s: existe em todas as telas que gravam', (_, messages) => {
+    const all = messages as unknown as Record<string, { errors?: Record<string, string> }>
+    const expected = 'A clínica ativa mudou. Recarregue a página.'
+    for (const namespace of NAMESPACES) {
+      expect(all[namespace].errors?.clinicChanged, namespace).toBe(expected)
+    }
+    expect((messages as unknown as { shell: Record<string, string> }).shell.clinicChanged).toBe(
+      expected,
+    )
+  })
+})

@@ -236,6 +236,7 @@
     "settings": "Configurações"
   },
   "shell": {
+    "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
     "mainMenu": "Menu principal",
     "openMenu": "Abrir menu",
     "closeMenu": "Fechar menu",
@@ -616,6 +617,7 @@
       "unset": "Não informado"
     },
     "errors": {
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
       "generic": "Não foi possível salvar agora. Tente novamente.",
       "forbidden": "Você não tem permissão para alterar estes dados.",
       "tooLong": "Texto longo demais.",
@@ -688,6 +690,7 @@
       "removedLabel": "{name} (tirado)"
     },
     "errors": {
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
       "generic": "Não foi possível salvar. Tente de novo.",
       "forbidden": "Você não tem permissão para esta ação.",
       "invalidValue": "Valor inválido.",
@@ -850,6 +853,7 @@
       "vatExempt": "IVA: isento ({reason})"
     },
     "errors": {
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
       "generic": "Não foi possível salvar agora. Tente novamente.",
       "forbidden": "Você não tem permissão para alterar os serviços.",
       "notFound": "Este serviço não existe mais. Atualize a página.",
@@ -909,6 +913,7 @@
       "sepa_transfer": "Transferência bancária em euros"
     },
     "errors": {
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
       "generic": "Não foi possível salvar. Tente de novo.",
       "forbidden": "Você não tem permissão para alterar as formas de pagamento.",
       "invalid_payment_method": "Esta forma de pagamento não existe para o país da clínica."
@@ -970,6 +975,7 @@
       "archiveNo": "Cancelar"
     },
     "errors": {
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
       "generic": "Não foi possível salvar agora. Tente novamente.",
       "forbidden": "Você não tem permissão para alterar as salas.",
       "invalidValue": "Valor inválido.",
@@ -1162,6 +1168,7 @@
       "emailNotConfigured": "O convite foi criado, mas o envio de e-mail ainda não está configurado na plataforma. Fale com o suporte e depois use \"Reenviar convite\"."
     },
     "errors": {
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
       "generic": "Não foi possível concluir agora. Tente novamente.",
       "forbidden": "Você não tem permissão para gerenciar a equipe.",
       "invalidValue": "Confira os campos.",
@@ -1253,6 +1260,7 @@
       "ai": "A IA agendou 4 atendimentos hoje."
     },
     "errors": {
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
       "forbidden": "Você não tem permissão para mudar a aparência.",
       "invalidAccent": "Cor inválida. Escreva no formato #RRGGBB, por exemplo #0A6E78.",
       "invalidValue": "Há uma escolha inválida. Recarregue a página e tente de novo.",

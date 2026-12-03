@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl'
 import { createContext, useActionState, useContext, useId, useState } from 'react'
 import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
+import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -11,7 +12,11 @@ import { Card, CardContent } from '@/components/ui/card'
 import { INITIAL_FORM_STATE, type ClinicFormState } from '@/lib/clinic/profile'
 import { FormErrorsContext } from './Field'
 
-type CardAction = (prev: ClinicFormState, form: FormData) => Promise<ClinicFormState>
+type CardAction = (
+  renderedOrgId: string,
+  prev: ClinicFormState,
+  form: FormData,
+) => Promise<ClinicFormState>
 
 const OpenEditorContext = createContext<() => void>(() => {})
 
@@ -60,11 +65,12 @@ export function ProfileCard({
   children: React.ReactNode
 }) {
   const t = useTranslations('clinicProfile')
+  const clinic = useRenderedClinic()
   const formId = useId()
   const [open, setOpen] = useState(false)
   const [state, formAction, pending] = useActionState<ClinicFormState, FormData>(
     async (prev, form) => {
-      const result = await action(prev, form)
+      const result = await action(clinic, prev, form)
       if (result.ok) setOpen(false)
       return result
     },

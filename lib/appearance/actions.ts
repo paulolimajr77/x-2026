@@ -1,26 +1,28 @@
 'use server'
 // Ações de servidor da aparência.
 //
-// saveAppearance grava a aparência da clínica: a clínica vem de getActiveOrg() (nunca do
-// formulário), exige clinic_settings.profile_edit, valida com zod e grava com o contexto de
-// auditoria assinado; o banco confere de novo (RLS e restrições).
+// saveAppearance grava a aparência da clínica: a clínica vem de getOrgForWrite() (a ativa; o id
+// da tela só é comparado), exige clinic_settings.profile_edit, valida com zod e grava com o
+// contexto de auditoria assinado; o banco confere de novo (RLS e restrições).
 //
 // setThemePreference é a escolha de quem usa este navegador: fica num cookie, não vai ao banco.
 import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
-import { checkPermission, getActiveOrg } from '@/lib/auth/guards'
+import { checkPermission } from '@/lib/auth/guards'
 import { logError } from '@/lib/observability/log-error'
 import { createAuditedServerClient } from '@/lib/supabase/server'
+import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import { THEME_COOKIE, appearanceSchema, themeSchema, type AppearanceFormState } from './schema'
 
 const fail = (error: AppearanceFormState['error']): AppearanceFormState => ({ ok: false, error })
 
 export async function saveAppearance(
+  renderedOrgId: string,
   _: AppearanceFormState,
   form: FormData,
 ): Promise<AppearanceFormState> {
-  const org = await getActiveOrg()
-  if (!org) return fail('forbidden')
+  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+  if (!org) return fail(refusal)
   const permission = await checkPermission('clinic_settings.profile_edit')
   if (!permission.allowed) return fail('forbidden')
 

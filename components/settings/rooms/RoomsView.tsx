@@ -5,6 +5,7 @@ import { useState, useTransition } from 'react'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { RowMenu } from '@/components/layout/RowMenu'
 import { SettingsHeader } from '@/components/settings/SettingsHeader'
+import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -18,6 +19,7 @@ type Panel = { mode: 'new' } | { mode: 'edit'; room: Room } | null
 
 function RoomCard({ room, canEdit, onEdit }: { room: Room; canEdit: boolean; onEdit: () => void }) {
   const t = useTranslations('rooms')
+  const clinic = useRenderedClinic()
   const [menu, setMenu] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -27,7 +29,7 @@ function RoomCard({ room, canEdit, onEdit }: { room: Room; canEdit: boolean; onE
 
   const archive = () =>
     startTransition(async () => {
-      const result: RoomFormState = await archiveRoom(room.id)
+      const result: RoomFormState = await archiveRoom(clinic, room.id)
       if (!result.ok) setError(result.error ?? 'generic')
       else setMenu(false)
     })
@@ -133,6 +135,7 @@ function RoomCard({ room, canEdit, onEdit }: { room: Room; canEdit: boolean; onE
 
 export function RoomsView({ rooms, canEdit }: { rooms: Room[]; canEdit: boolean }) {
   const t = useTranslations('rooms')
+  const clinic = useRenderedClinic()
   const [panel, setPanel] = useState<Panel>(null)
   const close = () => setPanel(null)
   const newButton = canEdit ? (
@@ -171,13 +174,13 @@ export function RoomsView({ rooms, canEdit }: { rooms: Room[]; canEdit: boolean 
         </ul>
       )}
       {panel?.mode === 'new' ? (
-        <RoomPanel key="new" room={null} action={createRoom} onClose={close} />
+        <RoomPanel key="new" room={null} action={createRoom.bind(null, clinic)} onClose={close} />
       ) : null}
       {panel?.mode === 'edit' ? (
         <RoomPanel
           key={panel.room.id}
           room={panel.room}
-          action={updateRoom.bind(null, panel.room.id)}
+          action={updateRoom.bind(null, clinic, panel.room.id)}
           onClose={close}
         />
       ) : null}

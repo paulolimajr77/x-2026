@@ -3,6 +3,7 @@ import { useTranslations } from 'next-intl'
 import { useActionState, useEffect, useId, useRef, useState, useTransition } from 'react'
 import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
+import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -32,6 +33,7 @@ export function EditPanel({
   onClose: () => void
 }) {
   const t = useTranslations('team')
+  const clinic = useRenderedClinic()
   const formId = useId()
   const name = member.full_name ?? member.email
   const [confirming, setConfirming] = useState(false)
@@ -48,7 +50,7 @@ export function EditPanel({
     wasConfirming.current = confirming
   }, [confirming])
   const [state, formAction, pending] = useActionState<TeamFormState, FormData>(async (prev, fd) => {
-    const result = await updateMember(member.membership_id, prev, fd)
+    const result = await updateMember(clinic, member.membership_id, prev, fd)
     if (result.status === 'saved') onClose()
     return result
   }, INITIAL_TEAM_STATE)
@@ -57,7 +59,7 @@ export function EditPanel({
 
   const deactivate = () =>
     startTransition(async () => {
-      const result = await setMemberStatus(member.membership_id, 'inactive')
+      const result = await setMemberStatus(clinic, member.membership_id, 'inactive')
       if (result.status === 'error') setDeactivateError(result.error ?? 'generic')
       else onClose()
     })

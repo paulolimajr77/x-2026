@@ -3,6 +3,7 @@ import { Check, TriangleAlert } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 import { SettingsHeader } from '@/components/settings/SettingsHeader'
+import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { confirmBusinessHours } from '@/lib/clinic/hours-actions'
@@ -13,12 +14,13 @@ import { confirmBusinessHours } from '@/lib/clinic/hours-actions'
  */
 export function HoursHeader({ needsConfirm }: { needsConfirm: boolean }) {
   const t = useTranslations('hours')
+  const clinic = useRenderedClinic()
   const [pending, start] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
   const confirm = () =>
     start(async () => {
-      const result = await confirmBusinessHours()
+      const result = await confirmBusinessHours(clinic)
       setError(result.ok ? null : result.error)
     })
 

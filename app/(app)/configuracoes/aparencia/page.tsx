@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { AppearanceView } from '@/components/settings/appearance/AppearanceView'
+import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { APPEARANCE_COLUMNS } from '@/lib/appearance/read'
 import { THEME_COOKIE, parseAppearance, personalTheme } from '@/lib/appearance/schema'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
@@ -32,12 +33,12 @@ export default async function AppearancePage() {
   if (error) throw new Error(`Aparência: falha ao ler: ${error.message}`)
   const store = await cookies()
 
-  // key: ao trocar de clínica, o formulário recomeça com a aparência dela.
   return (
-    <AppearanceView
-      key={org.id}
-      saved={parseAppearance(data)}
-      personal={personalTheme(store.get(THEME_COOKIE)?.value)}
-    />
+    <ClinicScope orgId={org.id}>
+      <AppearanceView
+        saved={parseAppearance(data)}
+        personal={personalTheme(store.get(THEME_COOKIE)?.value)}
+      />
+    </ClinicScope>
   )
 }

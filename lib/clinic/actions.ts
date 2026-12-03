@@ -1,11 +1,12 @@
 'use server'
 // Ações de servidor dos cartões de "Dados da clínica". Cada ação: confere a clínica ativa e a
 // permissão clinic_settings.profile_edit, valida com zod (documento pelo país) e grava com o
-// contexto de auditoria assinado. A clínica vem de getActiveOrg(), nunca do formulário; o
-// banco confere de novo (RLS e gatilhos).
+// contexto de auditoria assinado. A clínica vem de getOrgForWrite() (a ativa; o id da tela só é
+// comparado), nunca do formulário; o banco confere de novo (RLS e gatilhos).
 import { revalidatePath } from 'next/cache'
-import { checkPermission, getActiveOrg } from '@/lib/auth/guards'
+import { checkPermission } from '@/lib/auth/guards'
 import { createAuditedServerClient } from '@/lib/supabase/server'
+import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import {
   INITIAL_FORM_STATE,
   clinicProfileSchema,
@@ -20,9 +21,13 @@ const fail = (error: string, fieldErrors: Record<string, string> = {}): ClinicFo
   fieldErrors,
 })
 
-async function saveCard(card: ClinicProfileCard, form: FormData): Promise<ClinicFormState> {
-  const org = await getActiveOrg()
-  if (!org) return fail('forbidden')
+async function saveCard(
+  card: ClinicProfileCard,
+  renderedOrgId: string,
+  form: FormData,
+): Promise<ClinicFormState> {
+  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+  if (!org) return fail(refusal)
   const permission = await checkPermission('clinic_settings.profile_edit')
   if (!permission.allowed) return fail('forbidden')
 
@@ -64,21 +69,25 @@ async function saveCard(card: ClinicProfileCard, form: FormData): Promise<Clinic
   return { ...INITIAL_FORM_STATE, ok: true }
 }
 
-export async function saveIdentification(_: ClinicFormState, form: FormData) {
-  return saveCard('identification', form)
+export async function saveIdentification(
+  renderedOrgId: string,
+  _: ClinicFormState,
+  form: FormData,
+) {
+  return saveCard('identification', renderedOrgId, form)
 }
-export async function saveLegalRep(_: ClinicFormState, form: FormData) {
-  return saveCard('legalRep', form)
+export async function saveLegalRep(renderedOrgId: string, _: ClinicFormState, form: FormData) {
+  return saveCard('legalRep', renderedOrgId, form)
 }
-export async function saveContact(_: ClinicFormState, form: FormData) {
-  return saveCard('contact', form)
+export async function saveContact(renderedOrgId: string, _: ClinicFormState, form: FormData) {
+  return saveCard('contact', renderedOrgId, form)
 }
-export async function saveSocial(_: ClinicFormState, form: FormData) {
-  return saveCard('social', form)
+export async function saveSocial(renderedOrgId: string, _: ClinicFormState, form: FormData) {
+  return saveCard('social', renderedOrgId, form)
 }
-export async function saveAddress(_: ClinicFormState, form: FormData) {
-  return saveCard('address', form)
+export async function saveAddress(renderedOrgId: string, _: ClinicFormState, form: FormData) {
+  return saveCard('address', renderedOrgId, form)
 }
-export async function saveSegments(_: ClinicFormState, form: FormData) {
-  return saveCard('segments', form)
+export async function saveSegments(renderedOrgId: string, _: ClinicFormState, form: FormData) {
+  return saveCard('segments', renderedOrgId, form)
 }

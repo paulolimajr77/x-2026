@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server'
 import { notFound, redirect } from 'next/navigation'
+import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { PaymentMethodsView } from '@/components/settings/payment-methods/PaymentMethodsView'
 import { SettingsHeader } from '@/components/settings/SettingsHeader'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
@@ -33,7 +34,7 @@ export default async function PaymentMethodsPage() {
   const t = await getTranslations('paymentSettings')
 
   return (
-    <>
+    <ClinicScope orgId={org.id}>
       <SettingsHeader
         title={t('title')}
         subtitle={<span data-testid="payment-notice">{t('notice')}</span>}
@@ -43,6 +44,6 @@ export default async function PaymentMethodsPage() {
         accepted={accepted}
         canEdit={grants.has('clinic_settings.payment_methods_edit')}
       />
-    </>
+    </ClinicScope>
   )
 }

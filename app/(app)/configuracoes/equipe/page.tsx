@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server'
 import { notFound, redirect } from 'next/navigation'
+import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { TeamTabs, type TeamTab } from '@/components/settings/team/TeamTabs'
 import { TeamView } from '@/components/settings/team/TeamView'
 import { SettingsHeader } from '@/components/settings/SettingsHeader'
@@ -63,13 +64,15 @@ export default async function TeamPage({ searchParams }: Props) {
   const usage = (usageRes.data as { used: number; max: number }[])[0] ?? { used: 0, max: 0 }
 
   return (
-    <TeamView
-      members={(membersRes.data ?? []) as TeamMember[]}
-      usage={usage}
-      roles={(rolesRes.data ?? []) as TeamRole[]}
-      currentUserId={user?.id ?? ''}
-      canManage={grants.has('clinic_settings.team_manage')}
-      allowedTabs={allowedTabs}
-    />
+    <ClinicScope orgId={org.id}>
+      <TeamView
+        members={(membersRes.data ?? []) as TeamMember[]}
+        usage={usage}
+        roles={(rolesRes.data ?? []) as TeamRole[]}
+        currentUserId={user?.id ?? ''}
+        canManage={grants.has('clinic_settings.team_manage')}
+        allowedTabs={allowedTabs}
+      />
+    </ClinicScope>
   )
 }
