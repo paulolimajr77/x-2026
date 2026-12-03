@@ -1,13 +1,14 @@
 'use server'
 // Ações de servidor dos serviços. Cada ação: confere a clínica ativa e a permissão
 // clinic_settings.services_edit, valida com o mesmo esquema da tela e grava com o contexto de
-// auditoria assinado. A clínica vem de getActiveOrg(), nunca do formulário; o banco confere de
-// novo (RLS, restrições, gatilhos). Erro do banco vira chave de services.errors.*; o que não
+// auditoria assinado. A clínica vem de getOrgForWrite() (a ativa; o id da tela só é comparado),
+// nunca do formulário; o banco confere de novo (RLS, restrições, gatilhos). Erro do banco vira chave de services.errors.*; o que não
 // é conhecido vira "generic" e vai para o registro de erros.
 import { revalidatePath } from 'next/cache'
-import { checkPermission, getActiveOrg } from '@/lib/auth/guards'
+import { checkPermission } from '@/lib/auth/guards'
 import { logError } from '@/lib/observability/log-error'
 import { createAuditedServerClient } from '@/lib/supabase/server'
+import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import { parseServiceDraft, type ServiceDraft, type ServiceFormState } from './schema'
 
 const fail = (error: string, fieldErrors: Record<string, string> = {}): ServiceFormState => ({
@@ -38,20 +39,23 @@ function mapDbError(error: { message: string; code?: string }, orgId: string): s
   return 'generic'
 }
 
-async function context() {
-  const org = await getActiveOrg()
-  if (!org) return null
+async function context(renderedOrgId: string) {
+  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+  if (!org) return { refusal }
+  const denied = { refusal: 'forbidden' as const }
   const permission = await checkPermission('clinic_settings.services_edit')
-  if (!permission.allowed) return null
+  if (!permission.allowed) return denied
   const client = await createAuditedServerClient()
-  if (!client) return null
-  return { org, client }
+  return client ? { refusal: null, org, client } : denied
 }
 
 /** Cria (sem id) ou atualiza (com id) o serviço, e troca faixas e vigências na mesma transação. */
-export async function saveService(draft: ServiceDraft): Promise<ServiceFormState> {
-  const ctx = await context()
-  if (!ctx) return fail('forbidden')
+export async function saveService(
+  renderedOrgId: string,
+  draft: ServiceDraft,
+): Promise<ServiceFormState> {
+  const ctx = await context(renderedOrgId)
+  if (ctx.refusal !== null) return fail(ctx.refusal)
   const { org, client } = ctx
 
   if (draft.id !== undefined && !UUID_RE.test(draft.id)) return fail('notFound')
@@ -73,11 +77,12 @@ export async function saveService(draft: ServiceDraft): Promise<ServiceFormState
 
 /** Inativa ou reativa o serviço (some das escolhas novas; o histórico continua). */
 export async function setServiceStatus(
+  renderedOrgId: string,
   id: string,
   status: 'active' | 'inactive',
 ): Promise<ServiceFormState> {
-  const ctx = await context()
-  if (!ctx) return fail('forbidden')
+  const ctx = await context(renderedOrgId)
+  if (ctx.refusal !== null) return fail(ctx.refusal)
   if (!UUID_RE.test(id) || (status !== 'active' && status !== 'inactive')) return fail('notFound')
   const { org, client } = ctx
   const { data, error } = await client
@@ -94,9 +99,9 @@ export async function setServiceStatus(
 }
 
 /** Exclui o serviço (e as faixas e vigências). Serviço já usado por atendimentos/vendas é recusado. */
-export async function deleteService(id: string): Promise<ServiceFormState> {
-  const ctx = await context()
-  if (!ctx) return fail('forbidden')
+export async function deleteService(renderedOrgId: string, id: string): Promise<ServiceFormState> {
+  const ctx = await context(renderedOrgId)
+  if (ctx.refusal !== null) return fail(ctx.refusal)
   if (!UUID_RE.test(id)) return fail('notFound')
   const { org, client } = ctx
   const { data, error } = await client

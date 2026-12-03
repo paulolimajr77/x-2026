@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl'
 import { useActionState, useId, useState } from 'react'
 import { keepValues } from '@/components/forms/keep-values'
 import { SettingsHeader } from '@/components/settings/SettingsHeader'
+import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -36,6 +37,7 @@ export function AppearanceView({
   personal: Theme | null
 }) {
   const t = useTranslations('appearance')
+  const clinic = useRenderedClinic()
   const formId = useId()
   const logoId = useId()
   const [draft, setDraft] = useState<Appearance>(saved)
@@ -44,7 +46,7 @@ export function AppearanceView({
   const [state, formAction, pending] = useActionState<AppearanceFormState, FormData>(
     async (previous, form) => {
       setNotice(null)
-      const result = await saveAppearance(previous, form)
+      const result = await saveAppearance(clinic, previous, form)
       if (result.ok) {
         setAccentText((text) => text.trim().toUpperCase())
         setNotice('saved')

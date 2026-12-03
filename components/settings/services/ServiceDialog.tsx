@@ -3,6 +3,7 @@ import { useTranslations } from 'next-intl'
 import { useId, useMemo, useState, useTransition } from 'react'
 import { CenterDialog } from '@/components/layout/CenterDialog'
 import { MoreMenu } from '@/components/layout/MoreMenu'
+import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -31,6 +32,7 @@ type Props = {
  */
 export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClose }: Props) {
   const t = useTranslations('services')
+  const clinic = useRenderedClinic()
   const formId = useId()
   const [draft, setDraft] = useState(initial)
   const [step, setStep] = useState<Step>(1)
@@ -83,7 +85,7 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
     }
     setGeneralError(null)
     startTransition(async () => {
-      const result = await saveService(draft)
+      const result = await saveService(clinic, draft)
       if (result.ok) {
         onClose()
         return
@@ -109,7 +111,7 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
 
   const changeStatus = (next: 'active' | 'inactive') => {
     startTransition(async () => {
-      const result = await setServiceStatus(draft.id ?? '', next)
+      const result = await setServiceStatus(clinic, draft.id ?? '', next)
       if (result.ok) onClose()
       else setGeneralError(result.error)
     })
@@ -117,7 +119,7 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
 
   const remove = () =>
     startTransition(async () => {
-      const result = await deleteService(draft.id ?? '')
+      const result = await deleteService(clinic, draft.id ?? '')
       if (result.ok) onClose()
       else {
         setView('form')

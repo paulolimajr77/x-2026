@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation'
+import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { RoomsView } from '@/components/settings/rooms/RoomsView'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import type { Room } from '@/lib/rooms'
@@ -28,6 +29,11 @@ export default async function RoomsPage() {
   if (error) throw new Error(`Salas: falha ao ler: ${error.message}`)
 
   return (
-    <RoomsView rooms={(data ?? []) as Room[]} canEdit={grants.has('clinic_settings.rooms_edit')} />
+    <ClinicScope orgId={org.id}>
+      <RoomsView
+        rooms={(data ?? []) as Room[]}
+        canEdit={grants.has('clinic_settings.rooms_edit')}
+      />
+    </ClinicScope>
   )
 }

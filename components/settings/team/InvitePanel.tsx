@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl'
 import { useActionState, useId, useState } from 'react'
 import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
+import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -34,6 +35,7 @@ export function InvitePanel({
   onNotice: (key: string) => void
 }) {
   const t = useTranslations('team')
+  const clinic = useRenderedClinic()
   const formId = useId()
   // Os campos são controlados: um envio recusado não apaga o que a pessoa digitou.
   const [email, setEmail] = useState('')
@@ -41,7 +43,7 @@ export function InvitePanel({
   const [roleId, setRoleId] = useState('')
   const [message, setMessage] = useState('')
   const [state, formAction, pending] = useActionState<TeamFormState, FormData>(async (prev, fd) => {
-    const result = await inviteMember(prev, fd)
+    const result = await inviteMember(clinic, prev, fd)
     if (result.status === 'sent') onClose()
     else if (result.error && SAVED_BUT_NOT_SENT.includes(result.error)) {
       onNotice(result.error)

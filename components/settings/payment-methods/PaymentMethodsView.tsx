@@ -2,6 +2,7 @@
 import { Wallet } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
+import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -25,6 +26,7 @@ export function PaymentMethodsView({
 }) {
   const t = useTranslations('paymentSettings')
   const tm = useTranslations('paymentMethods')
+  const clinic = useRenderedClinic()
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
@@ -35,7 +37,7 @@ export function PaymentMethodsView({
   function change(key: PaymentMethodKey, value: boolean) {
     setError(null)
     startTransition(async () => {
-      const result = await setPaymentMethodAccepted(key, value)
+      const result = await setPaymentMethodAccepted(clinic, key, value)
       if (!result.ok) {
         setError(t.has(`errors.${result.error}` as never) ? result.error : 'generic')
       }

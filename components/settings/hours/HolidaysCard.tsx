@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useActionState, useRef, useState, useTransition } from 'react'
 import { keepValues } from '@/components/forms/keep-values'
+import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -54,6 +55,7 @@ export function HolidaysCard({
   canDelete,
 }: Props) {
   const t = useTranslations('hours')
+  const clinic = useRenderedClinic()
   const [pending, start] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
@@ -66,7 +68,7 @@ export function HolidaysCard({
 
   const [addState, addAction, adding] = useActionState<HoursFormState, FormData>(
     async (prev, form) => {
-      const result = await addCustomHoliday(prev, form)
+      const result = await addCustomHoliday(clinic, prev, form)
       if (result.ok) formRef.current?.reset()
       return result
     },
@@ -145,10 +147,10 @@ export function HolidaysCard({
                     onClick={() =>
                       run(() =>
                         h.kind === 'custom'
-                          ? deleteCustomHoliday(h.id ?? '')
+                          ? deleteCustomHoliday(clinic, h.id ?? '')
                           : h.kind === 'national'
-                            ? setNationalHolidayOff(h.key ?? '', true)
-                            : setSuggestedHolidayOn(h.key ?? '', false),
+                            ? setNationalHolidayOff(clinic, h.key ?? '', true)
+                            : setSuggestedHolidayOn(clinic, h.key ?? '', false),
                       )
                     }
                   >
@@ -176,7 +178,7 @@ export function HolidaysCard({
                       variant="outline"
                       size="sm"
                       disabled={pending}
-                      onClick={() => run(() => setNationalHolidayOff(h.key, false))}
+                      onClick={() => run(() => setNationalHolidayOff(clinic, h.key, false))}
                     >
                       {t('holidays.restore')}
                     </Button>
@@ -200,7 +202,7 @@ export function HolidaysCard({
                       disabled={pending}
                       aria-label={`${t('holidays.add')}: ${h.label}`}
                       className="h-auto min-h-10 max-w-full py-1.5 text-left whitespace-normal max-desk:h-auto max-desk:min-h-11"
-                      onClick={() => run(() => setSuggestedHolidayOn(h.key, true))}
+                      onClick={() => run(() => setSuggestedHolidayOn(clinic, h.key, true))}
                     >
                       <Plus aria-hidden="true" />
                       <span>

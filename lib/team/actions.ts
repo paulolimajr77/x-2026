@@ -1,18 +1,19 @@
 'use server'
 // Ações de servidor da equipe (doc 12 §30). Cada ação: confere a clínica ativa e
 // clinic_settings.team_manage, valida com zod e chama as funções team_* do banco, que conferem
-// a permissão, o limite de usuários e o perfil DE NOVO. A clínica vem de getActiveOrg(), nunca
-// do formulário. O e-mail sai pelo app (Resend) com link para /auth/accept; o Auth só gera o link.
+// a permissão, o limite de usuários e o perfil DE NOVO. A clínica vem de getOrgForWrite() (a
+// ativa; o id da tela só é comparado), nunca do formulário. O e-mail sai pelo app (Resend) com link para /auth/accept; o Auth só gera o link.
 import { createHash } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { acceptPath } from '@/lib/auth/accept-params'
-import { checkPermission, getActiveOrg, type ActiveOrg } from '@/lib/auth/guards'
+import { checkPermission, type ActiveOrg } from '@/lib/auth/guards'
 import { canonicalOrigin } from '@/lib/auth/origin'
 import { sendEmail } from '@/lib/email/send'
 import { addedToClinicEmail, inviteEmail } from '@/lib/email/templates'
 import { logError } from '@/lib/observability/log-error'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { createAuditedServerClient } from '@/lib/supabase/server'
+import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import {
   INITIAL_TEAM_STATE,
   inviteLinkType,
@@ -37,13 +38,14 @@ const text = (fd: FormData, name: string) => {
   return typeof v === 'string' ? v : ''
 }
 
-async function context() {
-  const org = await getActiveOrg()
-  if (!org) return null
+async function context(renderedOrgId: string) {
+  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+  if (!org) return { refusal }
+  const denied = { refusal: 'forbidden' as const }
   const permission = await checkPermission('clinic_settings.team_manage')
-  if (!permission.allowed) return null
+  if (!permission.allowed) return denied
   const client = await createAuditedServerClient()
-  return client ? { org, client } : null
+  return client ? { refusal: null, org, client } : denied
 }
 
 function dbFailure(error: { message: string }, orgId: string, field?: string): TeamFormState {
@@ -106,9 +108,13 @@ async function sendInvite(
   return fail(sent.error === 'not_configured' ? 'emailNotConfigured' : 'emailFailed')
 }
 
-export async function inviteMember(_: TeamFormState, fd: FormData): Promise<TeamFormState> {
-  const ctx = await context()
-  if (!ctx) return fail('forbidden')
+export async function inviteMember(
+  renderedOrgId: string,
+  _: TeamFormState,
+  fd: FormData,
+): Promise<TeamFormState> {
+  const ctx = await context(renderedOrgId)
+  if (ctx.refusal !== null) return fail(ctx.refusal)
   const parsed = inviteSchema.safeParse({
     email: text(fd, 'email'),
     jobTitle: text(fd, 'jobTitle'),
@@ -160,9 +166,13 @@ export async function inviteMember(_: TeamFormState, fd: FormData): Promise<Team
   return sendInvite(org, v.email, kind, link.url, v.message)
 }
 
-export async function resendInvite(membershipId: string): Promise<TeamFormState> {
-  const ctx = await context()
-  if (!ctx || !UUID.test(membershipId)) return fail('forbidden')
+export async function resendInvite(
+  renderedOrgId: string,
+  membershipId: string,
+): Promise<TeamFormState> {
+  const ctx = await context(renderedOrgId)
+  if (ctx.refusal !== null) return fail(ctx.refusal)
+  if (!UUID.test(membershipId)) return fail('forbidden')
   const { org, client } = ctx
   const target = await client.rpc('team_invite_target', {
     p_org: org.id,
@@ -183,9 +193,13 @@ export async function resendInvite(membershipId: string): Promise<TeamFormState>
   return result
 }
 
-export async function cancelInvite(membershipId: string): Promise<TeamFormState> {
-  const ctx = await context()
-  if (!ctx || !UUID.test(membershipId)) return fail('forbidden')
+export async function cancelInvite(
+  renderedOrgId: string,
+  membershipId: string,
+): Promise<TeamFormState> {
+  const ctx = await context(renderedOrgId)
+  if (ctx.refusal !== null) return fail(ctx.refusal)
+  if (!UUID.test(membershipId)) return fail('forbidden')
   const { error } = await ctx.client.rpc('team_cancel_invite', {
     p_org: ctx.org.id,
     p_membership_id: membershipId,
@@ -196,11 +210,13 @@ export async function cancelInvite(membershipId: string): Promise<TeamFormState>
 }
 
 export async function setMemberStatus(
+  renderedOrgId: string,
   membershipId: string,
   status: 'active' | 'inactive',
 ): Promise<TeamFormState> {
-  const ctx = await context()
-  if (!ctx || !UUID.test(membershipId) || (status !== 'active' && status !== 'inactive')) {
+  const ctx = await context(renderedOrgId)
+  if (ctx.refusal !== null) return fail(ctx.refusal)
+  if (!UUID.test(membershipId) || (status !== 'active' && status !== 'inactive')) {
     return fail('forbidden')
   }
   const { error } = await ctx.client.rpc('team_set_status', {
@@ -214,12 +230,14 @@ export async function setMemberStatus(
 }
 
 export async function updateMember(
+  renderedOrgId: string,
   membershipId: string,
   _: TeamFormState,
   fd: FormData,
 ): Promise<TeamFormState> {
-  const ctx = await context()
-  if (!ctx || !UUID.test(membershipId)) return fail('forbidden')
+  const ctx = await context(renderedOrgId)
+  if (ctx.refusal !== null) return fail(ctx.refusal)
+  if (!UUID.test(membershipId)) return fail('forbidden')
   const parsed = memberEditSchema.safeParse({
     jobTitle: text(fd, 'jobTitle'),
     roleId: text(fd, 'roleId'),

@@ -5,6 +5,7 @@ import { useState, useTransition } from 'react'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { RowMenu } from '@/components/layout/RowMenu'
 import { SettingsHeader } from '@/components/settings/SettingsHeader'
+import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -44,6 +45,7 @@ function MemberRow({
   onMessage: (m: Message) => void
 }) {
   const t = useTranslations('team')
+  const clinic = useRenderedClinic()
   const [menu, setMenu] = useState(false)
   const [confirm, setConfirm] = useState<'deactivate' | 'cancel' | null>(null)
   const [pending, startTransition] = useTransition()
@@ -62,7 +64,7 @@ function MemberRow({
       if (result.status === 'error') onMessage({ kind: 'error', text: errorText(result.error) })
       else if (okText) onMessage({ kind: 'ok', text: okText })
     })
-  const resend = () => run(() => resendInvite(member.membership_id), t('actions.resent'))
+  const resend = () => run(() => resendInvite(clinic, member.membership_id), t('actions.resent'))
 
   return (
     <TableRow data-testid="team-row" data-status={member.status}>
@@ -132,8 +134,8 @@ function MemberRow({
                         event.preventDefault()
                         run(() =>
                           confirm === 'cancel'
-                            ? cancelInvite(member.membership_id)
-                            : setMemberStatus(member.membership_id, 'inactive'),
+                            ? cancelInvite(clinic, member.membership_id)
+                            : setMemberStatus(clinic, member.membership_id, 'inactive'),
                         )
                       }}
                     >
@@ -180,7 +182,7 @@ function MemberRow({
                     data-testid="team-reactivate"
                     onSelect={(event) => {
                       event.preventDefault()
-                      run(() => setMemberStatus(member.membership_id, 'active'))
+                      run(() => setMemberStatus(clinic, member.membership_id, 'active'))
                     }}
                   >
                     {t('actions.reactivate')}

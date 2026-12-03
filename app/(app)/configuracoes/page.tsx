@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server'
 import { notFound, redirect } from 'next/navigation'
 import { ClinicProfileView } from '@/components/settings/clinic-profile/ClinicProfileView'
 import { SettingsHeader } from '@/components/settings/SettingsHeader'
+import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { emptyClinicProfile, type ClinicProfile } from '@/lib/clinic/profile'
 import { visibleSettingsGroups } from '@/lib/settings-nav'
@@ -33,7 +34,7 @@ export default async function ClinicProfilePage() {
   const t = await getTranslations('clinicProfile')
 
   return (
-    <>
+    <ClinicScope orgId={org.id}>
       <SettingsHeader title={t('title')} subtitle={t('subtitle')} />
       <ClinicProfileView
         profile={profile}
@@ -42,6 +43,6 @@ export default async function ClinicProfilePage() {
         currency={org.currency}
         canEdit={grants.has('clinic_settings.profile_edit')}
       />
-    </>
+    </ClinicScope>
   )
 }

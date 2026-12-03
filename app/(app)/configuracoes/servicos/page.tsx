@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation'
+import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { ServicesView } from '@/components/settings/services/ServicesView'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import type { ServiceRow, ServiceWithPrices } from '@/lib/services/schema'
@@ -48,15 +49,17 @@ export default async function ServicesPage() {
   }))
 
   return (
-    <ServicesView
-      services={list.map((s) => ({
-        ...s,
-        single_price_cents: s.single_price_cents === null ? null : Number(s.single_price_cents),
-      }))}
-      canEdit={grants.has('clinic_settings.services_edit')}
-      country={org.country}
-      currency={org.currency}
-      locale={org.locale}
-    />
+    <ClinicScope orgId={org.id}>
+      <ServicesView
+        services={list.map((s) => ({
+          ...s,
+          single_price_cents: s.single_price_cents === null ? null : Number(s.single_price_cents),
+        }))}
+        canEdit={grants.has('clinic_settings.services_edit')}
+        country={org.country}
+        currency={org.currency}
+        locale={org.locale}
+      />
+    </ClinicScope>
   )
 }

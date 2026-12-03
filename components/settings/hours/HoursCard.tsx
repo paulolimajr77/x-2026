@@ -2,6 +2,8 @@
 import { ChevronRight } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useActionState, useState } from 'react'
+import { keepValues } from '@/components/forms/keep-values'
+import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -19,9 +21,10 @@ export type DayView = { weekday: number; is_open: boolean; opens: string; closes
  */
 export function HoursCard({ days, canEdit }: { days: DayView[]; canEdit: boolean }) {
   const t = useTranslations('hours')
+  const clinic = useRenderedClinic()
   const [rows, setRows] = useState(days)
   const [state, formAction, pending] = useActionState<HoursFormState, FormData>(
-    (_prev, form) => saveBusinessHours(_prev, form),
+    (_prev, form) => saveBusinessHours(clinic, _prev, form),
     INITIAL_HOURS_STATE,
   )
   const patch = (weekday: number, change: Partial<DayView>) =>
@@ -32,7 +35,7 @@ export function HoursCard({ days, canEdit }: { days: DayView[]; canEdit: boolean
       <h2 id="hours-title" className="sr-only">
         {t('hoursCard.title')}
       </h2>
-      <form action={formAction} className="flex flex-col gap-2">
+      <form action={formAction} onSubmit={keepValues(formAction)} className="flex flex-col gap-2">
         {rows.map((d) => {
           const errEnd = state.fieldErrors[`closes_${d.weekday}`]
           const errStart = state.fieldErrors[`opens_${d.weekday}`]

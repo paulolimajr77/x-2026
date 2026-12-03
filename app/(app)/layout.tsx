@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { AppShell } from '@/components/layout/AppShell'
 import { RootAppearance } from '@/components/layout/RootAppearance'
 import type { SidebarItem } from '@/components/layout/Sidebar'
+import { ShellClinic } from '@/components/tenancy/ClinicScope'
 import { loadAppearance } from '@/lib/appearance/read'
 import { THEME_COOKIE, rootAppearance } from '@/lib/appearance/schema'
 import { getActiveOrg, getMyPermissions, getUserOrgs, hasModule } from '@/lib/auth/guards'
@@ -62,7 +63,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         user={{ name: displayName(user.user_metadata, user.email), roleName }}
         theme={look.attributes['data-theme']}
       >
-        {children}
+        <ShellClinic orgId={org.id}>{children}</ShellClinic>
       </AppShell>
     </>
   )

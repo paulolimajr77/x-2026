@@ -1,13 +1,14 @@
 'use server'
 // Ações de servidor de Horários e feriados (tarefa 1.3). Cada ação: clínica ativa
-// (getActiveOrg, nunca do formulário) -> permissão -> zod/regras -> gravação com o contexto de
-// auditoria assinado. O banco confere de novo (RLS: hours_edit, holidays_create/delete).
+// (getOrgForWrite: a ativa, e a tela tem de ser dela) -> permissão -> zod/regras -> gravação com
+// o contexto de auditoria assinado. O banco confere de novo (RLS: hours_edit, holidays_create/delete).
 import { revalidatePath } from 'next/cache'
-import { checkPermission, getActiveOrg } from '@/lib/auth/guards'
+import { checkPermission } from '@/lib/auth/guards'
 import { getCountryConfig } from '@/lib/country'
 import { logError } from '@/lib/observability/log-error'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 import { createAuditedServerClient } from '@/lib/supabase/server'
+import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import { parseHoursForm, validateHoliday, type HoursFormState } from './hours'
 
 const fail = (error: string, fieldErrors: Record<string, string> = {}): HoursFormState => ({
@@ -28,21 +29,23 @@ function mapError(error: PgError, orgId: string): HoursFormState {
   return fail('generic')
 }
 
-async function context(permission: PermissionKey) {
-  const org = await getActiveOrg()
-  if (!org) return null
-  if (!(await checkPermission(permission)).allowed) return null
+async function context(renderedOrgId: string, permission: PermissionKey) {
+  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+  if (!org) return { refusal }
+  const denied = { refusal: 'forbidden' as const }
+  if (!(await checkPermission(permission)).allowed) return denied
   const client = await createAuditedServerClient()
-  return client ? { org, client } : null
+  return client ? { refusal: null, org, client } : denied
 }
 
 /** Salva os 7 dias de uma vez. */
 export async function saveBusinessHours(
+  renderedOrgId: string,
   _: HoursFormState,
   form: FormData,
 ): Promise<HoursFormState> {
-  const ctx = await context('clinic_settings.hours_edit')
-  if (!ctx) return fail('forbidden')
+  const ctx = await context(renderedOrgId, 'clinic_settings.hours_edit')
+  if (ctx.refusal !== null) return fail(ctx.refusal)
   const parsed = parseHoursForm(form)
   if (!parsed.ok) return fail('invalidValue', parsed.fieldErrors)
 
@@ -61,9 +64,9 @@ export async function saveBusinessHours(
 }
 
 /** Marca os horários como conferidos (some a barra "Confirmar horários"). */
-export async function confirmBusinessHours(): Promise<HoursFormState> {
-  const ctx = await context('clinic_settings.hours_edit')
-  if (!ctx) return fail('forbidden')
+export async function confirmBusinessHours(renderedOrgId: string): Promise<HoursFormState> {
+  const ctx = await context(renderedOrgId, 'clinic_settings.hours_edit')
+  if (ctx.refusal !== null) return fail(ctx.refusal)
   const { error } = await ctx.client.rpc('confirm_business_hours', { p_org: ctx.org.id })
   if (error) return mapError(error, ctx.org.id)
   revalidatePath('/configuracoes/horarios')
@@ -71,9 +74,13 @@ export async function confirmBusinessHours(): Promise<HoursFormState> {
 }
 
 /** "Novo feriado": feriado próprio da clínica. */
-export async function addCustomHoliday(_: HoursFormState, form: FormData): Promise<HoursFormState> {
-  const ctx = await context('clinic_settings.holidays_create')
-  if (!ctx) return fail('forbidden')
+export async function addCustomHoliday(
+  renderedOrgId: string,
+  _: HoursFormState,
+  form: FormData,
+): Promise<HoursFormState> {
+  const ctx = await context(renderedOrgId, 'clinic_settings.holidays_create')
+  if (ctx.refusal !== null) return fail(ctx.refusal)
   const parsed = validateHoliday({
     name: String(form.get('name') ?? ''),
     month: String(form.get('month') ?? ''),
@@ -92,9 +99,12 @@ export async function addCustomHoliday(_: HoursFormState, form: FormData): Promi
 }
 
 /** Apaga um feriado próprio (por id; a clínica vem da sessão). */
-export async function deleteCustomHoliday(id: string): Promise<HoursFormState> {
-  const ctx = await context('clinic_settings.holidays_delete')
-  if (!ctx) return fail('forbidden')
+export async function deleteCustomHoliday(
+  renderedOrgId: string,
+  id: string,
+): Promise<HoursFormState> {
+  const ctx = await context(renderedOrgId, 'clinic_settings.holidays_delete')
+  if (ctx.refusal !== null) return fail(ctx.refusal)
   if (!/^[0-9a-f-]{36}$/i.test(id)) return fail('invalidValue')
   const { data, error } = await ctx.client
     .from('clinic_holidays')
@@ -121,11 +131,16 @@ const KEY_IN_CALENDAR = (country: 'BR' | 'PT', key: string, list: 'national' | '
  * Tira (off = true) ou devolve (off = false) um feriado nacional.
  * Tirar exige holidays_delete; devolver exige holidays_create.
  */
-export async function setNationalHolidayOff(key: string, off: boolean): Promise<HoursFormState> {
+export async function setNationalHolidayOff(
+  renderedOrgId: string,
+  key: string,
+  off: boolean,
+): Promise<HoursFormState> {
   const ctx = await context(
+    renderedOrgId,
     off ? 'clinic_settings.holidays_delete' : 'clinic_settings.holidays_create',
   )
-  if (!ctx) return fail('forbidden')
+  if (ctx.refusal !== null) return fail(ctx.refusal)
   if (!KEY_IN_CALENDAR(ctx.org.country, key, 'national')) return fail('invalidValue')
 
   if (off) {
@@ -150,11 +165,16 @@ export async function setNationalHolidayOff(key: string, off: boolean): Promise<
  * Liga (on = true) ou desliga (on = false) um feriado sugerido.
  * Ligar exige holidays_create; desligar exige holidays_delete.
  */
-export async function setSuggestedHolidayOn(key: string, on: boolean): Promise<HoursFormState> {
+export async function setSuggestedHolidayOn(
+  renderedOrgId: string,
+  key: string,
+  on: boolean,
+): Promise<HoursFormState> {
   const ctx = await context(
+    renderedOrgId,
     on ? 'clinic_settings.holidays_create' : 'clinic_settings.holidays_delete',
   )
-  if (!ctx) return fail('forbidden')
+  if (ctx.refusal !== null) return fail(ctx.refusal)
   if (!KEY_IN_CALENDAR(ctx.org.country, key, 'suggested')) return fail('invalidValue')
 
   if (on) {

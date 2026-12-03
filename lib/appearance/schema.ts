@@ -76,7 +76,7 @@ export function rootAppearance(appearance: Appearance, cookieValue?: string): Ro
 
 export type AppearanceFormState = {
   ok: boolean
-  error: 'forbidden' | 'invalidAccent' | 'invalidValue' | 'generic' | null
+  error: 'forbidden' | 'clinicChanged' | 'invalidAccent' | 'invalidValue' | 'generic' | null
 }
 
 export const INITIAL_APPEARANCE_STATE: AppearanceFormState = { ok: false, error: null }

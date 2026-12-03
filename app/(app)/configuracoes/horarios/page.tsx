@@ -1,5 +1,6 @@
 import { getLocale, getTranslations } from 'next-intl/server'
 import { notFound, redirect } from 'next/navigation'
+import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { HolidaysCard, type HolidayItem } from '@/components/settings/hours/HolidaysCard'
 import { HoursCard, type DayView } from '@/components/settings/hours/HoursCard'
 import { HoursHeader } from '@/components/settings/hours/HoursHeader'
@@ -113,7 +114,7 @@ export default async function HoursPage({
 
   const canEdit = grants.has('clinic_settings.hours_edit')
   return (
-    <>
+    <ClinicScope orgId={org.id}>
       <HoursHeader needsConfirm={canEdit && !settingsRes.data?.hours_confirmed_at} />
       {!canEdit && !grants.has('clinic_settings.holidays_create') ? (
         <p className="mb-4 text-muted-foreground">{t('readOnly')}</p>
@@ -130,6 +131,6 @@ export default async function HoursPage({
           canDelete={grants.has('clinic_settings.holidays_delete')}
         />
       </div>
-    </>
+    </ClinicScope>
   )
 }
