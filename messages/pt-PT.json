@@ -885,19 +885,11 @@
   "paymentSettings": {
     "title": "Formas de pagamento",
     "notice": "As formas aceites aparecem ao registar vendas, receitas e despesas. Os registos antigos não mudam.",
-    "acceptedTitle": "Aceites",
-    "notAcceptedTitle": "Não aceites",
-    "counter": "{accepted} de {total}",
-    "notAcceptedCount": "{count}",
+    "counter": "{accepted} de {total} aceites",
     "groups": {
       "means": "Meios de pagamento",
       "platforms": "Convénios e plataformas"
     },
-    "remove": "Remover",
-    "accept": "Aceitar",
-    "emptyMeans": "Todas as formas de pagamento estão aceites.",
-    "emptyPlatforms": "Todos os convénios estão aceites.",
-    "emptyAccepted": "Nenhuma forma aceite neste grupo.",
     "readOnly": "Pode ver as formas de pagamento, mas não as alterar.",
     "hints": {
       "pix": "Transferência instantânea",
@@ -918,7 +910,26 @@
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
       "generic": "Não foi possível guardar. Tente novamente.",
       "forbidden": "Não tem permissão para alterar as formas de pagamento.",
-      "invalid_payment_method": "Esta forma de pagamento não existe para o país da clínica."
+      "invalid_payment_method": "Esta forma de pagamento não existe para o país da clínica.",
+      "duplicate_name": "Já existe uma forma de pagamento com este nome.",
+      "invalid_name": "Escreva um nome com até 40 caracteres."
+    },
+    "listTitle": "Formas da clínica",
+    "new": "Nova forma de pagamento",
+    "edit": "Editar o nome de {name}",
+    "toggle": "Aceitar {name}",
+    "on": "Aceite",
+    "off": "Desligada",
+    "customHint": "Forma criada pela clínica",
+    "panel": {
+      "newTitle": "Nova forma de pagamento",
+      "editTitle": "Nome da forma de pagamento",
+      "name": "Nome",
+      "namePlaceholder": "Ex.: Cheque",
+      "standardName": "Nome padrão: {name}",
+      "reset": "Usar o nome padrão",
+      "save": "Guardar",
+      "saving": "A guardar…"
     }
   },
   "rooms": {
