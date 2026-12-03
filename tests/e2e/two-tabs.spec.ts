@@ -226,6 +226,74 @@ test('a tela redesenhada depois da troca não leva o rascunho da A para a B', as
   expect(await snapshot()).toEqual(before)
 })
 
+test('navega, edita, alterna o tema, guarda: segue recusado até recarregar a página', async ({
+  page,
+  context,
+}) => {
+  await login(page)
+  await page.goto('/configuracoes/salas')
+  const before = await snapshot()
+
+  await switchInOtherTab(context, B)
+  // Sem recarregar: a página já vem da B, o menu continua o da A.
+  await page.getByTestId('settings-nav-hours').click()
+  await expect(refused(page).first()).toBeVisible()
+  await expect(page.getByTestId('active-clinic-name')).toHaveText(A.orgName)
+  await page.getByTestId('day-1').locator('summary').click()
+  await page.locator('#opens_1').fill('06:15')
+
+  // O ícone do tema redesenha menu e página na B, sem remontar o formulário.
+  await page.getByTestId('theme-toggle').filter({ visible: true }).click()
+  await expect(page.getByTestId('active-clinic-name')).toHaveText(B.orgName)
+  // O aviso continua na tela e o que foi escrito durante o desencontro não vira gravável.
+  await expect.soft(refused(page).first()).toBeVisible()
+  const save = page.getByRole('button', { name: ptPT.hours.hoursCard.save, exact: true })
+  await save.click()
+  await expect.soft(refused(page)).toHaveCount(2) // aviso da página e recusa do envio
+  expect(await snapshot()).toEqual(before)
+
+  // Ir a outra tela e voltar não desfaz a recusa.
+  await page.getByTestId('settings-nav-rooms').click()
+  await expect(page.getByRole('heading', { level: 1, name: ptPT.rooms.title })).toBeVisible()
+  await page.getByTestId('settings-nav-hours').click()
+  await expect(page.getByRole('heading', { level: 1, name: ptPT.hours.title })).toBeVisible()
+  await expect(refused(page)).toHaveCount(1)
+  await page.getByRole('button', { name: ptPT.hours.confirm.button }).click()
+  await expect(refused(page)).toHaveCount(2)
+  expect(await snapshot()).toEqual(before)
+
+  // Só o carregamento completo libera, e já sem o rascunho.
+  await page.reload()
+  await expect(refused(page)).toHaveCount(0)
+  await page.getByTestId('day-1').locator('summary').click()
+  await expect(page.locator('#opens_1')).toHaveValue('10:00')
+})
+
+test('trocar de clínica na própria aba não trava a gravação', async ({ page }) => {
+  await login(page)
+  await page.goto('/configuracoes/salas')
+  await page.getByTestId('clinic-switcher').click()
+  await page.getByRole('button', { name: B.orgName }).click()
+  await expect(page.getByTestId('active-clinic-name')).toHaveText(B.orgName)
+
+  // Sem carregar a página de novo: pelo menu.
+  await page.getByTestId('sidebar-desktop').locator('a[href="/configuracoes"]').click()
+  await page.getByTestId('settings-nav-rooms').click()
+  await expect(page.getByRole('heading', { level: 1, name: ptPT.rooms.title })).toBeVisible()
+  await expect(refused(page)).toHaveCount(0)
+  await page.getByTestId('room-new').first().click()
+  const panel = page.getByTestId('side-panel')
+  await panel.getByLabel(ptPT.rooms.fields.name).fill('Sala trocada aqui')
+  await panel.getByRole('button', { name: ptPT.rooms.save }).click()
+  await expect(panel).toHaveCount(0)
+  expect(
+    await db(
+      'select organization_id from public.rooms where name = $1 and organization_id = any($2)',
+      ['Sala trocada aqui', ORGS],
+    ),
+  ).toEqual([{ organization_id: B.orgId }])
+})
+
 test('navegar sem recarregar depois da troca: o menu ainda é da A, e nada é gravado', async ({
   page,
   context,
