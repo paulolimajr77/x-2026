@@ -116,7 +116,7 @@ async function login(page: Page, email: string) {
 const panel = (page: Page) => page.getByTestId('agenda-panel')
 const cards = (page: Page) => page.getByTestId('appointment-card')
 
-test('a administradora vê a semana com os dois atendimentos e o menu recolhido', async ({
+test('a administradora vê a semana com os dois atendimentos e o menu como ela deixou', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -138,7 +138,8 @@ test('a administradora vê a semana com os dois atendimentos e o menu recolhido'
   const menu = page.getByTestId('sidebar-desktop')
   const width = async () =>
     Math.round((await menu.getByTestId('nav-agenda').boundingBox())?.width ?? Number.NaN)
-  await expect.poll(width).toBeLessThan(60)
+  // A agenda não recolhe o menu sozinha.
+  await expect.poll(width).toBeGreaterThan(150)
 
   // Filtro de profissionais.
   const filter = page.getByTestId('professional-filter')
@@ -147,10 +148,19 @@ test('a administradora vê a semana com os dois atendimentos e o menu recolhido'
   await filter.getByRole('checkbox', { name: 'Dra. Joana' }).click()
   await expect(cards(page)).toHaveCount(2)
 
-  // Período seguinte e volta; fora da agenda o menu volta a abrir.
+  // Período seguinte.
   await page.getByRole('link', { name: m.next, exact: true }).click()
   await expect(page.getByTestId('agenda-period')).toHaveText('15 – 19 mar')
+
+  // Recolher e expandir na agenda valem como nas outras telas e ficam lembrados.
+  await menu.getByRole('button', { name: 'Recolher menu' }).click()
+  await expect.poll(width).toBeLessThan(60)
   await page.goto('/pacientes')
+  await expect.poll(width).toBeLessThan(60)
+  await page.goto('/agenda?v=week&d=2027-03-10')
+  await menu.getByRole('button', { name: 'Expandir menu' }).click()
+  await expect.poll(width).toBeGreaterThan(150)
+  await page.reload()
   await expect.poll(width).toBeGreaterThan(150)
 })
 
