@@ -57,7 +57,6 @@ const DB_ERRORS: Record<string, string> = {
   protected_role: 'protectedRole',
   role_name_taken: 'nameTaken',
   role_in_use: 'roleInUse',
-  cannot_remove_own_access: 'cannotRemoveOwnAccess',
   restricted_permission: 'restrictedPermission',
   permission_dependency: 'permissionDependency',
   invalid_value: 'invalidValue',

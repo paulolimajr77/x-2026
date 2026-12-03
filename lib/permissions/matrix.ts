@@ -43,8 +43,13 @@ function chainOf(key: PermissionKey): PermissionKey[] {
 const dependentsOf = (key: PermissionKey) =>
   PERMISSION_KEYS.filter((other) => chainOf(other).includes(key))
 
+// Só o Administrador(a) altera perfis: a antiga chave de edição continua no catálogo (e nos
+// perfis que a têm), mas não aparece na matriz, não conta e não vai em cópia.
+const OFF_MATRIX: ReadonlySet<PermissionKey> = new Set(['clinic_settings.roles_edit'])
+
+/** As permissões que a matriz mostra numa área. */
 export const keysOfArea = (area: PermissionArea) =>
-  PERMISSION_KEYS.filter((key) => PERMISSIONS[key].area === area)
+  PERMISSION_KEYS.filter((key) => PERMISSIONS[key].area === area && !OFF_MATRIX.has(key))
 
 export const missingDependencies = (key: PermissionKey, state: GrantState) =>
   chainOf(key).filter((dep) => !state[dep])
@@ -152,13 +157,14 @@ export function fromRows(rows: readonly GrantRow[]): GrantState {
 export const toGrants = (state: GrantState): GrantPayload[] =>
   PERMISSION_KEYS.filter((key) => state[key]).map((key) => ({ key, ...state[key] }))
 
-/** Ponto de partida de uma cópia: sem as restritas que o usuário não tem. */
+/** Ponto de partida de uma cópia: sem o que está fora da matriz e sem restritas que faltam. */
 export function duplicateState(
   source: GrantState,
   mine: ReadonlyMap<PermissionKey, unknown>,
 ): { state: GrantState; dropped: PermissionKey[] } {
   const dropped = PERMISSION_KEYS.filter(
-    (key) => source[key] && PERMISSIONS[key].restricted && !mine.has(key),
+    (key) => source[key] && !OFF_MATRIX.has(key) && PERMISSIONS[key].restricted && !mine.has(key),
   )
-  return { state: dropped.reduce((state, key) => toggle(state, key, false), source), dropped }
+  const gone = [...dropped, ...OFF_MATRIX]
+  return { state: gone.reduce((state, key) => toggle(state, key, false), source), dropped }
 }

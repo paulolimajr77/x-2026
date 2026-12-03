@@ -60,7 +60,6 @@ describe('erros do banco', () => {
     'protected_role',
     'role_name_taken',
     'role_in_use',
-    'cannot_remove_own_access',
     'restricted_permission',
     'permission_dependency',
     'invalid_value',

@@ -303,11 +303,10 @@ test('quem só pode ver os perfis consulta tudo e não grava', async ({ page }) 
   await expect(toggle(page, 'agenda.view')).toBeDisabled()
 })
 
-test('chave restrita: cadeado para quem não a tem; o perfil que já a tem continua salvável', async ({
+test('só o administrador altera: quem tem a antiga permissão de editar perfis só consulta', async ({
   page,
 }) => {
   await sqlRole('Gestor de perfis', ['clinic_settings.roles_view', 'clinic_settings.roles_edit'])
-  await sqlRole('Chefia', ['clinic_settings.team_view', 'clinic_settings.team_manage'])
   await db(
     `update public.memberships set role_id = (select id from public.roles
         where organization_id = $1 and name = 'Gestor de perfis')
@@ -315,42 +314,46 @@ test('chave restrita: cadeado para quem não a tem; o perfil que já a tem conti
     [OWNER.orgId, OTHER.userId],
   )
   await login(page, OTHER.email)
+  await page.goto(LIST)
+  await expect(card(page, 'Recepção')).toBeVisible()
+  await expect(page.getByTestId('roles-new')).toHaveCount(0)
+  expect((await page.goto(`${LIST}/novo`))?.status()).toBe(404)
+  expect((await page.goto(`${LIST}/novo?from=${await roleId('Recepção')}`))?.status()).toBe(404)
+  await page.goto(`${LIST}/${await roleId('Gestor de perfis')}`)
+  await expect(page.getByTestId('role-readonly')).toHaveText(T.readOnlyNotice)
+  await expect(page.getByTestId('role-save')).toHaveCount(0)
+  await expect(more(page)).toHaveCount(0)
+})
 
-  await page.goto(`${LIST}/novo`)
-  await openArea(page, 'clinic_settings')
-  await toggle(page, 'clinic_settings.team_view').click()
-  await expect(toggle(page, 'clinic_settings.team_manage')).toBeDisabled()
-  await expect(row(page, 'clinic_settings.team_manage')).toContainText(T.lock.restricted)
-
-  await page.goto(`${LIST}/${await roleId('Chefia')}`)
-  await openArea(page, 'clinic_settings')
-  await expect(toggle(page, 'clinic_settings.team_manage')).toBeChecked()
-  await expect(toggle(page, 'clinic_settings.team_manage')).toBeEnabled()
-  await openArea(page, 'patients')
-  await toggle(page, 'patients.view').click()
-  await page.getByTestId('role-save').click()
-  await expect(page.getByTestId('roles-message')).toHaveText(T.done.saved)
-  expect(await grantsOf('Chefia')).toEqual([
-    'clinic_settings.team_manage',
-    'clinic_settings.team_view',
-    'patients.view',
-  ])
-
-  await page.goto(`${LIST}/novo?from=${await roleId('Chefia')}`)
-  await expect(page.getByTestId('role-copy-notice')).toContainText('1 acesso restrito')
-  await openArea(page, 'clinic_settings')
-  await expect(toggle(page, 'clinic_settings.team_manage')).not.toBeChecked()
-
-  // No próprio perfil não se tira o acesso aos perfis; a escolha continua na tela.
+test('a antiga permissão de editar perfis sai da matriz e da cópia, sem apagar o que existe', async ({
+  page,
+}) => {
+  await login(page, OWNER.email)
   await page.goto(`${LIST}/${await roleId('Gestor de perfis')}`)
   await openArea(page, 'clinic_settings')
-  await toggle(page, 'clinic_settings.roles_edit').click()
+  await expect(toggle(page, 'clinic_settings.roles_view')).toBeChecked()
+  await expect(row(page, 'clinic_settings.roles_edit')).toHaveCount(0)
+  await expect(area(page, 'clinic_settings').getByTestId('area-badge')).toHaveText('1 de 17')
+  // O administrador concede qualquer restrita.
+  await toggle(page, 'clinic_settings.team_view').click()
+  await toggle(page, 'clinic_settings.team_manage').click()
   await page.getByTestId('role-save').click()
-  await expect(page.getByTestId('role-error')).toHaveText(T.errors.cannotRemoveOwnAccess)
-  await expect(toggle(page, 'clinic_settings.roles_edit')).not.toBeChecked()
+  await expect(page.getByTestId('roles-message')).toHaveText(T.done.saved)
   expect(await grantsOf('Gestor de perfis')).toEqual([
     'clinic_settings.roles_edit',
     'clinic_settings.roles_view',
+    'clinic_settings.team_manage',
+    'clinic_settings.team_view',
+  ])
+
+  await page.goto(`${LIST}/novo?from=${await roleId('Gestor de perfis')}`)
+  await expect(page.getByTestId('role-copy-notice')).toBeVisible()
+  await page.getByTestId('role-save').click()
+  await expect(page.getByTestId('roles-message')).toHaveText(T.done.saved)
+  expect(await grantsOf(`Gestor de perfis ${T.copySuffix}`)).toEqual([
+    'clinic_settings.roles_view',
+    'clinic_settings.team_manage',
+    'clinic_settings.team_view',
   ])
 })
 

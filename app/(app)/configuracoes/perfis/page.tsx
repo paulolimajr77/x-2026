@@ -8,6 +8,7 @@ import { TeamTabs, type TeamTab } from '@/components/settings/team/TeamTabs'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { getActiveOrg, getMyPermissions, requirePermission } from '@/lib/auth/guards'
+import { isClinicAdmin } from '@/lib/roles/admin'
 import type { RoleSummary } from '@/lib/roles/schema'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
@@ -23,6 +24,7 @@ export default async function RolesPage({ searchParams }: Props) {
   const db = await createSupabaseServerClient()
   const { data, error } = await db.rpc('role_summaries', { p_org: org.id })
   if (error) throw new Error(`Perfis: falha ao ler: ${error.message}`)
+  const isAdmin = await isClinicAdmin(db, org.id)
   const { done } = await searchParams
   const [t, team] = await Promise.all([getTranslations('roles'), getTranslations('team')])
   const allowedTabs: TeamTab[] = [
@@ -36,7 +38,7 @@ export default async function RolesPage({ searchParams }: Props) {
         title={team('title')}
         subtitle={t('subtitle')}
         actions={
-          grants.has('clinic_settings.roles_edit') ? (
+          isAdmin ? (
             <Button asChild>
               <Link href="/configuracoes/perfis/novo" data-testid="roles-new">
                 <Plus aria-hidden="true" />

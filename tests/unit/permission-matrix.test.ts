@@ -147,6 +147,41 @@ describe('contagens', () => {
   })
 })
 
+describe('chave fora da matriz (só o administrador altera perfis)', () => {
+  it('clinic_settings.roles_edit não aparece nem conta; roles_view continua', () => {
+    const keys = keysOfArea('clinic_settings')
+    expect(keys).not.toContain('clinic_settings.roles_edit')
+    expect(keys).toContain('clinic_settings.roles_view')
+    expect(areaSummary(fullState(), 'clinic_settings')).toEqual({ granted: 17, total: 17 })
+  })
+
+  it('perfil que já a tem é salvo sem perdê-la', () => {
+    const state = fromRows([
+      { permission_key: 'clinic_settings.roles_view', scope: null, level: null },
+      { permission_key: 'clinic_settings.roles_edit', scope: null, level: null },
+    ])
+    expect(toGrants(state).map((g) => g.key)).toEqual([
+      'clinic_settings.roles_view',
+      'clinic_settings.roles_edit',
+    ])
+    expect(areaSummary(state, 'clinic_settings').granted).toBe(1)
+    expect(toGrants(toggle(state, 'clinic_settings.roles_view', false))).toEqual([])
+  })
+
+  it('não vai na cópia, nem conta como restrita deixada de fora', () => {
+    const copy = duplicateState(
+      fullState(),
+      new Map(PERMISSION_KEYS.map((key) => [key, true] as const)),
+    )
+    expect(copy.state['clinic_settings.roles_edit']).toBeUndefined()
+    expect(copy.state['clinic_settings.roles_view']).toBeDefined()
+    expect(copy.dropped).toEqual([])
+    expect(duplicateState(fullState(), new Map()).dropped).not.toContain(
+      'clinic_settings.roles_edit',
+    )
+  })
+})
+
 describe('lockReason', () => {
   it('restrita para quem não a tem', () => {
     expect(lockReason('clinic_settings.team_manage', {}, nobody)).toEqual({ kind: 'restricted' })
