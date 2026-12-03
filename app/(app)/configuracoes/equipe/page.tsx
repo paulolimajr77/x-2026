@@ -1,9 +1,7 @@
-import { getTranslations } from 'next-intl/server'
 import { notFound, redirect } from 'next/navigation'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
-import { TeamTabs, type TeamTab } from '@/components/settings/team/TeamTabs'
+import type { TeamTab } from '@/components/settings/team/TeamTabs'
 import { TeamView } from '@/components/settings/team/TeamView'
-import { SettingsHeader } from '@/components/settings/SettingsHeader'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { visibleSettingsGroups } from '@/lib/settings-nav'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
@@ -11,7 +9,8 @@ import type { TeamMember, TeamRole } from '@/lib/team/schema'
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
 
-// Equipe e acessos (doc 12 §30 e §52). Duas abas: Equipe e Perfis de acesso (a 1.7 preenche).
+// Equipe e acessos (doc 12 §30 e §52). Duas abas: Equipe (aqui) e Perfis de acesso
+// (/configuracoes/perfis; o endereço antigo ?tab=roles leva para lá).
 // Confere a clínica ativa e a permissão no servidor; o banco confere de novo (team_list e
 // team_usage exigem clinic_settings.team_view na clínica pedida).
 export default async function TeamPage({ searchParams }: Props) {
@@ -26,26 +25,12 @@ export default async function TeamPage({ searchParams }: Props) {
     notFound()
   }
   const sp = await searchParams
-  const tab = sp.tab === 'roles' && canRoles ? 'roles' : canTeam ? 'team' : 'roles'
-  const t = await getTranslations('team')
+  if (canRoles && (sp.tab === 'roles' || !canTeam)) redirect('/configuracoes/perfis')
 
   const allowedTabs: TeamTab[] = [
     ...(canTeam ? (['team'] as const) : []),
     ...(canRoles ? (['roles'] as const) : []),
   ]
-
-  if (tab === 'roles') {
-    return (
-      <>
-        <SettingsHeader title={t('title')} subtitle={t('subtitle')} />
-        <TeamTabs tab="roles" allowed={allowedTabs}>
-          <p className="text-muted-foreground" data-testid="roles-placeholder">
-            {t('rolesPlaceholder.description')}
-          </p>
-        </TeamTabs>
-      </>
-    )
-  }
 
   const db = await createSupabaseServerClient()
   const [membersRes, usageRes, rolesRes, user] = await Promise.all([

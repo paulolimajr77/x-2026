@@ -50,18 +50,18 @@
       "blocks_delete": "Eliminar bloqueios de horário"
     },
     "patients": {
-      "view": "Ver utentes",
-      "create": "Registar utentes",
-      "edit": "Alterar dados de utentes",
-      "archive": "Arquivar utentes",
-      "appointments_view": "Ver consultas do utente",
-      "finance_view": "Ver a parte financeira do utente",
-      "finance_edit": "Alterar a parte financeira do utente",
-      "packages_view": "Ver packs e planos do utente",
-      "documents_view": "Ver documentos do utente",
-      "documents_manage": "Emitir e apagar documentos do utente",
-      "files_view": "Ver ficheiros do utente",
-      "files_manage": "Enviar e eliminar ficheiros do utente",
+      "view": "Ver pacientes",
+      "create": "Registar pacientes",
+      "edit": "Alterar dados de pacientes",
+      "archive": "Arquivar pacientes",
+      "appointments_view": "Ver consultas do paciente",
+      "finance_view": "Ver a parte financeira do paciente",
+      "finance_edit": "Alterar a parte financeira do paciente",
+      "packages_view": "Ver packs e planos do paciente",
+      "documents_view": "Ver documentos do paciente",
+      "documents_manage": "Emitir e apagar documentos do paciente",
+      "files_view": "Ver ficheiros do paciente",
+      "files_manage": "Enviar e eliminar ficheiros do paciente",
       "records_view": "Ver processos clínicos",
       "records_create": "Registar evoluções",
       "records_edit": "Alterar evoluções",
@@ -161,7 +161,7 @@
   },
   "permissionAreas": {
     "agenda": "Agenda",
-    "patients": "Utentes",
+    "patients": "Pacientes",
     "leads": "Contactos interessados",
     "sales": "Vendas",
     "finance": "Financeiro",
@@ -174,13 +174,13 @@
     "files": "Ficheiros"
   },
   "permissionScopes": {
-    "own": "Apenas os próprios registos",
-    "team": "Todos os profissionais"
+    "own": "Só os meus",
+    "team": "Toda a equipa"
   },
   "permissionLevels": {
     "none": "Sem acesso",
-    "via_record": "Ao registar a evolução",
-    "free": "Sem exigir evolução"
+    "via_record": "Via evolução",
+    "free": "Livremente"
   },
   "paymentMethods": {
     "pix": "Pix",
@@ -508,6 +508,7 @@
     },
     "profile": "Dados da clínica",
     "team": "Equipa e acessos",
+    "roles": "Perfis de acesso",
     "services": "Serviços",
     "rooms": "Salas",
     "hours": "Horários e feriados",
@@ -519,7 +520,7 @@
   },
   "clinicProfile": {
     "title": "Dados da clínica",
-    "subtitle": "Estas informações aparecem nos documentos e nas mensagens enviadas aos utentes.",
+    "subtitle": "Estas informações aparecem nos documentos e nas mensagens enviadas aos pacientes.",
     "missing": "{count, plural, one {Falta # dado} other {Faltam # dados}}",
     "complete": "Dados completos",
     "completeLink": "Completar",
@@ -548,7 +549,7 @@
       "label": "Tipo de conta",
       "company": "Pessoa coletiva",
       "individual": "Pessoa singular",
-      "changeHint": "Ao passar para pessoa singular, o nome comercial e o responsável legal são removidos ao guardar. Utentes, agenda, vendas e lançamentos não mudam."
+      "changeHint": "Ao passar para pessoa singular, o nome comercial e o responsável legal são removidos ao guardar. Pacientes, agenda, vendas e lançamentos não mudam."
     },
     "labels": {
       "legalName": {
@@ -592,7 +593,7 @@
       "social": "Ligação ou @utilizador"
     },
     "hints": {
-      "email": "Aparece nos documentos e nas mensagens aos utentes.",
+      "email": "Aparece nos documentos e nas mensagens aos pacientes.",
       "social": "Aceita a ligação completa ou só o utilizador.",
       "legalRep": "Preencha se o responsável for diferente de quem administra a conta. Para remover, deixe todos os campos vazios.",
       "specialties": "Ao escolher uma área, ela fica registada para os modelos que virão nas próximas versões."
@@ -1074,10 +1075,6 @@
       "team": "Equipa",
       "roles": "Perfis de acesso"
     },
-    "rolesPlaceholder": {
-      "title": "Perfis de acesso",
-      "description": "Os perfis ficam disponíveis na próxima etapa. Por enquanto, a equipa usa os perfis que já existem."
-    },
     "usage": {
       "title": "Utilizadores do plano",
       "count": "{used} de {max} em uso",
@@ -1265,6 +1262,76 @@
       "invalidAccent": "Cor inválida. Escreva no formato #RRGGBB, por exemplo #0A6E78.",
       "invalidValue": "Há uma escolha inválida. Recarregue a página e tente de novo.",
       "generic": "Não foi possível guardar. Tente novamente."
+    }
+  },
+  "roles": {
+    "subtitle": "Definem o que cada pessoa pode ver e fazer. As mudanças valem na hora para quem usa o perfil.",
+    "crumb": "Perfis",
+    "listLabel": "Perfis da clínica",
+    "new": "Novo perfil",
+    "newSubtitle": "Escolha o que as pessoas com este perfil vão poder ver e fazer.",
+    "editTitle": "Perfil «{name}»",
+    "editSubtitle": "As mudanças valem na hora para quem usa este perfil.",
+    "protectedNotice": "Perfil protegido: tem acesso total à clínica e não pode ser alterado.",
+    "readOnlyNotice": "Só o administrador da clínica altera perfis. Você pode consultar este.",
+    "protected": "Protegido",
+    "noDescription": "Sem descrição",
+    "members": "{count, plural, =0 {Ninguém usa} one {# pessoa} other {# pessoas}}",
+    "areas": "{granted} de {total} áreas",
+    "areasWithAccess": "{granted} de {total} áreas com acesso",
+    "areaCount": "{granted} de {total}",
+    "noAccess": "Sem acesso",
+    "matrixTitle": "Acessos do perfil",
+    "fields": {
+      "name": "Nome do perfil",
+      "namePlaceholder": "Ex.: Recepção",
+      "description": "Descrição",
+      "descriptionPlaceholder": "Para quem é este perfil (opcional)",
+      "descriptionCount": "{count}/280"
+    },
+    "actions": {
+      "create": "Criar perfil",
+      "save": "Guardar alterações",
+      "saving": "A guardar…",
+      "back": "Voltar aos perfis",
+      "duplicate": "Duplicar",
+      "duplicateHint": "Começar um perfil novo com os mesmos acessos.",
+      "delete": "Eliminar",
+      "deleteHint": "Apagar este perfil. Só é possível se ninguém o usar."
+    },
+    "confirm": {
+      "title": "Eliminar perfil",
+      "body": "Eliminar o perfil «{name}»? Não é possível desfazer.",
+      "yes": "Eliminar perfil",
+      "working": "A eliminar…"
+    },
+    "lock": {
+      "dependency": "Para permitir, ative antes: {names}.",
+      "restricted": "Acesso restrito: só quem já o tem pode permiti-lo.",
+      "limitsDependents": "As permissões que dependem desta ficam limitadas a «{scope}»."
+    },
+    "scopeLabel": "Alcance: {name}",
+    "levelLabel": "Nível: {name}",
+    "copySuffix": "(cópia)",
+    "duplicateNotice": "Cópia do perfil «{name}». Reveja os acessos e guarde.",
+    "duplicateDropped": "{count, plural, one {# acesso restrito que você não tem ficou de fora da cópia.} other {# acessos restritos que você não tem ficaram de fora da cópia.}}",
+    "done": {
+      "saved": "Perfil guardado.",
+      "deleted": "Perfil eliminado."
+    },
+    "errors": {
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+      "generic": "Não foi possível concluir agora. Tente novamente.",
+      "forbidden": "Só o administrador da clínica pode alterar perfis de acesso.",
+      "notFound": "Este perfil não existe mais. Atualize a página.",
+      "protectedRole": "O perfil protegido não pode ser alterado nem eliminado.",
+      "nameRequired": "Indique o nome do perfil.",
+      "nameTaken": "Já existe um perfil com este nome.",
+      "tooLong": "Texto longo demais.",
+      "roleInUse": "Há pessoas com este perfil (incluindo convidadas ou inativas). Mude o perfil delas ou anule o convite antes de eliminar.",
+      "restrictedPermission": "Há um acesso restrito que só quem já o tem pode permitir.",
+      "permissionDependency": "Há uma permissão sem outra de que ela depende. Confira os acessos.",
+      "invalidValue": "Confira os campos."
     }
   }
 }

@@ -60,7 +60,7 @@ select is_empty(
 
 -- 6. authenticated: nada além de SELECT em relação de public. Exceção deliberada:
 -- INSERT/UPDATE/DELETE em roles e role_permissions (gestão de perfis pelo app; a RLS exige
--- clinic_settings.roles_edit na clínica e os gatilhos guardam dependência/restrita/protegido)
+-- o Administrador(a) da clínica e os gatilhos guardam dependência/restrita/protegido)
 -- UPDATE em clinic_profiles (dados da clínica; a RLS exige clinic_settings.profile_edit),
 -- UPDATE em clinic_appearance (aparência; a RLS exige clinic_settings.profile_edit),
 -- UPDATE em business_hours (horário; hours_edit), INSERT/DELETE em clinic_holidays
@@ -94,15 +94,15 @@ select ok(
   and has_table_privilege('authenticated', 'public.role_permissions', 'SELECT'),
   'authenticated escreve em roles e role_permissions (a RLS decide quem)'
 );
--- Toda política de escrita de roles e role_permissions exige clinic_settings.roles_edit.
+-- Toda política de escrita de roles e role_permissions exige o Administrador(a) da clínica.
 select is_empty(
   $$ select tablename::text || ':' || policyname::text
        from pg_policies
       where schemaname = 'public'
         and tablename in ('roles', 'role_permissions')
         and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')
-        and coalesce(qual, '') || coalesce(with_check, '') not like '%clinic_settings.roles_edit%' $$,
-  'toda política de escrita de roles e role_permissions exige clinic_settings.roles_edit'
+        and coalesce(qual, '') || coalesce(with_check, '') not like '%app.is_clinic_admin%' $$,
+  'toda política de escrita de roles e role_permissions exige o Administrador(a) da clínica'
 );
 
 -- 7. Sequências de public: anon nada; authenticated nada além de SELECT.

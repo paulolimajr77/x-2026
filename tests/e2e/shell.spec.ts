@@ -202,7 +202,9 @@ test('a aba Perfis de acesso tem o mesmo cabeçalho da aba Equipe', async ({ pag
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1, name: ptPT.team.title })).toBeVisible()
   }
-  await expect(page.getByTestId('roles-placeholder')).toBeVisible()
+  // O endereço antigo da aba leva à tela dos perfis.
+  await expect(page).toHaveURL(/\/configuracoes\/perfis$/)
+  await expect(page.getByTestId('role-card').first()).toBeVisible()
 })
 
 test('clicar na clínica já ativa só fecha a lista, sem enviar a troca', async ({ page }) => {

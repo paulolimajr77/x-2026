@@ -6,7 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 export type TeamTab = 'team' | 'roles'
 const HREF: Record<TeamTab, string> = {
   team: '/configuracoes/equipe',
-  roles: '/configuracoes/equipe?tab=roles',
+  roles: '/configuracoes/perfis',
 }
 
 /** Abas "Equipe | Perfis de acesso": cada aba é um endereço, e o conteúdo vem do servidor. */
