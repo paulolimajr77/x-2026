@@ -1,8 +1,9 @@
 import { defineConfig, devices } from '@playwright/test'
 import { DEFAULT_OUTBOX_FILE } from './lib/email/outbox-path'
 
-// porta própria dos testes, para não colidir com um `pnpm dev` aberto
-const PORT = 3100
+// porta própria dos testes, para não colidir com um `pnpm dev` aberto. Outra worktree, com o
+// seu próprio banco, escolhe outra porta por E2E_PORT.
+const PORT = Number(process.env.E2E_PORT || 3100)
 const BASE_URL = `http://localhost:${PORT}`
 const isCI = Boolean(process.env.CI)
 
