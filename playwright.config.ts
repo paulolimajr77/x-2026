@@ -2,8 +2,23 @@ import { defineConfig, devices } from '@playwright/test'
 import { DEFAULT_OUTBOX_FILE } from './lib/email/outbox-path'
 
 // porta própria dos testes, para não colidir com um `pnpm dev` aberto. Outra worktree, com o
-// seu próprio banco, escolhe outra porta por E2E_PORT.
-const PORT = Number(process.env.E2E_PORT || 3100)
+// seu próprio banco, escolhe outra porta por E2E_PORT (sempre junto com SUPABASE_DB_URL).
+function e2ePort(): number {
+  const raw = process.env.E2E_PORT
+  if (raw === undefined) return 3100
+  const port = Number(raw)
+  if (!/^\d+$/.test(raw) || port < 1 || port > 65535) {
+    throw new Error(`E2E_PORT tem de ser um número de porta (1 a 65535); veio "${raw}".`)
+  }
+  if (!process.env.SUPABASE_DB_URL?.trim()) {
+    throw new Error(
+      'E2E_PORT definido sem SUPABASE_DB_URL: os testes escreveriam no banco principal. ' +
+        'Defina SUPABASE_DB_URL com o banco desta worktree.',
+    )
+  }
+  return port
+}
+const PORT = e2ePort()
 const BASE_URL = `http://localhost:${PORT}`
 const isCI = Boolean(process.env.CI)
 
