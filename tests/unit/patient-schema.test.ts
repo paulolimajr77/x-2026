@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { fullPatientSchema, isMinor, quickPatientSchema } from '@/lib/patients/schema'
+import {
+  fullPatientSchema,
+  isMinor,
+  quickPatientSchema,
+  sortChannels,
+  type LeadChannel,
+} from '@/lib/patients/schema'
 
 const TODAY = '2027-05-31'
 
@@ -131,5 +137,23 @@ describe('cadastro completo', () => {
       pt().parse({ ...quick, origin_channel_id: ID, referred_by_patient_id: ID })
         .referred_by_patient_id,
     ).toBe(ID)
+  })
+})
+
+describe('ordem dos canais', () => {
+  it('os padrões na ordem do app, depois os da clínica', () => {
+    const channel = (default_key: LeadChannel['default_key'], name: string | null) => ({
+      id: default_key ?? name!,
+      default_key,
+      name,
+      archived_at: null,
+    })
+    const sorted = sortChannels([
+      channel(null, 'Feira'),
+      channel('google', null),
+      channel(null, 'Panfleto'),
+      channel('whatsapp', null),
+    ])
+    expect(sorted.map((c) => c.id)).toEqual(['whatsapp', 'google', 'Feira', 'Panfleto'])
   })
 })

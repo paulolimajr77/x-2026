@@ -36,6 +36,13 @@ export type LeadChannel = {
 }
 export type Insurance = { id: string; name: string; active: boolean }
 
+/** Ordem das listas: os padrões na ordem de LEAD_CHANNEL_KEYS, depois os da clínica como vieram. */
+export function sortChannels(channels: LeadChannel[]): LeadChannel[] {
+  const rank = (c: LeadChannel) =>
+    c.default_key ? LEAD_CHANNEL_KEYS.indexOf(c.default_key) : LEAD_CHANNEL_KEYS.length
+  return [...channels].sort((a, b) => rank(a) - rank(b))
+}
+
 /** Rótulo de paciente (public.search_patient_labels). */
 export type PatientLabel = {
   id: string
