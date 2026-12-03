@@ -1,0 +1,109 @@
+'use client'
+import Link from 'next/link'
+import { useTranslations } from 'next-intl'
+import type { AgendaAppointment, AgendaDay } from '@/lib/agenda/read'
+import { agendaHref, occupancy, type DateNames } from '@/lib/agenda/view'
+import { cn } from '@/lib/utils'
+import { countActive } from './week-grid'
+
+const PILL = 'max-w-full truncate rounded-full px-2 py-px font-bold max-tab:px-0.5'
+
+/** Mês: 6 semanas começando na segunda. Cada dia abre a visão Dia. */
+export function MonthGrid({
+  days,
+  appointments,
+  anchor,
+  today,
+  professionals,
+  names,
+}: {
+  days: AgendaDay[]
+  /** Já filtrados. */
+  appointments: AgendaAppointment[]
+  anchor: string
+  today: string
+  /** Quantos profissionais estão à mostra (para a ocupação). */
+  professionals: number
+  names: DateNames
+}) {
+  const t = useTranslations('agenda')
+  const month = anchor.slice(0, 7)
+
+  return (
+    <div className="grid grid-cols-7 border-t" data-testid="agenda-month">
+      {names.weekdays.map((w) => (
+        <div
+          key={w}
+          aria-hidden="true"
+          className="min-w-0 truncate border-r border-b bg-muted px-2 py-1.5 text-[0.86em] font-bold text-muted-foreground nth-[7n]:border-r-0 max-tab:px-1 max-tab:text-[0.72em]"
+        >
+          {w}
+        </div>
+      ))}
+      {days.map((d) => {
+        const inMonth = d.date.startsWith(month)
+        const items = appointments.filter((a) => a.day === d.date)
+        const count = countActive(items)
+        const booked = items
+          .filter((a) => a.status !== 'cancelled')
+          .reduce((sum, a) => sum + a.durationMin, 0)
+        const percent = occupancy(booked, d.openMin, professionals)
+        const number = Number(d.date.slice(8, 10))
+        const dated = `${number} ${names.monthsShort[Number(d.date.slice(5, 7)) - 1]}`
+        const summary = [
+          d.holiday ? t('holidayNamed', { name: d.holiday }) : null,
+          count > 0 ? t('count', { count }) : d.holiday ? null : d.closed ? t('closed') : t('free'),
+        ]
+          .filter(Boolean)
+          .join(', ')
+        return (
+          <Link
+            key={d.date}
+            href={agendaHref('day', d.date)}
+            data-testid="month-day"
+            data-date={d.date}
+            aria-current={d.date === today ? 'date' : undefined}
+            aria-label={`${t('openDay', { date: dated })}: ${summary}`}
+            className={cn(
+              'flex min-h-[92px] min-w-0 flex-col items-start gap-1 overflow-hidden border-r border-b px-2 py-1.5 text-[0.86em] nth-[7n]:border-r-0 hover:bg-muted max-tab:min-h-[58px] max-tab:px-0.5 max-tab:py-1 max-tab:text-[0.72em]',
+              !inMonth && 'text-muted-foreground opacity-60',
+              d.date === today && 'shadow-[inset_0_0_0_2px_var(--p)]',
+            )}
+          >
+            <strong>{number}</strong>
+            {inMonth ? (
+              <>
+                {d.holiday ? (
+                  <span className={cn(PILL, 'bg-danger-soft text-danger')} title={d.holiday}>
+                    {t('holiday')}
+                  </span>
+                ) : null}
+                {count > 0 ? (
+                  <>
+                    <span className={cn(PILL, 'bg-primary-soft text-primary-ink')}>
+                      {t('countShort', { count })}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      title={t('occupancy', { percent })}
+                      className="mt-auto block h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                    >
+                      <span
+                        className="block h-full rounded-full bg-brand"
+                        style={{ width: `${percent}%` }}
+                      />
+                    </span>
+                  </>
+                ) : d.holiday ? null : (
+                  <span className="max-w-full truncate text-muted-foreground">
+                    {d.closed ? t('closed') : t('free')}
+                  </span>
+                )}
+              </>
+            ) : null}
+          </Link>
+        )
+      })}
+    </div>
+  )
+}

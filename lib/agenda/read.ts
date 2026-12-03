@@ -1,0 +1,284 @@
+// SÓ SERVIDOR. O que a tela da agenda mostra, lido com o cliente da sessão e SEMPRE filtrado pela
+// clínica ativa conferida no servidor (a RLS confere de novo). O valor do atendimento não é
+// buscado: a grade mostra só o tipo de cobrança.
+import 'server-only'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import {
+  effectiveHolidays,
+  isoWeekday,
+  type BusinessHours,
+  type ClinicHolidayRow,
+  type EffectiveHoliday,
+} from '@/lib/clinic/holidays'
+import type { ActiveOrg } from '@/lib/tenancy/active-org'
+import { localParts, viewRange, type AgendaView } from './range'
+import type { AppointmentStatus } from './slots'
+import {
+  addDaysISO,
+  collectPages,
+  isAgendaView,
+  monthShift,
+  professionalOptions,
+  type AgendaQuery,
+  type DirectoryEntry,
+  type Professional,
+} from './view'
+
+export type ChargeKind = 'single' | 'courtesy' | 'package' | 'plan'
+
+export type AgendaAppointment = {
+  id: string
+  day: string
+  startMin: number
+  durationMin: number
+  status: AppointmentStatus
+  charge: ChargeKind
+  professionalId: string
+  roomId: string | null
+  patient: string
+  /** Como chamar o paciente no cartão estreito. */
+  patientShort: string
+  service: string
+}
+
+export type AgendaDay = {
+  date: string
+  /** Dia da semana sem expediente. */
+  closed: boolean
+  holiday: string | null
+  /** Minutos de expediente (0 em dia fechado ou feriado). */
+  openMin: number
+}
+
+export type AgendaMiniDay = { date: string; closed: boolean; holiday: string | null; count: number }
+
+export type AgendaRoom = { id: string; name: string; capacity: number | null; archived: boolean }
+
+export type AgendaData = {
+  /** Visão escolhida (endereço ou preferência); nula = automática. */
+  requested: AgendaView | null
+  anchor: string
+  today: string
+  month: string
+  /** Os dias carregados: os da visão, ou a semana quando a visão é automática. */
+  days: AgendaDay[]
+  appointments: AgendaAppointment[]
+  professionals: Professional[]
+  rooms: AgendaRoom[]
+  hours: BusinessHours[]
+  miniDays: AgendaMiniDay[]
+}
+
+type Row = {
+  id: string
+  patient_id: string
+  service_id: string
+  room_id: string | null
+  professional_user_id: string
+  starts_at: string
+  duration_min: number
+  status: AppointmentStatus
+  charge_kind: ChargeKind
+}
+
+type Label = { id: string; full_name: string; preferred_name: string | null }
+
+export type AgendaNames = {
+  /** Nome de um feriado do país (chave do catálogo). */
+  holiday: (key: string) => string
+  customHoliday: string
+  patient: string
+  professional: string
+  service: string
+}
+
+function fail(what: string, error: { message: string }): never {
+  throw new Error(`Agenda: falha ao ler ${what}: ${error.message}`)
+}
+
+/** A visão inicial guardada no vínculo da própria pessoa NA clínica ativa; nula = automática. */
+export async function loadDefaultView(
+  db: SupabaseClient,
+  orgId: string,
+  userId: string,
+): Promise<AgendaView | null> {
+  const { data, error } = await db
+    .from('memberships')
+    .select('agenda_default_view')
+    .eq('organization_id', orgId)
+    .eq('user_id', userId)
+    .eq('status', 'active')
+    .maybeSingle()
+  if (error) fail('a preferência', error)
+  const view = (data as { agenda_default_view: string } | null)?.agenda_default_view
+  return isAgendaView(view) ? view : null
+}
+
+export async function loadAgenda(
+  db: SupabaseClient,
+  {
+    org,
+    query,
+    requested,
+    today,
+    viewer,
+    names,
+  }: {
+    org: ActiveOrg
+    query: AgendaQuery
+    requested: AgendaView | null
+    today: string
+    viewer: { scope: 'own' | 'team'; userId: string }
+    names: AgendaNames
+  },
+): Promise<AgendaData> {
+  const range = viewRange(requested ?? 'week', query.anchor, org.timezone)
+  const monthStart = `${query.month}-01`
+  const monthEnd = addDaysISO(`${monthShift(query.month, 1)}-01`, -1)
+
+  const [rows, hoursRes, holidaysRes, directoryRes, roomsRes, countsRes] = await Promise.all([
+    collectPages<Row>(async (from, to) => {
+      const { data, error } = await db
+        .from('appointments')
+        .select(
+          'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind',
+        )
+        .eq('organization_id', org.id)
+        .gte('starts_at', range.from.toISOString())
+        .lt('starts_at', range.to.toISOString())
+        .order('starts_at')
+        .order('id')
+        .range(from, to)
+      if (error) fail('os atendimentos', error)
+      return data as Row[]
+    }),
+    db
+      .from('business_hours')
+      .select('weekday, is_open, opens_at, closes_at')
+      .eq('organization_id', org.id),
+    db
+      .from('clinic_holidays')
+      .select('kind, holiday_key, name, month, day')
+      .eq('organization_id', org.id),
+    db.rpc('org_directory', { p_org: org.id }),
+    db
+      .from('rooms')
+      .select('id, name, capacity, archived_at')
+      .eq('organization_id', org.id)
+      .order('name')
+      .order('id'),
+    db.rpc('agenda_day_counts', { p_org: org.id, p_from: monthStart, p_to: monthEnd }),
+  ])
+  if (hoursRes.error) fail('os horários', hoursRes.error)
+  if (holidaysRes.error) fail('os feriados', holidaysRes.error)
+  if (directoryRes.error) fail('a equipe', directoryRes.error)
+  if (roomsRes.error) fail('as salas', roomsRes.error)
+  if (countsRes.error) fail('as contagens', countsRes.error)
+
+  // Nomes de paciente (só os que a pessoa pode ver) e de serviço, em lotes.
+  const patientIds = [...new Set(rows.map((r) => r.patient_id))]
+  const serviceIds = [...new Set(rows.map((r) => r.service_id))]
+  const patients = new Map<string, Label>()
+  const services = new Map<string, string>()
+  const BATCH = 200
+  for (let i = 0; i < patientIds.length; i += BATCH) {
+    const { data, error } = await db.rpc('patient_labels', {
+      p_org: org.id,
+      p_ids: patientIds.slice(i, i + BATCH),
+    })
+    if (error) fail('os pacientes', error)
+    for (const p of data as Label[]) patients.set(p.id, p)
+  }
+  for (let i = 0; i < serviceIds.length; i += BATCH) {
+    const { data, error } = await db
+      .from('services')
+      .select('id, name')
+      .eq('organization_id', org.id)
+      .in('id', serviceIds.slice(i, i + BATCH))
+    if (error) fail('os serviços', error)
+    for (const s of data as { id: string; name: string }[]) services.set(s.id, s.name)
+  }
+
+  const appointments: AgendaAppointment[] = rows.map((r) => {
+    const { day, minutes } = localParts(new Date(r.starts_at), org.timezone)
+    const patient = patients.get(r.patient_id)
+    const name = patient?.full_name ?? names.patient
+    return {
+      id: r.id,
+      day,
+      startMin: minutes,
+      durationMin: r.duration_min,
+      status: r.status,
+      charge: r.charge_kind,
+      professionalId: r.professional_user_id,
+      roomId: r.room_id,
+      patient: name,
+      patientShort: patient?.preferred_name?.trim() || name.split(/\s+/)[0],
+      service: services.get(r.service_id) ?? names.service,
+    }
+  })
+
+  const hours = hoursRes.data as BusinessHours[]
+  const holidayRows = holidaysRes.data as ClinicHolidayRow[]
+  const byYear = new Map<number, EffectiveHoliday[]>()
+  const holidayOf = (date: string) => {
+    const year = Number(date.slice(0, 4))
+    let list = byYear.get(year)
+    if (!list) byYear.set(year, (list = effectiveHolidays(org.country, year, holidayRows)))
+    const found = list.find((h) => h.date === date)
+    if (!found) return null
+    return found.kind === 'custom'
+      ? (found.name ?? names.customHoliday)
+      : names.holiday(found.key ?? '')
+  }
+  const dayOf = (date: string): AgendaDay => {
+    const row = hours.find((h) => h.weekday === isoWeekday(date))
+    const closed = !row?.is_open
+    const holiday = holidayOf(date)
+    const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+    const openMin =
+      closed || holiday || !row?.opens_at || !row.closes_at
+        ? 0
+        : minutes(row.closes_at) - minutes(row.opens_at)
+    return { date, closed, holiday, openMin }
+  }
+
+  const counts = new Map(
+    (countsRes.data as { day: string; appointments: number }[]).map((c) => [c.day, c.appointments]),
+  )
+  const miniDays: AgendaMiniDay[] = []
+  for (let date = monthStart; date <= monthEnd; date = addDaysISO(date, 1)) {
+    const { closed, holiday } = dayOf(date)
+    miniDays.push({ date, closed, holiday, count: counts.get(date) ?? 0 })
+  }
+
+  const roomRows = roomsRes.data as {
+    id: string
+    name: string
+    capacity: number | null
+    archived_at: string | null
+  }[]
+
+  return {
+    requested,
+    anchor: query.anchor,
+    today,
+    month: query.month,
+    days: range.days.map(dayOf),
+    appointments,
+    professionals: professionalOptions(
+      directoryRes.data as DirectoryEntry[],
+      appointments.map((a) => a.professionalId),
+      viewer,
+      names.professional,
+    ),
+    rooms: roomRows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      capacity: r.capacity,
+      archived: r.archived_at !== null,
+    })),
+    hours,
+    miniDays,
+  }
+}

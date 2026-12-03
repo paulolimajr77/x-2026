@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  agendaHref,
+  clockTime,
   collectPages,
   effectiveView,
   gridBounds,
@@ -141,15 +143,15 @@ describe('professionalOptions', () => {
     expect(list.at(-1)).toMatchObject({ id: 'sumiu', name: 'Outro' })
   })
   it('alcance "só os meus": só o próprio', () => {
-    expect(
-      ids(professionalOptions(directory, [], { scope: 'own', userId: 'ativo' }, '?')),
-    ).toEqual(['ativo'])
+    expect(ids(professionalOptions(directory, [], { scope: 'own', userId: 'ativo' }, '?'))).toEqual(
+      ['ativo'],
+    )
     expect(professionalOptions(directory, [], { scope: 'own', userId: 'admin' }, '?')).toEqual([])
   })
   it('a cor é a do vínculo', () => {
-    expect(
-      professionalOptions(directory, [], { scope: 'team', userId: 'x' }, '?')[0].color,
-    ).toBe('#2563C9')
+    expect(professionalOptions(directory, [], { scope: 'team', userId: 'x' }, '?')[0].color).toBe(
+      '#2563C9',
+    )
   })
 })
 
@@ -212,5 +214,18 @@ describe('periodTitle', () => {
     expect(periodTitle('month', ['2026-11-30', '2027-01-10'], '2026-12-15', names)).toBe(
       'Dezembro 2026',
     )
+  })
+})
+
+describe('agendaHref e clockTime', () => {
+  it('monta o endereço; o mês só entra quando difere do da data', () => {
+    expect(agendaHref('week', '2027-03-10')).toBe('/agenda?v=week&d=2027-03-10')
+    expect(agendaHref(null, '2027-03-10', '2027-03')).toBe('/agenda?d=2027-03-10')
+    expect(agendaHref('day', '2027-03-10', '2027-04')).toBe('/agenda?v=day&d=2027-03-10&m=2027-04')
+  })
+  it('hora do relógio', () => {
+    expect(clockTime(0)).toBe('00:00')
+    expect(clockTime(570)).toBe('09:30')
+    expect(clockTime(1440)).toBe('00:00')
   })
 })

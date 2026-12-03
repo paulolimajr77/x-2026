@@ -191,3 +191,18 @@ export function periodTitle(
   const start = first.slice(0, 7) === last.slice(0, 7) ? String(dayOf(first)) : dated(first)
   return `${start} – ${dated(last)}`
 }
+
+/** O endereço da agenda. Sem visão = automática; sem mês = o da data. */
+export function agendaHref(view: AgendaView | null, anchor: string, month?: string): string {
+  const params = new URLSearchParams()
+  if (view) params.set('v', view)
+  params.set('d', anchor)
+  if (month && month !== anchor.slice(0, 7)) params.set('m', month)
+  return `/agenda?${params.toString()}`
+}
+
+/** Hora do relógio ('09:30') a partir dos minutos desde a meia-noite. */
+export function clockTime(minutes: number): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)}`
+}

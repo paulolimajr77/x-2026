@@ -26,6 +26,18 @@ export async function createTempMember(m: TempMember) {
      values ($1, $2, $3, 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon')`,
     [m.orgId, m.orgName, m.slug],
   )
+  await db('select app.seed_default_roles($1)', [m.orgId])
+  await addTempPerson(m)
+}
+
+export type TempPerson = Pick<
+  TempMember,
+  'userId' | 'orgId' | 'email' | 'password' | 'role' | 'fullName'
+> & { collaboratorType?: 'administrative' | 'health_professional' }
+
+/** Mais uma pessoa numa clínica temporária (os perfis já têm de estar semeados). */
+export async function addTempPerson(m: TempPerson) {
+  await db('delete from auth.users where id = $1', [m.userId])
   await db(
     `insert into auth.users (
        instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -47,13 +59,12 @@ export async function createTempMember(m: TempMember) {
        now(), now(), now())`,
     [m.userId, m.email],
   )
-  await db('select app.seed_default_roles($1)', [m.orgId])
   await db(
     `insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
-     select $1::uuid, $2::uuid, 'administrative', 'active', r.id
+     select $1::uuid, $2::uuid, $4, 'active', r.id
        from public.roles r
       where r.organization_id = $1::uuid
         and case when $3 = 'admin' then r.is_protected else r.name = $3 end`,
-    [m.orgId, m.userId, m.role],
+    [m.orgId, m.userId, m.role, m.collaboratorType ?? 'administrative'],
   )
 }
