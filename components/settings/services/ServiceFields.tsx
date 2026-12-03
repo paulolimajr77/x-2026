@@ -1,5 +1,10 @@
 'use client'
+import { Minus, Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Toggle } from '@/components/ui/toggle'
 import {
   centsToInput,
   formatMoney,
@@ -68,15 +73,15 @@ export function BasicsSection({ draft, patch, error }: SectionProps) {
           className="mt-2 flex flex-wrap gap-2"
         >
           {DURATION_SHORTCUTS.map((min) => (
-            <button
+            <Toggle
               key={min}
-              type="button"
-              aria-pressed={draft.durationMin.trim() === String(min)}
-              onClick={() => patch({ durationMin: String(min) })}
-              className="rounded-full border px-3 py-1 text-xs aria-pressed:border-brand aria-pressed:bg-primary-soft"
+              variant="choice"
+              className="rounded-full"
+              pressed={draft.durationMin.trim() === String(min)}
+              onPressedChange={() => patch({ durationMin: String(min) })}
             >
               {t('minutes', { min })}
-            </button>
+            </Toggle>
           ))}
         </div>
       </div>
@@ -115,14 +120,13 @@ export function SellSection({ draft, patch, error }: SectionProps) {
       {options.map(({ key, field }) => (
         <label
           key={key}
-          className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[:checked]:border-brand has-[:checked]:bg-primary-soft"
+          className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-checked:border-primary has-data-checked:bg-primary-soft"
         >
-          <input
-            type="checkbox"
+          <Checkbox
             name={field}
             checked={draft[field]}
-            onChange={(e) => patch({ [field]: e.target.checked })}
-            className="mt-1 h-4 w-4"
+            onCheckedChange={(value) => patch({ [field]: value === true })}
+            className="mt-0.5"
           />
           <span>
             <span className="block text-sm font-medium text-ink">
@@ -262,15 +266,17 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
                       <span className="text-sm font-medium text-ink">
                         {t('fields.tierN', { n: index + 1 })}
                       </span>
-                      <button
+                      <Button
                         type="button"
+                        variant="link"
+                        size="xs"
                         onClick={() => patch({ tiers: draft.tiers.filter((_, i) => i !== index) })}
-                        className="text-xs text-destructive underline"
+                        className="text-danger"
                       >
                         {t('fields.tierRemove')}
-                      </button>
+                      </Button>
                     </div>
-                    <div className="mt-2 grid grid-cols-2 gap-3">
+                    <div className="mt-2 grid items-end gap-3 tab:grid-cols-2">
                       <TextInput
                         label={t('fields.tierFrom')}
                         value={tier.minQty}
@@ -311,21 +317,23 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
                 </p>
               ) : null}
               <div className="flex flex-wrap gap-2">
-                <button
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={() => patch({ tiers: [...draft.tiers, { minQty: '', unitPrice: '' }] })}
-                  className="rounded-md border px-3 py-1 text-sm"
                 >
+                  <Plus aria-hidden="true" />
                   {t('fields.tierAdd')}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={suggestTiers}
                   disabled={singleCents === null || singleCents <= 0}
-                  className="rounded-md border px-3 py-1 text-sm disabled:opacity-50"
+                  className="h-auto min-h-10 py-1.5 whitespace-normal max-desk:min-h-11"
                 >
                   {t('fields.tierSuggest')}
-                </button>
+                </Button>
               </div>
             </div>
           ) : null}
@@ -357,29 +365,31 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
               role="group"
               aria-labelledby="sessions-label"
             >
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="icon"
                 aria-label={t('fields.sessionsLess')}
                 onClick={() =>
                   patch({ planSessionsPerWeek: Math.max(1, draft.planSessionsPerWeek - 1) })
                 }
-                className="h-8 w-8 rounded-md border"
               >
-                −
-              </button>
+                <Minus aria-hidden="true" />
+              </Button>
               <output className="w-8 text-center text-sm" data-testid="sessions-per-week">
                 {draft.planSessionsPerWeek}
               </output>
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="icon"
                 aria-label={t('fields.sessionsMore')}
                 onClick={() =>
                   patch({ planSessionsPerWeek: Math.min(14, draft.planSessionsPerWeek + 1) })
                 }
-                className="h-8 w-8 rounded-md border"
               >
-                +
-              </button>
+                <Plus aria-hidden="true" />
+              </Button>
             </div>
             {error('plan') ? (
               <p role="alert" className="mt-1 text-xs text-destructive">
@@ -398,23 +408,22 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
               {Array.from({ length: 12 }, (_, i) => i + 1).map((months) => {
                 const selected = months === 1 || draft.terms.some((x) => x.months === months)
                 return (
-                  <button
+                  <Toggle
                     key={months}
-                    type="button"
-                    aria-pressed={selected}
+                    variant="choice"
+                    pressed={selected}
                     disabled={months === 1}
                     title={months === 1 ? t('fields.termLocked') : undefined}
-                    onClick={() => toggleTerm(months)}
-                    className="h-8 min-w-8 rounded-md border px-2 text-sm aria-pressed:border-brand aria-pressed:bg-primary-soft disabled:cursor-not-allowed"
+                    onPressedChange={() => toggleTerm(months)}
                   >
                     {months}
-                  </button>
+                  </Toggle>
                 )
               })}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">{t('fields.termLocked')}</p>
             {draft.terms.length > 0 ? (
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="mt-3 grid gap-3 tab:grid-cols-2">
                 {draft.terms.map((term) => (
                   <TextInput
                     key={term.months}
@@ -438,14 +447,15 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
                 {error('terms')}
               </p>
             ) : null}
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={suggestTerms}
               disabled={monthlyCents === null || monthlyCents <= 0}
-              className="mt-3 rounded-md border px-3 py-1 text-sm disabled:opacity-50"
+              className="mt-3 h-auto min-h-10 py-1.5 whitespace-normal max-desk:min-h-11"
             >
               {t('fields.termsSuggest')}
-            </button>
+            </Button>
           </div>
         </section>
       ) : null}
@@ -453,26 +463,22 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
       {country === 'PT' ? (
         <fieldset className="flex flex-col gap-3 rounded-lg border p-3" data-testid="vat-block">
           <legend className="px-1 text-sm font-semibold text-ink">{t('fields.vatTitle')}</legend>
-          <div role="radiogroup" aria-label={t('fields.vatMode')} className="flex flex-wrap gap-4">
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name="vatMode"
-                checked={draft.vatMode === 'rate'}
-                onChange={() => patch({ vatMode: 'rate' })}
-              />
-              {t('fields.vatRate')}
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name="vatMode"
-                checked={draft.vatMode === 'exempt'}
-                onChange={() => patch({ vatMode: 'exempt' })}
-              />
-              {t('fields.vatExempt')}
-            </label>
-          </div>
+          <RadioGroup
+            aria-label={t('fields.vatMode')}
+            value={draft.vatMode}
+            onValueChange={(value) => patch({ vatMode: value as ServiceDraft['vatMode'] })}
+            className="flex flex-wrap gap-4"
+          >
+            {(['rate', 'exempt'] as const).map((mode) => (
+              <label
+                key={mode}
+                className="flex min-h-9 items-center gap-2 text-sm max-desk:min-h-11"
+              >
+                <RadioGroupItem value={mode} />
+                {t(mode === 'rate' ? 'fields.vatRate' : 'fields.vatExempt')}
+              </label>
+            ))}
+          </RadioGroup>
           {draft.vatMode === 'rate' ? (
             <TextInput
               label={t('fields.vatRateValue')}
@@ -504,11 +510,11 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
       {(priced && draft.sellsPackage) || (draft.sellsPlan && monthlyCents && monthlyCents > 0) ? (
         <section
           aria-label={t('summary.title')}
-          className="rounded-lg bg-muted p-3"
+          className="rounded-xl bg-ok-soft p-3.5 text-ok"
           data-testid="summary"
         >
-          <h4 className="text-sm font-semibold text-ink">{t('summary.title')}</h4>
-          <ul className="mt-2 flex flex-col gap-1 text-xs text-ink">
+          <h4 className="text-sm font-bold">{t('summary.title')}</h4>
+          <ul className="mt-2 flex flex-col gap-1 text-xs">
             {priced && draft.sellsPackage ? (
               <>
                 <li>{t('summary.single', { price: money(priced.singlePriceCents) })}</li>

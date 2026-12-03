@@ -118,3 +118,17 @@ test('prof.pt não tem a tela de salas (404 na área de configurações)', async
   const res = await page.goto('/configuracoes/salas')
   expect(res?.status()).toBe(404)
 })
+
+test('sala recusada mantém o nome e a descrição digitados', async ({ page }) => {
+  await db("insert into public.rooms (organization_id, name) values ($1, 'Sala Pilates')", [ORG_PT])
+  await login(page, 'admin.pt@teste.local')
+  await page.goto('/configuracoes/salas')
+  await page.getByTestId('room-new').click()
+  const panel = page.getByTestId('side-panel')
+  await panel.getByLabel(ptPT.rooms.fields.name).fill('sala pilates')
+  await panel.getByLabel(ptPT.rooms.fields.description).fill('Perto da entrada')
+  await panel.getByRole('button', { name: ptPT.rooms.save }).click()
+  await expect(panel.getByText(ptPT.rooms.errors.nameTaken)).toBeVisible()
+  await expect(panel.getByLabel(ptPT.rooms.fields.name)).toHaveValue('sala pilates')
+  await expect(panel.getByLabel(ptPT.rooms.fields.description)).toHaveValue('Perto da entrada')
+})

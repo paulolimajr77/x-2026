@@ -9,10 +9,13 @@ export function Logo({
   size = 44,
   showName = true,
   className,
+  eager = false,
 }: {
   size?: number
   showName?: boolean
   className?: string
+  /** Logotipo no topo da página (tela de entrada): carrega sem esperar. */
+  eager?: boolean
 }) {
   const t = useTranslations('app')
 
@@ -25,6 +28,7 @@ export function Logo({
         width={size}
         height={size}
         unoptimized
+        loading={eager ? 'eager' : undefined}
         className="flex-none object-cover"
         style={{ width: size, height: size }}
       />

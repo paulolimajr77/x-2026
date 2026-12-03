@@ -39,6 +39,7 @@ export default async function ClinicProfilePage() {
         profile={profile}
         country={org.country}
         clinicName={org.name}
+        currency={org.currency}
         canEdit={grants.has('clinic_settings.profile_edit')}
       />
     </>

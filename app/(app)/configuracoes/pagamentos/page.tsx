@@ -34,7 +34,10 @@ export default async function PaymentMethodsPage() {
 
   return (
     <>
-      <SettingsHeader title={t('title')} subtitle={t('subtitle')} />
+      <SettingsHeader
+        title={t('title')}
+        subtitle={<span data-testid="payment-notice">{t('notice')}</span>}
+      />
       <PaymentMethodsView
         all={all}
         accepted={accepted}

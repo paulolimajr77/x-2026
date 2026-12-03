@@ -1,7 +1,11 @@
 'use client'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser'
 
 type Mode =
@@ -17,6 +21,7 @@ type Mode =
  */
 export function MfaForm() {
   const t = useTranslations('admin.mfa')
+  const id = useId()
   const router = useRouter()
   const [mode, setMode] = useState<Mode>({ kind: 'loading' })
   const [code, setCode] = useState('')
@@ -73,29 +78,25 @@ export function MfaForm() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">{t('title')}</h1>
-      {mode.kind === 'loading' ? <p className="text-sm">{t('loading')}</p> : null}
-      {mode.kind === 'failed' ? (
-        <p role="alert" className="text-sm text-destructive">
-          {t('failed')}
-        </p>
-      ) : null}
+      {mode.kind === 'loading' ? <p className="text-center">{t('loading')}</p> : null}
+      {mode.kind === 'failed' ? <Alert variant="danger">{t('failed')}</Alert> : null}
       {mode.kind === 'enroll' || mode.kind === 'verify' ? (
-        <form onSubmit={submit} className="flex flex-col gap-3">
-          <p className="text-sm text-muted-foreground">
+        <form onSubmit={submit} className="flex flex-col gap-3.5">
+          <p className="text-center text-xs text-muted-foreground">
             {mode.kind === 'enroll' ? t('enrollIntro') : t('verifyIntro')}
           </p>
           {mode.kind === 'enroll' ? (
             <>
+              {/* O QR precisa de fundo branco também no tema escuro. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={mode.qr}
                 alt=""
                 width={180}
                 height={180}
-                className="self-center rounded-md border bg-white p-2"
+                className="self-center rounded-lg border bg-white p-2"
               />
-              <p className="text-sm">
+              <p className="text-center">
                 {t('secret')}:{' '}
                 <code data-testid="mfa-secret" className="break-all">
                   {mode.secret}
@@ -103,9 +104,10 @@ export function MfaForm() {
               </p>
             </>
           ) : null}
-          <label className="flex flex-col gap-1 text-sm">
-            {t('code')}
-            <input
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}-code`}>{t('code')}</Label>
+            <Input
+              id={`${id}-code`}
               name="code"
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -114,21 +116,16 @@ export function MfaForm() {
               required
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              className="rounded-md border bg-background px-3 py-2"
             />
-          </label>
+          </div>
           {invalid ? (
-            <p role="alert" className="text-sm text-destructive" data-testid="mfa-error">
+            <Alert variant="danger" data-testid="mfa-error">
               {t('invalidCode')}
-            </p>
+            </Alert>
           ) : null}
-          <button
-            type="submit"
-            disabled={pending}
-            className="rounded-md bg-brand px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
-          >
+          <Button type="submit" disabled={pending} className="w-full">
             {t('verify')}
-          </button>
+          </Button>
         </form>
       ) : null}
     </>

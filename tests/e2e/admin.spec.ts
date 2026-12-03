@@ -155,3 +155,156 @@ test('administrador com MFA cria a clínica, liga módulo e o convidado entra', 
   await expect(guest).toHaveURL(/\/login\?error=invite/)
   await guestContext.close()
 })
+
+test('clínica recusada mantém país, moeda e idioma escolhidos; reenviar cria assim', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const stamp = Date.now()
+  const slug = `recusada-${stamp}`
+  const adminEmail = `recusada-${stamp}@teste.local`
+  await platformLoginWithMfa(page)
+  await page.goto('/admin/clinics')
+  await page.getByRole('button', { name: ptBR.admin.list.newClinic }).click()
+  const dialog = page.getByRole('dialog')
+  const name = dialog.getByLabel(ptBR.admin.form.name)
+  const submit = dialog.getByRole('button', { name: ptBR.admin.form.create })
+
+  // A conferência do navegador continua valendo: campo obrigatório vazio não envia nada.
+  const posts: string[] = []
+  const countPost = (r: { method(): string; url(): string }) => {
+    if (r.method() === 'POST') posts.push(r.url())
+  }
+  page.on('request', countPost)
+  await submit.click()
+  expect(await name.evaluate((el) => el.matches(':invalid'))).toBe(true)
+  // Um envio sairia na hora do clique; a folga cobre o pedido que demorasse a aparecer.
+  await page.waitForTimeout(1000)
+  expect(posts).toEqual([])
+  page.off('request', countPost)
+
+  await name.fill('Clínica Recusada')
+  await dialog.getByLabel(ptBR.admin.form.slug).fill('clinica-teste-pt')
+  const country = dialog.getByLabel(ptBR.admin.form.country)
+  await country.selectOption('PT')
+  await dialog.getByLabel(ptBR.admin.form.locale).selectOption('pt-BR')
+  await dialog.getByLabel(ptBR.admin.form.adminEmail).fill(adminEmail)
+  await submit.click()
+  await expect(page.getByTestId('admin-form-error')).toHaveText(ptBR.admin.errors.slugTaken)
+  await expect(country).toHaveValue('PT')
+  await expect(dialog.locator('input[name="currency"]')).toHaveValue('EUR')
+  await expect(dialog.getByLabel(ptBR.admin.form.locale)).toHaveValue('pt-BR')
+  await expect(name).toHaveValue('Clínica Recusada')
+
+  await dialog.getByLabel(ptBR.admin.form.slug).fill(slug)
+  await submit.click()
+  await expect(page).toHaveURL(/\/admin\/clinics\/[0-9a-f-]{36}/)
+  const [row] = await db<{ country: string; currency: string; locale: string }>(
+    'select country, currency, locale from public.organizations where slug = $1',
+    [slug],
+  )
+  expect(row).toEqual({ country: 'PT', currency: 'EUR', locale: 'pt-BR' })
+
+  // Máximo abaixo de quem já está na equipe: o número digitado continua no campo. A segunda
+  // pessoa é só deste teste: vincular alguém do seed mudaria o registro de acesso dele nos
+  // testes que rodam depois ou em paralelo.
+  const [{ id: extra }] = await db<{ id: string }>(
+    `insert into auth.users (id, email, email_confirmed_at)
+     values (gen_random_uuid(), $1, now()) returning id`,
+    [`extra-${stamp}@teste.local`],
+  )
+  await db(
+    `insert into public.memberships (organization_id, user_id, collaborator_type, status)
+     select o.id, $2::uuid, 'administrative', 'active' from public.organizations o
+      where o.slug = $1`,
+    [slug, extra],
+  )
+  await page.reload()
+  const max = page.getByTestId('max-users-form').getByRole('spinbutton')
+  await max.fill('1')
+  await page
+    .getByTestId('max-users-form')
+    .getByRole('button', { name: ptBR.admin.detail.save })
+    .click()
+  await expect(page.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.belowCurrentUsage)
+  await expect(max).toHaveValue('1')
+
+  // Módulo recusado (franquia inválida): o interruptor e o valor continuam como a pessoa deixou.
+  const mod = page.getByTestId('module-ai_agent')
+  await mod.getByRole('checkbox').check()
+  await mod.getByRole('textbox').fill('abc')
+  await mod.getByRole('button', { name: ptBR.admin.detail.save }).click()
+  // Cada formulário mostra o próprio aviso.
+  await expect(mod.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.invalidAllowance)
+  await expect(mod.getByRole('checkbox')).toBeChecked()
+  await expect(mod.getByRole('textbox')).toHaveValue('abc')
+  await mod.getByRole('textbox').fill('15')
+  await mod.getByRole('button', { name: ptBR.admin.detail.save }).click()
+  await expect
+    .poll(async () => {
+      const rows = await db<{ cents: string }>(
+        `select m.ai_allowance_cents::text as cents from public.org_modules m
+           join public.organizations o on o.id = m.organization_id
+          where o.slug = $1 and m.module_key = 'ai_agent' and m.enabled`,
+        [slug],
+      )
+      return rows[0]?.cents
+    })
+    .toBe('1500')
+})
+
+test('falha ao gravar módulo ou máximo mostra aviso e mantém o digitado', async ({ page }) => {
+  test.setTimeout(120_000)
+  const ORG_PT = '0b000000-0000-4000-8000-000000000002'
+  await platformLoginWithMfa(page)
+  await page.goto(`/admin/clinics/${ORG_PT}`)
+  const mod = page.getByTestId('module-ai_agent')
+  const max = page.getByTestId('max-users-form')
+  const save = { name: ptBR.admin.detail.save }
+
+  // O servidor responde 500 (ou a ação sumiu depois de uma publicação): nada é gravado.
+  const url = `**/admin/clinics/${ORG_PT}`
+  await page.route(url, (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 500, contentType: 'text/plain', body: 'erro' })
+      : route.continue(),
+  )
+  await mod.getByRole('textbox').fill('33')
+  await mod.getByRole('button', save).click()
+  await expect(mod.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.notSaved)
+  await expect(mod.getByRole('textbox')).toHaveValue('33')
+
+  // Sem rede.
+  await page.unroute(url)
+  await page.route(url, (route) =>
+    route.request().method() === 'POST' ? route.abort() : route.continue(),
+  )
+  await max.getByRole('spinbutton').fill('7')
+  await max.getByRole('button', save).click()
+  await expect(max.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.notSaved)
+  await expect(max.getByRole('spinbutton')).toHaveValue('7')
+  await expect(page).toHaveURL(new RegExp(`/admin/clinics/${ORG_PT}$`))
+})
+
+test('convite do primeiro administrador recusado mantém o e-mail digitado', async ({ page }) => {
+  test.setTimeout(120_000)
+  const orgId = '0b000000-0000-4000-8000-0000000012e1'
+  await db('delete from public.organizations where id = $1', [orgId])
+  await db('delete from app.email_requests')
+  await db(
+    `insert into public.organizations (id, name, slug, country, currency, locale, timezone)
+     values ($1, 'Clínica Sem Ninguém', 'clinica-sem-ninguem', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon')`,
+    [orgId],
+  )
+  try {
+    await platformLoginWithMfa(page)
+    await page.goto(`/admin/clinics/${orgId}`)
+    const email = page.getByLabel(ptBR.admin.detail.inviteTitle)
+    await email.fill('prof.pt@teste.local')
+    await page.getByRole('button', { name: ptBR.admin.detail.invite }).click()
+    await expect(page.getByText(ptBR.admin.errors.userExists)).toBeVisible()
+    await expect(email).toHaveValue('prof.pt@teste.local')
+  } finally {
+    await db('delete from public.organizations where id = $1', [orgId])
+  }
+})

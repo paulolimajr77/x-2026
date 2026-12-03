@@ -1,7 +1,5 @@
-import { getTranslations } from 'next-intl/server'
 import { notFound, redirect } from 'next/navigation'
 import { ServicesView } from '@/components/settings/services/ServicesView'
-import { SettingsHeader } from '@/components/settings/SettingsHeader'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import type { ServiceRow, ServiceWithPrices } from '@/lib/services/schema'
 import { visibleSettingsGroups } from '@/lib/settings-nav'
@@ -49,22 +47,16 @@ export default async function ServicesPage() {
       .map((x) => ({ months: x.months, monthlyCents: Number(x.monthly_price_cents) })),
   }))
 
-  const t = await getTranslations('services')
   return (
-    <>
-      <SettingsHeader title={t('title')} />
-      <div>
-        <ServicesView
-          services={list.map((s) => ({
-            ...s,
-            single_price_cents: s.single_price_cents === null ? null : Number(s.single_price_cents),
-          }))}
-          canEdit={grants.has('clinic_settings.services_edit')}
-          country={org.country}
-          currency={org.currency}
-          locale={org.locale}
-        />
-      </div>
-    </>
+    <ServicesView
+      services={list.map((s) => ({
+        ...s,
+        single_price_cents: s.single_price_cents === null ? null : Number(s.single_price_cents),
+      }))}
+      canEdit={grants.has('clinic_settings.services_edit')}
+      country={org.country}
+      currency={org.currency}
+      locale={org.locale}
+    />
   )
 }

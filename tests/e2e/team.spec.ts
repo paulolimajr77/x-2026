@@ -8,6 +8,7 @@ import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { DB_URL, db } from './helpers/db'
 import { acceptLink, readOutbox, waitForOutbox } from './helpers/outbox'
 import { ensurePlatformAdmin, platformLoginWithMfa } from './helpers/platform-admin'
+import { createTempMember, removeTempMember, type TempMember } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -314,4 +315,97 @@ test('administrador da plataforma muda o máximo de usuários; abaixo do uso é 
     .getByRole('button', { name: ptBR.admin.detail.save })
     .click()
   await expect(page.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.belowCurrentUsage)
+})
+
+// O envio não pode "zerar" o formulário: quem teve o convite recusado reenvia o que escolheu.
+test('convite recusado mantém o perfil escolhido; reenviar sem editar convida com esse perfil', async ({
+  page,
+}) => {
+  await db('update public.organizations set max_users = 3 where id = $1', [ORG_PT])
+  await login(page, 'admin.pt@teste.local')
+  await openInvite(page)
+  const panel = await fillInvite(page, NEW_EMAIL, 'Olá')
+  await panel.getByTestId('type-health_professional').check()
+  const role = panel.getByLabel(T.fields.role, { exact: true })
+  const [{ id: professional }] = await db<{ id: string }>(
+    `select id from public.roles where organization_id = $1 and name = 'Profissional'`,
+    [ORG_PT],
+  )
+
+  await submit(page).click()
+  await expect(page.getByTestId('invite-error')).toHaveText(T.errors.userLimitReached)
+  // O que a pessoa escolheu continua na tela.
+  await expect(role).toHaveValue(professional)
+  await expect(panel.getByLabel(T.fields.email, { exact: true })).toHaveValue(NEW_EMAIL)
+  await expect(panel.getByTestId('type-health_professional')).toBeChecked()
+
+  await db('update public.organizations set max_users = 5 where id = $1', [ORG_PT])
+  // Segura o envio para ver o estado "enviando".
+  await page.route('**/configuracoes/equipe', async (route) => {
+    if (route.request().method() === 'POST') await new Promise((r) => setTimeout(r, 1500))
+    await route.continue()
+  })
+  await submit(page).click()
+  await expect(panel.getByRole('button', { name: T.invite.sending })).toBeDisabled()
+  await expect(page.getByTestId('side-panel')).toHaveCount(0)
+  const [m] = await db<{ role_id: string; collaborator_type: string }>(
+    `select m.role_id, m.collaborator_type from public.memberships m
+       join auth.users u on u.id = m.user_id where u.email = $1 and m.organization_id = $2`,
+    [NEW_EMAIL, ORG_PT],
+  )
+  expect(m).toEqual({ role_id: professional, collaborator_type: 'health_professional' })
+})
+
+// Clínica própria: o único administrador tentando virar Profissional é recusado pelo banco.
+const EDITOR: TempMember = {
+  userId: '0a000000-0000-4000-8000-0000000012d1',
+  orgId: '0b000000-0000-4000-8000-0000000012d1',
+  slug: 'clinica-edicao-recusada',
+  orgName: 'Clínica da Edição Recusada',
+  email: 'edicao.recusada@teste.local',
+  password: DEV_PASSWORD,
+  role: 'admin',
+}
+
+const EDITOR_OTHER: TempMember = {
+  userId: '0a000000-0000-4000-8000-0000000012d2',
+  orgId: '0b000000-0000-4000-8000-0000000012d2',
+  slug: 'clinica-edicao-outra',
+  orgName: 'Clínica da Segunda Pessoa',
+  email: 'edicao.outra@teste.local',
+  password: DEV_PASSWORD,
+  role: 'admin',
+}
+
+test('edição recusada mantém o perfil e o cargo escolhidos', async ({ page }) => {
+  await createTempMember(EDITOR)
+  await createTempMember(EDITOR_OTHER)
+  // Uma segunda pessoa (sozinha, a tela mostra o estado vazio, sem lista).
+  await db(
+    `insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
+     select $1::uuid, $2::uuid, 'administrative', 'active', r.id
+       from public.roles r where r.organization_id = $1::uuid and r.name = 'Profissional'`,
+    [EDITOR.orgId, EDITOR_OTHER.userId],
+  )
+  try {
+    await login(page, EDITOR.email)
+    await page.goto('/configuracoes/equipe')
+    await page
+      .getByTestId('team-row')
+      .filter({ hasText: EDITOR.email })
+      .getByTestId('team-edit')
+      .click()
+    const panel = page.getByTestId('side-panel')
+    const role = panel.getByLabel(T.fields.role, { exact: true })
+    await role.selectOption({ label: 'Profissional' })
+    const chosen = await role.inputValue()
+    await panel.getByLabel(T.fields.jobTitle, { exact: true }).fill('Fisioterapeuta')
+    await panel.getByRole('button', { name: T.edit.save }).click()
+    await expect(page.getByTestId('edit-error')).toHaveText(T.errors.lastAdmin)
+    await expect(role).toHaveValue(chosen)
+    await expect(panel.getByLabel(T.fields.jobTitle, { exact: true })).toHaveValue('Fisioterapeuta')
+  } finally {
+    await removeTempMember(EDITOR)
+    await removeTempMember(EDITOR_OTHER)
+  }
 })

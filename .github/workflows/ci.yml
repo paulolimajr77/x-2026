@@ -2,8 +2,6 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
 
 # Ações fixadas por SHA (a tag fica no comentário). Para atualizar, troque o SHA e a tag.
 permissions:

@@ -1,8 +1,9 @@
 'use client'
 import { useId } from 'react'
-
-const inputClass =
-  'w-full rounded-md border bg-card px-3 py-2 text-sm text-ink aria-[invalid=true]:border-destructive'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Switch as ToggleSwitch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
 
 /** Campo de texto controlado, com rótulo, dica, erro e adorno opcional (símbolo da moeda, %). */
 export function TextInput({
@@ -39,13 +40,11 @@ export function TextInput({
       .filter(Boolean)
       .join(' ') || undefined
   return (
-    <div>
-      <label htmlFor={id} className="text-sm font-medium text-ink">
-        {label}
-      </label>
-      <div className="mt-1 flex items-center gap-2">
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <div className="flex items-center gap-2">
         {prefix ? <span className="text-sm text-muted-foreground">{prefix}</span> : null}
-        <input
+        <Input
           id={id}
           name={name}
           value={value}
@@ -55,7 +54,6 @@ export function TextInput({
           maxLength={maxLength}
           aria-invalid={error ? true : undefined}
           aria-describedby={described}
-          className={inputClass}
         />
         {suffix ? <span className="text-sm text-muted-foreground">{suffix}</span> : null}
       </div>
@@ -90,22 +88,19 @@ export function TextArea({
 }) {
   const id = useId()
   return (
-    <div>
-      <label htmlFor={id} className="text-sm font-medium text-ink">
-        {label}
-      </label>
-      <textarea
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Textarea
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         maxLength={maxLength}
         rows={3}
         aria-invalid={error ? true : undefined}
-        className={`${inputClass} mt-1`}
       />
-      {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       {error ? (
-        <p role="alert" className="mt-1 text-xs text-destructive">
+        <p role="alert" className="text-xs text-destructive">
           {error}
         </p>
       ) : null}
@@ -113,7 +108,7 @@ export function TextArea({
   )
 }
 
-/** Interruptor acessível (checkbox com papel de switch). */
+/** Interruptor com rótulo e dica à esquerda e a chave à direita. */
 export function Switch({
   label,
   hint,
@@ -127,26 +122,23 @@ export function Switch({
 }) {
   const id = useId()
   return (
-    <div className="flex items-start gap-3">
-      <input
-        id={id}
-        type="checkbox"
-        role="switch"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="mt-1 h-4 w-4"
-        aria-describedby={hint ? `${id}-hint` : undefined}
-      />
-      <div>
-        <label htmlFor={id} className="text-sm font-medium text-ink">
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <Label htmlFor={id} className="leading-snug font-bold">
           {label}
-        </label>
+        </Label>
         {hint ? (
           <p id={`${id}-hint`} className="text-xs text-muted-foreground">
             {hint}
           </p>
         ) : null}
       </div>
+      <ToggleSwitch
+        id={id}
+        checked={checked}
+        onCheckedChange={onChange}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+      />
     </div>
   )
 }

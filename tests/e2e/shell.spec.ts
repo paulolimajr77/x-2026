@@ -1,9 +1,11 @@
 // Casca da área logada contra o Supabase LOCAL com o seed (ver login.spec.ts).
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import ptBR from '../../messages/pt-BR.json' with { type: 'json' }
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
+import { ensurePlatformAdmin } from './helpers/platform-admin'
 import { createTempMember, removeTempMember, type TempMember } from './helpers/temp-member'
+import { totp } from './helpers/totp'
 
 const DEV_PASSWORD = 'senha-dev-local-123'
 
@@ -401,4 +403,469 @@ test('a janela central não fecha no clique fora; Esc fecha e devolve o foco', a
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(opener).toBeFocused()
+})
+
+test('em 390 px a equipe vira cartões: rótulo em cada linha e botão de editar visível', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await login(page, 'admin.pt@teste.local')
+  await page.goto('/configuracoes/equipe')
+  const row = page.getByTestId('team-row').filter({ hasText: 'admin.pt@teste.local' })
+  const cell = row.locator(`td[data-label="${ptPT.team.table.role}"]`)
+  await expect(cell).toBeVisible()
+  // O rótulo é desenhado pelo CSS (classe table-cards) a partir do data-label.
+  await expect
+    .poll(() => cell.evaluate((el) => getComputedStyle(el, '::before').content))
+    .toBe(`"${ptPT.team.table.role}"`)
+  const edit = row.getByRole('button', { name: ptPT.team.actions.edit, exact: true })
+  // Centralizar: rolar "só se preciso" deixa o botão meio pixel fora da janela no Linux do CI.
+  await edit.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await expect(edit).toBeInViewport({ ratio: 0.99 })
+  const box = (await edit.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(390)
+  expect(box.height).toBeGreaterThanOrEqual(44)
+  expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+  // Nem a tabela rola de lado: o cartão cabe inteiro.
+  expect(
+    await page
+      .getByTestId('team-table')
+      .evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth),
+  ).toBe(0)
+
+  // No computador volta a ser tabela, sem o rótulo repetido.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect
+    .poll(() => cell.evaluate((el) => getComputedStyle(el, '::before').content))
+    .toBe('none')
+})
+
+test('a tela de entrada mostra o logotipo e não rola de lado em 390 px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/login')
+  await expect(page.getByTestId('auth-logo')).toBeVisible()
+  expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+})
+
+test('a lista de clínicas não reabre sozinha depois de trocar por outro menu', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await login(page, 'multi@teste.local')
+  const sidebar = page.getByTestId('sidebar-desktop')
+  const name = sidebar.getByTestId('active-clinic-name')
+  await expect(name).toHaveText('Clínica Teste BR')
+  // Troca para a PT pelo menu fixo (que fica montado com o estado da lista).
+  await sidebar.getByTestId('clinic-switcher').click()
+  await page.getByRole('button', { name: 'Clínica Teste PT' }).click()
+  await expect(name).toHaveText('Clínica Teste PT')
+
+  // Volta para a BR pela gaveta do tablet, que é outra cópia do menu.
+  await page.setViewportSize({ width: 834, height: 1100 })
+  await page.getByRole('button', { name: ptPT.shell.openFullMenu }).click()
+  const drawer = page.getByTestId('drawer')
+  await drawer.getByTestId('clinic-switcher').click()
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      const open = document.querySelector(
+        '[data-testid="sidebar-desktop"] [data-testid="clinic-switcher"][data-state="open"]',
+      )
+      if (open) document.body.setAttribute('data-reopened', 'true')
+    }).observe(document.body, { subtree: true, childList: true, attributes: true })
+  })
+  await page.getByRole('button', { name: 'Clínica Teste BR' }).click()
+  await expect(drawer).toHaveCount(0)
+  await expect(name).toHaveText('Clínica Teste BR')
+  await page.waitForTimeout(500)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('body')).not.toHaveAttribute('data-reopened', 'true')
+})
+
+// Clínica própria com duas pessoas: inativar alguém do seed quebraria os testes em paralelo.
+const TEAM_ADMIN: TempMember = {
+  userId: '0a000000-0000-4000-8000-0000000012c2',
+  orgId: '0b000000-0000-4000-8000-0000000012c2',
+  slug: 'clinica-equipa-visual',
+  orgName: 'Clínica da Equipa Visual',
+  email: 'equipa.admin@teste.local',
+  password: DEV_PASSWORD,
+  role: 'admin',
+}
+const TEAM_OTHER: TempMember = {
+  userId: '0a000000-0000-4000-8000-0000000012c3',
+  orgId: '0b000000-0000-4000-8000-0000000012c3',
+  slug: 'clinica-equipa-outra',
+  orgName: 'Clínica da Outra Pessoa',
+  email: 'equipa.outra@teste.local',
+  password: DEV_PASSWORD,
+  role: 'admin',
+}
+
+test('editar membro tem "Inativar pessoa", com confirmação; em si mesmo não aparece', async ({
+  page,
+}) => {
+  await createTempMember(TEAM_ADMIN)
+  await createTempMember(TEAM_OTHER)
+  await db(
+    `insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
+     select $1::uuid, $2::uuid, 'health_professional', 'active', r.id
+       from public.roles r where r.organization_id = $1::uuid and r.name = 'Profissional'`,
+    [TEAM_ADMIN.orgId, TEAM_OTHER.userId],
+  )
+  try {
+    await login(page, TEAM_ADMIN.email)
+    await page.goto('/configuracoes/equipe')
+    const mine = page.getByTestId('team-row').filter({ hasText: TEAM_ADMIN.email })
+    const other = page.getByTestId('team-row').filter({ hasText: TEAM_OTHER.email })
+    const panel = page.getByTestId('side-panel')
+
+    await mine.getByRole('button', { name: ptPT.team.actions.edit, exact: true }).click()
+    await expect(panel).toBeVisible()
+    await expect(panel.getByTestId('team-edit-deactivate')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+
+    await other.getByRole('button', { name: ptPT.team.actions.edit, exact: true }).click()
+    // A confirmação abre com o foco no "não"; desistir devolve o foco a quem abriu.
+    const opener = panel.getByTestId('team-edit-deactivate')
+    await opener.click()
+    const keep = panel.getByRole('button', { name: ptPT.team.actions.deactivateNo, exact: true })
+    await expect(keep).toBeFocused()
+    await keep.click()
+    await expect(opener).toBeFocused()
+
+    await panel.getByTestId('team-edit-deactivate').click()
+    await panel.getByTestId('team-edit-deactivate-yes').click()
+    await expect(panel).toHaveCount(0)
+    await expect(other.getByTestId('team-status')).toHaveText(ptPT.team.status.inactive)
+    const [row] = await db<{ status: string }>(
+      'select status from public.memberships where organization_id = $1 and user_id = $2',
+      [TEAM_ADMIN.orgId, TEAM_OTHER.userId],
+    )
+    expect(row.status).toBe('inactive')
+  } finally {
+    await removeTempMember(TEAM_ADMIN)
+    await removeTempMember(TEAM_OTHER)
+  }
+})
+
+// Clínica própria (a semeadura cria horários e formas de pagamento): os testes das telas mudam e
+// confirmam coisas nas clínicas do seed em paralelo.
+const LAYOUT: TempMember = {
+  userId: '0a000000-0000-4000-8000-0000000012c4',
+  orgId: '0b000000-0000-4000-8000-0000000012c4',
+  slug: 'clinica-colunas',
+  orgName: 'Clínica das Colunas',
+  email: 'colunas@teste.local',
+  password: DEV_PASSWORD,
+  role: 'admin',
+}
+
+const box = async (page: Page, testId: string) => (await page.getByTestId(testId).boundingBox())!
+/** Botões visíveis dentro de um bloco com menos de 44 px de altura. */
+const lowButtons = (page: Page, testId: string) =>
+  page
+    .getByTestId(testId)
+    .evaluate((el) =>
+      [...el.querySelectorAll('button, a[href], summary')]
+        .filter((b) => b.getClientRects().length > 0 && b.getBoundingClientRect().height < 43.5)
+        .map((b) => b.outerHTML.slice(0, 80)),
+    )
+
+test('horários e formas de pagamento: duas colunas no computador, uma no tablet e celular', async ({
+  page,
+}) => {
+  await createTempMember(LAYOUT)
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await login(page, LAYOUT.email)
+
+    await page.goto('/configuracoes/horarios')
+    // O botão de confirmar fica no cabeçalho, e o aviso explica por quê.
+    await expect(
+      page
+        .locator('header')
+        .filter({ has: page.getByRole('heading', { level: 1, name: ptPT.hours.title }) })
+        .getByRole('button', { name: ptPT.hours.confirm.button }),
+    ).toBeVisible()
+    await expect(page.getByTestId('confirm-hours-bar')).toContainText(ptPT.hours.confirm.text)
+    let days = await box(page, 'card-hours')
+    let holidays = await box(page, 'card-holidays')
+    expect(holidays.x).toBeGreaterThanOrEqual(days.x + days.width)
+    expect(Math.abs(holidays.y - days.y)).toBeLessThan(4)
+
+    await page.setViewportSize({ width: 834, height: 1100 })
+    days = await box(page, 'card-hours')
+    holidays = await box(page, 'card-holidays')
+    expect(holidays.y).toBeGreaterThanOrEqual(days.y + days.height)
+    await expect.poll(() => lowButtons(page, 'card-hours')).toEqual([])
+    await expect.poll(() => lowButtons(page, 'card-holidays')).toEqual([])
+    await page.setViewportSize({ width: 390, height: 800 })
+    expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+    // No celular a ação continua na linha do feriado, ao lado do nome.
+    const first = page.locator('[data-testid^="holiday-"]').first()
+    const line = (await first.boundingBox())!
+    const remove = (await first.getByRole('button').boundingBox())!
+    expect(remove.x).toBeGreaterThan(line.x + line.width / 2)
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/configuracoes/pagamentos')
+    // O aviso é o próprio subtítulo da página, como no desenho.
+    await expect(page.locator('header').getByTestId('payment-notice')).toBeVisible()
+    let yes = await box(page, 'column-accepted')
+    let no = await box(page, 'column-refused')
+    expect(no.x).toBeGreaterThanOrEqual(yes.x + yes.width)
+    await page.setViewportSize({ width: 834, height: 1100 })
+    yes = await box(page, 'column-accepted')
+    no = await box(page, 'column-refused')
+    expect(no.y).toBeGreaterThanOrEqual(yes.y + yes.height)
+    await expect.poll(() => lowButtons(page, 'column-accepted')).toEqual([])
+    await page.setViewportSize({ width: 390, height: 800 })
+    expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+  } finally {
+    await removeTempMember(LAYOUT)
+  }
+})
+
+const LAYOUT_SERVICE: TempMember = {
+  userId: '0a000000-0000-4000-8000-0000000012c5',
+  orgId: '0b000000-0000-4000-8000-0000000012c5',
+  slug: 'clinica-janela-servico',
+  orgName: 'Clínica da Janela',
+  email: 'janela.servico@teste.local',
+  password: DEV_PASSWORD,
+  role: 'admin',
+}
+
+/** Medida arredondada de um elemento, para usar com expect.poll. */
+const sizeOf = (target: Locator, side: 'width' | 'height') => async () =>
+  Math.round((await target.boundingBox())![side])
+
+test('janela do serviço no tablet: botões, abas, "…" e confirmação com pelo menos 44 px', async ({
+  page,
+}) => {
+  await createTempMember(LAYOUT_SERVICE)
+  await db(
+    `insert into public.services (organization_id, name, duration_min, sells_single, single_price_cents)
+     values ($1, 'Fisioterapia', 50, true, 4500),
+            ($1, 'Consulta de psicologia com um nome de serviço bastante comprido', 60, true, 6000)`,
+    [LAYOUT_SERVICE.orgId],
+  )
+  try {
+    await page.setViewportSize({ width: 834, height: 1100 })
+    await login(page, LAYOUT_SERVICE.email)
+    await page.goto('/configuracoes/servicos')
+    // "Editar" fica à vista em qualquer largura (a coluna de ações não some para o lado), e a
+    // tabela cabe inteira no computador do desenho e no tablet.
+    const outside = () =>
+      page.getByTestId('services-table').evaluate((table) => {
+        const limit = table.parentElement!.getBoundingClientRect().right + 0.5
+        return [...table.querySelectorAll('tbody button')].filter(
+          (b) => b.getBoundingClientRect().right > limit,
+        ).length
+      })
+    const hidden = () =>
+      page
+        .getByTestId('services-table')
+        .evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth)
+    for (const width of [1101, 1440, 834, 701]) {
+      await page.setViewportSize({ width, height: 1000 })
+      await expect.poll(outside, `"Editar" fora em ${width} px`).toBe(0)
+      if (width === 1440 || width === 834) {
+        await expect.poll(hidden, `sobra em ${width} px`).toBe(0)
+      }
+    }
+    await page.setViewportSize({ width: 834, height: 1100 })
+    await page
+      .getByRole('button', { name: ptPT.services.rowEditNamed.replace('{name}', 'Fisioterapia') })
+      .click()
+    const dialog = page.getByTestId('service-dialog')
+    await expect(dialog).toBeVisible()
+    const more = dialog.getByRole('button', { name: ptPT.shell.moreActions })
+    // A janela entra com animação e os botões têm transição: espera a medida assentar.
+    await expect.poll(sizeOf(more, 'height')).toBeGreaterThanOrEqual(44)
+    await expect.poll(sizeOf(more, 'width')).toBeGreaterThanOrEqual(44)
+    // Rodapé, abas e fechar.
+    for (const name of [ptPT.services.edit.cancel, ptPT.services.edit.save, ptPT.shell.close]) {
+      const button = dialog.getByRole('button', { name, exact: true })
+      await expect.poll(sizeOf(button, 'height'), name).toBeGreaterThanOrEqual(44)
+    }
+    for (const tab of await dialog.getByRole('tab').all()) {
+      await expect.poll(sizeOf(tab, 'height')).toBeGreaterThanOrEqual(44)
+    }
+    // Confirmação de excluir: o botão ao lado do destrutivo é a mesma peça, do mesmo tamanho.
+    await dialog.getByRole('button', { name: ptPT.shell.moreActions }).click()
+    await page.getByRole('menuitem', { name: ptPT.services.edit.delete }).click()
+    const confirm = page.getByTestId('delete-dialog')
+    for (const name of [ptPT.services.edit.cancel, ptPT.services.edit.deleteConfirm]) {
+      const button = confirm.getByRole('button', { name, exact: true })
+      await expect(button).toHaveAttribute('data-slot', 'button')
+      await expect.poll(sizeOf(button, 'height'), name).toBeGreaterThanOrEqual(44)
+    }
+  } finally {
+    await removeTempMember(LAYOUT_SERVICE)
+  }
+})
+
+// Administrador da plataforma só deste arquivo: abrir /admin/mfa mexe nos fatores da pessoa, e os
+// outros arquivos rodam em paralelo.
+const ENTRY_PLATFORM = '0e000000-0000-4000-8000-0000000012e7'
+
+/** O que toda tela de entrada tem: um cartão, logotipo, um título, sem rolagem e alvos de 44 px. */
+async function expectAuthCard(page: Page) {
+  await expect(page.getByTestId('auth-card')).toHaveCount(1)
+  await expect(page.getByTestId('auth-logo')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+  expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+  const low = () =>
+    page
+      .getByTestId('auth-card')
+      .evaluate((el) =>
+        [...el.querySelectorAll('button, input:not([type="hidden"]), a[href]')]
+          .filter((x) => x.getClientRects().length > 0 && x.getBoundingClientRect().height < 43.5)
+          .map((x) => x.outerHTML.slice(0, 80)),
+      )
+  await expect.poll(low).toEqual([])
+}
+
+test('todas as telas de entrada usam o mesmo cartão', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 390, height: 800 })
+  for (const path of ['/login', '/login/recuperar', '/auth/accept?token_hash=abc&type=invite']) {
+    await page.goto(path)
+    await expectAuthCard(page)
+  }
+  // Link inválido: mesmo cartão. Quem foi convidado não é mandado para a recuperação de senha
+  // (ela não ativa o convite): o texto manda pedir o reenvio à clínica.
+  await page.goto('/auth/accept')
+  await expectAuthCard(page)
+  await expect(page.getByTestId('accept-invalid')).toBeVisible()
+  await expect(page.getByTestId('auth-card')).toContainText(ptBR.accept.invalidHelp)
+  await expect(page.locator('a[href="/login/recuperar"]')).toHaveCount(0)
+  await page.getByRole('link', { name: ptBR.accept.toLogin }).click()
+  await expect(page).toHaveURL(/\/login$/)
+
+  // Sem clínica, definir senha e segundo fator: com uma pessoa sem vínculo.
+  await ensurePlatformAdmin(ENTRY_PLATFORM, 'plataforma.entrada@teste.local')
+  await db('delete from auth.mfa_factors where user_id = $1', [ENTRY_PLATFORM])
+  await page.goto('/login')
+  await page.locator('input[type="email"]').fill('plataforma.entrada@teste.local')
+  await page.locator('input[type="password"]').fill(DEV_PASSWORD)
+  await page.locator('button[type="submit"]').first().click()
+  await expect(page).toHaveURL(/\/no-clinic$/)
+  await expectAuthCard(page)
+  await page.goto('/auth/set-password')
+  await expectAuthCard(page)
+  await page.goto('/admin/mfa')
+  await expect(page.getByTestId('mfa-secret')).toBeVisible()
+  await expectAuthCard(page)
+})
+
+// Pessoa deste teste que é administradora da plataforma E tem uma clínica em pt-PT.
+const OWNER: TempMember = {
+  userId: '0a000000-0000-4000-8000-0000000012c8',
+  orgId: '0b000000-0000-4000-8000-0000000012c8',
+  slug: 'clinica-do-dono',
+  orgName: 'Clínica do Dono',
+  email: 'dono.plataforma@teste.local',
+  password: DEV_PASSWORD,
+  role: 'admin',
+}
+
+test('a administração tem a casca da plataforma, em pt-BR, e cabe no tablet e no celular', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  await createTempMember(OWNER)
+  await db(
+    `insert into public.platform_admins (user_id, reason) values ($1, 'usuário de teste E2E')`,
+    [OWNER.userId],
+  )
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await login(page, OWNER.email)
+    await page.goto('/admin')
+    await expect(page).toHaveURL(/\/admin\/mfa$/)
+    const secret = (await page.getByTestId('mfa-secret').textContent())?.trim() ?? ''
+    // A clínica é pt-PT, mas a administração fala pt-BR.
+    await page.getByLabel(ptBR.admin.mfa.code).fill(totp(secret))
+    await page.getByRole('button', { name: ptBR.admin.mfa.verify }).click()
+    await expect(page).toHaveURL(/\/admin$/)
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: ptBR.admin.dashboardTitle }),
+    ).toBeVisible()
+    await expect(page.getByText(ptBR.admin.modeNotice)).toBeVisible()
+    await expect(page.getByRole('link', { name: ptBR.admin.exitToClinic })).toHaveAttribute(
+      'href',
+      '/',
+    )
+    // Só o que funciona: Painel, Clínicas e E-mail.
+    const menu = page.getByTestId('sidebar-desktop')
+    await expect(menu.getByRole('link')).toHaveText([
+      ptBR.admin.dashboard,
+      ptBR.admin.clinics,
+      ptBR.adminEmail.nav,
+    ])
+
+    await menu.getByTestId('admin-nav-clinics').click()
+    await expect(page).toHaveURL(/\/admin\/clinics$/)
+    await expect(menu.getByTestId('admin-nav-clinics')).toHaveAttribute('aria-current', 'page')
+
+    // Busca e filtros cabem numa linha no computador e no tablet.
+    const middle = async (name: 'search' | 'apply') => {
+      const target =
+        name === 'search'
+          ? page.getByRole('searchbox', { name: ptBR.admin.list.search })
+          : page.getByRole('button', { name: ptBR.admin.list.apply })
+      const b = (await target.boundingBox())!
+      return b.y + b.height / 2
+    }
+    for (const width of [1440, 834]) {
+      await page.setViewportSize({ width, height: 1000 })
+      await expect
+        .poll(async () => Math.abs((await middle('search')) - (await middle('apply'))))
+        .toBeLessThan(4)
+    }
+
+    // Tablet: menu só de ícones, com botão que abre o menu inteiro.
+    await page.setViewportSize({ width: 834, height: 1100 })
+    await page.getByRole('button', { name: ptBR.shell.openFullMenu }).click()
+    await expect(page.getByTestId('drawer').getByTestId('admin-nav-email')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('drawer')).toHaveCount(0)
+
+    // Celular: a lista vira cartões, com "Abrir" à vista, e nada rola de lado.
+    await page.setViewportSize({ width: 390, height: 800 })
+    const row = page.getByTestId(`clinic-row-${OWNER.slug}`)
+    await expect(row.locator(`td[data-label="${ptBR.admin.list.members}"]`)).toBeVisible()
+    const open = row.getByRole('link', { name: ptBR.admin.list.open, exact: true })
+    await open.scrollIntoViewIfNeeded()
+    await expect(open).toBeInViewport({ ratio: 1 })
+    expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+    // Os filtros têm largura para mostrar a escolha inteira.
+    for (const name of [ptBR.admin.list.countryFilter, ptBR.admin.list.statusFilter]) {
+      const select = (await page.getByRole('combobox', { name }).boundingBox())!
+      expect(select.width, name).toBeGreaterThanOrEqual(145)
+    }
+
+    await open.click()
+    await expect(page).toHaveURL(new RegExp(`/admin/clinics/${OWNER.orgId}$`))
+    await expect(page.getByTestId('members-table')).toBeVisible()
+    expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+
+    await page.getByRole('button', { name: ptBR.shell.openMenu }).click()
+    await page.getByTestId('drawer').getByTestId('admin-nav-email').click()
+    await expect(page).toHaveURL(/\/admin\/email$/)
+    await expect(page.getByTestId('drawer')).toHaveCount(0)
+    await expect(page.getByTestId('email-send-test')).toBeVisible()
+    expect(await pageWidth(page)).toBeLessThanOrEqual(390)
+
+    await page.getByRole('link', { name: ptBR.admin.exitToClinic }).click()
+    await expect(page.getByTestId('topbar-clinic-name')).toHaveText(OWNER.orgName)
+    await expect(page.locator('html')).toHaveAttribute('lang', 'pt-PT')
+  } finally {
+    await db('delete from public.platform_admins where user_id = $1', [OWNER.userId])
+    await removeTempMember(OWNER)
+  }
 })

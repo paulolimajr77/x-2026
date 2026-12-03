@@ -136,3 +136,17 @@ test('prof.pt (sem permissões de Configurações) recebe 404 em horários', asy
   const res = await page.goto('/configuracoes/horarios')
   expect(res?.status()).toBe(404)
 })
+
+test('envio recusado mantém o feriado digitado', async ({ page }) => {
+  await login(page, 'admin.pt@teste.local')
+  await page.goto('/configuracoes/horarios?ano=2027')
+  const form = page.getByTestId('new-holiday')
+  await form.getByLabel(h.holidays.name).fill('Impossível')
+  await form.getByLabel(h.holidays.day).fill('30')
+  await form.getByLabel(h.holidays.month).selectOption('2')
+  await form.getByRole('button', { name: h.holidays.create }).click()
+  await expect(form.getByText(h.errors.invalidDay)).toBeVisible()
+  await expect(form.getByLabel(h.holidays.name)).toHaveValue('Impossível')
+  await expect(form.getByLabel(h.holidays.day)).toHaveValue('30')
+  await expect(form.getByLabel(h.holidays.month)).toHaveValue('2')
+})

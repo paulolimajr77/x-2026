@@ -1,6 +1,6 @@
 import { getTranslations } from 'next-intl/server'
-import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
+import { TeamTabs, type TeamTab } from '@/components/settings/team/TeamTabs'
 import { TeamView } from '@/components/settings/team/TeamView'
 import { SettingsHeader } from '@/components/settings/SettingsHeader'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
@@ -28,41 +28,20 @@ export default async function TeamPage({ searchParams }: Props) {
   const tab = sp.tab === 'roles' && canRoles ? 'roles' : canTeam ? 'team' : 'roles'
   const t = await getTranslations('team')
 
-  const tabs = (
-    <nav aria-label={t('tabsLabel')} className="mb-6 flex gap-1 border-b" data-testid="team-tabs">
-      {(
-        [
-          ['team', canTeam, '/configuracoes/equipe'],
-          ['roles', canRoles, '/configuracoes/equipe?tab=roles'],
-        ] as const
-      )
-        .filter(([, allowed]) => allowed)
-        .map(([key, , href]) => (
-          <Link
-            key={key}
-            href={href}
-            aria-current={tab === key ? 'page' : undefined}
-            data-testid={`team-tab-${key}`}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm ${
-              tab === key
-                ? 'border-brand font-medium text-brand'
-                : 'border-transparent text-muted-foreground hover:text-ink'
-            }`}
-          >
-            {t(`tabs.${key}`)}
-          </Link>
-        ))}
-    </nav>
-  )
+  const allowedTabs: TeamTab[] = [
+    ...(canTeam ? (['team'] as const) : []),
+    ...(canRoles ? (['roles'] as const) : []),
+  ]
 
   if (tab === 'roles') {
     return (
       <>
         <SettingsHeader title={t('title')} subtitle={t('subtitle')} />
-        {tabs}
-        <p className="text-sm text-muted-foreground" data-testid="roles-placeholder">
-          {t('rolesPlaceholder.description')}
-        </p>
+        <TeamTabs tab="roles" allowed={allowedTabs}>
+          <p className="text-muted-foreground" data-testid="roles-placeholder">
+            {t('rolesPlaceholder.description')}
+          </p>
+        </TeamTabs>
       </>
     )
   }
@@ -84,16 +63,13 @@ export default async function TeamPage({ searchParams }: Props) {
   const usage = (usageRes.data as { used: number; max: number }[])[0] ?? { used: 0, max: 0 }
 
   return (
-    <>
-      <SettingsHeader title={t('title')} subtitle={t('subtitle')} />
-      {tabs}
-      <TeamView
-        members={(membersRes.data ?? []) as TeamMember[]}
-        usage={usage}
-        roles={(rolesRes.data ?? []) as TeamRole[]}
-        currentUserId={user?.id ?? ''}
-        canManage={grants.has('clinic_settings.team_manage')}
-      />
-    </>
+    <TeamView
+      members={(membersRes.data ?? []) as TeamMember[]}
+      usage={usage}
+      roles={(rolesRes.data ?? []) as TeamRole[]}
+      currentUserId={user?.id ?? ''}
+      canManage={grants.has('clinic_settings.team_manage')}
+      allowedTabs={allowedTabs}
+    />
   )
 }

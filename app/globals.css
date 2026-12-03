@@ -173,6 +173,86 @@
   --radius-2xl: calc(var(--r) + 4px);
 }
 
+/*
+ * Até 700 px a tabela vira lista de cartões: cada célula mostra o nome da coluna (data-label) à
+ * esquerda e o conteúdo à direita. Fora de @layer para valer sobre as classes das células. O
+ * cabeçalho some da vista, mas continua na árvore para o leitor de tela.
+ */
+@media (width < 701px) {
+  .table-cards,
+  .table-cards > tbody,
+  .table-cards > tbody > tr {
+    display: block;
+    width: 100%;
+  }
+  .table-cards > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .table-cards > tbody > tr {
+    padding: 10px 14px;
+    border-bottom: var(--bw) solid var(--ln);
+  }
+  .table-cards > tbody > tr:last-child {
+    border-bottom: 0;
+  }
+  .table-cards > tbody > tr > td {
+    display: grid;
+    grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: center;
+    width: 100%;
+    padding: 4px 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  .table-cards > tbody > tr > td::before {
+    content: attr(data-label);
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    align-self: center;
+    color: var(--mut);
+    font-weight: 600;
+  }
+  .table-cards > tbody > tr > td > * {
+    grid-column: 2;
+    justify-self: start;
+    min-width: 0;
+  }
+}
+
+/*
+ * Acima de 700 px a tabela continua tabela: os títulos quebram linha e a coluna de ações
+ * (data-actions) fica presa à direita, para o botão nunca sumir para o lado.
+ */
+@media (width >= 701px) {
+  .table-cards > thead > tr > th {
+    white-space: normal;
+  }
+  .table-cards [data-actions] {
+    position: sticky;
+    right: 0;
+    background: var(--sf);
+  }
+  .table-cards > thead [data-actions] {
+    background: var(--sf2);
+  }
+}
+
+/* No tablet as colunas ficam mais juntas. */
+@media (701px <= width < 1101px) {
+  .table-cards > thead > tr > th,
+  .table-cards > tbody > tr > td {
+    padding-inline: 7px;
+    letter-spacing: 0.02em;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
