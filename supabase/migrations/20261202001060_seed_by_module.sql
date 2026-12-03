@@ -8,15 +8,22 @@
 --
 -- MÓDULO NOVO: crie só a sua função app.seed_org_<modulo>. NÃO recrie o despachante. Ela deve ser:
 --  - security definer com search_path vazio;
---  - idempotente (on conflict do nothing, ou só em clínica que ainda não tem nada): roda de novo
---    sem duplicar nem desfazer o que a clínica mudou ou desligou;
+--  - idempotente: roda de novo sem duplicar nem desfazer o que a clínica mudou ou desligou.
+--    CUIDADO: "on conflict do nothing" RESSUSCITA a linha que a clínica possa apagar, ou cuja
+--    chave ela possa trocar (renomear). Nesse caso, semeie só em clínica que ainda não tem
+--    nenhuma linha (como os convênios, abaixo);
 --  - restrita à clínica p_org;
 --  - independente da ordem; se depender de outro módulo, o nome precisa vir depois do dele;
---  - fechada, na mesma migration:
+--  - única: SEM SOBRECARGA. Um só app.seed_org_<modulo>, com a assinatura (uuid), sem parâmetro
+--    a mais nem valor padrão (o despachante não chamaria as outras formas);
+--  - fechada, na mesma migration, depois da criação:
 --      revoke all on function app.seed_org_<modulo>(uuid) from public, anon, authenticated, service_role;
 --    (na produção as migrations rodam com outro papel: não conte com os privilégios padrão);
 --  - seguida do retroativo: select app.seed_clinic_defaults(id) from public.organizations;
---  - acrescentada à lista de supabase/tests/106_seed_by_module.test.sql.
+--  - coberta em supabase/tests/106_seed_by_module.test.sql: acrescente a função à lista, as
+--    tabelas dela ao pg_temp.seeded e aos testes de idempotência e de isolamento entre as
+--    clínicas A e B.
+-- A assinatura e o revoke são conferidos no texto por tests/unit/seed-org-migrations.test.ts.
 --
 -- O prefixo seed_org_ é reservado: qualquer função app.seed_org_*(uuid) é executada em toda
 -- clínica. Só o dono do esquema app (e o superusuário) cria funções nele.
