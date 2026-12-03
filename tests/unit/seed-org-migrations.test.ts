@@ -74,7 +74,10 @@ describe('conferência do texto das funções seed_org_', () => {
       create('seed_org_x') + revoke('seed_org_x') + create('seed_org_x', 'p_org uuid, p_n int'),
     ],
     ['outra assinatura', create('seed_org_x', 'p_org text') + revoke('seed_org_x')],
-    ['parâmetro com padrão', create('seed_org_x', 'p_org uuid default null') + revoke('seed_org_x')],
+    [
+      'parâmetro com padrão',
+      create('seed_org_x', 'p_org uuid default null') + revoke('seed_org_x'),
+    ],
     [
       'nome entre aspas (escapa da conferência)',
       'create function app."seed_org_X"(p_org uuid) returns void language sql as $$ select $$;',
