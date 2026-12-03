@@ -173,10 +173,74 @@ $$;
 revoke all on function app.guard_appointment_update() from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
+-- As conferências abaixo leem vínculos, salas e atendimentos, e os erros delas contam o que
+-- leram. Por isso só olham alguma coisa para quem pode gravar a linha: no insert, agenda.create;
+-- no update, agenda.edit e/ou agenda.change_status conforme o que muda, sempre com alcance que
+-- cubra o profissional antigo e o novo. Para os demais o gatilho não lê nada, e quem recusa é a
+-- RLS ou a guarda. Papéis confiáveis são sempre conferidos. Chamada só pelos gatilhos.
+-- ---------------------------------------------------------------------------
+create or replace function app.appointment_write_covered(
+  p_op text, p_old public.appointments, p_new public.appointments
+)
+returns boolean
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  v_status_changes boolean;
+  v_other_changes boolean;
+  v_edit boolean;
+  v_status boolean;
+  v_ignored text[] := array['status', 'status_changed_at', 'status_changed_by', 'updated_at', 'ends_at'];
+  v_scope text;
+begin
+  if app.is_trusted_db_role() then
+    return true;
+  end if;
+
+  if p_op = 'INSERT' then
+    v_scope := app.permission_scope(p_new.organization_id, 'agenda.create');
+    return coalesce(
+      v_scope = 'team' or (v_scope = 'own' and p_new.professional_user_id = auth.uid()), false);
+  end if;
+
+  -- Ninguém muda um atendimento de clínica.
+  if p_new.organization_id is distinct from p_old.organization_id then
+    return false;
+  end if;
+
+  v_scope := app.permission_scope(p_old.organization_id, 'agenda.edit');
+  v_edit := coalesce(
+    v_scope = 'team'
+    or (v_scope = 'own' and p_old.professional_user_id = auth.uid()
+        and p_new.professional_user_id = auth.uid()), false);
+  v_scope := app.permission_scope(p_old.organization_id, 'agenda.change_status');
+  v_status := coalesce(
+    v_scope = 'team'
+    or (v_scope = 'own' and p_old.professional_user_id = auth.uid()
+        and p_new.professional_user_id = auth.uid()), false);
+
+  v_status_changes := p_new.status is distinct from p_old.status;
+  if v_status_changes then
+    v_ignored := v_ignored || 'status_reason'::text;
+  end if;
+  v_other_changes := (to_jsonb(p_new) - v_ignored) is distinct from (to_jsonb(p_old) - v_ignored);
+
+  if not v_status_changes and not v_other_changes then
+    return v_edit or v_status;
+  end if;
+  return (not v_status_changes or v_status) and (not v_other_changes or v_edit);
+end;
+$$;
+
+revoke all on function app.appointment_write_covered(text, public.appointments, public.appointments)
+  from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
 -- Quem atende é membro ATIVO da clínica e profissional de saúde. Só no insert e na troca de
 -- profissional: quem ficou inativo não trava a edição dos atendimentos antigos.
--- security definer: antes de ler os vínculos confere a clínica de quem chama; para quem não é
--- dela não olha nada (a RLS recusa a linha).
+-- security definer: antes de ler os vínculos confere se quem chama pode gravar a linha.
 -- ---------------------------------------------------------------------------
 create or replace function app.check_appointment_professional()
 returns trigger
@@ -189,8 +253,7 @@ begin
     return new;
   end if;
 
-  if not app.is_trusted_db_role()
-     and (new.organization_id in (select app.user_org_ids())) is not true then
+  if not app.appointment_write_covered(tg_op, old, new) then
     return new;
   end if;
 
@@ -221,8 +284,7 @@ begin
     return new;
   end if;
 
-  if not app.is_trusted_db_role()
-     and (new.organization_id in (select app.user_org_ids())) is not true then
+  if not app.appointment_write_covered(tg_op, old, new) then
     return new;
   end if;
 
@@ -243,7 +305,7 @@ revoke all on function app.check_appointment_sales_owner() from public, anon, au
 -- instante do intervalo novo, os atendimentos simultâneos (menos ele mesmo) já enchem a sala;
 -- quem termina quando o outro começa não é simultâneo. Capacidade nula = sem limite.
 -- security definer: a contagem precisa ver os atendimentos de todos os profissionais (o alcance
--- "só os meus" não pode esconder a lotação). Antes de ler, confere a clínica de quem chama.
+-- "só os meus" não pode esconder a lotação). Antes de ler, confere se quem chama pode gravar.
 -- ---------------------------------------------------------------------------
 create or replace function app.check_room_capacity()
 returns trigger
@@ -268,8 +330,7 @@ begin
     return new;
   end if;
 
-  if not app.is_trusted_db_role()
-     and (new.organization_id in (select app.user_org_ids())) is not true then
+  if not app.appointment_write_covered(tg_op, old, new) then
     return new;
   end if;
 

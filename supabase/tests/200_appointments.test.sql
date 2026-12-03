@@ -5,7 +5,7 @@
 -- A corrida entre duas conexões não cabe num arquivo pgTAP: é conferida à parte, com psql.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(137);
+select plan(151);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -108,6 +108,15 @@ returns text language sql as $$
     p_start, p_dur, p_status)
 $$;
 grant execute on function pg_temp.ins(text, text, text, text, text, int, text) to authenticated;
+
+-- O mesmo, agendado e sem sala, com responsável pela venda.
+create function pg_temp.ins_owner(p_id text, p_prof text, p_start text, p_owner text)
+returns text language sql as $$
+  select replace(replace(pg_temp.ins(p_id, p_prof, p_start),
+    'charge_kind)', 'charge_kind, sales_owner_user_id)'),
+    '''courtesy'')', format('''courtesy'', %L)', '20000000-0000-4000-8000-0000000000' || p_owner))
+$$;
+grant execute on function pg_temp.ins_owner(text, text, text, text) to authenticated;
 
 create function pg_temp.id(p text) returns uuid language sql immutable as $$
   select ('aa200000-0000-4000-8000-0000000000' || p)::uuid
@@ -661,6 +670,74 @@ select lives_ok(pg_temp.ins('35', '02', '2027-04-04T10:00:00Z'), 'mas agenda par
 select is_empty(
   $$ update public.appointments set status = 'done' where id = pg_temp.id('35') returning id $$,
   'e não muda a situação do de outro'
+);
+
+-- ===========================================================================
+-- Quem não pode gravar a linha só ouve a recusa de permissão: as conferências não contam se a
+-- sala está cheia, se a pessoa atende ou se é da clínica.
+-- ===========================================================================
+select pg_temp.act_as('09');
+select throws_ok(
+  pg_temp.ins('91', '02', '2027-02-01T09:00:00Z', 'a1'),
+  '42501', 'new row violates row-level security policy for table "appointments"', 'sem agenda, sala cheia: só a recusa de permissão'
+);
+select throws_ok(
+  pg_temp.ins('91', '01', '2027-04-05T09:00:00Z'),
+  '42501', 'new row violates row-level security policy for table "appointments"', 'sem agenda, profissional inválido: só a recusa de permissão'
+);
+select throws_ok(
+  pg_temp.ins_owner('91', '02', '2027-04-05T09:00:00Z', '04'),
+  '42501', 'new row violates row-level security policy for table "appointments"', 'sem agenda, responsável de fora: só a recusa de permissão'
+);
+select pg_temp.act_as('02');
+select throws_ok(
+  pg_temp.ins('91', '03', '2027-02-01T09:00:00Z', 'a1'),
+  '42501', 'new row violates row-level security policy for table "appointments"', '"só os meus" para outro, sala cheia: só a recusa de permissão'
+);
+select throws_ok(
+  pg_temp.ins('91', '01', '2027-04-05T09:00:00Z'),
+  '42501', 'new row violates row-level security policy for table "appointments"', '"só os meus" para outro, profissional inválido: só a recusa de permissão'
+);
+select throws_ok(
+  pg_temp.ins_owner('91', '03', '2027-04-05T09:00:00Z', '04'),
+  '42501', 'new row violates row-level security policy for table "appointments"', '"só os meus" para outro, responsável de fora: só a recusa de permissão'
+);
+select throws_ok(
+  pg_temp.ins_owner('91', '02', '2027-04-05T09:00:00Z', '04'),
+  '23514', 'invalid_sales_owner', '"só os meus" para si continua conferido'
+);
+select pg_temp.act_as('10');
+select throws_ok(
+  pg_temp.ins('91', '02', '2027-02-01T09:00:00Z', 'a1'),
+  '42501', 'new row violates row-level security policy for table "appointments"', 'sem agenda.create, sala cheia: só a recusa de permissão'
+);
+select throws_ok(
+  pg_temp.ins('91', '02', '2027-02-01T09:00:00Z', 'a1', 'done'),
+  '42501', 'new row violates row-level security policy for table "appointments"', 'sem agenda.create, nem lançando como realizado'
+);
+select lives_ok(
+  $$ update public.appointments set status = 'cancelled' where id = pg_temp.id('14') $$,
+  'só com a situação: desmarca o que estava em falta'
+);
+select throws_ok(
+  $$ update public.appointments set status = 'scheduled' where id = pg_temp.id('14') $$,
+  '23514', 'room_full', 'só com a situação: voltar de desmarcado para sala cheia é recusado pela lotação'
+);
+select pg_temp.act_as('06');
+select throws_ok(
+  $$ update public.appointments set room_id = 'd2000000-0000-4000-8000-0000000000a1'
+      where id = pg_temp.id('16') $$,
+  '23514', 'room_full', 'com editar: mudar para sala cheia é recusado pela lotação'
+);
+select throws_ok(
+  $$ update public.appointments set professional_user_id = '20000000-0000-4000-8000-000000000001'
+      where id = pg_temp.id('16') $$,
+  '23514', 'invalid_professional', 'com editar: o profissional continua conferido'
+);
+select throws_ok(
+  $$ update public.appointments set sales_owner_user_id = '20000000-0000-4000-8000-000000000004'
+      where id = pg_temp.id('16') $$,
+  '23514', 'invalid_sales_owner', 'com editar: o responsável pela venda continua conferido'
 );
 
 -- ===========================================================================
