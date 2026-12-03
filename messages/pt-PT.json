@@ -50,18 +50,18 @@
       "blocks_delete": "Eliminar bloqueios de horário"
     },
     "patients": {
-      "view": "Ver utentes",
-      "create": "Registar utentes",
-      "edit": "Alterar dados de utentes",
-      "archive": "Arquivar utentes",
-      "appointments_view": "Ver consultas do utente",
-      "finance_view": "Ver a parte financeira do utente",
-      "finance_edit": "Alterar a parte financeira do utente",
-      "packages_view": "Ver packs e planos do utente",
-      "documents_view": "Ver documentos do utente",
-      "documents_manage": "Emitir e apagar documentos do utente",
-      "files_view": "Ver ficheiros do utente",
-      "files_manage": "Enviar e eliminar ficheiros do utente",
+      "view": "Ver pacientes",
+      "create": "Registar pacientes",
+      "edit": "Alterar dados de pacientes",
+      "archive": "Arquivar pacientes",
+      "appointments_view": "Ver consultas do paciente",
+      "finance_view": "Ver a parte financeira do paciente",
+      "finance_edit": "Alterar a parte financeira do paciente",
+      "packages_view": "Ver packs e planos do paciente",
+      "documents_view": "Ver documentos do paciente",
+      "documents_manage": "Emitir e apagar documentos do paciente",
+      "files_view": "Ver ficheiros do paciente",
+      "files_manage": "Enviar e eliminar ficheiros do paciente",
       "records_view": "Ver processos clínicos",
       "records_create": "Registar evoluções",
       "records_edit": "Alterar evoluções",
@@ -161,7 +161,7 @@
   },
   "permissionAreas": {
     "agenda": "Agenda",
-    "patients": "Utentes",
+    "patients": "Pacientes",
     "leads": "Contactos interessados",
     "sales": "Vendas",
     "finance": "Financeiro",
@@ -520,7 +520,7 @@
   },
   "clinicProfile": {
     "title": "Dados da clínica",
-    "subtitle": "Estas informações aparecem nos documentos e nas mensagens enviadas aos utentes.",
+    "subtitle": "Estas informações aparecem nos documentos e nas mensagens enviadas aos pacientes.",
     "missing": "{count, plural, one {Falta # dado} other {Faltam # dados}}",
     "complete": "Dados completos",
     "completeLink": "Completar",
@@ -549,7 +549,7 @@
       "label": "Tipo de conta",
       "company": "Pessoa coletiva",
       "individual": "Pessoa singular",
-      "changeHint": "Ao passar para pessoa singular, o nome comercial e o responsável legal são removidos ao guardar. Utentes, agenda, vendas e lançamentos não mudam."
+      "changeHint": "Ao passar para pessoa singular, o nome comercial e o responsável legal são removidos ao guardar. Pacientes, agenda, vendas e lançamentos não mudam."
     },
     "labels": {
       "legalName": {
@@ -593,7 +593,7 @@
       "social": "Ligação ou @utilizador"
     },
     "hints": {
-      "email": "Aparece nos documentos e nas mensagens aos utentes.",
+      "email": "Aparece nos documentos e nas mensagens aos pacientes.",
       "social": "Aceita a ligação completa ou só o utilizador.",
       "legalRep": "Preencha se o responsável for diferente de quem administra a conta. Para remover, deixe todos os campos vazios.",
       "specialties": "Ao escolher uma área, ela fica registada para os modelos que virão nas próximas versões."
@@ -1306,8 +1306,8 @@
       "working": "A eliminar…"
     },
     "lock": {
-      "dependency": "Para liberar, ative antes: {names}.",
-      "restricted": "Acesso restrito: só quem já o tem pode liberá-lo.",
+      "dependency": "Para permitir, ative antes: {names}.",
+      "restricted": "Acesso restrito: só quem já o tem pode permiti-lo.",
       "limitsDependents": "As permissões que dependem desta ficam limitadas a «{scope}»."
     },
     "scopeLabel": "Alcance: {name}",
@@ -1330,7 +1330,7 @@
       "tooLong": "Texto longo demais.",
       "roleInUse": "Há pessoas com este perfil (incluindo convidadas ou inativas). Mude o perfil delas ou anule o convite antes de eliminar.",
       "cannotRemoveOwnAccess": "Este é o seu perfil: você não pode tirar de si mesmo o acesso aos perfis.",
-      "restrictedPermission": "Há um acesso restrito que só quem já o tem pode liberar.",
+      "restrictedPermission": "Há um acesso restrito que só quem já o tem pode permitir.",
       "permissionDependency": "Há uma permissão sem outra de que ela depende. Confira os acessos.",
       "invalidValue": "Confira os campos."
     }

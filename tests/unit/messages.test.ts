@@ -14,6 +14,11 @@ describe('mensagens de tela', () => {
     expect(keysOf(ptPT).sort()).toEqual(keysOf(ptBR).sort())
   })
 
+  it('pt-PT usa o vocabulário combinado: "paciente" (não "utente") e "permitir" (não "liberar")', () => {
+    expect(JSON.stringify(ptPT)).not.toMatch(/utente/i)
+    expect(JSON.stringify(ptPT)).not.toMatch(/\bliber(a|á|e)/i)
+  })
+
   it('definem o título da página inicial', () => {
     expect(keysOf(ptBR)).toContain('home.title')
   })
