@@ -573,7 +573,7 @@ const lowButtons = (page: Page, testId: string) =>
         .map((b) => b.outerHTML.slice(0, 80)),
     )
 
-test('horários e formas de pagamento: duas colunas no computador, uma no tablet e celular', async ({
+test('horários (duas colunas viram uma) e formas de pagamento (lista com alvos de toque)', async ({
   page,
 }) => {
   await createTempMember(LAYOUT)
@@ -590,15 +590,19 @@ test('horários e formas de pagamento: duas colunas no computador, uma no tablet
         .getByRole('button', { name: ptPT.hours.confirm.button }),
     ).toBeVisible()
     await expect(page.getByTestId('confirm-hours-bar')).toContainText(ptPT.hours.confirm.text)
-    let days = await box(page, 'card-hours')
-    let holidays = await box(page, 'card-holidays')
+    const days = await box(page, 'card-hours')
+    const holidays = await box(page, 'card-holidays')
     expect(holidays.x).toBeGreaterThanOrEqual(days.x + days.width)
     expect(Math.abs(holidays.y - days.y)).toBeLessThan(4)
 
     await page.setViewportSize({ width: 834, height: 1100 })
-    days = await box(page, 'card-hours')
-    holidays = await box(page, 'card-holidays')
-    expect(holidays.y).toBeGreaterThanOrEqual(days.y + days.height)
+    // poll: os cartões ainda mudam de altura por um instante depois de a janela encolher.
+    await expect
+      .poll(async () => {
+        const top = await box(page, 'card-hours')
+        return (await box(page, 'card-holidays')).y - (top.y + top.height)
+      })
+      .toBeGreaterThanOrEqual(0)
     await expect.poll(() => lowButtons(page, 'card-hours')).toEqual([])
     await expect.poll(() => lowButtons(page, 'card-holidays')).toEqual([])
     await page.setViewportSize({ width: 390, height: 800 })
@@ -613,14 +617,22 @@ test('horários e formas de pagamento: duas colunas no computador, uma no tablet
     await page.goto('/configuracoes/pagamentos')
     // O aviso é o próprio subtítulo da página, como no desenho.
     await expect(page.locator('header').getByTestId('payment-notice')).toBeVisible()
-    let yes = await box(page, 'column-accepted')
-    let no = await box(page, 'column-refused')
-    expect(no.x).toBeGreaterThanOrEqual(yes.x + yes.width)
+    // Uma lista só, com a chave e o lápis na própria linha.
     await page.setViewportSize({ width: 834, height: 1100 })
-    yes = await box(page, 'column-accepted')
-    no = await box(page, 'column-refused')
-    expect(no.y).toBeGreaterThanOrEqual(yes.y + yes.height)
-    await expect.poll(() => lowButtons(page, 'column-accepted')).toEqual([])
+    const row = page.getByTestId('method-mbway')
+    // poll: o botão cresce com transição quando a janela encolhe.
+    await expect
+      .poll(async () => (await row.getByRole('button').boundingBox())!.height)
+      .toBeGreaterThanOrEqual(43.5)
+    // A chave é baixa no desenho; a área de toque dela é que tem 44 px.
+    const touch = () =>
+      row.getByRole('switch').evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const x = r.x + r.width / 2
+        const y = r.y + r.height / 2
+        return [-21.5, 21.5].every((dy) => el.contains(document.elementFromPoint(x, y + dy)))
+      })
+    await expect.poll(touch).toBe(true)
     await page.setViewportSize({ width: 390, height: 800 })
     expect(await pageWidth(page)).toBeLessThanOrEqual(390)
   } finally {
