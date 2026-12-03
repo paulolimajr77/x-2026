@@ -8,7 +8,13 @@ import { COLLABORATOR_TYPES, type CollaboratorType } from '@/lib/team/schema'
  * "Tipo de colaborador" como controle segmentado: uma opção sempre marcada, com a explicação da
  * escolhida embaixo. O valor vai no formulário por um campo escondido (collaboratorType).
  */
-export function CollaboratorTypeField({ initial }: { initial: CollaboratorType }) {
+export function CollaboratorTypeField({
+  initial,
+  onChange,
+}: {
+  initial: CollaboratorType
+  onChange?: (type: CollaboratorType) => void
+}) {
   const t = useTranslations('team')
   const id = useId()
   const [type, setType] = useState<CollaboratorType>(initial)
@@ -25,7 +31,11 @@ export function CollaboratorTypeField({ initial }: { initial: CollaboratorType }
         spacing={1}
         value={type}
         // Clicar na opção marcada não a desmarca.
-        onValueChange={(next) => (next ? setType(next as CollaboratorType) : undefined)}
+        onValueChange={(next) => {
+          if (!next) return
+          setType(next as CollaboratorType)
+          onChange?.(next as CollaboratorType)
+        }}
         aria-labelledby={`${id}-label`}
         aria-describedby={`${id}-hint`}
         className="w-full flex-wrap bg-muted p-1"
