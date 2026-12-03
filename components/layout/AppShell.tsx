@@ -52,8 +52,6 @@ type ShellProps = {
   user: ShellUser
   /** Tema que está na tela (o da clínica ou o escolhido neste navegador). */
   theme: Theme
-  /** Força o menu recolhido no computador (a agenda já força sozinha). */
-  collapsed?: boolean
   children: React.ReactNode
 }
 
@@ -62,36 +60,20 @@ type ShellProps = {
  * só de ícones, com botão que abre o menu inteiro por cima. Celular: menu escondido, aberto pelo
  * hambúrguer do topo.
  */
-export function AppShell({ collapsed = false, ...props }: ShellProps) {
+export function AppShell(props: ShellProps) {
   const viewport = useViewport()
-  const pathname = usePathname()
-  const forced = collapsed || pathname === '/agenda' || pathname.startsWith('/agenda/')
   const preference = useSyncExternalStore(subscribe, readCollapsed, () => false)
-  const open = viewport === 'desktop' && !preference && !forced
-  // Recolhido à força: o atalho de teclado não mexe na preferência guardada.
-  const setOpen = useCallback(
-    (next: boolean) => {
-      if (!forced) writeCollapsed(!next)
-    },
-    [forced],
-  )
+  const open = viewport === 'desktop' && !preference
+  const setOpen = useCallback((next: boolean) => writeCollapsed(!next), [])
 
   return (
     <SidebarProvider open={open} onOpenChange={setOpen}>
-      <Shell {...props} forced={forced} />
+      <Shell {...props} />
     </SidebarProvider>
   )
 }
 
-function Shell({
-  items,
-  org,
-  orgs,
-  user,
-  theme,
-  forced,
-  children,
-}: Omit<ShellProps, 'collapsed'> & { forced: boolean }) {
+function Shell({ items, org, orgs, user, theme, children }: ShellProps) {
   const t = useTranslations('shell')
   const pathname = usePathname()
   const viewport = useViewport()
@@ -125,8 +107,7 @@ function Shell({
           {...menu}
           rail={state === 'collapsed'}
           onCollapse={() => setOpen(false)}
-          // Recolhido à força pela tela: o botão abre o menu por cima.
-          onExpand={forced ? openDrawer : () => setOpen(true)}
+          onExpand={() => setOpen(true)}
           onOpenFull={openDrawer}
         />
       </Sidebar>
