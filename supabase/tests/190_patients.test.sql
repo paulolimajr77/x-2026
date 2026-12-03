@@ -4,7 +4,7 @@
 -- permissão das funções e registro de atividades.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(91);
+select plan(93);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Brasil, B = Portugal
@@ -474,11 +474,29 @@ select throws_ok(
   '23514', 'guardian_consent_locked', 'autorização gravada não se apaga'
 );
 select lives_ok(
-  $$ update public.patients set birth_date = '1990-01-01' where id = 'f1900000-0000-4000-8000-0000000000c1' $$,
-  'corrigir o nascimento de quem tem autorização continua possível'
+  $$ update public.patients set birth_date = (now() at time zone 'America/Sao_Paulo')::date - 3000
+      where id = 'f1900000-0000-4000-8000-0000000000c1' $$,
+  'corrigir o nascimento para outra data de menor continua possível'
 );
+select throws_ok(
+  $$ update public.patients set birth_date = '1990-01-01' where id = 'f1900000-0000-4000-8000-0000000000c1' $$,
+  '23514', 'guardian_consent_not_minor', 'com autorização, o nascimento não vira de adulto'
+);
+select throws_ok(
+  $$ update public.patients set birth_date = null where id = 'f1900000-0000-4000-8000-0000000000c1' $$,
+  '23514', 'guardian_consent_not_minor', 'com autorização, o nascimento não se apaga'
+);
+-- Quem era menor quando foi autorizado e hoje é adulto (gravado sem sessão, como numa importação).
+reset role;
+select set_config('request.jwt.claims', '', true);
+insert into public.patients (id, organization_id, full_name, birth_date, guardian_consent_at) values
+  ('f1900000-0000-4000-8000-0000000000c9', 'a1900000-0000-4000-8000-00000000000a', 'Cresceu',
+   '2000-01-01', '2016-01-01T12:00:00Z');
+set local role authenticated;
+select pg_temp.act_as('1');
 select lives_ok(
-  $$ update public.patients set occupation = 'Adulto' where id = 'f1900000-0000-4000-8000-0000000000c1' $$,
+  $$ update public.patients set occupation = 'Adulto', birth_date = '2000-02-02'
+      where id = 'f1900000-0000-4000-8000-0000000000c9' $$,
   'quem já fez 18 e tem autorização continua editável'
 );
 select throws_ok(

@@ -150,6 +150,7 @@ language plpgsql
 set search_path = ''
 as $$
 declare
+  v_zone text;
   v_today date;
 begin
   if tg_op = 'INSERT' and auth.uid() is not null then
@@ -159,10 +160,9 @@ begin
 
   if new.birth_date is not null or new.billing_birth_date is not null
      or new.guardian_consent_at is not null then
-    v_today := coalesce(
-      (select (now() at time zone o.timezone)::date
-         from public.organizations o where o.id = new.organization_id),
-      (now() at time zone 'UTC')::date);
+    v_zone := coalesce(
+      (select o.timezone from public.organizations o where o.id = new.organization_id), 'UTC');
+    v_today := (now() at time zone v_zone)::date;
     if (new.birth_date is not null
         and (tg_op = 'INSERT' or new.birth_date is distinct from old.birth_date)
         and (new.birth_date > v_today or new.birth_date < date '1900-01-01'))
@@ -174,11 +174,18 @@ begin
   end if;
 
   -- "Responsável autorizou o cadastro": com sessão, a hora é a do servidor, só se dá para menor
-  -- de 18 anos (hoje, na clínica) e, uma vez gravada, não muda nem se apaga.
+  -- de 18 anos (hoje, na clínica) e, uma vez gravada, não muda nem se apaga. Depois dela, o
+  -- nascimento só muda para outra data em que a pessoa ainda era menor no dia da autorização.
   if auth.uid() is not null then
     if tg_op = 'UPDATE' and old.guardian_consent_at is not null then
       if new.guardian_consent_at is distinct from old.guardian_consent_at then
         raise exception using errcode = '23514', message = 'guardian_consent_locked';
+      end if;
+      if new.birth_date is distinct from old.birth_date
+         and (new.birth_date is null
+           or new.birth_date <= ((old.guardian_consent_at at time zone v_zone)::date
+                                  - interval '18 years')::date) then
+        raise exception using errcode = '23514', message = 'guardian_consent_not_minor';
       end if;
     elsif new.guardian_consent_at is not null then
       if new.birth_date is null or new.birth_date <= (v_today - interval '18 years')::date then
@@ -208,7 +215,7 @@ create trigger patients_before_write
 
 -- Responsável tem UM nível só: quem é dependente não responde por ninguém, e quem tem
 -- dependentes não vira dependente (por isso não existe ciclo). security definer porque precisa
--- travar as linhas e enxergar todos os dependentes mesmo para quem só cadastra; para quem não
+-- enxergar todos os dependentes mesmo para quem só cadastra; para quem não
 -- grava pacientes nesta clínica não olha nada (a RLS recusa a linha).
 create or replace function app.patients_check_responsible()
 returns trigger
@@ -231,14 +238,11 @@ begin
     return new;
   end if;
 
-  -- Trava o paciente e o responsável: duas transações simultâneas não formam ciclo nem
-  -- cadeia (uma espera a outra e relê, ou o banco desfaz uma por impasse).
-  perform 1
-     from public.patients p
-    where p.organization_id = new.organization_id
-      and p.id in (new.id, new.responsible_patient_id)
-    order by p.id
-      for no key update;
+  -- Uma mudança de responsável por vez em cada clínica, até o fim da transação: a que espera
+  -- relê o que a outra gravou. Travar só as linhas não bastava: um lote pode apontar para um
+  -- responsável que ainda não existe, e então não há linha para travar.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('patients_responsible:' || new.organization_id::text, 0));
 
   if exists (select 1 from public.patients p
               where p.organization_id = new.organization_id
