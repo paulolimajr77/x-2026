@@ -15,6 +15,7 @@ import { saveAppearance } from '@/lib/appearance/actions'
 import * as clinic from '@/lib/clinic/actions'
 import * as hours from '@/lib/clinic/hours-actions'
 import { setPaymentMethodAccepted } from '@/lib/clinic/payment-actions'
+import * as roles from '@/lib/roles/actions'
 import * as rooms from '@/lib/rooms-actions'
 import * as services from '@/lib/services/actions'
 import * as team from '@/lib/team/actions'
@@ -94,6 +95,10 @@ const PROTECTED: Record<string, Record<string, Call>> = {
   },
   'lib/clinic/payment-actions.ts': {
     setPaymentMethodAccepted: (o) => setPaymentMethodAccepted(o, 'mbway', false),
+  },
+  'lib/roles/actions.ts': {
+    saveRole: (o) => roles.saveRole(o, ID, ANY, form({ name: 'Recepção', grants: '[]' })),
+    deleteRole: (o) => roles.deleteRole(o, ID),
   },
   'lib/rooms-actions.ts': {
     createRoom: (o) => rooms.createRoom(o, ANY, roomForm()),
@@ -198,6 +203,7 @@ describe('texto do aviso', () => {
     'clinicProfile',
     'hours',
     'paymentSettings',
+    'roles',
     'rooms',
     'services',
     'team',

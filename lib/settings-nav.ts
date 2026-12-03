@@ -29,7 +29,14 @@ export const SETTINGS_NAV: readonly SettingsNavItem[] = [
     key: 'team',
     href: '/configuracoes/equipe',
     labelKey: 'settingsNav.team',
-    permission: ['clinic_settings.team_view', 'clinic_settings.roles_view'],
+    permission: 'clinic_settings.team_view',
+    group: 'clinic',
+  },
+  {
+    key: 'roles',
+    href: '/configuracoes/perfis',
+    labelKey: 'settingsNav.roles',
+    permission: 'clinic_settings.roles_view',
     group: 'clinic',
   },
   {

@@ -174,13 +174,13 @@
     "files": "Arquivos"
   },
   "permissionScopes": {
-    "own": "Apenas os próprios registros",
-    "team": "Todos os profissionais"
+    "own": "Só os meus",
+    "team": "Toda a equipe"
   },
   "permissionLevels": {
     "none": "Sem acesso",
-    "via_record": "Ao registrar a evolução",
-    "free": "Sem exigir evolução"
+    "via_record": "Via evolução",
+    "free": "Livremente"
   },
   "paymentMethods": {
     "pix": "Pix",
@@ -508,6 +508,7 @@
     },
     "profile": "Dados da clínica",
     "team": "Equipe e acessos",
+    "roles": "Perfis de acesso",
     "services": "Serviços",
     "rooms": "Salas",
     "hours": "Horários e feriados",
@@ -1074,10 +1075,6 @@
       "team": "Equipe",
       "roles": "Perfis de acesso"
     },
-    "rolesPlaceholder": {
-      "title": "Perfis de acesso",
-      "description": "Os perfis ficam disponíveis na próxima etapa. Por enquanto, a equipe usa os perfis que já existem."
-    },
     "usage": {
       "title": "Usuários do plano",
       "count": "{used} de {max} em uso",
@@ -1265,6 +1262,77 @@
       "invalidAccent": "Cor inválida. Escreva no formato #RRGGBB, por exemplo #0A6E78.",
       "invalidValue": "Há uma escolha inválida. Recarregue a página e tente de novo.",
       "generic": "Não foi possível salvar. Tente novamente."
+    }
+  },
+  "roles": {
+    "subtitle": "Definem o que cada pessoa pode ver e fazer. As mudanças valem na hora para quem usa o perfil.",
+    "crumb": "Perfis",
+    "listLabel": "Perfis da clínica",
+    "new": "Novo perfil",
+    "newSubtitle": "Escolha o que as pessoas com este perfil vão poder ver e fazer.",
+    "editTitle": "Perfil “{name}”",
+    "editSubtitle": "As mudanças valem na hora para quem usa este perfil.",
+    "protectedNotice": "Perfil protegido: tem acesso total à clínica e não pode ser alterado.",
+    "readOnlyNotice": "Você pode consultar este perfil, mas não alterá-lo.",
+    "protected": "Protegido",
+    "noDescription": "Sem descrição",
+    "members": "{count, plural, =0 {Ninguém usa} one {# pessoa} other {# pessoas}}",
+    "areas": "{granted} de {total} áreas",
+    "areasWithAccess": "{granted} de {total} áreas com acesso",
+    "areaCount": "{granted} de {total}",
+    "noAccess": "Sem acesso",
+    "matrixTitle": "Acessos do perfil",
+    "fields": {
+      "name": "Nome do perfil",
+      "namePlaceholder": "Ex.: Recepção",
+      "description": "Descrição",
+      "descriptionPlaceholder": "Para quem é este perfil (opcional)",
+      "descriptionCount": "{count}/280"
+    },
+    "actions": {
+      "create": "Criar perfil",
+      "save": "Salvar alterações",
+      "saving": "Salvando...",
+      "back": "Voltar aos perfis",
+      "duplicate": "Duplicar",
+      "duplicateHint": "Começar um perfil novo com os mesmos acessos.",
+      "delete": "Excluir",
+      "deleteHint": "Apagar este perfil. Só é possível se ninguém o usar."
+    },
+    "confirm": {
+      "title": "Excluir perfil",
+      "body": "Excluir o perfil “{name}”? Não é possível desfazer.",
+      "yes": "Excluir perfil",
+      "working": "Excluindo..."
+    },
+    "lock": {
+      "dependency": "Para liberar, ative antes: {names}.",
+      "restricted": "Acesso restrito: só quem já o tem pode liberá-lo.",
+      "limitsDependents": "As permissões que dependem desta ficam limitadas a “{scope}”."
+    },
+    "scopeLabel": "Alcance: {name}",
+    "levelLabel": "Nível: {name}",
+    "copySuffix": "(cópia)",
+    "duplicateNotice": "Cópia do perfil “{name}”. Confira os acessos e salve.",
+    "duplicateDropped": "{count, plural, one {# acesso restrito que você não tem ficou de fora da cópia.} other {# acessos restritos que você não tem ficaram de fora da cópia.}}",
+    "done": {
+      "saved": "Perfil salvo.",
+      "deleted": "Perfil excluído."
+    },
+    "errors": {
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+      "generic": "Não foi possível concluir agora. Tente novamente.",
+      "forbidden": "Você não tem permissão para alterar perfis de acesso.",
+      "notFound": "Este perfil não existe mais. Atualize a página.",
+      "protectedRole": "O perfil protegido não pode ser alterado nem excluído.",
+      "nameRequired": "Informe o nome do perfil.",
+      "nameTaken": "Já existe um perfil com este nome.",
+      "tooLong": "Texto longo demais.",
+      "roleInUse": "Há pessoas com este perfil (inclusive convidadas ou inativas). Troque o perfil delas ou cancele o convite antes de excluir.",
+      "cannotRemoveOwnAccess": "Este é o seu perfil: você não pode tirar de si mesmo o acesso aos perfis.",
+      "restrictedPermission": "Há um acesso restrito que só quem já o tem pode liberar.",
+      "permissionDependency": "Há uma permissão sem outra de que ela depende. Confira os acessos.",
+      "invalidValue": "Confira os campos."
     }
   }
 }

@@ -16,6 +16,7 @@ describe('menu de Configurações', () => {
     expect(flat(g)).toEqual([
       'profile',
       'team',
+      'roles',
       'services',
       'rooms',
       'hours',
@@ -57,8 +58,10 @@ describe('menu de Configurações', () => {
     expect(visibleSettingsGroups(none)).toEqual([])
   })
 
-  it('Equipe e acessos aparece com team_view OU roles_view', () => {
-    expect(flat(visibleSettingsGroups((k) => k === 'clinic_settings.roles_view'))).toEqual(['team'])
+  it('Equipe e acessos pede team_view; Perfis de acesso pede roles_view', () => {
+    expect(flat(visibleSettingsGroups((k) => k === 'clinic_settings.roles_view'))).toEqual([
+      'roles',
+    ])
     expect(flat(visibleSettingsGroups((k) => k === 'clinic_settings.team_view'))).toEqual(['team'])
   })
 
