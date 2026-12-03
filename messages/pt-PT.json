@@ -1493,5 +1493,198 @@
       "saving": "A guardar...",
       "saved": "Palavra-passe alterada. Os outros aparelhos foram desligados."
     }
+  },
+  "patients": {
+    "title": "Pacientes",
+    "breadcrumb": "Atendimento / Pacientes",
+    "subtitle": "Acompanhe a base de pacientes e a situação de cada um.",
+    "new": "Novo paciente",
+    "search": {
+      "label": "Pesquisar pacientes",
+      "placeholder": "Nome, e-mail ou telemóvel",
+      "submit": "Pesquisar",
+      "clear": "Limpar pesquisa"
+    },
+    "table": {
+      "label": "Lista de pacientes",
+      "patient": "Paciente",
+      "phone": "Telemóvel",
+      "status": "Situação"
+    },
+    "status": {
+      "active": "Ativo",
+      "inactive": "Inativo"
+    },
+    "dependentOf": "Dependente de {name}",
+    "noPhone": "Sem telemóvel",
+    "count": "A mostrar {shown} de {total, plural, one {# paciente} other {# pacientes}}",
+    "empty": {
+      "title": "Nenhum paciente ainda",
+      "description": "Registe o primeiro paciente com nome e telemóvel. O resto pode vir depois.",
+      "noResults": "Nenhum paciente encontrado",
+      "noResultsDescription": "Verifique o que escreveu ou limpe a pesquisa."
+    },
+    "form": {
+      "title": "Novo paciente",
+      "submit": "Registar paciente",
+      "saving": "A guardar…",
+      "full": "Registo completo",
+      "select": "Selecione",
+      "sections": {
+        "personal": "Informações pessoais",
+        "contact": "Contacto",
+        "address": "Morada",
+        "billing": "Dados de faturação",
+        "emergency": "Contacto de emergência",
+        "origin": "Origem",
+        "insurance": "Subsistema ou seguro (opcional)",
+        "responsible": "Responsável"
+      },
+      "hints": {
+        "phone": "Para um número de outro país, comece por +.",
+        "complaint": "Motivo relatado pelo paciente, quando conhecido. Sem diagnóstico.",
+        "emergency": "Pessoa a avisar em situações críticas.",
+        "origin": "Ajude a perceber como o paciente chegou à clínica.",
+        "insurance": "Apenas registo para consulta: não há ligação à entidade.",
+        "responsible": "Para dependentes: quem responde por este paciente."
+      },
+      "fields": {
+        "fullName": "Nome completo",
+        "preferredName": "Como prefere ser chamado (opcional)",
+        "socialName": "Usar nome social",
+        "phone": "Telemóvel",
+        "complaint": "Queixa principal (opcional)",
+        "complaintPlaceholder": "Ex.: dor no ombro direito",
+        "taxIdCpf": "CPF (opcional)",
+        "taxIdNif": "NIF (opcional)",
+        "birthDate": "Nascimento (opcional)",
+        "guardianConsent": "O responsável autorizou o registo",
+        "gender": "Género",
+        "occupation": "Profissão (opcional)",
+        "email": "E-mail (opcional)",
+        "postalCode": "Código postal",
+        "state": "Distrito",
+        "city": "Cidade",
+        "district": "Freguesia",
+        "street": "Morada",
+        "streetNumber": "Número de porta",
+        "complement": "Andar ou complemento",
+        "billingKind": "Tipo de pagador",
+        "billingPerson": "Pessoa singular",
+        "billingCompany": "Pessoa coletiva",
+        "billingName": "Nome completo",
+        "billingCompanyName": "Denominação social",
+        "billingCpf": "CPF",
+        "billingCnpj": "CNPJ",
+        "billingNif": "NIF",
+        "billingEmail": "E-mail",
+        "billingCompanyEmail": "E-mail de contacto",
+        "billingPhone": "Telemóvel",
+        "billingBirthDate": "Data de nascimento",
+        "emergencyName": "Nome do contacto",
+        "emergencyPhone": "Telemóvel do contacto",
+        "origin": "Por onde nos conheceu? (opcional)",
+        "referredBy": "Indicado por (opcional)",
+        "insurance": "Subsistema ou seguro",
+        "responsible": "Responsável (opcional)",
+        "relationship": "Parentesco"
+      },
+      "genders": {
+        "undisclosed": "Prefiro não informar",
+        "female": "Feminino",
+        "male": "Masculino",
+        "non_binary": "Não binário",
+        "other": "Outro"
+      },
+      "manageChannels": "Gerir canais de origem",
+      "manageInsurances": "Gerir subsistemas e seguros"
+    },
+    "relationships": {
+      "parent": "Pai/mãe",
+      "legal_guardian": "Responsável legal",
+      "spouse": "Cônjuge",
+      "other": "Outro"
+    },
+    "picker": {
+      "placeholder": "Pesquisar pelo nome",
+      "results": "Pacientes encontrados",
+      "none": "Nenhum paciente com esse nome",
+      "ending": "terminado em {digits}",
+      "remove": "Remover {name}"
+    },
+    "duplicate": {
+      "title": "Este telemóvel já está registado",
+      "dependent": "É dependente de…",
+      "createAnyway": "Registar mesmo assim",
+      "cancel": "Cancelar",
+      "users": "Quem utiliza este número: {names}",
+      "responsible": "É dependente de:",
+      "noHolder": "Não há titular ativo para este número."
+    },
+    "channels": {
+      "title": "Canais de origem",
+      "subtitle": "Como os pacientes e leads chegam até si.",
+      "list": "Lista de canais",
+      "default": "Padrão",
+      "archived": "Arquivado",
+      "new": "Novo canal",
+      "name": "Nome do canal",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "archive": "Arquivar",
+      "restore": "Reativar",
+      "keys": {
+        "whatsapp": "WhatsApp",
+        "referral": "Recomendação",
+        "phone": "Telefone",
+        "facebook": "Facebook",
+        "google": "Google",
+        "instagram": "Instagram",
+        "website": "Site",
+        "automation": "Automação"
+      }
+    },
+    "insurances": {
+      "title": "Subsistemas e seguros",
+      "subtitle": "Apenas o nome, para registo no paciente.",
+      "list": "Lista de subsistemas e seguros",
+      "new": "Novo subsistema ou seguro",
+      "name": "Nome",
+      "counter": "{count}/{max}",
+      "save": "Guardar",
+      "saveChanges": "Guardar alterações",
+      "cancel": "Cancelar",
+      "menu": "Opções de {name}",
+      "edit": "Editar",
+      "deactivate": "Desativar",
+      "reactivate": "Reativar",
+      "inactive": "Inativo"
+    },
+    "errors": {
+      "forbidden": "Não tem permissão para fazer isto.",
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+      "generic": "Não foi possível guardar. Tente novamente.",
+      "review": "Verifique os campos assinalados.",
+      "nameRequired": "Indique o nome completo.",
+      "tooLong": "Texto longo demais.",
+      "phoneRequired": "Indique o telemóvel.",
+      "invalidPhone": "Número de telemóvel inválido.",
+      "invalidTaxId": "NIF inválido.",
+      "invalidBirthDate": "Data de nascimento inválida.",
+      "invalidEmail": "E-mail inválido.",
+      "invalidPostalCode": "Código postal inválido. Utilize o formato 0000-000.",
+      "invalidValue": "Valor inválido.",
+      "invalidReference": "Esta opção já não existe. Recarregue a página.",
+      "relationshipRequired": "Escolha o parentesco.",
+      "listNameRequired": "Indique um nome até 40 caracteres.",
+      "duplicateName": "Já existe um item com esse nome.",
+      "notFound": "Item não encontrado. Recarregue a página.",
+      "responsibleIsDependent": "Quem já é dependente não pode ser responsável. Escolha o titular.",
+      "patientHasDependents": "Este paciente já tem dependentes e não pode passar a dependente.",
+      "consentNotMinor": "A autorização do responsável só se aplica a menores de 18 anos com data de nascimento.",
+      "consentLocked": "A autorização do responsável já registada não pode ser alterada nem apagada.",
+      "incompleteDate": "Data incompleta. Acabe de escrever ou apague.",
+      "searchFailed": "Não foi possível pesquisar agora. Verifique a ligação e tente novamente."
+    }
   }
 }

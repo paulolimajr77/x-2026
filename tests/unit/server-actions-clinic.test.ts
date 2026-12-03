@@ -16,6 +16,7 @@ import { saveAppearance } from '@/lib/appearance/actions'
 import * as clinic from '@/lib/clinic/actions'
 import * as hours from '@/lib/clinic/hours-actions'
 import { setPaymentMethodAccepted } from '@/lib/clinic/payment-actions'
+import * as patients from '@/lib/patients/actions'
 import * as roles from '@/lib/roles/actions'
 import * as rooms from '@/lib/rooms-actions'
 import * as services from '@/lib/services/actions'
@@ -101,6 +102,15 @@ const PROTECTED: Record<string, Record<string, Call>> = {
   },
   'lib/clinic/payment-actions.ts': {
     setPaymentMethodAccepted: (o) => setPaymentMethodAccepted(o, 'mbway', false),
+  },
+  'lib/patients/actions.ts': {
+    createPatient: (o) => patients.createPatient(o, ANY, form()),
+    searchPatients: (o) => patients.searchPatients(o, 'ana'),
+    addLeadChannel: (o) => patients.addLeadChannel(o, ANY, form({ name: 'Panfleto' })),
+    setLeadChannelArchived: (o) => patients.setLeadChannelArchived(o, ID, true),
+    addInsurance: (o) => patients.addInsurance(o, ANY, form({ name: 'Plano X' })),
+    renameInsurance: (o) => patients.renameInsurance(o, ID, ANY, form({ name: 'Plano Y' })),
+    setInsuranceActive: (o) => patients.setInsuranceActive(o, ID, false),
   },
   'lib/roles/actions.ts': {
     saveRole: (o) => roles.saveRole(o, ID, ANY, form({ name: 'Recepção', grants: '[]' })),
@@ -219,6 +229,7 @@ describe('texto do aviso', () => {
     'clinicProfile',
     'hours',
     'myProfile',
+    'patients',
     'paymentSettings',
     'roles',
     'rooms',
