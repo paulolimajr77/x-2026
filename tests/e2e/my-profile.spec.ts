@@ -383,8 +383,14 @@ test('trocar a senha com sessão de mais de 24 h, na aba Segurança', async ({ p
     await openSecurity(page)
     await submitPassword(page, 'senha-errada-123', NEW_PASSWORD)
     await expect(page.getByTestId('password-error')).toHaveText(T.errors.wrongPassword)
+    const [failed] = await db<{ n: number }>(
+      `select count(*)::int as n from app.audit_log
+        where organization_id = $1 and action = 'login_failed'`,
+      [PASSWORD.orgId],
+    )
+    expect(failed.n).toBe(1)
     await submitPassword(page, DEV_PASSWORD, DEV_PASSWORD)
-    await expect(page.getByTestId('password-error')).toHaveText(T.errors.samePassword)
+    await expect(page.getByTestId('password-form').getByText(T.errors.samePassword)).toBeVisible()
     // As tentativas recusadas não deixam sessão sobrando.
     expect((await sessionIds(PASSWORD.userId)).sort()).toEqual([...old].sort())
 
@@ -415,6 +421,7 @@ test('trocar a senha com sessão de mais de 24 h, na aba Segurança', async ({ p
       { action: 'login', n: 3 },
       { action: 'password_changed', n: 1 },
     ])
+    // A falha de senha atual não leva ator (como no login), por isso foi contada à parte.
   } finally {
     await elsewhere.close()
     await removeTempMember(PASSWORD)
@@ -431,32 +438,58 @@ const PASSWORD_MFA: TempMember = {
   role: 'admin',
 }
 
-test('com segundo fator, trocar a senha pede o código e não rebaixa a sessão', async ({ page }) => {
-  test.setTimeout(120_000)
+test('com segundo fator e navegador em aal1, a troca não derruba nem rebaixa a sessão', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90_000)
   await createTempMember(PASSWORD_MFA)
   await db(`insert into public.platform_admins (user_id, reason) values ($1, 'teste E2E')`, [
     PASSWORD_MFA.userId,
   ])
+  const enrolment = await browser.newContext()
   try {
+    // O fator é cadastrado em outro navegador; o deste teste entra só com a senha (aal1).
+    const setup = await enrolment.newPage()
+    await login(setup, PASSWORD_MFA.email)
+    await setup.goto('/admin')
+    await expect(setup).toHaveURL(/\/admin\/mfa$/)
+    const secret = (await setup.getByTestId('mfa-secret').textContent())?.trim() ?? ''
+    await setup.getByLabel(ptBR.admin.mfa.code).fill(totp(secret))
+    await setup.getByRole('button', { name: ptBR.admin.mfa.verify }).click()
+    await expect(setup).toHaveURL(/\/admin$/)
+
     await login(page, PASSWORD_MFA.email)
-    await page.goto('/admin')
-    await expect(page).toHaveURL(/\/admin\/mfa$/)
-    const secret = (await page.getByTestId('mfa-secret').textContent())?.trim() ?? ''
-    await page.getByLabel(ptBR.admin.mfa.code).fill(totp(secret))
-    await page.getByRole('button', { name: ptBR.admin.mfa.verify }).click()
-    await expect(page).toHaveURL(/\/admin$/)
     await ageSessions(PASSWORD_MFA.userId)
 
-    await openSecurity(page)
+    // Encerrar todas em aal1: recusado no servidor.
+    await page.goto(PATH)
+    await page.getByTestId('profile-tab-security').click()
+    await page.getByTestId('sessions-end-all').click()
+    await expect(page.getByText(T.errors.mfaRequired)).toBeVisible()
+    await expect(page.getByTestId('session-row')).toHaveCount(2)
+
+    await page.getByTestId('password-change').click()
     await submitPassword(page, DEV_PASSWORD, NEW_PASSWORD, '000000')
     await expect(page.getByTestId('password-error')).toHaveText(T.errors.invalidCode)
+
+    // Código aceito e troca recusada pelo Auth (mais de 72 bytes): continua dentro.
+    await submitPassword(page, DEV_PASSWORD, `a1${'é'.repeat(50)}`, totp(secret))
+    // O texto novo (e não o do envio anterior) mostra que a resposta chegou.
+    await expect(page.getByTestId('password-error')).toHaveText(T.errors.generic)
+    await page.reload()
+    await expect(page).toHaveURL(new RegExp(`${PATH}$`))
+
+    await page.getByTestId('profile-tab-security').click()
+    await page.getByTestId('password-change').click()
     await submitPassword(page, DEV_PASSWORD, NEW_PASSWORD, totp(secret))
     await expect(page.getByTestId('password-saved')).toBeVisible()
 
-    // A sessão nova continua em dois fatores: /admin abre direto.
+    // A sessão nova está em dois fatores: /admin abre direto.
     await page.goto('/admin')
     await expect(page).toHaveURL(/\/admin$/)
   } finally {
+    await enrolment.close()
     await db('delete from public.platform_admins where user_id = $1', [PASSWORD_MFA.userId])
     await removeTempMember(PASSWORD_MFA)
   }
