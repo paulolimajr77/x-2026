@@ -2,9 +2,11 @@
 // Só o primeiro teste mexe numa pessoa do seed (e a deixa como achou); os demais criam a
 // própria clínica.
 import { expect, test, type Page } from '@playwright/test'
+import ptBR from '../../messages/pt-BR.json' with { type: 'json' }
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
 import { createTempMember, removeTempMember, type TempMember } from './helpers/temp-member'
+import { totp } from './helpers/totp'
 
 const DEV_PASSWORD = 'senha-dev-local-123'
 const ORG_PT = '0b000000-0000-4000-8000-000000000002'
@@ -12,10 +14,10 @@ const PROF_PT = '0a000000-0000-4000-8000-000000000003'
 const T = ptPT.myProfile
 const PATH = '/configuracoes/meu-perfil'
 
-async function login(page: Page, email: string) {
+async function login(page: Page, email: string, password = DEV_PASSWORD) {
   await page.goto('/login')
   await page.locator('input[type="email"]').fill(email)
-  await page.locator('input[type="password"]').fill(DEV_PASSWORD)
+  await page.locator('input[type="password"]').fill(password)
   await page.locator('button[type="submit"]').first().click()
   await expect(
     page
@@ -237,6 +239,19 @@ test('na Equipe: dados profissionais, cor repetida avisa e permite, convite most
       agenda_color: 'petrol',
     })
 
+    // A pessoa muda a cor em Meu perfil com o painel aberto: salvar sem tocar na cor a mantém.
+    await row.getByTestId('team-edit').click()
+    await expect(panel).toBeVisible()
+    await db(
+      `update public.memberships set agenda_color = 'green'
+        where organization_id = $1 and user_id = $2`,
+      [TEAM.orgId, COLLEAGUE.userId],
+    )
+    await panel.getByLabel(ptPT.team.fields.specialty, { exact: true }).fill('Psicologia clínica')
+    await panel.getByRole('button', { name: ptPT.team.edit.save, exact: true }).click()
+    await expect(panel).toHaveCount(0)
+    await expect(row.getByTestId('agenda-color-dot')).toHaveAttribute('data-color', 'green')
+
     await page.getByTestId('team-invite').click()
     await expect(panel.getByTestId('invite-color')).toHaveCount(0)
     await panel.getByTestId('type-health_professional').click()
@@ -309,5 +324,140 @@ test('menu do usuário, Ajuda e suporte e Meu perfil em 390, 834 e 1440 px', asy
     await expect(page.getByTestId('user-menu-profile')).toBeVisible()
   } finally {
     await removeTempMember(SIZES)
+  }
+})
+
+const NEW_PASSWORD = 'nova-senha-local-456'
+
+/** Envelhece as sessões da pessoa: o Auth passa a exigir reautenticação para trocar a senha. */
+const ageSessions = (userId: string) =>
+  db(`update auth.sessions set created_at = now() - interval '3 days' where user_id = $1`, [userId])
+
+const sessionIds = async (userId: string) =>
+  (await db<{ id: string }>('select id from auth.sessions where user_id = $1', [userId])).map(
+    (r) => r.id,
+  )
+
+async function openSecurity(page: Page) {
+  await page.goto(PATH)
+  await page.getByTestId('profile-tab-security').click()
+  await page.getByTestId('password-change').click()
+}
+
+async function submitPassword(page: Page, current: string, next: string, code?: string) {
+  const form = page.getByTestId('password-form')
+  await form.getByLabel(T.password.current, { exact: true }).fill(current)
+  await form.getByLabel(T.password.new, { exact: true }).fill(next)
+  await form.getByLabel(T.password.confirm, { exact: true }).fill(next)
+  if (code) await form.getByLabel(T.password.code, { exact: true }).fill(code)
+  await form.getByRole('button', { name: T.password.submit, exact: true }).click()
+}
+
+const PASSWORD: TempMember = {
+  userId: '0a000000-0000-4000-8000-000000001805',
+  orgId: '0b000000-0000-4000-8000-000000001805',
+  slug: 'clinica-senha',
+  orgName: 'Clínica da Senha',
+  email: 'troca.senha@teste.local',
+  password: DEV_PASSWORD,
+  role: 'admin',
+}
+
+test('trocar a senha com sessão de mais de 24 h, na aba Segurança', async ({ page, browser }) => {
+  test.setTimeout(90_000)
+  await createTempMember(PASSWORD)
+  const elsewhere = await browser.newContext()
+  try {
+    const other = await elsewhere.newPage()
+    await login(other, PASSWORD.email)
+    await login(page, PASSWORD.email)
+    await ageSessions(PASSWORD.userId)
+    const old = await sessionIds(PASSWORD.userId)
+
+    // O caminho antigo (só definir a senha) é recusado com a sessão envelhecida.
+    await page.goto('/auth/set-password')
+    await page.locator('input[name="password"]').fill(NEW_PASSWORD)
+    await page.locator('button[type="submit"]').click()
+    await expect(page.getByTestId('set-password-error')).toBeVisible()
+
+    await openSecurity(page)
+    await submitPassword(page, 'senha-errada-123', NEW_PASSWORD)
+    await expect(page.getByTestId('password-error')).toHaveText(T.errors.wrongPassword)
+    await submitPassword(page, DEV_PASSWORD, DEV_PASSWORD)
+    await expect(page.getByTestId('password-error')).toHaveText(T.errors.samePassword)
+    // As tentativas recusadas não deixam sessão sobrando.
+    expect((await sessionIds(PASSWORD.userId)).sort()).toEqual([...old].sort())
+
+    await submitPassword(page, DEV_PASSWORD, NEW_PASSWORD)
+    await expect(page.getByTestId('password-saved')).toHaveText(T.password.saved)
+    const rows = page.getByTestId('session-row')
+    await expect(rows).toHaveCount(1)
+    await expect(rows).toHaveAttribute('data-current', 'true')
+    const after = await sessionIds(PASSWORD.userId)
+    expect(after).toHaveLength(1)
+    expect(old).not.toContain(after[0])
+
+    // Este aparelho continua dentro; o outro saiu; a senha nova entra.
+    await page.reload()
+    await expect(page).toHaveURL(new RegExp(`${PATH}$`))
+    await other.goto(PATH)
+    await expect(other).toHaveURL(/\/login/)
+    await login(other, PASSWORD.email, NEW_PASSWORD)
+
+    const logged = await db<{ action: string; n: number }>(
+      `select action, count(*)::int as n from app.audit_log
+        where organization_id = $1 and actor_user_id = $2 and entity = 'auth.session'
+        group by action order by action`,
+      [PASSWORD.orgId, PASSWORD.userId],
+    )
+    // Três entradas pela tela de login; a conferência da senha não vira "login".
+    expect(logged).toEqual([
+      { action: 'login', n: 3 },
+      { action: 'password_changed', n: 1 },
+    ])
+  } finally {
+    await elsewhere.close()
+    await removeTempMember(PASSWORD)
+  }
+})
+
+const PASSWORD_MFA: TempMember = {
+  userId: '0a000000-0000-4000-8000-000000001806',
+  orgId: '0b000000-0000-4000-8000-000000001806',
+  slug: 'clinica-senha-mfa',
+  orgName: 'Clínica do Segundo Fator',
+  email: 'senha.mfa@teste.local',
+  password: DEV_PASSWORD,
+  role: 'admin',
+}
+
+test('com segundo fator, trocar a senha pede o código e não rebaixa a sessão', async ({ page }) => {
+  test.setTimeout(120_000)
+  await createTempMember(PASSWORD_MFA)
+  await db(`insert into public.platform_admins (user_id, reason) values ($1, 'teste E2E')`, [
+    PASSWORD_MFA.userId,
+  ])
+  try {
+    await login(page, PASSWORD_MFA.email)
+    await page.goto('/admin')
+    await expect(page).toHaveURL(/\/admin\/mfa$/)
+    const secret = (await page.getByTestId('mfa-secret').textContent())?.trim() ?? ''
+    await page.getByLabel(ptBR.admin.mfa.code).fill(totp(secret))
+    await page.getByRole('button', { name: ptBR.admin.mfa.verify }).click()
+    await expect(page).toHaveURL(/\/admin$/)
+    await ageSessions(PASSWORD_MFA.userId)
+
+    await openSecurity(page)
+    await submitPassword(page, DEV_PASSWORD, NEW_PASSWORD, '000000')
+    await expect(page.getByTestId('password-error')).toHaveText(T.errors.invalidCode)
+    await submitPassword(page, DEV_PASSWORD, NEW_PASSWORD, totp(secret))
+    await expect(page.getByTestId('password-saved')).toBeVisible()
+
+    // A sessão nova continua em dois fatores: /admin abre direto.
+    await page.goto('/admin')
+    await expect(page).toHaveURL(/\/admin$/)
+  } finally {
+    await db('delete from public.platform_admins where user_id = $1', [PASSWORD_MFA.userId])
+    await removeTempMember(PASSWORD_MFA)
   }
 })
