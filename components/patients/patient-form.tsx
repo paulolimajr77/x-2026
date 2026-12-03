@@ -95,6 +95,8 @@ export function PatientForm({
   const formRef = useRef<HTMLFormElement>(null)
   const [full, setFull] = useState(false)
   const [birth, setBirth] = useState('')
+  // Datas digitadas pela metade: o navegador as entrega vazias, e vazio seria aceito.
+  const [incomplete, setIncomplete] = useState<string[]>([])
   const [billing, setBilling] = useState<BillingKind>('person')
   const [channelId, setChannelId] = useState('')
   const [insuranceId, setInsuranceId] = useState('')
@@ -115,6 +117,21 @@ export function PatientForm({
     INITIAL_PATIENT_STATE,
   )
 
+  const send = keepValues(formAction)
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
+    const bad = [...event.currentTarget.querySelectorAll<HTMLInputElement>('input[type="date"]')]
+      .filter((el) => !el.matches(':disabled') && el.validity.badInput)
+      .map((el) => el.name)
+    setIncomplete(bad)
+    if (bad.length === 0) return send(event)
+    event.preventDefault()
+    setFull(true)
+  }
+  // Voltou a ter um valor inteiro (ou foi apagada): o aviso sai.
+  const checkDate = (el: HTMLInputElement) => {
+    if (!el.validity.badInput) setIncomplete((list) => list.filter((name) => name !== el.name))
+  }
+
   const decide = (decision: DuplicateDecision) => {
     if (!formRef.current) return
     const data = new FormData(formRef.current)
@@ -133,7 +150,7 @@ export function PatientForm({
     hint?: string,
   ) => {
     const id = `${formId}-${name}`
-    const error = state.fieldErrors[name]
+    const error = incomplete.includes(name) ? 'incompleteDate' : state.fieldErrors[name]
     return (
       <Field data-invalid={error ? true : undefined}>
         <FieldLabel htmlFor={id}>{label}</FieldLabel>
@@ -195,12 +212,16 @@ export function PatientForm({
         id={formId}
         ref={formRef}
         action={formAction}
-        onSubmit={keepValues(formAction)}
+        onSubmit={submit}
         noValidate
         className="flex flex-col gap-4"
         data-testid="patient-form"
       >
-        {state.error ? <Alert variant="danger">{message(state.error)}</Alert> : null}
+        {incomplete.length > 0 ? (
+          <Alert variant="danger">{message('review')}</Alert>
+        ) : state.error ? (
+          <Alert variant="danger">{message(state.error)}</Alert>
+        ) : null}
         {input('full_name', t('form.fields.fullName'), { maxLength: NAME_MAX, required: true })}
         {input('preferred_name', t('form.fields.preferredName'), { maxLength: PREFERRED_NAME_MAX })}
         {input(
@@ -247,8 +268,11 @@ export function PatientForm({
                   type: 'date',
                   min: '1900-01-01',
                   max: today,
-                  value: birth,
-                  onChange: (e) => setBirth(e.target.value),
+                  onChange: (e) => {
+                    setBirth(e.target.value)
+                    checkDate(e.target)
+                  },
+                  onKeyUp: (e) => checkDate(e.currentTarget),
                 })}
                 {isMinor(birth, today) ? (
                   <Label className="flex min-h-11 items-center gap-3">
@@ -309,19 +333,23 @@ export function PatientForm({
                   t(company ? 'form.fields.billingCompanyName' : 'form.fields.billingName'),
                 )}
                 {input('billing_tax_id', t(`form.fields.${billingDocument}`), { maxLength: 20 })}
-                {company ? null : (
-                  <>
+                {/* Pessoa jurídica: escondidos e desligados (não vão no envio), mas sem perder
+                    o que já foi digitado. */}
+                <fieldset disabled={company} hidden={company} className="min-w-0">
+                  <div className="flex flex-col gap-4">
                     {input('billing_birth_date', t('form.fields.billingBirthDate'), {
                       type: 'date',
                       min: '1900-01-01',
                       max: today,
+                      onChange: (e) => checkDate(e.target),
+                      onKeyUp: (e) => checkDate(e.currentTarget),
                     })}
                     {input('billing_phone', t('form.fields.billingPhone'), {
                       type: 'tel',
                       maxLength: 30,
                     })}
-                  </>
-                )}
+                  </div>
+                </fieldset>
                 {input(
                   'billing_email',
                   t(company ? 'form.fields.billingCompanyEmail' : 'form.fields.billingEmail'),
@@ -392,6 +420,7 @@ export function PatientForm({
               <Block title={t('form.sections.responsible')} hint={t('form.hints.responsible')}>
                 <PatientPicker
                   name="responsible_patient_id"
+                  onlyHolders
                   label={t('form.fields.responsible')}
                   selected={responsible}
                   onSelect={setResponsible}
@@ -418,6 +447,7 @@ export function PatientForm({
       {state.duplicates && state !== dismissed ? (
         <DuplicateDialog
           duplicates={state.duplicates}
+          responsibles={state.responsibles ?? []}
           pending={pending}
           onDecide={decide}
           onCancel={() => setDismissed(state)}

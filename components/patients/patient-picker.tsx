@@ -16,11 +16,14 @@ export function PatientPicker({
   label,
   selected,
   onSelect,
+  onlyHolders = false,
 }: {
   name: string
   label: string
   selected: PatientLabel | null
   onSelect: (patient: PatientLabel | null) => void
+  /** Só quem pode ser responsável (não oferece dependentes). */
+  onlyHolders?: boolean
 }) {
   const t = useTranslations('patients')
   const clinic = useRenderedClinic()
@@ -37,11 +40,16 @@ export function PatientPicker({
   useEffect(() => {
     if (term.length < 2) return
     const timer = setTimeout(async () => {
-      const result = await searchPatients(clinic, term)
-      setFound({ query: term, patients: result.patients, error: result.error })
+      try {
+        const result = await searchPatients(clinic, term, onlyHolders)
+        setFound({ query: term, patients: result.patients, error: result.error })
+      } catch {
+        // A ação nem chegou ao servidor (rede): avisa em vez de ficar muda.
+        setFound({ query: term, patients: [], error: 'searchFailed' })
+      }
     }, 300)
     return () => clearTimeout(timer)
-  }, [term, clinic])
+  }, [term, clinic, onlyHolders])
 
   const current = term.length >= 2 && found?.query === term ? found : null
 

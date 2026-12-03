@@ -1614,10 +1614,12 @@
     },
     "duplicate": {
       "title": "Este telemóvel já está registado",
-      "description": "Quem utiliza este número:",
       "dependent": "É dependente de…",
       "createAnyway": "Registar mesmo assim",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "users": "Quem utiliza este número: {names}",
+      "responsible": "É dependente de:",
+      "noHolder": "Não há titular ativo para este número."
     },
     "channels": {
       "title": "Canais de origem",
@@ -1676,7 +1678,13 @@
       "relationshipRequired": "Escolha o parentesco.",
       "listNameRequired": "Indique um nome até 40 caracteres.",
       "duplicateName": "Já existe um item com esse nome.",
-      "notFound": "Item não encontrado. Recarregue a página."
+      "notFound": "Item não encontrado. Recarregue a página.",
+      "responsibleIsDependent": "Quem já é dependente não pode ser responsável. Escolha o titular.",
+      "patientHasDependents": "Este paciente já tem dependentes e não pode passar a dependente.",
+      "consentNotMinor": "A autorização do responsável só se aplica a menores de 18 anos com data de nascimento.",
+      "consentLocked": "A autorização do responsável já registada não pode ser alterada nem apagada.",
+      "incompleteDate": "Data incompleta. Acabe de escrever ou apague.",
+      "searchFailed": "Não foi possível pesquisar agora. Verifique a ligação e tente novamente."
     }
   }
 }

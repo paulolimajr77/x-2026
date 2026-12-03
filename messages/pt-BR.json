@@ -1614,10 +1614,12 @@
     },
     "duplicate": {
       "title": "Este telefone já está cadastrado",
-      "description": "Quem usa este número:",
       "dependent": "É dependente de…",
       "createAnyway": "Cadastrar mesmo assim",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "users": "Quem usa este número: {names}",
+      "responsible": "É dependente de:",
+      "noHolder": "Não há titular ativo para este número."
     },
     "channels": {
       "title": "Canais de origem",
@@ -1676,7 +1678,13 @@
       "relationshipRequired": "Escolha o parentesco.",
       "listNameRequired": "Informe um nome de até 40 caracteres.",
       "duplicateName": "Já existe um item com esse nome.",
-      "notFound": "Item não encontrado. Recarregue a página."
+      "notFound": "Item não encontrado. Recarregue a página.",
+      "responsibleIsDependent": "Quem já é dependente não pode ser responsável. Escolha o titular.",
+      "patientHasDependents": "Este paciente já tem dependentes e não pode virar dependente.",
+      "consentNotMinor": "A autorização do responsável vale só para menor de 18 anos com data de nascimento.",
+      "consentLocked": "A autorização do responsável já gravada não pode ser mudada nem apagada.",
+      "incompleteDate": "Data incompleta. Termine de digitar ou apague.",
+      "searchFailed": "Não foi possível buscar agora. Confira a conexão e tente de novo."
     }
   }
 }

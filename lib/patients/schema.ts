@@ -59,6 +59,8 @@ export type PatientFormState = {
   fieldErrors: Record<string, string>
   /** Há quem use o telefone e ainda não se decidiu: nada foi gravado. */
   duplicates?: DuplicatePatient[]
+  /** Junto dos repetidos: quem pode ser o responsável (titulares; nunca um dependente). */
+  responsibles?: DuplicatePatient[]
 }
 export const INITIAL_PATIENT_STATE: PatientFormState = { ok: false, error: null, fieldErrors: {} }
 

@@ -1,13 +1,17 @@
 // createPatient: telefone repetido não grava sem decisão; a decisão vale; a clínica é a ativa.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createPatient } from '@/lib/patients/actions'
+import { createPatient, searchPatients } from '@/lib/patients/actions'
 import { INITIAL_PATIENT_STATE } from '@/lib/patients/schema'
+import ptBR from '@/messages/pt-BR.json'
+import ptPT from '@/messages/pt-PT.json'
 
 const ORG = 'b0000000-0000-4000-8000-00000000000b'
 const MARIA = 'c0000000-0000-4000-8000-00000000000c'
 
 const db = vi.hoisted(() => ({
-  found: [] as { id: string; full_name: string }[],
+  found: [] as { id: string; full_name: string; responsible_patient_id?: string | null }[],
+  holders: [] as { id: string; full_name: string }[],
+  asked: vi.fn(),
   insertError: null as null | { code: string; message: string },
   rpc: vi.fn(),
   insert: vi.fn(),
@@ -28,6 +32,16 @@ vi.mock('@/lib/supabase/server', () => ({
   createAuditedServerClient: async () => ({
     rpc: db.rpc,
     from: () => ({
+      select: () => ({
+        eq: () => ({
+          in: (_: string, ids: string[]) => ({
+            is: async () => {
+              db.asked(ids)
+              return { data: db.holders.filter((h) => ids.includes(h.id)), error: null }
+            },
+          }),
+        }),
+      }),
       insert: (row: unknown) => {
         db.insert(row)
         return Promise.resolve({ error: db.insertError })
@@ -47,6 +61,7 @@ const create = (data: FormData) => createPatient(ORG, INITIAL_PATIENT_STATE, dat
 beforeEach(() => {
   vi.clearAllMocks()
   db.found = []
+  db.holders = []
   db.insertError = null
   db.rpc.mockImplementation(async () => ({ data: db.found, error: null }))
 })
@@ -123,5 +138,47 @@ describe('createPatient', () => {
   ])('erro do banco %j vira %s', async (error, key) => {
     db.insertError = error
     expect((await create(form())).error).toBe(key)
+  })
+})
+
+describe('quem pode ser responsável', () => {
+  const FILHO = 'd0000000-0000-4000-8000-00000000000d'
+
+  it('número de um dependente: oferece o titular, não o dependente', async () => {
+    db.found = [{ id: FILHO, full_name: 'Filho Silva', responsible_patient_id: MARIA }]
+    db.holders = [{ id: MARIA, full_name: 'Maria Silva' }]
+    const result = await create(form())
+    expect(result.duplicates).toEqual([{ id: FILHO, name: 'Filho Silva' }])
+    expect(result.responsibles).toEqual([{ id: MARIA, name: 'Maria Silva' }])
+    expect(db.insert).not.toHaveBeenCalled()
+  })
+
+  it('titular e dependente no mesmo número: só o titular, sem repetir', async () => {
+    db.found = [
+      { id: MARIA, full_name: 'Maria Silva', responsible_patient_id: null },
+      { id: FILHO, full_name: 'Filho Silva', responsible_patient_id: MARIA },
+    ]
+    const result = await create(form())
+    expect(result.responsibles).toEqual([{ id: MARIA, name: 'Maria Silva' }])
+    expect(db.asked).not.toHaveBeenCalled()
+  })
+
+  it('a busca de responsável pede só titulares; a comum, todos', async () => {
+    await searchPatients(ORG, 'ma', true)
+    await searchPatients(ORG, 'ma')
+    expect(db.rpc.mock.calls.map((c) => c[1].p_only_holders)).toEqual([true, false])
+  })
+
+  it.each([
+    ['responsible_is_dependent', 'responsibleIsDependent'],
+    ['patient_has_dependents', 'patientHasDependents'],
+    ['guardian_consent_not_minor', 'consentNotMinor'],
+    ['guardian_consent_locked', 'consentLocked'],
+  ])('%s vira %s, com texto nas duas línguas', async (message, key) => {
+    db.insertError = { code: '23514', message }
+    expect((await create(form())).error).toBe(key)
+    for (const messages of [ptBR, ptPT]) {
+      expect((messages.patients.errors as Record<string, string>)[key]).toBeTruthy()
+    }
   })
 })

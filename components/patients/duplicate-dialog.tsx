@@ -17,18 +17,21 @@ export type DuplicateDecision =
 
 export function DuplicateDialog({
   duplicates,
+  responsibles,
   pending,
   onDecide,
   onCancel,
 }: {
   duplicates: DuplicatePatient[]
+  /** Quem pode ser o responsável: titulares, nunca um dependente. */
+  responsibles: DuplicatePatient[]
   pending: boolean
   onDecide: (decision: DuplicateDecision) => void
   onCancel: () => void
 }) {
   const t = useTranslations('patients')
   const id = useId()
-  const [responsibleId, setResponsibleId] = useState(duplicates[0].id)
+  const [responsibleId, setResponsibleId] = useState(responsibles[0]?.id ?? '')
   const [relationship, setRelationship] = useState('')
   const [missing, setMissing] = useState(false)
 
@@ -50,56 +53,71 @@ export function DuplicateDialog({
           >
             {t('duplicate.createAnyway')}
           </Button>
-          <Button
-            type="button"
-            disabled={pending}
-            onClick={() => {
-              if (!relationship) setMissing(true)
-              else onDecide({ duplicateDecision: 'dependent', responsibleId, relationship })
-            }}
-          >
-            {t('duplicate.dependent')}
-          </Button>
+          {responsibles.length > 0 ? (
+            <Button
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                if (!relationship) setMissing(true)
+                else onDecide({ duplicateDecision: 'dependent', responsibleId, relationship })
+              }}
+            >
+              {t('duplicate.dependent')}
+            </Button>
+          ) : null}
         </>
       }
     >
       <div className="flex flex-col gap-4">
-        <p id={`${id}-who`}>{t('duplicate.description')}</p>
-        <RadioGroup
-          value={responsibleId}
-          onValueChange={setResponsibleId}
-          aria-labelledby={`${id}-who`}
-        >
-          {duplicates.map((p) => (
-            <Label
-              key={p.id}
-              htmlFor={`${id}-${p.id}`}
-              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border bg-card px-3 py-2"
+        <p className="break-words">
+          {t('duplicate.users', { names: duplicates.map((p) => p.name).join(', ') })}
+        </p>
+        {responsibles.length === 0 ? (
+          <p>{t('duplicate.noHolder')}</p>
+        ) : (
+          <>
+            <p id={`${id}-who`} className="font-semibold">
+              {t('duplicate.responsible')}
+            </p>
+            <RadioGroup
+              value={responsibleId}
+              onValueChange={setResponsibleId}
+              aria-labelledby={`${id}-who`}
             >
-              <RadioGroupItem id={`${id}-${p.id}`} value={p.id} />
-              <span className="min-w-0 break-words">{p.name}</span>
-            </Label>
-          ))}
-        </RadioGroup>
-        <Field>
-          <FieldLabel htmlFor={`${id}-relationship`}>{t('form.fields.relationship')}</FieldLabel>
-          <NativeSelect
-            id={`${id}-relationship`}
-            value={relationship}
-            aria-invalid={missing && !relationship ? true : undefined}
-            onChange={(e) => setRelationship(e.target.value)}
-          >
-            <NativeSelectOption value="">{t('form.select')}</NativeSelectOption>
-            {RELATIONSHIPS.map((key) => (
-              <NativeSelectOption key={key} value={key}>
-                {t(`relationships.${key}`)}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          {missing && !relationship ? (
-            <FieldError>{t('errors.relationshipRequired')}</FieldError>
-          ) : null}
-        </Field>
+              {responsibles.map((p) => (
+                <Label
+                  key={p.id}
+                  htmlFor={`${id}-${p.id}`}
+                  className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border bg-card px-3 py-2"
+                >
+                  <RadioGroupItem id={`${id}-${p.id}`} value={p.id} />
+                  <span className="min-w-0 break-words">{p.name}</span>
+                </Label>
+              ))}
+            </RadioGroup>
+            <Field>
+              <FieldLabel htmlFor={`${id}-relationship`}>
+                {t('form.fields.relationship')}
+              </FieldLabel>
+              <NativeSelect
+                id={`${id}-relationship`}
+                value={relationship}
+                aria-invalid={missing && !relationship ? true : undefined}
+                onChange={(e) => setRelationship(e.target.value)}
+              >
+                <NativeSelectOption value="">{t('form.select')}</NativeSelectOption>
+                {RELATIONSHIPS.map((key) => (
+                  <NativeSelectOption key={key} value={key}>
+                    {t(`relationships.${key}`)}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              {missing && !relationship ? (
+                <FieldError>{t('errors.relationshipRequired')}</FieldError>
+              ) : null}
+            </Field>
+          </>
+        )}
       </div>
     </CenterDialog>
   )

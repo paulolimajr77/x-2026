@@ -15,6 +15,7 @@ import {
   LIST_NAME_MAX,
   fullPatientSchema,
   isMinor,
+  type DuplicatePatient,
   type ListFormState,
   type PatientFormState,
   type PatientLabel,
@@ -32,7 +33,16 @@ const LIST_OK: ListFormState = { ok: true, error: null }
 
 type DbError = { message: string; code?: string }
 
+// Mensagem do banco -> chave de patients.errors.*
+const DB_ERRORS: [needle: string, key: string][] = [
+  ['responsible_is_dependent', 'responsibleIsDependent'],
+  ['patient_has_dependents', 'patientHasDependents'],
+  ['guardian_consent_not_minor', 'consentNotMinor'],
+  ['guardian_consent_locked', 'consentLocked'],
+]
+
 function mapDbError(error: DbError, orgId: string): string {
+  for (const [needle, key] of DB_ERRORS) if (error.message.includes(needle)) return key
   if (error.code === '42501') return 'forbidden'
   if (error.code === '23503') return 'invalidReference'
   if (error.code === '23505') return 'duplicateName'
@@ -50,6 +60,37 @@ async function context(renderedOrgId: string, permission: PermissionKey) {
   if (!(await checkPermission(permission)).allowed) return denied
   const client = await createAuditedServerClient()
   return client ? { refusal: null, org, client } : denied
+}
+
+type PhoneOwner = { id: string; full_name: string; responsible_patient_id: string | null }
+type Client = NonNullable<Awaited<ReturnType<typeof createAuditedServerClient>>>
+
+/**
+ * Quem pode ser o responsável de quem usa o mesmo número: o próprio titular ou, quando o
+ * número é de um dependente, o titular dele (que pode ter outro telefone). Arquivado não.
+ */
+async function responsiblesFor(
+  client: Client,
+  orgId: string,
+  found: PhoneOwner[],
+): Promise<{ list: DuplicatePatient[] } | { error: DbError }> {
+  const names = new Map(
+    found.filter((p) => !p.responsible_patient_id).map((p) => [p.id, p.full_name]),
+  )
+  const ids = [...new Set(found.map((p) => p.responsible_patient_id ?? p.id))]
+  const missing = ids.filter((id) => !names.has(id))
+  if (missing.length > 0) {
+    const { data, error } = await client
+      .from('patients')
+      .select('id, full_name')
+      .eq('organization_id', orgId)
+      .in('id', missing)
+      .is('archived_at', null)
+    if (error) return { error }
+    for (const p of (data ?? []) as { id: string; full_name: string }[])
+      names.set(p.id, p.full_name)
+  }
+  return { list: ids.flatMap((id) => (names.has(id) ? [{ id, name: names.get(id)! }] : [])) }
 }
 
 /**
@@ -94,13 +135,16 @@ export async function createPatient(
       p_phone: row.phone_e164,
     })
     if (error) return refuse(mapDbError(error, org.id))
-    const found = (data ?? []) as { id: string; full_name: string }[]
+    const found = (data ?? []) as PhoneOwner[]
     if (found.length > 0) {
+      const holders = await responsiblesFor(client, org.id, found)
+      if ('error' in holders) return refuse(mapDbError(holders.error, org.id))
       return {
         ok: false,
         error: null,
         fieldErrors: {},
         duplicates: found.map((p) => ({ id: p.id, name: p.full_name })),
+        responsibles: holders.list,
       }
     }
   }
@@ -122,10 +166,14 @@ export async function createPatient(
   return { ok: true, error: null, fieldErrors: {} }
 }
 
-/** Rótulos para escolher um paciente (responsável, "indicado por"). Não grava nada. */
+/**
+ * Rótulos para escolher um paciente (responsável, "indicado por"). `onlyHolders`: só quem
+ * pode ser responsável. Não grava nada.
+ */
 export async function searchPatients(
   renderedOrgId: string,
   query: string,
+  onlyHolders = false,
 ): Promise<{ ok: boolean; error: string | null; patients: PatientLabel[] }> {
   const none = (error: string) => ({ ok: false, error, patients: [] })
   const ctx = await context(renderedOrgId, 'patients.view')
@@ -135,6 +183,7 @@ export async function searchPatients(
     p_org: org.id,
     p_query: String(query).slice(0, 120),
     p_limit: 8,
+    p_only_holders: onlyHolders === true,
   })
   if (error) return none(mapDbError(error, org.id))
   return { ok: true, error: null, patients: (data ?? []) as PatientLabel[] }
