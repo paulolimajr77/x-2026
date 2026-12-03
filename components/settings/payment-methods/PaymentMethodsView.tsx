@@ -124,7 +124,7 @@ export function PaymentMethodsView({
           ) : null
         }
       />
-      <div className="flex max-w-3xl flex-col gap-4">
+      <div className="flex flex-col gap-4">
         {!canEdit ? <p className="text-muted-foreground">{t('readOnly')}</p> : null}
         {error ? <Alert variant="danger">{t(`errors.${error}` as never)}</Alert> : null}
         <Card
