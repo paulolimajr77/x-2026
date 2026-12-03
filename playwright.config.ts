@@ -33,6 +33,9 @@ export default defineConfig({
       // O CI sobe o app com `pnpm start` (NODE_ENV=production): sem isto o modo log é recusado.
       EMAIL_ALLOW_LOG_IN_PRODUCTION: '1',
       EMAIL_OUTBOX_FILE: process.env.EMAIL_OUTBOX_FILE ?? DEFAULT_OUTBOX_FILE,
+      // Contatos FALSOS de "Ajuda e suporte", só dos testes.
+      SUPPORT_EMAIL: 'suporte@teste.local',
+      SUPPORT_WHATSAPP: '+351 912 000 000',
       // Chave de cifragem FALSA, só dos testes (32 bytes em base64).
       APP_ENCRYPTION_KEY: 'dGVzdGUtZTJlLWNoYXZlLWZhbHNhLTMyLWJ5dGVzISE=',
     },
