@@ -1686,5 +1686,96 @@
       "incompleteDate": "Data incompleta. Termine de digitar ou apague.",
       "searchFailed": "Não foi possível buscar agora. Confira a conexão e tente de novo."
     }
+  },
+  "agenda": {
+    "title": "Agenda",
+    "today": "Hoje",
+    "previous": "Período anterior",
+    "next": "Próximo período",
+    "groupBy": "Agrupar por",
+    "viewLabel": "Visão",
+    "byProfessionals": "Profissionais",
+    "byRooms": "Salas",
+    "views": {
+      "day": "Dia",
+      "three_days": "3 dias",
+      "week": "Semana",
+      "month": "Mês",
+      "rooms": "Salas"
+    },
+    "weekdaysShort": {
+      "mon": "Seg",
+      "tue": "Ter",
+      "wed": "Qua",
+      "thu": "Qui",
+      "fri": "Sex",
+      "sat": "Sáb",
+      "sun": "Dom"
+    },
+    "defaultView": {
+      "label": "Usar esta visão como padrão",
+      "description": "A Agenda passa a abrir assim.",
+      "saved": "Visão padrão salva."
+    },
+    "count": "{count, plural, =0 {Nenhum atendimento} one {# atendimento} other {# atendimentos}}",
+    "countShort": "{count} atend.",
+    "wholeTeam": "toda a equipe",
+    "free": "Livre",
+    "closed": "Fechado",
+    "clinicClosed": "Clínica fechada",
+    "holiday": "Feriado",
+    "customHoliday": "Feriado da clínica",
+    "holidayNamed": "Feriado: {name}",
+    "openDay": "Abrir o dia {date}",
+    "occupancy": "{percent}% ocupado",
+    "more": "+{count}",
+    "moreLabel": "{count, plural, one {Mais # atendimento} other {Mais # atendimentos}} às {time}: abrir o dia",
+    "unknown": {
+      "patient": "Paciente",
+      "professional": "Profissional",
+      "service": "Serviço"
+    },
+    "charge": {
+      "single": "Avulso",
+      "courtesy": "Cortesia",
+      "package": "Pacote",
+      "plan": "Plano"
+    },
+    "status": {
+      "scheduled": "Agendado",
+      "done": "Realizado",
+      "cancelled": "Desmarcado",
+      "no_show": "Falta"
+    },
+    "professionals": {
+      "title": "Profissionais",
+      "empty": "Nenhum profissional de saúde ativo.",
+      "noneSelected": "Escolha ao menos um profissional.",
+      "collapse": "Recolher a lista",
+      "expand": "Mostrar a lista"
+    },
+    "mini": {
+      "label": "Calendário do mês",
+      "previousMonth": "Mês anterior",
+      "nextMonth": "Próximo mês",
+      "holidays": "Vermelho: feriado ({days})",
+      "listAnd": "{first} e {last}",
+      "today": "hoje"
+    },
+    "rooms": {
+      "unlimited": "Sem limite",
+      "capacity": "{count} por vez",
+      "archived": "Arquivada",
+      "withoutRoom": "{count, plural, one {# atendimento do dia sem sala não aparece aqui.} other {# atendimentos do dia sem sala não aparecem aqui.}}",
+      "empty": "Nenhuma sala cadastrada.",
+      "manage": "Configurar salas"
+    },
+    "errors": {
+      "accountChanged": "A conta mudou neste navegador. Recarregue a página.",
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+      "forbidden": "Você não pode fazer essa mudança.",
+      "invalidValue": "Confira os campos.",
+      "generic": "Não foi possível concluir agora. Tente novamente."
+    }
   }
 }

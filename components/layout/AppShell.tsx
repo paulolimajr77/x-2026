@@ -52,7 +52,7 @@ type ShellProps = {
   user: ShellUser
   /** Tema que está na tela (o da clínica ou o escolhido neste navegador). */
   theme: Theme
-  /** Força o menu recolhido no computador (ex.: a agenda). */
+  /** Força o menu recolhido no computador (a agenda já força sozinha). */
   collapsed?: boolean
   children: React.ReactNode
 }
@@ -64,13 +64,21 @@ type ShellProps = {
  */
 export function AppShell({ collapsed = false, ...props }: ShellProps) {
   const viewport = useViewport()
+  const pathname = usePathname()
+  const forced = collapsed || pathname === '/agenda' || pathname.startsWith('/agenda/')
   const preference = useSyncExternalStore(subscribe, readCollapsed, () => false)
-  const open = viewport === 'desktop' && !preference && !collapsed
-  const setOpen = useCallback((next: boolean) => writeCollapsed(!next), [])
+  const open = viewport === 'desktop' && !preference && !forced
+  // Recolhido à força: o atalho de teclado não mexe na preferência guardada.
+  const setOpen = useCallback(
+    (next: boolean) => {
+      if (!forced) writeCollapsed(!next)
+    },
+    [forced],
+  )
 
   return (
     <SidebarProvider open={open} onOpenChange={setOpen}>
-      <Shell {...props} forced={collapsed} />
+      <Shell {...props} forced={forced} />
     </SidebarProvider>
   )
 }
