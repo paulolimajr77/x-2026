@@ -4,7 +4,7 @@
 -- permissão das funções e registro de atividades.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(66);
+select plan(91);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Brasil, B = Portugal
@@ -21,11 +21,16 @@ insert into auth.users (id, email) values
   ('19000000-0000-4000-8000-000000000002', 'prof.a@teste190.local'),
   ('19000000-0000-4000-8000-000000000003', 'admin.b@teste190.local'),
   ('19000000-0000-4000-8000-000000000004', 'nada.a@teste190.local'),
-  ('19000000-0000-4000-8000-000000000005', 'agenda.a@teste190.local');
+  ('19000000-0000-4000-8000-000000000005', 'agenda.a@teste190.local'),
+  ('19000000-0000-4000-8000-000000000006', 'cadastra.a@teste190.local');
 
 insert into public.roles (id, organization_id, name) values
   ('c1900000-0000-4000-8000-000000000001', 'a1900000-0000-4000-8000-00000000000a', 'Sem acesso'),
-  ('c1900000-0000-4000-8000-000000000002', 'a1900000-0000-4000-8000-00000000000a', 'Só agenda');
+  ('c1900000-0000-4000-8000-000000000002', 'a1900000-0000-4000-8000-00000000000a', 'Só agenda'),
+  ('c1900000-0000-4000-8000-000000000003', 'a1900000-0000-4000-8000-00000000000a', 'Só cadastra');
+insert into public.role_permissions (role_id, organization_id, permission_key) values
+  ('c1900000-0000-4000-8000-000000000003', 'a1900000-0000-4000-8000-00000000000a', 'patients.view'),
+  ('c1900000-0000-4000-8000-000000000003', 'a1900000-0000-4000-8000-00000000000a', 'patients.create');
 insert into public.role_permissions (role_id, organization_id, permission_key, scope) values
   ('c1900000-0000-4000-8000-000000000002', 'a1900000-0000-4000-8000-00000000000a', 'agenda.view', 'own'),
   ('c1900000-0000-4000-8000-000000000002', 'a1900000-0000-4000-8000-00000000000a', 'agenda.create', 'own');
@@ -38,7 +43,8 @@ select v.org, v.usr, 'administrative', 'active',
     ('a1900000-0000-4000-8000-00000000000a'::uuid, '19000000-0000-4000-8000-000000000002'::uuid, 'Profissional'),
     ('b1900000-0000-4000-8000-00000000000b'::uuid, '19000000-0000-4000-8000-000000000003'::uuid, 'Administrador(a)'),
     ('a1900000-0000-4000-8000-00000000000a'::uuid, '19000000-0000-4000-8000-000000000004'::uuid, 'Sem acesso'),
-    ('a1900000-0000-4000-8000-00000000000a'::uuid, '19000000-0000-4000-8000-000000000005'::uuid, 'Só agenda')
+    ('a1900000-0000-4000-8000-00000000000a'::uuid, '19000000-0000-4000-8000-000000000005'::uuid, 'Só agenda'),
+    ('a1900000-0000-4000-8000-00000000000a'::uuid, '19000000-0000-4000-8000-000000000006'::uuid, 'Só cadastra')
   ) as v(org, usr, role_name);
 
 create function pg_temp.act_as(p_user text)
@@ -131,7 +137,7 @@ select throws_ok(
   '23514', null, 'nome em branco viola'
 );
 select throws_ok(
-  $$ update public.patients set responsible_patient_id = id
+  $$ update public.patients set responsible_patient_id = id, responsible_relationship = 'other'
       where id = 'f1900000-0000-4000-8000-0000000000a1' $$,
   '23514', null, 'ninguém é responsável por si mesmo'
 );
@@ -179,7 +185,8 @@ select throws_ok(
   '23503', null, 'paciente de A com canal de origem de B falha'
 );
 select throws_ok(
-  $$ update public.patients set responsible_patient_id = 'f1900000-0000-4000-8000-0000000000b1'
+  $$ update public.patients set responsible_patient_id = 'f1900000-0000-4000-8000-0000000000b1',
+       responsible_relationship = 'other'
       where id = 'f1900000-0000-4000-8000-0000000000a1' $$,
   '23503', null, 'paciente de A com responsável de B falha'
 );
@@ -192,6 +199,57 @@ select throws_ok(
   $$ update public.patients set organization_id = 'b1900000-0000-4000-8000-00000000000b'
       where id = 'f1900000-0000-4000-8000-0000000000a1' $$,
   'P0L02', 'immutable_key', 'paciente não muda de clínica'
+);
+
+-- ===========================================================================
+-- Responsável: um nível só; responsável e parentesco juntos (como postgres)
+-- ===========================================================================
+select lives_ok(
+  $$ insert into public.patients (id, organization_id, full_name, responsible_patient_id, responsible_relationship) values
+       ('f1900000-0000-4000-8000-0000000000d1', 'a1900000-0000-4000-8000-00000000000a', 'Titular Um', null, null),
+       ('f1900000-0000-4000-8000-0000000000d2', 'a1900000-0000-4000-8000-00000000000a', 'Filho Um',
+        'f1900000-0000-4000-8000-0000000000d1', 'parent'),
+       ('f1900000-0000-4000-8000-0000000000d3', 'a1900000-0000-4000-8000-00000000000a', 'Titular Dois', null, null) $$,
+  'titular e dependente entram, até no mesmo envio'
+);
+select throws_ok(
+  $$ insert into public.patients (organization_id, full_name, responsible_patient_id, responsible_relationship)
+     values ('a1900000-0000-4000-8000-00000000000a', 'Neto', 'f1900000-0000-4000-8000-0000000000d2', 'parent') $$,
+  '23514', 'responsible_is_dependent', 'dependente não é responsável de ninguém'
+);
+select throws_ok(
+  $$ update public.patients set responsible_patient_id = 'f1900000-0000-4000-8000-0000000000d3',
+       responsible_relationship = 'spouse'
+      where id = 'f1900000-0000-4000-8000-0000000000d1' $$,
+  '23514', 'patient_has_dependents', 'quem tem dependentes não vira dependente'
+);
+select throws_ok(
+  $$ insert into public.patients (id, organization_id, full_name, responsible_patient_id, responsible_relationship) values
+       ('f1900000-0000-4000-8000-0000000000e1', 'a1900000-0000-4000-8000-00000000000a', 'Ciclo Um',
+        'f1900000-0000-4000-8000-0000000000e2', 'other'),
+       ('f1900000-0000-4000-8000-0000000000e2', 'a1900000-0000-4000-8000-00000000000a', 'Ciclo Dois',
+        'f1900000-0000-4000-8000-0000000000e1', 'other') $$,
+  '23514', 'responsible_is_dependent', 'duas linhas que se apontam no mesmo envio são recusadas'
+);
+select lives_ok(
+  $$ update public.patients set responsible_patient_id = 'f1900000-0000-4000-8000-0000000000d3'
+      where id = 'f1900000-0000-4000-8000-0000000000d2' $$,
+  'trocar o responsável por outro titular vale'
+);
+select throws_ok(
+  $$ insert into public.patients (organization_id, full_name, responsible_patient_id)
+     values ('a1900000-0000-4000-8000-00000000000a', 'Sem parentesco', 'f1900000-0000-4000-8000-0000000000d1') $$,
+  '23514', null, 'responsável sem parentesco viola'
+);
+select throws_ok(
+  $$ insert into public.patients (organization_id, full_name, responsible_relationship)
+     values ('a1900000-0000-4000-8000-00000000000a', 'Sem responsável', 'parent') $$,
+  '23514', null, 'parentesco sem responsável viola'
+);
+select throws_ok(
+  $$ update public.patients set referred_by_patient_id = id
+      where id = 'f1900000-0000-4000-8000-0000000000d1' $$,
+  '23514', null, 'ninguém se indica'
 );
 
 -- ===========================================================================
@@ -266,7 +324,13 @@ select is(
   (select count(*)::int from public.find_patients_by_phone('b1900000-0000-4000-8000-00000000000b', '+351912345678')),
   0, 'busca por telefone não alcança a clínica B'
 );
+update public.lead_channels set archived_at = now() where organization_id = 'b1900000-0000-4000-8000-00000000000b';
 reset role;
+select is(
+  (select count(*)::int from public.lead_channels
+    where organization_id = 'b1900000-0000-4000-8000-00000000000b' and archived_at is not null),
+  0, 'A não altera canal de B'
+);
 select is(
   (select full_name from public.patients where id = 'f1900000-0000-4000-8000-0000000000b1'),
   'Paciente de B', 'A não altera paciente de B'
@@ -318,6 +382,11 @@ select pg_temp.act_as('1');
 select lives_ok(
   $$ update public.patients set archived_at = now() where id = 'f1900000-0000-4000-8000-0000000000a3' $$,
   'administrador arquiva'
+);
+select pg_temp.act_as('2');
+select throws_ok(
+  $$ update public.patients set archived_at = null where id = 'f1900000-0000-4000-8000-0000000000a3' $$,
+  '42501', 'forbidden_column', 'Profissional não desarquiva'
 );
 
 select pg_temp.act_as('5');
@@ -380,6 +449,87 @@ select throws_ok(
   $$ select * from public.search_patient_labels('a1900000-0000-4000-8000-00000000000a', 'Ana') $$,
   '42501', 'forbidden', 'B não busca rótulos de A'
 );
+-- ===========================================================================
+-- Autorização do responsável (com sessão): hora do servidor, só para menor, não muda
+-- ===========================================================================
+select pg_temp.act_as('1');
+select lives_ok(
+  $$ insert into public.patients (id, organization_id, full_name, birth_date, guardian_consent_at)
+     values ('f1900000-0000-4000-8000-0000000000c1', 'a1900000-0000-4000-8000-00000000000a', 'Menor Um',
+             (now() at time zone 'America/Sao_Paulo')::date - 3650, '2001-01-01T00:00:00Z') $$,
+  'menor entra com autorização'
+);
+select is(
+  (select guardian_consent_at from public.patients where id = 'f1900000-0000-4000-8000-0000000000c1'),
+  now(), 'a hora da autorização é a do servidor, não a enviada'
+);
+select throws_ok(
+  $$ update public.patients set guardian_consent_at = '2001-01-01T00:00:00Z'
+      where id = 'f1900000-0000-4000-8000-0000000000c1' $$,
+  '23514', 'guardian_consent_locked', 'autorização gravada não muda'
+);
+select throws_ok(
+  $$ update public.patients set guardian_consent_at = null
+      where id = 'f1900000-0000-4000-8000-0000000000c1' $$,
+  '23514', 'guardian_consent_locked', 'autorização gravada não se apaga'
+);
+select lives_ok(
+  $$ update public.patients set birth_date = '1990-01-01' where id = 'f1900000-0000-4000-8000-0000000000c1' $$,
+  'corrigir o nascimento de quem tem autorização continua possível'
+);
+select lives_ok(
+  $$ update public.patients set occupation = 'Adulto' where id = 'f1900000-0000-4000-8000-0000000000c1' $$,
+  'quem já fez 18 e tem autorização continua editável'
+);
+select throws_ok(
+  $$ insert into public.patients (organization_id, full_name, birth_date, guardian_consent_at)
+     values ('a1900000-0000-4000-8000-00000000000a', 'Adulto',
+             ((now() at time zone 'America/Sao_Paulo')::date - interval '18 years')::date, now()) $$,
+  '23514', 'guardian_consent_not_minor', 'quem faz 18 hoje não recebe autorização'
+);
+select throws_ok(
+  $$ insert into public.patients (organization_id, full_name, guardian_consent_at)
+     values ('a1900000-0000-4000-8000-00000000000a', 'Sem nascimento', now()) $$,
+  '23514', 'guardian_consent_not_minor', 'sem data de nascimento não há autorização'
+);
+select throws_ok(
+  $$ update public.patients set guardian_consent_at = now() where id = 'f1900000-0000-4000-8000-0000000000a1' $$,
+  '23514', 'guardian_consent_not_minor', 'dar autorização depois também exige menor'
+);
+select lives_ok(
+  $$ update public.patients
+        set birth_date = ((now() at time zone 'America/Sao_Paulo')::date - interval '18 years')::date + 1,
+            guardian_consent_at = '2001-01-01T00:00:00Z'
+      where id = 'f1900000-0000-4000-8000-0000000000a1' $$,
+  'menor por um dia recebe autorização depois'
+);
+select is(
+  (select guardian_consent_at from public.patients where id = 'f1900000-0000-4000-8000-0000000000a1'),
+  now(), 'também com a hora do servidor'
+);
+
+-- Quem cadastra e não edita: a regra do responsável vale igual.
+select pg_temp.act_as('6');
+select lives_ok(
+  $$ insert into public.patients (organization_id, full_name, responsible_patient_id, responsible_relationship)
+     values ('a1900000-0000-4000-8000-00000000000a', 'Filho Dois', 'f1900000-0000-4000-8000-0000000000d1', 'parent') $$,
+  'quem só cadastra cria dependente de titular'
+);
+select throws_ok(
+  $$ insert into public.patients (organization_id, full_name, responsible_patient_id, responsible_relationship)
+     values ('a1900000-0000-4000-8000-00000000000a', 'Neto Dois', 'f1900000-0000-4000-8000-0000000000d2', 'parent') $$,
+  '23514', 'responsible_is_dependent', 'quem só cadastra também não pendura dependente em dependente'
+);
+select is(
+  (select count(*)::int from public.search_patient_labels(
+     'a1900000-0000-4000-8000-00000000000a', 'Um', 20, true) where full_name = 'Filho Um'),
+  0, 'busca de responsável não oferece dependente'
+);
+select is(
+  (select count(*)::int from public.search_patient_labels(
+     'a1900000-0000-4000-8000-00000000000a', 'Filho Um')),
+  1, 'busca comum continua achando o dependente'
+);
 reset role;
 
 -- ===========================================================================
@@ -387,15 +537,15 @@ reset role;
 -- ===========================================================================
 select ok(
   not has_function_privilege('anon', 'public.find_patients_by_phone(uuid,text)', 'EXECUTE')
-  and not has_function_privilege('anon', 'public.search_patient_labels(uuid,text,integer)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.search_patient_labels(uuid,text,integer,boolean)', 'EXECUTE')
   and has_function_privilege('authenticated', 'public.find_patients_by_phone(uuid,text)', 'EXECUTE')
-  and has_function_privilege('authenticated', 'public.search_patient_labels(uuid,text,integer)', 'EXECUTE'),
+  and has_function_privilege('authenticated', 'public.search_patient_labels(uuid,text,integer,boolean)', 'EXECUTE'),
   'só authenticated executa as funções de paciente'
 );
 select ok(
   (select not prosecdef from pg_proc where oid = 'public.find_patients_by_phone(uuid,text)'::regprocedure)
   and (select prosecdef and proconfig @> array['search_path=""']
-         from pg_proc where oid = 'public.search_patient_labels(uuid,text,integer)'::regprocedure),
+         from pg_proc where oid = 'public.search_patient_labels(uuid,text,integer,boolean)'::regprocedure),
   'telefone roda como o chamador; rótulos são definer com search_path vazio'
 );
 select ok(

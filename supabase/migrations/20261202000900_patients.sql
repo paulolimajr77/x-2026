@@ -120,6 +120,9 @@ create table public.patients (
   updated_at timestamptz not null default now(),
   unique (id, organization_id),
   constraint patients_not_own_responsible check (responsible_patient_id <> id),
+  constraint patients_not_own_referrer check (referred_by_patient_id <> id),
+  constraint patients_responsible_with_relationship
+    check ((responsible_patient_id is null) = (responsible_relationship is null)),
   foreign key (origin_channel_id, organization_id)
     references public.lead_channels (id, organization_id),
   foreign key (referred_by_patient_id, organization_id)
@@ -139,7 +142,7 @@ create index patients_name_trgm_idx on public.patients using gin (full_name exte
 comment on table public.patients is
   'Paciente da clínica. Dependente aponta o responsável; o mesmo telefone pode ter vários pacientes.';
 
--- Autoria, data de nascimento (no fuso da clínica) e arquivamento. security invoker: lê só o
+-- Autoria, data de nascimento e autorização do responsável (no fuso da clínica) e arquivamento. security invoker: lê só o
 -- que o chamador já pode ler; para clínica alheia quem recusa é a RLS.
 create or replace function app.patients_before_write()
 returns trigger
@@ -154,7 +157,8 @@ begin
     new.created_at := now();
   end if;
 
-  if new.birth_date is not null or new.billing_birth_date is not null then
+  if new.birth_date is not null or new.billing_birth_date is not null
+     or new.guardian_consent_at is not null then
     v_today := coalesce(
       (select (now() at time zone o.timezone)::date
          from public.organizations o where o.id = new.organization_id),
@@ -166,6 +170,21 @@ begin
         and (tg_op = 'INSERT' or new.billing_birth_date is distinct from old.billing_birth_date)
         and (new.billing_birth_date > v_today or new.billing_birth_date < date '1900-01-01')) then
       raise exception using errcode = '23514', message = 'invalid_birth_date';
+    end if;
+  end if;
+
+  -- "Responsável autorizou o cadastro": com sessão, a hora é a do servidor, só se dá para menor
+  -- de 18 anos (hoje, na clínica) e, uma vez gravada, não muda nem se apaga.
+  if auth.uid() is not null then
+    if tg_op = 'UPDATE' and old.guardian_consent_at is not null then
+      if new.guardian_consent_at is distinct from old.guardian_consent_at then
+        raise exception using errcode = '23514', message = 'guardian_consent_locked';
+      end if;
+    elsif new.guardian_consent_at is not null then
+      if new.birth_date is null or new.birth_date <= (v_today - interval '18 years')::date then
+        raise exception using errcode = '23514', message = 'guardian_consent_not_minor';
+      end if;
+      new.guardian_consent_at := now();
     end if;
   end if;
 
@@ -186,6 +205,63 @@ revoke all on function app.patients_before_write() from public, anon, authentica
 create trigger patients_before_write
   before insert or update on public.patients
   for each row execute function app.patients_before_write();
+
+-- Responsável tem UM nível só: quem é dependente não responde por ninguém, e quem tem
+-- dependentes não vira dependente (por isso não existe ciclo). security definer porque precisa
+-- travar as linhas e enxergar todos os dependentes mesmo para quem só cadastra; para quem não
+-- grava pacientes nesta clínica não olha nada (a RLS recusa a linha).
+create or replace function app.patients_check_responsible()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.responsible_patient_id is null
+     or new.responsible_patient_id = new.id -- a restrição da tabela recusa
+     or (tg_op = 'UPDATE' and new.responsible_patient_id is not distinct from old.responsible_patient_id)
+  then
+    return new;
+  end if;
+
+  if auth.uid() is not null
+     and (new.organization_id not in (select app.user_org_ids())
+          or not (app.has_permission(new.organization_id, 'patients.create')
+                  or app.has_permission(new.organization_id, 'patients.edit'))) then
+    return new;
+  end if;
+
+  -- Trava o paciente e o responsável: duas transações simultâneas não formam ciclo nem
+  -- cadeia (uma espera a outra e relê, ou o banco desfaz uma por impasse).
+  perform 1
+     from public.patients p
+    where p.organization_id = new.organization_id
+      and p.id in (new.id, new.responsible_patient_id)
+    order by p.id
+      for no key update;
+
+  if exists (select 1 from public.patients p
+              where p.organization_id = new.organization_id
+                and p.id = new.responsible_patient_id
+                and p.responsible_patient_id is not null) then
+    raise exception using errcode = '23514', message = 'responsible_is_dependent';
+  end if;
+
+  if exists (select 1 from public.patients p
+              where p.organization_id = new.organization_id
+                and p.responsible_patient_id = new.id) then
+    raise exception using errcode = '23514', message = 'patient_has_dependents';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function app.patients_check_responsible() from public, anon, authenticated, service_role;
+
+create trigger patients_check_responsible
+  before insert or update on public.patients
+  for each row execute function app.patients_check_responsible();
 
 create trigger patients_touch
   before update on public.patients
@@ -289,9 +365,11 @@ grant execute on function public.find_patients_by_phone(uuid, text) to authentic
 
 -- ---------------------------------------------------------------------------
 -- Rótulos de paciente para escolher numa lista (agenda, responsável, indicação): nome, nome
--- preferido e os 4 últimos dígitos do telefone. Nada mais sai daqui.
+-- preferido e os 4 últimos dígitos do telefone. Nada mais sai daqui. p_only_holders: só quem
+-- pode ser responsável (não é dependente de ninguém).
 -- ---------------------------------------------------------------------------
-create or replace function public.search_patient_labels(p_org uuid, p_query text, p_limit int default 20)
+create or replace function public.search_patient_labels(
+  p_org uuid, p_query text, p_limit int default 20, p_only_holders boolean default false)
 returns table (id uuid, full_name text, preferred_name text, phone_last4 text)
 language plpgsql
 stable
@@ -318,14 +396,15 @@ begin
       from public.patients p
      where p.organization_id = p_org
        and p.archived_at is null
+       and (not coalesce(p_only_holders, false) or p.responsible_patient_id is null)
        and (p.full_name ilike v_pattern or p.preferred_name ilike v_pattern)
      order by p.full_name, p.id
      limit least(greatest(coalesce(p_limit, 20), 1), 50);
 end;
 $$;
 
-revoke all on function public.search_patient_labels(uuid, text, int) from public, anon, authenticated, service_role;
-grant execute on function public.search_patient_labels(uuid, text, int) to authenticated;
+revoke all on function public.search_patient_labels(uuid, text, int, boolean) from public, anon, authenticated, service_role;
+grant execute on function public.search_patient_labels(uuid, text, int, boolean) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Padrões semeados por clínica (1.1 + 1.3 + 1.24 + canais e convênios desta tarefa). Quem
