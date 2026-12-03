@@ -1493,5 +1493,190 @@
       "saving": "Salvando...",
       "saved": "Senha alterada. Os outros aparelhos foram desconectados."
     }
+  },
+  "patients": {
+    "title": "Pacientes",
+    "breadcrumb": "Atendimento / Pacientes",
+    "subtitle": "Acompanhe a base de pacientes e a situação de cada um.",
+    "new": "Novo paciente",
+    "search": {
+      "label": "Buscar pacientes",
+      "placeholder": "Nome, e-mail ou telefone",
+      "submit": "Buscar",
+      "clear": "Limpar busca"
+    },
+    "table": {
+      "label": "Lista de pacientes",
+      "patient": "Paciente",
+      "phone": "Telefone",
+      "status": "Situação"
+    },
+    "status": {
+      "active": "Ativo",
+      "inactive": "Inativo"
+    },
+    "dependentOf": "Dependente de {name}",
+    "noPhone": "Sem telefone",
+    "count": "Mostrando {shown} de {total, plural, one {# paciente} other {# pacientes}}",
+    "empty": {
+      "title": "Nenhum paciente ainda",
+      "description": "Cadastre o primeiro paciente com nome e telefone. O resto pode vir depois.",
+      "noResults": "Nenhum paciente encontrado",
+      "noResultsDescription": "Confira o que foi digitado ou limpe a busca."
+    },
+    "form": {
+      "title": "Novo paciente",
+      "submit": "Cadastrar paciente",
+      "saving": "Salvando…",
+      "full": "Cadastro completo",
+      "select": "Selecione",
+      "sections": {
+        "personal": "Informações pessoais",
+        "contact": "Contato",
+        "address": "Endereço",
+        "billing": "Dados fiscais (para nota)",
+        "emergency": "Contato de emergência",
+        "origin": "Origem",
+        "insurance": "Convênio de saúde (opcional)",
+        "responsible": "Responsável"
+      },
+      "hints": {
+        "phone": "Para número de outro país, comece com +.",
+        "complaint": "Motivo relatado pelo paciente, quando conhecido. Sem diagnóstico.",
+        "emergency": "Pessoa que será avisada em situações críticas.",
+        "origin": "Ajude a entender como o paciente chegou até a clínica.",
+        "insurance": "Só registro para consulta: não há integração com a operadora.",
+        "responsible": "Para dependentes: quem responde por este paciente."
+      },
+      "fields": {
+        "fullName": "Nome completo",
+        "preferredName": "Como prefere ser chamado (opcional)",
+        "socialName": "Usar nome social",
+        "phone": "Telefone",
+        "complaint": "Queixa principal (opcional)",
+        "complaintPlaceholder": "Ex.: dor no ombro direito",
+        "taxIdCpf": "CPF (opcional)",
+        "taxIdNif": "NIF (opcional)",
+        "birthDate": "Nascimento (opcional)",
+        "guardianConsent": "Responsável autorizou o cadastro",
+        "gender": "Gênero",
+        "occupation": "Profissão (opcional)",
+        "email": "E-mail (opcional)",
+        "postalCode": "CEP",
+        "state": "Estado",
+        "city": "Cidade",
+        "district": "Bairro",
+        "street": "Rua",
+        "streetNumber": "Número",
+        "complement": "Complemento",
+        "billingKind": "Tipo de pagador",
+        "billingPerson": "Pessoa física",
+        "billingCompany": "Pessoa jurídica",
+        "billingName": "Nome completo",
+        "billingCompanyName": "Razão social",
+        "billingCpf": "CPF",
+        "billingCnpj": "CNPJ",
+        "billingNif": "NIF",
+        "billingEmail": "E-mail",
+        "billingCompanyEmail": "E-mail de contato",
+        "billingPhone": "Telefone",
+        "billingBirthDate": "Data de nascimento",
+        "emergencyName": "Nome do contato",
+        "emergencyPhone": "Telefone do contato",
+        "origin": "Por onde nos conheceu? (opcional)",
+        "referredBy": "Indicado por (opcional)",
+        "insurance": "Operadora",
+        "responsible": "Responsável (opcional)",
+        "relationship": "Parentesco"
+      },
+      "genders": {
+        "undisclosed": "Prefiro não informar",
+        "female": "Feminino",
+        "male": "Masculino",
+        "non_binary": "Não binário",
+        "other": "Outro"
+      },
+      "manageChannels": "Gerenciar canais de origem",
+      "manageInsurances": "Gerenciar convênios"
+    },
+    "relationships": {
+      "parent": "Pai/mãe",
+      "legal_guardian": "Responsável legal",
+      "spouse": "Cônjuge",
+      "other": "Outro"
+    },
+    "picker": {
+      "placeholder": "Buscar pelo nome",
+      "results": "Pacientes encontrados",
+      "none": "Nenhum paciente com esse nome",
+      "ending": "final {digits}",
+      "remove": "Remover {name}"
+    },
+    "duplicate": {
+      "title": "Este telefone já está cadastrado",
+      "description": "Quem usa este número:",
+      "dependent": "É dependente de…",
+      "createAnyway": "Cadastrar mesmo assim",
+      "cancel": "Cancelar"
+    },
+    "channels": {
+      "title": "Canais de origem",
+      "subtitle": "Como os pacientes e leads chegam até você.",
+      "list": "Lista de canais",
+      "default": "Padrão",
+      "archived": "Arquivado",
+      "new": "Novo canal",
+      "name": "Nome do canal",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "archive": "Arquivar",
+      "restore": "Reativar",
+      "keys": {
+        "whatsapp": "WhatsApp",
+        "referral": "Indicação",
+        "phone": "Telefone",
+        "facebook": "Facebook",
+        "google": "Google",
+        "instagram": "Instagram",
+        "website": "Site",
+        "automation": "Automação"
+      }
+    },
+    "insurances": {
+      "title": "Convênios de saúde",
+      "subtitle": "Só o nome, para registro no paciente.",
+      "list": "Lista de convênios",
+      "new": "Novo convênio",
+      "name": "Nome",
+      "counter": "{count}/{max}",
+      "save": "Salvar",
+      "saveChanges": "Salvar alterações",
+      "cancel": "Cancelar",
+      "menu": "Opções de {name}",
+      "edit": "Editar",
+      "deactivate": "Inativar",
+      "reactivate": "Reativar",
+      "inactive": "Inativo"
+    },
+    "errors": {
+      "forbidden": "Você não tem permissão para fazer isto.",
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+      "generic": "Não foi possível salvar. Tente de novo.",
+      "review": "Confira os campos destacados.",
+      "nameRequired": "Informe o nome completo.",
+      "tooLong": "Texto longo demais.",
+      "phoneRequired": "Informe o telefone.",
+      "invalidPhone": "Telefone inválido.",
+      "invalidTaxId": "Documento inválido.",
+      "invalidBirthDate": "Data de nascimento inválida.",
+      "invalidEmail": "E-mail inválido.",
+      "invalidPostalCode": "CEP inválido. Use o formato 00000-000.",
+      "invalidValue": "Valor inválido.",
+      "invalidReference": "Esta opção não existe mais. Recarregue a página.",
+      "relationshipRequired": "Escolha o parentesco.",
+      "listNameRequired": "Informe um nome de até 40 caracteres.",
+      "duplicateName": "Já existe um item com esse nome.",
+      "notFound": "Item não encontrado. Recarregue a página."
+    }
   }
 }

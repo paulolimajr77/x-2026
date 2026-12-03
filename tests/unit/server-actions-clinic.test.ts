@@ -219,6 +219,7 @@ describe('texto do aviso', () => {
     'clinicProfile',
     'hours',
     'myProfile',
+    'patients',
     'paymentSettings',
     'roles',
     'rooms',
