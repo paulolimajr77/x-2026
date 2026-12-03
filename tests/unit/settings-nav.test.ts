@@ -13,7 +13,16 @@ describe('menu de Configurações', () => {
   it('com tudo liberado: grupos clinic e account na ordem do desenho', () => {
     const g = visibleSettingsGroups(all)
     expect(g.map((x) => x.group)).toEqual(['clinic', 'account'])
-    expect(flat(g)).toEqual(['profile', 'team', 'services', 'rooms', 'hours', 'payments', 'import'])
+    expect(flat(g)).toEqual([
+      'profile',
+      'team',
+      'services',
+      'rooms',
+      'hours',
+      'payments',
+      'appearance',
+      'import',
+    ])
   })
 
   it('o grupo "Modelos" existe entre Clínica e Conta, mas sem item não aparece', () => {
@@ -24,11 +33,22 @@ describe('menu de Configurações', () => {
     expect(ptPT.settingsNav.groups.templates).toBe('Modelos')
   })
 
-  it('sem system.import, "Importar dados" some e o grupo account some', () => {
+  it('sem system.import, "Importar dados" some', () => {
     const can = (k: PermissionKey) => k !== 'system.import'
-    const g = visibleSettingsGroups(can)
-    expect(flat(g)).not.toContain('import')
-    expect(g.map((x) => x.group)).toEqual(['clinic'])
+    expect(flat(visibleSettingsGroups(can))).not.toContain('import')
+  })
+
+  it('Aparência só aparece a quem pode editar os dados da clínica', () => {
+    const can = (k: PermissionKey) => k !== 'clinic_settings.profile_edit'
+    expect(flat(visibleSettingsGroups(can))).not.toContain('appearance')
+    const only = visibleSettingsGroups((k) => k === 'clinic_settings.profile_edit')
+    expect(only.map((x) => x.group)).toEqual(['account'])
+    expect(flat(only)).toEqual(['appearance'])
+  })
+
+  it('grupo sem nenhum item some', () => {
+    const can = (k: PermissionKey) => k === 'clinic_settings.profile_view'
+    expect(visibleSettingsGroups(can).map((x) => x.group)).toEqual(['clinic'])
   })
 
   it('sem nenhuma permissão *_view, o grupo clinic some', () => {

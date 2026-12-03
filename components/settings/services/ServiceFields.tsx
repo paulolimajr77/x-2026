@@ -120,7 +120,7 @@ export function SellSection({ draft, patch, error }: SectionProps) {
       {options.map(({ key, field }) => (
         <label
           key={key}
-          className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-checked:border-primary has-data-checked:bg-primary-soft"
+          className="flex cursor-pointer items-start gap-3 rounded-box border p-3 has-data-checked:border-brand has-data-checked:bg-primary-soft"
         >
           <Checkbox
             name={field}
@@ -243,7 +243,7 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
 
       {draft.sellsPackage ? (
         <section
-          className="flex flex-col gap-3 rounded-lg border p-3"
+          className="flex flex-col gap-3 rounded-box border p-3"
           aria-label={t('fields.packageTitle')}
         >
           <h4 className="text-sm font-semibold text-ink">{t('fields.packageTitle')}</h4>
@@ -261,7 +261,7 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
                 const next = tiers.find((x) => x.minQty > qty)
                 const quote = valid && priced ? packageQuote(priced, tiers, qty) : null
                 return (
-                  <div key={index} className="rounded-md border p-3" data-testid={`tier-${index}`}>
+                  <div key={index} className="rounded-box border p-3" data-testid={`tier-${index}`}>
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium text-ink">
                         {t('fields.tierN', { n: index + 1 })}
@@ -342,7 +342,7 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
 
       {draft.sellsPlan ? (
         <section
-          className="flex flex-col gap-3 rounded-lg border p-3"
+          className="flex flex-col gap-3 rounded-box border p-3"
           aria-label={t('fields.planTitle')}
         >
           <h4 className="text-sm font-semibold text-ink">{t('fields.planTitle')}</h4>
@@ -461,7 +461,7 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
       ) : null}
 
       {country === 'PT' ? (
-        <fieldset className="flex flex-col gap-3 rounded-lg border p-3" data-testid="vat-block">
+        <fieldset className="flex flex-col gap-3 rounded-box border p-3" data-testid="vat-block">
           <legend className="px-1 text-sm font-semibold text-ink">{t('fields.vatTitle')}</legend>
           <RadioGroup
             aria-label={t('fields.vatMode')}

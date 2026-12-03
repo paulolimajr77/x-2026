@@ -21,7 +21,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await getLocale()
 
   return (
-    <html lang={locale} className={`${figtree.variable} ${sora.variable}`}>
+    // Na área logada, a aparência da clínica entra neste elemento antes de o React assumir
+    // (components/layout/RootAppearance); a diferença é esperada.
+    <html lang={locale} className={`${figtree.variable} ${sora.variable}`} suppressHydrationWarning>
       <body className="antialiased">
         <NextIntlClientProvider>
           <TooltipProvider>{children}</TooltipProvider>

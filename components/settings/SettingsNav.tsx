@@ -51,7 +51,7 @@ export function SettingsNav({
                 className={cn(
                   'relative flex min-h-[38px] items-center rounded-lg px-2.5 py-1.5 font-medium text-ink max-desk:min-h-11',
                   active
-                    ? 'bg-primary-soft font-bold text-primary-ink before:absolute before:inset-y-[7px] before:-left-3 before:w-[7px] before:rounded-r-[10px] before:bg-primary'
+                    ? 'bg-primary-soft font-bold text-primary-ink before:absolute before:inset-y-[7px] before:-left-3 before:w-[7px] before:rounded-r-[10px] before:bg-brand'
                     : 'hover:bg-card max-desk:hover:bg-muted',
                 )}
               >

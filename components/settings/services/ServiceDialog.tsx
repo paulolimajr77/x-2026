@@ -230,7 +230,7 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
     >
       {STEP_KEYS.map((key, i) => (
         <div key={key} className="min-w-0">
-          <div className={`h-[5px] rounded-full ${i < step ? 'bg-primary' : 'bg-muted'}`} />
+          <div className={`h-[5px] rounded-full ${i < step ? 'bg-brand' : 'bg-muted'}`} />
           <p className="mt-1.5 text-xs font-bold break-words">
             {i + 1} · {t(`wizard.steps.${key}`)}
           </p>

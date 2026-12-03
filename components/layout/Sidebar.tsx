@@ -47,7 +47,7 @@ const ITEM = cn(
   'relative h-auto min-h-[38px] gap-[11px] overflow-visible rounded-lg px-2.5 font-medium max-desk:min-h-11',
   '[&_svg]:size-[18px] rail:h-auto! rail:w-full! rail:justify-center rail:p-0!',
   'data-active:bg-primary-soft data-active:font-bold data-active:text-primary-ink data-active:hover:bg-primary-soft data-active:hover:text-primary-ink',
-  'data-active:before:absolute data-active:before:inset-y-[7px] data-active:before:-left-3 data-active:before:w-[7px] data-active:before:rounded-r-[10px] data-active:before:bg-primary',
+  'data-active:before:absolute data-active:before:inset-y-[7px] data-active:before:-left-3 data-active:before:w-[7px] data-active:before:rounded-r-[10px] data-active:before:bg-brand',
 )
 
 // Título de grupo; no menu de ícones vira uma linha de separação.
