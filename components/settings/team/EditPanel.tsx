@@ -44,7 +44,8 @@ export function EditPanel({
   const clinic = useRenderedClinic()
   const formId = useId()
   const name = member.full_name ?? member.email
-  const [color, setColor] = useState<AgendaColorKey>(member.agenda_color)
+  const [openedColor] = useState<AgendaColorKey>(member.agenda_color)
+  const [color, setColor] = useState<AgendaColorKey>(openedColor)
   const [confirming, setConfirming] = useState(false)
   const [deactivateError, setDeactivateError] = useState<string | null>(null)
   const [deactivating, startTransition] = useTransition()
@@ -149,7 +150,13 @@ export function EditPanel({
             defaultValue={member.specialty ?? ''}
           />
         </div>
-        <AgendaColorPicker value={color} onChange={setColor} usedByOthers={usedByOthers} />
+        {/* Só vai se for mudada aqui: a pessoa pode ter escolhido outra em Meu perfil. */}
+        <AgendaColorPicker
+          value={color}
+          onChange={setColor}
+          usedByOthers={usedByOthers}
+          send={color !== openedColor}
+        />
         {state.status === 'error' && state.error ? (
           <Alert variant="danger" data-testid="edit-error">
             {text(state.error)}

@@ -258,15 +258,8 @@ export async function updateMember(
     }
     return fail('invalidValue', fieldErrors)
   }
-  // Primeiro o perfil e o cargo (é onde o banco pode recusar); depois os dados profissionais.
-  const { error } = await ctx.client.rpc('team_update_member', {
-    p_org: ctx.org.id,
-    p_membership_id: membershipId,
-    p_role_id: parsed.data.roleId,
-    p_collaborator_type: parsed.data.collaboratorType,
-    p_job_title: parsed.data.jobTitle,
-  })
-  if (error) return dbFailure(error, ctx.org.id)
+  // Os dados profissionais vão primeiro: quem rebaixa o próprio perfil perde team_manage na
+  // chamada seguinte e não pode perder o que digitou. As duas conferem a mesma hierarquia.
   const professional = await ctx.client.rpc('team_set_professional_info', {
     p_org: ctx.org.id,
     p_membership_id: membershipId,
@@ -275,7 +268,15 @@ export async function updateMember(
     p_specialty: info.data.specialty,
     p_agenda_color: info.data.agendaColor,
   })
-  revalidatePath(PATH)
   if (professional.error) return dbFailure(professional.error, ctx.org.id)
+  const { error } = await ctx.client.rpc('team_update_member', {
+    p_org: ctx.org.id,
+    p_membership_id: membershipId,
+    p_role_id: parsed.data.roleId,
+    p_collaborator_type: parsed.data.collaboratorType,
+    p_job_title: parsed.data.jobTitle,
+  })
+  revalidatePath(PATH)
+  if (error) return dbFailure(error, ctx.org.id)
   return ok('saved')
 }
