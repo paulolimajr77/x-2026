@@ -362,6 +362,22 @@
       "BR": "Brasil",
       "PT": "Portugal"
     },
+    "currencies": {
+      "BRL": "Real (R$)",
+      "EUR": "Euro (€)"
+    },
+    "locales": {
+      "ptBR": "Português (Brasil)",
+      "ptPT": "Português (Portugal)"
+    },
+    "timezones": {
+      "saoPaulo": "Brasília (UTC−3)",
+      "manaus": "Manaus (UTC−4)",
+      "rioBranco": "Rio Branco (UTC−5)",
+      "noronha": "Fernando de Noronha (UTC−2)",
+      "lisbon": "Lisboa (UTC+0)",
+      "azores": "Açores (UTC−1)"
+    },
     "list": {
       "search": "Pesquisar por nome ou endereço",
       "statusFilter": "Situação",
@@ -383,12 +399,16 @@
     "form": {
       "title": "Nova clínica",
       "name": "Nome da clínica",
-      "slug": "Endereço (letras minúsculas, números e hífen)",
       "country": "País",
       "currency": "Moeda",
       "locale": "Idioma",
       "timezone": "Fuso horário",
       "adminEmail": "E-mail do primeiro administrador",
+      "nameHelp": "O endereço interno é gerado a partir do nome.",
+      "countryHelp": "Define a moeda e os documentos.",
+      "timezoneHelp": "A lista muda consoante o país.",
+      "emailHasAccount": "Este e-mail já tem conta: o convite não pode ser enviado",
+      "emailTaken": "Já existe uma conta com este e-mail. Verificamos antes de criar.",
       "create": "Criar clínica"
     },
     "detail": {
@@ -439,8 +459,7 @@
       "failed": "Não foi possível iniciar a verificação. Atualize a página."
     },
     "errors": {
-      "slugTaken": "Já existe uma clínica com este endereço.",
-      "invalidSlug": "Endereço inválido: use letras minúsculas, números e hífen (3 a 60 caracteres).",
+      "slugTaken": "Já existem demasiadas clínicas com esse nome. Altere um pouco o nome e tente novamente.",
       "invalidName": "Informe o nome da clínica.",
       "invalidCountry": "País, moeda ou idioma inválido.",
       "invalidTimezone": "Fuso horário inválido.",

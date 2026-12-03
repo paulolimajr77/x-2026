@@ -76,14 +76,15 @@ test('administrador com MFA cria a clínica, liga módulo e o convidado entra', 
   await platformLoginWithMfa(page)
 
   const stamp = Date.now()
+  // O endereço interno sai do nome; o carimbo no nome deixa cada rodada com o seu.
+  const clinicName = `GO4 Teste ${stamp}`
   const slug = `go4-teste-${stamp}`
   const adminEmail = `go4-${stamp}@teste.local`
 
   await page.goto('/admin/clinics')
   await page.getByRole('button', { name: ptBR.admin.list.newClinic }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel(ptBR.admin.form.name).fill('GO4 Teste')
-  await dialog.getByLabel(ptBR.admin.form.slug).fill(slug)
+  await dialog.getByLabel(ptBR.admin.form.name).fill(clinicName)
   await dialog.getByLabel(ptBR.admin.form.country).selectOption('PT')
   await dialog.getByLabel(ptBR.admin.form.adminEmail).fill(adminEmail)
   await dialog.getByRole('button', { name: ptBR.admin.form.create }).click()
@@ -136,7 +137,7 @@ test('administrador com MFA cria a clínica, liga módulo e o convidado entra', 
   await expect(guest).toHaveURL(/\/auth\/set-password\?org=/)
   await guest.locator('input[name="password"]').fill(`Senha${stamp}abc`)
   await guest.locator('button[type="submit"]').click()
-  await expect(guest.getByTestId('active-clinic-name')).toHaveText('GO4 Teste')
+  await expect(guest.getByTestId('active-clinic-name')).toHaveText(clinicName)
   // Eventos de acesso do primeiro acesso por convite (§15b).
   const events = await db<{ action: string }>(
     `select l.action from app.audit_log l join auth.users u on u.id = l.actor_user_id
@@ -156,18 +157,86 @@ test('administrador com MFA cria a clínica, liga módulo e o convidado entra', 
   await guestContext.close()
 })
 
-test('clínica recusada mantém país, moeda e idioma escolhidos; reenviar cria assim', async ({
+async function openNewClinic(page: Page) {
+  await page.goto('/admin/clinics')
+  await page.getByRole('button', { name: ptBR.admin.list.newClinic }).click()
+  return page.getByRole('dialog')
+}
+
+const clinicsNamed = (name: string) =>
+  db<{ slug: string }>('select slug from public.organizations where name = $1 order by slug', [
+    name,
+  ])
+
+test('nova clínica: trocar o país troca fuso, moeda e idioma; não há campo de endereço', async ({
+  page,
+}) => {
+  await platformLoginWithMfa(page)
+  const dialog = await openNewClinic(page)
+  const country = dialog.getByLabel(ptBR.admin.form.country)
+  const timezone = dialog.getByLabel(ptBR.admin.form.timezone)
+  const currency = dialog.getByLabel(ptBR.admin.form.currency)
+  const locale = dialog.getByLabel(ptBR.admin.form.locale)
+  const zones = ptBR.admin.timezones
+
+  await expect(dialog.locator('input[name="slug"]')).toHaveCount(0)
+  await expect(dialog.getByText(ptBR.admin.form.nameHelp)).toBeVisible()
+  await expect(dialog.getByText(ptBR.admin.form.countryHelp)).toBeVisible()
+  await expect(dialog.getByText(ptBR.admin.form.timezoneHelp)).toBeVisible()
+
+  await expect(country).toHaveValue('PT')
+  await expect(timezone).toHaveValue('Europe/Lisbon')
+  await expect(timezone.locator('option')).toHaveText([zones.lisbon, zones.azores])
+  await expect(currency).toHaveValue(ptBR.admin.currencies.EUR)
+  await expect(currency).toHaveAttribute('readonly', '')
+  await expect(locale).toHaveValue('pt-PT')
+  await expect(locale.locator('option')).toHaveText([
+    ptBR.admin.locales.ptBR,
+    ptBR.admin.locales.ptPT,
+  ])
+
+  await country.selectOption('BR')
+  await expect(timezone).toHaveValue('America/Sao_Paulo')
+  await expect(timezone.locator('option')).toHaveText([
+    zones.saoPaulo,
+    zones.manaus,
+    zones.rioBranco,
+    zones.noronha,
+  ])
+  await expect(currency).toHaveValue(ptBR.admin.currencies.BRL)
+  await expect(locale).toHaveValue('pt-BR')
+})
+
+test('duas clínicas com o mesmo nome são criadas, com endereços diferentes', async ({ page }) => {
+  test.setTimeout(120_000)
+  const stamp = Date.now()
+  const name = `Clínica Gêmea ${stamp}`
+  await platformLoginWithMfa(page)
+  for (const n of [1, 2]) {
+    const dialog = await openNewClinic(page)
+    await dialog.getByLabel(ptBR.admin.form.name).fill(name)
+    await dialog.getByLabel(ptBR.admin.form.adminEmail).fill(`gemea${n}-${stamp}@teste.local`)
+    await dialog.getByRole('button', { name: ptBR.admin.form.create }).click()
+    await expect(page).toHaveURL(/\/admin\/clinics\/[0-9a-f-]{36}$/)
+  }
+  expect((await clinicsNamed(name)).map((c) => c.slug)).toEqual([
+    `clinica-gemea-${stamp}`,
+    `clinica-gemea-${stamp}-2`,
+  ])
+})
+
+test('e-mail que já tem conta: avisa, não cria, mantém o escolhido; reenviar cria assim', async ({
   page,
 }) => {
   test.setTimeout(120_000)
   const stamp = Date.now()
-  const slug = `recusada-${stamp}`
+  const clinicName = `Clínica Recusada ${stamp}`
+  const slug = `clinica-recusada-${stamp}`
   const adminEmail = `recusada-${stamp}@teste.local`
   await platformLoginWithMfa(page)
-  await page.goto('/admin/clinics')
-  await page.getByRole('button', { name: ptBR.admin.list.newClinic }).click()
-  const dialog = page.getByRole('dialog')
+  const dialog = await openNewClinic(page)
   const name = dialog.getByLabel(ptBR.admin.form.name)
+  const email = dialog.getByLabel(ptBR.admin.form.adminEmail)
   const submit = dialog.getByRole('button', { name: ptBR.admin.form.create })
 
   // A conferência do navegador continua valendo: campo obrigatório vazio não envia nada.
@@ -183,27 +252,41 @@ test('clínica recusada mantém país, moeda e idioma escolhidos; reenviar cria 
   expect(posts).toEqual([])
   page.off('request', countPost)
 
-  await name.fill('Clínica Recusada')
-  await dialog.getByLabel(ptBR.admin.form.slug).fill('clinica-teste-pt')
+  // Escolhas diferentes do padrão, para a prova de que nada volta ao padrão.
+  await name.fill(clinicName)
   const country = dialog.getByLabel(ptBR.admin.form.country)
-  await country.selectOption('PT')
-  await dialog.getByLabel(ptBR.admin.form.locale).selectOption('pt-BR')
-  await dialog.getByLabel(ptBR.admin.form.adminEmail).fill(adminEmail)
+  const timezone = dialog.getByLabel(ptBR.admin.form.timezone)
+  const locale = dialog.getByLabel(ptBR.admin.form.locale)
+  await country.selectOption('BR')
+  await timezone.selectOption('America/Manaus')
+  await locale.selectOption('pt-PT')
+  await email.fill('Prof.PT@teste.local')
+  await expect(email).not.toHaveAttribute('aria-invalid', 'true')
   await submit.click()
-  await expect(page.getByTestId('admin-form-error')).toHaveText(ptBR.admin.errors.slugTaken)
-  await expect(country).toHaveValue('PT')
-  await expect(dialog.locator('input[name="currency"]')).toHaveValue('EUR')
-  await expect(dialog.getByLabel(ptBR.admin.form.locale)).toHaveValue('pt-BR')
-  await expect(name).toHaveValue('Clínica Recusada')
 
-  await dialog.getByLabel(ptBR.admin.form.slug).fill(slug)
+  await expect(page.getByTestId('admin-form-error')).toHaveText(ptBR.admin.form.emailHasAccount)
+  await expect(dialog.getByText(ptBR.admin.form.emailTaken)).toBeVisible()
+  await expect(email).toHaveAttribute('aria-invalid', 'true')
+  await expect(email).toHaveAccessibleDescription(ptBR.admin.form.emailTaken)
+  await expect(page).toHaveURL(/\/admin\/clinics$/)
+  expect(await clinicsNamed(clinicName)).toEqual([])
+  await expect(name).toHaveValue(clinicName)
+  await expect(country).toHaveValue('BR')
+  await expect(timezone).toHaveValue('America/Manaus')
+  await expect(locale).toHaveValue('pt-PT')
+  await expect(dialog.getByLabel(ptBR.admin.form.currency)).toHaveValue(ptBR.admin.currencies.BRL)
+  await expect(email).toHaveValue('Prof.PT@teste.local')
+
+  await email.fill(adminEmail)
   await submit.click()
   await expect(page).toHaveURL(/\/admin\/clinics\/[0-9a-f-]{36}/)
-  const [row] = await db<{ country: string; currency: string; locale: string }>(
-    'select country, currency, locale from public.organizations where slug = $1',
-    [slug],
+  const rows = await db(
+    'select slug, country, currency, locale, timezone from public.organizations where name = $1',
+    [clinicName],
   )
-  expect(row).toEqual({ country: 'PT', currency: 'EUR', locale: 'pt-BR' })
+  expect(rows).toEqual([
+    { slug, country: 'BR', currency: 'BRL', locale: 'pt-PT', timezone: 'America/Manaus' },
+  ])
 
   // Máximo abaixo de quem já está na equipe: o número digitado continua no campo. A segunda
   // pessoa é só deste teste: vincular alguém do seed mudaria o registro de acesso dele nos

@@ -1,30 +1,54 @@
 'use client'
-import { Plus } from 'lucide-react'
+import { Plus, TriangleAlert } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useActionState, useId, useState } from 'react'
 import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
-import { Alert } from '@/components/ui/alert'
+import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { createClinic, type AdminFormState } from '@/lib/admin/actions'
+import { TIMEZONES } from '@/lib/admin/clinic-form'
 import { getCountryConfig, type CountryCode } from '@/lib/country'
-import { CURRENCY_SYMBOL } from './clinic-format'
 
 const INITIAL: AdminFormState = { error: null }
 const FORM_ID = 'new-clinic-form'
 
-function Row({ label, children }: { label: string; children: (id: string) => React.ReactNode }) {
+/** Campo com rótulo e, embaixo, a ajuda ou o erro (ligados ao campo para o leitor de tela). */
+function Row({
+  label,
+  help,
+  error,
+  children,
+}: {
+  label: string
+  help?: string
+  error?: string
+  children: (aria: {
+    id: string
+    'aria-describedby'?: string
+    'aria-invalid'?: true
+  }) => React.ReactNode
+}) {
   const id = useId()
+  const noteId = `${id}-note`
   return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      {children(id)}
-    </div>
+    <Field data-invalid={error ? true : undefined}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      {children({
+        id,
+        'aria-describedby': help || error ? noteId : undefined,
+        'aria-invalid': error ? true : undefined,
+      })}
+      {error ? <FieldError id={noteId}>{error}</FieldError> : null}
+      {!error && help ? <FieldDescription id={noteId}>{help}</FieldDescription> : null}
+    </Field>
   )
 }
+
+const PAIR = 'grid grid-cols-1 gap-4 tab:grid-cols-2 tab:gap-3'
 
 export function NewClinicPanel() {
   const t = useTranslations('admin')
@@ -32,6 +56,7 @@ export function NewClinicPanel() {
   const [country, setCountry] = useState<CountryCode>('PT')
   const cfg = getCountryConfig(country)
   const [state, action, pending] = useActionState(createClinic, INITIAL)
+  const emailTaken = state.error === 'userExists'
 
   return (
     <>
@@ -53,73 +78,70 @@ export function NewClinicPanel() {
           onSubmit={keepValues(action)}
           className="flex flex-col gap-4"
         >
-          <Row label={t('form.name')}>
-            {(id) => <Input id={id} name="name" required maxLength={120} />}
+          {emailTaken ? (
+            <Alert variant="warn" data-testid="admin-form-error">
+              <TriangleAlert aria-hidden="true" />
+              <AlertTitle>{t('form.emailHasAccount')}</AlertTitle>
+            </Alert>
+          ) : null}
+          <Row label={t('form.name')} help={t('form.nameHelp')}>
+            {(aria) => <Input {...aria} name="name" required maxLength={120} />}
           </Row>
-          <Row label={t('form.slug')}>
-            {(id) => (
-              <Input
-                id={id}
-                name="slug"
-                required
-                minLength={3}
-                maxLength={60}
-                pattern="[a-z0-9]+(-[a-z0-9]+)*"
-              />
-            )}
+          <div className={PAIR}>
+            <Row label={t('form.country')} help={t('form.countryHelp')}>
+              {(aria) => (
+                <NativeSelect
+                  {...aria}
+                  name="country"
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value as CountryCode)}
+                >
+                  <NativeSelectOption value="BR">{t('countries.BR')}</NativeSelectOption>
+                  <NativeSelectOption value="PT">{t('countries.PT')}</NativeSelectOption>
+                </NativeSelect>
+              )}
+            </Row>
+            <Row label={t('form.timezone')} help={t('form.timezoneHelp')}>
+              {(aria) => (
+                // A chave por país troca a lista e volta ao fuso padrão dele.
+                <NativeSelect
+                  key={country}
+                  {...aria}
+                  name="timezone"
+                  defaultValue={cfg.defaultTimezone}
+                >
+                  {TIMEZONES[country].map((zone) => (
+                    <NativeSelectOption key={zone.id} value={zone.id}>
+                      {t(zone.labelKey)}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              )}
+            </Row>
+          </div>
+          <div className={PAIR}>
+            <Row label={t('form.currency')}>
+              {/* Só mostra: o servidor tira a moeda do país. */}
+              {(aria) => <Input {...aria} value={t(`currencies.${cfg.currency}`)} readOnly />}
+            </Row>
+            <Row label={t('form.locale')}>
+              {(aria) => (
+                <NativeSelect
+                  key={country}
+                  {...aria}
+                  name="locale"
+                  defaultValue={cfg.defaultLocale}
+                >
+                  <NativeSelectOption value="pt-BR">{t('locales.ptBR')}</NativeSelectOption>
+                  <NativeSelectOption value="pt-PT">{t('locales.ptPT')}</NativeSelectOption>
+                </NativeSelect>
+              )}
+            </Row>
+          </div>
+          <Row label={t('form.adminEmail')} error={emailTaken ? t('form.emailTaken') : undefined}>
+            {(aria) => <Input {...aria} type="email" name="adminEmail" required />}
           </Row>
-          <Row label={t('form.country')}>
-            {(id) => (
-              <NativeSelect
-                id={id}
-                name="country"
-                value={country}
-                onChange={(e) => setCountry(e.target.value as CountryCode)}
-              >
-                <NativeSelectOption value="BR">{t('countries.BR')}</NativeSelectOption>
-                <NativeSelectOption value="PT">{t('countries.PT')}</NativeSelectOption>
-              </NativeSelect>
-            )}
-          </Row>
-          <Row label={t('form.currency')}>
-            {(id) => (
-              <Input
-                id={id}
-                name="currency"
-                value={cfg.currency}
-                readOnly
-                aria-label={CURRENCY_SYMBOL[cfg.currency]}
-                className="bg-muted"
-              />
-            )}
-          </Row>
-          <Row label={t('form.locale')}>
-            {(id) => (
-              <NativeSelect
-                id={id}
-                key={`l-${country}`}
-                name="locale"
-                defaultValue={cfg.defaultLocale}
-              >
-                <NativeSelectOption value="pt-BR">pt-BR</NativeSelectOption>
-                <NativeSelectOption value="pt-PT">pt-PT</NativeSelectOption>
-              </NativeSelect>
-            )}
-          </Row>
-          <Row label={t('form.timezone')}>
-            {(id) => (
-              <Input
-                id={id}
-                key={`t-${country}`}
-                name="timezone"
-                defaultValue={cfg.defaultTimezone}
-              />
-            )}
-          </Row>
-          <Row label={t('form.adminEmail')}>
-            {(id) => <Input id={id} type="email" name="adminEmail" required />}
-          </Row>
-          {state.error ? (
+          {state.error && !emailTaken ? (
             <Alert variant="danger" data-testid="admin-form-error">
               {t(`errors.${state.error as 'generic'}`)}
             </Alert>

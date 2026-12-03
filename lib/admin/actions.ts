@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { createWithFreeSlug, newClinicSchema, slugify } from '@/lib/admin/clinic-form'
 import { requirePlatformAdmin } from '@/lib/admin/guard'
 import { acceptPath } from '@/lib/auth/accept-params'
 import { canonicalOrigin } from '@/lib/auth/origin'
@@ -13,6 +14,7 @@ import { createAuditedServerClient } from '@/lib/supabase/server'
 import { getCountryConfig } from '@/lib/country'
 import { sendEmail } from '@/lib/email/send'
 import { inviteEmail, type EmailLocale } from '@/lib/email/templates'
+import { logError } from '@/lib/observability/log-error'
 
 export type AdminFormState = { error: string | null }
 
@@ -24,7 +26,6 @@ const text = (fd: FormData, name: string) => {
 // Código de erro do banco (message) -> chave do texto em messages › admin.errors.
 const KNOWN_ERRORS: Record<string, string> = {
   slug_taken: 'slugTaken',
-  invalid_slug: 'invalidSlug',
   invalid_name: 'invalidName',
   invalid_country_currency: 'invalidCountry',
   invalid_locale: 'invalidCountry',
@@ -97,24 +98,47 @@ async function inviteFirstAdmin(
   return sent.ok ? null : sent.error === 'not_configured' ? 'emailNotConfigured' : 'inviteFailed'
 }
 
+/** Recusa na criação da clínica: o que não tem texto próprio vai para o registro de erros. */
+function createFailure(error: { code?: string; message: string } | null): AdminFormState {
+  const key = errorKey(error?.message)
+  if (key === 'generic') {
+    logError(new Error(`createClinic: ${error?.code ?? ''} ${error?.message ?? 'sem retorno'}`), {
+      route: 'admin.createClinic',
+    })
+  }
+  return { error: key }
+}
+
 export async function createClinic(_prev: AdminFormState, fd: FormData): Promise<AdminFormState> {
   const client = await db()
-  const country = text(fd, 'country') === 'BR' ? 'BR' : 'PT'
-  const cfg = getCountryConfig(country)
-  const email = text(fd, 'adminEmail')
-  if (!email || email.length > 320 || !email.includes('@')) return { error: 'invalidEmail' }
-
-  const { data, error } = await client.rpc('platform_create_clinic', {
-    p_name: text(fd, 'name'),
-    p_slug: text(fd, 'slug'),
-    p_country: country,
-    p_currency: text(fd, 'currency') || cfg.currency,
-    p_locale: text(fd, 'locale') || cfg.defaultLocale,
-    p_timezone: text(fd, 'timezone') || cfg.defaultTimezone,
+  const parsed = newClinicSchema.safeParse({
+    name: text(fd, 'name'),
+    country: text(fd, 'country'),
+    locale: text(fd, 'locale'),
+    timezone: text(fd, 'timezone'),
+    adminEmail: text(fd, 'adminEmail'),
   })
-  if (error || typeof data !== 'string') return { error: errorKey(error?.message) }
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'generic' }
+  const input = parsed.data
 
-  const inviteError = await inviteFirstAdmin(client, data, email)
+  // E-mail que já tem conta não pode receber o convite: recusa ANTES de criar a clínica.
+  const account = await client.rpc('platform_email_has_account', { p_email: input.adminEmail })
+  if (account.error || typeof account.data !== 'boolean') return createFailure(account.error)
+  if (account.data) return { error: 'userExists' }
+
+  const { data, error } = await createWithFreeSlug(slugify(input.name), (slug) =>
+    client.rpc('platform_create_clinic', {
+      p_name: input.name,
+      p_slug: slug,
+      p_country: input.country,
+      p_currency: getCountryConfig(input.country).currency,
+      p_locale: input.locale,
+      p_timezone: input.timezone,
+    }),
+  )
+  if (error || typeof data !== 'string') return createFailure(error)
+
+  const inviteError = await inviteFirstAdmin(client, data, input.adminEmail)
   revalidatePath('/admin', 'layout')
   // A clínica já existe; se o convite falhou, a tela dela deixa tentar de novo.
   redirect(`/admin/clinics/${data}${inviteError ? `?erro=${inviteError}` : ''}`)
