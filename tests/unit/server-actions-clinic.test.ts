@@ -16,7 +16,7 @@ import * as agenda from '@/lib/agenda/actions'
 import { saveAppearance } from '@/lib/appearance/actions'
 import * as clinic from '@/lib/clinic/actions'
 import * as hours from '@/lib/clinic/hours-actions'
-import { setPaymentMethodAccepted } from '@/lib/clinic/payment-actions'
+import * as payments from '@/lib/clinic/payment-actions'
 import * as patients from '@/lib/patients/actions'
 import * as roles from '@/lib/roles/actions'
 import * as rooms from '@/lib/rooms-actions'
@@ -105,7 +105,9 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     setSuggestedHolidayOn: (o) => hours.setSuggestedHolidayOn(o, 'carnival', true),
   },
   'lib/clinic/payment-actions.ts': {
-    setPaymentMethodAccepted: (o) => setPaymentMethodAccepted(o, 'mbway', false),
+    setPaymentMethodAccepted: (o) => payments.setPaymentMethodAccepted(o, 'mbway', false),
+    createPaymentMethod: (o) => payments.createPaymentMethod(o, 'Cheque'),
+    renamePaymentMethod: (o) => payments.renamePaymentMethod(o, 'mbway', 'MB'),
   },
   'lib/patients/actions.ts': {
     createPatient: (o) => patients.createPatient(o, ANY, form()),
@@ -225,6 +227,17 @@ describe('cada ação protegida recusa tela de outra clínica', () => {
     expect(result.error).not.toBe('clinicChanged')
     if (name in ANY_MEMBER) expect(spies.audited).toHaveBeenCalled()
     else expect(spies.permission).toHaveBeenCalled()
+  })
+})
+
+describe('formas de pagamento: sem a permissão nada é gravado', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it.each(Object.entries(PROTECTED['lib/clinic/payment-actions.ts']))('%s', async (_, call) => {
+    spies.permission.mockResolvedValueOnce({ allowed: false, scope: 'team' })
+    expect((await call(B as never)).error).toBe('forbidden')
+    expect(spies.audited).not.toHaveBeenCalled()
+    expect(spies.revalidate).not.toHaveBeenCalled()
   })
 })
 

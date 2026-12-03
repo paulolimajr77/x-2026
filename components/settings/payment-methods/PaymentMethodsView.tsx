@@ -1,27 +1,34 @@
 'use client'
-import { Wallet } from 'lucide-react'
+import { Pencil, Plus, Wallet } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
+import { SettingsHeader } from '@/components/settings/SettingsHeader'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { Switch } from '@/components/ui/switch'
 import { setPaymentMethodAccepted } from '@/lib/clinic/payment-actions'
 import type { PaymentMethodKey } from '@/lib/country'
-import { PAYMENT_METHOD_GROUPS, groupedPaymentMethods } from '@/lib/payment-methods'
+import {
+  PAYMENT_METHOD_GROUPS,
+  groupedPaymentMethods,
+  type ClinicPaymentMethod,
+} from '@/lib/payment-methods'
+import { PaymentMethodPanel } from './PaymentMethodPanel'
+
+type Panel = { method: ClinicPaymentMethod | null } | null
 
 /**
- * Duas colunas: Aceitos e Não aceitos. Onde o país tem convênios e plataformas, cada coluna
- * separa os dois grupos. Remover/Aceitar grava na hora (a página se atualiza).
+ * Uma lista só: a chave da linha liga/desliga a forma (que não muda de lugar) e grava na hora;
+ * o lápis abre o painel com o nome. Quem não edita vê só o estado de cada forma.
  */
 export function PaymentMethodsView({
-  all,
-  accepted,
+  methods,
   canEdit,
 }: {
-  all: readonly PaymentMethodKey[]
-  accepted: readonly PaymentMethodKey[]
+  methods: readonly ClinicPaymentMethod[]
   canEdit: boolean
 }) {
   const t = useTranslations('paymentSettings')
@@ -29,12 +36,14 @@ export function PaymentMethodsView({
   const clinic = useRenderedClinic()
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  const [panel, setPanel] = useState<Panel>(null)
 
-  const acceptedSet = new Set<string>(accepted)
-  const refused = all.filter((m) => !acceptedSet.has(m))
-  const hasPlatforms = groupedPaymentMethods(all).platforms.length > 0
+  const grouped = groupedPaymentMethods(methods)
+  const hasPlatforms = grouped.platforms.length > 0
 
-  function change(key: PaymentMethodKey, value: boolean) {
+  function change(key: string, value: boolean) {
+    // Sem desabilitar a chave: quem usa o teclado perderia o foco.
+    if (pending) return
     setError(null)
     startTransition(async () => {
       const result = await setPaymentMethodAccepted(clinic, key, value)
@@ -44,94 +53,118 @@ export function PaymentMethodsView({
     })
   }
 
-  function column(kind: 'accepted' | 'refused', methods: readonly PaymentMethodKey[]) {
-    const grouped = groupedPaymentMethods(methods)
+  function row(m: ClinicPaymentMethod) {
+    const standard = m.custom ? null : (m.key as PaymentMethodKey)
+    const name = m.name ?? (standard ? tm(standard) : m.key)
     return (
-      <Card
-        data-testid={`column-${kind}`}
-        role="region"
-        aria-labelledby={`col-${kind}`}
-        className="min-w-0"
+      <li
+        key={m.key}
+        data-testid={`method-${m.key}`}
+        data-accepted={m.accepted}
+        className="flex items-center gap-3 border-t py-3"
       >
-        <CardContent className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <h2 id={`col-${kind}`} className="text-[1.1em] font-semibold">
-              {kind === 'accepted' ? t('acceptedTitle') : t('notAcceptedTitle')}
-            </h2>
-            <Badge variant="brand" data-testid={`counter-${kind}`}>
-              {kind === 'accepted'
-                ? t('counter', { accepted: methods.length, total: all.length })
-                : methods.length}
-            </Badge>
-          </div>
-          {PAYMENT_METHOD_GROUPS.filter((g) => g === 'means' || hasPlatforms).map((group) => {
-            const items = grouped[group]
-            return (
-              <div key={group} data-testid={`group-${kind}-${group}`}>
+        <span
+          aria-hidden="true"
+          className="flex size-9 flex-none items-center justify-center rounded-lg bg-primary-soft text-primary-ink"
+        >
+          <Wallet className="size-[18px]" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p
+            data-testid="method-name"
+            className={`font-bold break-words ${m.accepted ? 'text-ink' : 'text-muted-foreground'}`}
+          >
+            {name}
+          </p>
+          <p className="text-xs break-words text-muted-foreground">
+            {standard ? t(`hints.${standard}`) : t('customHint')}
+          </p>
+          <p data-testid="method-status" className="text-xs font-bold text-muted-foreground">
+            {m.accepted ? t('on') : t('off')}
+          </p>
+        </div>
+        {canEdit ? (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t('edit', { name })}
+              onClick={() => setPanel({ method: m })}
+            >
+              <Pencil aria-hidden="true" />
+            </Button>
+            <Switch
+              checked={m.accepted}
+              aria-busy={pending}
+              aria-label={t('toggle', { name })}
+              onCheckedChange={(value) => change(m.key, value)}
+            />
+          </>
+        ) : null}
+      </li>
+    )
+  }
+
+  return (
+    <>
+      <SettingsHeader
+        title={t('title')}
+        subtitle={<span data-testid="payment-notice">{t('notice')}</span>}
+        actions={
+          canEdit ? (
+            <Button
+              type="button"
+              data-testid="payment-new"
+              onClick={() => setPanel({ method: null })}
+            >
+              <Plus aria-hidden="true" />
+              {t('new')}
+            </Button>
+          ) : null
+        }
+      />
+      <div className="flex flex-col gap-4">
+        {!canEdit ? <p className="text-muted-foreground">{t('readOnly')}</p> : null}
+        {error ? <Alert variant="danger">{t(`errors.${error}` as never)}</Alert> : null}
+        <Card
+          data-testid="payment-list"
+          role="region"
+          aria-labelledby="payment-list-title"
+          className="min-w-0"
+        >
+          <CardContent className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="payment-list-title" className="text-[1.1em] font-semibold">
+                {t('listTitle')}
+              </h2>
+              <Badge variant="brand" data-testid="counter-accepted">
+                {t('counter', {
+                  accepted: methods.filter((m) => m.accepted).length,
+                  total: methods.length,
+                })}
+              </Badge>
+            </div>
+            {PAYMENT_METHOD_GROUPS.filter((g) => g === 'means' || hasPlatforms).map((group) => (
+              <div key={group} data-testid={`group-${group}`}>
                 {hasPlatforms ? (
                   <h3 className="border-t pt-3 pb-1 text-sm font-bold text-muted-foreground">
                     {t(`groups.${group}`)}
                   </h3>
                 ) : null}
-                {items.length === 0 ? (
-                  <p className="border-t py-3 text-muted-foreground">
-                    {kind === 'refused'
-                      ? group === 'means'
-                        ? t('emptyMeans')
-                        : t('emptyPlatforms')
-                      : t('emptyAccepted')}
-                  </p>
-                ) : (
-                  <ul>
-                    {items.map((m) => (
-                      <li
-                        key={m}
-                        data-testid={`method-${m}`}
-                        className="flex items-center gap-3 border-t py-3"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="flex size-9 flex-none items-center justify-center rounded-lg bg-primary-soft text-primary-ink"
-                        >
-                          <Wallet className="size-[18px]" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="font-bold break-words text-ink">{tm(m)}</p>
-                          <p className="text-xs break-words text-muted-foreground">
-                            {t(`hints.${m}`)}
-                          </p>
-                        </div>
-                        {canEdit ? (
-                          <Button
-                            type="button"
-                            variant={kind === 'accepted' ? 'outline' : 'default'}
-                            disabled={pending}
-                            onClick={() => change(m, kind === 'refused')}
-                            aria-label={`${kind === 'accepted' ? t('remove') : t('accept')}: ${tm(m)}`}
-                          >
-                            {kind === 'accepted' ? t('remove') : t('accept')}
-                          </Button>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <ul>{grouped[group].map(row)}</ul>
               </div>
-            )
-          })}
-        </CardContent>
-      </Card>
-    )
-  }
-
-  return (
-    <div className="flex flex-col gap-4">
-      {!canEdit ? <p className="text-muted-foreground">{t('readOnly')}</p> : null}
-      {error ? <Alert variant="danger">{t(`errors.${error}` as never)}</Alert> : null}
-      <div className="grid items-start gap-4 desk:grid-cols-2">
-        {column('accepted', accepted)}
-        {column('refused', refused)}
+            ))}
+          </CardContent>
+        </Card>
       </div>
-    </div>
+      {panel ? (
+        <PaymentMethodPanel
+          key={panel.method?.key ?? 'new'}
+          method={panel.method}
+          onClose={() => setPanel(null)}
+        />
+      ) : null}
+    </>
   )
 }

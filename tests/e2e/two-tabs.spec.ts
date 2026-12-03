@@ -180,13 +180,13 @@ test('botões (confirmar horários, retirar feriado) não agem na outra clínica
   expect(await snapshot()).toEqual(before)
 })
 
-test('botões (retirar forma de pagamento, arquivar sala) não agem na outra clínica', async ({
+test('botões (desligar forma de pagamento, arquivar sala) não agem na outra clínica', async ({
   page,
   context,
 }) => {
   await login(page)
   await page.goto('/configuracoes/pagamentos')
-  const remove = page.getByTestId('column-accepted').getByRole('button').first()
+  const remove = page.getByTestId('payment-list').getByRole('switch').first()
   await expect(remove).toBeVisible()
   const before = await snapshot()
 
@@ -203,6 +203,26 @@ test('botões (retirar forma de pagamento, arquivar sala) não agem na outra cl�
   await page.getByTestId('room-archive-confirm').click()
   await expect(page.getByRole('alert').filter({ hasText: CHANGED })).toBeVisible()
   expect(await snapshot()).toEqual(before)
+})
+
+test('Formas de pagamento: criar depois da troca é recusado e o nome fica', async ({
+  page,
+  context,
+}) => {
+  const t = ptPT.paymentSettings
+  await login(page)
+  await page.goto('/configuracoes/pagamentos')
+  await page.getByTestId('payment-new').click()
+  const panel = page.getByTestId('side-panel')
+  await panel.getByLabel(t.panel.name, { exact: true }).fill('Cheque da A')
+  const before = await snapshot()
+
+  await switchInOtherTab(context, B)
+  await panel.getByRole('button', { name: t.panel.save, exact: true }).click()
+
+  await expect.soft(refused(panel)).toBeVisible()
+  expect(await snapshot()).toEqual(before)
+  await expect(panel.getByLabel(t.panel.name, { exact: true })).toHaveValue('Cheque da A')
 })
 
 test('a tela redesenhada depois da troca não leva o rascunho da A para a B', async ({
