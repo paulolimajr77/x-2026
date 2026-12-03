@@ -5,6 +5,7 @@
 // Quem decide o que cada um vê é o banco (RLS) e o servidor (getActiveOrg, requirePermission).
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { sessionForwardHeaders } from '@/lib/auth/forward-headers'
 import { supabasePublicEnv } from '@/lib/supabase/env'
 
 const PUBLIC_EXACT = new Set(['/login', '/login/recuperar', '/api/health'])
@@ -19,6 +20,10 @@ export async function proxy(request: NextRequest) {
   const { url, anonKey } = supabasePublicEnv()
 
   const supabase = createServerClient(url, anonKey, {
+    // A renovação da sessão regrava o aparelho dela: vai o do navegador, não o do servidor.
+    global: {
+      headers: sessionForwardHeaders(request.headers, process.env.TRUSTED_CLIENT_IP_HEADER),
+    },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (toSet, headers) => {

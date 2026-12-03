@@ -5,6 +5,7 @@ import {
   inviteLinkType,
   inviteSchema,
   mapTeamDbError,
+  professionalInfoSchema,
   usagePercent,
 } from '@/lib/team/schema'
 
@@ -80,5 +81,29 @@ describe('inviteLinkType / usagePercent', () => {
     expect(usagePercent(1, 2)).toBe(50)
     expect(usagePercent(5, 2)).toBe(100)
     expect(usagePercent(0, 0)).toBe(0)
+  })
+})
+
+describe('dados profissionais do membro', () => {
+  const info = { council: ' Ordem ', councilNumber: '', specialty: '', agendaColor: 'blue' }
+
+  it('apara e transforma vazio em null; cor vazia = não mexe', () => {
+    expect(professionalInfoSchema.parse(info)).toEqual({
+      council: 'Ordem',
+      councilNumber: null,
+      specialty: null,
+      agendaColor: 'blue',
+    })
+    expect(professionalInfoSchema.parse({ ...info, agendaColor: '' }).agendaColor).toBeNull()
+  })
+
+  it.each([
+    ['council', 'x'.repeat(41), 'tooLong'],
+    ['councilNumber', 'x'.repeat(31), 'tooLong'],
+    ['specialty', 'x'.repeat(61), 'tooLong'],
+    ['agendaColor', 'violet', 'invalidValue'],
+  ])('recusa %s', (field, value, code) => {
+    const result = professionalInfoSchema.safeParse({ ...info, [field]: value })
+    expect(result.error?.issues[0]).toMatchObject({ path: [field], message: code })
   })
 })

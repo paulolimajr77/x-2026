@@ -2,7 +2,7 @@ import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { RoleEditor } from '@/components/settings/roles/RoleEditor'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
-import { getActiveOrg, getMyPermissions, requirePermission } from '@/lib/auth/guards'
+import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { duplicateState } from '@/lib/permissions/matrix'
 import { isClinicAdmin } from '@/lib/roles/admin'
 import { readRole } from '@/lib/roles/read'
@@ -16,9 +16,9 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 export default async function NewRolePage({ searchParams }: Props) {
   const org = await getActiveOrg()
   if (!org) notFound()
-  await requirePermission('clinic_settings.roles_view')
-  if (!(await isClinicAdmin(await createSupabaseServerClient(), org.id))) notFound()
   const grants = await getMyPermissions()
+  if (!grants.has('clinic_settings.roles_view')) notFound()
+  if (!(await isClinicAdmin(await createSupabaseServerClient(), org.id))) notFound()
   const { from } = await searchParams
   const source = typeof from === 'string' ? await readRole(org.id, from) : null
   if (from !== undefined && !source) notFound()

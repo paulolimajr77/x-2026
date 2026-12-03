@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { displayName, initials } from '@/lib/display-name'
-import { loadClinicCity, loadMyRoleName } from '@/lib/tenancy/shell-data'
+import { loadClinicCity, loadMyProfileName, loadMyRoleName } from '@/lib/tenancy/shell-data'
 
 describe('nome e iniciais na casca', () => {
   it('usa o full_name dos dados da conta; sem ele, a parte do e-mail antes do "@"', () => {
@@ -63,6 +63,15 @@ describe('leituras da casca (sempre presas à clínica ativa)', () => {
   it('sem vínculo ou sem perfil: nome do perfil vazio', async () => {
     expect(await loadMyRoleName(fakeDb(null).db, 'org-a', 'user-1')).toBe('')
     expect(await loadMyRoleName(fakeDb({ roles: null }).db, 'org-a', 'user-1')).toBe('')
+  })
+
+  it('o nome é o da própria pessoa: o preferido, senão o completo', async () => {
+    const { db, calls } = fakeDb({ preferred_name: ' Jô ', full_name: 'Joana Silva' })
+    expect(await loadMyProfileName(db, 'org-a', 'user-1')).toBe('Jô')
+    expect(calls[0]).toMatchObject({ table: 'user_profiles', filters: [['user_id', 'user-1']] })
+    const full = fakeDb({ preferred_name: '  ', full_name: 'Joana Silva' })
+    expect(await loadMyProfileName(full.db, 'org-a', 'user-1')).toBe('Joana Silva')
+    expect(await loadMyProfileName(fakeDb(null).db, 'org-a', 'user-1')).toBeNull()
   })
 
   it('a cidade vem dos dados da clínica pedida', async () => {

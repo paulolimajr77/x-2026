@@ -2,17 +2,17 @@ import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { SettingsMenu } from '@/components/settings/SettingsNav'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
-import { visibleSettingsGroups } from '@/lib/settings-nav'
+import { settingsMenuGroups } from '@/lib/settings-nav'
 
 // Área de Configurações: menu interno filtrado pelas permissões do usuário (uma consulta,
-// dividida com o menu principal). Sem nenhuma tela de configuração liberada: a área some
-// (404). Cada página confere a sua própria permissão de novo.
+// dividida com o menu principal). Sem nenhuma tela de configuração liberada não há submenu:
+// resta só "Meu perfil", aberto pelo menu do usuário. Cada página confere a própria permissão
+// no servidor (as outras respondem 404).
 export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
   const org = await getActiveOrg()
   if (!org) notFound()
   const [grants, t] = await Promise.all([getMyPermissions(), getTranslations('settingsNav')])
-  const groups = visibleSettingsGroups((key) => grants.has(key))
-  if (groups.length === 0) notFound()
+  const groups = settingsMenuGroups((key) => grants.has(key))
 
   const view = groups.map((g) => ({
     group: g.group,
@@ -26,7 +26,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
 
   return (
     <div className="flex flex-1 items-stretch max-desk:flex-col">
-      <SettingsMenu groups={view} title={t('title')} />
+      {view.length > 0 ? <SettingsMenu groups={view} title={t('title')} /> : null}
       <main className="min-w-0 flex-1 px-7 pt-6 pb-12 max-tab:px-3.5 max-tab:pt-4">{children}</main>
     </div>
   )

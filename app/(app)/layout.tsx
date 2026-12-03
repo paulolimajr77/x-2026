@@ -5,13 +5,14 @@ import { AppShell } from '@/components/layout/AppShell'
 import { RootAppearance } from '@/components/layout/RootAppearance'
 import type { SidebarItem } from '@/components/layout/Sidebar'
 import { ShellClinic } from '@/components/tenancy/ClinicScope'
+import { supportContacts } from '@/lib/account/support'
 import { loadAppearance } from '@/lib/appearance/read'
 import { THEME_COOKIE, rootAppearance } from '@/lib/appearance/schema'
 import { getActiveOrg, getMyPermissions, getUserOrgs, hasModule } from '@/lib/auth/guards'
 import { displayName } from '@/lib/display-name'
 import { NAV, neededModules, neededPermissions, visibleNav } from '@/lib/nav'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
-import { loadClinicCity, loadMyRoleName } from '@/lib/tenancy/shell-data'
+import { loadClinicCity, loadMyProfileName, loadMyRoleName } from '@/lib/tenancy/shell-data'
 
 // Área logada. O layout não é a barreira de segurança (não roda de novo em toda navegação):
 // cada página e ação confere de novo no servidor (getActiveOrg / requirePermission) e o
@@ -27,16 +28,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // As permissões vêm numa consulta só (my_permissions); o menu não pergunta chave por chave.
   const moduleKeys = neededModules(NAV)
   const db = await createSupabaseServerClient()
-  const [grants, moduleResults, t, roleName, city, appearance, cookieStore] = await Promise.all([
-    getMyPermissions(),
-    Promise.all(moduleKeys.map((m) => hasModule(m))),
-    getTranslations(),
-    // Do próprio vínculo, na clínica ativa conferida no servidor.
-    loadMyRoleName(db, org.id, user.id),
-    loadClinicCity(db, org.id),
-    loadAppearance(db, org.id),
-    cookies(),
-  ])
+  const [grants, moduleResults, t, roleName, profileName, city, appearance, cookieStore] =
+    await Promise.all([
+      getMyPermissions(),
+      Promise.all(moduleKeys.map((m) => hasModule(m))),
+      getTranslations(),
+      // Do próprio vínculo, na clínica ativa conferida no servidor.
+      loadMyRoleName(db, org.id, user.id),
+      loadMyProfileName(db, org.id, user.id),
+      loadClinicCity(db, org.id),
+      loadAppearance(db, org.id),
+      cookies(),
+    ])
   // Aparência da clínica ativa; o tema que a pessoa escolheu neste navegador vale por cima.
   const look = rootAppearance(appearance, cookieStore.get(THEME_COOKIE)?.value)
   const allowed = new Set(neededPermissions(NAV).filter((k) => grants.has(k)))
@@ -60,7 +63,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         items={items}
         org={{ ...org, city }}
         orgs={orgs}
-        user={{ name: displayName(user.user_metadata, user.email), roleName }}
+        user={{
+          name: profileName ?? displayName(user.user_metadata, user.email),
+          roleName,
+          support: supportContacts(process.env),
+        }}
         theme={look.attributes['data-theme']}
       >
         <ShellClinic orgId={org.id}>{children}</ShellClinic>

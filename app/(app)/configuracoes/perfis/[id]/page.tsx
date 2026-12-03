@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import { RoleEditor } from '@/components/settings/roles/RoleEditor'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
-import { getActiveOrg, getMyPermissions, requirePermission } from '@/lib/auth/guards'
+import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { isClinicAdmin } from '@/lib/roles/admin'
 import { readRole } from '@/lib/roles/read'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
@@ -13,8 +13,8 @@ type Props = { params: Promise<{ id: string }> }
 export default async function RolePage({ params }: Props) {
   const org = await getActiveOrg()
   if (!org) notFound()
-  await requirePermission('clinic_settings.roles_view')
   const grants = await getMyPermissions()
+  if (!grants.has('clinic_settings.roles_view')) notFound()
   const role = await readRole(org.id, (await params).id)
   if (!role) notFound()
   const canEdit = await isClinicAdmin(await createSupabaseServerClient(), org.id)

@@ -516,7 +516,8 @@
     "appearance": "Aparência",
     "import": "Importar dados",
     "openMenu": "Menu de definições",
-    "closeMenu": "Fechar menu de definições"
+    "closeMenu": "Fechar menu de definições",
+    "myProfile": "Meu perfil"
   },
   "clinicProfile": {
     "title": "Dados da clínica",
@@ -1089,7 +1090,9 @@
       "send": "Enviar convite",
       "sending": "Enviando...",
       "lastSeat": "Esta pessoa vai ocupar o último utilizador do plano. Ela recebe um e-mail para criar a senha.",
-      "fullBlocked": "O plano não tem mais utilizadores livres."
+      "fullBlocked": "O plano não tem mais utilizadores livres.",
+      "colorUnused": "Cor na agenda escolhida automaticamente (ainda não usada). Pode ser mudada depois.",
+      "colorLeastUsed": "Cor na agenda escolhida automaticamente (a menos usada). Pode ser mudada depois."
     },
     "fields": {
       "email": "E-mail",
@@ -1102,7 +1105,10 @@
       "collaboratorType": "Tipo de colaborador",
       "message": "Mensagem para a pessoa (opcional)",
       "messagePlaceholder": "Bem-vindo(a) à equipa!",
-      "messageCount": "{count} de 280"
+      "messageCount": "{count} de 280",
+      "council": "Ordem profissional",
+      "councilNumber": "Número de registo",
+      "specialty": "Especialidade"
     },
     "collaborator": {
       "administrative": {
@@ -1157,7 +1163,8 @@
       "title": "Editar pessoa",
       "save": "Salvar",
       "saving": "Salvando...",
-      "deactivate": "Inativar pessoa"
+      "deactivate": "Inativar pessoa",
+      "subtitle": "A própria pessoa também pode mudar a cor em Meu perfil."
     },
     "cancel": "Cancelar",
     "notices": {
@@ -1332,6 +1339,137 @@
       "restrictedPermission": "Há um acesso restrito que só quem já o tem pode permitir.",
       "permissionDependency": "Há uma permissão sem outra de que ela depende. Confira os acessos.",
       "invalidValue": "Confira os campos."
+    }
+  },
+  "userMenu": {
+    "profile": "Meu perfil",
+    "support": "Ajuda e suporte"
+  },
+  "support": {
+    "title": "Ajuda e suporte",
+    "description": "Fale connosco por um destes canais.",
+    "whatsapp": "WhatsApp",
+    "email": "E-mail",
+    "openWhatsapp": "Abrir WhatsApp",
+    "openEmail": "Escrever e-mail",
+    "copy": "Copiar",
+    "copied": "Copiado"
+  },
+  "agendaColors": {
+    "label": "Cor na agenda",
+    "hint": "O ponto marca as cores já usadas por colegas.",
+    "repeated": "Outra pessoa já usa esta cor. Pode manter assim.",
+    "usedByColleague": "{color} (já usada por um colega)",
+    "petrol": "Verde-petróleo",
+    "blue": "Azul",
+    "terracotta": "Terracota",
+    "wine": "Vinho",
+    "green": "Verde",
+    "mustard": "Mostarda",
+    "red": "Vermelho",
+    "indigo": "Índigo",
+    "cyan": "Ciano",
+    "brown": "Castanho",
+    "slate": "Cinzento-azulado",
+    "pink": "Rosa"
+  },
+  "myProfile": {
+    "title": "Meu perfil",
+    "subtitle": "Os seus dados e preferências. Cargo e acessos são definidos por quem administra.",
+    "save": "Guardar",
+    "saving": "A guardar...",
+    "saved": "Dados guardados.",
+    "noJobTitle": "Sem cargo informado",
+    "role": "Perfil {role}",
+    "tabsLabel": "Secções do perfil",
+    "tabs": {
+      "data": "Meus dados",
+      "professional": "Profissional",
+      "preferences": "Preferências",
+      "security": "Segurança"
+    },
+    "data": {
+      "note": "Cargo e perfil de acesso são definidos por quem administra a conta.",
+      "emailHint": "É o início de sessão da pessoa e não pode ser alterado. Para trocar, convide de novo.",
+      "emergency": "Contacto de emergência",
+      "address": "Morada"
+    },
+    "fields": {
+      "fullName": "Nome completo",
+      "preferredName": "Como prefere que lhe chamem",
+      "email": "E-mail de acesso",
+      "phone": "Telemóvel ou WhatsApp",
+      "birthDate": "Data de nascimento (opcional)",
+      "taxId": "NIF (opcional)",
+      "emergencyName": "Nome do contacto",
+      "emergencyPhone": "Telefone do contacto",
+      "postalCode": "Código postal",
+      "state": "Distrito",
+      "city": "Localidade",
+      "district": "Freguesia",
+      "street": "Rua",
+      "streetNumber": "Número",
+      "complement": "Andar ou complemento"
+    },
+    "professional": {
+      "title": "Profissional",
+      "council": "Ordem profissional",
+      "councilNumber": "Número",
+      "specialty": "Especialidade",
+      "empty": "Não indicado",
+      "note": "Definidos por quem administra a conta.",
+      "color": "Cor na agenda"
+    },
+    "preferences": {
+      "note": "Ajustes pessoais da sua Agenda. Não mudam nada para o resto da equipa.",
+      "account": "Na conta",
+      "device": "Neste aparelho",
+      "view": "Vista inicial da Agenda",
+      "viewHint": "Automática: Dia no telemóvel, Semana no computador.",
+      "views": {
+        "auto": "Automática",
+        "day": "Dia",
+        "three_days": "3 dias",
+        "week": "Semana",
+        "month": "Mês",
+        "rooms": "Salas"
+      },
+      "panel": "Painel de profissionais da Agenda",
+      "panelHint": "Automático recolhe a partir de 7 profissionais. Fica guardado ao escolher.",
+      "panels": {
+        "auto": "Automático",
+        "open": "Aberto",
+        "collapsed": "Recolhido"
+      }
+    },
+    "security": {
+      "methods": "Métodos de entrada",
+      "email": "E-mail de acesso: {email}",
+      "password": "Palavra-passe",
+      "passwordSet": "Entrada por e-mail e palavra-passe.",
+      "passwordUnset": "Não definida.",
+      "changePassword": "Mudar palavra-passe",
+      "createPassword": "Criar palavra-passe",
+      "connected": "Ligado.",
+      "sessions": "Sessões ativas · {count}",
+      "device": "{browser} em {os}",
+      "unknown": "Aparelho não identificado",
+      "lastUsed": "Último acesso: {when}",
+      "thisDevice": "Este aparelho",
+      "end": "Terminar",
+      "endAll": "Terminar todas",
+      "expiry": "Uma sessão expira após 7 dias sem uso. \"Terminar todas\" mantém só este aparelho."
+    },
+    "errors": {
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+      "generic": "Não foi possível concluir agora. Tente novamente.",
+      "forbidden": "Não pode fazer essa alteração.",
+      "invalidValue": "Confira os campos.",
+      "required": "Preencha este campo.",
+      "tooLong": "Texto longo demais.",
+      "invalidPhone": "Indique um número de telefone válido.",
+      "invalidDate": "Indique uma data válida.",
+      "cannotEndCurrent": "A sessão deste aparelho termina em \"Sair\"."
     }
   }
 }

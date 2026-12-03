@@ -6,6 +6,7 @@ import type { SupabaseClient, User } from '@supabase/supabase-js'
 import { cookies, headers } from 'next/headers'
 import { cache } from 'react'
 import { createAuditFetch, type AuditOrigin } from '@/lib/audit/context'
+import { sessionForwardHeaders } from '@/lib/auth/forward-headers'
 import { supabasePublicEnv } from './env'
 
 type ServerClientOptions = {
@@ -24,6 +25,8 @@ export async function createSupabaseServerClient(
 ): Promise<SupabaseClient> {
   const cookieStore = await cookies()
   const { url, anonKey } = supabasePublicEnv()
+  // O aparelho de quem pediu vai junto: é o que "Sessões ativas" mostra.
+  const forwarded = { ...sessionForwardHeaders(await headers()), ...options.headers }
   return createServerClient(url, anonKey, {
     cookies: {
       getAll: () => cookieStore.getAll(),
@@ -37,14 +40,7 @@ export async function createSupabaseServerClient(
         }
       },
     },
-    ...(options.fetch || options.headers
-      ? {
-          global: {
-            ...(options.fetch ? { fetch: options.fetch } : {}),
-            ...(options.headers ? { headers: options.headers } : {}),
-          },
-        }
-      : {}),
+    global: { ...(options.fetch ? { fetch: options.fetch } : {}), headers: forwarded },
   })
 }
 

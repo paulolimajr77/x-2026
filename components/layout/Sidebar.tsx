@@ -20,6 +20,7 @@ import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import { cn } from '@/lib/utils'
 import { ClinicCard, type ShellOrg } from './ClinicCard'
 import { NAV_ICONS } from './nav-icons'
+import type { SupportContacts } from '@/lib/account/support'
 import { UserCard } from './UserCard'
 
 export type SidebarItem = {
@@ -29,7 +30,7 @@ export type SidebarItem = {
   group: NavGroup
 }
 
-export type ShellUser = { name: string; roleName: string }
+export type ShellUser = { name: string; roleName: string; support: SupportContacts | null }
 
 const GROUP_TITLES = {
   main: null,
@@ -174,7 +175,12 @@ export function MenuContent({
       </SidebarContent>
 
       <SidebarFooter className="px-3 pt-2 pb-3.5">
-        <UserCard name={user.name} roleName={user.roleName} />
+        <UserCard
+          name={user.name}
+          roleName={user.roleName}
+          account={{ support: user.support }}
+          onNavigate={onNavigate}
+        />
       </SidebarFooter>
     </nav>
   )
