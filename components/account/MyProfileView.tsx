@@ -20,6 +20,9 @@ const TABS = ['data', 'professional', 'preferences', 'security'] as const
 type Tab = (typeof TABS)[number]
 
 export type MyProfileProps = {
+  /** Pessoa em que a tela foi desenhada: vai em cada ação, só para o servidor comparar. */
+  userId: string
+  needsCode: boolean
   country: 'BR' | 'PT'
   email: string
   displayName: string
@@ -51,15 +54,15 @@ export function MyProfileView(props: MyProfileProps) {
   const [tab, setTab] = useState<Tab>('data')
 
   const [dataState, dataAction, savingData] = useActionState(
-    saveMyData.bind(null, props.country),
+    saveMyData.bind(null, props.userId, props.country),
     INITIAL_ACCOUNT_STATE,
   )
   const [colorState, colorAction, savingColor] = useActionState(
-    saveMyMembershipPrefs.bind(null, clinic),
+    saveMyMembershipPrefs.bind(null, clinic, props.userId),
     INITIAL_ACCOUNT_STATE,
   )
   const [viewState, viewAction, savingView] = useActionState(
-    saveMyMembershipPrefs.bind(null, clinic),
+    saveMyMembershipPrefs.bind(null, clinic, props.userId),
     INITIAL_ACCOUNT_STATE,
   )
   const forms = {
@@ -133,6 +136,8 @@ export function MyProfileView(props: MyProfileProps) {
           </TabsContent>
           <TabsContent value="security">
             <SecurityTab
+              userId={props.userId}
+              needsCode={props.needsCode}
               email={props.email}
               hasPassword={props.hasPassword}
               hasGoogle={props.hasGoogle}

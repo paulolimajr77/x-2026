@@ -2,7 +2,7 @@
 // A sessão é a do usuário: tudo passa pela RLS com auth.uid(). Nunca usa service_role.
 import 'server-only'
 import { createServerClient } from '@supabase/ssr'
-import type { SupabaseClient, User } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js'
 import { cookies, headers } from 'next/headers'
 import { cache } from 'react'
 import { createAuditFetch, type AuditOrigin } from '@/lib/audit/context'
@@ -41,6 +41,20 @@ export async function createSupabaseServerClient(
       },
     },
     global: { ...(options.fetch ? { fetch: options.fetch } : {}), headers: forwarded },
+  })
+}
+
+/**
+ * Cliente SEM cookies: a sessão que ele abrir fica só na memória desta requisição. Serve para
+ * conferir a senha atual numa sessão nova sem mexer na do navegador antes da hora.
+ */
+export async function createSupabaseEphemeralClient(
+  options: Pick<ServerClientOptions, 'headers'> = {},
+): Promise<SupabaseClient> {
+  const { url, anonKey } = supabasePublicEnv()
+  return createClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { headers: { ...sessionForwardHeaders(await headers()), ...options.headers } },
   })
 }
 

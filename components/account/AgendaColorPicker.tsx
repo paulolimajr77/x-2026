@@ -14,12 +14,15 @@ export function AgendaColorPicker({
   onChange,
   usedByOthers,
   hideLabel = false,
+  send = true,
 }: {
   value: AgendaColorKey
   onChange: (color: AgendaColorKey) => void
   usedByOthers: readonly AgendaColorKey[]
   /** O cartão em volta já tem o título. */
   hideLabel?: boolean
+  /** Falso = a cor não vai no formulário (quem salva não a mexe). */
+  send?: boolean
 }) {
   const t = useTranslations('agendaColors')
   const id = useId()
@@ -30,7 +33,7 @@ export function AgendaColorPicker({
       <span id={`${id}-label`} className={hideLabel ? 'sr-only' : 'text-sm font-medium'}>
         {t('label')}
       </span>
-      <input type="hidden" name="agendaColor" value={value} />
+      {send ? <input type="hidden" name="agendaColor" value={value} /> : null}
       <ToggleGroup
         type="single"
         value={value}

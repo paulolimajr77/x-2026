@@ -1,13 +1,13 @@
 'use client'
-import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { endOtherSessions, endSession } from '@/lib/account/actions'
+import { endOtherSessions, endSession, sendPasswordLink } from '@/lib/account/actions'
 import type { AccountFormState } from '@/lib/account/schema'
+import { PasswordForm } from './PasswordForm'
 
 export type SessionView = {
   id: string
@@ -19,11 +19,16 @@ export type SessionView = {
 }
 
 export function SecurityTab({
+  userId,
+  needsCode,
   email,
   hasPassword,
   hasGoogle,
   sessions,
 }: {
+  userId: string
+  /** Tem segundo fator verificado: trocar a senha pede o código. */
+  needsCode: boolean
   email: string
   hasPassword: boolean
   hasGoogle: boolean
@@ -32,11 +37,14 @@ export function SecurityTab({
   const t = useTranslations('myProfile')
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
-  const run = (job: () => Promise<AccountFormState>) =>
+  const [changing, setChanging] = useState(false)
+  const [linkSent, setLinkSent] = useState(false)
+  const run = (job: () => Promise<AccountFormState>, done?: () => void) =>
     startTransition(async () => {
       setError(null)
       const result = await job()
       if (result.status === 'error') setError(result.error ?? 'generic')
+      else done?.()
     })
   const device = ({ os, browser }: SessionView) =>
     os && browser ? t('security.device', { browser, os }) : browser || os || t('security.unknown')
@@ -56,12 +64,41 @@ export function SecurityTab({
               {t(hasPassword ? 'security.passwordSet' : 'security.passwordUnset')}
             </p>
           </div>
-          <Button asChild variant="outline" className="max-desk:min-h-11">
-            <Link href="/auth/set-password">
-              {t(hasPassword ? 'security.changePassword' : 'security.createPassword')}
-            </Link>
-          </Button>
+          {hasPassword ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="max-desk:min-h-11"
+              aria-expanded={changing}
+              data-testid="password-change"
+              onClick={() => setChanging((open) => !open)}
+            >
+              {t('security.changePassword')}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              className="max-desk:min-h-11"
+              data-testid="password-link"
+              disabled={pending || linkSent}
+              onClick={() =>
+                run(
+                  () => sendPasswordLink(userId),
+                  () => setLinkSent(true),
+                )
+              }
+            >
+              {t('security.sendLink')}
+            </Button>
+          )}
         </div>
+        {changing ? <PasswordForm userId={userId} needsCode={needsCode} /> : null}
+        {linkSent ? (
+          <Alert variant="ok" role="status" data-testid="password-link-sent">
+            {t('security.linkSent', { email })}
+          </Alert>
+        ) : null}
         {hasGoogle ? (
           <div data-testid="method-google">
             <p className="font-bold">Google</p>
@@ -82,7 +119,7 @@ export function SecurityTab({
               className="max-desk:min-h-11"
               data-testid="sessions-end-all"
               disabled={pending}
-              onClick={() => run(endOtherSessions)}
+              onClick={() => run(() => endOtherSessions(userId))}
             >
               {t('security.endAll')}
             </Button>
@@ -118,7 +155,7 @@ export function SecurityTab({
                   className="max-desk:min-h-11"
                   data-testid="session-end"
                   disabled={pending}
-                  onClick={() => run(() => endSession(s.id))}
+                  onClick={() => run(() => endSession(userId, s.id))}
                 >
                   {t('security.end')}
                 </Button>

@@ -1449,7 +1449,6 @@
       "passwordSet": "Entrada por e-mail e palavra-passe.",
       "passwordUnset": "Não definida.",
       "changePassword": "Mudar palavra-passe",
-      "createPassword": "Criar palavra-passe",
       "connected": "Ligado.",
       "sessions": "Sessões ativas · {count}",
       "device": "{browser} em {os}",
@@ -1458,7 +1457,9 @@
       "thisDevice": "Este aparelho",
       "end": "Terminar",
       "endAll": "Terminar todas",
-      "expiry": "Uma sessão expira após 7 dias sem uso. \"Terminar todas\" mantém só este aparelho."
+      "expiry": "Uma sessão expira após 7 dias sem uso. \"Terminar todas\" mantém só este aparelho.",
+      "sendLink": "Enviar ligação por e-mail",
+      "linkSent": "Enviámos para {email} uma ligação para definir a palavra-passe. Se não chegar, aguarde alguns minutos."
     },
     "errors": {
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
@@ -1469,7 +1470,27 @@
       "tooLong": "Texto longo demais.",
       "invalidPhone": "Indique um número de telefone válido.",
       "invalidDate": "Indique uma data válida.",
-      "cannotEndCurrent": "A sessão deste aparelho termina em \"Sair\"."
+      "cannotEndCurrent": "A sessão deste aparelho termina em \"Sair\".",
+      "accountChanged": "A conta mudou neste navegador. Recarregue a página.",
+      "sessionNotActive": "Esta sessão já não está ativa. Inicie sessão de novo.",
+      "mfaRequired": "Confirme o código do autenticador (em /admin) antes de terminar sessões.",
+      "wrongPassword": "A palavra-passe atual não está correta.",
+      "samePassword": "A nova palavra-passe tem de ser diferente da atual.",
+      "weakPassword": "Palavra-passe fraca: use pelo menos 10 caracteres, com letras e números.",
+      "mismatch": "As duas palavras-passe novas não são iguais.",
+      "rateLimited": "Demasiadas tentativas. Aguarde alguns minutos.",
+      "codeRequired": "Indique o código do autenticador.",
+      "invalidCode": "Código do autenticador inválido."
+    },
+    "password": {
+      "current": "Palavra-passe atual",
+      "new": "Nova palavra-passe",
+      "confirm": "Repita a nova palavra-passe",
+      "code": "Código do autenticador",
+      "hint": "Pelo menos 10 caracteres, com letras e números.",
+      "submit": "Guardar nova palavra-passe",
+      "saving": "A guardar...",
+      "saved": "Palavra-passe alterada. Os outros aparelhos foram desligados."
     }
   }
 }

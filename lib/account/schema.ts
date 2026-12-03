@@ -144,7 +144,43 @@ export type UserProfile = {
   complement: string | null
 }
 
+export const PASSWORD_MIN = 10
+
+/** Troca de senha. A regra é a do Auth: 10 caracteres ou mais, com letras e números. */
+export const passwordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'required').max(1024, 'tooLong'),
+    newPassword: z
+      .string()
+      .max(72, 'tooLong')
+      .refine((v) => v.length >= PASSWORD_MIN && /[a-z]/i.test(v) && /\d/.test(v), 'weakPassword'),
+    confirmPassword: z.string(),
+    /** Código do autenticador (só quem tem segundo fator). */
+    code: z
+      .string()
+      .trim()
+      .regex(/^(\d{6})?$/, 'invalidCode'),
+  })
+  .refine((v) => v.newPassword === v.confirmPassword, {
+    message: 'mismatch',
+    path: ['confirmPassword'],
+  })
+
+/** Erro do Supabase Auth na troca de senha -> chave de myProfile.errors.*. */
+export function mapPasswordError(
+  step: 'signIn' | 'mfa' | 'update',
+  error: { code?: string; status?: number },
+): string {
+  if (error.status === 429) return 'rateLimited'
+  if (step === 'signIn') return error.code === 'invalid_credentials' ? 'wrongPassword' : 'generic'
+  if (step === 'mfa') return error.code?.startsWith('mfa_') ? 'invalidCode' : 'generic'
+  if (error.code === 'same_password') return 'samePassword'
+  return error.code === 'weak_password' ? 'weakPassword' : 'generic'
+}
+
 const DB_ERRORS: Record<string, string> = {
+  session_not_active: 'sessionNotActive',
+  mfa_required: 'mfaRequired',
   cannot_end_current: 'cannotEndCurrent',
   not_member: 'forbidden',
   not_authenticated: 'forbidden',

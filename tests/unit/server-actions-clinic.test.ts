@@ -47,7 +47,8 @@ vi.mock('@/lib/auth/guards', () => ({
 vi.mock('@/lib/supabase/server', () => ({
   createAuditedServerClient: spies.audited,
   createSupabaseServerClient: vi.fn(),
-  getSessionUser: vi.fn(),
+  createSupabaseEphemeralClient: vi.fn(),
+  getSessionUser: async () => ({ id: 'c0000000-0000-4000-8000-00000000000c' }),
 }))
 vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: spies.admin }))
 vi.mock('next/cache', () => ({ revalidatePath: spies.revalidate }))
@@ -76,7 +77,7 @@ const ANY = {} as never
 const PROTECTED: Record<string, Record<string, Call>> = {
   'lib/account/actions.ts': {
     saveMyMembershipPrefs: (o) =>
-      account.saveMyMembershipPrefs(o, ANY, form({ agendaColor: 'blue' })),
+      account.saveMyMembershipPrefs(o, ID, ANY, form({ agendaColor: 'blue' })),
   },
   'lib/appearance/actions.ts': {
     saveAppearance: (o) => saveAppearance(o, ANY, appearanceForm()),
@@ -140,6 +141,8 @@ const EXEMPT_ACTIONS: Record<string, string> = {
   saveMyData: 'user_profiles é dado da pessoa, não da clínica; a RLS só deixa gravar o próprio',
   endSession: 'sessão de entrada da própria pessoa (auth.sessions), sem clínica',
   endOtherSessions: 'sessões de entrada da própria pessoa, sem clínica',
+  changePassword: 'senha da própria pessoa, sem clínica',
+  sendPasswordLink: 'link de definição de senha para o e-mail da própria pessoa',
 }
 /** Ações protegidas que valem para todo membro ativo: não há permissão a conferir. */
 const ANY_MEMBER: Record<string, string> = {

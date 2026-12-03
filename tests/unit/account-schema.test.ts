@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { mapAccountDbError, myDataSchema, prefsSchema } from '@/lib/account/schema'
+import {
+  mapAccountDbError,
+  mapPasswordError,
+  myDataSchema,
+  passwordSchema,
+  prefsSchema,
+} from '@/lib/account/schema'
 import { supportContacts } from '@/lib/account/support'
 
 const BASE = {
@@ -61,6 +67,47 @@ describe('meus dados', () => {
     expect(mapAccountDbError({ message: 'not_member' })).toBe('forbidden')
     expect(mapAccountDbError({ message: 'invalid_value' })).toBe('invalidValue')
     expect(mapAccountDbError({ message: 'qualquer' })).toBe('generic')
+  })
+})
+
+describe('trocar senha', () => {
+  const base = { currentPassword: 'atual-123456', newPassword: 'nova-senha-123', code: '' }
+  const input = { ...base, confirmPassword: base.newPassword }
+
+  it('aceita a nova senha com 10 caracteres, letras e números, confirmada', () => {
+    expect(passwordSchema.safeParse(input).success).toBe(true)
+  })
+
+  it.each([
+    ['currentPassword', { currentPassword: '' }, 'required'],
+    ['newPassword', { newPassword: 'curta1', confirmPassword: 'curta1' }, 'weakPassword'],
+    [
+      'newPassword',
+      { newPassword: 'so-letras-aqui', confirmPassword: 'so-letras-aqui' },
+      'weakPassword',
+    ],
+    ['confirmPassword', { confirmPassword: 'outra-senha-123' }, 'mismatch'],
+    ['code', { code: '12ab' }, 'invalidCode'],
+  ])('recusa %s', (field, change, code) => {
+    const result = passwordSchema.safeParse({ ...input, ...change })
+    expect(result.error?.issues[0]).toMatchObject({ path: [field], message: code })
+  })
+
+  it.each([
+    ['signIn', { code: 'invalid_credentials', status: 400 }, 'wrongPassword'],
+    ['signIn', { status: 429 }, 'rateLimited'],
+    ['mfa', { code: 'mfa_verification_failed', status: 422 }, 'invalidCode'],
+    ['update', { code: 'same_password', status: 422 }, 'samePassword'],
+    ['update', { code: 'weak_password', status: 422 }, 'weakPassword'],
+    ['update', { code: 'over_request_rate_limit', status: 429 }, 'rateLimited'],
+    ['update', { code: 'outra', status: 500 }, 'generic'],
+  ] as const)('erro do Auth em %s vira mensagem', (step, error, key) => {
+    expect(mapPasswordError(step, error)).toBe(key)
+  })
+
+  it('sessão que não vale e segundo fator têm mensagem própria', () => {
+    expect(mapAccountDbError({ message: 'session_not_active' })).toBe('sessionNotActive')
+    expect(mapAccountDbError({ message: 'mfa_required' })).toBe('mfaRequired')
   })
 })
 

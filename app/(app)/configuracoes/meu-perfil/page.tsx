@@ -51,12 +51,14 @@ export default async function MyProfilePage() {
     db.rpc('my_sessions'),
     loadMyRoleName(db, org.id, user.id),
   ])
+  // Sessão que já não vale não lista sessões (o banco recusa); o resto da tela segue.
+  const noSessions = sessionsRes.error?.message === 'session_not_active'
   // Aqui a falha aparece: salvar por cima sem ter lido apagaria os dados da pessoa.
   for (const [what, { error }] of Object.entries({
     perfil: profileRes,
     vínculo: membershipRes,
     diretório: directoryRes,
-    sessões: sessionsRes,
+    sessões: noSessions ? { error: null } : sessionsRes,
   })) {
     if (error) throw new Error(`Meu perfil: falha ao ler (${what}): ${error.message}`)
   }
@@ -74,6 +76,12 @@ export default async function MyProfilePage() {
   return (
     <ClinicScope orgId={org.id}>
       <MyProfileView
+        // Outra pessoa no mesmo navegador: a tela recomeça com os dados dela.
+        key={user.id}
+        userId={user.id}
+        needsCode={(user.factors ?? []).some(
+          (f) => f.factor_type === 'totp' && f.status === 'verified',
+        )}
         country={org.country}
         email={user.email ?? ''}
         displayName={profile?.preferred_name || profile?.full_name || fallbackName}

@@ -1449,7 +1449,6 @@
       "passwordSet": "Entrada por e-mail e senha.",
       "passwordUnset": "Não definida.",
       "changePassword": "Trocar senha",
-      "createPassword": "Criar senha",
       "connected": "Conectado.",
       "sessions": "Sessões ativas · {count}",
       "device": "{browser} em {os}",
@@ -1458,7 +1457,9 @@
       "thisDevice": "Este aparelho",
       "end": "Encerrar",
       "endAll": "Encerrar todas",
-      "expiry": "Uma sessão expira após 7 dias sem uso. \"Encerrar todas\" mantém só este aparelho."
+      "expiry": "Uma sessão expira após 7 dias sem uso. \"Encerrar todas\" mantém só este aparelho.",
+      "sendLink": "Enviar link por e-mail",
+      "linkSent": "Enviamos para {email} um link para definir a senha. Se não chegar, aguarde alguns minutos."
     },
     "errors": {
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
@@ -1469,7 +1470,27 @@
       "tooLong": "Texto longo demais.",
       "invalidPhone": "Informe um telefone válido.",
       "invalidDate": "Informe uma data válida.",
-      "cannotEndCurrent": "A sessão deste aparelho se encerra em \"Sair\"."
+      "cannotEndCurrent": "A sessão deste aparelho se encerra em \"Sair\".",
+      "accountChanged": "A conta mudou neste navegador. Recarregue a página.",
+      "sessionNotActive": "Esta sessão já não está ativa. Entre de novo.",
+      "mfaRequired": "Confirme o código do autenticador (em /admin) antes de encerrar sessões.",
+      "wrongPassword": "A senha atual não confere.",
+      "samePassword": "A nova senha tem de ser diferente da atual.",
+      "weakPassword": "Senha fraca: use pelo menos 10 caracteres, com letras e números.",
+      "mismatch": "As duas senhas novas não são iguais.",
+      "rateLimited": "Muitas tentativas. Aguarde alguns minutos.",
+      "codeRequired": "Informe o código do autenticador.",
+      "invalidCode": "Código do autenticador inválido."
+    },
+    "password": {
+      "current": "Senha atual",
+      "new": "Nova senha",
+      "confirm": "Repita a nova senha",
+      "code": "Código do autenticador",
+      "hint": "Pelo menos 10 caracteres, com letras e números.",
+      "submit": "Salvar nova senha",
+      "saving": "Salvando...",
+      "saved": "Senha alterada. Os outros aparelhos foram desconectados."
     }
   }
 }
