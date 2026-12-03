@@ -196,6 +196,90 @@ test('cadastro completo: NIF conferido, canal e subsistema novos, menor com auto
   ])
 })
 
+test('responsável é sempre um titular: número de dependente oferece o titular', async ({
+  page,
+}) => {
+  await db(
+    `with maria as (
+       insert into public.patients (organization_id, full_name, phone_e164)
+       values ($1, 'Maria Silva', '+351912345678') returning id)
+     insert into public.patients
+       (organization_id, full_name, phone_e164, responsible_patient_id, responsible_relationship)
+     select $1, 'João Silva', '+351913000303', id, 'parent' from maria`,
+    [ORG_PT],
+  )
+  await login(page, 'admin.pt@teste.local')
+  await page.goto('/pacientes')
+  await openNew(page)
+  await fillQuick(page, 'Ana Silva', '913 000 303')
+  await page.getByRole('button', { name: m.form.submit }).click()
+  const dialog = page.getByTestId('duplicate-dialog')
+  await expect(dialog).toContainText(m.duplicate.users.replace('{names}', 'João Silva'))
+  await expect(dialog.getByRole('radio')).toHaveCount(1)
+  await expect(dialog.getByRole('radio', { name: 'Maria Silva' })).toBeChecked()
+  await dialog.getByRole('button', { name: m.duplicate.cancel }).click()
+
+  const form = page.getByTestId('patient-form')
+  await form.getByRole('button', { name: m.form.full }).click()
+  await form.getByLabel(m.form.fields.responsible).fill('Silva')
+  const results = form.getByRole('list', { name: m.picker.results })
+  await expect(results.getByRole('button', { name: /Maria Silva/ })).toBeVisible()
+  await expect(results.getByRole('button', { name: /João Silva/ })).toHaveCount(0)
+
+  // Sem rede, a busca avisa (em vez de ficar muda).
+  await page.route('**/pacientes', (route) =>
+    route.request().method() === 'POST' ? route.abort() : route.continue(),
+  )
+  await form.getByLabel(m.form.fields.responsible).fill('Maria')
+  await expect(form.getByText(m.errors.searchFailed)).toBeVisible()
+})
+
+test('data pela metade não é gravada em silêncio; pessoa coletiva não apaga o digitado', async ({
+  page,
+}) => {
+  await login(page, 'admin.pt@teste.local')
+  await page.goto('/pacientes')
+  await openNew(page)
+  await fillQuick(page, 'Rui Costa', '913 000 404')
+  const form = page.getByTestId('patient-form')
+  await form.getByRole('button', { name: m.form.full }).click()
+  const birth = form.locator('input[name="birth_date"]')
+  await birth.focus()
+  await page.keyboard.type('10')
+  expect(await birth.evaluate((el: HTMLInputElement) => el.validity.badInput)).toBe(true)
+  // Recolher não esconde o aviso: o cadastro completo reabre.
+  await form.getByRole('button', { name: m.form.full }).click()
+  await page.getByRole('button', { name: m.form.submit }).click()
+  await expect(form.getByText(m.errors.incompleteDate)).toBeVisible()
+  await expect(birth).toBeVisible()
+  expect(
+    await db('select 1 from public.patients where organization_id = $1', [ORG_PT]),
+  ).toHaveLength(0)
+  await birth.fill('1990-04-03')
+  await expect(form.getByText(m.errors.incompleteDate)).toHaveCount(0)
+
+  const billingPhone = form.locator('input[name="billing_phone"]')
+  const billingBirth = form.locator('input[name="billing_birth_date"]')
+  // Mesmo inválido, o que ficou escondido na pessoa coletiva não trava o envio.
+  await billingPhone.fill('12')
+  await billingBirth.fill('1980-01-02')
+  await form.getByRole('button', { name: m.form.fields.billingCompany }).click()
+  await expect(billingPhone).toBeHidden()
+  await form.getByRole('button', { name: m.form.fields.billingPerson }).click()
+  await expect(billingPhone).toHaveValue('12')
+  await expect(billingBirth).toHaveValue('1980-01-02')
+  await form.getByRole('button', { name: m.form.fields.billingCompany }).click()
+  await page.getByRole('button', { name: m.form.submit }).click()
+  await expect(page.getByTestId('side-panel')).toHaveCount(0)
+  expect(
+    await db(
+      `select to_char(birth_date, 'YYYY-MM-DD') as birth, billing_phone_e164, billing_birth_date
+         from public.patients where organization_id = $1`,
+      [ORG_PT],
+    ),
+  ).toEqual([{ birth: '1990-04-03', billing_phone_e164: null, billing_birth_date: null }])
+})
+
 test('em 390 px não há rolagem horizontal e os alvos têm 44 px', async ({ page }) => {
   await db(
     `insert into public.patients (organization_id, full_name, phone_e164, email)
