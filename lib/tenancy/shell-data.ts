@@ -43,6 +43,23 @@ export function loadMyRoleName(db: Db, orgId: string, userId: string): Promise<s
   })
 }
 
+/**
+ * Nome que a própria pessoa escolheu em Meu perfil: o preferido, senão o completo (null sem
+ * perfil). `orgId` só identifica a falha no registro de erros.
+ */
+export function loadMyProfileName(db: Db, orgId: string, userId: string): Promise<string | null> {
+  return orFallback<string | null>(orgId, null, async () => {
+    const { data, error } = await db
+      .from('user_profiles')
+      .select('preferred_name, full_name')
+      .eq('user_id', userId)
+      .maybeSingle()
+    if (error) throw new Error(`Casca: falha ao ler o nome: ${error.message}`)
+    const row = data as { preferred_name: string | null; full_name: string | null } | null
+    return row?.preferred_name?.trim() || row?.full_name?.trim() || null
+  })
+}
+
 /** Cidade cadastrada em Dados da clínica (null enquanto não preenchida). */
 export function loadClinicCity(db: Db, orgId: string): Promise<string | null> {
   return orFallback<string | null>(orgId, null, async () => {

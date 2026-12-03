@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { PERMISSIONS, type PermissionKey } from '@/lib/permissions/catalog'
-import { SETTINGS_GROUPS, SETTINGS_NAV, visibleSettingsGroups } from '@/lib/settings-nav'
+import {
+  SETTINGS_GROUPS,
+  SETTINGS_NAV,
+  settingsMenuGroups,
+  visibleSettingsGroups,
+} from '@/lib/settings-nav'
 import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
 
 const all = () => true
 const none = () => false
-const flat = (g: ReturnType<typeof visibleSettingsGroups>) =>
+const flat = (g: ReturnType<typeof settingsMenuGroups>) =>
   g.flatMap((x) => x.items.map((i) => i.key))
 
 describe('menu de Configurações', () => {
@@ -63,6 +68,17 @@ describe('menu de Configurações', () => {
       'roles',
     ])
     expect(flat(visibleSettingsGroups((k) => k === 'clinic_settings.team_view'))).toEqual(['team'])
+  })
+
+  it('"Meu perfil" entra em Conta, depois de Aparência, para quem vê o submenu', () => {
+    expect(flat(settingsMenuGroups(all)).slice(-3)).toEqual(['appearance', 'myProfile', 'import'])
+    const only = settingsMenuGroups((k) => k === 'clinic_settings.team_view')
+    expect(only.map((x) => x.group)).toEqual(['clinic', 'account'])
+    expect(flat(only)).toEqual(['team', 'myProfile'])
+  })
+
+  it('sem nenhuma permissão de Configurações não há submenu (chega-se pelo menu do usuário)', () => {
+    expect(settingsMenuGroups(none)).toEqual([])
   })
 
   it('rotas únicas, permissões no catálogo e texto nos dois idiomas', () => {

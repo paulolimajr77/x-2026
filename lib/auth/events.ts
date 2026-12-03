@@ -14,6 +14,7 @@ export type AuthEventAction =
   | 'password_reset_requested'
   | 'password_changed'
   | 'invite_accepted'
+  | 'session_ended'
 
 export type AuthEventInput = {
   email?: string

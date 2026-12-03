@@ -2,6 +2,7 @@
 // Módulo puro (sem servidor): serve ao servidor, à tela e aos testes. As mensagens de erro
 // são CHAVES de messages/*.json › team.errors.*.
 import { z } from 'zod'
+import { AGENDA_COLOR_KEYS, type AgendaColorKey } from '@/lib/agenda/colors'
 
 export const JOB_TITLE_MAX = 60
 export const MESSAGE_MAX = 280
@@ -34,6 +35,22 @@ export const memberEditSchema = z.object({
   jobTitle: inviteSchema.shape.jobTitle,
   roleId: inviteSchema.shape.roleId,
   collaboratorType: inviteSchema.shape.collaboratorType,
+})
+
+export const COUNCIL_MAX = 40
+export const COUNCIL_NUMBER_MAX = 30
+export const SPECIALTY_MAX = 60
+
+const optional = (max: number) => trimmed(max, 'tooLong').transform((s) => (s === '' ? null : s))
+
+/** Dados profissionais na edição da equipe. Cor vazia = não mexe. */
+export const professionalInfoSchema = z.object({
+  council: optional(COUNCIL_MAX),
+  councilNumber: optional(COUNCIL_NUMBER_MAX),
+  specialty: optional(SPECIALTY_MAX),
+  agendaColor: z
+    .union([z.literal(''), z.enum(AGENDA_COLOR_KEYS)], 'invalidValue')
+    .transform((v) => (v === '' ? null : v)),
 })
 
 export type TeamFormState = {
@@ -88,4 +105,12 @@ export type TeamMember = {
   status: 'active' | 'invited' | 'inactive'
   invited_at: string | null
 }
+/** O que a tela junta de public.memberships (mesma clínica) à linha de team_list. */
+export type TeamMemberInfo = {
+  council: string | null
+  council_number: string | null
+  specialty: string | null
+  agenda_color: AgendaColorKey
+}
+export type TeamRow = TeamMember & TeamMemberInfo
 export type TeamRole = { id: string; name: string; is_protected: boolean }

@@ -5,7 +5,7 @@ import { TeamView } from '@/components/settings/team/TeamView'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { visibleSettingsGroups } from '@/lib/settings-nav'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
-import type { TeamMember, TeamRole } from '@/lib/team/schema'
+import type { TeamMember, TeamMemberInfo, TeamRole, TeamRow } from '@/lib/team/schema'
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
 
@@ -33,8 +33,12 @@ export default async function TeamPage({ searchParams }: Props) {
   ]
 
   const db = await createSupabaseServerClient()
-  const [membersRes, usageRes, rolesRes, user] = await Promise.all([
+  const [membersRes, infoRes, usageRes, rolesRes, user] = await Promise.all([
     db.rpc('team_list', { p_org: org.id }),
+    db
+      .from('memberships')
+      .select('id, council, council_number, specialty, agenda_color')
+      .eq('organization_id', org.id),
     db.rpc('team_usage', { p_org: org.id }),
     db
       .from('roles')
@@ -44,14 +48,27 @@ export default async function TeamPage({ searchParams }: Props) {
     getSessionUser(),
   ])
   if (membersRes.error) throw new Error(`Equipe: falha ao ler: ${membersRes.error.message}`)
+  if (infoRes.error) throw new Error(`Equipe: falha ao ler vínculos: ${infoRes.error.message}`)
   if (usageRes.error) throw new Error(`Equipe: falha ao ler o plano: ${usageRes.error.message}`)
   if (rolesRes.error) throw new Error(`Equipe: falha ao ler perfis: ${rolesRes.error.message}`)
   const usage = (usageRes.data as { used: number; max: number }[])[0] ?? { used: 0, max: 0 }
 
+  const info = new Map(
+    (infoRes.data as (TeamMemberInfo & { id: string })[]).map((row) => [row.id, row]),
+  )
+  const members = ((membersRes.data ?? []) as TeamMember[]).map((m): TeamRow => ({
+    council: null,
+    council_number: null,
+    specialty: null,
+    agenda_color: 'petrol',
+    ...info.get(m.membership_id),
+    ...m,
+  }))
+
   return (
     <ClinicScope orgId={org.id}>
       <TeamView
-        members={(membersRes.data ?? []) as TeamMember[]}
+        members={members}
         usage={usage}
         roles={(rolesRes.data ?? []) as TeamRole[]}
         currentUserId={user?.id ?? ''}

@@ -101,3 +101,33 @@ export function visibleSettingsGroups(
     items: shown.filter((i) => i.group === group),
   })).filter((g) => g.items.length > 0)
 }
+
+/** "Meu perfil" vale para todo membro: não depende de permissão nem abre o submenu sozinho. */
+export const MY_PROFILE_ITEM = {
+  key: 'myProfile',
+  href: '/configuracoes/meu-perfil',
+  labelKey: 'settingsNav.myProfile',
+  group: 'account',
+} as const
+
+export type SettingsMenuItem = Omit<SettingsNavItem, 'permission'>
+
+/**
+ * O submenu como aparece na tela: os itens liberados e, em Conta, "Meu perfil" (depois de
+ * Aparência). Sem nenhuma tela de Configurações liberada não há submenu.
+ */
+export function settingsMenuGroups(
+  can: (key: PermissionKey) => boolean,
+): { group: SettingsNavGroup; items: SettingsMenuItem[] }[] {
+  const groups: { group: SettingsNavGroup; items: SettingsMenuItem[] }[] =
+    visibleSettingsGroups(can)
+  if (groups.length === 0) return []
+  let account = groups.find((g) => g.group === 'account')
+  if (!account) {
+    account = { group: 'account', items: [] }
+    groups.push(account)
+  }
+  const after = account.items.findIndex((i) => i.key === 'appearance') + 1
+  account.items = [...account.items.slice(0, after), MY_PROFILE_ITEM, ...account.items.slice(after)]
+  return groups
+}

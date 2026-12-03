@@ -1,6 +1,7 @@
 'use client'
 import { useTranslations } from 'next-intl'
 import { useActionState, useEffect, useId, useRef, useState, useTransition } from 'react'
+import { AgendaColorPicker } from '@/components/account/AgendaColorPicker'
 import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
@@ -9,13 +10,17 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import type { AgendaColorKey } from '@/lib/agenda/colors'
 import { setMemberStatus, updateMember } from '@/lib/team/actions'
 import {
+  COUNCIL_MAX,
+  COUNCIL_NUMBER_MAX,
   INITIAL_TEAM_STATE,
   JOB_TITLE_MAX,
+  SPECIALTY_MAX,
   type TeamFormState,
-  type TeamMember,
   type TeamRole,
+  type TeamRow,
 } from '@/lib/team/schema'
 import { CollaboratorTypeField } from './CollaboratorTypeField'
 import { MemberAvatar } from './MemberAvatar'
@@ -23,11 +28,14 @@ import { MemberAvatar } from './MemberAvatar'
 export function EditPanel({
   member,
   roles,
+  usedByOthers,
   canDeactivate,
   onClose,
 }: {
-  member: TeamMember
+  member: TeamRow
   roles: TeamRole[]
+  /** Cores de agenda dos outros ativos e convidados. */
+  usedByOthers: AgendaColorKey[]
   /** Pessoa ativa que não é quem está logado. O servidor e o banco conferem de novo. */
   canDeactivate: boolean
   onClose: () => void
@@ -36,6 +44,8 @@ export function EditPanel({
   const clinic = useRenderedClinic()
   const formId = useId()
   const name = member.full_name ?? member.email
+  const [openedColor] = useState<AgendaColorKey>(member.agenda_color)
+  const [color, setColor] = useState<AgendaColorKey>(openedColor)
   const [confirming, setConfirming] = useState(false)
   const [deactivateError, setDeactivateError] = useState<string | null>(null)
   const [deactivating, startTransition] = useTransition()
@@ -69,7 +79,7 @@ export function EditPanel({
       open
       onClose={onClose}
       title={t('edit.title')}
-      subtitle={t('title')}
+      subtitle={t('edit.subtitle')}
       actionLabel={pending ? t('edit.saving') : t('edit.save')}
       actionFormId={formId}
       actionDisabled={pending}
@@ -111,6 +121,42 @@ export function EditPanel({
           </NativeSelect>
         </div>
         <CollaboratorTypeField initial={member.collaborator_type} />
+        <div className="grid gap-4 tab:grid-cols-2">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${formId}-council`}>{t('fields.council')}</Label>
+            <Input
+              id={`${formId}-council`}
+              name="council"
+              maxLength={COUNCIL_MAX}
+              defaultValue={member.council ?? ''}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${formId}-number`}>{t('fields.councilNumber')}</Label>
+            <Input
+              id={`${formId}-number`}
+              name="councilNumber"
+              maxLength={COUNCIL_NUMBER_MAX}
+              defaultValue={member.council_number ?? ''}
+            />
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${formId}-specialty`}>{t('fields.specialty')}</Label>
+          <Input
+            id={`${formId}-specialty`}
+            name="specialty"
+            maxLength={SPECIALTY_MAX}
+            defaultValue={member.specialty ?? ''}
+          />
+        </div>
+        {/* Só vai se for mudada aqui: a pessoa pode ter escolhido outra em Meu perfil. */}
+        <AgendaColorPicker
+          value={color}
+          onChange={setColor}
+          usedByOthers={usedByOthers}
+          send={color !== openedColor}
+        />
         {state.status === 'error' && state.error ? (
           <Alert variant="danger" data-testid="edit-error">
             {text(state.error)}

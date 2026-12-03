@@ -20,6 +20,7 @@ import {
   inviteSchema,
   mapTeamDbError,
   memberEditSchema,
+  professionalInfoSchema,
   type TeamFormState,
 } from './schema'
 
@@ -243,14 +244,31 @@ export async function updateMember(
     roleId: text(fd, 'roleId'),
     collaboratorType: text(fd, 'collaboratorType'),
   })
-  if (!parsed.success) {
+  const info = professionalInfoSchema.safeParse({
+    council: text(fd, 'council'),
+    councilNumber: text(fd, 'councilNumber'),
+    specialty: text(fd, 'specialty'),
+    agendaColor: text(fd, 'agendaColor'),
+  })
+  if (!parsed.success || !info.success) {
     const fieldErrors: Record<string, string> = {}
-    for (const issue of parsed.error.issues) {
+    for (const issue of [...(parsed.error?.issues ?? []), ...(info.error?.issues ?? [])]) {
       const name = String(issue.path[0] ?? '')
       if (name && !(name in fieldErrors)) fieldErrors[name] = issue.message
     }
     return fail('invalidValue', fieldErrors)
   }
+  // Os dados profissionais vão primeiro: quem rebaixa o próprio perfil perde team_manage na
+  // chamada seguinte e não pode perder o que digitou. As duas conferem a mesma hierarquia.
+  const professional = await ctx.client.rpc('team_set_professional_info', {
+    p_org: ctx.org.id,
+    p_membership_id: membershipId,
+    p_council: info.data.council,
+    p_council_number: info.data.councilNumber,
+    p_specialty: info.data.specialty,
+    p_agenda_color: info.data.agendaColor,
+  })
+  if (professional.error) return dbFailure(professional.error, ctx.org.id)
   const { error } = await ctx.client.rpc('team_update_member', {
     p_org: ctx.org.id,
     p_membership_id: membershipId,
@@ -258,7 +276,7 @@ export async function updateMember(
     p_collaborator_type: parsed.data.collaboratorType,
     p_job_title: parsed.data.jobTitle,
   })
-  if (error) return dbFailure(error, ctx.org.id)
   revalidatePath(PATH)
+  if (error) return dbFailure(error, ctx.org.id)
   return ok('saved')
 }

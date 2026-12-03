@@ -7,7 +7,7 @@ import { SettingsHeader } from '@/components/settings/SettingsHeader'
 import { TeamTabs, type TeamTab } from '@/components/settings/team/TeamTabs'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { getActiveOrg, getMyPermissions, requirePermission } from '@/lib/auth/guards'
+import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { isClinicAdmin } from '@/lib/roles/admin'
 import type { RoleSummary } from '@/lib/roles/schema'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
@@ -19,8 +19,8 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 export default async function RolesPage({ searchParams }: Props) {
   const org = await getActiveOrg()
   if (!org) notFound()
-  await requirePermission('clinic_settings.roles_view')
   const grants = await getMyPermissions()
+  if (!grants.has('clinic_settings.roles_view')) notFound()
   const db = await createSupabaseServerClient()
   const { data, error } = await db.rpc('role_summaries', { p_org: org.id })
   if (error) throw new Error(`Perfis: falha ao ler: ${error.message}`)

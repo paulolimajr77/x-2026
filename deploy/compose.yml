@@ -77,6 +77,8 @@ services:
       # Segundo fator (TOTP) dos administradores da plataforma.
       GOTRUE_MFA_TOTP_ENROLL_ENABLED: 'true'
       GOTRUE_MFA_TOTP_VERIFY_ENABLED: 'true'
+      # Sessão expira depois de 7 dias sem uso ("Sessões ativas" em Meu perfil).
+      GOTRUE_SESSIONS_INACTIVITY_TIMEOUT: 168h
       GOTRUE_EXTERNAL_EMAIL_ENABLED: 'true'
       GOTRUE_MAILER_AUTOCONFIRM: 'false'
       # E-mail de convite: sem SMTP configurado o convite NÃO sai (ver README.txt).
@@ -136,6 +138,9 @@ services:
       # Opcionais: e-mail pelo ambiente (a tela /admin/email tem prioridade).
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
+      # Opcionais: "Ajuda e suporte" no menu do usuário. Vazio = a linha não aparece.
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+      SUPPORT_WHATSAPP: ${SUPPORT_WHATSAPP:-}
       SITE_URL: ${SITE_URL}
       TRUSTED_CLIENT_IP_HEADER: x-real-ip
       NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED: 'false'

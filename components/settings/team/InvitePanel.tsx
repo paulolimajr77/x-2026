@@ -2,6 +2,7 @@
 import { TriangleAlert } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useActionState, useId, useState } from 'react'
+import { AgendaColorDot } from '@/components/account/AgendaColorDot'
 import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
@@ -10,11 +11,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
+import type { AgendaColorKey } from '@/lib/agenda/colors'
 import { inviteMember } from '@/lib/team/actions'
 import {
   INITIAL_TEAM_STATE,
   JOB_TITLE_MAX,
   MESSAGE_MAX,
+  type CollaboratorType,
   type TeamFormState,
   type TeamRole,
 } from '@/lib/team/schema'
@@ -26,11 +29,16 @@ const SAVED_BUT_NOT_SENT = ['emailFailed', 'emailNotConfigured']
 export function InvitePanel({
   roles,
   lastSeat,
+  nextColor,
+  nextColorUnused,
   onClose,
   onNotice,
 }: {
   roles: TeamRole[]
   lastSeat: boolean
+  /** Cor que o banco vai escolher sozinho (a menos usada da clínica). */
+  nextColor: AgendaColorKey
+  nextColorUnused: boolean
   onClose: () => void
   onNotice: (key: string) => void
 }) {
@@ -42,6 +50,7 @@ export function InvitePanel({
   const [jobTitle, setJobTitle] = useState('')
   const [roleId, setRoleId] = useState('')
   const [message, setMessage] = useState('')
+  const [type, setType] = useState<CollaboratorType>('administrative')
   const [state, formAction, pending] = useActionState<TeamFormState, FormData>(async (prev, fd) => {
     const result = await inviteMember(clinic, prev, fd)
     if (result.status === 'sent') onClose()
@@ -142,7 +151,15 @@ export function InvitePanel({
           {errorLine('roleId')}
         </div>
 
-        <CollaboratorTypeField initial="administrative" />
+        <CollaboratorTypeField initial="administrative" onChange={setType} />
+        {type === 'health_professional' ? (
+          <Alert variant="ok" role="note" data-testid="invite-color">
+            <AgendaColorDot color={nextColor} />
+            <AlertDescription>
+              {t(nextColorUnused ? 'invite.colorUnused' : 'invite.colorLeastUsed')}
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${formId}-msg`}>{t('fields.message')}</Label>

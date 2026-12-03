@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { RowMenu } from '@/components/layout/RowMenu'
+import { AgendaColorDot } from '@/components/account/AgendaColorDot'
 import { SettingsHeader } from '@/components/settings/SettingsHeader'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
@@ -20,14 +21,15 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { cancelInvite, resendInvite, setMemberStatus } from '@/lib/team/actions'
-import type { TeamFormState, TeamMember, TeamRole } from '@/lib/team/schema'
+import { nextAgendaColor } from '@/lib/agenda/colors'
+import type { TeamFormState, TeamRole, TeamRow } from '@/lib/team/schema'
 import { EditPanel } from './EditPanel'
 import { InvitePanel } from './InvitePanel'
 import { MemberAvatar } from './MemberAvatar'
 import { TeamTabs, type TeamTab } from './TeamTabs'
 import { UsageCard } from './UsageCard'
 
-type Panel = { mode: 'invite' } | { mode: 'edit'; member: TeamMember } | null
+type Panel = { mode: 'invite' } | { mode: 'edit'; member: TeamRow } | null
 type Message = { kind: 'ok' | 'error'; text: string }
 const STATUS_BADGE = { active: 'ok', invited: 'warn', inactive: 'neutral' } as const
 
@@ -38,7 +40,7 @@ function MemberRow({
   onEdit,
   onMessage,
 }: {
-  member: TeamMember
+  member: TeamRow
   isSelf: boolean
   canManage: boolean
   onEdit: () => void
@@ -88,7 +90,10 @@ function MemberRow({
       </TableCell>
       <TableCell data-label={t('table.agenda')} className="whitespace-normal">
         {member.collaborator_type === 'health_professional' ? (
-          <span>{t('agenda.appears')}</span>
+          <span className="inline-flex items-center gap-2">
+            <AgendaColorDot color={member.agenda_color} />
+            {t('agenda.appears')}
+          </span>
         ) : (
           <span className="text-muted-foreground">{t('agenda.administrative')}</span>
         )}
@@ -215,7 +220,7 @@ export function TeamView({
   canManage,
   allowedTabs,
 }: {
-  members: TeamMember[]
+  members: TeamRow[]
   usage: { used: number; max: number }
   roles: TeamRole[]
   currentUserId: string
@@ -226,6 +231,10 @@ export function TeamView({
   const [panel, setPanel] = useState<Panel>(null)
   const [message, setMessage] = useState<Message | null>(null)
   const close = () => setPanel(null)
+  // Cores de quem está ativo ou convidado: é o que conta para a escolha automática e o aviso.
+  const holders = members.filter((m) => m.status !== 'inactive')
+  const usedColors = holders.map((m) => m.agenda_color)
+  const nextColor = nextAgendaColor(usedColors)
   const inviteButton = canManage ? (
     <Button
       type="button"
@@ -303,6 +312,8 @@ export function TeamView({
         <InvitePanel
           roles={roles}
           lastSeat={usage.used + 1 === usage.max}
+          nextColor={nextColor}
+          nextColorUnused={!usedColors.includes(nextColor)}
           onClose={close}
           onNotice={(key) =>
             setMessage({
@@ -319,6 +330,9 @@ export function TeamView({
           key={panel.member.membership_id}
           member={panel.member}
           roles={roles}
+          usedByOthers={holders
+            .filter((m) => m.membership_id !== panel.member.membership_id)
+            .map((m) => m.agenda_color)}
           canDeactivate={panel.member.status === 'active' && panel.member.user_id !== currentUserId}
           onClose={close}
         />

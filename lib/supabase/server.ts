@@ -2,10 +2,11 @@
 // A sessão é a do usuário: tudo passa pela RLS com auth.uid(). Nunca usa service_role.
 import 'server-only'
 import { createServerClient } from '@supabase/ssr'
-import type { SupabaseClient, User } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js'
 import { cookies, headers } from 'next/headers'
 import { cache } from 'react'
 import { createAuditFetch, type AuditOrigin } from '@/lib/audit/context'
+import { sessionForwardHeaders } from '@/lib/auth/forward-headers'
 import { supabasePublicEnv } from './env'
 
 type ServerClientOptions = {
@@ -24,6 +25,8 @@ export async function createSupabaseServerClient(
 ): Promise<SupabaseClient> {
   const cookieStore = await cookies()
   const { url, anonKey } = supabasePublicEnv()
+  // O aparelho de quem pediu vai junto: é o que "Sessões ativas" mostra.
+  const forwarded = { ...sessionForwardHeaders(await headers()), ...options.headers }
   return createServerClient(url, anonKey, {
     cookies: {
       getAll: () => cookieStore.getAll(),
@@ -37,14 +40,21 @@ export async function createSupabaseServerClient(
         }
       },
     },
-    ...(options.fetch || options.headers
-      ? {
-          global: {
-            ...(options.fetch ? { fetch: options.fetch } : {}),
-            ...(options.headers ? { headers: options.headers } : {}),
-          },
-        }
-      : {}),
+    global: { ...(options.fetch ? { fetch: options.fetch } : {}), headers: forwarded },
+  })
+}
+
+/**
+ * Cliente SEM cookies: a sessão que ele abrir fica só na memória desta requisição. Serve para
+ * conferir a senha atual numa sessão nova sem mexer na do navegador antes da hora.
+ */
+export async function createSupabaseEphemeralClient(
+  options: Pick<ServerClientOptions, 'headers'> = {},
+): Promise<SupabaseClient> {
+  const { url, anonKey } = supabasePublicEnv()
+  return createClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { headers: { ...sessionForwardHeaders(await headers()), ...options.headers } },
   })
 }
 
