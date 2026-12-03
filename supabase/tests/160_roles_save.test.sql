@@ -1,8 +1,9 @@
--- Perfis de acesso (1.7): save_role, delete_role e role_summaries. Dependências e restritas
--- continuam valendo (gatilhos da 0.5), isolamento A x B e ninguém tira o próprio acesso.
+-- Perfis de acesso (1.7): save_role, delete_role e role_summaries. Só o Administrador(a) da
+-- clínica escreve em perfis (nas funções e direto na API), mesmo que outro perfil tenha a
+-- antiga clinic_settings.roles_edit. Dependências continuam valendo e há isolamento A x B.
 -- Tudo em begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(66);
+select plan(77);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -20,21 +21,26 @@ insert into auth.users (id, email, email_confirmed_at) values
   ('16000000-0000-4000-8000-000000000004', 'leitor.a@teste160.local', now()),
   ('16000000-0000-4000-8000-000000000005', 'dois@teste160.local', now()),
   ('16000000-0000-4000-8000-000000000006', 'prof.a@teste160.local', now()),
-  ('16000000-0000-4000-8000-000000000007', 'alvo@teste160.local', now());
+  ('16000000-0000-4000-8000-000000000007', 'alvo@teste160.local', now()),
+  ('16000000-0000-4000-8000-000000000008', 'admin.a.gestor.b@teste160.local', now()),
+  ('16000000-0000-4000-8000-000000000009', 'ex.admin.a@teste160.local', now());
 
 -- Perfis fixos de A (Gestor: ver e editar perfis; Leitor: só ver) e um de B.
 insert into public.roles (id, organization_id, name) values
   ('c1600000-0000-4000-8000-000000000001', 'a1600000-0000-4000-8000-00000000000a', 'Gestor de perfis'),
   ('c1600000-0000-4000-8000-000000000002', 'a1600000-0000-4000-8000-00000000000a', 'Leitor de perfis'),
   ('c1600000-0000-4000-8000-000000000003', 'a1600000-0000-4000-8000-00000000000a', 'Com restrita'),
-  ('c1600000-0000-4000-8000-00000000000b', 'b1600000-0000-4000-8000-00000000000b', 'Perfil de B');
+  ('c1600000-0000-4000-8000-00000000000b', 'b1600000-0000-4000-8000-00000000000b', 'Perfil de B'),
+  ('c1600000-0000-4000-8000-00000000000c', 'b1600000-0000-4000-8000-00000000000b', 'Gestor de B');
 insert into public.role_permissions (role_id, organization_id, permission_key) values
   ('c1600000-0000-4000-8000-000000000001', 'a1600000-0000-4000-8000-00000000000a', 'clinic_settings.roles_view'),
   ('c1600000-0000-4000-8000-000000000001', 'a1600000-0000-4000-8000-00000000000a', 'clinic_settings.roles_edit'),
   ('c1600000-0000-4000-8000-000000000002', 'a1600000-0000-4000-8000-00000000000a', 'clinic_settings.roles_view'),
   ('c1600000-0000-4000-8000-000000000003', 'a1600000-0000-4000-8000-00000000000a', 'clinic_settings.team_view'),
   ('c1600000-0000-4000-8000-000000000003', 'a1600000-0000-4000-8000-00000000000a', 'clinic_settings.team_manage'),
-  ('c1600000-0000-4000-8000-00000000000b', 'b1600000-0000-4000-8000-00000000000b', 'patients.view');
+  ('c1600000-0000-4000-8000-00000000000b', 'b1600000-0000-4000-8000-00000000000b', 'patients.view'),
+  ('c1600000-0000-4000-8000-00000000000c', 'b1600000-0000-4000-8000-00000000000b', 'clinic_settings.roles_view'),
+  ('c1600000-0000-4000-8000-00000000000c', 'b1600000-0000-4000-8000-00000000000b', 'clinic_settings.roles_edit');
 
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
 select v.org, v.usr, 'administrative', 'active',
@@ -46,8 +52,14 @@ select v.org, v.usr, 'administrative', 'active',
     ('a1600000-0000-4000-8000-00000000000a'::uuid, '16000000-0000-4000-8000-000000000004'::uuid, 'Leitor de perfis'),
     ('a1600000-0000-4000-8000-00000000000a'::uuid, '16000000-0000-4000-8000-000000000005'::uuid, 'Administrador(a)'),
     ('b1600000-0000-4000-8000-00000000000b'::uuid, '16000000-0000-4000-8000-000000000005'::uuid, 'Administrador(a)'),
-    ('a1600000-0000-4000-8000-00000000000a'::uuid, '16000000-0000-4000-8000-000000000006'::uuid, 'Profissional')
+    ('a1600000-0000-4000-8000-00000000000a'::uuid, '16000000-0000-4000-8000-000000000006'::uuid, 'Profissional'),
+    ('a1600000-0000-4000-8000-00000000000a'::uuid, '16000000-0000-4000-8000-000000000008'::uuid, 'Administrador(a)'),
+    ('b1600000-0000-4000-8000-00000000000b'::uuid, '16000000-0000-4000-8000-000000000008'::uuid, 'Gestor de B')
   ) as v(org, usr, role_name);
+insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
+select 'a1600000-0000-4000-8000-00000000000a', '16000000-0000-4000-8000-000000000009',
+       'administrative', 'inactive', r.id
+  from public.roles r where r.organization_id = 'a1600000-0000-4000-8000-00000000000a' and r.is_protected;
 
 -- Ajudantes do teste: id por nome e retrato das concessões.
 create function pg_temp.role_id(p_name text, p_org uuid default 'a1600000-0000-4000-8000-00000000000a')
@@ -93,6 +105,18 @@ select ok(
   and has_function_privilege('authenticated', 'public.delete_role(uuid,uuid)', 'EXECUTE')
   and has_function_privilege('authenticated', 'public.role_summaries(uuid)', 'EXECUTE'),
   'só authenticated executa');
+select ok(
+  (select count(*) = 2 and bool_and(p.proconfig @> array['search_path=""'])
+     from pg_proc p where p.oid in ('app.is_clinic_admin(uuid)'::regprocedure,
+                                    'public.is_clinic_admin(uuid)'::regprocedure))
+  and (select prosecdef from pg_proc where oid = 'app.is_clinic_admin(uuid)'::regprocedure),
+  'is_clinic_admin: security definer no esquema app, search_path vazio');
+select ok(
+  not has_function_privilege('anon', 'app.is_clinic_admin(uuid)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.is_clinic_admin(uuid)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'app.is_clinic_admin(uuid)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.is_clinic_admin(uuid)', 'EXECUTE'),
+  'is_clinic_admin: sem anon');
 
 -- ===========================================================================
 -- Criar (administrador de A)
@@ -196,39 +220,70 @@ select is(pg_temp.grants_of('Balcão'), 'patients.view', 'só o que ficou');
 select lives_ok($$ select pg_temp.save('Balcão', '[]') $$, 'perfil sem nenhum acesso é permitido');
 
 -- ===========================================================================
--- Restritas: quem não tem não concede, mas salva o perfil que já tinha
+-- Perfil que já tinha chaves restritas continua salvável sem regravá-las
 -- ===========================================================================
-select pg_temp.act_as('3'); -- Gestor de perfis: não tem team_manage
-
-select throws_ok($$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Escalada', null,
-  '[{"key":"clinic_settings.team_view"},{"key":"clinic_settings.team_manage"}]') $$,
-  'P0L06', 'restricted_permission', 'quem não tem team_manage não a concede ao criar');
-select throws_ok($$ select pg_temp.save('Balcão',
-  '[{"key":"clinic_settings.team_view"},{"key":"clinic_settings.team_manage"}]') $$,
-  'P0L06', 'restricted_permission', 'nem ao editar');
 select lives_ok($$ select pg_temp.save('Com restrita',
   '[{"key":"clinic_settings.team_view"},{"key":"clinic_settings.team_manage"},{"key":"patients.view"}]') $$,
-  'salva perfil que já tinha a restrita, sem mexer nela');
+  'salva perfil que já tinha a restrita');
 select is(pg_temp.grants_of('Com restrita'),
   'clinic_settings.team_manage,clinic_settings.team_view,patients.view', 'a restrita continua lá');
-select lives_ok($$ select pg_temp.save('Com restrita', '[{"key":"clinic_settings.team_view"}]') $$,
-  'tirar a restrita é permitido');
-select throws_ok($$ select pg_temp.save('Com restrita',
-  '[{"key":"clinic_settings.team_view"},{"key":"clinic_settings.team_manage"}]') $$,
-  'P0L06', 'restricted_permission', 'e quem não a tem não a devolve');
 
 -- ===========================================================================
--- Ninguém tira o próprio acesso aos perfis
+-- Só o Administrador(a): a antiga roles_edit não dá mais escrita
 -- ===========================================================================
-select throws_ok($$ select pg_temp.save('Gestor de perfis', '[{"key":"clinic_settings.roles_view"}]') $$,
-  'P0L31', 'cannot_remove_own_access', 'tirar roles_edit do próprio perfil');
-select throws_ok($$ select pg_temp.save('Gestor de perfis', '[]') $$,
-  'P0L31', 'cannot_remove_own_access', 'tirar roles_view e roles_edit do próprio perfil');
-select lives_ok($$ select pg_temp.save('Gestor de perfis',
-  '[{"key":"clinic_settings.roles_view"},{"key":"clinic_settings.roles_edit"},{"key":"patients.view"}]') $$,
-  'mudar o resto do próprio perfil é permitido');
+select is(public.is_clinic_admin('a1600000-0000-4000-8000-00000000000a'), true, 'admin de A é admin de A');
+select is(public.is_clinic_admin('b1600000-0000-4000-8000-00000000000b'), false, 'admin de A não é admin de B');
+
+select pg_temp.act_as('3'); -- Gestor de perfis: tem roles_view e roles_edit, não é admin
+select is(public.is_clinic_admin('a1600000-0000-4000-8000-00000000000a'), false, 'roles_edit não faz administrador');
+select throws_ok($$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Do gestor', null, '[]') $$,
+  '42501', 'forbidden', 'com roles_edit não cria');
+select throws_ok($$ select pg_temp.save('Balcão', '[{"key":"patients.view"}]') $$,
+  '42501', 'forbidden', 'com roles_edit não edita');
+select throws_ok($$ select pg_temp.save('Gestor de perfis', '[{"key":"clinic_settings.roles_view"},{"key":"finance.view"}]') $$,
+  '42501', 'forbidden', 'nem o próprio perfil');
+select throws_ok(
+  $$ select public.delete_role('a1600000-0000-4000-8000-00000000000a', pg_temp.role_id('Balcão')) $$,
+  '42501', 'forbidden', 'com roles_edit não exclui');
+-- Escrita direta pela API.
+select throws_ok(
+  $$ insert into public.roles (organization_id, name) values ('a1600000-0000-4000-8000-00000000000a', 'Direto') $$,
+  '42501', null, 'direto: não cria perfil');
+select throws_ok(
+  $$ insert into public.role_permissions (role_id, organization_id, permission_key)
+     values (pg_temp.role_id('Gestor de perfis'), 'a1600000-0000-4000-8000-00000000000a', 'finance.view') $$,
+  '42501', null, 'direto: não concede permissão a si mesmo');
+update public.roles set name = 'Mudado direto' where id = pg_temp.role_id('Balcão');
+delete from public.roles where id = pg_temp.role_id('Balcão');
+delete from public.role_permissions where role_id = pg_temp.role_id('Gestor de perfis');
+reset role;
+select isnt(pg_temp.role_id('Balcão'), null, 'direto: não renomeia nem apaga perfil');
 select is(pg_temp.grants_of('Gestor de perfis'),
-  'clinic_settings.roles_edit,clinic_settings.roles_view,patients.view', 'próprio acesso mantido');
+  'clinic_settings.roles_edit,clinic_settings.roles_view', 'direto: não apaga permissão');
+set local role authenticated;
+
+select pg_temp.act_as('8'); -- Administrador(a) de A, Gestor (com roles_edit) em B
+select throws_ok(
+  $$ select public.save_role('b1600000-0000-4000-8000-00000000000b', null, 'Em B', null, '[]') $$,
+  '42501', 'forbidden', 'admin de A sem ser admin de B não cria em B');
+select throws_ok(
+  $$ select public.delete_role('b1600000-0000-4000-8000-00000000000b', 'c1600000-0000-4000-8000-00000000000b') $$,
+  '42501', 'forbidden', 'nem exclui em B');
+select throws_ok(
+  $$ insert into public.roles (organization_id, name) values ('b1600000-0000-4000-8000-00000000000b', 'Em B direto') $$,
+  '42501', null, 'nem cria direto em B');
+delete from public.roles where id = 'c1600000-0000-4000-8000-00000000000b';
+select is(
+  (select count(*)::int from public.roles where id = 'c1600000-0000-4000-8000-00000000000b'), 1,
+  'nem apaga direto em B');
+select lives_ok(
+  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Criado em A', null, '[]') $$,
+  'mas cria em A, onde é administrador');
+
+select pg_temp.act_as('9'); -- vínculo de administrador INATIVO
+select throws_ok(
+  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Do ex', null, '[]') $$,
+  '42501', 'forbidden', 'administrador inativo não escreve');
 
 -- ===========================================================================
 -- Protegido e exclusão
@@ -256,8 +311,7 @@ reset role;
 update public.memberships set status = 'inactive'
  where user_id = '16000000-0000-4000-8000-000000000007';
 set local role authenticated;
-select pg_temp.act_as('3');
--- O Gestor de perfis não tem team_view: o vínculo conta mesmo assim.
+select pg_temp.act_as('1');
 select throws_ok(
   $$ select public.delete_role('a1600000-0000-4000-8000-00000000000a', pg_temp.role_id('Com restrita')) $$,
   'P0L30', 'role_in_use', 'perfil com pessoa inativa');
@@ -266,7 +320,7 @@ delete from public.memberships where user_id = '16000000-0000-4000-8000-00000000
 create temp table deleted_role as select pg_temp.role_id('Com restrita') as id;
 grant select on deleted_role to authenticated;
 set local role authenticated;
-select pg_temp.act_as('3');
+select pg_temp.act_as('1');
 select lives_ok(
   $$ select public.delete_role('a1600000-0000-4000-8000-00000000000a', (select id from deleted_role)) $$,
   'sem vínculo, exclui');
@@ -290,7 +344,7 @@ select results_eq(
   $$ select name, is_protected, members, areas_granted
        from public.role_summaries('a1600000-0000-4000-8000-00000000000a')
       where name in ('Administrador(a)', 'Balcão', 'Profissional') $$,
-  $$ values ('Administrador(a)'::text, true, 2, 12),
+  $$ values ('Administrador(a)'::text, true, 3, 12),
             ('Balcão'::text, false, 0, 2),
             ('Profissional'::text, false, 1, 4) $$,
   'pessoas e áreas por perfil; o protegido vem primeiro e tem as 12');
@@ -346,12 +400,12 @@ select results_eq(
   'o perfil de B ficou como estava');
 reset role;
 select is(
-  (select count(*)::int from public.roles where name in ('Invasor', 'Do leitor', 'Tomado', 'Trocado', 'Escalada')),
+  (select count(*)::int from public.roles where name in ('Invasor', 'Do leitor', 'Tomado', 'Trocado', 'Do gestor', 'Direto', 'Mudado direto', 'Em B', 'Em B direto', 'Do ex')),
   0, 'nenhuma tentativa recusada deixou perfil');
 select ok(
   exists (select 1 from app.audit_log
            where organization_id = 'a1600000-0000-4000-8000-00000000000a'
-             and actor_user_id = '16000000-0000-4000-8000-000000000003'),
+             and entity = 'public.roles' and actor_user_id = '16000000-0000-4000-8000-000000000001'),
   'as mudanças ficam no registro de atividades, com quem fez');
 
 select * from finish();

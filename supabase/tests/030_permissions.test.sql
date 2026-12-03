@@ -3,7 +3,7 @@
 -- gatilhos de dependência, de permissão restrita e de perfil protegido, e RLS por clínica.
 -- Dados próprios (UUIDs fixos deste teste), tudo dentro de begin/rollback.
 begin;
-select plan(118);
+select plan(119);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres, sem usuário agindo)
@@ -20,7 +20,8 @@ select app.seed_default_roles('b3000000-0000-4000-8000-00000000000b');
 select app.seed_default_roles('c3000000-0000-4000-8000-00000000000c');
 
 -- Perfis próprios (UUIDs fixos):
---   Gestor (A): ver e editar perfis (restrita), sem system.audit_view.
+--   Gestor (A): ver e editar perfis (restrita), sem system.audit_view. Não é administrador:
+--   desde a 1.7 não escreve em perfis.
 --   Externo (B): perfil de B, alvo das tentativas de escrita cruzada.
 insert into public.roles (id, organization_id, name) values
   ('3a000000-0000-4000-8000-000000000001', 'a3000000-0000-4000-8000-00000000000a', 'Gestor'),
@@ -375,7 +376,7 @@ select results_eq(
   $$ values ('Administrador(a)'), ('Gestor'), ('Profissional') $$,
   'membro de A (mesmo sem gerir perfis) lê os perfis de A e só eles'
 );
--- Escrita sem clinic_settings.roles_edit: recusada.
+-- Escrita de quem não é administrador: recusada.
 select throws_ok(
   $$ insert into public.roles (organization_id, name)
      values ('a3000000-0000-4000-8000-00000000000a', 'Sem permissão') $$,
@@ -580,15 +581,23 @@ select is(
 );
 
 -- ===========================================================================
--- Permissão restrita: Gestor (u5) tem roles_edit mas não system.audit_view
+-- Gestor (u5) tem roles_edit mas não é administrador (1.7): não escreve em perfis. A trava
+-- das restritas (gatilho, antes da política) continua respondendo a quem não as tem.
 -- ===========================================================================
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"30000000-0000-4000-8000-000000000005","role":"authenticated"}';
-select lives_ok(
+select throws_ok(
   $$ insert into public.roles (id, organization_id, name)
      values ('3a000000-0000-4000-8000-000000000004', 'a3000000-0000-4000-8000-00000000000a', 'Recepção 2') $$,
-  'Gestor cria perfil'
+  '42501', null,
+  'Gestor (com roles_edit, sem ser administrador) não cria perfil'
 );
+reset role;
+set local request.jwt.claims = '';
+insert into public.roles (id, organization_id, name)
+  values ('3a000000-0000-4000-8000-000000000004', 'a3000000-0000-4000-8000-00000000000a', 'Recepção 2');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"30000000-0000-4000-8000-000000000005","role":"authenticated"}';
 select throws_ok(
   $$ insert into public.role_permissions (role_id, organization_id, permission_key)
      values ('3a000000-0000-4000-8000-000000000004', 'a3000000-0000-4000-8000-00000000000a', 'system.audit_view') $$,
@@ -601,19 +610,29 @@ select throws_ok(
   'P0L06', 'restricted_permission',
   'Gestor não concede system.audit_view nem ao próprio perfil'
 );
-select lives_ok(
+select throws_ok(
   $$ insert into public.role_permissions (role_id, organization_id, permission_key)
      values ('3a000000-0000-4000-8000-000000000004', 'a3000000-0000-4000-8000-00000000000a', 'clinic_settings.roles_view'),
             ('3a000000-0000-4000-8000-000000000004', 'a3000000-0000-4000-8000-00000000000a', 'clinic_settings.roles_edit') $$,
-  'Gestor concede a restrita que ele tem (roles_edit)'
+  '42501', null,
+  'Gestor não concede nem a restrita que ele tem (roles_edit): não é administrador'
 );
-select lives_ok(
+select throws_ok(
   $$ insert into public.role_permissions (role_id, organization_id, permission_key)
      values ('3a000000-0000-4000-8000-000000000004', 'a3000000-0000-4000-8000-00000000000a', 'leads.view') $$,
-  'Gestor concede permissão comum'
+  '42501', null,
+  'Gestor não concede permissão comum'
 );
 reset role;
 set local request.jwt.claims = '';
+select is(
+  (select count(*)::int from public.role_permissions where role_id = '3a000000-0000-4000-8000-000000000004'),
+  0,
+  'nada do que o Gestor tentou ficou gravado'
+);
+-- Concessões usadas pelas verificações seguintes (como dono).
+insert into public.role_permissions (role_id, organization_id, permission_key)
+  values ('3a000000-0000-4000-8000-000000000004', 'a3000000-0000-4000-8000-00000000000a', 'leads.view');
 
 -- ===========================================================================
 -- Como postgres (dono): perfil protegido continua intocável; vínculo não aponta para
