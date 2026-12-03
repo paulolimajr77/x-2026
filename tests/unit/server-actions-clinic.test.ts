@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
 import * as account from '@/lib/account/actions'
+import * as agenda from '@/lib/agenda/actions'
 import { saveAppearance } from '@/lib/appearance/actions'
 import * as clinic from '@/lib/clinic/actions'
 import * as hours from '@/lib/clinic/hours-actions'
@@ -79,6 +80,9 @@ const PROTECTED: Record<string, Record<string, Call>> = {
   'lib/account/actions.ts': {
     saveMyMembershipPrefs: (o) =>
       account.saveMyMembershipPrefs(o, ID, ANY, form({ agendaColor: 'blue' })),
+  },
+  'lib/agenda/actions.ts': {
+    setDefaultAgendaView: (o) => agenda.setDefaultAgendaView(o, ID, 'week'),
   },
   'lib/appearance/actions.ts': {
     saveAppearance: (o) => saveAppearance(o, ANY, appearanceForm()),
@@ -157,6 +161,7 @@ const EXEMPT_ACTIONS: Record<string, string> = {
 /** Ações protegidas que valem para todo membro ativo: não há permissão a conferir. */
 const ANY_MEMBER: Record<string, string> = {
   saveMyMembershipPrefs: 'a pessoa muda o PRÓPRIO vínculo; o banco confere que é membro ativo',
+  setDefaultAgendaView: 'a visão inicial da agenda é do PRÓPRIO vínculo; o banco confere',
 }
 /** Arquivos 'use server' autorizados a ler a clínica ativa direto (nenhum hoje). */
 const DIRECT_ORG_ALLOWED: Record<string, string> = {}
@@ -225,6 +230,7 @@ describe('cada ação protegida recusa tela de outra clínica', () => {
 
 describe('texto do aviso', () => {
   const NAMESPACES = [
+    'agenda',
     'appearance',
     'clinicProfile',
     'hours',
