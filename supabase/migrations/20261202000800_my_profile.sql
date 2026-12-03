@@ -630,6 +630,47 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
+-- Limite de tentativas da troca de senha, por pessoa: o mesmo mecanismo dos pedidos de e-mail,
+-- com o tipo password_check (sha256 do id do usuário) e 5 por hora; os de e-mail seguem em 3.
+-- ---------------------------------------------------------------------------
+alter table app.email_requests drop constraint email_requests_kind_check;
+alter table app.email_requests add constraint email_requests_kind_check
+  check (kind in ('recovery', 'invite', 'magiclink', 'team_check', 'team_check_org', 'team_add_org',
+                  'password_check'));
+
+create or replace function public.allow_email_request(p_email_sha256 text, p_kind text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not app.is_trusted_db_role() then
+    raise exception using errcode = '42501', message = 'not_allowed';
+  end if;
+  if p_email_sha256 is null or p_email_sha256 !~ '^[0-9a-f]{64}$'
+     or p_kind is null or p_kind not in ('recovery', 'invite', 'magiclink', 'password_check') then
+    raise exception using errcode = '22023', message = 'invalid_request';
+  end if;
+
+  -- Pedidos simultâneos do mesmo e-mail se enfileiram: a contagem vale entre eles.
+  perform pg_advisory_xact_lock(hashtextextended(p_email_sha256 || ':' || p_kind, 0));
+  delete from app.email_requests where requested_at < now() - interval '1 day';
+
+  if (select count(*) from app.email_requests r
+       where r.email_sha256 = p_email_sha256 and r.kind = p_kind
+         and r.requested_at > now() - interval '1 hour')
+     >= (case when p_kind = 'password_check' then 5 else 3 end) then
+    return false;
+  end if;
+  insert into app.email_requests (email_sha256, kind) values (p_email_sha256, p_kind);
+  return true;
+end;
+$$;
+revoke all on function public.allow_email_request(text, text) from public, anon, authenticated, service_role;
+grant execute on function public.allow_email_request(text, text) to service_role;
+
+-- ---------------------------------------------------------------------------
 -- Privilégios: só authenticated executa (cada função confere por dentro)
 -- ---------------------------------------------------------------------------
 do $$

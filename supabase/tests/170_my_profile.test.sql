@@ -424,6 +424,18 @@ select lives_ok(
   $$ select public.log_auth_event('session_ended', null, '{}'::jsonb, '17000000-0000-4000-8000-000000000002') $$,
   'log_auth_event aceita session_ended');
 
+-- Limite de tentativas da troca de senha: o mesmo mecanismo dos pedidos de e-mail, 5 por hora.
+select is(
+  (select count(*) filter (where ok)::int
+     from (select public.allow_email_request(repeat('7', 64), 'password_check') as ok
+             from generate_series(1, 7)) t),
+  5, 'password_check: 5 tentativas por hora');
+select is(
+  (select count(*) filter (where ok)::int
+     from (select public.allow_email_request(repeat('8', 64), 'recovery') as ok
+             from generate_series(1, 7)) t),
+  3, 'os pedidos de e-mail continuam em 3 por hora');
+
 -- Apagar a conta leva o perfil junto.
 delete from public.memberships where user_id = '17000000-0000-4000-8000-000000000006';
 delete from auth.users where id = '17000000-0000-4000-8000-000000000006';

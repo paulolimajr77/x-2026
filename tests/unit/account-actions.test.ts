@@ -13,13 +13,19 @@ const h = vi.hoisted(() => {
   const calls: string[] = []
   const state = {
     user: null as null | Record<string, unknown>,
-    errors: {} as Record<string, { code?: string; status?: number } | null>,
+    errors: {} as Record<string, { code?: string; status?: number; message?: string } | null>,
+    aal: 'aal1',
+    allowed: true,
   }
   const step = (name: string, data: unknown = {}) =>
     vi.fn(async () => {
       calls.push(name)
       return { data, error: state.errors[name] ?? null }
     })
+  const rpc = vi.fn(async (name: string) => {
+    calls.push(name)
+    return { data: [], error: state.errors[name] ?? null }
+  })
   const temp = {
     auth: {
       signInWithPassword: step('signIn'),
@@ -31,12 +37,30 @@ const h = vi.hoisted(() => {
       mfa: { challengeAndVerify: step('mfa') },
     },
   }
-  const cookie = { auth: { signOut: step('old.signOut'), setSession: step('setSession') } }
+  const cookie = {
+    rpc,
+    auth: {
+      signOut: step('signOut.others'),
+      setSession: step('setSession'),
+      getSession: step('old.getSession', { session: { access_token: 'antigo' } }),
+      mfa: {
+        getAuthenticatorAssuranceLevel: vi.fn(async () => ({
+          data: { currentLevel: state.aal },
+          error: null,
+        })),
+      },
+    },
+  }
+  const admin = {
+    auth: { admin: { signOut: step('old.signOut') } },
+    rpc: vi.fn(async () => ({ data: state.allowed, error: null })),
+  }
   return {
     calls,
     state,
     temp,
     cookie,
+    admin,
     audited: vi.fn(async () => null),
     server: vi.fn(async () => cookie),
     ephemeral: vi.fn(() => temp),
@@ -50,6 +74,7 @@ vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: h.server,
   createSupabaseEphemeralClient: h.ephemeral,
 }))
+vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => h.admin }))
 vi.mock('@/lib/tenancy/active-org', () => ({ getActiveOrg: async () => ({ id: ORG }) }))
 vi.mock('@/lib/auth/events', () => ({ logAuthEvent: h.log }))
 vi.mock('@/lib/auth/recover', () => ({ requestPasswordReset: h.recover }))
@@ -74,6 +99,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   h.calls.length = 0
   h.state.errors = {}
+  h.state.aal = 'aal1'
+  h.state.allowed = true
   h.state.user = { id: ME, email: 'eu@teste.local', factors: [] }
 })
 
@@ -102,37 +129,89 @@ describe('aba antiga de outra conta', () => {
   })
 })
 
+const withFactor = () => {
+  h.state.user = {
+    id: ME,
+    email: 'eu@teste.local',
+    factors: [{ id: 'f1', factor_type: 'totp', status: 'verified' }],
+  }
+}
+const logged = () => h.calls.filter((c) => c.startsWith('log:'))
+
 describe('trocar senha', () => {
-  it('confere a senha numa sessão nova, troca, encerra a antiga e adota a nova', async () => {
+  it('confere numa sessão nova, troca, adota a nova e só então encerra a antiga', async () => {
     expect((await change()).status).toBe('saved')
     expect(h.calls).toEqual([
       'signIn',
       'update',
       'temp.getSession',
-      'old.signOut',
+      'old.getSession',
       'setSession',
+      'old.signOut',
       'log:password_changed',
     ])
-    expect(h.cookie.auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
+    expect(h.admin.auth.admin.signOut).toHaveBeenCalledWith('antigo', 'local')
   })
 
-  it('senha atual errada: nada muda e nada é registrado', async () => {
+  it('senha atual errada: vai ao registro como falha de entrada e nada muda', async () => {
     h.state.errors.signIn = { code: 'invalid_credentials', status: 400 }
     expect((await change()).error).toBe('wrongPassword')
-    expect(h.calls).toEqual(['signIn'])
+    expect(h.calls).toEqual(['signIn', 'log:login_failed'])
+    expect(h.log).toHaveBeenCalledWith('login_failed', {
+      email: 'eu@teste.local',
+      provider: 'password',
+    })
+  })
+
+  it('passado o limite por pessoa, nem pergunta ao Auth', async () => {
+    h.state.allowed = false
+    expect((await change()).error).toBe('rateLimited')
+    expect(h.calls).toEqual([])
+  })
+
+  it('nova igual à atual é recusada antes de falar com o Auth', async () => {
+    const result = await change(
+      passwords({ newPassword: 'atual-123456', confirmPassword: 'atual-123456' }),
+    )
+    expect(result.fieldErrors.newPassword).toBe('samePassword')
+    expect(h.calls).toEqual([])
   })
 
   it.each([
     [{ status: 429 }, 'rateLimited', 'signIn'],
     [{ code: 'same_password', status: 422 }, 'samePassword', 'update'],
     [{ code: 'weak_password', status: 422 }, 'weakPassword', 'update'],
-  ])('recusa do Auth %j', async (error, key, at) => {
+  ])('recusa do Auth %j sem segundo fator: a sessão do navegador fica', async (error, key, at) => {
     h.state.errors[at] = error
     expect((await change()).error).toBe(key)
+    expect(h.calls).not.toContain('setSession')
     expect(h.calls).not.toContain('old.signOut')
-    expect(h.calls.some((c) => c.startsWith('log:'))).toBe(false)
-    // A sessão nova que chegou a abrir é encerrada.
-    if (at === 'update') expect(h.calls).toContain('temp.signOut')
+    expect(logged()).toEqual([])
+    if (at === 'update') expect(h.calls.at(-1)).toBe('temp.signOut')
+  })
+
+  it('código aceito e troca recusada: o navegador passa para a sessão nova', async () => {
+    withFactor()
+    h.state.errors.update = { code: 'weak_password', status: 422 }
+    expect((await change(passwords({ code: '123456' }))).error).toBe('weakPassword')
+    expect(h.calls).toContain('setSession')
+    expect(h.calls).not.toContain('temp.signOut')
+    expect(logged()).toEqual([])
+  })
+
+  it('código errado: a sessão nova é encerrada', async () => {
+    withFactor()
+    h.state.errors.mfa = { code: 'mfa_verification_failed', status: 422 }
+    expect((await change(passwords({ code: '123456' }))).error).toBe('invalidCode')
+    expect(h.calls).toEqual(['signIn', 'mfa', 'temp.signOut'])
+  })
+
+  it('senha trocada mas o navegador não adota a sessão: pede para entrar de novo', async () => {
+    h.state.errors.setSession = { message: 'falhou' }
+    expect((await change()).error).toBe('changedSignInAgain')
+    expect(h.calls).not.toContain('old.signOut')
+    expect(h.calls).toContain('temp.signOut')
+    expect(logged()).toEqual(['log:password_changed'])
   })
 
   it('confirmação diferente nem chega ao Auth', async () => {
@@ -142,11 +221,7 @@ describe('trocar senha', () => {
   })
 
   it('com segundo fator verificado, exige o código e sobe a sessão nova antes de trocar', async () => {
-    h.state.user = {
-      id: ME,
-      email: 'eu@teste.local',
-      factors: [{ id: 'f1', factor_type: 'totp', status: 'verified' }],
-    }
+    withFactor()
     expect((await change()).error).toBe('codeRequired')
     expect(h.calls).toEqual([])
     expect((await change(passwords({ code: '123456' }))).status).toBe('saved')
@@ -161,5 +236,28 @@ describe('trocar senha', () => {
     expect((await account.sendPasswordLink(ME)).status).toBe('saved')
     const sent = (h.recover.mock.calls[0] as unknown[])[1] as FormData
     expect(sent.get('email')).toBe('eu@teste.local')
+  })
+})
+
+describe('encerrar todas', () => {
+  const run = () => account.endOtherSessions(ME)
+
+  it('com a sessão válida, encerra e registra', async () => {
+    expect((await run()).status).toBe('saved')
+    expect(h.calls).toEqual(['my_sessions', 'signOut.others', 'log:session_ended'])
+  })
+
+  it('sessão que já não vale: não diz salvo nem registra', async () => {
+    h.state.errors.my_sessions = { message: 'session_not_active' }
+    expect((await run()).error).toBe('sessionNotActive')
+    expect(h.calls).toEqual(['my_sessions'])
+  })
+
+  it('com segundo fator, só em aal2', async () => {
+    withFactor()
+    expect((await run()).error).toBe('mfaRequired')
+    expect(h.calls).toEqual(['my_sessions'])
+    h.state.aal = 'aal2'
+    expect((await run()).status).toBe('saved')
   })
 })

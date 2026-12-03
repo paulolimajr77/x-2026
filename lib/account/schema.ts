@@ -161,6 +161,10 @@ export const passwordSchema = z
       .trim()
       .regex(/^(\d{6})?$/, 'invalidCode'),
   })
+  .refine((v) => v.newPassword !== v.currentPassword, {
+    message: 'samePassword',
+    path: ['newPassword'],
+  })
   .refine((v) => v.newPassword === v.confirmPassword, {
     message: 'mismatch',
     path: ['confirmPassword'],

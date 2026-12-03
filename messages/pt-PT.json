@@ -1479,6 +1479,7 @@
       "weakPassword": "Palavra-passe fraca: use pelo menos 10 caracteres, com letras e números.",
       "mismatch": "As duas palavras-passe novas não são iguais.",
       "rateLimited": "Demasiadas tentativas. Aguarde alguns minutos.",
+      "changedSignInAgain": "Palavra-passe alterada. Inicie sessão de novo para continuar.",
       "codeRequired": "Indique o código do autenticador.",
       "invalidCode": "Código do autenticador inválido."
     },

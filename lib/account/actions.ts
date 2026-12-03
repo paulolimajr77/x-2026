@@ -9,12 +9,14 @@
 // próprio auth.uid(). saveMyMembershipPrefs grava no vínculo da pessoa com a clínica: a clínica
 // vem de getOrgForWrite() (a ativa; o id da tela só é comparado). Não há chave de permissão:
 // vale para todo membro ativo, e o banco confere.
-import type { User } from '@supabase/supabase-js'
+import { createHash } from 'node:crypto'
+import { isAuthSessionMissingError, type SupabaseClient, type User } from '@supabase/supabase-js'
 import { revalidatePath } from 'next/cache'
 import { authForwardHeaders } from '@/lib/auth/client-ip'
 import { logAuthEvent } from '@/lib/auth/events'
 import { requestPasswordReset } from '@/lib/auth/recover'
 import { logError } from '@/lib/observability/log-error'
+import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import {
   createAuditedServerClient,
   createSupabaseEphemeralClient,
@@ -135,11 +137,24 @@ export async function endSession(
   return saved
 }
 
-/** "Encerrar todas": todas menos a deste aparelho. */
+const verifiedTotp = (user: User) =>
+  user.factors?.find((f) => f.factor_type === 'totp' && f.status === 'verified')
+
+/**
+ * "Encerrar todas": todas menos a deste aparelho. O Auth responde sem erro a uma sessão que já
+ * não vale, e não olha o segundo fator: as duas conferências são feitas aqui antes.
+ */
 export async function endOtherSessions(renderedUserId: string): Promise<AccountFormState> {
   const user = await sameUser(renderedUserId)
   if (!user) return fail('accountChanged')
   const supabase = await createSupabaseServerClient()
+  // my_sessions recusa quando a sessão do pedido já não está ativa.
+  const live = await supabase.rpc('my_sessions')
+  if (live.error) return dbFailure(live.error, 'endOtherSessions')
+  if (verifiedTotp(user)) {
+    const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+    if (data?.currentLevel !== 'aal2') return fail('mfaRequired')
+  }
   const { error } = await supabase.auth.signOut({ scope: 'others' })
   if (error) return dbFailure(error, 'endOtherSessions')
   try {
@@ -152,12 +167,69 @@ export async function endOtherSessions(renderedUserId: string): Promise<AccountF
   return saved
 }
 
+/** O registro não pode derrubar a resposta de algo que já aconteceu: falha vai para o log. */
+async function logQuietly(route: string, job: () => Promise<void>) {
+  try {
+    await job()
+  } catch (err) {
+    logError(err, { route })
+  }
+}
+
+/** Limite de tentativas por pessoa (o mesmo mecanismo dos pedidos de e-mail). Falha fechada. */
+async function passwordAttemptAllowed(userId: string): Promise<boolean> {
+  const { data, error } = await createSupabaseAdminClient().rpc('allow_email_request', {
+    p_email_sha256: createHash('sha256').update(userId).digest('hex'),
+    p_kind: 'password_check',
+  })
+  if (error) logError(new Error(`Troca de senha: limite: ${error.message}`), { route: 'password' })
+  return data === true
+}
+
+/**
+ * O navegador passa a usar a sessão nova; só DEPOIS a antiga é encerrada (o Auth costuma já tê-la
+ * apagado). Falso = os cookies ficaram como estavam.
+ */
+async function adoptSession(fresh: SupabaseClient): Promise<boolean> {
+  try {
+    const next = (await fresh.auth.getSession()).data.session
+    if (!next) return false
+    const browser = await createSupabaseServerClient()
+    const old = (await browser.auth.getSession()).data.session?.access_token
+    const { error } = await browser.auth.setSession({
+      access_token: next.access_token,
+      refresh_token: next.refresh_token,
+    })
+    if (error) {
+      logError(error, { route: 'changePassword' })
+      return false
+    }
+    if (old) {
+      const ended = await createSupabaseAdminClient().auth.admin.signOut(old, 'local')
+      // A sessão antiga já não existir é o esperado: não é erro.
+      if (ended.error && !isAuthSessionMissingError(ended.error)) {
+        logError(ended.error, { route: 'changePassword' })
+      }
+    }
+    return true
+  } catch (err) {
+    logError(err, { route: 'changePassword' })
+    return false
+  }
+}
+
 /**
  * Trocar a senha. O Auth exige entrada recente para isso (não se desliga): a senha atual abre
  * uma sessão NOVA, fora dos cookies, e é nela que a senha é trocada. Dando certo, o navegador
- * passa a usar a sessão nova e a antiga é encerrada; dando errado, a nova é encerrada e nada
- * muda. Quem tem segundo fator informa o código, para a sessão nova continuar em dois fatores.
- * Só password_changed vai para o registro: conferir a senha aqui não é um novo login.
+ * passa a usar a sessão nova e a antiga é encerrada.
+ *
+ * Recusa antes do código do segundo fator: a sessão nova é encerrada e o navegador não muda.
+ * Recusa DEPOIS do código aceito: o Auth, ao aceitá-lo, apaga as sessões só com senha (a do
+ * navegador pode ser uma delas); por isso o navegador passa para a sessão nova, em dois
+ * fatores, e o erro é mostrado.
+ *
+ * Senha atual errada entra no registro como falha de entrada; conferir a certa não é um novo
+ * login: do sucesso só vai password_changed.
  */
 export async function changePassword(
   renderedUserId: string,
@@ -166,6 +238,7 @@ export async function changePassword(
 ): Promise<AccountFormState> {
   const user = await sameUser(renderedUserId)
   if (!user?.email) return fail('accountChanged')
+  const email = user.email
   const parsed = passwordSchema.safeParse(
     Object.fromEntries(
       ['currentPassword', 'newPassword', 'confirmPassword', 'code'].map((name) => {
@@ -176,18 +249,23 @@ export async function changePassword(
   )
   if (!parsed.success) return fail('invalidValue', fieldErrorsOf(parsed.error.issues))
   const { currentPassword, newPassword, code } = parsed.data
-  const factor = user.factors?.find((f) => f.factor_type === 'totp' && f.status === 'verified')
+  const factor = verifiedTotp(user)
   if (factor && !code) return fail('codeRequired', { code: 'codeRequired' })
+  if (!(await passwordAttemptAllowed(user.id))) return fail('rateLimited')
 
   const fresh = await createSupabaseEphemeralClient({ headers: await authForwardHeaders() })
-  const signIn = await fresh.auth.signInWithPassword({
-    email: user.email,
-    password: currentPassword,
-  })
-  if (signIn.error) return fail(mapPasswordError('signIn', signIn.error))
+  const signIn = await fresh.auth.signInWithPassword({ email, password: currentPassword })
+  if (signIn.error) {
+    const key = mapPasswordError('signIn', signIn.error)
+    if (key === 'wrongPassword') {
+      await logQuietly('changePassword', () =>
+        logAuthEvent('login_failed', { email, provider: 'password' }),
+      )
+    }
+    return fail(key)
+  }
 
-  const refuse = async (step: 'mfa' | 'update', error: { message: string; code?: string }) => {
-    await fresh.auth.signOut({ scope: 'local' })
+  const refused = (step: 'mfa' | 'update', error: { message: string; code?: string }) => {
     const key = mapPasswordError(step, error)
     if (key === 'generic') {
       logError(new Error(`Troca de senha (${step}): ${error.code ?? error.message}`), {
@@ -196,33 +274,34 @@ export async function changePassword(
     }
     return fail(key)
   }
-  if (factor) {
-    const verified = await fresh.auth.mfa.challengeAndVerify({ factorId: factor.id, code })
-    if (verified.error) return refuse('mfa', verified.error)
-  }
-  const updated = await fresh.auth.updateUser({ password: newPassword })
-  if (updated.error) return refuse('update', updated.error)
-
-  // A sessão antiga sai (e com ela os cookies); entram os da nova.
-  const { data } = await fresh.auth.getSession()
-  const browser = await createSupabaseServerClient()
-  const ended = await browser.auth.signOut({ scope: 'local' })
-  if (ended.error) logError(ended.error, { route: 'changePassword' })
-  if (data.session) {
-    const adopted = await browser.auth.setSession({
-      access_token: data.session.access_token,
-      refresh_token: data.session.refresh_token,
-    })
-    if (adopted.error) logError(adopted.error, { route: 'changePassword' })
-  }
+  // Enquanto o navegador não adotar a sessão nova, ela é encerrada na saída, haja o que houver.
+  let adopted = false
   try {
-    await logAuthEvent('password_changed', { userId: user.id })
-  } catch (err) {
-    // A senha já mudou: a falha do registro vai para o log de erros.
-    logError(err, { route: 'changePassword' })
+    if (factor) {
+      const verified = await fresh.auth.mfa.challengeAndVerify({ factorId: factor.id, code })
+      if (verified.error) return refused('mfa', verified.error)
+    }
+    let failure: { message: string; code?: string } | null
+    try {
+      failure = (await fresh.auth.updateUser({ password: newPassword })).error
+    } catch (err) {
+      failure = { message: err instanceof Error ? err.message : 'falha' }
+    }
+    if (failure) {
+      if (factor) {
+        adopted = await adoptSession(fresh)
+        if (adopted) revalidatePath(PATH)
+      }
+      return refused('update', failure)
+    }
+    adopted = await adoptSession(fresh)
+    await logQuietly('changePassword', () => logAuthEvent('password_changed', { userId: user.id }))
+    if (!adopted) return fail('changedSignInAgain')
+    revalidatePath(PATH)
+    return saved
+  } finally {
+    if (!adopted) await fresh.auth.signOut({ scope: 'local' })
   }
-  revalidatePath(PATH)
-  return saved
 }
 
 /** Quem não tem senha (só Google) recebe o link pelo mesmo fluxo de "esqueci minha senha". */
