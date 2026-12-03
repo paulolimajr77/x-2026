@@ -61,6 +61,14 @@ export const SETTINGS_NAV: readonly SettingsNavItem[] = [
     group: 'clinic',
   },
   {
+    key: 'appearance',
+    href: '/configuracoes/aparencia',
+    labelKey: 'settingsNav.appearance',
+    // Vale para a equipe toda: a mesma permissão de editar os dados da clínica.
+    permission: 'clinic_settings.profile_edit',
+    group: 'account',
+  },
+  {
     key: 'import',
     href: '/configuracoes/importar',
     labelKey: 'settingsNav.import',

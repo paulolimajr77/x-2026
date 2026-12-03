@@ -6,9 +6,11 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { Button } from '@/components/ui/button'
 import { Sidebar, SidebarProvider, useSidebar } from '@/components/ui/sidebar'
 import { useViewport } from '@/hooks/use-viewport'
+import type { Theme } from '@/lib/appearance/color'
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import type { ShellOrg } from './ClinicCard'
 import { MenuContent, type ShellUser, type SidebarItem } from './Sidebar'
+import { ThemeToggle } from './ThemeToggle'
 import { CONTENT_ID, useDrawerFocus } from './use-drawer-focus'
 
 // Preferência de quem usa este navegador (menu recolhido no computador). Sem armazenamento
@@ -48,6 +50,8 @@ type ShellProps = {
   org: ShellOrg
   orgs: ActiveOrg[]
   user: ShellUser
+  /** Tema que está na tela (o da clínica ou o escolhido neste navegador). */
+  theme: Theme
   /** Força o menu recolhido no computador (ex.: a agenda). */
   collapsed?: boolean
   children: React.ReactNode
@@ -76,6 +80,7 @@ function Shell({
   org,
   orgs,
   user,
+  theme,
   forced,
   children,
 }: Omit<ShellProps, 'collapsed'> & { forced: boolean }) {
@@ -134,6 +139,14 @@ function Shell({
           <span className="min-w-0 flex-1 truncate font-bold" data-testid="topbar-clinic-name">
             {org.name}
           </span>
+          <ThemeToggle theme={theme} />
+        </div>
+        {/* Topo do computador e do tablet: por ora, só a troca de tema. */}
+        <div
+          data-testid="topbar"
+          className="flex items-center justify-end gap-3 border-b bg-card px-7 py-2.5 max-desk:px-3.5 max-tab:hidden"
+        >
+          <ThemeToggle theme={theme} />
         </div>
         <div className="flex flex-1 flex-col">{children}</div>
       </div>

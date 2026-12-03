@@ -155,7 +155,7 @@ export function RoomPanel({
                     size="sm"
                     onClick={() => setCapacity(n)}
                     className={`min-w-11 rounded-full ${
-                      capacity === n ? 'border-primary bg-primary-soft text-primary-ink' : ''
+                      capacity === n ? 'border-brand bg-primary-soft text-primary-ink' : ''
                     }`}
                   >
                     {n}

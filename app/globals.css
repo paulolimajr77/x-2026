@@ -23,11 +23,16 @@
 /*
  * Cores e medidas do desenho aprovado. --bg fundo, --sf superfície, --sf2 superfície 2,
  * --ink texto, --mut apoio, --ln linha, --p principal, --ps principal suave, --pt texto sobre o
- * suave, --on texto sobre o principal; --ai/--ais/--ait só para o que envolve IA;
+ * suave, --on texto sobre o botão; --ai/--ais/--ait só para o que envolve IA;
  * --ok/--oks, --wa/--was, --er/--ers situação; --r canto de cartão, --rs canto de controle,
  * --bw espessura da borda.
+ *
+ * A cor principal é da clínica (lib/appearance): --pf preenche os botões (a cor escolhida), com
+ * --pfh sob o mouse e --on por cima; --p é o tom que lê bem (ícones, marcas, foco), com --onp por
+ * cima. Na cor padrão os dois são iguais. Os valores abaixo são os da cor padrão.
  */
-:root {
+:root,
+[data-theme='light'] {
   color-scheme: light;
 
   --bg: #f4f6fb;
@@ -37,6 +42,9 @@
   --mut: #556079;
   --ln: #dde1ec;
   --p: #0a6e78;
+  --pf: var(--p);
+  --pfh: #09636c;
+  --onp: #ffffff;
   --ps: #dff2f3;
   --pt: #07555d;
   --on: #ffffff;
@@ -64,6 +72,9 @@
   --mut: #adadad;
   --ln: #333333;
   --p: #4fd1db;
+  --pf: var(--p);
+  --pfh: #61d6df;
+  --onp: #141414;
   --ps: #1f3234;
   --pt: #9be8ee;
   --on: #141414;
@@ -82,12 +93,56 @@
 }
 
 /*
+ * Aparência escolhida pela clínica, por atributos no elemento raiz (e na pré-visualização). Vêm
+ * depois dos temas para valer sobre eles. O tamanho da letra não muda o rem (os alvos de toque
+ * continuam do mesmo tamanho): o texto usa --fs e --fsk.
+ */
+:root {
+  --fs: 14px;
+  --fsk: 1;
+}
+[data-fs='compact'] {
+  --fs: 13px;
+  --fsk: calc(13 / 14);
+}
+[data-fs='default'] {
+  --fs: 14px;
+  --fsk: 1;
+}
+[data-fs='large'] {
+  --fs: 16px;
+  --fsk: calc(16 / 14);
+}
+[data-fs]:not(:root) {
+  font-size: var(--fs);
+}
+[data-bw='medium'] {
+  --bw: 2px;
+}
+[data-bw='strong'] {
+  --bw: 3px;
+  --ln: #aeb6cc;
+}
+[data-theme='dark'][data-bw='strong'] {
+  --ln: #565656;
+}
+[data-radius='square'] {
+  --r: 4px;
+  --rs: 3px;
+}
+[data-radius='round'] {
+  --r: 22px;
+  --rs: 999px;
+}
+
+/*
  * Variáveis que os componentes do shadcn/ui esperam, apontando para as do desenho. Repetidas no
  * seletor do tema para serem recalculadas também quando o atributo não está na raiz.
  */
 :root,
 [data-theme] {
   --brand: var(--p);
+  --brand-foreground: var(--onp);
   --radius: var(--rs);
   --background: var(--bg);
   --foreground: var(--ink);
@@ -95,7 +150,7 @@
   --card-foreground: var(--ink);
   --popover: var(--sf);
   --popover-foreground: var(--ink);
-  --primary: var(--p);
+  --primary: var(--pf);
   --primary-foreground: var(--on);
   --secondary: var(--sf2);
   --secondary-foreground: var(--ink);
@@ -125,7 +180,18 @@
 
   --default-border-width: var(--bw);
 
+  /* Texto acompanha o tamanho da letra da clínica. Campos (text-base) nunca ficam abaixo de
+     16 px, para o telemóvel não ampliar a página ao tocar. */
+  --text-xs: calc(0.75rem * var(--fsk));
+  --text-sm: calc(0.875rem * var(--fsk));
+  --text-base: calc(1rem * max(1, var(--fsk)));
+  --text-lg: calc(1.125rem * var(--fsk));
+  --text-xl: calc(1.25rem * var(--fsk));
+  --text-2xl: calc(1.5rem * var(--fsk));
+
   --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-primary-hover: var(--pfh);
   --color-ink: var(--ink);
 
   --color-primary-soft: var(--ps);
@@ -171,6 +237,9 @@
   --radius-lg: var(--rs);
   --radius-xl: var(--r);
   --radius-2xl: calc(var(--r) + 4px);
+  /* Caixas com várias linhas (listas suspensas, áreas de texto): nos cantos redondos, não viram
+     pílula. */
+  --radius-box: min(var(--rs), var(--r));
 }
 
 /*
@@ -263,7 +332,7 @@
   }
   body {
     @apply bg-background text-foreground font-sans;
-    font-size: 14px;
+    font-size: var(--fs);
     line-height: 1.45;
   }
   h1,

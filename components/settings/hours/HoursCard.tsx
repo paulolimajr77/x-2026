@@ -40,10 +40,10 @@ export function HoursCard({ days, canEdit }: { days: DayView[]; canEdit: boolean
             <details
               key={d.weekday}
               data-testid={`day-${d.weekday}`}
-              className="group rounded-lg border bg-card"
+              className="group rounded-box border bg-card"
               open={Boolean(errEnd || errStart) || undefined}
             >
-              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-lg px-3.5 py-2.5 [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-box px-3.5 py-2.5 [&::-webkit-details-marker]:hidden">
                 <span className="min-w-0 flex-1 font-bold text-ink">
                   {t(`days.${d.weekday}` as never)}
                 </span>

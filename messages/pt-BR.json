@@ -251,7 +251,9 @@
     "collapseMenu": "Recolher menu",
     "expandMenu": "Expandir menu",
     "openFullMenu": "Abrir menu completo",
-    "userMenu": "Menu do usuário: {name}"
+    "userMenu": "Menu do usuário: {name}",
+    "useDarkTheme": "Usar tema escuro",
+    "useLightTheme": "Usar tema claro"
   },
   "playground": {
     "title": "Mostruário das peças",
@@ -509,6 +511,7 @@
     "rooms": "Salas",
     "hours": "Horários e feriados",
     "payments": "Formas de pagamento",
+    "appearance": "Aparência",
     "import": "Importar dados",
     "openMenu": "Menu de configurações",
     "closeMenu": "Fechar menu de configurações"
@@ -1181,6 +1184,79 @@
     "agenda": {
       "appears": "Aparece",
       "administrative": "Administrativo"
+    }
+  },
+  "appearance": {
+    "title": "Aparência",
+    "subtitle": "Cada clínica ajusta a própria interface. Vale para toda a equipe.",
+    "reset": "Restaurar padrão",
+    "save": "Salvar aparência",
+    "saving": "Salvando...",
+    "saved": "Aparência salva.",
+    "restored": "Padrão restaurado na tela. Salve para valer para a equipe.",
+    "theme": {
+      "title": "Tema",
+      "hint": "Cada pessoa ainda pode alternar pelo ícone do topo.",
+      "light": "Claro",
+      "dark": "Escuro"
+    },
+    "personal": {
+      "light": "Neste navegador, você escolheu o tema claro pelo ícone do topo. Ele continua valendo para você.",
+      "dark": "Neste navegador, você escolheu o tema escuro pelo ícone do topo. Ele continua valendo para você."
+    },
+    "accent": {
+      "title": "Cor principal",
+      "hint": "Escolha qualquer cor, no formato #RRGGBB. A cor da IA (violeta) é fixa.",
+      "picker": "Escolher a cor principal",
+      "code": "Código da cor",
+      "sample": "Botão principal",
+      "badge": "Selo",
+      "adjusted": "Os botões usam a sua cor. Em links, ícones e detalhes usamos o tom {color}, para ler bem neste tema."
+    },
+    "fontSize": {
+      "title": "Tamanho da letra",
+      "hint": "Compacta mostra mais linhas; Grande facilita a leitura.",
+      "compact": "Compacta",
+      "default": "Padrão",
+      "large": "Grande"
+    },
+    "borderWidth": {
+      "title": "Espessura das bordas",
+      "hint": "Forte ajuda em monitores com pouco contraste.",
+      "thin": "Fina",
+      "medium": "Média",
+      "strong": "Forte"
+    },
+    "radius": {
+      "title": "Cantos",
+      "hint": "Muda cartões, botões e campos.",
+      "square": "Retos",
+      "soft": "Suaves",
+      "round": "Redondos"
+    },
+    "logo": {
+      "title": "Logotipo da clínica",
+      "hint": "Usado no seletor de clínica e nos documentos (chega com os Arquivos).",
+      "upload": "Enviar"
+    },
+    "preview": {
+      "title": "Pré-visualização",
+      "name": "Marina Almeida",
+      "details": "Psicoterapia · 11:00 · Consultório",
+      "status": "Agendado",
+      "notes": "Observações",
+      "notesValue": "Primeira sessão do pacote",
+      "receive": "Receber",
+      "edit": "Editar",
+      "summary": "Resumo",
+      "overdue": "Há 2 valores vencidos.",
+      "ai": "A IA agendou 4 atendimentos hoje."
+    },
+    "errors": {
+      "forbidden": "Você não tem permissão para mudar a aparência.",
+      "invalidAccent": "Cor inválida. Escreva no formato #RRGGBB, por exemplo #0A6E78.",
+      "invalidValue": "Há uma escolha inválida. Recarregue a página e tente de novo.",
+      "generic": "Não foi possível salvar. Tente novamente."
     }
   }
 }

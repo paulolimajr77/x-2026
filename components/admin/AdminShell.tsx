@@ -45,7 +45,7 @@ const ITEM = cn(
   'relative h-auto min-h-[38px] gap-[11px] overflow-visible rounded-lg px-2.5 font-medium max-desk:min-h-11',
   '[&_svg]:size-[18px] rail:h-auto! rail:w-full! rail:justify-center rail:p-0!',
   'data-active:bg-primary-soft data-active:font-bold data-active:text-primary-ink data-active:hover:bg-primary-soft data-active:hover:text-primary-ink',
-  'data-active:before:absolute data-active:before:inset-y-[7px] data-active:before:-left-3 data-active:before:w-[7px] data-active:before:rounded-r-[10px] data-active:before:bg-primary',
+  'data-active:before:absolute data-active:before:inset-y-[7px] data-active:before:-left-3 data-active:before:w-[7px] data-active:before:rounded-r-[10px] data-active:before:bg-brand',
 )
 const GROUP_TITLE = cn(
   'h-auto rounded-none px-2.5 pt-2 pb-0.5 text-[0.72em] font-bold tracking-[0.09em] text-muted-foreground uppercase',

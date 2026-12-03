@@ -14,6 +14,9 @@ const TOKENS = [
   'mut',
   'ln',
   'p',
+  'pf',
+  'pfh',
+  'onp',
   'ps',
   'pt',
   'on',
@@ -39,7 +42,7 @@ function block(selector: string): Map<string, string> {
   return new Map([...clean.matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]))
 }
 
-const light = block(':root')
+const light = block(":root,\n[data-theme='light']")
 const dark = block("[data-theme='dark']")
 
 /** Luminância relativa do WCAG 2.x para uma cor `#rrggbb`. */

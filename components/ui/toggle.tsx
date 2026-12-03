@@ -20,7 +20,7 @@ const toggleVariants = cva(
         segment:
           'border border-transparent bg-transparent font-semibold hover:bg-card/60 data-[state=on]:border-border data-[state=on]:bg-card data-[state=on]:text-primary-ink',
         choice:
-          'border border-border bg-card font-semibold aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary-ink data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:text-primary-ink',
+          'border border-border bg-card font-semibold aria-pressed:border-brand aria-pressed:bg-primary-soft aria-pressed:text-primary-ink data-[state=on]:border-brand data-[state=on]:bg-primary-soft data-[state=on]:text-primary-ink',
       },
       size: {
         default:

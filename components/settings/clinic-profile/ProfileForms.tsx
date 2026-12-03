@@ -20,7 +20,7 @@ import { Field } from './Field'
 type Props = { profile: ClinicProfile; country: CountryCode }
 
 const CHIP =
-  'flex min-h-9 cursor-pointer items-center gap-2 rounded-full border px-3 text-sm has-data-checked:border-primary has-data-checked:bg-primary-soft has-data-checked:text-primary-ink max-desk:min-h-11'
+  'flex min-h-9 cursor-pointer items-center gap-2 rounded-full border px-3 text-sm has-data-checked:border-brand has-data-checked:bg-primary-soft has-data-checked:text-primary-ink max-desk:min-h-11'
 
 /** Identificação: tipo de conta, nome, nome comercial e documento fiscal do país. */
 export function IdentificationForm({ profile, country }: Props) {
