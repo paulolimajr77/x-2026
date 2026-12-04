@@ -11,6 +11,7 @@ import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import {
@@ -21,9 +22,17 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { setMaxUsers, setModule } from '@/lib/admin/actions'
-import { getClinic, getClinicUsage, listMembers, listModules } from '@/lib/admin/data'
+import { setAiAllowance, setMaxUsers, setModule } from '@/lib/admin/actions'
+import {
+  getAiAllowance,
+  getClinic,
+  getClinicUsage,
+  listMembers,
+  listModules,
+} from '@/lib/admin/data'
 import { ADMIN_LOCALE } from '@/lib/admin/locale'
+import { AI_CURRENCY_SYMBOL } from '@/lib/ai/currency'
+import { centsToInput } from '@/lib/money'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const ADMIN_ERRORS = [
@@ -35,6 +44,7 @@ const ADMIN_ERRORS = [
   'inviteFailed',
   'invalidEmail',
   'invalidAllowance',
+  'aiNotSaved',
   'userExists',
   'rateLimited',
   'emailNotConfigured',
@@ -56,13 +66,14 @@ export default async function ClinicDetailPage({
   const t = await getTranslations({ locale: ADMIN_LOCALE, namespace: 'admin' })
   const clinic = await getClinic(id)
   if (!clinic) notFound()
-  const [modules, members, usage] = await Promise.all([
+  const [modules, members, usage, allowance] = await Promise.all([
     listModules(id),
     listMembers(id),
     getClinicUsage(id),
+    getAiAllowance(id),
   ])
-  const errKey = typeof sp.erro === 'string' ? sp.erro : null
-  const error = errKey && ADMIN_ERRORS.includes(errKey) ? errKey : null
+  // A criação pode falhar em mais de um passo (IA e convite): cada um vira um aviso.
+  const errors = [sp.erro ?? []].flat().filter((key) => ADMIN_ERRORS.includes(key))
   const symbol = CURRENCY_SYMBOL[clinic.currency]
   const data = [
     [t('list.country'), t(`countries.${clinic.country}`)],
@@ -86,11 +97,11 @@ export default async function ClinicDetailPage({
         subtitle={clinic.slug}
       />
 
-      {error ? (
-        <Alert variant="danger" className="mb-4" data-testid="admin-error">
+      {errors.map((error) => (
+        <Alert key={error} variant="danger" className="mb-4" data-testid="admin-error">
           {t(`errors.${error as 'generic'}`)}
         </Alert>
-      ) : null}
+      ))}
 
       <div className="grid items-start gap-4 desk:grid-cols-2">
         <Card className="min-w-0" role="region" aria-labelledby="sec-modules">
@@ -103,10 +114,10 @@ export default async function ClinicDetailPage({
                 <li key={m.module_key} className="border-t py-3">
                   <AdminActionForm
                     action={setModule.bind(null, id, m.module_key)}
-                    className="flex flex-col gap-2"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-2"
                     data-testid={`module-${m.module_key}`}
                   >
-                    <label className="flex min-h-11 items-center justify-between gap-3">
+                    <label className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3">
                       <span className="min-w-0 font-bold break-words">
                         {t(`modulesNames.${m.module_key as 'ai_agent'}`)}
                       </span>
@@ -119,26 +130,9 @@ export default async function ClinicDetailPage({
                         defaultChecked={m.enabled}
                       />
                     </label>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <label className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                        <span className="text-xs text-muted-foreground">
-                          {t('detail.allowance')} ({symbol})
-                        </span>
-                        <Input
-                          name="allowance"
-                          inputMode="decimal"
-                          defaultValue={
-                            m.ai_allowance_cents === null
-                              ? ''
-                              : (m.ai_allowance_cents / 100).toFixed(2)
-                          }
-                          className="w-28"
-                        />
-                      </label>
-                      <Button type="submit" variant="outline">
-                        {t('detail.save')}
-                      </Button>
-                    </div>
+                    <Button type="submit" variant="outline">
+                      {t('detail.save')}
+                    </Button>
                   </AdminActionForm>
                 </li>
               ))}
@@ -147,6 +141,45 @@ export default async function ClinicDetailPage({
         </Card>
 
         <div className="flex min-w-0 flex-col gap-4">
+          {/* Uma cota só para a clínica toda, sempre em dólar (a moeda da clínica não entra). */}
+          <Card role="region" aria-labelledby="sec-ai">
+            <CardContent className="flex flex-col gap-3">
+              <h2 id="sec-ai" className="text-[1.1em] font-semibold">
+                {t('detail.aiTitle')}
+              </h2>
+              <AdminActionForm
+                action={setAiAllowance.bind(null, id)}
+                className="flex flex-col items-start gap-3"
+                data-testid="ai-allowance-form"
+              >
+                <Field>
+                  <FieldLabel htmlFor="ai-allowance">{t('detail.aiAllowance')}</FieldLabel>
+                  <Input
+                    // Remonta quando o valor salvo muda, para refletir o banco.
+                    key={String(allowance)}
+                    id="ai-allowance"
+                    name="aiAllowance"
+                    inputMode="decimal"
+                    aria-describedby="ai-allowance-help"
+                    defaultValue={allowance === null ? '' : centsToInput(allowance)}
+                    className="max-w-40"
+                  />
+                  <FieldDescription id="ai-allowance-help">
+                    {t('detail.aiAllowanceHelp')}
+                  </FieldDescription>
+                </Field>
+                <p className="font-semibold" data-testid="ai-allowance-current">
+                  {allowance === null
+                    ? t('detail.aiAllowanceNone')
+                    : t('detail.aiAllowanceCurrent', {
+                        value: `${centsToInput(allowance)} ${AI_CURRENCY_SYMBOL}`,
+                      })}
+                </p>
+                <Button type="submit">{t('detail.save')}</Button>
+              </AdminActionForm>
+            </CardContent>
+          </Card>
+
           <Card role="region" aria-labelledby="sec-users">
             <CardContent className="flex flex-col gap-3">
               <h2 id="sec-users" className="text-[1.1em] font-semibold">

@@ -6,11 +6,20 @@ import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Switch } from '@/components/ui/switch'
 import { createClinic, type AdminFormState } from '@/lib/admin/actions'
-import { TIMEZONES } from '@/lib/admin/clinic-form'
+import { moduleField, TIMEZONES } from '@/lib/admin/clinic-form'
+import { AI_MODULES, type AiModule } from '@/lib/ai/currency'
 import { getCountryConfig, type CountryCode } from '@/lib/country'
 
 const INITIAL: AdminFormState = { error: null }
@@ -57,6 +66,8 @@ export function NewClinicPanel() {
   const cfg = getCountryConfig(country)
   const [state, action, pending] = useActionState(createClinic, INITIAL)
   const emailTaken = state.error === 'userExists'
+  const badAllowance = state.error === 'invalidAllowance'
+  const [aiModules, setAiModules] = useState<AiModule[]>([])
 
   return (
     <>
@@ -141,7 +152,34 @@ export function NewClinicPanel() {
           <Row label={t('form.adminEmail')} error={emailTaken ? t('form.emailTaken') : undefined}>
             {(aria) => <Input {...aria} type="email" name="adminEmail" required />}
           </Row>
-          {state.error && !emailTaken ? (
+          <FieldSet className="gap-3 border-t pt-4">
+            <FieldLegend className="float-left w-full">{t('form.aiSection')}</FieldLegend>
+            <div className="flex flex-col">
+              {AI_MODULES.map((key) => (
+                <label key={key} className="flex min-h-11 items-center justify-between gap-3">
+                  <span className="min-w-0 break-words">{t(`modulesNames.${key}`)}</span>
+                  <Switch
+                    role="checkbox"
+                    name={moduleField(key)}
+                    checked={aiModules.includes(key)}
+                    onCheckedChange={(on) =>
+                      setAiModules((list) => (on ? [...list, key] : list.filter((k) => k !== key)))
+                    }
+                  />
+                </label>
+              ))}
+            </div>
+            {aiModules.length > 0 ? (
+              <Row
+                label={t('detail.aiAllowance')}
+                help={t('detail.aiAllowanceHelp')}
+                error={badAllowance ? t('errors.invalidAllowance') : undefined}
+              >
+                {(aria) => <Input {...aria} name="aiAllowance" inputMode="decimal" />}
+              </Row>
+            ) : null}
+          </FieldSet>
+          {state.error && !emailTaken && !badAllowance ? (
             <Alert variant="danger" data-testid="admin-form-error">
               {t(`errors.${state.error as 'generic'}`)}
             </Alert>

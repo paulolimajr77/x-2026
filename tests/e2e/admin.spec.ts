@@ -86,11 +86,16 @@ test('administrador com MFA cria a clínica, liga módulo e o convidado entra', 
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel(ptBR.admin.form.name).fill(clinicName)
   await dialog.getByLabel(ptBR.admin.form.country).selectOption('PT')
+  // Espera o fuso e o idioma serem preenchidos automaticamente ao trocar o país.
+  await expect(dialog.getByLabel(ptBR.admin.form.timezone)).toHaveValue('Europe/Lisbon')
+  await expect(dialog.getByLabel(ptBR.admin.form.locale)).toHaveValue('pt-PT')
   await dialog.getByLabel(ptBR.admin.form.adminEmail).fill(adminEmail)
-  await dialog.getByRole('button', { name: ptBR.admin.form.create }).click()
+  await Promise.all([
+    page.waitForURL(/\/admin\/clinics\/[0-9a-f-]{36}$/),
+    dialog.getByRole('button', { name: ptBR.admin.form.create }).click(),
+  ])
 
   // Cai na tela da clínica, sem erro.
-  await expect(page).toHaveURL(/\/admin\/clinics\/[0-9a-f-]{36}$/)
   await expect(page.getByTestId('admin-error')).toHaveCount(0)
   const detailUrl = page.url()
 
@@ -100,18 +105,26 @@ test('administrador com MFA cria a clínica, liga módulo e o convidado entra', 
   await expect(row).toContainText(ptBR.admin.countries.PT)
   await expect(row).toContainText('€')
 
-  // Liga "Agente de atendimento" com franquia e confere depois de recarregar.
+  // Liga "Agente de atendimento" e define a cota única em dólar.
   await page.goto(detailUrl)
   const mod = page.getByTestId('module-ai_agent')
   await mod.getByRole('checkbox').check()
-  await mod.getByRole('textbox').fill('20')
   await Promise.all([
     page.waitForResponse((r) => r.request().method() === 'POST'),
     mod.getByRole('button', { name: ptBR.admin.detail.save }).click(),
   ])
+  // Aguarda o cartão de IA aparecer
+  const aiForm = page.getByTestId('ai-allowance-form')
+  await expect(aiForm).toBeVisible()
+  await aiForm.getByRole('textbox').fill('20')
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === 'POST'),
+    aiForm.getByRole('button', { name: ptBR.admin.detail.save }).click(),
+  ])
   await page.reload()
   await expect(page.getByTestId('module-ai_agent').getByRole('checkbox')).toBeChecked()
-  await expect(page.getByTestId('module-ai_agent').getByRole('textbox')).toHaveValue('20.00')
+  // A cota agora fica no cartão de IA, não no módulo.
+  await expect(page.getByTestId('ai-allowance-form').getByRole('textbox')).toHaveValue('20,00')
 
   // Registro de atividades: origem support na criação da clínica.
   const audit = await db<{ origin: string }>(
@@ -312,23 +325,20 @@ test('e-mail que já tem conta: avisa, não cria, mantém o escolhido; reenviar 
   await expect(page.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.belowCurrentUsage)
   await expect(max).toHaveValue('1')
 
-  // Módulo recusado (franquia inválida): o interruptor e o valor continuam como a pessoa deixou.
-  const mod = page.getByTestId('module-ai_agent')
-  await mod.getByRole('checkbox').check()
-  await mod.getByRole('textbox').fill('abc')
-  await mod.getByRole('button', { name: ptBR.admin.detail.save }).click()
-  // Cada formulário mostra o próprio aviso.
-  await expect(mod.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.invalidAllowance)
-  await expect(mod.getByRole('checkbox')).toBeChecked()
-  await expect(mod.getByRole('textbox')).toHaveValue('abc')
-  await mod.getByRole('textbox').fill('15')
-  await mod.getByRole('button', { name: ptBR.admin.detail.save }).click()
+  // Cota inválida no cartão "Inteligência artificial": o campo continua como a pessoa deixou.
+  const aiForm = page.getByTestId('ai-allowance-form')
+  await aiForm.getByRole('textbox').fill('abc')
+  await aiForm.getByRole('button', { name: ptBR.admin.detail.save }).click()
+  // O formulário de IA mostra o próprio aviso.
+  await expect(aiForm.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.invalidAllowance)
+  await expect(aiForm.getByRole('textbox')).toHaveValue('abc')
+  await aiForm.getByRole('textbox').fill('15')
+  await aiForm.getByRole('button', { name: ptBR.admin.detail.save }).click()
   await expect
     .poll(async () => {
       const rows = await db<{ cents: string }>(
-        `select m.ai_allowance_cents::text as cents from public.org_modules m
-           join public.organizations o on o.id = m.organization_id
-          where o.slug = $1 and m.module_key = 'ai_agent' and m.enabled`,
+        `select o.ai_monthly_allowance_cents::text as cents from public.organizations o
+           where o.slug = $1`,
         [slug],
       )
       return rows[0]?.cents
@@ -336,12 +346,13 @@ test('e-mail que já tem conta: avisa, não cria, mantém o escolhido; reenviar 
     .toBe('1500')
 })
 
-test('falha ao gravar módulo ou máximo mostra aviso e mantém o digitado', async ({ page }) => {
+test('falha ao gravar módulo, cota de IA ou máximo mostra aviso e mantém o digitado', async ({ page }) => {
   test.setTimeout(120_000)
   const ORG_PT = '0b000000-0000-4000-8000-000000000002'
   await platformLoginWithMfa(page)
   await page.goto(`/admin/clinics/${ORG_PT}`)
   const mod = page.getByTestId('module-ai_agent')
+  const aiForm = page.getByTestId('ai-allowance-form')
   const max = page.getByTestId('max-users-form')
   const save = { name: ptBR.admin.detail.save }
 
@@ -352,10 +363,16 @@ test('falha ao gravar módulo ou máximo mostra aviso e mantém o digitado', asy
       ? route.fulfill({ status: 500, contentType: 'text/plain', body: 'erro' })
       : route.continue(),
   )
-  await mod.getByRole('textbox').fill('33')
+  await mod.getByRole('checkbox').check()
   await mod.getByRole('button', save).click()
   await expect(mod.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.notSaved)
-  await expect(mod.getByRole('textbox')).toHaveValue('33')
+  await expect(mod.getByRole('checkbox')).toBeChecked()
+
+  // Cota de IA: erro 500 mantém o digitado.
+  await aiForm.getByRole('textbox').fill('33')
+  await aiForm.getByRole('button', save).click()
+  await expect(aiForm.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.notSaved)
+  await expect(aiForm.getByRole('textbox')).toHaveValue('33')
 
   // Sem rede.
   await page.unroute(url)

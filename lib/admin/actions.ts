@@ -5,7 +5,13 @@
 import { createHash } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { createWithFreeSlug, newClinicSchema, slugify } from '@/lib/admin/clinic-form'
+import {
+  createWithFreeSlug,
+  newClinicSchema,
+  readAllowance,
+  readNewClinicAi,
+  slugify,
+} from '@/lib/admin/clinic-form'
 import { requirePlatformAdmin } from '@/lib/admin/guard'
 import { acceptPath } from '@/lib/auth/accept-params'
 import { canonicalOrigin } from '@/lib/auth/origin'
@@ -34,7 +40,7 @@ const KNOWN_ERRORS: Record<string, string> = {
   user_not_found: 'inviteFailed',
   invalid_email: 'invalidEmail',
   invalid_module: 'generic',
-  invalid_module_value: 'invalidAllowance',
+  invalid_module_value: 'generic',
   invalid_max_users: 'invalidMaxUsers',
   below_current_usage: 'belowCurrentUsage',
 }
@@ -98,6 +104,40 @@ async function inviteFirstAdmin(
   return sent.ok ? null : sent.error === 'not_configured' ? 'emailNotConfigured' : 'inviteFailed'
 }
 
+/**
+ * Liga os módulos de IA marcados no cadastro e grava a cota única. Roda com a clínica já criada:
+ * a falha não desfaz nada, vai para o registro de erros e a tela da clínica avisa.
+ */
+async function saveNewClinicAi(
+  client: Awaited<ReturnType<typeof db>>,
+  orgId: string,
+  ai: { modules: readonly string[]; cents: number | null },
+): Promise<'aiNotSaved' | null> {
+  const failed = (error: { code?: string; message: string }) => {
+    logError(new Error(`createClinic IA: ${error.code ?? ''} ${error.message}`), {
+      route: 'admin.createClinic',
+    })
+    return 'aiNotSaved' as const
+  }
+  for (const key of ai.modules) {
+    const { error } = await client.rpc('platform_set_module', {
+      p_org: orgId,
+      p_key: key,
+      p_enabled: true,
+      p_allowance_cents: null,
+    })
+    if (error) return failed(error)
+  }
+  if (ai.cents !== null) {
+    const { error } = await client.rpc('platform_set_ai_allowance', {
+      p_org: orgId,
+      p_cents: ai.cents,
+    })
+    if (error) return failed(error)
+  }
+  return null
+}
+
 /** Recusa na criação da clínica: o que não tem texto próprio vai para o registro de erros. */
 function createFailure(error: { code?: string; message: string } | null): AdminFormState {
   const key = errorKey(error?.message)
@@ -120,6 +160,9 @@ export async function createClinic(_prev: AdminFormState, fd: FormData): Promise
   })
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'generic' }
   const input = parsed.data
+  // Cota escrita errado: recusa antes de criar qualquer coisa.
+  const ai = readNewClinicAi(fd)
+  if ('error' in ai) return { error: ai.error }
 
   // E-mail que já tem conta não pode receber o convite: recusa ANTES de criar a clínica.
   const account = await client.rpc('platform_email_has_account', { p_email: input.adminEmail })
@@ -138,10 +181,13 @@ export async function createClinic(_prev: AdminFormState, fd: FormData): Promise
   )
   if (error || typeof data !== 'string') return createFailure(error)
 
+  const aiError = await saveNewClinicAi(client, data, ai)
   const inviteError = await inviteFirstAdmin(client, data, input.adminEmail)
   revalidatePath('/admin', 'layout')
-  // A clínica já existe; se o convite falhou, a tela dela deixa tentar de novo.
-  redirect(`/admin/clinics/${data}${inviteError ? `?erro=${inviteError}` : ''}`)
+  // A clínica já existe; o que falhou depois (IA, convite) a tela dela mostra e deixa refazer.
+  const errors = [aiError, inviteError].filter((e): e is string => e !== null)
+  const query = errors.map((e) => `erro=${e}`).join('&')
+  redirect(`/admin/clinics/${data}${query ? `?${query}` : ''}`)
 }
 
 export async function inviteAdmin(
@@ -158,20 +204,36 @@ export async function inviteAdmin(
   return { error: null }
 }
 
-/** Liga ou desliga um módulo e a franquia de IA. A recusa volta no estado, para a tela avisar. */
+/** Liga ou desliga um módulo. A recusa volta no estado, para a tela avisar. */
 export async function setModule(orgId: string, key: string, fd: FormData): Promise<AdminFormState> {
   const client = await db()
   const enabled = fd.get('enabled') === 'on'
-  const raw = text(fd, 'allowance')
-  // Dinheiro é inteiro de centavos: valida o texto (12, 12,5 ou 12.50) e converte sem float.
-  const match = /^(\d{1,12})(?:[.,](\d{1,2}))?$/.exec(raw)
-  if (raw !== '' && !match) return { error: 'invalidAllowance' }
-  const cents = match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : null
+  // A franquia antiga por módulo não é mais usada (a cota é da clínica toda), mas
+  // platform_set_module grava o que recebe: devolve o valor que já estava, para não apagá-lo.
+  const current = await client.rpc('platform_list_modules', { p_org: orgId })
+  if (current.error) return { error: errorKey(current.error.message) }
+  const row = (current.data as { module_key: string; ai_allowance_cents: number | null }[] | null)
+    ?.filter((m) => m.module_key === key)
+    .at(0)
   const { error } = await client.rpc('platform_set_module', {
     p_org: orgId,
     p_key: key,
     p_enabled: enabled,
-    p_allowance_cents: cents,
+    p_allowance_cents: row?.ai_allowance_cents ?? null,
+  })
+  if (error) return { error: errorKey(error.message) }
+  revalidatePath(`/admin/clinics/${orgId}`)
+  return { error: null }
+}
+
+/** Cota mensal de IA da clínica na chave da plataforma, em dólar. Vazio = sem cota. */
+export async function setAiAllowance(orgId: string, fd: FormData): Promise<AdminFormState> {
+  const client = await db()
+  const allowance = readAllowance(text(fd, 'aiAllowance'))
+  if ('error' in allowance) return { error: allowance.error }
+  const { error } = await client.rpc('platform_set_ai_allowance', {
+    p_org: orgId,
+    p_cents: allowance.cents,
   })
   if (error) return { error: errorKey(error.message) }
   revalidatePath(`/admin/clinics/${orgId}`)

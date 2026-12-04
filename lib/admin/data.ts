@@ -18,7 +18,7 @@ export type ClinicRow = {
   members: number
 }
 export type ClinicDetail = ClinicRow & { locale: string; timezone: string }
-export type ModuleRow = { module_key: string; enabled: boolean; ai_allowance_cents: number | null }
+export type ModuleRow = { module_key: string; enabled: boolean }
 export type MemberRow = {
   user_id: string
   email: string
@@ -56,6 +56,10 @@ export async function getClinic(id: string): Promise<ClinicDetail | null> {
 
 export const listModules = (id: string) => rpc<ModuleRow[]>('platform_list_modules', { p_org: id })
 export const listMembers = (id: string) => rpc<MemberRow[]>('platform_list_members', { p_org: id })
+
+/** Cota mensal de IA da clínica, em centavos de dólar; nulo = sem cota. */
+export const getAiAllowance = (id: string) =>
+  rpc<number | null>('platform_get_ai_allowance', { p_org: id })
 
 export type ClinicUsage = { used: number; max: number }
 export async function getClinicUsage(id: string): Promise<ClinicUsage> {
