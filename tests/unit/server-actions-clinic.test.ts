@@ -17,6 +17,7 @@ import { saveAppearance } from '@/lib/appearance/actions'
 import * as clinic from '@/lib/clinic/actions'
 import * as hours from '@/lib/clinic/hours-actions'
 import * as payments from '@/lib/clinic/payment-actions'
+import * as finance from '@/lib/finance/actions'
 import * as patients from '@/lib/patients/actions'
 import * as roles from '@/lib/roles/actions'
 import * as rooms from '@/lib/rooms-actions'
@@ -108,6 +109,15 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     setPaymentMethodAccepted: (o) => payments.setPaymentMethodAccepted(o, 'mbway', false),
     createPaymentMethod: (o) => payments.createPaymentMethod(o, 'Cheque'),
     renamePaymentMethod: (o) => payments.renamePaymentMethod(o, 'mbway', 'MB'),
+  },
+  'lib/finance/actions.ts': {
+    createEntry: (o) => finance.createEntry(o, 'expense', ANY, form()),
+    updateEntry: (o) => finance.updateEntry(o, ID, ANY, form()),
+    deleteEntry: (o) => finance.deleteEntry(o, ID),
+    markEntryPaid: (o) => finance.markEntryPaid(o, ID, ANY, form()),
+    addCategory: (o) => finance.addCategory(o, 'income', ANY, form({ name: 'Aulas' })),
+    renameCategory: (o) => finance.renameCategory(o, ID, ANY, form({ name: 'Cursos' })),
+    setCategoryArchived: (o) => finance.setCategoryArchived(o, ID, true),
   },
   'lib/patients/actions.ts': {
     createPatient: (o) => patients.createPatient(o, ANY, form()),
@@ -246,6 +256,7 @@ describe('texto do aviso', () => {
     'agenda',
     'appearance',
     'clinicProfile',
+    'finance',
     'hours',
     'myProfile',
     'patients',

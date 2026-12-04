@@ -4,7 +4,7 @@
 -- volta ao padrão, semear A não toca B, quem executa e quem cria funções em app.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(29);
+select plan(30);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Brasil, B = Portugal
@@ -22,7 +22,8 @@ language sql as $$
     'org_settings', (select jsonb_agg(to_jsonb(t)) from public.org_settings t where t.organization_id = p_org),
     'clinic_appearance', (select jsonb_agg(to_jsonb(t)) from public.clinic_appearance t where t.organization_id = p_org),
     'lead_channels', (select jsonb_agg(to_jsonb(t) order by t.id) from public.lead_channels t where t.organization_id = p_org),
-    'insurances', (select jsonb_agg(to_jsonb(t) order by t.id) from public.insurances t where t.organization_id = p_org)
+    'insurances', (select jsonb_agg(to_jsonb(t) order by t.id) from public.insurances t where t.organization_id = p_org),
+    'finance_categories', (select jsonb_agg(to_jsonb(t) order by t.id) from public.finance_categories t where t.organization_id = p_org)
   )
 $$;
 
@@ -36,12 +37,13 @@ select results_eq(
             (select count(*)::int from public.org_settings t where t.organization_id = o.id),
             (select count(*)::int from public.clinic_appearance t where t.organization_id = o.id),
             (select count(*)::int from public.lead_channels t where t.organization_id = o.id),
-            (select count(*)::int from public.insurances t where t.organization_id = o.id)
+            (select count(*)::int from public.insurances t where t.organization_id = o.id),
+            (select count(*)::int from public.finance_categories t where t.organization_id = o.id)
        from public.organizations o
       where o.id in ('a1060000-0000-4000-8000-00000000000a', 'b1060000-0000-4000-8000-00000000000b')
       order by o.slug $$,
-  $$ values ('teste-106-a'::text, 1, 7, 1, 1, 8, 16), ('teste-106-b'::text, 1, 7, 1, 1, 8, 8) $$,
-  'clínica nova: 1 cadastro, 7 dias, 1 marco, 1 aparência, 8 canais, 16 convênios (BR) ou 8 (PT)'
+  $$ values ('teste-106-a'::text, 1, 7, 1, 1, 8, 16, 10), ('teste-106-b'::text, 1, 7, 1, 1, 8, 8, 10) $$,
+  'clínica nova: 1 cadastro, 7 dias, 1 marco, 1 aparência, 8 canais, 16 convênios (BR) ou 8 (PT), 10 categorias'
 );
 select results_eq(
   $$ select organization_id, account_type, legal_name, trade_name, specialties
@@ -111,6 +113,20 @@ select results_eq(
   'subsistemas e seguros de Portugal: a lista exata'
 );
 
+select results_eq(
+  $$ select organization_id, kind, default_key, name, archived_at from public.finance_categories
+      where organization_id in ('a1060000-0000-4000-8000-00000000000a', 'b1060000-0000-4000-8000-00000000000b')
+      order by organization_id, kind, default_key $$,
+  $$ select o, v.kind, v.k, null::text, null::timestamptz
+       from unnest(array['a1060000-0000-4000-8000-00000000000a', 'b1060000-0000-4000-8000-00000000000b']::uuid[]) as o
+      cross join (values ('expense', 'marketing'), ('expense', 'operational'), ('expense', 'payroll'),
+                         ('expense', 'rent'), ('expense', 'supplies'), ('expense', 'taxes'),
+                         ('income', 'investments'), ('income', 'loans'), ('income', 'refund'),
+                         ('income', 'sales')) as v(kind, k)
+      order by o, v.kind, v.k $$,
+  'categorias do financeiro: as 4 de receita e as 6 de despesa, sem nome gravado'
+);
+
 -- ===========================================================================
 -- Semear de novo não muda nada nem desfaz o que a clínica mudou
 -- ===========================================================================
@@ -130,6 +146,8 @@ update public.insurances set name = 'Amil renomeada'
  where organization_id = 'a1060000-0000-4000-8000-00000000000a' and name = 'Amil';
 update public.insurances set active = false
  where organization_id = 'a1060000-0000-4000-8000-00000000000a' and name = 'Unimed';
+update public.finance_categories set name = 'Aluguel da casa', archived_at = '2027-01-10 12:00+00'
+ where organization_id = 'a1060000-0000-4000-8000-00000000000a' and default_key = 'rent';
 
 create temp table antes as
   select o as organization_id, pg_temp.seeded(o) as retrato
@@ -153,6 +171,7 @@ delete from public.org_settings where organization_id = 'b1060000-0000-4000-8000
 delete from public.business_hours where organization_id = 'b1060000-0000-4000-8000-00000000000b' and weekday = 3;
 delete from public.lead_channels where organization_id = 'b1060000-0000-4000-8000-00000000000b';
 delete from public.insurances where organization_id = 'b1060000-0000-4000-8000-00000000000b';
+delete from public.finance_categories where organization_id = 'b1060000-0000-4000-8000-00000000000b';
 delete from public.clinic_profiles where organization_id = 'b1060000-0000-4000-8000-00000000000b';
 update antes set retrato = pg_temp.seeded(organization_id)
  where organization_id = 'b1060000-0000-4000-8000-00000000000b';
@@ -170,9 +189,10 @@ select results_eq(
             (select count(*)::int from public.org_settings where organization_id = o),
             (select count(*)::int from public.clinic_appearance where organization_id = o),
             (select count(*)::int from public.lead_channels where organization_id = o),
-            (select count(*)::int from public.insurances where organization_id = o)
+            (select count(*)::int from public.insurances where organization_id = o),
+            (select count(*)::int from public.finance_categories where organization_id = o)
        from (select 'b1060000-0000-4000-8000-00000000000b'::uuid as o) as x $$,
-  $$ values (1, 7, 1, 1, 8, 8) $$,
+  $$ values (1, 7, 1, 1, 8, 8, 10) $$,
   'semear B repõe o que faltava em B (todos os módulos são chamados)'
 );
 select is(
@@ -204,6 +224,7 @@ select results_eq(
       order by p.proname $$,
   $$ values ('seed_org_appearance(p_org uuid)'::text),
             ('seed_org_clinic_profile(p_org uuid)'),
+            ('seed_org_finance(p_org uuid)'),
             ('seed_org_hours(p_org uuid)'),
             ('seed_org_patients(p_org uuid)') $$,
   'as funções de semeadura por módulo são exatamente as esperadas'
