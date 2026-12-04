@@ -168,7 +168,11 @@ export function PatientForm({
       const elements = formRef.current?.elements
       for (const [name, value] of Object.entries(result.data)) {
         const el = elements?.namedItem(name)
-        if (el instanceof HTMLInputElement) el.value = value
+        if (el instanceof HTMLInputElement) {
+          el.value = value
+          // Data trocada pelo atalho: some o aviso de "data pela metade" que havia.
+          checkDate(el)
+        }
       }
     } catch {
       // A ação nem chegou ao servidor (rede).
