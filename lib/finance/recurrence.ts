@@ -56,8 +56,14 @@ export function addMonthsClamped(dateISO: string, months: number): string {
   return format(addMonths(civil(dateISO), months), 'yyyy-MM-dd')
 }
 
-const addDaysTo = (dateISO: string, days: number) =>
+/** Soma dias a um dia civil. */
+export const addDaysTo = (dateISO: string, days: number) =>
   format(addDays(civil(dateISO), days), 'yyyy-MM-dd')
+
+/** Dias entre dois dias civis (fim - início). */
+export function daysBetween(fromISO: string, toISO: string): number {
+  return Math.round((civil(toISO).getTime() - civil(fromISO).getTime()) / 86_400_000)
+}
 
 /**
  * Repetição fixa: o mesmo valor em cada ocorrência. As datas contam sempre a partir da primeira

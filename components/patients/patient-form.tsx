@@ -81,6 +81,7 @@ export function PatientForm({
   insurances,
   canManageLists,
   onClose,
+  onCreated,
 }: {
   country: CountryCode
   today: string
@@ -88,6 +89,8 @@ export function PatientForm({
   insurances: Insurance[]
   canManageLists: boolean
   onClose: () => void
+  /** Chamado com o nome, quando o cadastro foi gravado (antes de fechar). */
+  onCreated?: (fullName: string) => void
 }) {
   const t = useTranslations('patients')
   const clinic = useRenderedClinic()
@@ -109,7 +112,10 @@ export function PatientForm({
   const [state, formAction, pending] = useActionState<PatientFormState, FormData>(
     async (prev, form) => {
       const result = await createPatient(clinic, prev, form)
-      if (result.ok) onClose()
+      if (result.ok) {
+        onCreated?.(String(form.get('full_name') ?? '').trim())
+        onClose()
+      }
       // Erro num campo recolhido: abre o cadastro completo para a pessoa ver.
       else if (Object.keys(result.fieldErrors).some((f) => !QUICK_FIELDS.includes(f))) setFull(true)
       return result

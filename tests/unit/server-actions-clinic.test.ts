@@ -21,6 +21,7 @@ import * as finance from '@/lib/finance/actions'
 import * as patients from '@/lib/patients/actions'
 import * as roles from '@/lib/roles/actions'
 import * as rooms from '@/lib/rooms-actions'
+import * as sales from '@/lib/sales/actions'
 import * as services from '@/lib/services/actions'
 import * as team from '@/lib/team/actions'
 
@@ -136,6 +137,11 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     createRoom: (o) => rooms.createRoom(o, ANY, roomForm()),
     updateRoom: (o) => rooms.updateRoom(o, ID, ANY, roomForm()),
     archiveRoom: (o) => rooms.archiveRoom(o, ID),
+  },
+  'lib/sales/actions.ts': {
+    registerSale: (o) => sales.registerSale(o, ANY),
+    cancelSale: (o) => sales.cancelSale(o, ID, 'Desistiu'),
+    checkSaleSlots: (o) => sales.checkSaleSlots(o, ANY),
   },
   'lib/services/actions.ts': {
     saveService: (o) => services.saveService(o, ANY),
@@ -273,6 +279,7 @@ describe('texto do aviso', () => {
     'paymentSettings',
     'roles',
     'rooms',
+    'sales',
     'services',
     'team',
   ] as const

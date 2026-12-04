@@ -6,8 +6,12 @@ import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { EmptyState } from '@/components/layout/EmptyState'
+import { RowMenu } from '@/components/layout/RowMenu'
+import { NewSalePanel } from '@/components/sales/new-sale-panel'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { MemberAvatar } from '@/components/settings/team/MemberAvatar'
+import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -22,6 +26,7 @@ import {
 } from '@/components/ui/table'
 import type { CountryCode } from '@/lib/country'
 import type { Insurance, LeadChannel } from '@/lib/patients/schema'
+import type { SaleOptions } from '@/lib/sales/read'
 import { PatientForm } from './patient-form'
 
 export type PatientListRow = {
@@ -43,6 +48,7 @@ export function PatientsView({
   today,
   channels,
   insurances,
+  saleOptions,
 }: {
   patients: PatientListRow[]
   total: number
@@ -53,9 +59,15 @@ export function PatientsView({
   today: string
   channels: LeadChannel[]
   insurances: Insurance[]
+  /** Nulo = quem vê a lista não registra vendas. */
+  saleOptions: SaleOptions | null
 }) {
   const t = useTranslations('patients')
+  const ts = useTranslations('sales')
   const [creating, setCreating] = useState(false)
+  const [selling, setSelling] = useState<PatientListRow | null>(null)
+  const [menu, setMenu] = useState<string | null>(null)
+  const [registered, setRegistered] = useState(false)
   const newButton = canCreate ? (
     <Button type="button" onClick={() => setCreating(true)}>
       <Plus aria-hidden="true" />
@@ -133,6 +145,11 @@ export function PatientsView({
                   <TableHead>{t('table.patient')}</TableHead>
                   <TableHead>{t('table.phone')}</TableHead>
                   <TableHead>{t('table.status')}</TableHead>
+                  {saleOptions ? (
+                    <TableHead>
+                      <span className="sr-only">{t('table.actions')}</span>
+                    </TableHead>
+                  ) : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -165,6 +182,20 @@ export function PatientsView({
                         {t(`status.${p.status}`)}
                       </Badge>
                     </TableCell>
+                    {saleOptions ? (
+                      <TableCell className="text-right">
+                        <RowMenu
+                          label={t('rowMenu', { name: p.name })}
+                          testId="patient-menu"
+                          open={menu === p.id}
+                          onOpenChange={(open) => setMenu(open ? p.id : null)}
+                        >
+                          <DropdownMenuItem onSelect={() => setSelling(p)}>
+                            {t('newSale')}
+                          </DropdownMenuItem>
+                        </RowMenu>
+                      </TableCell>
+                    ) : null}
                   </TableRow>
                 ))}
               </TableBody>
@@ -178,6 +209,26 @@ export function PatientsView({
           </p>
         </Card>
       )}
+
+      {registered ? (
+        <Alert variant="ok" className="mt-4" data-testid="sale-registered">
+          {ts('registered')}
+        </Alert>
+      ) : null}
+
+      {selling && saleOptions ? (
+        <NewSalePanel
+          options={saleOptions}
+          patient={{
+            id: selling.id,
+            full_name: selling.name,
+            preferred_name: null,
+            phone_last4: null,
+          }}
+          onClose={() => setSelling(null)}
+          onRegistered={() => setRegistered(true)}
+        />
+      ) : null}
 
       {creating ? (
         <PatientForm

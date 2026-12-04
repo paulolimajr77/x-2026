@@ -6,6 +6,7 @@ import { todayIn } from '@/lib/dates'
 import { formatPhone } from '@/lib/patients/phone'
 import { sortChannels, type Insurance, type LeadChannel } from '@/lib/patients/schema'
 import { patientSearchFilter } from '@/lib/patients/search'
+import { loadSaleOptions } from '@/lib/sales/read'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 const PAGE_SIZE = 50
@@ -68,6 +69,15 @@ export default async function PatientsPage({
     for (const p of data as { id: string; full_name: string }[]) names.set(p.id, p.full_name)
   }
 
+  // Só quem registra vendas recebe o painel "Nova venda" (no "…" da linha).
+  const saleOptions = grants.has('sales.create')
+    ? await loadSaleOptions(db, org, {
+        schedule: grants.has('agenda.create'),
+        createPatient: grants.has('patients.create'),
+        manageLists: grants.has('clinic_settings.profile_edit'),
+      })
+    : null
+
   const list: PatientListRow[] = rows.map((p) => ({
     id: p.id,
     name: p.full_name,
@@ -92,6 +102,7 @@ export default async function PatientsPage({
           today={todayIn(org.timezone)}
           channels={sortChannels((channels.data ?? []) as LeadChannel[])}
           insurances={(insurances.data ?? []) as Insurance[]}
+          saleOptions={saleOptions}
         />
       </ClinicScope>
     </main>
