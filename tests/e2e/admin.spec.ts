@@ -36,6 +36,25 @@ async function platformLoginWithMfa(page: Page) {
   return secret
 }
 
+// Cota da clínica (centavos de US$, como texto) e os módulos de IA ligados nela.
+async function allowanceOf(slug: string) {
+  const [row] = await db<{ cents: string | null }>(
+    'select ai_monthly_allowance_cents::text as cents from public.organizations where slug = $1',
+    [slug],
+  )
+  return row?.cents
+}
+
+const aiModulesOf = (slug: string) =>
+  db<{ module_key: string; old_cents: string | null }>(
+    `select m.module_key, m.ai_allowance_cents::text as old_cents from public.org_modules m
+       join public.organizations o on o.id = m.organization_id
+      where o.slug = $1 and m.enabled
+        and m.module_key in ('ai_agent', 'internal_assistant', 'ai_records')
+      order by m.module_key`,
+    [slug],
+  )
+
 test('usuário comum acessando /admin recebe 404', async ({ page }) => {
   await login(page, 'admin.br@teste.local')
   await expect(page.getByTestId('active-clinic-name')).toBeVisible()
@@ -105,22 +124,19 @@ test('administrador com MFA cria a clínica, liga módulo e o convidado entra', 
   await expect(row).toContainText(ptBR.admin.countries.PT)
   await expect(row).toContainText('€')
 
-  // Liga "Agente de atendimento" e define a cota única em dólar.
+  // Liga "Agente de atendimento" e define a cota única em dólar. Cada gravação é esperada pelo
+  // efeito no banco antes de seguir: recarregar antes disso cancelaria o envio.
   await page.goto(detailUrl)
   const mod = page.getByTestId('module-ai_agent')
   await mod.getByRole('checkbox').check()
-  await Promise.all([
-    page.waitForResponse((r) => r.request().method() === 'POST'),
-    mod.getByRole('button', { name: ptBR.admin.detail.save }).click(),
-  ])
-  // Aguarda o cartão de IA aparecer
+  await mod.getByRole('button', { name: ptBR.admin.detail.save }).click()
+  await expect
+    .poll(async () => (await aiModulesOf(slug)).map((m) => m.module_key))
+    .toEqual(['ai_agent'])
   const aiForm = page.getByTestId('ai-allowance-form')
-  await expect(aiForm).toBeVisible()
   await aiForm.getByRole('textbox').fill('20')
-  await Promise.all([
-    page.waitForResponse((r) => r.request().method() === 'POST'),
-    aiForm.getByRole('button', { name: ptBR.admin.detail.save }).click(),
-  ])
+  await aiForm.getByRole('button', { name: ptBR.admin.detail.save }).click()
+  await expect.poll(() => allowanceOf(slug)).toBe('2000')
   await page.reload()
   await expect(page.getByTestId('module-ai_agent').getByRole('checkbox')).toBeChecked()
   // A cota agora fica no cartão de IA, não no módulo.
@@ -344,9 +360,13 @@ test('e-mail que já tem conta: avisa, não cria, mantém o escolhido; reenviar 
       return rows[0]?.cents
     })
     .toBe('1500')
+  await expect(aiForm.getByRole('textbox')).toHaveValue('15,00')
+  await expect(aiForm.getByTestId('admin-error')).toHaveCount(0)
 })
 
-test('falha ao gravar módulo, cota de IA ou máximo mostra aviso e mantém o digitado', async ({ page }) => {
+test('falha ao gravar módulo, cota de IA ou máximo mostra aviso e mantém o digitado', async ({
+  page,
+}) => {
   test.setTimeout(120_000)
   const ORG_PT = '0b000000-0000-4000-8000-000000000002'
   await platformLoginWithMfa(page)
@@ -384,6 +404,100 @@ test('falha ao gravar módulo, cota de IA ou máximo mostra aviso e mantém o di
   await expect(max.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.notSaved)
   await expect(max.getByRole('spinbutton')).toHaveValue('7')
   await expect(page).toHaveURL(new RegExp(`/admin/clinics/${ORG_PT}$`))
+})
+
+test('ficha de clínica de Portugal: a cota de IA é em dólar e a moeda continua em euro', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await platformLoginWithMfa(page)
+  await page.goto('/admin/clinics/0b000000-0000-4000-8000-000000000002')
+  const ai = page.getByRole('region', { name: ptBR.admin.detail.aiTitle })
+  await expect(ai.getByLabel(ptBR.admin.detail.aiAllowance)).toBeVisible()
+  await expect(ai).toContainText('US$')
+  await expect(ai).not.toContainText('€')
+  await expect(ai).not.toContainText('R$')
+
+  // Os blocos dos módulos só ligam e desligam: nenhum campo de franquia.
+  const blocks = page.locator('form[data-testid^="module-"]')
+  await expect(blocks).toHaveCount(6)
+  await expect(blocks.locator('input:not([type="checkbox"]):not([type="hidden"])')).toHaveCount(0)
+  const modules = page.getByRole('region', { name: ptBR.admin.detail.modules })
+  await expect(modules).not.toContainText(/franquia|cota|US\$|€/i)
+
+  const data = page.getByRole('region', { name: ptBR.admin.detail.data })
+  const currency = data.locator('dt', { hasText: ptBR.admin.list.currency })
+  await expect(currency.locator('xpath=following-sibling::dd')).toHaveText('€')
+})
+
+test('nova clínica com IA: cota inválida não cria nada; corrigida, nasce com módulo e cota', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const stamp = Date.now()
+  const clinicName = `Clínica Com IA ${stamp}`
+  const slug = `clinica-com-ia-${stamp}`
+  const adminEmail = `com-ia-${stamp}@teste.local`
+  await platformLoginWithMfa(page)
+  const dialog = await openNewClinic(page)
+  const name = dialog.getByLabel(ptBR.admin.form.name)
+  const email = dialog.getByLabel(ptBR.admin.form.adminEmail)
+  const agent = dialog.getByRole('checkbox', { name: ptBR.admin.modulesNames.ai_agent })
+  const allowance = dialog.getByLabel(ptBR.admin.detail.aiAllowance)
+  const submit = dialog.getByRole('button', { name: ptBR.admin.form.create })
+
+  // O campo da cota só aparece com algum módulo de IA ligado.
+  await expect(agent).not.toBeChecked()
+  await expect(allowance).toHaveCount(0)
+  await name.fill(clinicName)
+  await email.fill(adminEmail)
+  await agent.check()
+  await allowance.fill('abc')
+  await submit.click()
+
+  await expect(dialog.getByText(ptBR.admin.errors.invalidAllowance)).toBeVisible()
+  await expect(allowance).toHaveAttribute('aria-invalid', 'true')
+  await expect(allowance).toHaveValue('abc')
+  await expect(agent).toBeChecked()
+  await expect(name).toHaveValue(clinicName)
+  await expect(email).toHaveValue(adminEmail)
+  await expect(page).toHaveURL(/\/admin\/clinics$/)
+  expect(await clinicsNamed(clinicName)).toEqual([])
+  expect(await db('select id from auth.users where email = $1', [adminEmail])).toEqual([])
+
+  // Corrige e reenvia: o que estava escolhido vai junto.
+  await allowance.fill('5')
+  await submit.click()
+  await expect(page).toHaveURL(/\/admin\/clinics\/[0-9a-f-]{36}$/)
+  await expect(page.getByTestId('admin-error')).toHaveCount(0)
+  const mod = page.getByTestId('module-ai_agent')
+  await expect(mod.getByRole('checkbox')).toBeChecked()
+  await expect(page.getByTestId('module-ai_records').getByRole('checkbox')).not.toBeChecked()
+  await expect(page.getByTestId('ai-allowance-current')).toContainText('5,00 US$')
+  await expect(page.getByTestId('ai-allowance-form').getByRole('textbox')).toHaveValue('5,00')
+  expect(await allowanceOf(slug)).toBe('500')
+  expect(await aiModulesOf(slug)).toEqual([{ module_key: 'ai_agent', old_cents: null }])
+
+  // Franquia antiga já gravada num módulo (como pode haver em produção): desligar e ligar o
+  // módulo pela tela não a apaga.
+  await db(
+    `update public.org_modules m set ai_allowance_cents = 2000 from public.organizations o
+      where o.id = m.organization_id and o.slug = $1 and m.module_key = 'ai_agent'`,
+    [slug],
+  )
+  const stored = () =>
+    db<{ enabled: boolean; old_cents: string | null }>(
+      `select m.enabled, m.ai_allowance_cents::text as old_cents from public.org_modules m
+         join public.organizations o on o.id = m.organization_id
+        where o.slug = $1 and m.module_key = 'ai_agent'`,
+      [slug],
+    )
+  for (const enabled of [false, true]) {
+    await mod.getByRole('checkbox').setChecked(enabled)
+    await mod.getByRole('button', { name: ptBR.admin.detail.save }).click()
+    await expect.poll(stored).toEqual([{ enabled, old_cents: '2000' }])
+  }
+  expect(await allowanceOf(slug)).toBe('500')
 })
 
 test('convite do primeiro administrador recusado mantém o e-mail digitado', async ({ page }) => {
