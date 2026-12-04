@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { entryState, monthOf, paidAtFor, readMonth, shiftMonth, todayIn } from '@/lib/finance/status'
+import {
+  entryState,
+  monthOf,
+  paidAtFor,
+  readMonth,
+  shiftMonth,
+  todayIn,
+} from '@/lib/finance/status'
 
 describe('todayIn', () => {
   const now = new Date('2027-03-10T02:30:00Z')
