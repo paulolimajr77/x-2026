@@ -5,7 +5,7 @@
 -- paciente), o que não muda depois de criado, o mês e o "vencido" no fuso da clínica.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(124);
+select plan(126);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil, C e D = fusos extremos
@@ -386,6 +386,20 @@ select throws_ok(
   $$ update public.finance_entries set organization_id = pg_temp.org('b') where id = pg_temp.id('06') $$,
   'P0L02', 'immutable_key', 'lançamento não muda de clínica'
 );
+select pg_temp.act_as('01');
+select is_empty(
+  $$ update public.finance_entries set description = 'invadido', amount_cents = 1
+      where id = pg_temp.id('b1') returning id $$,
+  'o administrador de A não altera lançamento de B'
+);
+reset role;
+select set_config('request.jwt.claims', '', true);
+select results_eq(
+  $$ select description, amount_cents from public.finance_entries where id = pg_temp.id('b1') $$,
+  $$ values ('Lançamento b1'::text, 1000::bigint) $$,
+  'o lançamento de B continua igual'
+);
+set local role authenticated;
 select pg_temp.act_as('01');
 delete from public.finance_entries where id = pg_temp.id('b1');
 delete from public.finance_entries where id = pg_temp.id('06');
