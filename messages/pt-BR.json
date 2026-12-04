@@ -1526,7 +1526,8 @@
       "label": "Lista de pacientes",
       "patient": "Paciente",
       "phone": "Telefone",
-      "status": "Situação"
+      "status": "Situação",
+      "actions": "Ações"
     },
     "status": {
       "active": "Ativo",
@@ -2093,7 +2094,9 @@
       "slotDayLabel": "Dia do atendimento {n}",
       "slotTimeLabel": "Hora do atendimento {n}",
       "slotProfessionalLabel": "Profissional do atendimento {n}",
-      "slotRoomLabel": "Sala do atendimento {n}"
+      "slotRoomLabel": "Sala do atendimento {n}",
+      "saveEmpty": "Registrar venda",
+      "patientCreated": "{name} cadastrado. Busque pelo nome para escolher."
     },
     "errors": {
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",

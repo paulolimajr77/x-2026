@@ -86,7 +86,7 @@ test('vender Fisioterapia x 5 parcelado em 3, marcando às segundas, grava venda
   await page.setViewportSize({ width: 1440, height: 900 })
   await login(page, ADMIN.email)
   await page.goto('/vendas')
-  await expect(page.getByRole('heading', { name: s.title })).toBeVisible()
+  await expect(page.getByRole('heading', { name: s.title, exact: true })).toBeVisible()
   await expect(page.getByText(s.empty.title)).toBeVisible()
   await page.getByRole('button', { name: s.new, exact: true }).first().click()
   await expect(panel(page)).toBeVisible()
@@ -119,7 +119,7 @@ test('vender Fisioterapia x 5 parcelado em 3, marcando às segundas, grava venda
   await p.getByRole('button', { name: '3x', exact: true }).click()
   await expect(p.getByTestId('sale-installment')).toHaveCount(3)
 
-  const save = p.getByRole('button', { name: 'Registrar 650,00 €', exact: true })
+  const save = p.getByRole('button', { name: /^Registar 650,00\s€$/ })
   await save.click()
   await expect(panel(page)).toBeHidden()
   await expect(page.getByText(s.registered)).toBeVisible()
