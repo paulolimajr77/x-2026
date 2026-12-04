@@ -11,8 +11,11 @@ import { COLLABORATOR_TYPES, type CollaboratorType } from '@/lib/team/schema'
 export function CollaboratorTypeField({
   initial,
   onChange,
+  disabled = false,
 }: {
   initial: CollaboratorType
+  /** Só leitura (o valor continua indo no formulário). */
+  disabled?: boolean
   onChange?: (type: CollaboratorType) => void
 }) {
   const t = useTranslations('team')
@@ -30,6 +33,7 @@ export function CollaboratorTypeField({
         variant="segment"
         spacing={1}
         value={type}
+        disabled={disabled}
         // Clicar na opção marcada não a desmarca.
         onValueChange={(next) => {
           if (!next) return

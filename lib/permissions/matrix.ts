@@ -43,9 +43,14 @@ function chainOf(key: PermissionKey): PermissionKey[] {
 const dependentsOf = (key: PermissionKey) =>
   PERMISSION_KEYS.filter((other) => chainOf(other).includes(key))
 
-// Só o Administrador(a) altera perfis: a antiga chave de edição continua no catálogo (e nos
-// perfis que a têm), mas não aparece na matriz, não conta e não vai em cópia.
-const OFF_MATRIX: ReadonlySet<PermissionKey> = new Set(['clinic_settings.roles_edit'])
+// Só o Administrador(a) altera perfis, gerencia a equipe e vê os perfis de acesso: as chaves
+// antigas (roles_edit, roles_view, team_manage) continuam no catálogo (e nos perfis que as têm,
+// nada se apaga), mas não aparecem na matriz, não contam e não vão em cópia.
+const OFF_MATRIX: ReadonlySet<PermissionKey> = new Set([
+  'clinic_settings.roles_edit',
+  'clinic_settings.roles_view',
+  'clinic_settings.team_manage',
+])
 
 /** As permissões que a matriz mostra numa área. */
 export const keysOfArea = (area: PermissionArea) =>

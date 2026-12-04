@@ -1,16 +1,17 @@
 'use server'
-// Ações de servidor da equipe (doc 12 §30). Cada ação: confere a clínica ativa e
-// clinic_settings.team_manage, valida com zod e chama as funções team_* do banco, que conferem
-// a permissão, o limite de usuários e o perfil DE NOVO. A clínica vem de getOrgForWrite() (a
+// Ações de servidor da equipe (doc 12 §30). Cada ação: confere a clínica ativa e se quem pede é
+// o Administrador(a) dela (a chave team_manage não vale mais), valida com zod e chama as funções
+// team_* do banco, que conferem o Administrador, o limite de usuários e o perfil DE NOVO. A clínica vem de getOrgForWrite() (a
 // ativa; o id da tela só é comparado), nunca do formulário. O e-mail sai pelo app (Resend) com link para /auth/accept; o Auth só gera o link.
 import { createHash } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { acceptPath } from '@/lib/auth/accept-params'
-import { checkPermission, type ActiveOrg } from '@/lib/auth/guards'
+import type { ActiveOrg } from '@/lib/auth/guards'
 import { canonicalOrigin } from '@/lib/auth/origin'
 import { sendEmail } from '@/lib/email/send'
 import { addedToClinicEmail, inviteEmail } from '@/lib/email/templates'
 import { logError } from '@/lib/observability/log-error'
+import { isClinicAdmin } from '@/lib/roles/admin'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { createAuditedServerClient } from '@/lib/supabase/server'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
@@ -43,10 +44,9 @@ async function context(renderedOrgId: string) {
   const { org, refusal } = await getOrgForWrite(renderedOrgId)
   if (!org) return { refusal }
   const denied = { refusal: 'forbidden' as const }
-  const permission = await checkPermission('clinic_settings.team_manage')
-  if (!permission.allowed) return denied
   const client = await createAuditedServerClient()
-  return client ? { refusal: null, org, client } : denied
+  if (!client || !(await isClinicAdmin(client, org.id))) return denied
+  return { refusal: null, org, client }
 }
 
 function dbFailure(error: { message: string }, orgId: string, field?: string): TeamFormState {
@@ -258,8 +258,8 @@ export async function updateMember(
     }
     return fail('invalidValue', fieldErrors)
   }
-  // Os dados profissionais vão primeiro: quem rebaixa o próprio perfil perde team_manage na
-  // chamada seguinte e não pode perder o que digitou. As duas conferem a mesma hierarquia.
+  // Os dados profissionais vão primeiro, para não se perder o que a pessoa digitou se a
+  // segunda chamada for recusada. As duas conferem que quem chama é o Administrador(a).
   const professional = await ctx.client.rpc('team_set_professional_info', {
     p_org: ctx.org.id,
     p_membership_id: membershipId,

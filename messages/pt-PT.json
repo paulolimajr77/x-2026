@@ -1181,7 +1181,8 @@
       "save": "Salvar",
       "saving": "Salvando...",
       "deactivate": "Inativar pessoa",
-      "subtitle": "A própria pessoa também pode mudar a cor em Meu perfil."
+      "subtitle": "A própria pessoa também pode mudar a cor em Meu perfil.",
+      "ownAccess": "Não pode alterar o seu próprio acesso."
     },
     "cancel": "Cancelar",
     "notices": {
@@ -1191,7 +1192,7 @@
     "errors": {
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
       "generic": "Não foi possível concluir agora. Tente novamente.",
-      "forbidden": "Você não tem permissão para gerenciar a equipa.",
+      "forbidden": "Só o Administrador(a) da clínica gere a equipa.",
       "invalidValue": "Confira os campos.",
       "invalidEmail": "Informe um e-mail válido.",
       "invalidRole": "Escolha um perfil de acesso da clínica.",
@@ -1200,6 +1201,7 @@
       "alreadyMember": "Esta pessoa já faz parte da clínica.",
       "roleExceedsOwn": "Você só pode entregar um perfil com acessos que você mesmo tem.",
       "cannotDeactivateSelf": "Você não pode inativar a si mesmo.",
+      "cannotEditOwnAccess": "Não pode alterar o seu próprio acesso.",
       "lastAdmin": "A clínica precisa de pelo menos um administrador ativo.",
       "notFound": "Esta pessoa não está mais na equipa. Atualize a página.",
       "notInvited": "Este convite não está mais pendente. Atualize a página.",

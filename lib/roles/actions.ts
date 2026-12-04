@@ -5,7 +5,6 @@
 // nunca do formulário; o banco confere de novo quem chama, o perfil e cada concessão.
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { checkPermission } from '@/lib/auth/guards'
 import { logError } from '@/lib/observability/log-error'
 import { createAuditedServerClient } from '@/lib/supabase/server'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
@@ -24,8 +23,6 @@ async function context(renderedOrgId: string) {
   const { org, refusal } = await getOrgForWrite(renderedOrgId)
   if (!org) return { refusal }
   const denied = { refusal: 'forbidden' as const }
-  const permission = await checkPermission('clinic_settings.roles_view')
-  if (!permission.allowed) return denied
   const client = await createAuditedServerClient()
   if (!client || !(await isClinicAdmin(client, org.id))) return denied
   return { refusal: null, org, client }

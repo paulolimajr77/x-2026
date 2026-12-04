@@ -377,6 +377,8 @@ const EDITOR_OTHER: TempMember = {
   role: 'admin',
 }
 
+// Na própria ficha o perfil é só leitura (1.6-fix2); a recusa vem ao editar OUTRA pessoa que
+// saiu da equipe enquanto a ficha estava aberta.
 test('edição recusada mantém o perfil e o cargo escolhidos', async ({ page }) => {
   await createTempMember(EDITOR)
   await createTempMember(EDITOR_OTHER)
@@ -392,16 +394,20 @@ test('edição recusada mantém o perfil e o cargo escolhidos', async ({ page })
     await page.goto('/configuracoes/equipe')
     await page
       .getByTestId('team-row')
-      .filter({ hasText: EDITOR.email })
+      .filter({ hasText: EDITOR_OTHER.email })
       .getByTestId('team-edit')
       .click()
     const panel = page.getByTestId('side-panel')
     const role = panel.getByLabel(T.fields.role, { exact: true })
-    await role.selectOption({ label: 'Profissional' })
+    await role.selectOption({ label: 'Administrador(a)' })
     const chosen = await role.inputValue()
     await panel.getByLabel(T.fields.jobTitle, { exact: true }).fill('Fisioterapeuta')
+    await db('delete from public.memberships where organization_id = $1 and user_id = $2', [
+      EDITOR.orgId,
+      EDITOR_OTHER.userId,
+    ])
     await panel.getByRole('button', { name: T.edit.save }).click()
-    await expect(page.getByTestId('edit-error')).toHaveText(T.errors.lastAdmin)
+    await expect(page.getByTestId('edit-error')).toHaveText(T.errors.notFound)
     await expect(role).toHaveValue(chosen)
     await expect(panel.getByLabel(T.fields.jobTitle, { exact: true })).toHaveValue('Fisioterapeuta')
   } finally {

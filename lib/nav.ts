@@ -32,7 +32,6 @@ const REPORTS = [
 const SETTINGS = [
   'clinic_settings.profile_view',
   'clinic_settings.team_view',
-  'clinic_settings.roles_view',
   'clinic_settings.services_view',
   'clinic_settings.rooms_view',
   'clinic_settings.payment_methods_view',
