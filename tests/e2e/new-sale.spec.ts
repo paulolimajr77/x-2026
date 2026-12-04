@@ -31,13 +31,19 @@ const PAULO = {
   fullName: 'Dr. Paulo',
   collaboratorType: 'health_professional' as const,
 }
+const JOANA = {
+  ...PAULO,
+  userId: '19e19000-0000-4000-8000-000000000003',
+  email: 'vendas-joana.e2e@teste.local',
+  fullName: 'Dra. Joana',
+}
 const SERVICE = '19e19000-0000-4000-8000-0000000000e1'
 const SINGLE_ONLY = '19e19000-0000-4000-8000-0000000000e2'
 const PATIENT = '19e19000-0000-4000-8000-0000000000f1'
 
 async function cleanup() {
   await removeTempMember(ADMIN)
-  await db('delete from auth.users where id = $1', [PAULO.userId])
+  await db('delete from auth.users where id = any ($1::uuid[])', [[PAULO.userId, JOANA.userId]])
 }
 
 test.beforeAll(async () => {
@@ -45,6 +51,7 @@ test.beforeAll(async () => {
   await createTempMember(ADMIN)
   await db('update public.organizations set max_users = 10 where id = $1', [ORG])
   await addTempPerson(PAULO)
+  await addTempPerson(JOANA)
   // Pacote de 5 com faixa de 130,00 por atendimento: 650,00 no total.
   await db(
     `insert into public.services (id, organization_id, name, duration_min, sells_single,
@@ -175,4 +182,49 @@ test('o "…" da lista de pacientes abre o painel com o paciente preenchido', as
   // Paciente já preenchido.
   await expect(panel(page)).toContainText('Maria Venda Teste')
   await expect(panel(page).getByPlaceholder(ptPT.patients.picker.placeholder)).toHaveCount(0)
+})
+
+const salesCount = async () =>
+  Number(
+    (
+      await db<{ n: string }>('select count(*) as n from public.sales where organization_id = $1', [
+        ORG,
+      ])
+    )[0].n,
+  )
+
+async function openWithPackage(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await login(page, ADMIN.email)
+  await page.goto('/vendas')
+  await page.getByRole('button', { name: s.new, exact: true }).first().click()
+  const p = panel(page)
+  await p.getByPlaceholder(ptPT.patients.picker.placeholder).fill('Maria')
+  await p.getByRole('button', { name: /Maria Venda Teste/ }).click()
+  await p.getByLabel(s.panel.service, { exact: true }).selectOption({ label: 'Fisioterapia' })
+  return p
+}
+
+test('"Agendar agora" sem escolher o profissional (2 profissionais) não vende', async ({
+  page,
+}) => {
+  const before = await salesCount()
+  const p = await openWithPackage(page)
+  await p.getByRole('radio', { name: s.panel.now, exact: true }).click()
+  await p.getByRole('button', { name: /^Registar / }).click()
+  await expect(p.getByRole('alert').filter({ hasText: s.panel.pickProfessional })).toBeVisible()
+  await expect(panel(page)).toBeVisible()
+  expect(await salesCount()).toBe(before)
+})
+
+test('desconto apagado não é ignorado em silêncio', async ({ page }) => {
+  const before = await salesCount()
+  const p = await openWithPackage(page)
+  await p.getByRole('button', { name: s.panel.changeDiscount, exact: true }).click()
+  await p.getByLabel(/^Desconto \(/).fill('')
+  await p.getByRole('button', { name: /^Registar / }).click()
+  await expect(
+    p.getByRole('alert').filter({ hasText: s.errors.invalidValue }).first(),
+  ).toBeVisible()
+  expect(await salesCount()).toBe(before)
 })

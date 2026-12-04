@@ -57,3 +57,24 @@ describe('cancelSale: motivo', () => {
     expect(spies.rpc).not.toHaveBeenCalled()
   })
 })
+
+describe('registerSale: "Agendar agora" sem atendimentos', () => {
+  it('recusa antes de ler ou gravar qualquer coisa', async () => {
+    const draft = {
+      clientRequestId: 'c0000000-0000-4000-8000-0000000000aa',
+      patientId: SALE,
+      serviceId: SALE,
+      kind: 'package',
+      quantity: 5,
+      paymentMode: 'upfront',
+      scheduleNow: true,
+      appointments: [],
+    }
+    expect(await sales.registerSale(ORG, draft)).toMatchObject({ ok: false, error: 'invalidValue' })
+    expect(await sales.registerSale(ORG, { ...draft, appointments: undefined })).toMatchObject({
+      ok: false,
+      error: 'invalidValue',
+    })
+    expect(spies.rpc).not.toHaveBeenCalled()
+  })
+})

@@ -32,6 +32,7 @@ import {
   previewSale,
   QUANTITY_SHORTCUTS,
   slotToAppointment,
+  submitBlock,
   type RuleDraft,
   type SlotDraft,
 } from '@/lib/sales/draft'
@@ -257,9 +258,16 @@ export function NewSalePanel({
     if (mode === 'installments' && edited && sumCents !== sale.totalCents) {
       return setError(t('checkInstallments'))
     }
-    if (scheduling && !slotsComplete) return setError(t('pickProfessional'))
+    const block = submitBlock({
+      discountInvalid,
+      scheduleNow: when === 'now' && canSchedule,
+      slots: appointments,
+    })
+    if (block === 'invalid_discount') return setError(te('invalidValue'))
+    if (block === 'pick_professional') return setError(t('pickProfessional'))
     const draft = {
       ...baseInput,
+      scheduleNow: scheduling,
       ...(typedDiscount != null ? { discountCents: typedDiscount } : {}),
       ...(mode === 'installments' && edited
         ? {

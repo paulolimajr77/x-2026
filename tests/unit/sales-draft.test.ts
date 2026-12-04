@@ -3,6 +3,7 @@ import {
   clampQuantity,
   generateSlots,
   previewSale,
+  submitBlock,
   slotToAppointment,
   type SaleServiceOption,
 } from '@/lib/sales/draft'
@@ -118,5 +119,23 @@ describe('previewSale', () => {
       ok: false,
       code: 'invalid_quantity',
     })
+  })
+})
+
+describe('submitBlock', () => {
+  const ok = { discountInvalid: false, scheduleNow: false, slots: [] as unknown[] }
+
+  it('desconto digitado que não vale impede o envio (campo vazio inclusive)', () => {
+    expect(submitBlock({ ...ok, discountInvalid: true })).toBe('invalid_discount')
+  })
+
+  it('"Agendar agora" sem nenhum atendimento gerado impede o envio', () => {
+    expect(submitBlock({ ...ok, scheduleNow: true, slots: [] })).toBe('pick_professional')
+  })
+
+  it('atendimento incompleto impede; lista completa e "Agendar depois" passam', () => {
+    expect(submitBlock({ ...ok, scheduleNow: true, slots: [{}, null] })).toBe('pick_professional')
+    expect(submitBlock({ ...ok, scheduleNow: true, slots: [{}] })).toBeNull()
+    expect(submitBlock(ok)).toBeNull()
   })
 })

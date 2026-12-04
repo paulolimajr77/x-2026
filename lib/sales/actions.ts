@@ -44,6 +44,8 @@ const SaleDraft = z.object({
   patientId: uuid,
   serviceId: uuid,
   kind: z.enum(['package', 'plan']),
+  // A pessoa escolheu "Agendar agora": sem atendimentos a venda não é gravada (não vende "sem marcar").
+  scheduleNow: z.boolean().optional(),
   quantity: z.number().int().optional(),
   planMonths: z.number().int().optional(),
   startDate: day.optional(),
@@ -148,6 +150,7 @@ export async function registerSale(renderedOrgId: string, draft: unknown): Promi
   const parsed = SaleDraft.safeParse(draft)
   if (!parsed.success) return refuse('invalidValue')
   const input = parsed.data
+  if (input.scheduleNow && (input.appointments?.length ?? 0) === 0) return refuse('invalidValue')
 
   const [service, tiers, terms] = await Promise.all([
     client

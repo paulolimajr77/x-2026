@@ -87,3 +87,22 @@ export function previewSale(input: NewSaleInput, ctx: SaleContext): SalePreview 
     throw error
   }
 }
+
+export type SubmitBlock = 'invalid_discount' | 'pick_professional' | null
+
+/**
+ * O que impede de enviar, antes de falar com o servidor. Desconto digitado que não vale não é
+ * ignorado (vender com outro valor); "Agendar agora" sem nenhum atendimento gerado (por exemplo,
+ * horário sem profissional) também não vende "sem marcar".
+ */
+export function submitBlock(state: {
+  discountInvalid: boolean
+  scheduleNow: boolean
+  slots: readonly (unknown | null)[]
+}): SubmitBlock {
+  if (state.discountInvalid) return 'invalid_discount'
+  if (state.scheduleNow && (state.slots.length === 0 || state.slots.some((s) => s === null))) {
+    return 'pick_professional'
+  }
+  return null
+}
