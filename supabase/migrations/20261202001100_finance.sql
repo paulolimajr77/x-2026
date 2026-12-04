@@ -410,6 +410,38 @@ revoke all on function public.finance_month_summary(uuid, date) from public, ano
 grant execute on function public.finance_month_summary(uuid, date) to authenticated;
 
 -- ---------------------------------------------------------------------------
+-- Nomes dos pacientes que aparecem nos lançamentos. security definer porque quem cuida do
+-- financeiro nem sempre vê o cadastro: exige finance.view na clínica pedida e devolve só o nome,
+-- e só de quem tem lançamento nela.
+-- ---------------------------------------------------------------------------
+create or replace function public.finance_patient_labels(p_org uuid, p_ids uuid[])
+returns table (id uuid, full_name text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+begin
+  if p_org is null or (p_org in (select app.user_org_ids())) is not true
+     or not app.has_permission(p_org, 'finance.view') then
+    raise exception using errcode = '42501', message = 'forbidden';
+  end if;
+
+  return query
+    select p.id, p.full_name
+      from public.patients p
+     where p.organization_id = p_org
+       and p.id = any (p_ids)
+       and exists (select 1 from public.finance_entries e
+                    where e.organization_id = p_org and e.patient_id = p.id);
+end;
+$$;
+
+revoke all on function public.finance_patient_labels(uuid, uuid[]) from public, anon, authenticated, service_role;
+grant execute on function public.finance_patient_labels(uuid, uuid[]) to authenticated;
+
+-- ---------------------------------------------------------------------------
 -- Categorias padrão por clínica. A chave padrão não muda e a categoria não se apaga: semear de
 -- novo não ressuscita nem desfaz nada.
 -- ---------------------------------------------------------------------------

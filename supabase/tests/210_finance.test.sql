@@ -5,7 +5,7 @@
 -- paciente), o que não muda depois de criado, o mês e o "vencido" no fuso da clínica.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(96);
+select plan(101);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil, C e D = fusos extremos
@@ -610,6 +610,40 @@ select is(
 select is(
   (select overdue_count from public.finance_month_summary(pg_temp.org('d'), (now() at time zone 'Etc/GMT+12')::date)),
   0, 'em UTC-12 esse dia é hoje: não está vencido'
+);
+reset role;
+
+-- ===========================================================================
+-- Nome do paciente para quem tem o financeiro e não lê o cadastro
+-- ===========================================================================
+insert into public.patients (id, organization_id, full_name, phone_e164) values
+  ('f2100000-0000-4000-8000-0000000000a2', 'a2100000-0000-4000-8000-00000000000a', 'Sem Lançamento', '+351912100002');
+create temp table pids as select array[
+  'f2100000-0000-4000-8000-0000000000a1', 'f2100000-0000-4000-8000-0000000000a2',
+  'f2100000-0000-4000-8000-0000000000b1']::uuid[] as ids;
+grant select on pids to authenticated;
+
+set local role authenticated;
+select pg_temp.act_as('05');
+select is((select count(*)::int from public.patients), 0, 'quem só tem o financeiro não lê o cadastro');
+select results_eq(
+  $$ select * from public.finance_patient_labels(pg_temp.org('a'), (select ids from pids)) $$,
+  $$ values ('f2100000-0000-4000-8000-0000000000a1'::uuid, 'Ana Alves'::text) $$,
+  'recebe só o nome de quem tem lançamento na própria clínica'
+);
+select throws_ok(
+  $$ select * from public.finance_patient_labels(pg_temp.org('b'), (select ids from pids)) $$,
+  '42501', 'forbidden', 'não pede nomes de outra clínica'
+);
+select pg_temp.act_as('02');
+select throws_ok(
+  $$ select * from public.finance_patient_labels(pg_temp.org('a'), (select ids from pids)) $$,
+  '42501', 'forbidden', 'sem finance.view não recebe nomes'
+);
+select pg_temp.act_as('07');
+select throws_ok(
+  $$ select * from public.finance_patient_labels(pg_temp.org('a'), (select ids from pids)) $$,
+  '42501', 'forbidden', 'o administrador de B não pede nomes de A'
 );
 reset role;
 
