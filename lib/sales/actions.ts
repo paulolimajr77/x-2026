@@ -10,7 +10,14 @@ import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
 import { isCivilDay } from '@/lib/finance/schema'
 import { logError } from '@/lib/observability/log-error'
-import { createAuditedServerClient } from '@/lib/supabase/server'
+import { slotIssues, type AppointmentStatus, type SlotIssue } from '@/lib/agenda/slots'
+import {
+  effectiveHolidays,
+  type BusinessHours,
+  type ClinicHolidayRow,
+  type EffectiveHoliday,
+} from '@/lib/clinic/holidays'
+import { createAuditedServerClient, createSupabaseServerClient } from '@/lib/supabase/server'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import { todayIn } from '@/lib/dates'
 import { buildSalePayload, SalePayloadError, salePayloadToRpc } from './payload'
@@ -75,6 +82,9 @@ const SaleDraft = z.object({
     .optional(),
 })
 
+// O motivo do cancelamento: texto opcional, aparado, até o limite da coluna (200).
+const CancelReason = z.string().trim().max(200).optional()
+
 type DbError = { message: string; code?: string }
 
 // Mensagem do banco -> chave de sales.errors.*
@@ -95,6 +105,8 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['room_full', 'roomFull'],
   ['sale_not_found', 'notFound'],
   ['sale_already_cancelled', 'saleCancelled'],
+  ['patient_locked', 'patientLocked'],
+  ['category_archived', 'categoryArchived'],
 ]
 
 const PAYLOAD_ERRORS: Record<string, string> = {
@@ -115,7 +127,10 @@ function dbFailure(error: DbError, orgId: string): SaleState {
   return refuse('generic')
 }
 
-async function context(renderedOrgId: string, permission: 'sales.create' | 'sales.cancel') {
+async function context(
+  renderedOrgId: string,
+  permission: 'sales.create' | 'sales.cancel' | 'agenda.create',
+) {
   const { org, refusal } = await getOrgForWrite(renderedOrgId)
   if (!org) return { refusal }
   const denied = { refusal: 'forbidden' as const }
@@ -216,21 +231,129 @@ export async function registerSale(renderedOrgId: string, draft: unknown): Promi
 export async function cancelSale(
   renderedOrgId: string,
   saleId: string,
-  reason: string,
+  reason?: unknown,
 ): Promise<SaleState> {
   const ctx = await context(renderedOrgId, 'sales.cancel')
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
   if (!uuid.safeParse(saleId).success) return refuse('notFound')
+  const parsedReason = CancelReason.safeParse(reason)
+  if (!parsedReason.success) return refuse('invalidValue')
 
   const { error } = await client.rpc('cancel_sale', {
     p_org: org.id,
     p_sale_id: saleId,
-    p_reason: reason.slice(0, 200),
+    p_reason: parsedReason.data || null,
   })
   if (error) return dbFailure(error, org.id)
 
   revalidatePath('/vendas')
   revalidatePath('/financeiro/lancamentos')
   return { ok: true, error: null, fieldErrors: {} }
+}
+
+export type SlotCheckState = {
+  ok: boolean
+  error: string | null
+  /** Os avisos de cada horário pedido, na mesma ordem. Avisos não impedem a venda. */
+  issues: SlotIssue[][]
+}
+
+const SlotCheckInput = z.object({
+  serviceId: uuid,
+  slots: z.array(z.object({ startsAt: z.string().datetime(), professionalId: uuid })).max(999),
+})
+
+/**
+ * Avisos dos horários de "Agendar agora" (clínica fechada, feriado, fora do expediente,
+ * profissional ocupado). Só lê; quem não pode agendar não recebe nada. A lotação da sala e as
+ * travas da venda ficam com o banco na hora de registrar.
+ */
+export async function checkSaleSlots(
+  renderedOrgId: string,
+  input: unknown,
+): Promise<SlotCheckState> {
+  const none = (error: string): SlotCheckState => ({ ok: false, error, issues: [] })
+  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+  if (!org) return none(refusal)
+  if (!(await checkPermission('agenda.create')).allowed) return none('forbidden')
+  const parsed = SlotCheckInput.safeParse(input)
+  if (!parsed.success) return none('invalidValue')
+  const { serviceId, slots } = parsed.data
+  if (slots.length === 0) return { ok: true, error: null, issues: [] }
+
+  const client = await createSupabaseServerClient()
+  if (!client) return none('forbidden')
+  const times = slots.map((slot) => new Date(slot.startsAt).getTime())
+  const from = new Date(Math.min(...times) - 24 * 3_600_000)
+  const to = new Date(Math.max(...times) + 24 * 3_600_000)
+  const [service, hours, holidays, existing] = await Promise.all([
+    client
+      .from('services')
+      .select('duration_min, is_group_class')
+      .eq('id', serviceId)
+      .eq('organization_id', org.id)
+      .maybeSingle(),
+    client
+      .from('business_hours')
+      .select('weekday, is_open, opens_at, closes_at')
+      .eq('organization_id', org.id),
+    client
+      .from('clinic_holidays')
+      .select('kind, holiday_key, name, month, day')
+      .eq('organization_id', org.id),
+    client
+      .from('appointments')
+      .select('starts_at, ends_at, professional_user_id, service_id, status')
+      .eq('organization_id', org.id)
+      .in('professional_user_id', [...new Set(slots.map((s) => s.professionalId))])
+      .gte('starts_at', from.toISOString())
+      .lt('starts_at', to.toISOString())
+      .limit(1000),
+  ])
+  const failure = service.error ?? hours.error ?? holidays.error ?? existing.error
+  if (failure) {
+    logError(new Error(`sales: ${failure.code ?? ''} ${failure.message}`), {
+      route: 'sales',
+      orgId: org.id,
+    })
+    return none('generic')
+  }
+  const svc = service.data
+  if (!svc) return none('notFound')
+
+  const years = new Set(times.map((t) => new Date(t).getUTCFullYear()))
+  for (const year of [...years]) years.add(year - 1).add(year + 1)
+  const effective: EffectiveHoliday[] = [...years].flatMap((year) =>
+    effectiveHolidays(org.country, year, (holidays.data ?? []) as ClinicHolidayRow[]),
+  )
+  const context = {
+    tz: org.timezone,
+    hours: (hours.data ?? []) as BusinessHours[],
+    holidays: effective,
+    existing: (existing.data ?? []).map((a) => ({
+      startsAt: new Date(a.starts_at),
+      endsAt: new Date(a.ends_at),
+      professionalId: a.professional_user_id,
+      serviceId: a.service_id,
+      status: a.status as AppointmentStatus,
+    })),
+    blocks: [],
+    groupServiceIds: new Set(svc.is_group_class ? [serviceId] : []),
+  }
+  return {
+    ok: true,
+    error: null,
+    issues: slots.map((slot) =>
+      slotIssues(
+        {
+          startsAt: new Date(slot.startsAt),
+          durationMin: svc.duration_min,
+          professionalId: slot.professionalId,
+          serviceId,
+        },
+        context,
+      ),
+    ),
+  }
 }

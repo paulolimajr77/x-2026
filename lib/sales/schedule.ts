@@ -49,3 +49,12 @@ export function weeklySlots(
   }
   return slots
 }
+
+/** O instante em que o relógio da clínica marca `time` no dia civil `dayISO`. */
+export function localInstant(dayISO: string, time: string, tz: string): Date {
+  if (!TIME_RE.test(time)) throw new RangeError(`invalid_time: ${time}`)
+  addDaysTo(dayISO, 0)
+  const [y, m, d] = dayISO.split('-').map(Number)
+  const [hh, mm] = time.split(':').map(Number)
+  return new Date(new TZDate(y, m - 1, d, hh, mm, tz).getTime())
+}

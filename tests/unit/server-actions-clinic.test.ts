@@ -141,6 +141,7 @@ const PROTECTED: Record<string, Record<string, Call>> = {
   'lib/sales/actions.ts': {
     registerSale: (o) => sales.registerSale(o, ANY),
     cancelSale: (o) => sales.cancelSale(o, ID, 'Desistiu'),
+    checkSaleSlots: (o) => sales.checkSaleSlots(o, ANY),
   },
   'lib/services/actions.ts': {
     saveService: (o) => services.saveService(o, ANY),
