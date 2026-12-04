@@ -1970,5 +1970,33 @@
       "duplicateName": "Já existe uma categoria com esse nome.",
       "categoryName": "Informe um nome de até 40 caracteres."
     }
+  },
+  "sales": {
+    "errors": {
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+      "forbidden": "Você não pode fazer essa alteração.",
+      "generic": "Não foi possível concluir agora. Tente novamente.",
+      "invalidValue": "Confira os campos da venda.",
+      "notFound": "Item não encontrado. Recarregue a página.",
+      "invalidReference": "Um dos itens escolhidos não existe mais. Recarregue a página.",
+      "installmentsMismatch": "As parcelas precisam somar o total da venda, todas com valor maior que zero.",
+      "discountExceedsTotal": "O desconto precisa ser menor que o valor cheio.",
+      "invalidQuantity": "Informe de 1 a 999 atendimentos.",
+      "serviceNotSold": "Esse serviço não é vendido assim.",
+      "serviceInactive": "Esse serviço está inativo.",
+      "termNotOffered": "Esse serviço não oferece essa vigência.",
+      "perSessionOnlyPackage": "Cobrar por atendimento só vale para pacote.",
+      "appointmentsExceedQuantity": "Há mais atendimentos do que a venda tem.",
+      "saleExhausted": "Esse pacote não tem mais atendimentos disponíveis.",
+      "saleExpired": "Esse pacote já venceu nesta data.",
+      "saleOutOfPeriod": "Essa data está fora do período do plano.",
+      "saleCancelled": "Essa venda está cancelada.",
+      "salePatientMismatch": "Esse atendimento é de outro paciente.",
+      "saleServiceMismatch": "Esse atendimento é de outro serviço.",
+      "invalidMethod": "Essa forma de pagamento não vale para a clínica.",
+      "invalidOwner": "O responsável pela venda não é da equipe.",
+      "invalidProfessional": "O profissional escolhido não atende nesta clínica.",
+      "roomFull": "A sala está cheia nesse horário."
+    }
   }
 }
