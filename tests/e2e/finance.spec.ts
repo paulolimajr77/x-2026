@@ -333,6 +333,10 @@ test('enviar o mesmo formulário duas vezes grava uma vez só, sem erro', async 
   await more(page)
   await choose(page, f.panel.recurrences.installments)
   // Dois envios seguidos, como num reenvio: o botão desativado não é a proteção que vale.
+  const sent: number[] = []
+  page.on('response', (r) => {
+    if (r.request().method() === 'POST') sent.push(r.status())
+  })
   await panel(page)
     .locator('form')
     .evaluate((form: HTMLFormElement) => {
@@ -341,7 +345,8 @@ test('enviar o mesmo formulário duas vezes grava uma vez só, sem erro', async 
     })
   await expect(panel(page)).toHaveCount(0)
   await expect(entries(page, 'expense')).toHaveCount(1)
-  await page.waitForLoadState('networkidle')
+  // Só confere o banco depois de o servidor responder aos DOIS envios.
+  await expect.poll(() => sent, { timeout: 15_000 }).toEqual([200, 200])
   const mine = (await rowsOf(OWNER.orgId)).filter((r) => r.description === 'Clique duplo')
   expect(mine.map((r) => r.due_date)).toEqual(['2027-09-05', '2027-10-05'])
 })
