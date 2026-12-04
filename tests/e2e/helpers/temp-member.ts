@@ -9,8 +9,8 @@ export type TempMember = {
   orgName: string
   email: string
   password: string
-  /** 'admin' = perfil protegido; senão o nome do perfil semeado. */
-  role: 'admin' | 'Profissional'
+  /** 'admin' = perfil protegido; senão o nome de um perfil que já existe na clínica. */
+  role: string
   fullName?: string
 }
 

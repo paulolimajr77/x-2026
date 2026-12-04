@@ -147,12 +147,14 @@ describe('contagens', () => {
   })
 })
 
-describe('chave fora da matriz (só o administrador altera perfis)', () => {
-  it('clinic_settings.roles_edit não aparece nem conta; roles_view continua', () => {
+describe('chaves fora da matriz (só o administrador gerencia equipe e perfis)', () => {
+  it('roles_edit, roles_view e team_manage não aparecem nem contam; team_view continua', () => {
     const keys = keysOfArea('clinic_settings')
     expect(keys).not.toContain('clinic_settings.roles_edit')
-    expect(keys).toContain('clinic_settings.roles_view')
-    expect(areaSummary(fullState(), 'clinic_settings')).toEqual({ granted: 17, total: 17 })
+    expect(keys).not.toContain('clinic_settings.roles_view')
+    expect(keys).not.toContain('clinic_settings.team_manage')
+    expect(keys).toContain('clinic_settings.team_view')
+    expect(areaSummary(fullState(), 'clinic_settings')).toEqual({ granted: 15, total: 15 })
   })
 
   it('perfil que já a tem é salvo sem perdê-la', () => {
@@ -164,8 +166,16 @@ describe('chave fora da matriz (só o administrador altera perfis)', () => {
       'clinic_settings.roles_view',
       'clinic_settings.roles_edit',
     ])
-    expect(areaSummary(state, 'clinic_settings').granted).toBe(1)
+    expect(areaSummary(state, 'clinic_settings').granted).toBe(0)
     expect(toGrants(toggle(state, 'clinic_settings.roles_view', false))).toEqual([])
+    const team = fromRows([
+      { permission_key: 'clinic_settings.team_view', scope: null, level: null },
+      { permission_key: 'clinic_settings.team_manage', scope: null, level: null },
+    ])
+    expect(toGrants(team).map((g) => g.key)).toEqual([
+      'clinic_settings.team_view',
+      'clinic_settings.team_manage',
+    ])
   })
 
   it('não vai na cópia, nem conta como restrita deixada de fora', () => {
@@ -174,17 +184,24 @@ describe('chave fora da matriz (só o administrador altera perfis)', () => {
       new Map(PERMISSION_KEYS.map((key) => [key, true] as const)),
     )
     expect(copy.state['clinic_settings.roles_edit']).toBeUndefined()
-    expect(copy.state['clinic_settings.roles_view']).toBeDefined()
+    expect(copy.state['clinic_settings.roles_view']).toBeUndefined()
+    expect(copy.state['clinic_settings.team_manage']).toBeUndefined()
+    expect(copy.state['clinic_settings.team_view']).toBeDefined()
     expect(copy.dropped).toEqual([])
-    expect(duplicateState(fullState(), new Map()).dropped).not.toContain(
+    const withoutMine = duplicateState(fullState(), new Map()).dropped
+    for (const off of [
       'clinic_settings.roles_edit',
-    )
+      'clinic_settings.roles_view',
+      'clinic_settings.team_manage',
+    ]) {
+      expect(withoutMine).not.toContain(off)
+    }
   })
 })
 
 describe('lockReason', () => {
   it('restrita para quem não a tem', () => {
-    expect(lockReason('clinic_settings.team_manage', {}, nobody)).toEqual({ kind: 'restricted' })
+    expect(lockReason('system.import', {}, nobody)).toEqual({ kind: 'restricted' })
   })
 
   it('restrita para quem a tem: vale a dependência', () => {
@@ -227,11 +244,11 @@ describe('ida e volta com o banco', () => {
 
   it('duplicar deixa de fora as restritas que o usuário não tem', () => {
     const source = on('clinic_settings.team_view', 'patients.view')
-    source['clinic_settings.team_manage'] = {}
+    source['system.subscription_manage'] = {}
     source['system.import'] = {}
     const mine = new Map<PermissionKey, unknown>([['system.import', true]])
     const copy = duplicateState(source, mine)
-    expect(copy.dropped).toEqual(['clinic_settings.team_manage'])
+    expect(copy.dropped).toEqual(['system.subscription_manage'])
     expect(Object.keys(copy.state).sort()).toEqual(
       ['clinic_settings.team_view', 'patients.view', 'system.import'].sort(),
     )

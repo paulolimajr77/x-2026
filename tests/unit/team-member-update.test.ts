@@ -1,5 +1,5 @@
-// Editar membro: os dados profissionais vão ANTES do perfil. Quem rebaixa o próprio perfil
-// perde team_manage na segunda chamada e não pode perder o que digitou.
+// Editar membro: os dados profissionais vão ANTES do perfil, para não se perder o que a pessoa
+// digitou se a segunda chamada for recusada. Só o Administrador(a) edita (is_clinic_admin).
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { updateMember } from '@/lib/team/actions'
 import { INITIAL_TEAM_STATE } from '@/lib/team/schema'
@@ -12,10 +12,10 @@ const h = vi.hoisted(() => ({
   failing: '' as string,
 }))
 vi.mock('@/lib/tenancy/active-org', () => ({ getActiveOrg: async () => ({ id: ORG }) }))
-vi.mock('@/lib/auth/guards', () => ({ checkPermission: async () => ({ allowed: true }) }))
 vi.mock('@/lib/supabase/server', () => ({
   createAuditedServerClient: async () => ({
     rpc: async (name: string, args: Record<string, unknown>) => {
+      if (name === 'is_clinic_admin') return { data: true, error: null }
       h.calls.push({ name, args })
       return { error: h.failing === name ? { message: 'forbidden' } : null }
     },
