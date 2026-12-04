@@ -10,6 +10,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { searchPatients } from '@/lib/patients/actions'
 import type { PatientLabel } from '@/lib/patients/schema'
+import { NewResponsible } from './new-responsible'
 
 export function PatientPicker({
   name,
@@ -17,6 +18,7 @@ export function PatientPicker({
   selected,
   onSelect,
   onlyHolders = false,
+  allowCreate = false,
 }: {
   name: string
   label: string
@@ -24,11 +26,15 @@ export function PatientPicker({
   onSelect: (patient: PatientLabel | null) => void
   /** Só quem pode ser responsável (não oferece dependentes). */
   onlyHolders?: boolean
+  /** Sem ninguém na busca, oferece cadastrar a pessoa ali mesmo (só nome e telefone). */
+  allowCreate?: boolean
 }) {
   const t = useTranslations('patients')
   const clinic = useRenderedClinic()
   const id = useId()
   const [query, setQuery] = useState('')
+  // Mini-cadastro aberto embaixo da busca, quando ninguém foi encontrado.
+  const [creating, setCreating] = useState(false)
   // Cada resposta guarda a busca que a pediu: resposta atrasada não aparece.
   const [found, setFound] = useState<{
     query: string
@@ -115,9 +121,34 @@ export function PatientPicker({
                 : t('errors.generic')}
             </FieldError>
           ) : current && current.patients.length === 0 ? (
-            <p role="status" className="text-xs text-muted-foreground">
-              {t('picker.none')}
-            </p>
+            <>
+              <p role="status" className="text-xs text-muted-foreground">
+                {t('picker.none')}
+              </p>
+              {allowCreate ? (
+                creating ? (
+                  <NewResponsible
+                    initialName={current.query}
+                    onCreated={(patient) => {
+                      onSelect(patient)
+                      setQuery('')
+                      setFound(null)
+                      setCreating(false)
+                    }}
+                    onCancel={() => setCreating(false)}
+                  />
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-auto min-h-11 justify-start py-1.5 text-left whitespace-normal"
+                    onClick={() => setCreating(true)}
+                  >
+                    {t('picker.create', { name: current.query })}
+                  </Button>
+                )
+              ) : null}
+            </>
           ) : null}
         </>
       )}

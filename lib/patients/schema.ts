@@ -53,6 +53,26 @@ export type PatientLabel = {
 
 export type DuplicatePatient = { id: string; name: string }
 
+/** Resposta do cadastro do responsável feito na hora (só nome e telefone). */
+export type ResponsibleResult =
+  | { ok: true; patient: PatientLabel }
+  | { ok: false; error: string; fieldErrors: Record<string, string>; existing?: PatientLabel[] }
+
+/** Rótulo a partir da linha gravada: últimos 4 dígitos do telefone, ou null sem telefone. */
+export function toPatientLabel(row: {
+  id: string
+  full_name: string
+  preferred_name: string | null
+  phone_e164: string | null
+}): PatientLabel {
+  return {
+    id: row.id,
+    full_name: row.full_name,
+    preferred_name: row.preferred_name,
+    phone_last4: row.phone_e164 ? row.phone_e164.slice(-4) : null,
+  }
+}
+
 export type PatientFormState = {
   ok: boolean
   error: string | null

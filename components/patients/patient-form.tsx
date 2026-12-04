@@ -427,6 +427,7 @@ export function PatientForm({
                 <PatientPicker
                   name="responsible_patient_id"
                   onlyHolders
+                  allowCreate
                   label={t('form.fields.responsible')}
                   selected={responsible}
                   onSelect={setResponsible}

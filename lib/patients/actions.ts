@@ -15,10 +15,13 @@ import {
   LIST_NAME_MAX,
   fullPatientSchema,
   isMinor,
+  quickPatientSchema,
+  toPatientLabel,
   type DuplicatePatient,
   type ListFormState,
   type PatientFormState,
   type PatientLabel,
+  type ResponsibleResult,
 } from './schema'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -164,6 +167,60 @@ export async function createPatient(
 
   revalidatePath('/pacientes')
   return { ok: true, error: null, fieldErrors: {} }
+}
+
+/**
+ * Responsável que ainda não era paciente: ficha simples de titular, só nome e telefone. Se o
+ * número já é de alguém, NÃO grava e devolve os titulares que o usam, para a pessoa escolher.
+ */
+export async function createResponsible(
+  renderedOrgId: string,
+  input: { full_name: string; phone: string },
+): Promise<ResponsibleResult> {
+  const ctx = await context(renderedOrgId, 'patients.create')
+  if (ctx.refusal !== null) return { ok: false, error: ctx.refusal, fieldErrors: {} }
+  const { org, client } = ctx
+
+  const parsed = quickPatientSchema(org.country).safeParse({
+    full_name: input.full_name,
+    phone: input.phone,
+    preferred_name: '',
+    chief_complaint: '',
+  })
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {}
+    for (const issue of parsed.error.issues) {
+      fieldErrors[String(issue.path[0])] ??= issue.message
+    }
+    return { ok: false, error: 'review', fieldErrors }
+  }
+  const { full_name, phone_e164 } = parsed.data
+
+  const { data, error } = await client.rpc('find_patients_by_phone', {
+    p_org: org.id,
+    p_phone: phone_e164,
+  })
+  if (error) return { ok: false, error: mapDbError(error, org.id), fieldErrors: {} }
+  const found = (data ?? []) as PhoneOwner[]
+  // A busca por telefone não devolve o nome preferido: o rótulo fica só com o nome completo.
+  const existing = found
+    .filter((p) => p.responsible_patient_id === null)
+    .map((p) =>
+      toPatientLabel({ id: p.id, full_name: p.full_name, preferred_name: null, phone_e164 }),
+    )
+  if (found.length > 0) {
+    return { ok: false, error: 'phoneInUse', fieldErrors: {}, existing }
+  }
+
+  const { data: created, error: insertError } = await client
+    .from('patients')
+    .insert({ organization_id: org.id, full_name, phone_e164 })
+    .select('id, full_name, preferred_name, phone_e164')
+    .single()
+  if (insertError) return { ok: false, error: mapDbError(insertError, org.id), fieldErrors: {} }
+
+  revalidatePath('/pacientes')
+  return { ok: true, patient: toPatientLabel(created) }
 }
 
 /**
