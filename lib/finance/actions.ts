@@ -75,7 +75,10 @@ function fieldsOf(formData: FormData): Record<string, string> {
   return fields
 }
 
-/** Nova receita ou despesa; com repetição, grava todas as ocorrências de uma vez. */
+/**
+ * Nova receita ou despesa; com repetição, grava todas as ocorrências de uma vez. O identificador
+ * do pedido nasce com o painel: reenviar não grava de novo.
+ */
 export async function createEntry(
   renderedOrgId: string,
   kind: EntryKind,
@@ -87,8 +90,12 @@ export async function createEntry(
   const { org, client } = ctx
   if (!ENTRY_KINDS.includes(kind)) return refuse('generic')
 
+  const fields = fieldsOf(formData)
+  const requestId = fields.client_request_id ?? ''
+  if (!UUID_RE.test(requestId)) return refuse('invalidEntries')
+
   const now = new Date()
-  const read = readEntryForm(fieldsOf(formData), { kind, today: todayIn(org.timezone, now) })
+  const read = readEntryForm(fields, { kind, today: todayIn(org.timezone, now) })
   if (!read.ok) return refuse('review', read.fieldErrors)
 
   const { error } = await client.rpc('create_finance_entries', {
@@ -99,6 +106,7 @@ export async function createEntry(
       now,
       groupId: randomUUID(),
     }),
+    p_request_id: requestId,
   })
   return error ? dbFailure(error, org.id) : done()
 }

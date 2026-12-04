@@ -152,6 +152,8 @@ export function EntryPanel({
   const [count, setCount] = useState('2')
   const [notes, setNotes] = useState(entry?.notes ?? '')
   const [managing, setManaging] = useState(false)
+  // Um por painel aberto: o banco não grava o mesmo pedido duas vezes.
+  const [requestId] = useState(() => crypto.randomUUID())
 
   const [state, action, pending] = useActionState<FinanceState, FormData>(async (prev, form) => {
     const result = entry
@@ -220,7 +222,11 @@ export function EntryPanel({
           className="flex flex-col gap-4"
         >
           {state.error ? <Alert variant="danger">{message(state.error)}</Alert> : null}
-          {entry ? <input type="hidden" name="updated_at" value={entry.updatedAt} /> : null}
+          {entry ? (
+            <input type="hidden" name="updated_at" value={entry.updatedAt} />
+          ) : (
+            <input type="hidden" name="client_request_id" value={requestId} />
+          )}
           {entry && entry.recurrenceKind !== 'single' ? (
             <Alert>{t('panel.partOfRecurrence')}</Alert>
           ) : null}

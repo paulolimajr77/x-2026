@@ -43,6 +43,7 @@ const valid = {
   category_id: ID,
   status: 'pending',
   recurrence: 'single',
+  client_request_id: '77000000-0000-4000-8000-000000000001',
 }
 const PREV = { ok: false, error: null, fieldErrors: {} }
 
@@ -103,6 +104,22 @@ describe('createEntry', () => {
     expect(args.p_entries).toHaveLength(12)
     expect(JSON.stringify(args.p_entries)).not.toContain('organization_id')
     expect(spies.revalidate).toHaveBeenCalledWith('/financeiro/lancamentos')
+  })
+
+  it('manda o identificador do pedido da tela; sem ele nada é gravado', async () => {
+    expect((await finance.createEntry(ORG, 'expense', PREV, form(valid))).ok).toBe(true)
+    expect(spies.rpc.mock.calls[0][1].p_request_id).toBe(valid.client_request_id)
+    for (const client_request_id of ['', 'abc']) {
+      spies.rpc.mockClear()
+      const result = await finance.createEntry(
+        ORG,
+        'expense',
+        PREV,
+        form({ ...valid, client_request_id }),
+      )
+      expect(result.error).toBe('invalidEntries')
+      expect(spies.rpc).not.toHaveBeenCalled()
+    }
   })
 
   it('campo errado volta com a chave do campo e não grava', async () => {

@@ -81,11 +81,17 @@ create table public.finance_entries (
   recurrence_interval text check (recurrence_interval in (
     'weekly', 'biweekly', 'monthly', 'bimonthly', 'quarterly', 'semiannual', 'annual')),
   notes text check (char_length(notes) <= 100),
+  -- O pedido da tela que criou o lançamento e a posição dele no lote: reenviar o mesmo pedido não
+  -- grava de novo. Nulos nos lançamentos que o próprio banco cria (atendimento, venda).
+  client_request_id uuid,
+  request_seq smallint,
   created_by uuid,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (id, organization_id),
   unique (appointment_id),
+  unique (organization_id, client_request_id, request_seq),
+  constraint finance_entries_request check ((client_request_id is null) = (request_seq is null)),
   constraint finance_entries_paid_at check ((status = 'paid') = (paid_at is not null)),
   constraint finance_entries_paid_method check (paid_method is null or status = 'paid'),
   constraint finance_entries_patient_income check (patient_id is null or kind = 'income'),
@@ -230,7 +236,7 @@ create trigger zz_guard_immutable_keys
   for each row execute function app.guard_immutable_keys(
     'id', 'organization_id', 'kind', 'appointment_id', 'sale_id', 'installment_number',
     'installment_count', 'recurrence_group_id', 'recurrence_kind', 'recurrence_interval',
-    'created_by', 'created_at');
+    'client_request_id', 'request_seq', 'created_by', 'created_at');
 
 create trigger finance_entries_lock_currency
   after insert on public.finance_entries
@@ -308,42 +314,63 @@ create policy finance_entries_delete_remover
   using (organization_id in (select app.orgs_with_permission('finance.delete')));
 
 -- ---------------------------------------------------------------------------
--- Grava um lote de ocorrências de uma vez (repetição). Como o chamador: RLS, travas e gatilhos
--- valem para cada linha, e uma recusa desfaz o lote. A clínica é a do parâmetro; o que vier no
--- JSON com outro nome de coluna é ignorado. Datas e valores vêm de lib/finance/recurrence.ts.
+-- Grava um lote de ocorrências de uma vez (um lançamento ou a repetição toda). Como o chamador:
+-- RLS, travas e gatilhos valem para cada linha, e uma recusa desfaz o lote. A clínica é a do
+-- parâmetro; o que vier no JSON com outro nome de coluna é ignorado. Datas e valores vêm de
+-- lib/finance/recurrence.ts. p_request_id é o pedido da tela: se já gravou na clínica, devolve os
+-- mesmos lançamentos sem criar nada.
 -- ---------------------------------------------------------------------------
-create or replace function public.create_finance_entries(p_org uuid, p_entries jsonb)
+create or replace function public.create_finance_entries(
+  p_org uuid, p_entries jsonb, p_request_id uuid
+)
 returns setof uuid
 language plpgsql
 security invoker
 set search_path = ''
 as $$
 begin
-  if p_entries is null or jsonb_typeof(p_entries) <> 'array'
+  if p_request_id is null or p_entries is null or jsonb_typeof(p_entries) <> 'array'
      or jsonb_array_length(p_entries) not between 1 and 60 then
     raise exception using errcode = '22023', message = 'invalid_entries';
+  end if;
+
+  -- Um envio por vez de cada pedido: quem esperou já enxerga o que o outro gravou.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+    'finance_request:' || p_org::text || ':' || p_request_id::text, 0));
+
+  if exists (select 1 from public.finance_entries f
+              where f.organization_id = p_org and f.client_request_id = p_request_id) then
+    return query
+      select f.id from public.finance_entries f
+       where f.organization_id = p_org and f.client_request_id = p_request_id
+       order by f.request_seq;
+    return;
   end if;
 
   return query
     insert into public.finance_entries as f (
       organization_id, kind, description, amount_cents, due_date, category_id, planned_method,
       status, paid_at, paid_method, patient_id, supplier_name, installment_number,
-      installment_count, recurrence_group_id, recurrence_kind, recurrence_interval, notes)
+      installment_count, recurrence_group_id, recurrence_kind, recurrence_interval, notes,
+      client_request_id, request_seq)
     select p_org, e.kind, e.description, e.amount_cents, e.due_date, e.category_id,
            e.planned_method, coalesce(e.status, 'pending'), e.paid_at, e.paid_method, e.patient_id,
            e.supplier_name, e.installment_number, e.installment_count, e.recurrence_group_id,
-           coalesce(e.recurrence_kind, 'single'), e.recurrence_interval, e.notes
-      from jsonb_to_recordset(p_entries) as e (
+           coalesce(e.recurrence_kind, 'single'), e.recurrence_interval, e.notes,
+           p_request_id, item.seq::smallint
+      from jsonb_array_elements(p_entries) with ordinality as item (value, seq)
+     cross join lateral jsonb_to_record(item.value) as e (
         kind text, description text, amount_cents bigint, due_date date, category_id uuid,
         planned_method text, status text, paid_at timestamptz, paid_method text, patient_id uuid,
         supplier_name text, installment_number smallint, installment_count smallint,
         recurrence_group_id uuid, recurrence_kind text, recurrence_interval text, notes text)
+     order by item.seq
     returning f.id;
 end;
 $$;
 
-revoke all on function public.create_finance_entries(uuid, jsonb) from public, anon, authenticated, service_role;
-grant execute on function public.create_finance_entries(uuid, jsonb) to authenticated;
+revoke all on function public.create_finance_entries(uuid, jsonb, uuid) from public, anon, authenticated, service_role;
+grant execute on function public.create_finance_entries(uuid, jsonb, uuid) to authenticated;
 
 -- Marca como recebido ou pago. Como o chamador: quem não pode editar o lançamento recebe
 -- entry_not_found, sem saber se ele existe.

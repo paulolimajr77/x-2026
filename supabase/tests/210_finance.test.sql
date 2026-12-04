@@ -5,7 +5,7 @@
 -- paciente), o que não muda depois de criado, o mês e o "vencido" no fuso da clínica.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(111);
+select plan(119);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil, C e D = fusos extremos
@@ -464,27 +464,27 @@ grant execute on function pg_temp.batch(int, text, int) to authenticated;
 set local role authenticated;
 select pg_temp.act_as('05');
 select is(
-  (select count(*)::int from public.create_finance_entries(pg_temp.org('a'), pg_temp.batch(3))),
+  (select count(*)::int from public.create_finance_entries(pg_temp.org('a'), pg_temp.batch(3), '77210000-0000-4000-8000-000000000001')),
   3, 'grava as três ocorrências e devolve os ids'
 );
 select throws_ok(
-  $$ select public.create_finance_entries(pg_temp.org('a'), pg_temp.batch(61)) $$,
+  $$ select public.create_finance_entries(pg_temp.org('a'), pg_temp.batch(61), '77210000-0000-4000-8000-000000000002') $$,
   '22023', 'invalid_entries', 'mais de 60 é recusado'
 );
 select throws_ok(
-  $$ select public.create_finance_entries(pg_temp.org('a'), '[]') $$,
+  $$ select public.create_finance_entries(pg_temp.org('a'), '[]', '77210000-0000-4000-8000-000000000003') $$,
   '22023', 'invalid_entries', 'lista vazia é recusada'
 );
 select throws_ok(
-  $$ select public.create_finance_entries(pg_temp.org('a'), '{}') $$,
+  $$ select public.create_finance_entries(pg_temp.org('a'), '{}', '77210000-0000-4000-8000-000000000004') $$,
   '22023', 'invalid_entries', 'o que não é lista é recusado'
 );
 select throws_ok(
-  $$ select public.create_finance_entries(pg_temp.org('a'), pg_temp.batch(3, 'a', 3)) $$,
+  $$ select public.create_finance_entries(pg_temp.org('a'), pg_temp.batch(3, 'a', 3), '77210000-0000-4000-8000-000000000005') $$,
   '23514', null, 'uma ocorrência inválida recusa o lote'
 );
 select throws_ok(
-  $$ select public.create_finance_entries(pg_temp.org('b'), pg_temp.batch(1, 'b')) $$,
+  $$ select public.create_finance_entries(pg_temp.org('b'), pg_temp.batch(1, 'b'), '77210000-0000-4000-8000-000000000006') $$,
   '42501', null, 'não grava lote em outra clínica'
 );
 reset role;
@@ -493,6 +493,48 @@ select results_eq(
        from public.finance_entries where description like 'Lote %' group by 1 $$,
   $$ values (pg_temp.org('a'), 3, 101, 103) $$,
   'só o lote válido ficou, na clínica pedida (a do JSON é ignorada)'
+);
+
+-- ---------------------------------------------------------------------------
+-- Reenvio do mesmo pedido não grava de novo (lote ou lançamento único)
+-- ---------------------------------------------------------------------------
+set local role authenticated;
+select pg_temp.act_as('05');
+select results_eq(
+  $$ select * from public.create_finance_entries(pg_temp.org('a'), pg_temp.batch(3), '77210000-0000-4000-8000-000000000001') $$,
+  $$ select id from public.finance_entries where description like 'Lote %' order by request_seq $$,
+  'reenviar o lote devolve os mesmos três, na ordem'
+);
+select is(
+  (select count(*)::int from public.create_finance_entries(pg_temp.org('a'), pg_temp.batch(1), '77210000-0000-4000-8000-000000000007')),
+  1, 'um lançamento único também leva o identificador'
+);
+select is(
+  (select count(*)::int from public.create_finance_entries(pg_temp.org('a'), pg_temp.batch(2), '77210000-0000-4000-8000-000000000007')),
+  1, 'o mesmo identificador com outro conteúdo não cria nada'
+);
+select throws_ok(
+  $$ select public.create_finance_entries(pg_temp.org('a'), pg_temp.batch(1), null) $$,
+  '22023', 'invalid_entries', 'sem identificador do pedido não grava'
+);
+select throws_ok(
+  pg_temp.ins('90', 'a', 'expense', pg_temp.col('client_request_id', '77210000-0000-4000-8000-000000000007') || '{"request_seq": "1"}'),
+  '23505', null, 'o banco não aceita o mesmo pedido duas vezes na clínica'
+);
+select pg_temp.act_as('06');
+select throws_ok(
+  $$ update public.finance_entries set client_request_id = gen_random_uuid() where client_request_id = '77210000-0000-4000-8000-000000000007' $$,
+  'P0L02', 'immutable_key', 'o identificador do pedido não muda'
+);
+select pg_temp.act_as('07');
+select is(
+  (select count(*)::int from public.create_finance_entries(pg_temp.org('b'), pg_temp.batch(1, 'b'), '77210000-0000-4000-8000-000000000007')),
+  1, 'o identificador vale por clínica: outra clínica não é afetada'
+);
+reset role;
+select is(
+  (select count(*)::int from public.finance_entries where organization_id = pg_temp.org('a') and description like 'Lote %'),
+  4, 'nada além dos três do lote e do único'
 );
 
 set local role authenticated;

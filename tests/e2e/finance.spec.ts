@@ -322,3 +322,24 @@ test('vencidos de meses anteriores aparecem em aviso, com link para o mais antig
   await expect(entries(page, 'expense')).toContainText('Conta esquecida')
   await expect(page.getByTestId('earlier-overdue')).toHaveCount(0)
 })
+
+test('enviar o mesmo formulário duas vezes grava uma vez só, sem erro', async ({ page }) => {
+  await login(page, OWNER.email)
+  await page.goto('/financeiro/lancamentos?mes=2027-09')
+  await openPanel(page, f.newExpense)
+  await fillBasics(page, 'Clique duplo', '10', '2027-09-05')
+  await more(page)
+  await choose(page, f.panel.recurrences.installments)
+  // Dois envios seguidos, como num reenvio: o botão desativado não é a proteção que vale.
+  await panel(page)
+    .locator('form')
+    .evaluate((form: HTMLFormElement) => {
+      form.requestSubmit()
+      form.requestSubmit()
+    })
+  await expect(panel(page)).toHaveCount(0)
+  await expect(entries(page, 'expense')).toHaveCount(1)
+  await page.waitForLoadState('networkidle')
+  const mine = (await rowsOf(OWNER.orgId)).filter((r) => r.description === 'Clique duplo')
+  expect(mine.map((r) => r.due_date)).toEqual(['2027-09-05', '2027-10-05'])
+})
