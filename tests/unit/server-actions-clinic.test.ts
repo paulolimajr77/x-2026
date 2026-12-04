@@ -122,6 +122,8 @@ const PROTECTED: Record<string, Record<string, Call>> = {
   },
   'lib/patients/actions.ts': {
     createPatient: (o) => patients.createPatient(o, ANY, form()),
+    createResponsible: (o) =>
+      patients.createResponsible(o, { full_name: 'Sandra Lima', phone: '912345678' }),
     searchPatients: (o) => patients.searchPatients(o, 'ana'),
     addLeadChannel: (o) => patients.addLeadChannel(o, ANY, form({ name: 'Panfleto' })),
     setLeadChannelArchived: (o) => patients.setLeadChannelArchived(o, ID, true),
