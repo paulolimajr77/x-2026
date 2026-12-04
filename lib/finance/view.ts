@@ -22,6 +22,8 @@ export type FinanceEntry = {
   recurrenceKind: RecurrenceKind
   recurrenceInterval: RecurrenceInterval | null
   notes: string | null
+  /** Como o banco devolve, sem conversão: a edição o manda de volta. */
+  updatedAt: string
 }
 
 export type SortOrder = 'asc' | 'desc'

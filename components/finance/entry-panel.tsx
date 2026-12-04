@@ -220,6 +220,7 @@ export function EntryPanel({
           className="flex flex-col gap-4"
         >
           {state.error ? <Alert variant="danger">{message(state.error)}</Alert> : null}
+          {entry ? <input type="hidden" name="updated_at" value={entry.updatedAt} /> : null}
           {entry && entry.recurrenceKind !== 'single' ? (
             <Alert>{t('panel.partOfRecurrence')}</Alert>
           ) : null}

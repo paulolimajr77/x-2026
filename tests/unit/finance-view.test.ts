@@ -19,6 +19,7 @@ const entry = (id: string, over: Partial<FinanceEntry> = {}): FinanceEntry => ({
   recurrenceKind: 'single',
   recurrenceInterval: null,
   notes: null,
+  updatedAt: '2027-03-01T10:00:00.000001+00:00',
   ...over,
 })
 

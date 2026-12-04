@@ -25,6 +25,8 @@ import { paidAtFor, todayIn, type EntryStatus } from './status'
 
 const PATH = '/financeiro/lancamentos'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+// Instante como o banco o devolve; vai de volta na consulta sem conversão (microssegundos).
+const INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/
 
 const refuse = (error: string, fieldErrors: Record<string, string> = {}): FinanceState => ({
   ok: false,
@@ -101,7 +103,10 @@ export async function createEntry(
   return error ? dbFailure(error, org.id) : done()
 }
 
-/** Edita só a ocorrência escolhida: o tipo e a repetição não mudam. */
+/**
+ * Edita só a ocorrência escolhida: o tipo e a repetição não mudam. A tela manda o updated_at que
+ * viu: se o lançamento mudou desde então (um pagamento, outra edição), nada é gravado.
+ */
 export async function updateEntry(
   renderedOrgId: string,
   entryId: string,
@@ -112,6 +117,9 @@ export async function updateEntry(
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
   if (!UUID_RE.test(entryId)) return refuse('notFound')
+  const fields = fieldsOf(formData)
+  const seen = fields.updated_at ?? ''
+  if (!INSTANT_RE.test(seen)) return refuse('entryChanged')
 
   const found = await client
     .from('finance_entries')
@@ -131,7 +139,7 @@ export async function updateEntry(
   const now = new Date()
   const read = readEntryForm(
     // A repetição não se edita: o que vier dela no formulário é descartado.
-    { ...fieldsOf(formData), recurrence: 'single' },
+    { ...fields, recurrence: 'single' },
     { kind: current.kind, today: todayIn(org.timezone, now) },
   )
   if (!read.ok) return refuse('review', read.fieldErrors)
@@ -141,10 +149,11 @@ export async function updateEntry(
     .update(entryChanges(read.data, current, { timeZone: org.timezone, now }))
     .eq('id', entryId)
     .eq('organization_id', org.id)
+    .eq('updated_at', seen)
     .select('id')
   if (error) return dbFailure(error, org.id)
-  // RLS que não encontra a linha devolve 0 linhas, sem erro: é recusa.
-  return data?.length === 1 ? done() : refuse('notFound')
+  // 0 linhas, sem erro: o lançamento mudou (ou saiu) depois que a tela o leu.
+  return data?.length === 1 ? done() : refuse('entryChanged')
 }
 
 export async function deleteEntry(renderedOrgId: string, entryId: string): Promise<FinanceState> {

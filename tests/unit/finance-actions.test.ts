@@ -137,6 +137,58 @@ describe('createEntry', () => {
   })
 })
 
+describe('updateEntry', () => {
+  // Como o banco devolve: com microssegundos. Tem de voltar igual, letra por letra.
+  const SEEN = '2027-01-10T12:00:00.123456+00:00'
+  const current = {
+    data: { kind: 'expense', status: 'pending', paid_at: null, paid_method: null },
+    error: null,
+  }
+  const run = (extra: Record<string, string>, written: unknown) => {
+    const read = chain(current)
+    const write = chain(written)
+    spies.from.mockReturnValueOnce(read.proxy).mockReturnValueOnce(write.proxy)
+    const result = finance.updateEntry(ORG, ID, PREV, form({ ...valid, ...extra }))
+    return { result, read, write }
+  }
+
+  it('lê e grava só na clínica ativa, e só se o lançamento ainda é o que a tela viu', async () => {
+    const { result, read, write } = run({ updated_at: SEEN }, { data: [{ id: ID }], error: null })
+    expect((await result).ok).toBe(true)
+    expect(read.calls).toContainEqual(['eq', ['organization_id', ORG]])
+    expect(write.calls).toContainEqual(['eq', ['organization_id', ORG]])
+    expect(write.calls).toContainEqual(['eq', ['id', ID]])
+    expect(write.calls).toContainEqual(['eq', ['updated_at', SEEN]])
+  })
+
+  it('nenhuma linha gravada: o lançamento mudou, e a tela é avisada', async () => {
+    const { result } = run({ updated_at: SEEN }, { data: [], error: null })
+    expect((await result).error).toBe('entryChanged')
+    expect(spies.revalidate).not.toHaveBeenCalled()
+  })
+
+  it('sem o instante visto pela tela nada é gravado', async () => {
+    for (const updated_at of ['', 'ontem']) {
+      vi.clearAllMocks()
+      const result = await finance.updateEntry(ORG, ID, PREV, form({ ...valid, updated_at }))
+      expect(result.error).toBe('entryChanged')
+      expect(spies.from).not.toHaveBeenCalled()
+    }
+  })
+
+  it('o que vier de repetição no formulário é descartado', async () => {
+    const { result, write } = run(
+      { updated_at: SEEN, recurrence: 'installments', count: '1', interval: 'x' },
+      { data: [{ id: ID }], error: null },
+    )
+    expect((await result).ok).toBe(true)
+    const [, [changes]] = write.calls.find(([method]) => method === 'update')!
+    expect(Object.keys(changes as object).filter((k) => /recurrence|installment/.test(k))).toEqual(
+      [],
+    )
+  })
+})
+
 describe('markEntryPaid', () => {
   it('manda a clínica ativa, o instante do dia escolhido e a forma', async () => {
     spies.rpc.mockResolvedValue({ data: null, error: null })

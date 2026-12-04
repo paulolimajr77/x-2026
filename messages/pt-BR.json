@@ -1957,6 +1957,7 @@
       "invalidReference": "Um dos itens escolhidos não existe mais. Recarregue a página.",
       "invalidEntries": "Não foi possível criar os lançamentos. Confira a repetição.",
       "notFound": "Item não encontrado. Recarregue a página.",
+      "entryChanged": "O lançamento mudou depois que você o abriu. Recarregue a página.",
       "alreadyPaid": "Esse lançamento já estava pago.",
       "duplicateName": "Já existe uma categoria com esse nome.",
       "categoryName": "Informe um nome de até 40 caracteres."

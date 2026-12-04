@@ -265,6 +265,27 @@ test('editar muda só a ocorrência; buscar, filtrar e excluir', async ({ page }
   expect(await rowsOf(OWNER.orgId)).toHaveLength(3)
 })
 
+test('painel desatualizado não desfaz um pagamento', async ({ page }) => {
+  await login(page, OWNER.email)
+  await page.goto('/financeiro/lancamentos?mes=2027-07')
+  await entries(page, 'income').getByTestId('entry-menu').click()
+  await page.getByRole('menuitem', { name: f.item.edit }).click()
+  const p = panel(page)
+  await expect(p.locator('input[name="amount"]')).toHaveValue('25,50')
+
+  // Enquanto o painel está aberto, outra pessoa recebe o lançamento.
+  await db(
+    `update public.finance_entries set status = 'paid', paid_at = now(), paid_method = 'cash'
+      where organization_id = $1 and due_date = '2027-07-10'`,
+    [OWNER.orgId],
+  )
+  await p.locator('input[name="amount"]').fill('99')
+  await save(page, f.panel.saveIncome)
+  await expect(p.getByText(f.errors.entryChanged)).toBeVisible({ timeout: 20_000 })
+  const row = (await rowsOf(OWNER.orgId)).find((r) => r.due_date === '2027-07-10')
+  expect(row).toMatchObject({ status: 'paid', paid_method: 'cash', amount_cents: '2550' })
+})
+
 test('outra clínica não vê; profissional sem financeiro não abre a tela', async ({ page }) => {
   await login(page, 'admin.br@teste.local')
   await page.goto('/financeiro/lancamentos?mes=2027-07')

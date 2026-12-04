@@ -5,7 +5,7 @@
 -- paciente), o que não muda depois de criado, o mês e o "vencido" no fuso da clínica.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(101);
+select plan(104);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil, C e D = fusos extremos
@@ -537,6 +537,31 @@ select results_eq(
   $$ values ('paid'::text, '2027-05-09T12:00:00Z'::timestamptz, 'cash'::text) $$,
   'ficam a situação, a data e a forma'
 );
+
+-- ===========================================================================
+-- Todo update muda updated_at (a tela usa o valor para não gravar por cima de outra mudança)
+-- ===========================================================================
+select pg_temp.act_as('06');
+create temp table seen as select id, updated_at from public.finance_entries where id = pg_temp.id('02');
+grant select, update on seen to authenticated;
+set local role authenticated;
+update public.finance_entries set description = 'primeira' where id = pg_temp.id('02');
+select ok(
+  (select e.updated_at > s.updated_at from public.finance_entries e join seen s using (id)),
+  'editar avança updated_at, mesmo dentro da mesma transação'
+);
+update seen set updated_at = (select updated_at from public.finance_entries where id = pg_temp.id('02'));
+select public.mark_entry_paid(pg_temp.org('a'), pg_temp.id('02'), now(), 'cash');
+select ok(
+  (select e.updated_at > s.updated_at from public.finance_entries e join seen s using (id)),
+  'marcar como pago também'
+);
+select is_empty(
+  $$ update public.finance_entries set description = 'por cima'
+      where id = pg_temp.id('02') and updated_at = (select updated_at from seen) returning id $$,
+  'quem ainda tem o instante antigo não grava nada'
+);
+reset role;
 
 -- ===========================================================================
 -- Resumo do mês, pelo vencimento; "vencido" no fuso da clínica

@@ -134,6 +134,10 @@ begin
       new.created_at := now();
       new.updated_at := now();
     end if;
+  else
+    -- Todo update avança updated_at, até dois na mesma transação: quem edita manda o valor que
+    -- viu e não grava por cima de outra mudança (inclusive de um pagamento).
+    new.updated_at := greatest(clock_timestamp(), old.updated_at + interval '1 microsecond');
   end if;
   return new;
 end;
@@ -220,10 +224,6 @@ create trigger finance_entries_before_write
 create trigger finance_entries_methods
   before insert or update on public.finance_entries
   for each row execute function app.check_finance_methods();
-
-create trigger finance_entries_touch
-  before update on public.finance_entries
-  for each row execute function app.touch_updated_at();
 
 create trigger zz_guard_immutable_keys
   before update on public.finance_entries

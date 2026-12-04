@@ -31,6 +31,7 @@ type EntryRow = {
   recurrence_kind: RecurrenceKind
   recurrence_interval: RecurrenceInterval | null
   notes: string | null
+  updated_at: string
 }
 
 // Financeiro › Lançamentos. Confere a clínica ativa e finance.view no servidor; o banco confere
@@ -58,7 +59,7 @@ export default async function FinanceEntriesPage({
       const { data, error } = await db
         .from('finance_entries')
         .select(
-          'id, kind, description, amount_cents, due_date, category_id, planned_method, status, paid_at, patient_id, supplier_name, installment_number, installment_count, recurrence_kind, recurrence_interval, notes',
+          'id, kind, description, amount_cents, due_date, category_id, planned_method, status, paid_at, patient_id, supplier_name, installment_number, installment_count, recurrence_kind, recurrence_interval, notes, updated_at',
         )
         .eq('organization_id', org.id)
         .gte('due_date', `${month}-01`)
@@ -123,6 +124,7 @@ export default async function FinanceEntriesPage({
     recurrenceKind: r.recurrence_kind,
     recurrenceInterval: r.recurrence_interval,
     notes: r.notes,
+    updatedAt: r.updated_at,
   }))
 
   const categoryOptions: CategoryOption[] = (
