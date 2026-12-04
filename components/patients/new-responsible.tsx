@@ -93,7 +93,10 @@ export function NewResponsible({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-3">
+    <div
+      data-testid="new-responsible"
+      className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-3"
+    >
       <h4 className="text-sm font-bold text-ink">{t('newResponsible.title')}</h4>
       {field('name', t('newResponsible.name'), { autoComplete: 'off' }, name, setName)}
       {field(
