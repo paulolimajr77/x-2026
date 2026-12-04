@@ -4,6 +4,7 @@ import { FinanceView } from '@/components/finance/finance-view'
 import type { CategoryOption, MethodOption } from '@/components/finance/shared'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
+import { readPatientNames } from '@/lib/finance/read'
 import type { RecurrenceInterval } from '@/lib/finance/recurrence'
 import type { DefaultCategoryKey, EntryKind, RecurrenceKind } from '@/lib/finance/schema'
 import { readMonth, shiftMonth, todayIn, type EntryStatus } from '@/lib/finance/status'
@@ -95,18 +96,11 @@ export default async function FinanceEntriesPage({
   if (categories.error) fail('as categorias', categories.error.message)
   if (methods.error) fail('as formas de pagamento', methods.error.message)
 
-  const patientIds = [...new Set(rows.flatMap((r) => r.patient_id ?? []))]
-  const names = new Map<string, string>()
-  if (patientIds.length > 0) {
-    const { data, error } = await db.rpc('finance_patient_labels', {
-      p_org: org.id,
-      p_ids: patientIds,
-    })
-    if (error) fail('os nomes dos pacientes', error.message)
-    for (const p of (data ?? []) as { id: string; full_name: string }[]) {
-      names.set(p.id, p.full_name)
-    }
-  }
+  const names = await readPatientNames(
+    db,
+    org.id,
+    rows.flatMap((r) => r.patient_id ?? []),
+  )
 
   const entries: FinanceEntry[] = rows.map((r) => ({
     id: r.id,
