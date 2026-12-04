@@ -334,6 +334,7 @@ export function TeamView({
             .filter((m) => m.membership_id !== panel.member.membership_id)
             .map((m) => m.agenda_color)}
           canDeactivate={panel.member.status === 'active' && panel.member.user_id !== currentUserId}
+          isSelf={panel.member.user_id === currentUserId}
           onClose={close}
         />
       ) : null}

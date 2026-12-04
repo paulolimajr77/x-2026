@@ -329,23 +329,25 @@ select throws_ok(
   $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'novo.a@teste150.local',
        (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and name = 'Administrador(a)'),
        'administrative', null, null) $$,
-  '22023', 'role_exceeds_own', 'Gestor não convida para o perfil protegido');
+  '42501', 'forbidden', 'Gestor (team_manage) não convida: só o Administrador gerencia a equipe');
 select throws_ok(
   $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'novo.a@teste150.local',
        (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and name = 'Profissional'),
        'administrative', null, null) $$,
-  '22023', 'role_exceeds_own', 'Gestor não entrega perfil com permissão que ele não tem (Profissional tem agenda)');
+  '42501', 'forbidden', 'Gestor (team_manage) não entrega perfil nenhum: forbidden');
+select throws_ok(
+  $$ select public.team_set_status('a1500000-0000-4000-8000-00000000000a', 'd1500000-0000-4000-8000-000000000001', 'inactive') $$,
+  '42501', 'forbidden', 'Gestor (team_manage) não inativa um administrador');
+-- O convite do teste passa a ser feito pelo Administrador (antes era o Gestor).
+select set_config('request.jwt.claims', json_build_object('sub', '15000000-0000-4000-8000-000000000001', 'role', 'authenticated', 'aal', 'aal1')::text, true);
 select lives_ok(
   $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'novo.a@teste150.local',
        'c1500000-0000-4000-8000-000000000001', 'administrative', null, null) $$,
-  'Gestor convida para um perfil que ele mesmo tem por inteiro');
+  'Administrador convida para um perfil comum');
 select throws_ok(
   $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'prof.a@teste150.local',
        'c1500000-0000-4000-8000-000000000001', 'administrative', null, null) $$,
   '23505', 'already_member', 'convidar quem já tem vínculo (mesmo inativo) = already_member');
-select throws_ok(
-  $$ select public.team_set_status('a1500000-0000-4000-8000-00000000000a', 'd1500000-0000-4000-8000-000000000001', 'inactive') $$,
-  '22023', 'role_exceeds_own', 'Gestor não inativa um administrador');
 reset role;
 
 -- ===========================================================================
@@ -463,23 +465,25 @@ select set_config('request.jwt.claims', json_build_object('sub', '15000000-0000-
 select throws_ok(
   $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'alvo@teste150.local',
        'c1500000-0000-4000-8000-000000000003', 'administrative', null, null) $$,
-  '22023', 'role_exceeds_own', 'escopo "own" não entrega perfil com escopo "team"');
+  '42501', 'forbidden', 'Gestor (team_manage, escopo "own") não entrega perfil nenhum: forbidden');
 select throws_ok(
   $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'alvo@teste150.local',
        'c1500000-0000-4000-8000-000000000005', 'administrative', null, null) $$,
-  '22023', 'role_exceeds_own', 'nível "via_record" não entrega perfil com nível "free"');
-select lives_ok(
-  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'alvo@teste150.local',
-       'c1500000-0000-4000-8000-000000000004', 'administrative', null, null) $$,
-  'mesmo escopo e nível menor: passa');
+  '42501', 'forbidden', 'Gestor (nível "via_record") não entrega perfil nenhum: forbidden');
 select throws_ok(
   $$ select public.team_update_member('a1500000-0000-4000-8000-00000000000a', 'd1500000-0000-4000-8000-000000000001',
        (select id from public.roles where organization_id = 'a1500000-0000-4000-8000-00000000000a' and is_protected),
        'health_professional', 'Dono') $$,
-  '22023', 'role_exceeds_own', 'Gestor não edita tipo/cargo de um Administrador (mesmo sem trocar o perfil)');
+  '42501', 'forbidden', 'Gestor (team_manage) não edita tipo/cargo de um Administrador');
 select throws_ok(
   $$ select public.team_cancel_invite('a1500000-0000-4000-8000-00000000000a', 'd1500000-0000-4000-8000-00000000000b') $$,
-  '22023', 'role_exceeds_own', 'Gestor não cancela convite de um Administrador');
+  '42501', 'forbidden', 'Gestor (team_manage) não cancela convite de um Administrador');
+select set_config('request.jwt.claims', json_build_object('sub', '15000000-0000-4000-8000-000000000001', 'role', 'authenticated', 'aal', 'aal1')::text, true);
+select lives_ok(
+  $$ select public.team_add_invited('a1500000-0000-4000-8000-00000000000a', 'alvo@teste150.local',
+       'c1500000-0000-4000-8000-000000000004', 'administrative', null, null) $$,
+  'Administrador convida para perfil de escopo "own" e nível menor');
+
 reset role;
 select is((select status from public.memberships where id = 'd1500000-0000-4000-8000-00000000000b'), 'invited',
   'o convite do administrador continua lá');

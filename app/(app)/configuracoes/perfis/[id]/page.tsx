@@ -8,16 +8,15 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 type Props = { params: Promise<{ id: string }> }
 
-// Um perfil: o Administrador(a) altera; os demais com roles_view (e o perfil protegido, para
-// todos) veem somente leitura. Perfil de outra clínica não existe aqui (404).
+// Um perfil: só o Administrador(a) abre (o perfil protegido aparece somente leitura). Quem não é
+// vê "sem acesso" (404), e o perfil de outra clínica não existe aqui (404).
 export default async function RolePage({ params }: Props) {
   const org = await getActiveOrg()
   if (!org) notFound()
   const grants = await getMyPermissions()
-  if (!grants.has('clinic_settings.roles_view')) notFound()
+  if (!(await isClinicAdmin(await createSupabaseServerClient(), org.id))) notFound()
   const role = await readRole(org.id, (await params).id)
   if (!role) notFound()
-  const canEdit = await isClinicAdmin(await createSupabaseServerClient(), org.id)
 
   return (
     <ClinicScope orgId={org.id}>
@@ -26,8 +25,8 @@ export default async function RolePage({ params }: Props) {
         roleId={role.id}
         savedName={role.name}
         initial={{ name: role.name, description: role.description, state: role.state }}
-        readOnly={role.isProtected ? 'protected' : canEdit ? null : 'noPermission'}
-        canEdit={canEdit}
+        readOnly={role.isProtected ? 'protected' : null}
+        canEdit
         mine={[...grants.keys()]}
       />
     </ClinicScope>

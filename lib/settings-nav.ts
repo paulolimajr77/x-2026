@@ -12,6 +12,8 @@ export type SettingsNavItem = {
   labelKey: string
   /** Basta UMA das permissões para o item aparecer. */
   permission: NavItem['permission'] & {}
+  /** Só o Administrador(a) da clínica vê o item (a permissão não vale: fica só no tipo). */
+  adminOnly?: true
   group: SettingsNavGroup
 }
 
@@ -36,7 +38,9 @@ export const SETTINGS_NAV: readonly SettingsNavItem[] = [
     key: 'roles',
     href: '/configuracoes/perfis',
     labelKey: 'settingsNav.roles',
+    // Sem efeito desde a 1.6-fix2: ver os perfis é só do Administrador(a).
     permission: 'clinic_settings.roles_view',
+    adminOnly: true,
     group: 'clinic',
   },
   {
@@ -94,8 +98,11 @@ export const settingsNavPermissions = (): PermissionKey[] => [
 /** Grupos com pelo menos um item visível, na ordem do desenho. Grupo sem item some. */
 export function visibleSettingsGroups(
   can: (key: PermissionKey) => boolean,
+  isAdmin = false,
 ): { group: SettingsNavGroup; items: SettingsNavItem[] }[] {
-  const shown = visibleNav(SETTINGS_NAV, can, () => true)
+  const shown = SETTINGS_NAV.filter((item) =>
+    item.adminOnly ? isAdmin : visibleNav([item], can, () => true).length > 0,
+  )
   return SETTINGS_GROUPS.map((group) => ({
     group,
     items: shown.filter((i) => i.group === group),
@@ -118,9 +125,12 @@ export type SettingsMenuItem = Omit<SettingsNavItem, 'permission'>
  */
 export function settingsMenuGroups(
   can: (key: PermissionKey) => boolean,
+  isAdmin = false,
 ): { group: SettingsNavGroup; items: SettingsMenuItem[] }[] {
-  const groups: { group: SettingsNavGroup; items: SettingsMenuItem[] }[] =
-    visibleSettingsGroups(can)
+  const groups: { group: SettingsNavGroup; items: SettingsMenuItem[] }[] = visibleSettingsGroups(
+    can,
+    isAdmin,
+  )
   if (groups.length === 0) return []
   let account = groups.find((g) => g.group === 'account')
   if (!account) {

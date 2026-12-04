@@ -14,17 +14,17 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
 
-// Perfis de acesso (doc 12 §30): a segunda aba de "Equipe e acessos". Confere a clínica ativa e a permissão no servidor; o banco
-// confere de novo (role_summaries exige clinic_settings.roles_view na clínica pedida).
+// Perfis de acesso (doc 12 §30): a segunda aba de "Equipe e acessos". Só o Administrador(a):
+// quem não é vê "sem acesso" (404) e o banco confere de novo (role_summaries e a leitura de
+// role_permissions são do Administrador).
 export default async function RolesPage({ searchParams }: Props) {
   const org = await getActiveOrg()
   if (!org) notFound()
   const grants = await getMyPermissions()
-  if (!grants.has('clinic_settings.roles_view')) notFound()
   const db = await createSupabaseServerClient()
+  if (!(await isClinicAdmin(db, org.id))) notFound()
   const { data, error } = await db.rpc('role_summaries', { p_org: org.id })
   if (error) throw new Error(`Perfis: falha ao ler: ${error.message}`)
-  const isAdmin = await isClinicAdmin(db, org.id)
   const { done } = await searchParams
   const [t, team] = await Promise.all([getTranslations('roles'), getTranslations('team')])
   const allowedTabs: TeamTab[] = [
@@ -38,14 +38,12 @@ export default async function RolesPage({ searchParams }: Props) {
         title={team('title')}
         subtitle={t('subtitle')}
         actions={
-          isAdmin ? (
-            <Button asChild>
-              <Link href="/configuracoes/perfis/novo" data-testid="roles-new">
-                <Plus aria-hidden="true" />
-                {t('new')}
-              </Link>
-            </Button>
-          ) : null
+          <Button asChild>
+            <Link href="/configuracoes/perfis/novo" data-testid="roles-new">
+              <Plus aria-hidden="true" />
+              {t('new')}
+            </Link>
+          </Button>
         }
       />
       <TeamTabs tab="roles" allowed={allowedTabs}>

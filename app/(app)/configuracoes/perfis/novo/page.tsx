@@ -17,7 +17,6 @@ export default async function NewRolePage({ searchParams }: Props) {
   const org = await getActiveOrg()
   if (!org) notFound()
   const grants = await getMyPermissions()
-  if (!grants.has('clinic_settings.roles_view')) notFound()
   if (!(await isClinicAdmin(await createSupabaseServerClient(), org.id))) notFound()
   const { from } = await searchParams
   const source = typeof from === 'string' ? await readRole(org.id, from) : null

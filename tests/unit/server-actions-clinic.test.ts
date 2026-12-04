@@ -181,6 +181,16 @@ const ANY_MEMBER: Record<string, string> = {
   saveMyMembershipPrefs: 'a pessoa muda o PRÓPRIO vínculo; o banco confere que é membro ativo',
   setDefaultAgendaView: 'a visão inicial da agenda é do PRÓPRIO vínculo; o banco confere',
 }
+/** Ações protegidas só do Administrador(a): quem decide é o banco (is_clinic_admin), pelo cliente. */
+const ADMIN_ONLY = new Set([
+  'saveRole',
+  'deleteRole',
+  'inviteMember',
+  'resendInvite',
+  'cancelInvite',
+  'setMemberStatus',
+  'updateMember',
+])
 /** Arquivos 'use server' autorizados a ler a clínica ativa direto (nenhum hoje). */
 const DIRECT_ORG_ALLOWED: Record<string, string> = {}
 
@@ -241,7 +251,7 @@ describe('cada ação protegida recusa tela de outra clínica', () => {
   it.each(actions)('%s segue quando a clínica é a mesma', async (name, call) => {
     const result = await call(B as never).catch(() => ({ error: 'seguiu' }))
     expect(result.error).not.toBe('clinicChanged')
-    if (name in ANY_MEMBER) expect(spies.audited).toHaveBeenCalled()
+    if (name in ANY_MEMBER || ADMIN_ONLY.has(name)) expect(spies.audited).toHaveBeenCalled()
     else expect(spies.permission).toHaveBeenCalled()
   })
 })

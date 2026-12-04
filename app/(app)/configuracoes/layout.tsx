@@ -2,7 +2,9 @@ import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { SettingsMenu } from '@/components/settings/SettingsNav'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
+import { isClinicAdmin } from '@/lib/roles/admin'
 import { settingsMenuGroups } from '@/lib/settings-nav'
+import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 // Área de Configurações: menu interno filtrado pelas permissões do usuário (uma consulta,
 // dividida com o menu principal). Sem nenhuma tela de configuração liberada não há submenu:
@@ -11,8 +13,13 @@ import { settingsMenuGroups } from '@/lib/settings-nav'
 export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
   const org = await getActiveOrg()
   if (!org) notFound()
-  const [grants, t] = await Promise.all([getMyPermissions(), getTranslations('settingsNav')])
-  const groups = settingsMenuGroups((key) => grants.has(key))
+  const [grants, t, db] = await Promise.all([
+    getMyPermissions(),
+    getTranslations('settingsNav'),
+    createSupabaseServerClient(),
+  ])
+  // "Perfis de acesso" é só do Administrador(a): o banco decide (is_clinic_admin).
+  const groups = settingsMenuGroups((key) => grants.has(key), await isClinicAdmin(db, org.id))
 
   const view = groups.map((g) => ({
     group: g.group,

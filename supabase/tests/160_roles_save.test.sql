@@ -3,7 +3,7 @@
 -- antiga clinic_settings.roles_edit. Dependências continuam valendo e há isolamento A x B.
 -- Tudo em begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(77);
+select plan(78);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -339,7 +339,11 @@ select pg_temp.act_as('1');
 select lives_ok($$ select pg_temp.save('Balcão',
   '[{"key":"agenda.view","scope":"team"},{"key":"agenda.create","scope":"team"},{"key":"patients.view"},{"key":"patients.create"}]') $$,
   'Balcão com Agenda e Pacientes');
-select pg_temp.act_as('4'); -- só roles_view
+select pg_temp.act_as('4'); -- só roles_view (chave sem efeito desde a 1.6-fix2)
+select throws_ok(
+  $$ select * from public.role_summaries('a1600000-0000-4000-8000-00000000000a') $$,
+  '42501', 'forbidden', 'roles_view sozinho não vê mais o resumo: só o Administrador');
+select pg_temp.act_as('1');
 select results_eq(
   $$ select name, is_protected, members, areas_granted
        from public.role_summaries('a1600000-0000-4000-8000-00000000000a')
@@ -352,6 +356,7 @@ select is(
   (select count(*)::int from public.role_summaries('a1600000-0000-4000-8000-00000000000a')),
   (select count(*)::int from public.roles where organization_id = 'a1600000-0000-4000-8000-00000000000a'),
   'só os perfis da clínica pedida');
+select pg_temp.act_as('4');
 select throws_ok(
   $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Do leitor', null, '[]') $$,
   '42501', 'forbidden', 'só ver não cria');
@@ -361,7 +366,7 @@ select throws_ok(
 select pg_temp.act_as('6'); -- Profissional: sem acesso a perfis
 select throws_ok(
   $$ select * from public.role_summaries('a1600000-0000-4000-8000-00000000000a') $$,
-  '42501', 'forbidden', 'sem roles_view não vê o resumo');
+  '42501', 'forbidden', 'sem ser Administrador não vê o resumo');
 
 -- ===========================================================================
 -- Isolamento A x B

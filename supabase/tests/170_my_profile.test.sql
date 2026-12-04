@@ -246,16 +246,16 @@ select throws_ok(
 select throws_ok(
   $$ select public.team_set_professional_info('a1700000-0000-4000-8000-00000000000a',
        'd1700000-0000-4000-8000-000000000002', 'CRP', '1', 'x', 'blue') $$,
-  '42501', 'forbidden', 'sem team_manage não define dados profissionais (nem os próprios)');
+  '42501', 'forbidden', 'sem ser Administrador não define dados profissionais (nem os próprios)');
 select set_config('request.jwt.claims', '{"sub":"17000000-0000-4000-8000-000000000005","role":"authenticated"}', true);
 select throws_ok(
   $$ select public.team_set_professional_info('a1700000-0000-4000-8000-00000000000a',
        'd1700000-0000-4000-8000-000000000001', 'CRP', '1', 'x', 'blue') $$,
-  '22023', 'role_exceeds_own', 'gestor não edita o administrador (hierarquia)');
+  '42501', 'forbidden', 'gestor (team_manage) não edita o administrador: só o Administrador gerencia');
 select throws_ok(
   $$ select public.team_set_professional_info('a1700000-0000-4000-8000-00000000000a',
        'd1700000-0000-4000-8000-000000000002', 'CRP', '1', 'x', 'blue') $$,
-  '22023', 'role_exceeds_own', 'gestor não edita perfil com permissão que ele não tem');
+  '42501', 'forbidden', 'gestor (team_manage) não edita dados profissionais de ninguém');
 select set_config('request.jwt.claims', '{"sub":"17000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 select throws_ok(
   $$ select public.team_set_professional_info('a1700000-0000-4000-8000-00000000000a',

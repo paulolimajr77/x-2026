@@ -3,6 +3,7 @@ import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import type { TeamTab } from '@/components/settings/team/TeamTabs'
 import { TeamView } from '@/components/settings/team/TeamView'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
+import { isClinicAdmin } from '@/lib/roles/admin'
 import { visibleSettingsGroups } from '@/lib/settings-nav'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
 import type { TeamMember, TeamMemberInfo, TeamRole, TeamRow } from '@/lib/team/schema'
@@ -17,10 +18,13 @@ export default async function TeamPage({ searchParams }: Props) {
   const org = await getActiveOrg()
   if (!org) notFound()
   const grants = await getMyPermissions()
+  const db = await createSupabaseServerClient()
+  // Gerenciar a equipe e ver os perfis de acesso: só o Administrador(a) (o banco decide).
+  const isAdmin = await isClinicAdmin(db, org.id)
   const canTeam = grants.has('clinic_settings.team_view')
-  const canRoles = grants.has('clinic_settings.roles_view')
+  const canRoles = isAdmin
   if (!canTeam && !canRoles) {
-    const first = visibleSettingsGroups((key) => grants.has(key))[0]?.items[0]
+    const first = visibleSettingsGroups((key) => grants.has(key), isAdmin)[0]?.items[0]
     if (first) redirect(first.href)
     notFound()
   }
@@ -32,7 +36,6 @@ export default async function TeamPage({ searchParams }: Props) {
     ...(canRoles ? (['roles'] as const) : []),
   ]
 
-  const db = await createSupabaseServerClient()
   const [membersRes, infoRes, usageRes, rolesRes, user] = await Promise.all([
     db.rpc('team_list', { p_org: org.id }),
     db
@@ -72,7 +75,7 @@ export default async function TeamPage({ searchParams }: Props) {
         usage={usage}
         roles={(rolesRes.data ?? []) as TeamRole[]}
         currentUserId={user?.id ?? ''}
-        canManage={grants.has('clinic_settings.team_manage')}
+        canManage={isAdmin}
         allowedTabs={allowedTabs}
       />
     </ClinicScope>

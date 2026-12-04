@@ -16,7 +16,7 @@ const flat = (g: ReturnType<typeof settingsMenuGroups>) =>
 
 describe('menu de Configurações', () => {
   it('com tudo liberado: grupos clinic e account na ordem do desenho', () => {
-    const g = visibleSettingsGroups(all)
+    const g = visibleSettingsGroups(all, true)
     expect(g.map((x) => x.group)).toEqual(['clinic', 'account'])
     expect(flat(g)).toEqual([
       'profile',
@@ -63,15 +63,27 @@ describe('menu de Configurações', () => {
     expect(visibleSettingsGroups(none)).toEqual([])
   })
 
-  it('Equipe e acessos pede team_view; Perfis de acesso pede roles_view', () => {
-    expect(flat(visibleSettingsGroups((k) => k === 'clinic_settings.roles_view'))).toEqual([
-      'roles',
-    ])
+  it('Equipe e acessos pede team_view; Perfis de acesso é só do Administrador(a)', () => {
     expect(flat(visibleSettingsGroups((k) => k === 'clinic_settings.team_view'))).toEqual(['team'])
+    // roles_view e team_manage não valem: nem com todas as chaves o item aparece sem ser admin
+    expect(flat(visibleSettingsGroups(all))).not.toContain('roles')
+    expect(
+      flat(
+        visibleSettingsGroups(
+          (k) => k === 'clinic_settings.roles_view' || k === 'clinic_settings.team_manage',
+        ),
+      ),
+    ).toEqual([])
+    expect(flat(visibleSettingsGroups(none, true))).toEqual(['roles'])
+    expect(flat(settingsMenuGroups(none, true))).toEqual(['roles', 'myProfile'])
   })
 
   it('"Meu perfil" entra em Conta, depois de Aparência, para quem vê o submenu', () => {
-    expect(flat(settingsMenuGroups(all)).slice(-3)).toEqual(['appearance', 'myProfile', 'import'])
+    expect(flat(settingsMenuGroups(all, true)).slice(-3)).toEqual([
+      'appearance',
+      'myProfile',
+      'import',
+    ])
     const only = settingsMenuGroups((k) => k === 'clinic_settings.team_view')
     expect(only.map((x) => x.group)).toEqual(['clinic', 'account'])
     expect(flat(only)).toEqual(['team', 'myProfile'])

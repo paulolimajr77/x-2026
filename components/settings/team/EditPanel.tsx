@@ -30,6 +30,7 @@ export function EditPanel({
   roles,
   usedByOthers,
   canDeactivate,
+  isSelf,
   onClose,
 }: {
   member: TeamRow
@@ -38,6 +39,8 @@ export function EditPanel({
   usedByOthers: AgendaColorKey[]
   /** Pessoa ativa que não é quem está logado. O servidor e o banco conferem de novo. */
   canDeactivate: boolean
+  /** A ficha é de quem está logado: perfil (e, fora o Administrador(a), o tipo) só leitura. */
+  isSelf: boolean
   onClose: () => void
 }) {
   const t = useTranslations('team')
@@ -112,14 +115,35 @@ export function EditPanel({
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${formId}-role`}>{t('fields.role')}</Label>
-          <NativeSelect id={`${formId}-role`} name="roleId" defaultValue={member.role_id ?? ''}>
+          {/* Na própria ficha o perfil é só leitura; o valor segue no formulário por um campo
+              escondido (campo desabilitado não vai). O banco recusa a troca de qualquer jeito. */}
+          {isSelf ? <input type="hidden" name="roleId" value={member.role_id ?? ''} /> : null}
+          <NativeSelect
+            id={`${formId}-role`}
+            name={isSelf ? undefined : 'roleId'}
+            defaultValue={member.role_id ?? ''}
+            disabled={isSelf}
+            aria-describedby={isSelf ? `${formId}-own` : undefined}
+            data-testid="team-edit-role"
+          >
             {roles.map((r) => (
               <NativeSelectOption key={r.id} value={r.id}>
                 {r.name}
               </NativeSelectOption>
             ))}
           </NativeSelect>
+          {isSelf ? (
+            <p
+              id={`${formId}-own`}
+              className="text-xs text-muted-foreground"
+              data-testid="team-edit-own-access"
+            >
+              {t('edit.ownAccess')}
+            </p>
+          ) : null}
         </div>
+        {/* Só o Administrador(a) edita a equipe: o dono-médico pode se marcar como profissional
+            de saúde (aparece na agenda), então o tipo dele continua editável. */}
         <CollaboratorTypeField initial={member.collaborator_type} />
         <div className="grid gap-4 tab:grid-cols-2">
           <div className="flex flex-col gap-1.5">
