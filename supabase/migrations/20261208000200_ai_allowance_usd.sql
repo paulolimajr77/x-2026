@@ -82,3 +82,9 @@ $$;
 revoke all on function public.platform_get_ai_allowance(uuid)
   from public, anon, authenticated, service_role;
 grant execute on function public.platform_get_ai_allowance(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- platform_set_module não muda: só ganha a explicação do parâmetro antigo.
+-- ---------------------------------------------------------------------------
+comment on function public.platform_set_module(uuid, text, boolean, bigint) is
+  'Liga ou desliga um módulo da clínica. p_allowance_cents é a franquia antiga por módulo, DESCONTINUADA (a cota vale em organizations.ai_monthly_allowance_cents); a função grava o que recebe, por isso a tela devolve o valor que já estava (nulo em módulo novo) para não o apagar.';
