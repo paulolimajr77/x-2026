@@ -208,6 +208,22 @@ describe('entryChanges', () => {
     )
   })
 
+  it('a forma usada de um lançamento pago pode ser corrigida, inclusive para não definida', () => {
+    const fields = { ...base, status: 'paid', paid_day: '2027-03-01', planned_method: 'mbway' }
+    expect(parsed(fields)).not.toHaveProperty('paidMethod')
+    expect(entryChanges(parsed({ ...fields, paid_method: 'multibanco' }), paid, ctx)).toMatchObject(
+      {
+        paid_method: 'multibanco',
+        paid_at: paid.paid_at,
+      },
+    )
+    expect(entryChanges(parsed({ ...fields, paid_method: '' }), paid, ctx).paid_method).toBeNull()
+    // Voltando a pendente, a forma que sobrou no formulário não vale.
+    expect(
+      entryChanges(parsed({ ...base, paid_method: 'multibanco' }), paid, ctx).paid_method,
+    ).toBeNull()
+  })
+
   it('passar a pago grava o dia e a forma prevista; voltar a pendente limpa', () => {
     const input = parsed({ ...base, status: 'paid', paid_day: TODAY, planned_method: 'mbway' })
     expect(entryChanges(input, pending, ctx)).toMatchObject({

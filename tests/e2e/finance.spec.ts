@@ -135,7 +135,8 @@ test('despesa fixa mensal e receita parcelada: os meses, o 28/02 e o "Pago"', as
   await expect(panel(page)).toHaveCount(0)
   await expect(entries(page, 'expense').getByText(f.item.paid, { exact: true })).toBeVisible()
   await expect(page.getByTestId('card-payable')).toContainText('0,00')
-  await expect(page.getByTestId('card-result')).toContainText('800,00')
+  // Só há a despesa no mês: o resultado previsto é negativo, com o sinal.
+  await expect(page.getByTestId('card-result')).toContainText('-800,00')
 
   await openPanel(page, f.newIncome)
   await fillBasics(page, 'Programa de reabilitação', '1.000,00', '2027-01-15')
@@ -296,6 +297,7 @@ test('outra clínica não vê; profissional sem financeiro não abre a tela', as
   await page.context().clearCookies()
   await login(page, PROFESSIONAL.email)
   await page.goto('/financeiro/lancamentos?mes=2027-07')
+  await expect(page.getByRole('heading', { name: '404' })).toBeVisible()
   await expect(page.getByTestId('column-income')).toHaveCount(0)
   await expect(page.getByText('Joana Teste Financeiro')).toHaveCount(0)
 })
@@ -342,4 +344,22 @@ test('enviar o mesmo formulário duas vezes grava uma vez só, sem erro', async 
   await page.waitForLoadState('networkidle')
   const mine = (await rowsOf(OWNER.orgId)).filter((r) => r.description === 'Clique duplo')
   expect(mine.map((r) => r.due_date)).toEqual(['2027-09-05', '2027-10-05'])
+})
+
+test('num lançamento já pago, a edição corrige a forma usada', async ({ page }) => {
+  await login(page, OWNER.email)
+  await page.goto('/financeiro/lancamentos?mes=2027-07')
+  await entries(page, 'income').getByTestId('entry-menu').click()
+  await page.getByRole('menuitem', { name: f.item.edit }).click()
+  const p = panel(page)
+  await expect(p.locator('select[name="paid_method"]')).toHaveValue('cash')
+  await p.locator('select[name="paid_method"]').selectOption('debit_card')
+  await save(page, f.panel.saveIncome)
+  await expect(p).toHaveCount(0)
+  const row = (await rowsOf(OWNER.orgId)).find((r) => r.due_date === '2027-07-10')
+  expect(row).toMatchObject({
+    status: 'paid',
+    paid_method: 'debit_card',
+    planned_method: 'multibanco',
+  })
 })

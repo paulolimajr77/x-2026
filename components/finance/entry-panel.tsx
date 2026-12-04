@@ -341,6 +341,20 @@ export function EntryPanel({
               ))
             : null}
 
+          {/* Já estava pago: a forma usada pode ser corrigida aqui. */}
+          {status === 'paid' && entry?.status === 'paid'
+            ? field('paid_method', t('markPaid.method'), (props) => (
+                <NativeSelect {...props} defaultValue={entry.paidMethod ?? ''}>
+                  <NativeSelectOption value="">{t('panel.noMethod')}</NativeSelectOption>
+                  {methodChoices(methods, entry.paidMethod).map((m) => (
+                    <NativeSelectOption key={m.key} value={m.key}>
+                      {m.accepted ? m.label : t('panel.methodOff', { name: m.label })}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              ))
+            : null}
+
           <Accordion type="single" collapsible defaultValue={entry?.notes ? 'more' : undefined}>
             <AccordionItem value="more">
               <AccordionTrigger>{t(entry ? 'panel.moreEdit' : 'panel.more')}</AccordionTrigger>

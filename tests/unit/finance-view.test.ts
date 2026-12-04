@@ -11,6 +11,7 @@ const entry = (id: string, over: Partial<FinanceEntry> = {}): FinanceEntry => ({
   plannedMethod: null,
   status: 'pending',
   paidDay: null,
+  paidMethod: null,
   patientId: null,
   patientName: null,
   supplierName: null,

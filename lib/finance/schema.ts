@@ -48,6 +48,8 @@ export type EntryInput = {
   status: EntryStatus
   /** Dia do recebimento ou pagamento, quando já está pago. */
   paidDay: string | null
+  /** Forma usada, na edição de um lançamento pago. Ausente = a tela não mandou o campo. */
+  paidMethod?: string | null
   /** Ausente = a tela não mandou o campo (não mexe no que está gravado). */
   patientId?: string | null
   supplierName?: string | null
@@ -85,6 +87,12 @@ const shape = z.object({
   planned_method: optional(40),
   status: z.enum(['pending', 'paid']).default('pending'),
   paid_day: text(),
+  paid_method: z
+    .string()
+    .trim()
+    .max(40, 'tooLong')
+    .transform((v) => v || null)
+    .optional(),
   patient_id: z
     .string()
     .trim()
@@ -153,6 +161,7 @@ export function readEntryForm(
           ? { kind: 'installments', count }
           : { kind: 'single' },
   }
+  if (v.status === 'paid' && v.paid_method !== undefined) data.paidMethod = v.paid_method
   if (ctx.kind === 'income' && v.patient_id !== undefined) data.patientId = v.patient_id || null
   if (ctx.kind === 'expense' && v.supplier_name !== undefined) data.supplierName = v.supplier_name
   return { ok: true, data }
@@ -198,7 +207,7 @@ export function newEntryRows(
 
 /**
  * O que a edição grava: muda só esta ocorrência, nunca a repetição. Quem continua pago no mesmo
- * dia mantém o instante gravado; a forma usada no pagamento não é trocada pela prevista.
+ * dia mantém o instante gravado. A forma usada só muda se a tela a mandar; a prevista não a troca.
  */
 export function entryChanges(
   input: EntryInput,
@@ -211,7 +220,12 @@ export function entryChanges(
   if (input.status === 'paid' && input.paidDay !== null) {
     const sameDay = wasPaid && todayIn(ctx.timeZone, new Date(current.paid_at!)) === input.paidDay
     paid_at = sameDay ? current.paid_at : paidAtFor(input.paidDay, ctx.timeZone, ctx.now)
-    paid_method = wasPaid ? current.paid_method : input.plannedMethod
+    paid_method =
+      input.paidMethod !== undefined
+        ? input.paidMethod
+        : wasPaid
+          ? current.paid_method
+          : input.plannedMethod
   }
   return {
     description: input.description,

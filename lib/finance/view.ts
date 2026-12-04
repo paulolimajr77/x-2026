@@ -14,6 +14,7 @@ export type FinanceEntry = {
   plannedMethod: string | null
   status: EntryStatus
   paidDay: string | null
+  paidMethod: string | null
   patientId: string | null
   patientName: string | null
   supplierName: string | null
