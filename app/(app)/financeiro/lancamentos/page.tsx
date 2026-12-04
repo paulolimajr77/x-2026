@@ -7,7 +7,7 @@ import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import type { RecurrenceInterval } from '@/lib/finance/recurrence'
 import type { DefaultCategoryKey, EntryKind, RecurrenceKind } from '@/lib/finance/schema'
 import { readMonth, shiftMonth, todayIn, type EntryStatus } from '@/lib/finance/status'
-import type { FinanceEntry } from '@/lib/finance/view'
+import type { EarlierOverdue, FinanceEntry } from '@/lib/finance/view'
 import { clinicPaymentMethods } from '@/lib/payment-methods'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
@@ -74,9 +74,10 @@ export default async function FinanceEntriesPage({
     }
   }
 
-  const [rows, summary, categories, methods, t] = await Promise.all([
+  const [rows, summary, earlier, categories, methods, t] = await Promise.all([
     readEntries(),
     db.rpc('finance_month_summary', { p_org: org.id, p_month: `${month}-01` }),
+    db.rpc('finance_earlier_overdue', { p_org: org.id, p_month: `${month}-01` }),
     db
       .from('finance_categories')
       .select('id, kind, default_key, name, archived_at')
@@ -90,6 +91,7 @@ export default async function FinanceEntriesPage({
     getTranslations('paymentMethods'),
   ])
   if (summary.error) fail('o resumo', summary.error.message)
+  if (earlier.error) fail('os vencidos anteriores', earlier.error.message)
   if (categories.error) fail('as categorias', categories.error.message)
   if (methods.error) fail('as formas de pagamento', methods.error.message)
 
@@ -155,6 +157,20 @@ export default async function FinanceEntriesPage({
     summary.data as { receivable_cents: number; payable_cents: number; result_cents: number }[]
   )[0]
 
+  const earlierOverdue: Partial<Record<EntryKind, EarlierOverdue>> = {}
+  for (const row of (earlier.data ?? []) as {
+    kind: EntryKind
+    overdue_count: number
+    total_cents: number
+    oldest_due: string
+  }[]) {
+    earlierOverdue[row.kind] = {
+      count: row.overdue_count,
+      totalCents: row.total_cents,
+      oldestDue: row.oldest_due,
+    }
+  }
+
   return (
     <main className="min-w-0 flex-1 px-7 pt-6 pb-12 max-tab:px-3.5 max-tab:pt-4">
       <ClinicScope orgId={org.id}>
@@ -164,6 +180,7 @@ export default async function FinanceEntriesPage({
           month={month}
           today={today}
           entries={entries}
+          earlierOverdue={earlierOverdue}
           summary={{
             receivableCents: totals.receivable_cents,
             payableCents: totals.payable_cents,

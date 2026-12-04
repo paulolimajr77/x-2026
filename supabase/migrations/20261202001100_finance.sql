@@ -409,6 +409,30 @@ $$;
 revoke all on function public.finance_month_summary(uuid, date) from public, anon, authenticated, service_role;
 grant execute on function public.finance_month_summary(uuid, date) to authenticated;
 
+-- O que ficou para trás: pendentes com vencimento antes do mês mostrado E antes de hoje (no fuso
+-- da clínica), por tipo. A tela avisa e leva ao mês do mais antigo. Como o chamador: a RLS
+-- decide o que conta.
+create or replace function public.finance_earlier_overdue(p_org uuid, p_month date)
+returns table (kind text, overdue_count integer, total_cents bigint, oldest_due date)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select e.kind, count(*)::integer, sum(e.amount_cents)::bigint, min(e.due_date)
+    from public.organizations o
+    join public.finance_entries e on e.organization_id = o.id
+   where o.id = p_org
+     and e.organization_id = p_org
+     and e.status = 'pending'
+     and e.due_date < least(date_trunc('month', p_month::timestamp)::date,
+                            (now() at time zone o.timezone)::date)
+   group by e.kind
+$$;
+
+revoke all on function public.finance_earlier_overdue(uuid, date) from public, anon, authenticated, service_role;
+grant execute on function public.finance_earlier_overdue(uuid, date) to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- Nomes dos pacientes que aparecem nos lançamentos. security definer porque quem cuida do
 -- financeiro nem sempre vê o cadastro: exige finance.view na clínica pedida e devolve só o nome,

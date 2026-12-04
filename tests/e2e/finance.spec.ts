@@ -299,3 +299,26 @@ test('outra clínica não vê; profissional sem financeiro não abre a tela', as
   await expect(page.getByTestId('column-income')).toHaveCount(0)
   await expect(page.getByText('Joana Teste Financeiro')).toHaveCount(0)
 })
+
+test('vencidos de meses anteriores aparecem em aviso, com link para o mais antigo', async ({
+  page,
+}) => {
+  await db(
+    `insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date, category_id)
+     select $1::uuid, 'expense', 'Conta esquecida', 1200, '2020-03-05', c.id
+       from public.finance_categories c
+      where c.organization_id = $1::uuid and c.default_key = 'rent'`,
+    [OWNER.orgId],
+  )
+  await login(page, OWNER.email)
+  await page.goto('/financeiro/lancamentos?mes=2027-07')
+  await expect(page.getByTestId('card-payable')).toContainText(f.cards.noOverdue)
+  expect(f.cards.noOverdue).toContain('neste mês')
+  const notice = column(page, 'expense').getByTestId('earlier-overdue')
+  await expect(notice).toContainText(/1 vencido em meses anteriores \(12,00/)
+  await expect(column(page, 'income').getByTestId('earlier-overdue')).toHaveCount(0)
+  await notice.getByRole('link').click()
+  await expect(page.getByTestId('finance-month')).toContainText('março de 2020')
+  await expect(entries(page, 'expense')).toContainText('Conta esquecida')
+  await expect(page.getByTestId('earlier-overdue')).toHaveCount(0)
+})

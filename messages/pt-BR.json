@@ -1806,8 +1806,8 @@
       "payable": "A pagar",
       "result": "Resultado previsto",
       "resultHint": "Entradas menos saídas, com pendentes",
-      "noOverdue": "Nenhum vencido",
-      "overdue": "{count, plural, one {# vencido} other {# vencidos}}"
+      "noOverdue": "Nenhum vencido neste mês",
+      "overdue": "{count, plural, one {# vencido neste mês} other {# vencidos neste mês}}"
     },
     "filters": {
       "search": "Paciente ou descrição",
@@ -1825,6 +1825,7 @@
       "upcoming": "A vencer",
       "received": "Recebidos",
       "paid": "Pagos",
+      "earlierOverdue": "{count, plural, one {# vencido em meses anteriores ({amount})} other {# vencidos em meses anteriores ({amount})}}",
       "emptyIncome": "Nenhuma receita neste mês",
       "emptyExpense": "Nenhuma despesa neste mês",
       "noResults": "Nada encontrado com esses filtros"

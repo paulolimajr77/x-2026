@@ -16,7 +16,13 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { deleteEntry } from '@/lib/finance/actions'
 import type { EntryKind } from '@/lib/finance/schema'
 import { monthOf, shiftMonth } from '@/lib/finance/status'
-import { buildColumn, filterEntries, type FinanceEntry, type SortOrder } from '@/lib/finance/view'
+import {
+  buildColumn,
+  filterEntries,
+  type EarlierOverdue,
+  type FinanceEntry,
+  type SortOrder,
+} from '@/lib/finance/view'
 import { EntriesColumn, type EntryActions } from './entries-columns'
 import { EntryPanel } from './entry-panel'
 import { MarkPaidPanel } from './mark-paid-panel'
@@ -84,6 +90,7 @@ export function FinanceView({
   month,
   today,
   entries,
+  earlierOverdue,
   summary,
   categories,
   methods,
@@ -93,6 +100,7 @@ export function FinanceView({
   month: string
   today: string
   entries: FinanceEntry[]
+  earlierOverdue: Partial<Record<EntryKind, EarlierOverdue>>
   summary: MonthSummary
   categories: CategoryOption[]
   methods: MethodOption[]
@@ -250,6 +258,7 @@ export function FinanceView({
               key={kind}
               kind={kind}
               column={buildColumn(filtered, kind, today, order)}
+              earlier={earlierOverdue[kind]}
               categories={categories}
               today={today}
               money={format}

@@ -5,7 +5,7 @@
 -- paciente), o que não muda depois de criado, o mês e o "vencido" no fuso da clínica.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(104);
+select plan(111);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil, C e D = fusos extremos
@@ -635,6 +635,50 @@ select is(
 select is(
   (select overdue_count from public.finance_month_summary(pg_temp.org('d'), (now() at time zone 'Etc/GMT+12')::date)),
   0, 'em UTC-12 esse dia é hoje: não está vencido'
+);
+reset role;
+
+-- ===========================================================================
+-- Vencidos de meses anteriores ao mostrado: pendentes de antes do mês e antes de hoje
+-- ===========================================================================
+select set_config('request.jwt.claims', '', true);
+select pg_temp.add('1a', 'a', 'income', '2020-04-15', 5, false, 'f2100000-0000-4000-8000-0000000000a1');
+set local role authenticated;
+select pg_temp.act_as('01');
+select results_eq(
+  $$ select * from public.finance_earlier_overdue(pg_temp.org('a'), '2027-09-20') order by kind $$,
+  $$ values ('expense'::text, 1, 20::bigint, '2020-05-03'::date),
+            ('income'::text, 2, 15::bigint, '2020-04-15'::date) $$,
+  'por tipo: quantos, quanto e o vencimento mais antigo; pagos e futuros ficam de fora'
+);
+select results_eq(
+  $$ select * from public.finance_earlier_overdue(pg_temp.org('a'), '2020-05-20') $$,
+  $$ values ('income'::text, 1, 5::bigint, '2020-04-15'::date) $$,
+  'os do próprio mês mostrado não são "anteriores"'
+);
+select pg_temp.act_as('03');
+select results_eq(
+  $$ select * from public.finance_earlier_overdue(pg_temp.org('a'), '2027-09-01') $$,
+  $$ values ('income'::text, 1, 5::bigint, '2020-04-15'::date) $$,
+  'pela ficha, só os lançamentos com paciente'
+);
+select pg_temp.act_as('02');
+select is_empty(
+  $$ select * from public.finance_earlier_overdue(pg_temp.org('a'), '2027-09-01') $$,
+  'sem financeiro, nada'
+);
+select pg_temp.act_as('07');
+select is_empty(
+  $$ select * from public.finance_earlier_overdue(pg_temp.org('a'), '2027-09-01') $$,
+  'outra clínica não recebe nada de A'
+);
+select is(
+  (select overdue_count from public.finance_earlier_overdue(pg_temp.org('c'), '2099-01-01')),
+  1, 'em Pacific/Kiritimati esse dia já passou'
+);
+select is_empty(
+  $$ select * from public.finance_earlier_overdue(pg_temp.org('d'), '2099-01-01') $$,
+  'em UTC-12 é hoje: não entra, mesmo anterior ao mês mostrado'
 );
 reset role;
 

@@ -5,13 +5,14 @@ import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { RowMenu } from '@/components/layout/RowMenu'
+import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import type { EntryKind } from '@/lib/finance/schema'
-import { entryState } from '@/lib/finance/status'
-import type { Column, FinanceEntry } from '@/lib/finance/view'
+import { entryState, monthOf } from '@/lib/finance/status'
+import type { Column, EarlierOverdue, FinanceEntry } from '@/lib/finance/view'
 import { money, shortDay, useFinanceText, type CategoryOption, type Money } from './shared'
 
 export type EntryActions = {
@@ -148,6 +149,7 @@ function EntryItem({
 export function EntriesColumn({
   kind,
   column,
+  earlier,
   categories,
   today,
   money: format,
@@ -156,6 +158,8 @@ export function EntriesColumn({
 }: {
   kind: EntryKind
   column: Column
+  /** O que ficou vencido antes do mês mostrado (do mês inteiro, sem os filtros). */
+  earlier: EarlierOverdue | undefined
   categories: CategoryOption[]
   today: string
   money: Money
@@ -198,6 +202,19 @@ export function EntriesColumn({
             {t('columns.open', { amount: money(column.openCents, format) })}
           </p>
         </div>
+        {earlier ? (
+          <Alert variant="danger" data-testid="earlier-overdue">
+            <Link
+              href={`/financeiro/lancamentos?mes=${monthOf(earlier.oldestDue)}`}
+              className="underline underline-offset-4"
+            >
+              {t('columns.earlierOverdue', {
+                count: earlier.count,
+                amount: money(earlier.totalCents, format),
+              })}
+            </Link>
+          </Alert>
+        ) : null}
         {column.count === 0 ? (
           <p className="py-4 text-center text-muted-foreground">
             {filtered

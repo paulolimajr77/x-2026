@@ -26,6 +26,9 @@ export type FinanceEntry = {
   updatedAt: string
 }
 
+/** Vencidos de antes do mês mostrado (public.finance_earlier_overdue). */
+export type EarlierOverdue = { count: number; totalCents: number; oldestDue: string }
+
 export type SortOrder = 'asc' | 'desc'
 
 const plain = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
