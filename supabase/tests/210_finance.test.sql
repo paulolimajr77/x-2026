@@ -277,7 +277,7 @@ select throws_ok(
 );
 select throws_ok(
   pg_temp.ins('90', 'a', 'income', pg_temp.col('sale_id', 'aa210000-0000-4000-8000-0000000000a1')),
-  '23514', null, 'venda ainda não existe: sale_id fica vazio'
+  '23503', null, 'sale_id aponta para venda que existe na clínica (chave composta, 1.19)'
 );
 
 -- Um lançamento de B (alvo do isolamento), com paciente.

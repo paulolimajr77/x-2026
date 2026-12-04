@@ -237,7 +237,7 @@ select throws_ok(
 );
 select throws_ok(
   $$ update public.appointments set sale_id = gen_random_uuid() where id = pg_temp.id('01') $$,
-  '23514', null, 'venda ainda não existe: sale_id fica nulo até a 1.19'
+  '23503', null, 'sale_id aponta para venda que existe na clínica (chave composta, 1.19)'
 );
 
 -- ===========================================================================
