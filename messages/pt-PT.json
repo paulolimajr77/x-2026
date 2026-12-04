@@ -412,7 +412,8 @@
       "timezoneHelp": "A lista muda consoante o país.",
       "emailHasAccount": "Este e-mail já tem conta: o convite não pode ser enviado",
       "emailTaken": "Já existe uma conta com este e-mail. Verificamos antes de criar.",
-      "create": "Criar clínica"
+      "create": "Criar clínica",
+      "aiSection": "Inteligência artificial"
     },
     "detail": {
       "data": "Dados",
@@ -422,7 +423,11 @@
       "inviteTitle": "Convidar o primeiro administrador",
       "invite": "Enviar convite",
       "inviteSent": "Convite enviado.",
-      "allowance": "Franquia de IA por mês",
+      "aiTitle": "Inteligência artificial",
+      "aiAllowance": "Cota de IA por mês (US$)",
+      "aiAllowanceHelp": "Sempre em dólares, para a clínica toda. Volta a zero todos os meses e não acumula. Vazio: sem cota. Se a clínica usar a própria chave ou a assinatura do ChatGPT, a cota fica parada e só entra se a conta dela falhar.",
+      "aiAllowanceCurrent": "Cota atual: {value}",
+      "aiAllowanceNone": "Sem cota definida.",
       "save": "Guardar",
       "enabled": "Ligado",
       "email": "E-mail",
@@ -469,7 +474,8 @@
       "alreadyHasMembers": "Esta clínica já tem equipe.",
       "inviteFailed": "A clínica foi criada, mas o convite não pôde ser enviado. Tente de novo abaixo.",
       "invalidEmail": "Informe um e-mail válido.",
-      "invalidAllowance": "Franquia inválida: use um número maior ou igual a zero.",
+      "invalidAllowance": "Cota inválida: escreva um valor em dólares, zero ou mais (ex.: 5 ou 12,50).",
+      "aiNotSaved": "Clínica criada, mas a IA não foi gravada: ajuste na ficha da clínica",
       "generic": "Não foi possível concluir. Tente de novo.",
       "userExists": "Este e-mail já tem conta. Use um e-mail novo para o primeiro administrador.",
       "rateLimited": "Demasiados convites para este e-mail. Tente novamente dentro de uma hora.",

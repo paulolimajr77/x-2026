@@ -2,6 +2,7 @@
 // validação do envio. Módulo puro (sem servidor): serve ao servidor, à tela e aos testes.
 // `labelKey` é chave de messages/*.json › admin; a mensagem de erro é chave de admin.errors.
 import { z } from 'zod'
+import { AI_MODULES, parseUsdToCents, type AiModule } from '@/lib/ai/currency'
 import type { CountryCode } from '@/lib/country'
 
 export const TIMEZONES = {
@@ -78,3 +79,29 @@ export const newClinicSchema = z
     message: 'invalidTimezone',
     path: ['timezone'],
   })
+
+/** Nome do interruptor de um módulo no formulário "Nova clínica". */
+export const moduleField = (moduleKey: AiModule) => `module_${moduleKey}`
+
+/** Texto do campo da cota -> centavos de US$. Vazio = sem cota (nulo). */
+export function readAllowance(
+  raw: string,
+): { cents: number | null } | { error: 'invalidAllowance' } {
+  if (raw.trim() === '') return { cents: null }
+  const cents = parseUsdToCents(raw)
+  return cents === null ? { error: 'invalidAllowance' } : { cents }
+}
+
+/**
+ * A seção "Inteligência artificial" da nova clínica: módulos de IA marcados e a cota única.
+ * Sem módulo marcado o campo da cota nem aparece na tela: o que vier nele é ignorado.
+ */
+export function readNewClinicAi(
+  fd: FormData,
+): { modules: AiModule[]; cents: number | null } | { error: 'invalidAllowance' } {
+  const modules = AI_MODULES.filter((key) => fd.get(moduleField(key)) === 'on')
+  if (modules.length === 0) return { modules, cents: null }
+  const raw = fd.get('aiAllowance')
+  const allowance = readAllowance(typeof raw === 'string' ? raw : '')
+  return 'error' in allowance ? allowance : { modules, cents: allowance.cents }
+}

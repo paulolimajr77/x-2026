@@ -56,4 +56,39 @@ describe('aes-gcm', () => {
     expect(() => decryptSecret('v2.a.b.c', key())).toThrow()
     expect(() => decryptSecret('lixo', key())).toThrow()
   })
+
+  it('com contexto: ida e volta no mesmo formato v1', () => {
+    const k = key()
+    const payload = encryptSecret('sk-falsa', k, 'org:a')
+    expect(payload.split('.')).toHaveLength(4)
+    expect(payload.startsWith('v1.')).toBe(true)
+    expect(decryptSecret(payload, k, 'org:a')).toBe('sk-falsa')
+  })
+
+  it('o segredo cifrado de uma clínica não abre com o contexto de outra', () => {
+    const k = key()
+    const payload = encryptSecret('sk-falsa', k, 'org:a')
+    expect(() => decryptSecret(payload, k, 'org:b')).toThrow()
+  })
+
+  it('cifrado com contexto não abre sem contexto, e o contrário também não', () => {
+    const k = key()
+    expect(() => decryptSecret(encryptSecret('x', k, 'org:a'), k)).toThrow()
+    expect(() => decryptSecret(encryptSecret('x', k), k, 'org:a')).toThrow()
+  })
+
+  // Contexto vazio não amarra nada (no GCM é igual a nenhum): quem passa um por engano é avisado.
+  it('contexto vazio é recusado', () => {
+    const k = key()
+    expect(() => encryptSecret('x', k, '')).toThrow('invalid_context')
+    expect(() => decryptSecret(encryptSecret('x', k), k, '')).toThrow('invalid_context')
+  })
+
+  // Texto cifrado pela versão anterior desta função (como o que já está gravado em produção, a
+  // chave de e-mail): tem de continuar abrindo. Chave e texto falsos, só do teste.
+  it('o que já estava gravado, sem contexto, continua abrindo', () => {
+    const k = 'Y2hhdmUtZmFsc2EtZGUtdGVzdGUtMzItYnl0ZXMhISE='
+    const stored = 'v1.aXYtZml4by0xMmJ5.07FiUhWKHEPvVBGCBvL1_w.NVbqaBXUsFj0ClFVe2ZEQae4kSpgVA'
+    expect(decryptSecret(stored, k)).toBe('re_antigo_sem_contexto')
+  })
 })
