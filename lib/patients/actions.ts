@@ -13,10 +13,12 @@ import { createAuditedServerClient } from '@/lib/supabase/server'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import {
   LIST_NAME_MAX,
+  billingFromResponsible,
   fullPatientSchema,
   isMinor,
   quickPatientSchema,
   toPatientLabel,
+  type BillingPrefill,
   type DuplicatePatient,
   type ListFormState,
   type PatientFormState,
@@ -221,6 +223,29 @@ export async function createResponsible(
 
   revalidatePath('/pacientes')
   return { ok: true, patient: toPatientLabel(created) }
+}
+
+/**
+ * Dados do responsável para preencher a faturação do paciente. Só lê: a pessoa ainda revê e
+ * edita antes de gravar o cadastro.
+ */
+export async function getResponsibleBilling(
+  renderedOrgId: string,
+  patientId: string,
+): Promise<{ ok: true; data: BillingPrefill } | { ok: false; error: string }> {
+  const ctx = await context(renderedOrgId, 'patients.view')
+  if (ctx.refusal !== null) return { ok: false, error: ctx.refusal }
+  const { org, client } = ctx
+  if (!UUID_RE.test(patientId)) return { ok: false, error: 'invalidReference' }
+  const { data, error } = await client
+    .from('patients')
+    .select('full_name, tax_id, birth_date, phone_e164, email')
+    .eq('organization_id', org.id)
+    .eq('id', patientId)
+    .maybeSingle()
+  if (error) return { ok: false, error: mapDbError(error, org.id) }
+  if (!data) return { ok: false, error: 'invalidReference' }
+  return { ok: true, data: billingFromResponsible(data) }
 }
 
 /**

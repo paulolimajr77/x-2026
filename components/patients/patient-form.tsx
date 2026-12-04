@@ -25,7 +25,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { Toggle } from '@/components/ui/toggle'
 import type { CountryCode } from '@/lib/country'
-import { createPatient } from '@/lib/patients/actions'
+import { createPatient, getResponsibleBilling } from '@/lib/patients/actions'
 import {
   COMPLAINT_MAX,
   GENDERS,
@@ -105,6 +105,9 @@ export function PatientForm({
   const [insuranceId, setInsuranceId] = useState('')
   const [referredBy, setReferredBy] = useState<PatientLabel | null>(null)
   const [responsible, setResponsible] = useState<PatientLabel | null>(null)
+  // Atalho "usar os dados do responsável" na faturação: espera e erro só deste botão.
+  const [billingPending, setBillingPending] = useState(false)
+  const [billingError, setBillingError] = useState<string | null>(null)
   const [panel, setPanel] = useState<'channels' | 'insurances' | null>(null)
   // A resposta com repetidos que a pessoa já fechou (ou já respondeu).
   const [dismissed, setDismissed] = useState<PatientFormState | null>(null)
@@ -148,6 +151,32 @@ export function PatientForm({
 
   const message = (code: string) =>
     t.has(`errors.${code}` as never) ? t(`errors.${code}` as never) : t('errors.generic')
+
+  // Preenche a faturação com os dados de quem paga (o responsável), sobrescrevendo o que havia.
+  // É só um atalho: a pessoa revê e edita antes de gravar.
+  const fillBillingFromResponsible = async () => {
+    if (!responsible) return
+    setBillingPending(true)
+    setBillingError(null)
+    try {
+      const result = await getResponsibleBilling(clinic, responsible.id)
+      if (!result.ok) {
+        setBillingError(result.error)
+        return
+      }
+      setBilling('person')
+      const elements = formRef.current?.elements
+      for (const [name, value] of Object.entries(result.data)) {
+        const el = elements?.namedItem(name)
+        if (el instanceof HTMLInputElement) el.value = value
+      }
+    } catch {
+      // A ação nem chegou ao servidor (rede).
+      setBillingError('generic')
+    } finally {
+      setBillingPending(false)
+    }
+  }
 
   const field = (
     name: string,
@@ -334,6 +363,19 @@ export function PatientForm({
                     </Toggle>
                   ))}
                 </div>
+                {responsible ? (
+                  <div className="flex flex-col gap-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={billingPending}
+                      onClick={fillBillingFromResponsible}
+                    >
+                      {t('form.useResponsibleBilling')}
+                    </Button>
+                    {billingError ? <FieldError>{message(billingError)}</FieldError> : null}
+                  </div>
+                ) : null}
                 {input(
                   'billing_name',
                   t(company ? 'form.fields.billingCompanyName' : 'form.fields.billingName'),

@@ -73,6 +73,33 @@ export function toPatientLabel(row: {
   }
 }
 
+/** Campos da faturação (pessoa singular/física) prontos para preencher. */
+export type BillingPrefill = {
+  billing_name: string
+  billing_tax_id: string
+  billing_birth_date: string
+  billing_phone: string
+  billing_email: string
+}
+
+/** Dados do responsável -> campos da faturação (pessoa singular/física). null vira ''. */
+export function billingFromResponsible(row: {
+  full_name: string
+  tax_id: string | null
+  birth_date: string | null
+  phone_e164: string | null
+  email: string | null
+}): BillingPrefill {
+  return {
+    billing_name: row.full_name,
+    billing_tax_id: row.tax_id ?? '',
+    // O banco entrega a data civil em AAAA-MM-DD, o formato do <input type="date">.
+    billing_birth_date: row.birth_date ?? '',
+    billing_phone: row.phone_e164 ?? '',
+    billing_email: row.email ?? '',
+  }
+}
+
 export type PatientFormState = {
   ok: boolean
   error: string | null

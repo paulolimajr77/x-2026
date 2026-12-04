@@ -1617,7 +1617,8 @@
         "other": "Outro"
       },
       "manageChannels": "Gerir canais de origem",
-      "manageInsurances": "Gerir subsistemas e seguros"
+      "manageInsurances": "Gerir subsistemas e seguros",
+      "useResponsibleBilling": "Usar os dados do responsável"
     },
     "relationships": {
       "parent": "Pai/mãe",
