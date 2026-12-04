@@ -102,6 +102,9 @@ function Choice<T extends string>({
   )
 }
 
+/** Campos que moram na seção recolhível. */
+const MORE_FIELDS = ['recurrence', 'interval', 'count', 'notes']
+
 export function EntryPanel({
   kind,
   entry,
@@ -152,6 +155,7 @@ export function EntryPanel({
   const [count, setCount] = useState('2')
   const [notes, setNotes] = useState(entry?.notes ?? '')
   const [managing, setManaging] = useState(false)
+  const [section, setSection] = useState(entry?.notes ? 'more' : '')
   // Um por painel aberto: o banco não grava o mesmo pedido duas vezes.
   const [requestId] = useState(() => crypto.randomUUID())
 
@@ -160,6 +164,8 @@ export function EntryPanel({
       ? await updateEntry(clinic, entry.id, prev, form)
       : await createEntry(clinic, kind, prev, form)
     if (result.ok) onClose()
+    // Erro num campo recolhido não pode ficar escondido.
+    if (MORE_FIELDS.some((name) => result.fieldErrors[name])) setSection('more')
     return result
   }, INITIAL_FINANCE_STATE)
 
@@ -355,7 +361,7 @@ export function EntryPanel({
               ))
             : null}
 
-          <Accordion type="single" collapsible defaultValue={entry?.notes ? 'more' : undefined}>
+          <Accordion type="single" collapsible value={section} onValueChange={setSection}>
             {/* Recolhido, o conteúdo some da tela mas continua montado no formulário. */}
             <AccordionItem
               value="more"
