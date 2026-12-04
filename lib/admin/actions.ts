@@ -41,6 +41,7 @@ const KNOWN_ERRORS: Record<string, string> = {
   invalid_email: 'invalidEmail',
   invalid_module: 'generic',
   invalid_module_value: 'generic',
+  invalid_allowance: 'invalidAllowance',
   invalid_max_users: 'invalidMaxUsers',
   below_current_usage: 'belowCurrentUsage',
 }
@@ -212,9 +213,9 @@ export async function setModule(orgId: string, key: string, fd: FormData): Promi
   // platform_set_module grava o que recebe: devolve o valor que já estava, para não apagá-lo.
   const current = await client.rpc('platform_list_modules', { p_org: orgId })
   if (current.error) return { error: errorKey(current.error.message) }
-  const row = (current.data as { module_key: string; ai_allowance_cents: number | null }[] | null)
-    ?.filter((m) => m.module_key === key)
-    .at(0)
+  const row = (
+    current.data as { module_key: string; ai_allowance_cents: number | null }[] | null
+  )?.find((m) => m.module_key === key)
   const { error } = await client.rpc('platform_set_module', {
     p_org: orgId,
     p_key: key,

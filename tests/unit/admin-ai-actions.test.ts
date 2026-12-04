@@ -155,6 +155,13 @@ describe('cota na ficha da clínica', () => {
     ])
   })
 
+  it('valor recusado pelo banco aparece como cota inválida, não como erro genérico', async () => {
+    replies.platform_set_ai_allowance = { error: { message: 'invalid_allowance' } }
+    expect(await setAiAllowance(ORG, form({ aiAllowance: '5' }))).toEqual({
+      error: 'invalidAllowance',
+    })
+  })
+
   it('texto inválido não chega ao banco', async () => {
     expect(await setAiAllowance(ORG, form({ aiAllowance: 'abc' }))).toEqual({
       error: 'invalidAllowance',
