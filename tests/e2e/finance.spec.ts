@@ -104,6 +104,18 @@ const choose = (page: Page, option: string) =>
 const save = (page: Page, label: string) =>
   panel(page).getByRole('button', { name: label, exact: true }).click()
 
+test('"Mais detalhes" começa recolhido, abre e volta a recolher', async ({ page }) => {
+  await login(page, OWNER.email)
+  await page.goto('/financeiro/lancamentos?mes=2027-01')
+  await openPanel(page, f.newExpense)
+  const notes = panel(page).locator('textarea[name="notes"]')
+  await expect(notes).toBeHidden()
+  await more(page)
+  await expect(notes).toBeVisible()
+  await more(page)
+  await expect(notes).toBeHidden()
+})
+
 test('despesa fixa mensal e receita parcelada: os meses, o 28/02 e o "Pago"', async ({ page }) => {
   await login(page, 'admin.pt@teste.local')
   await page.goto('/financeiro/lancamentos?mes=2027-01')
