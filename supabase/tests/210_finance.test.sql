@@ -5,7 +5,7 @@
 -- paciente), o que não muda depois de criado, o mês e o "vencido" no fuso da clínica.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(119);
+select plan(124);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil, C e D = fusos extremos
@@ -757,6 +757,47 @@ select throws_ok(
   '42501', 'forbidden', 'o administrador de B não pede nomes de A'
 );
 reset role;
+
+-- ===========================================================================
+-- Categoria arquivada não recebe lançamento novo nem troca para ela
+-- ===========================================================================
+select set_config('request.jwt.claims', '', true);
+update public.finance_categories set archived_at = now()
+ where organization_id = pg_temp.org('a') and default_key in ('marketing', 'operational');
+set local role authenticated;
+select pg_temp.act_as('05');
+select throws_ok(
+  pg_temp.ins('91', 'a', 'expense', jsonb_build_object('category_id',
+    quote_literal(pg_temp.cat(pg_temp.org('a'), 'marketing')))),
+  '23514', 'category_archived', 'não cria em categoria arquivada'
+);
+select throws_ok(
+  $$ select public.create_finance_entries(pg_temp.org('a'), jsonb_build_array(jsonb_build_object(
+       'kind', 'expense', 'description', 'x', 'amount_cents', 1, 'due_date', '2027-08-01',
+       'category_id', pg_temp.cat(pg_temp.org('a'), 'marketing'))), gen_random_uuid()) $$,
+  '23514', 'category_archived', 'nem em lote'
+);
+select pg_temp.act_as('06');
+select throws_ok(
+  $$ update public.finance_entries set category_id = pg_temp.cat(pg_temp.org('a'), 'marketing')
+      where id = pg_temp.id('02') $$,
+  '23514', 'category_archived', 'não troca para categoria arquivada'
+);
+select lives_ok(
+  $$ update public.finance_entries
+        set description = 'mantém a categoria', category_id = category_id
+      where id = pg_temp.id('02') $$,
+  'quem já está numa categoria arquivada continua editável'
+);
+reset role;
+select set_config('request.jwt.claims', '', true);
+select lives_ok(
+  pg_temp.ins('92', 'a', 'expense', jsonb_build_object('category_id',
+    quote_literal(pg_temp.cat(pg_temp.org('a'), 'marketing')))),
+  'lançamento criado pelo próprio banco (atendimento, venda) não é barrado'
+);
+update public.finance_categories set archived_at = null
+ where organization_id = pg_temp.org('a') and default_key in ('marketing', 'operational');
 
 -- ===========================================================================
 -- Registro de atividades

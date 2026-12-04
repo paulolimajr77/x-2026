@@ -47,6 +47,7 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['entry_not_found', 'notFound'],
   ['entry_already_paid', 'alreadyPaid'],
   ['invalid_entries', 'invalidEntries'],
+  ['category_archived', 'categoryArchived'],
 ]
 
 function dbFailure(error: DbError, orgId: string): FinanceState {

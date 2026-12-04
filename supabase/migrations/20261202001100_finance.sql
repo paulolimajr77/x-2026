@@ -122,7 +122,7 @@ comment on table public.finance_entries is
   'Receitas e despesas da clínica, em centavos na moeda dela. due_date é dia civil.';
 
 -- ---------------------------------------------------------------------------
--- Autoria, e o que a sessão do app não pode ligar sozinha. Roda com os direitos de quem grava:
+-- Autoria, categoria arquivada e o que a sessão do app não pode ligar sozinha. Roda com os direitos de quem grava:
 -- dentro de uma função security definer do dono, current_user é o dono.
 -- ---------------------------------------------------------------------------
 create or replace function app.finance_entries_before_write()
@@ -130,7 +130,21 @@ returns trigger
 language plpgsql
 set search_path = ''
 as $$
+declare
+  v_category_chosen boolean := tg_op = 'INSERT';
 begin
+  if tg_op = 'UPDATE' then
+    v_category_chosen := new.category_id is distinct from old.category_id;
+  end if;
+  -- Categoria arquivada não se escolhe mais; quem já está nela fica. Só a sessão do app: o que o
+  -- próprio banco cria (atendimento, venda) não falha porque a clínica arquivou a padrão.
+  if v_category_chosen and current_user in ('anon', 'authenticated')
+     and exists (select 1 from public.finance_categories c
+                  where c.id = new.category_id and c.organization_id = new.organization_id
+                    and c.archived_at is not null) then
+    raise exception using errcode = '23514', message = 'category_archived';
+  end if;
+
   if tg_op = 'INSERT' then
     if current_user in ('anon', 'authenticated') and new.appointment_id is not null then
       raise exception using errcode = '42501', message = 'forbidden';

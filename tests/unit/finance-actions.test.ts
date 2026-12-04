@@ -139,6 +139,7 @@ describe('createEntry', () => {
     [{ message: 'new row violates row-level security policy', code: '42501' }, 'forbidden'],
     [{ message: 'violates foreign key constraint', code: '23503' }, 'invalidReference'],
     [{ message: 'invalid_entries', code: '22023' }, 'invalidEntries'],
+    [{ message: 'category_archived', code: '23514' }, 'categoryArchived'],
   ])('erro do banco %o vira %s', async (error, key) => {
     spies.rpc.mockResolvedValue({ data: null, error })
     const result = await finance.createEntry(ORG, 'expense', PREV, form(valid))

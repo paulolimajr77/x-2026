@@ -1959,6 +1959,7 @@
       "invalidEntries": "Não foi possível criar os lançamentos. Confira a repetição.",
       "notFound": "Item não encontrado. Recarregue a página.",
       "entryChanged": "O lançamento mudou depois de o ter aberto. Recarregue a página.",
+      "categoryArchived": "Essa categoria está arquivada. Escolha outra.",
       "alreadyPaid": "Este lançamento já estava pago.",
       "duplicateName": "Já existe uma categoria com esse nome.",
       "categoryName": "Indique um nome com até 40 caracteres."
