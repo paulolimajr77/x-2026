@@ -148,7 +148,7 @@ export function EntryPanel({
   const [amount, setAmount] = useState(entry ? centsToInput(entry.amountCents) : '')
   const [status, setStatus] = useState<EntryStatus>(entry?.status ?? 'pending')
   const [recurrence, setRecurrence] = useState<RecurrenceKind>('single')
-  const [interval, setInterval] = useState<RecurrenceInterval>('monthly')
+  const [interval, setEvery] = useState<RecurrenceInterval>('monthly')
   const [count, setCount] = useState('2')
   const [notes, setNotes] = useState(entry?.notes ?? '')
   const [managing, setManaging] = useState(false)
@@ -363,7 +363,7 @@ export function EntryPanel({
                             <NativeSelect
                               {...props}
                               value={interval}
-                              onChange={(e) => setInterval(e.target.value as RecurrenceInterval)}
+                              onChange={(e) => setEvery(e.target.value as RecurrenceInterval)}
                             >
                               {RECURRENCE_INTERVALS.map((key) => (
                                 <NativeSelectOption key={key} value={key}>
