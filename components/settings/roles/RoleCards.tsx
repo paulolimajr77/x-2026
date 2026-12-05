@@ -32,6 +32,9 @@ export function RoleCards({ roles }: { roles: RoleSummary[] }) {
                     {t('protected')}
                   </Badge>
                 ) : null}
+                <Badge variant="neutral" data-testid="role-card-audience">
+                  {t(`audience.${role.audience}`)}
+                </Badge>
                 <p className="max-w-full break-words text-muted-foreground">
                   {role.description ?? t('noDescription')}
                 </p>

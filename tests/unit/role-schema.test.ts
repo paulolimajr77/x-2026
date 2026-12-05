@@ -9,7 +9,8 @@ const form = (values: Record<string, string>) => {
   for (const [name, value] of Object.entries(values)) data.set(name, value)
   return data
 }
-const parse = (values: Record<string, string>) => roleSchema.safeParse(parseRoleForm(form(values)))
+const parse = (values: Record<string, string>) =>
+  roleSchema.safeParse(parseRoleForm(form({ audience: 'both', ...values })))
 const codes = (values: Record<string, string>) =>
   parse(values).error?.issues.map((i) => `${String(i.path[0])}:${i.message}`)
 
@@ -20,8 +21,17 @@ describe('formulário do perfil', () => {
     expect(parse({ name: '  Recepção ', description: '  ', grants }).data).toEqual({
       name: 'Recepção',
       description: '',
+      audience: 'both',
       grants: [{ key: 'agenda.view', scope: 'team' }, { key: 'patients.view' }],
     })
+  })
+
+  it('"Para quem é": só os três públicos, e é obrigatório', () => {
+    for (const audience of ['administrative', 'health_professional', 'both']) {
+      expect(parse({ name: 'ok', grants, audience }).data?.audience).toBe(audience)
+    }
+    expect(codes({ name: 'ok', grants, audience: 'todos' })).toEqual(['audience:invalidValue'])
+    expect(codes({ name: 'ok', grants, audience: '' })).toEqual(['audience:invalidValue'])
   })
 
   it('nome de 1 a 80 e descrição até 280', () => {
@@ -66,6 +76,8 @@ describe('erros do banco', () => {
     'invalid_grants',
     'invalid_scope',
     'invalid_level',
+    'role_audience_in_use',
+    'role_protected',
   ]
 
   it('cada erro conhecido tem texto nas duas línguas', () => {

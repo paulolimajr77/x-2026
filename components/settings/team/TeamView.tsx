@@ -311,6 +311,7 @@ export function TeamView({
       {panel?.mode === 'invite' ? (
         <InvitePanel
           roles={roles}
+          canEditRoles={canManage}
           lastSeat={usage.used + 1 === usage.max}
           nextColor={nextColor}
           nextColorUnused={!usedColors.includes(nextColor)}
@@ -330,6 +331,7 @@ export function TeamView({
           key={panel.member.membership_id}
           member={panel.member}
           roles={roles}
+          canEditRoles={canManage}
           usedByOthers={holders
             .filter((m) => m.membership_id !== panel.member.membership_id)
             .map((m) => m.agenda_color)}

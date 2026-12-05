@@ -28,8 +28,10 @@ async function context(renderedOrgId: string) {
   return { refusal: null, org, client }
 }
 
-function dbFailure(error: { message: string }, orgId: string): RoleFormState {
+function dbFailure(error: { message: string; details?: string }, orgId: string): RoleFormState {
   const key = mapRoleDbError(error)
+  // O banco manda no DETAIL quantas pessoas têm o perfil e não são do público pedido.
+  if (key === 'audienceInUse') return { ...fail(key), count: Number(error.details) || 1 }
   if (key === 'nameTaken') return fail('invalidValue', { name: key })
   if (key === 'generic') logError(error, { route: 'roles', orgId })
   return fail(key)
@@ -66,6 +68,7 @@ export async function saveRole(
     p_name: parsed.data.name,
     p_description: parsed.data.description,
     p_grants: parsed.data.grants,
+    p_audience: parsed.data.audience,
   })
   if (error) return dbFailure(error, org.id)
   done('saved')

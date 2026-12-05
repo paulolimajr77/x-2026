@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 import { toGrants, type GrantState } from '@/lib/permissions/matrix'
 import { saveRole } from '@/lib/roles/actions'
@@ -21,6 +22,7 @@ import {
   ROLE_NAME_MAX,
   type RoleFormState,
 } from '@/lib/roles/schema'
+import { ROLE_AUDIENCES, type RoleAudience } from '@/lib/team/role-fit'
 import { DeleteRoleDialog } from './DeleteRoleDialog'
 import { PermissionMatrix } from './PermissionMatrix'
 
@@ -31,7 +33,7 @@ export type RoleEditorProps = {
   roleId: string | null
   /** Nome gravado (título da página); vazio em perfil novo. */
   savedName: string
-  initial: { name: string; description: string; state: GrantState }
+  initial: { name: string; description: string; audience: RoleAudience; state: GrantState }
   /** Motivo de a tela ser só de leitura; nulo = pode gravar. */
   readOnly: 'protected' | 'noPermission' | null
   canEdit: boolean
@@ -58,9 +60,11 @@ export function RoleEditor({
   const formId = useId()
   const nameId = useId()
   const descriptionId = useId()
+  const audienceId = useId()
   // Estado controlado: uma recusa do servidor não apaga o que foi escolhido.
   const [name, setName] = useState(initial.name)
   const [description, setDescription] = useState(initial.description)
+  const [audience, setAudience] = useState(initial.audience)
   const [state, setState] = useState(initial.state)
   const [deleting, setDeleting] = useState(false)
   const [result, dispatch, pending] = useActionState<RoleFormState, FormData>(
@@ -70,7 +74,8 @@ export function RoleEditor({
   )
   const mineMap = useMemo(() => new Map(mine.map((key) => [key, true])), [mine])
   const locked = readOnly !== null
-  const errorText = (code: string) => t(`errors.${code}` as never)
+  const errorText = (code: string) =>
+    t(`errors.${code}` as never, { count: result.count ?? 0 } as never)
   const nameError = result.fieldErrors.name
   const descriptionError = result.fieldErrors.description
 
@@ -139,6 +144,7 @@ export function RoleEditor({
         ) : null}
         <form id={formId} action={dispatch} onSubmit={keepValues(dispatch)}>
           <input type="hidden" name="grants" value={JSON.stringify(toGrants(state))} />
+          <input type="hidden" name="audience" value={audience} />
           <Card>
             <CardContent className="grid gap-3 desk:grid-cols-2">
               <div className="flex min-w-0 flex-col gap-[5px]">
@@ -174,6 +180,39 @@ export function RoleEditor({
                     {t('fields.descriptionCount', { count: description.length })}
                   </p>
                 )}
+              </div>
+              <div className="flex min-w-0 flex-col gap-[5px] desk:col-span-2">
+                <span id={`${audienceId}-label`} className="text-sm font-medium">
+                  {t('fields.audience')}
+                </span>
+                {/* O perfil protegido é sempre "Ambos" (e a tela dele é só de leitura). */}
+                <ToggleGroup
+                  type="single"
+                  variant="segment"
+                  spacing={1}
+                  value={audience}
+                  disabled={locked}
+                  // Clicar na opção marcada não a desmarca.
+                  onValueChange={(next) => next && setAudience(next as RoleAudience)}
+                  aria-labelledby={`${audienceId}-label`}
+                  aria-describedby={`${audienceId}-hint`}
+                  data-testid="role-audience"
+                  className="w-full flex-wrap bg-muted p-1 desk:w-fit"
+                >
+                  {ROLE_AUDIENCES.map((option) => (
+                    <ToggleGroupItem
+                      key={option}
+                      value={option}
+                      data-testid={`audience-${option}`}
+                      className="min-w-0 flex-1"
+                    >
+                      {t(`audience.${option}`)}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+                <p id={`${audienceId}-hint`} className="text-xs text-muted-foreground">
+                  {t('fields.audienceHint')}
+                </p>
               </div>
             </CardContent>
           </Card>
