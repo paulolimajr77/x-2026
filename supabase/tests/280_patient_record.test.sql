@@ -1,0 +1,67 @@
+-- Ficha do paciente (tarefa 1.11): revelação do documento e resumo.
+begin;
+select plan(12);
+
+insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
+  ('a2800000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-280-a', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon', 10),
+  ('b2800000-0000-4000-8000-00000000000b', 'Clínica B', 'teste-280-b', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon', 10);
+
+select app.seed_default_roles('a2800000-0000-4000-8000-00000000000a');
+select app.seed_default_roles('b2800000-0000-4000-8000-00000000000b');
+
+insert into auth.users (id, email) values
+  ('28000000-0000-4000-8000-000000000001', 'admin.a@teste280.local'),
+  ('28000000-0000-4000-8000-000000000002', 'prof.a@teste280.local');
+
+insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
+select v.org, v.usr, 'administrative', 'active',
+       (select r.id from public.roles r where r.organization_id = v.org and r.name = 'Administrador(a)')
+  from (values
+    ('a2800000-0000-4000-8000-00000000000a'::uuid, '28000000-0000-4000-8000-000000000001'::uuid)
+  ) as v(org, usr);
+
+-- role com patients.view own para profissional: usar Profissional padrão (own)
+insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
+select 'a2800000-0000-4000-8000-00000000000a'::uuid, '28000000-0000-4000-8000-000000000002'::uuid, 'health_professional', 'active',
+       (select r.id from public.roles r where r.organization_id = 'a2800000-0000-4000-8000-00000000000a' and r.name = 'Profissional');
+
+insert into public.patients (id, organization_id, full_name, tax_id, phone_e164) values
+  ('f2800000-0000-4000-8000-0000000000a1', 'a2800000-0000-4000-8000-00000000000a', 'Ana', '123456789', '+351912345678');
+
+create function pg_temp.act_as(p_user text) returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('sub', '28000000-0000-4000-8000-00000000000' || p_user, 'role', 'authenticated', 'aal', 'aal1')::text, true)
+$$;
+
+-- admin revela e registra
+set local role authenticated;
+select pg_temp.act_as('1');
+select is(public.reveal_patient_tax_id('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1'), '123456789', 'revela documento');
+select ok(exists (select 1 from app.audit_log where entity = 'patient.tax_id' and action = 'read' and organization_id = 'a2800000-0000-4000-8000-00000000000a'), 'registra leitura');
+
+-- paciente sem documento não registra (inserir outro)
+reset role;
+insert into public.patients (id, organization_id, full_name) values ('f2800000-0000-4000-8000-0000000000a2', 'a2800000-0000-4000-8000-00000000000a', 'Sem Doc');
+set local role authenticated;
+select pg_temp.act_as('1');
+select is(public.reveal_patient_tax_id('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a2'), null, 'sem documento retorna null');
+
+-- testar outra clínica
+select throws_ok(
+  $$ select public.reveal_patient_tax_id('b2800000-0000-4000-8000-00000000000b', 'f2800000-0000-4000-8000-0000000000a1') $$,
+  '42501', 'forbidden', 'outra clínica recusada'
+);
+
+-- summary sem permissões: chaves ausentes
+select pg_temp.act_as('1');
+select is((public.patient_summary('a2800000-0000-4000-8000-00000000000a','f2800000-0000-4000-8000-0000000000a1') ? 'next_appointment'), false, 'sem appointments_view sem chave');
+
+-- anon não executa
+reset role;
+select ok(
+  not has_function_privilege('anon', 'public.reveal_patient_tax_id(uuid,uuid)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.patient_summary(uuid,uuid)', 'EXECUTE'),
+  'anon não executa'
+);
+
+select * from finish();
+rollback;
