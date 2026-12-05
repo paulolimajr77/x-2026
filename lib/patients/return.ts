@@ -5,7 +5,12 @@ export function returnBucket(
   daysSince: number | null,
   status: 'active' | 'inactive',
 ): ReturnBucket | null {
-  throw new Error('not_implemented')
+  if (status === 'inactive') return 'inactive'
+  if (daysSince === null || !Number.isInteger(daysSince) || daysSince < 0) return null
+  if (daysSince < 30) return '0_30'
+  if (daysSince < 60) return '30_60'
+  if (daysSince < 90) return '60_90'
+  return '90_plus'
 }
 
 export type ReturnCounts = {
@@ -18,5 +23,18 @@ export type ReturnCounts = {
 }
 
 export function returnCounts(buckets: readonly (ReturnBucket | null)[]): ReturnCounts {
-  throw new Error('not_implemented')
+  const counts: ReturnCounts = {
+    queue: 0,
+    '90_plus': 0,
+    '60_90': 0,
+    '30_60': 0,
+    '0_30': 0,
+    inactive: 0,
+  }
+  for (const bucket of buckets) {
+    if (bucket === null) continue
+    counts[bucket] += 1
+  }
+  counts.queue = counts['60_90'] + counts['90_plus']
+  return counts
 }
