@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  maskTaxId,
   rejectedReportCsv,
   validateRows,
   type ImportedPatient,
@@ -215,5 +216,44 @@ describe('rejectedReportCsv', () => {
 
   it('sem rejeitadas, só o cabeçalho', () => {
     expect(rejectedReportCsv([])).toBe('linha;situacao;motivos')
+  })
+})
+
+describe('limites do banco e relatório', () => {
+  const base = { name: 'Ana', phone: '912345678' }
+
+  it('texto maior que a coluna é erro da linha, não da importação inteira', () => {
+    expect(one({ ...base, postal_code: '1'.repeat(13) }).errors).toEqual(['field_too_long'])
+    expect(one({ ...base, state: 'x'.repeat(61), city: 'y'.repeat(81) }).errors).toEqual([
+      'field_too_long',
+    ])
+    expect(one({ ...base, street: 'x'.repeat(120) }).errors).toEqual([])
+  })
+
+  it('nascimento antes de 1900 é data inválida', () => {
+    expect(one({ ...base, birth_date: '31/12/1899' }).errors).toEqual(['invalid_date'])
+    expect(one({ ...base, birth_date: '01/01/1900' }).errors).toEqual([])
+  })
+
+  it('aceita "Prefiro não indicar"', () => {
+    expect(one({ ...base, gender: 'Prefiro não indicar' }).warnings).toEqual([])
+  })
+
+  it('relatório com textos da tela e sem fórmula', () => {
+    const report = rejectedReportCsv(validateRows([{ line: 2, values: {} }], makeCtx()), {
+      header: ['=linha', '+situação', '@motivos'],
+      status: () => '-erro',
+      reason: (code) => (code === 'missing_name' ? 'Sem nome' : 'Sem telefone'),
+    })
+    expect(report).toBe("'=linha;'+situação;'@motivos\n2;'-erro;Sem nome, Sem telefone")
+  })
+})
+
+describe('documento mascarado', () => {
+  it('mostra só um pedaço', () => {
+    expect(maskTaxId('BR', '52998224725')).toBe('***.982.247-**')
+    expect(maskTaxId('PT', '123456789')).toBe('******789')
+    expect(maskTaxId('BR', '123')).toBe('***')
+    expect(maskTaxId('PT', null)).toBeNull()
   })
 })

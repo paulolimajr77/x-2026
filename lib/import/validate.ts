@@ -17,6 +17,7 @@ export type ImportError =
   | 'invalid_date'
   | 'invalid_email'
   | 'complaint_too_long'
+  | 'field_too_long'
 export type ImportWarning = 'unknown_origin' | 'unknown_gender' | 'unknown_status'
 export type ImportedPatient = {
   full_name: string
@@ -57,6 +58,18 @@ const COMPLAINT_MAX = 500
 const EMAIL_MAX = 254
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const COMBINING_MARKS = /\p{M}/gu
+const BIRTH_MIN = '1900-01-01' // o banco recusa datas anteriores
+// Os limites das colunas de public.patients: estourar um derrubaria a importação inteira.
+const TEXT_LIMITS = {
+  occupation: 80,
+  postal_code: 12,
+  street: 120,
+  street_number: 20,
+  complement: 80,
+  district: 80,
+  city: 80,
+  state: 60,
+} as const
 
 const GENDER_ALIASES: Record<string, (typeof GENDERS)[number]> = {
   feminino: 'female',
@@ -70,6 +83,8 @@ const GENDER_ALIASES: Record<string, (typeof GENDERS)[number]> = {
   outro: 'other',
   'prefiro nao informar': 'undisclosed',
   'nao informado': 'undisclosed',
+  'prefiro nao indicar': 'undisclosed',
+  'nao indicado': 'undisclosed',
 }
 const INACTIVE_STATUS = new Set(['inativo', 'inativa'])
 const ACTIVE_STATUS = new Set(['ativo', 'ativa'])
@@ -103,7 +118,7 @@ function parseBirthDate(raw: string, todayISO: string): string | null {
   }
   const date = new Date(`${normalized}T00:00:00Z`)
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== normalized) return null
-  return normalized <= todayISO ? normalized : null
+  return normalized <= todayISO && normalized >= BIRTH_MIN ? normalized : null
 }
 
 /** Valida cada linha e devolve o paciente pronto (ou os motivos de rejeição) na mesma ordem. */
@@ -149,6 +164,10 @@ export function validateRows(rows: RawRow[], ctx: ValidateContext): ReviewRow[] 
     }
 
     if (complaint.length > COMPLAINT_MAX) errors.push('complaint_too_long')
+    const tooLong = Object.entries(TEXT_LIMITS).some(
+      ([column, max]) => cell(values[column as ImportColumn]).length > max,
+    )
+    if (tooLong) errors.push('field_too_long')
 
     const warnings: ImportWarning[] = []
 
@@ -215,21 +234,52 @@ export function validateRows(rows: RawRow[], ctx: ValidateContext): ReviewRow[] 
   })
 }
 
-/** Campo do CSV: entre aspas quando tem separador, aspas ou quebra de linha. */
-function csvField(value: string): string {
-  return /[;"\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
+/**
+ * Documento como aparece na revisão: CPF `***.982.247-**`; nos outros, só os 3 últimos
+ * caracteres. Curto demais: nada.
+ */
+export function maskTaxId(country: CountryCode, taxId: string | null): string | null {
+  if (!taxId) return null
+  if (country === 'BR' && taxId.length === 11) {
+    return `***.${taxId.slice(3, 6)}.${taxId.slice(6, 9)}-**`
+  }
+  if (taxId.length <= 4) return '***'
+  return '*'.repeat(taxId.length - 3) + taxId.slice(-3)
+}
+
+/** Campo do CSV: sem fórmula de planilha; entre aspas quando tem separador, aspas ou quebra. */
+export function csvField(value: string): string {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
+  return /[;"\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
+}
+
+export type ReportRow = Pick<ReviewRow, 'line' | 'status' | 'errors' | 'warnings'>
+export type ReportLabels = {
+  header: readonly string[]
+  status: (status: ReviewRow['status']) => string
+  reason: (code: ImportError | ImportWarning | 'duplicate') => string
+}
+const CODES: ReportLabels = {
+  header: ['linha', 'situacao', 'motivos'],
+  status: (status) => status,
+  reason: (code) => code,
 }
 
 /** Relatório das linhas rejeitadas (`error` e `duplicate`), na ordem recebida. */
-export function rejectedReportCsv(rows: ReviewRow[]): string {
-  const lines = ['linha;situacao;motivos']
+export function rejectedReportCsv(rows: ReportRow[], labels: ReportLabels = CODES): string {
+  const lines = [labels.header.map(csvField).join(';')]
   for (const row of rows) {
     if (row.status !== 'error' && row.status !== 'duplicate') continue
-    const reasons =
+    const reasons: (ImportError | ImportWarning | 'duplicate')[] =
       row.status === 'duplicate' && row.errors.length === 0
         ? ['duplicate', ...row.warnings]
         : [...row.errors, ...row.warnings]
-    lines.push([String(row.line), row.status, reasons.join(', ')].map(csvField).join(';'))
+    const fields = [
+      String(row.line),
+      labels.status(row.status),
+      reasons.map(labels.reason).join(', '),
+    ]
+    lines.push(fields.map(csvField).join(';'))
   }
   return lines.join('\n')
 }
