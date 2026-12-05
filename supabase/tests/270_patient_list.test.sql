@@ -85,11 +85,11 @@ insert into public.patients
   (pg_temp.pid('b1'), pg_temp.b(), 'Bruno Outra Clinica', '+351912270007', null, 'active', null, null);
 
 insert into public.services
-  (id, organization_id, name, duration_min, sells_single, sells_package, sells_plan, single_price_cents)
+  (id, organization_id, name, duration_min, sells_single, sells_package, sells_plan, single_price_cents, plan_sessions_per_week)
 values
-  ('e2700000-0000-4000-8000-0000000000a1', pg_temp.a(), 'Pacote A', 30, true, true, false, 4000),
-  ('e2700000-0000-4000-8000-0000000000a2', pg_temp.a(), 'Plano A', 30, true, false, true, 4000),
-  ('e2700000-0000-4000-8000-0000000000b1', pg_temp.b(), 'Serviço B', 30, true, false, false, 4000);
+  ('e2700000-0000-4000-8000-0000000000a1', pg_temp.a(), 'Pacote A', 30, true, true, false, 4000, null),
+  ('e2700000-0000-4000-8000-0000000000a2', pg_temp.a(), 'Plano A', 30, true, false, true, 4000, 2),
+  ('e2700000-0000-4000-8000-0000000000b1', pg_temp.b(), 'Serviço B', 30, true, true, false, 4000, null);
 
 -- Duas vendas válidas (pacote de 5 e plano de 4) e uma cancelada (10 sessões, ignorada).
 insert into public.sales (

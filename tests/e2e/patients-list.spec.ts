@@ -94,7 +94,7 @@ test.beforeAll(async () => {
        ($1, $5, $3, $4, now() - interval '10 days', 30, 'package', 'done', $6),
        ($1, $5, $3, $4, now() - interval '3 days', 30, 'package', 'done', $6),
        ($1, $7, $3, $4, now() + interval '7 days', 30, 'courtesy', 'scheduled', null)`,
-    [ORG, CARLA, SERVICE, ADMIN.userId, EVA, SALE, FABIO],
+    [ORG, CARLA, SERVICE, PROF.userId, EVA, SALE, FABIO],
   )
 })
 
@@ -150,7 +150,8 @@ test('admin vê os indicadores, os filtros e a tabela com pacote, visita e depen
   await expect(gabi.getByTestId('patient-responsible')).toHaveText(
     m.dependentOf.replace('{name}', 'Ana Alves'),
   )
-  const ana = page.getByTestId('patient-row').filter({ hasText: 'Ana Alves' })
+  // A linha da Gabi também cita a Ana ("dependente de").
+  const ana = page.getByTestId('patient-row').filter({ hasText: 'Ana Alves', hasNotText: 'Gabi' })
   await expect(ana.getByTestId('patient-responsible')).toHaveCount(0)
   await expect(ana.getByTestId('patient-whatsapp')).toHaveAttribute(
     'href',
@@ -202,7 +203,7 @@ test('busca por nome, telefone e e-mail; arquivado não aparece e curinga não v
   await expect(page.getByTestId('patient-row')).toContainText('Carla Campos')
 
   // Telefone vale só pelos dígitos.
-  await page.goto('/pacientes?q=9121962')
+  await page.goto('/pacientes?q=912196205')
   await expect(page.getByTestId('patient-row')).toHaveCount(1)
   await expect(page.getByTestId('patient-row')).toContainText('Eva Esteves')
 
