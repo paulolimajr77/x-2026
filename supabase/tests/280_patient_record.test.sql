@@ -1,6 +1,6 @@
 -- Ficha do paciente (tarefa 1.11): revelação do documento e resumo.
 begin;
-select plan(9);
+select plan(10);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a2800000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-280-a', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon', 10),
@@ -72,6 +72,18 @@ values ('a2800000-0000-4000-8000-00000000000a', '28000000-0000-4000-8000-0000000
 set local role authenticated;
 select pg_temp.act_as('3');
 select is(public.patient_summary('a2800000-0000-4000-8000-00000000000a','f2800000-0000-4000-8000-0000000000a1') ?| array['finance_open_cents','finance_overdue_cents'], false, 'sem finance_view sem chaves de dinheiro');
+
+-- a validade do pacote aparece no resumo
+reset role;
+insert into public.services (id, organization_id, name, duration_min, sells_package, single_price_cents)
+values ('28000000-0000-4000-8000-0000000000e1', 'a2800000-0000-4000-8000-00000000000a', 'Fisioterapia', 60, true, 15000);
+insert into public.sales (id, organization_id, patient_id, service_id, kind, quantity, full_price_cents,
+  discount_cents, total_cents, unit_price_cents, payment_mode, client_request_id, valid_until)
+values ('28000000-0000-4000-8000-0000000000c1', 'a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1', '28000000-0000-4000-8000-0000000000e1',
+  'package', 5, 65000, 0, 65000, 13000, 'upfront', gen_random_uuid(), date '2027-06-30');
+set local role authenticated;
+select pg_temp.act_as('1');
+select is(public.patient_summary('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1') #>> '{sales,0,valid_until}', '2027-06-30', 'validade do pacote no resumo');
 
 -- anon não executa
 reset role;

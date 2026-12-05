@@ -80,6 +80,8 @@ export type PatientEdit = {
   updatedAt: string
   values: Record<string, string>
   usesSocialName: boolean
+  /** Responsável legal já autorizou: o banco não aceita autorizar de novo. */
+  guardianConsented: boolean
   responsible: PatientLabel | null
   referredBy: PatientLabel | null
 }
@@ -279,7 +281,17 @@ export function PatientForm({
         className="flex flex-col gap-4"
         data-testid="patient-form"
       >
-        {edit ? <input type="hidden" name="updated_at" value={edit.updatedAt} /> : null}
+        {edit ? (
+          <>
+            <input type="hidden" name="updated_at" value={edit.updatedAt} />
+            <input
+              type="hidden"
+              name="prev_billing_kind"
+              value={initial.billing_kind ?? 'person'}
+            />
+            <input type="hidden" name="prev_billing_name" value={initial.billing_name ?? ''} />
+          </>
+        ) : null}
         {incomplete.length > 0 ? (
           <Alert variant="danger">{message('review')}</Alert>
         ) : state.error ? (
@@ -339,7 +351,7 @@ export function PatientForm({
                   },
                   onKeyUp: (e) => checkDate(e.currentTarget),
                 })}
-                {isMinor(birth, today) ? (
+                {isMinor(birth, today) && !edit?.guardianConsented ? (
                   <Label className="flex min-h-11 items-center gap-3">
                     <Checkbox name="guardian_consent" />
                     {t('form.fields.guardianConsent')}

@@ -141,7 +141,7 @@ begin
                 where a.organization_id = p_org and a.sale_id = s.id
                   and a.status in ('done', 'no_show')
              ), 0),
-             'valid_until', s.period_end
+             'valid_until', coalesce(s.valid_until, s.period_end)
            ) order by s.sold_on desc, s.created_at desc, s.id desc), '[]'::jsonb)
       into v_sales
       from public.sales s

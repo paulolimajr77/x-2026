@@ -61,14 +61,15 @@ export default async function PatientRecordPage({
   if (!patient) notFound()
 
   const allowedTabs: PatientRecordTab[] = []
-  if (grants.has('patients.appointments_view')) allowedTabs.push('appointments')
+  if (grants.has('patients.appointments_view') && grants.has('agenda.view'))
+    allowedTabs.push('appointments')
   if (grants.has('patients.finance_view')) allowedTabs.push('finance')
   if (grants.has('sales.view')) allowedTabs.push('sales')
   const query = await searchParams
   const state = parseRecordParams(query, allowedTabs)
   const editing =
     query.editar === '1' && grants.has('patients.edit')
-      ? await readPatientEdit(db, org.id, id)
+      ? await readPatientEdit(db, org.id, id, (await getTranslations('patients'))('record.hidden'))
       : null
   const tab = allowedTabs.includes(state.tab) ? state.tab : null
 
@@ -102,6 +103,7 @@ export default async function PatientRecordPage({
     )
   }
 
+  let notice: string | null = null
   let rows: { id: string; title: string; detail: string; status: string }[] = []
   if (tab === 'appointments') {
     const [list, names] = await Promise.all([
@@ -119,10 +121,17 @@ export default async function PatientRecordPage({
     ])
     if (list.error) fail('os atendimentos', list.error.message)
     const total = list.count ?? 0
+    // Com a agenda "só a minha" a lista é parcial: sem número, e a tela avisa.
+    const scope = await db.rpc('permission_scope', { p_org: org.id, p_key: 'agenda.view' })
+    if (scope.error) fail('o alcance da agenda', scope.error.message)
+    const whole = scope.data === 'team'
+    if (!whole) notice = t('record.partial')
     rows = (list.data ?? []).map((a, index) => ({
       id: a.id as string,
       // Número do atendimento do paciente: 1 = o mais antigo.
-      title: `${state.order === 'asc' ? index + 1 : total - index}. ${when(a.starts_at as string)}`,
+      title: whole
+        ? `${state.order === 'asc' ? index + 1 : total - index}. ${when(a.starts_at as string)}`
+        : when(a.starts_at as string),
       detail: [
         names.get(a.professional_user_id as string),
         (a.service as unknown as Named)?.name,
@@ -134,28 +143,28 @@ export default async function PatientRecordPage({
       status: a.status as string,
     }))
   } else if (tab === 'finance') {
-    const list = await db
-      .from('finance_entries')
-      .select('id, description, amount_cents, due_date, status')
-      .eq('organization_id', org.id)
-      .eq('patient_id', id)
-      .eq('kind', 'income')
-      .order('due_date', { ascending: true })
-      .limit(LIMIT)
-    if (list.error) fail('o financeiro', list.error.message)
+    const entries = () =>
+      db
+        .from('finance_entries')
+        .select('id, description, amount_cents, due_date, status')
+        .eq('organization_id', org.id)
+        .eq('patient_id', id)
+        .eq('kind', 'income')
+    const [open, others] = await Promise.all([
+      // Pendentes pela data mais antiga: as vencidas vêm primeiro.
+      entries().eq('status', 'pending').order('due_date', { ascending: true }).limit(LIMIT),
+      entries().neq('status', 'pending').order('due_date', { ascending: false }).limit(LIMIT),
+    ])
+    if (open.error) fail('o financeiro', open.error.message)
+    if (others.error) fail('o financeiro', others.error.message)
     const today = todayIn(org.timezone)
-    const rank: Record<string, number> = { overdue: 0, pending: 1 }
-    rows = (list.data ?? [])
-      .map((f) => ({
-        id: f.id as string,
-        title: `${day(f.due_date as string)} · ${money(f.amount_cents as number)}`,
-        detail: f.description as string,
-        status:
-          f.status === 'pending' && (f.due_date as string) < today
-            ? 'overdue'
-            : (f.status as string),
-      }))
-      .sort((x, y) => (rank[x.status] ?? 2) - (rank[y.status] ?? 2))
+    rows = [...(open.data ?? []), ...(others.data ?? [])].map((f) => ({
+      id: f.id as string,
+      title: `${day(f.due_date as string)} · ${money(f.amount_cents as number)}`,
+      detail: f.description as string,
+      status:
+        f.status === 'pending' && (f.due_date as string) < today ? 'overdue' : (f.status as string),
+    }))
   } else if (tab === 'sales') {
     const [list, names] = await Promise.all([
       db
@@ -277,6 +286,7 @@ export default async function PatientRecordPage({
           tabs={allowedTabs}
           tab={tab}
           rows={rows}
+          notice={notice}
           details={details}
           actions={
             <RecordQuickActions

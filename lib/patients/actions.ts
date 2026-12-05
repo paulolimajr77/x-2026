@@ -259,13 +259,22 @@ export async function getResponsibleBilling(
   if (!UUID_RE.test(patientId)) return { ok: false, error: 'invalidReference' }
   const { data, error } = await client
     .from('patients')
-    .select('full_name, tax_id, birth_date, phone_e164, email')
+    .select('full_name, birth_date, phone_e164, email')
     .eq('organization_id', org.id)
     .eq('id', patientId)
     .maybeSingle()
   if (error) return { ok: false, error: mapDbError(error, org.id) }
   if (!data) return { ok: false, error: 'invalidReference' }
-  return { ok: true, data: billingFromResponsible(data) }
+  // O documento só sai pela função que registra a leitura.
+  const revealed = await client.rpc('reveal_patient_tax_id', {
+    p_org: org.id,
+    p_patient_id: patientId,
+  })
+  if (revealed.error) return { ok: false, error: mapDbError(revealed.error, org.id) }
+  return {
+    ok: true,
+    data: billingFromResponsible({ ...data, tax_id: (revealed.data ?? null) as string | null }),
+  }
 }
 
 /**
@@ -350,7 +359,14 @@ export async function updatePatient(
   const updateRow: Record<string, unknown> = { ...row }
   // Documento vazio = mantém o atual: não entra na gravação.
   if (row.tax_id === null) delete updateRow.tax_id
-  if (row.billing_tax_id === null) delete updateRow.billing_tax_id
+  // Documento de faturação vazio também mantém o atual, salvo se quem paga mudou: o documento
+  // antigo não pode ficar junto do novo nome.
+  if (row.billing_tax_id === null) {
+    const samePayer =
+      (fields.prev_billing_kind ?? row.billing_kind) === row.billing_kind &&
+      (fields.prev_billing_name ?? row.billing_name ?? '') === (row.billing_name ?? '')
+    if (samePayer) delete updateRow.billing_tax_id
+  }
 
   const consented = guardian_consent && row.birth_date !== null && isMinor(row.birth_date, today)
   if (consented) updateRow.guardian_consent_at = new Date().toISOString()
@@ -361,6 +377,7 @@ export async function updatePatient(
     .update(updateRow)
     .eq('id', patientId)
     .eq('organization_id', org.id)
+    .is('archived_at', null)
   if (seen !== '') query = query.eq('updated_at', seen)
   const { data, error } = await query.select('id')
   if (error) {
@@ -400,6 +417,7 @@ export async function setPatientStatus(
     .update({ status: normalized })
     .eq('id', id)
     .eq('organization_id', org.id)
+    .is('archived_at', null)
   if (seen !== '') query = query.eq('updated_at', seen)
   const { data, error } = await query.select('id')
   if (error) return refuse(mapDbError(error, org.id))
@@ -433,6 +451,7 @@ export async function archivePatient(
     .update({ archived_at: new Date().toISOString() })
     .eq('id', id)
     .eq('organization_id', org.id)
+    .is('archived_at', null)
   if (seen !== '') query = query.eq('updated_at', seen)
   const { data, error } = await query.select('id')
   if (error) return refuse(mapDbError(error, org.id))

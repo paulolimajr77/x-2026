@@ -1815,7 +1815,9 @@
       "charge_courtesy": "Cortesia",
       "charge_package": "Pacote",
       "charge_plan": "Plano",
-      "status_overdue": "Vencida"
+      "status_overdue": "Vencida",
+      "hidden": "Paciente sem acesso",
+      "partial": "Aparecem só os atendimentos a que você tem acesso."
     }
   },
   "agenda": {

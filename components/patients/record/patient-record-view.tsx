@@ -39,6 +39,7 @@ type Props = {
   tabs: PatientRecordTab[]
   tab: PatientRecordTab | null
   rows: { id: string; title: string; detail: string; status: string }[]
+  notice: string | null
   details: { label: string; value: string; href?: string }[]
   actions: React.ReactNode
   canEdit: boolean
@@ -52,6 +53,7 @@ export function PatientRecordView({
   tabs,
   tab,
   rows,
+  notice,
   details,
   actions,
   canEdit,
@@ -257,6 +259,7 @@ export function PatientRecordView({
               </Link>
             ))}
           </nav>
+          {notice ? <p className={caption}>{notice}</p> : null}
           {rows.length === 0 ? (
             <p>{label('empty')}</p>
           ) : (

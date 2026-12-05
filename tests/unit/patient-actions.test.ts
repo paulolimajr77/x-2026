@@ -64,6 +64,7 @@ vi.mock('@/lib/supabase/server', () => ({
         db.updateEq = []
         type Chain = {
           eq: (col: string, val: unknown) => Chain
+          is: (col: string, val: unknown) => Chain
           select: () => Promise<{
             data: { id: string }[] | null
             error: { code: string; message: string } | null
@@ -71,6 +72,10 @@ vi.mock('@/lib/supabase/server', () => ({
         }
         const chain: Chain = {
           eq: (col: string, val: unknown) => {
+            db.updateEq.push([col, val])
+            return chain
+          },
+          is: (col: string, val: unknown) => {
             db.updateEq.push([col, val])
             return chain
           },
@@ -291,6 +296,7 @@ describe('updatePatient', () => {
     expect(cols).toContain('id')
     expect(cols).toContain('organization_id')
     expect(cols).toContain('updated_at')
+    expect(db.updateEq).toContainEqual(['archived_at', null])
   })
 
   it('zero linhas vira erro', async () => {
