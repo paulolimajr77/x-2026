@@ -300,7 +300,10 @@ test('celular: sem rolagem de lado e o menu opera pelo teclado', async ({ page }
   await page.keyboard.press('Enter')
   const first = page.getByRole('menuitem').first()
   await expect(first).toBeVisible()
-  expect((await first.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5)
+  // offsetHeight ignora a animação de abertura do menu (que encolhe a caixa por instantes).
+  expect(
+    await first.evaluate((el) => (el instanceof HTMLElement ? el.offsetHeight : 0)),
+  ).toBeGreaterThanOrEqual(44)
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menuitem')).toHaveCount(0)
