@@ -1108,7 +1108,7 @@
       "sending": "Enviando...",
       "lastSeat": "Esta pessoa vai ocupar o último usuário do plano. Ela recebe um e-mail para criar a senha.",
       "fullBlocked": "O plano não tem mais usuários livres.",
-      "colorUnused": "Cor na agenda escolhida automaticamente (ainda não usada). Pode ser mudada depois.",
+      "colorUnused": "Cor na agenda: escolhemos uma que ninguém da equipe usa. A pessoa pode trocar depois em Meu perfil.",
       "colorLeastUsed": "Cor na agenda escolhida automaticamente (a menos usada). Pode ser mudada depois."
     },
     "fields": {
@@ -1125,7 +1125,9 @@
       "messageCount": "{count} de 280",
       "council": "Conselho profissional",
       "councilNumber": "Número de registro",
-      "specialty": "Especialidade"
+      "specialty": "Especialidade",
+      "roleMismatch": "O perfil {name} não é para {type}. Escolha outro.",
+      "noRoleForType": "Nenhum perfil para {type}. Crie um em <link>Perfis de acesso</link>."
     },
     "collaborator": {
       "administrative": {
@@ -1209,7 +1211,8 @@
       "userExists": "Esta conta já existe. Atualize a página e tente de novo.",
       "inviteFailed": "Não foi possível gerar o convite. Tente novamente.",
       "emailFailed": "O convite foi criado, mas o e-mail não saiu. Use \"Reenviar convite\".",
-      "emailNotConfigured": "O envio de e-mail ainda não está configurado na plataforma. Fale com o suporte."
+      "emailNotConfigured": "O envio de e-mail ainda não está configurado na plataforma. Fale com o suporte.",
+      "roleAudienceMismatch": "Este perfil não é para este tipo de colaborador. Escolha outro."
     },
     "agenda": {
       "appears": "Aparece",
@@ -1313,7 +1316,9 @@
       "namePlaceholder": "Ex.: Recepção",
       "description": "Descrição",
       "descriptionPlaceholder": "Para quem é este perfil (opcional)",
-      "descriptionCount": "{count}/280"
+      "descriptionCount": "{count}/280",
+      "audience": "Para quem é",
+      "audienceHint": "Define quem pode receber este perfil na Equipe."
     },
     "actions": {
       "create": "Criar perfil",
@@ -1357,7 +1362,13 @@
       "roleInUse": "Há pessoas com este perfil (inclusive convidadas ou inativas). Troque o perfil delas ou cancele o convite antes de excluir.",
       "restrictedPermission": "Há um acesso restrito que só quem já o tem pode liberar.",
       "permissionDependency": "Há uma permissão sem outra de que ela depende. Confira os acessos.",
-      "invalidValue": "Confira os campos."
+      "invalidValue": "Confira os campos.",
+      "audienceInUse": "{count, plural, one {Há # pessoa com este perfil (contando convidadas e inativas) que não é desse tipo. Troque o perfil dela antes.} other {Há # pessoas com este perfil (contando convidadas e inativas) que não são desse tipo. Troque o perfil delas antes.}}"
+    },
+    "audience": {
+      "administrative": "Administrativo",
+      "health_professional": "Profissional de saúde",
+      "both": "Ambos"
     }
   },
   "userMenu": {

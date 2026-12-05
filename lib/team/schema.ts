@@ -3,6 +3,7 @@
 // são CHAVES de messages/*.json › team.errors.*.
 import { z } from 'zod'
 import { AGENDA_COLOR_KEYS, type AgendaColorKey } from '@/lib/agenda/colors'
+import type { RoleAudience } from './role-fit'
 
 export const JOB_TITLE_MAX = 60
 export const MESSAGE_MAX = 280
@@ -66,6 +67,7 @@ const DB_ERRORS: Record<string, string> = {
   user_limit_reached: 'userLimitReached',
   already_member: 'alreadyMember',
   invalid_role: 'invalidRole',
+  role_audience_mismatch: 'roleAudienceMismatch',
   role_exceeds_own: 'roleExceedsOwn',
   cannot_deactivate_self: 'cannotDeactivateSelf',
   cannot_edit_own_access: 'cannotEditOwnAccess',
@@ -114,4 +116,4 @@ export type TeamMemberInfo = {
   agenda_color: AgendaColorKey
 }
 export type TeamRow = TeamMember & TeamMemberInfo
-export type TeamRole = { id: string; name: string; is_protected: boolean }
+export type TeamRole = { id: string; name: string; isProtected: boolean; audience: RoleAudience }

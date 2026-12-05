@@ -2,6 +2,7 @@
 // Módulo puro (sem servidor). As mensagens de erro são CHAVES de messages/*.json › roles.errors.*.
 import { z } from 'zod'
 import { isPermissionKey, type PermissionKey } from '@/lib/permissions/catalog'
+import { ROLE_AUDIENCES, type RoleAudience } from '@/lib/team/role-fit'
 
 export const ROLE_NAME_MAX = 80
 export const ROLE_DESCRIPTION_MAX = 280
@@ -16,6 +17,7 @@ const grant = z.object({
 export const roleSchema = z.object({
   name: trimmed.pipe(z.string().min(1, 'nameRequired').max(ROLE_NAME_MAX, 'tooLong')),
   description: trimmed.pipe(z.string().max(ROLE_DESCRIPTION_MAX, 'tooLong')),
+  audience: z.enum(ROLE_AUDIENCES, 'invalidValue'),
   grants: z
     .array(grant, 'invalidValue')
     .refine((list) => new Set(list.map((g) => g.key)).size === list.length, 'invalidValue'),
@@ -34,7 +36,12 @@ export function parseRoleForm(fd: FormData) {
   } catch {
     // JSON quebrado: o zod recusa o null.
   }
-  return { name: text(fd, 'name'), description: text(fd, 'description'), grants }
+  return {
+    name: text(fd, 'name'),
+    description: text(fd, 'description'),
+    audience: text(fd, 'audience'),
+    grants,
+  }
 }
 
 /** "Nome (cópia)", cortando o nome para caber no limite. */
@@ -48,6 +55,8 @@ export type RoleFormState = {
   error: string | null
   /** Nome do campo -> chave de roles.errors.*. */
   fieldErrors: Record<string, string>
+  /** Quantas pessoas impedem a mudança de "Para quem é" (audienceInUse). */
+  count?: number
 }
 export const INITIAL_ROLE_STATE: RoleFormState = { error: null, fieldErrors: {} }
 
@@ -57,6 +66,8 @@ const DB_ERRORS: Record<string, string> = {
   protected_role: 'protectedRole',
   role_name_taken: 'nameTaken',
   role_in_use: 'roleInUse',
+  role_audience_in_use: 'audienceInUse',
+  role_protected: 'protectedRole',
   restricted_permission: 'restrictedPermission',
   permission_dependency: 'permissionDependency',
   invalid_value: 'invalidValue',
@@ -77,4 +88,5 @@ export type RoleSummary = {
   is_protected: boolean
   members: number
   areas_granted: number
+  audience: RoleAudience
 }

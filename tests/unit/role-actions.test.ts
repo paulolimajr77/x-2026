@@ -7,7 +7,11 @@ import { INITIAL_ROLE_STATE } from '@/lib/roles/schema'
 const ORG = 'b0000000-0000-4000-8000-00000000000b'
 const ID = 'c0000000-0000-4000-8000-00000000000c'
 
-const db = vi.hoisted(() => ({ admin: false, calls: [] as string[] }))
+const db = vi.hoisted(() => ({
+  admin: false,
+  calls: [] as string[],
+  saveError: null as { message: string; details: string } | null,
+}))
 vi.mock('@/lib/tenancy/active-org', () => ({
   getActiveOrg: async () => ({ id: 'b0000000-0000-4000-8000-00000000000b' }),
 }))
@@ -16,7 +20,10 @@ vi.mock('@/lib/supabase/server', () => ({
   createAuditedServerClient: async () => ({
     rpc: async (fn: string) => {
       db.calls.push(fn)
-      return { data: fn === 'is_clinic_admin' ? db.admin : null, error: null }
+      return {
+        data: fn === 'is_clinic_admin' ? db.admin : null,
+        error: fn === 'save_role' ? db.saveError : null,
+      }
     },
   }),
 }))
@@ -31,6 +38,7 @@ const form = () => {
   const data = new FormData()
   data.set('name', 'Recepção')
   data.set('grants', '[]')
+  data.set('audience', 'administrative')
   return data
 }
 
@@ -38,12 +46,23 @@ describe('só o administrador grava perfis', () => {
   beforeEach(() => {
     db.admin = false
     db.calls = []
+    db.saveError = null
   })
 
   it('quem não é administrador é recusado antes de gravar', async () => {
     expect((await saveRole(ORG, null, INITIAL_ROLE_STATE, form())).error).toBe('forbidden')
     expect((await deleteRole(ORG, ID)).error).toBe('forbidden')
     expect(db.calls).toEqual(['is_clinic_admin', 'is_clinic_admin'])
+  })
+
+  it('"perfil em uso por outro tipo" volta com a contagem de pessoas', async () => {
+    db.admin = true
+    db.saveError = { message: 'role_audience_in_use', details: '2' }
+    expect(await saveRole(ORG, ID, INITIAL_ROLE_STATE, form())).toEqual({
+      error: 'audienceInUse',
+      fieldErrors: {},
+      count: 2,
+    })
   })
 
   it('o administrador grava e exclui', async () => {

@@ -9,7 +9,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import type { AgendaColorKey } from '@/lib/agenda/colors'
 import { setMemberStatus, updateMember } from '@/lib/team/actions'
 import {
@@ -24,10 +23,12 @@ import {
 } from '@/lib/team/schema'
 import { CollaboratorTypeField } from './CollaboratorTypeField'
 import { MemberAvatar } from './MemberAvatar'
+import { RoleField, useRoleByType } from './RoleField'
 
 export function EditPanel({
   member,
   roles,
+  canEditRoles,
   usedByOthers,
   canDeactivate,
   isSelf,
@@ -35,6 +36,7 @@ export function EditPanel({
 }: {
   member: TeamRow
   roles: TeamRole[]
+  canEditRoles: boolean
   /** Cores de agenda dos outros ativos e convidados. */
   usedByOthers: AgendaColorKey[]
   /** Pessoa ativa que não é quem está logado. O servidor e o banco conferem de novo. */
@@ -47,6 +49,11 @@ export function EditPanel({
   const clinic = useRenderedClinic()
   const formId = useId()
   const name = member.full_name ?? member.email
+  const access = useRoleByType(
+    roles,
+    { type: member.collaborator_type, roleId: member.role_id ?? '' },
+    isSelf,
+  )
   const [openedColor] = useState<AgendaColorKey>(member.agenda_color)
   const [color, setColor] = useState<AgendaColorKey>(openedColor)
   const [confirming, setConfirming] = useState(false)
@@ -113,38 +120,17 @@ export function EditPanel({
             defaultValue={member.job_title ?? ''}
           />
         </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${formId}-role`}>{t('fields.role')}</Label>
-          {/* Na própria ficha o perfil é só leitura; o valor segue no formulário por um campo
-              escondido (campo desabilitado não vai). O banco recusa a troca de qualquer jeito. */}
-          {isSelf ? <input type="hidden" name="roleId" value={member.role_id ?? ''} /> : null}
-          <NativeSelect
-            id={`${formId}-role`}
-            name={isSelf ? undefined : 'roleId'}
-            defaultValue={member.role_id ?? ''}
-            disabled={isSelf}
-            aria-describedby={isSelf ? `${formId}-own` : undefined}
-            data-testid="team-edit-role"
-          >
-            {roles.map((r) => (
-              <NativeSelectOption key={r.id} value={r.id}>
-                {r.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          {isSelf ? (
-            <p
-              id={`${formId}-own`}
-              className="text-xs text-muted-foreground"
-              data-testid="team-edit-own-access"
-            >
-              {t('edit.ownAccess')}
-            </p>
-          ) : null}
-        </div>
         {/* Só o Administrador(a) edita a equipe: o dono-médico pode se marcar como profissional
             de saúde (aparece na agenda), então o tipo dele continua editável. */}
-        <CollaboratorTypeField initial={member.collaborator_type} />
+        <CollaboratorTypeField initial={member.collaborator_type} onChange={access.changeType} />
+        <RoleField
+          selection={access}
+          canEditRoles={canEditRoles}
+          readOnly={isSelf}
+          error={state.fieldErrors.roleId ? text(state.fieldErrors.roleId) : null}
+          hint={isSelf ? t('edit.ownAccess') : undefined}
+          testId="team-edit-role"
+        />
         <div className="grid gap-4 tab:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${formId}-council`}>{t('fields.council')}</Label>
