@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  PATIENT_FILTERS,
-  listHref,
-  parseListParams,
-  sessionsPercent,
-} from '@/lib/patients/list'
+import { PATIENT_FILTERS, listHref, parseListParams, sessionsPercent } from '@/lib/patients/list'
 
 describe('parâmetros da lista de pacientes', () => {
   it('sem nada na URL: busca vazia, "Ativos" e primeira página', () => {
@@ -67,9 +62,7 @@ describe('link da lista de pacientes', () => {
   })
 
   it('codifica o que não é seguro na URL', () => {
-    expect(listHref({ q: 'a&b=c', filter: 'active', page: 1 })).toBe(
-      '/pacientes?q=a%26b%3Dc',
-    )
+    expect(listHref({ q: 'a&b=c', filter: 'active', page: 1 })).toBe('/pacientes?q=a%26b%3Dc')
   })
 })
 
