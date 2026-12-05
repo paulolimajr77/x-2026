@@ -43,7 +43,9 @@ export function AppointmentCard({
   const time = clockTime(a.startMin)
   const faded = a.status === 'cancelled' || a.status === 'no_show'
   const status = faded ? t(`status.${a.status}`) : null
-  const charge = t(`charge.${a.charge}`)
+  const charge = a.session
+    ? t('charge.packageSession', { number: a.session.number, total: a.session.total })
+    : t(`charge.${a.charge}`)
   const full = [status, `${time} ${a.patient}`, a.service, professional.name, charge]
     .filter(Boolean)
     .join(' · ')
@@ -92,6 +94,9 @@ export function AppointmentCard({
               </span>
               {status ? <span className={cn(LINE, 'font-bold')}>{status}</span> : null}
               <span className={LINE}>{a.patientShort}</span>
+              {a.session ? (
+                <span className={cn(LINE, 'text-muted-foreground')}>{charge}</span>
+              ) : null}
               <span className={cn(LINE, 'text-muted-foreground')}>
                 {shortName(professional.name)}
               </span>

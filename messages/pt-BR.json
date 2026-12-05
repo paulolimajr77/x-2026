@@ -1824,6 +1824,7 @@
       "single": "Avulso",
       "courtesy": "Cortesia",
       "package": "Pacote",
+      "packageSession": "Pacote {number} de {total}",
       "plan": "Plano"
     },
     "status": {

@@ -36,6 +36,8 @@ export type AppointmentDetail = {
   professional: { id: string; name: string }
   room: { id: string; name: string } | null
   chargeKind: ChargeKind
+  /** Número da sessão na venda de pacote; nulo fora de pacote ou sem número. */
+  session: { number: number; total: number } | null
   saleId: string | null
   /** Do lançamento do próprio atendimento; nulo = não tem. */
   chargeStatus: EntryStatus | null
@@ -126,40 +128,45 @@ export async function loadAppointmentDetail(
     ? grants.get('agenda.change_status')?.level
     : undefined
 
-  const [labels, service, room, directory, chargeStatus, entryRead, options] = await Promise.all([
-    db.rpc('patient_labels', { p_org: org.id, p_ids: [row.patient_id] }),
-    db
-      .from('services')
-      .select('id, name, duration_min')
-      .eq('id', row.service_id)
-      .eq('organization_id', org.id)
-      .maybeSingle(),
-    row.room_id
-      ? db
-          .from('rooms')
-          .select('id, name')
-          .eq('id', row.room_id)
-          .eq('organization_id', org.id)
-          .maybeSingle()
-      : null,
-    db.rpc('org_directory', { p_org: org.id }),
-    db.rpc('appointment_charge_status', { p_org: org.id, p_appointment_id: row.id }),
-    seeMoney
-      ? db
-          .from('finance_entries')
-          .select(ENTRY_COLUMNS)
-          .eq('appointment_id', row.id)
-          .eq('organization_id', org.id)
-          .maybeSingle()
-      : null,
-    canEdit ? loadScheduleOptions(db, org, userId, grants, 'agenda.edit') : null,
-  ])
+  const [labels, service, room, directory, chargeStatus, entryRead, options, sessionRead] =
+    await Promise.all([
+      db.rpc('patient_labels', { p_org: org.id, p_ids: [row.patient_id] }),
+      db
+        .from('services')
+        .select('id, name, duration_min')
+        .eq('id', row.service_id)
+        .eq('organization_id', org.id)
+        .maybeSingle(),
+      row.room_id
+        ? db
+            .from('rooms')
+            .select('id, name')
+            .eq('id', row.room_id)
+            .eq('organization_id', org.id)
+            .maybeSingle()
+        : null,
+      db.rpc('org_directory', { p_org: org.id }),
+      db.rpc('appointment_charge_status', { p_org: org.id, p_appointment_id: row.id }),
+      seeMoney
+        ? db
+            .from('finance_entries')
+            .select(ENTRY_COLUMNS)
+            .eq('appointment_id', row.id)
+            .eq('organization_id', org.id)
+            .maybeSingle()
+        : null,
+      canEdit ? loadScheduleOptions(db, org, userId, grants, 'agenda.edit') : null,
+      row.charge_kind === 'package' && row.sale_id !== null
+        ? db.rpc('session_numbers', { p_org: org.id, p_appointment_ids: [row.id] })
+        : null,
+    ])
   if (labels.error) fail('o paciente', labels.error)
   if (service.error) fail('o serviço', service.error)
   if (room?.error) fail('a sala', room.error)
   if (directory.error) fail('a equipe', directory.error)
   if (chargeStatus.error) fail('a situação da cobrança', chargeStatus.error)
   if (entryRead?.error) fail('o lançamento', entryRead.error)
+  if (sessionRead?.error) fail('a sessão do pacote', sessionRead.error)
 
   const label = (
     labels.data as { full_name: string; preferred_name: string | null; phone_e164: string | null }[]
@@ -171,6 +178,13 @@ export async function loadAppointmentDetail(
   const serviceRow = service.data as { id: string; name: string; duration_min: number } | null
   const serviceName = serviceRow?.name ?? unknown.service
   const roomRow = (room?.data ?? null) as { id: string; name: string } | null
+  const sessionRow = (
+    (sessionRead?.data ?? []) as {
+      appointment_id: string
+      session_number: number
+      session_total: number
+    }[]
+  )[0]
 
   const entryRow = (entryRead?.data ?? null) as unknown as EntryRow | null
   const entry = entryRow
@@ -225,6 +239,9 @@ export async function loadAppointmentDetail(
     professional: { id: row.professional_user_id, name: nameOf(row.professional_user_id) },
     room: roomRow,
     chargeKind: row.charge_kind,
+    session: sessionRow
+      ? { number: sessionRow.session_number, total: sessionRow.session_total }
+      : null,
     saleId: row.sale_id,
     chargeStatus: (chargeStatus.data as EntryStatus | null) || null,
     seeMoney,
