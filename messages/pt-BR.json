@@ -1541,7 +1541,18 @@
       "patient": "Paciente",
       "phone": "Telefone",
       "status": "Situação",
-      "actions": "Ações"
+      "actions": "Ações",
+      "lastVisit": "Última visita",
+      "plan": "Pacote ou plano",
+      "noPlan": "—",
+      "noVisits": "Sem visitas",
+      "today": "hoje",
+      "yesterday": "ontem",
+      "daysAgo": "há {days, plural, one {# dia} other {# dias}}",
+      "sessionsLeft": "{remaining, plural, one {# restante} other {# restantes}} de {total}",
+      "planOthers": "+{count}",
+      "whatsapp": "Abrir WhatsApp de {name}",
+      "planOthersLabel": "{count, plural, one {mais # pacote ou plano} other {mais # pacotes ou planos}}"
     },
     "status": {
       "active": "Ativo",
@@ -1549,12 +1560,18 @@
     },
     "dependentOf": "Dependente de {name}",
     "noPhone": "Sem telefone",
-    "count": "Mostrando {shown} de {total, plural, one {# paciente} other {# pacientes}}",
+    "count": "Mostrando {from}–{to} de {total}",
     "empty": {
       "title": "Nenhum paciente ainda",
       "description": "Cadastre o primeiro paciente com nome e telefone. O resto pode vir depois.",
       "noResults": "Nenhum paciente encontrado",
-      "noResultsDescription": "Confira o que foi digitado ou limpe a busca."
+      "noResultsDescription": "Confira o que foi digitado. A busca vale só no filtro marcado.",
+      "pageBeyond": "Esta página não tem pacientes",
+      "pageBeyondDescription": "A lista mudou ou a página passou do fim.",
+      "firstPage": "Ver a primeira página",
+      "filtered": "Nenhum paciente neste filtro",
+      "filteredDescription": "Escolha outro filtro acima.",
+      "seeActive": "Ver ativos"
     },
     "form": {
       "title": "Novo paciente",
@@ -1732,7 +1749,28 @@
     },
     "newSale": "Nova venda",
     "rowMenu": "Ações de {name}",
-    "schedule": "Agendar"
+    "schedule": "Agendar",
+    "filters": {
+      "label": "Filtrar por situação",
+      "active": "Ativos",
+      "inactive": "Inativos",
+      "withAppointments": "Com atendimentos",
+      "withoutAppointments": "Sem atendimentos"
+    },
+    "indicators": {
+      "active": "Ativos",
+      "needReturn": "Precisam de retorno",
+      "withAppointments": "Com atendimentos",
+      "newThisMonth": "Novos no mês"
+    },
+    "headerMenu": {
+      "needReturn": "Ver quem precisa de retorno",
+      "needReturnDescription": "Pacientes ativos sem visita há 60 dias ou mais e sem próxima marcação."
+    },
+    "pagination": {
+      "previous": "Anterior",
+      "next": "Próxima"
+    }
   },
   "agenda": {
     "title": "Agenda",
