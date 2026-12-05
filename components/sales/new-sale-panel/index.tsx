@@ -53,12 +53,15 @@ export function NewSalePanel({
   patient: initialPatient = null,
   onClose,
   onRegistered,
+  link,
 }: {
   options: SaleOptions
   /** Paciente já escolhido (vindo da lista de pacientes). */
   patient?: PatientLabel | null
   onClose: () => void
   onRegistered: () => void
+  /** "Vender um pacote novo": o atendimento já marcado que vira a 1ª sessão. */
+  link?: { appointmentId: string; serviceId: string }
 }) {
   const t = useTranslations('sales.panel')
   const te = useTranslations('sales.errors')
@@ -72,7 +75,7 @@ export function NewSalePanel({
   const [patient, setPatient] = useState<PatientLabel | null>(initialPatient)
   const [creatingPatient, setCreatingPatient] = useState(false)
   const [createdName, setCreatedName] = useState<string | null>(null)
-  const [serviceId, setServiceId] = useState('')
+  const [serviceId, setServiceId] = useState(link?.serviceId ?? '')
   const [chosenKind, setChosenKind] = useState<SaleKind>('package')
   const [quantity, setQuantity] = useState(5)
   const [planMonths, setPlanMonths] = useState(1)
@@ -102,13 +105,15 @@ export function NewSalePanel({
   const [checked, setChecked] = useState<{ key: string; issues: SlotIssue[][] } | null>(null)
 
   const service = services.find((s) => s.id === serviceId) ?? null
-  const kind: SaleKind =
-    service && service.sellsPackage !== service.sellsPlan
+  const kind: SaleKind = link
+    ? 'package'
+    : service && service.sellsPackage !== service.sellsPlan
       ? service.sellsPackage
         ? 'package'
         : 'plan'
       : chosenKind
-  const sold = service !== null && (service.sellsPackage || service.sellsPlan)
+  const sold =
+    service !== null && (link ? service.sellsPackage : service.sellsPackage || service.sellsPlan)
   const canSchedule = options.canSchedule
 
   // ---- A conta (prévia) --------------------------------------------------------------------
@@ -268,6 +273,7 @@ export function NewSalePanel({
     const draft = {
       ...baseInput,
       scheduleNow: scheduling,
+      ...(link ? { linkAppointmentId: link.appointmentId } : {}),
       ...(typedDiscount != null ? { discountCents: typedDiscount } : {}),
       ...(mode === 'installments' && edited
         ? {
@@ -360,8 +366,8 @@ export function NewSalePanel({
       <SidePanel
         open
         onClose={onClose}
-        title={t('title')}
-        subtitle={t('subtitle')}
+        title={t(link ? 'linkTitle' : 'title')}
+        subtitle={t(link ? 'linkHint' : 'subtitle')}
         actionLabel={title}
         actionFormId={formId}
         actionDisabled={pending}
@@ -378,12 +384,20 @@ export function NewSalePanel({
           {error ? <Alert variant="danger">{error}</Alert> : null}
 
           <div className="flex flex-col gap-2">
-            <PatientPicker
-              name="patient_id"
-              label={t('patient')}
-              selected={patient}
-              onSelect={setPatient}
-            />
+            {link ? (
+              // O paciente é o do atendimento: não se troca.
+              <p className="text-sm">
+                <span className="font-bold text-ink">{t('patient')}: </span>
+                {patient?.full_name}
+              </p>
+            ) : (
+              <PatientPicker
+                name="patient_id"
+                label={t('patient')}
+                selected={patient}
+                onSelect={setPatient}
+              />
+            )}
             {!patient && options.patientForm ? (
               <Button
                 type="button"
@@ -406,6 +420,7 @@ export function NewSalePanel({
             <NativeSelect
               id={`${formId}-service`}
               value={serviceId}
+              disabled={Boolean(link)}
               onChange={(e) => chooseService(e.target.value)}
             >
               <NativeSelectOption value="">{t('chooseService')}</NativeSelectOption>
@@ -427,7 +442,7 @@ export function NewSalePanel({
 
           {service && sold ? (
             <>
-              {service.sellsPackage && service.sellsPlan ? (
+              {!link && service.sellsPackage && service.sellsPlan ? (
                 <Choice<SaleKind>
                   label={t('kind')}
                   value={kind}
@@ -649,7 +664,7 @@ export function NewSalePanel({
                 <p>
                   {scheduling && slots.length > 0
                     ? t('summaryAppointments', { count: slots.length })
-                    : t('summaryNoAppointments')}
+                    : t(link ? 'linkHint' : 'summaryNoAppointments')}
                 </p>
                 <p>
                   {t('summaryPayment')}: {t(`modes.${mode}`)}

@@ -20,6 +20,7 @@ import {
   visibleDays,
   type DateNames,
 } from '@/lib/agenda/view'
+import { AppointmentPanel } from './appointment-panel'
 import { DayGrid } from './day-grid'
 import { MiniCalendar } from './mini-calendar'
 import { MonthGrid } from './month-grid'
@@ -93,6 +94,8 @@ export function AgendaScreen({
   // O formulário "Agendar atendimento": nulo = fechado.
   const [scheduling, setScheduling] = useState<SchedulePrefill | null>(null)
   const [created, setCreated] = useState(false)
+  // O painel do atendimento: o id do cartão clicado.
+  const [opened, setOpened] = useState<string | null>(null)
   const openSchedule = (prefill: SchedulePrefill) => {
     setCreated(false)
     setScheduling(prefill)
@@ -184,6 +187,7 @@ export function AgendaScreen({
         names={names}
         canManage={canManageRooms}
         onSlot={onSlot}
+        onOpen={setOpened}
       />
     )
   } else if (view === 'day') {
@@ -197,6 +201,7 @@ export function AgendaScreen({
         names={names}
         single={phone}
         onSlot={onSlot}
+        onOpen={setOpened}
       />
     )
   } else if (view) {
@@ -209,6 +214,7 @@ export function AgendaScreen({
         names={names}
         wide={view === 'week'}
         onSlot={onSlot}
+        onOpen={setOpened}
         onlyProfessional={chosen.length === 1 ? chosen[0].id : undefined}
         // Em 3 dias no celular a coluna não comporta três: um cartão e o "+N".
         capMax={view === 'three_days' && phone ? 2 : 3}
@@ -274,6 +280,9 @@ export function AgendaScreen({
           {grid}
         </section>
       </div>
+      {opened ? (
+        <AppointmentPanel key={opened} appointmentId={opened} onClose={() => setOpened(null)} />
+      ) : null}
       {scheduling && schedule ? (
         <SchedulePanel
           options={schedule}

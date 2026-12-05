@@ -48,11 +48,13 @@ function Column({
   bounds,
   professionals,
   onSlot,
+  onOpen,
 }: {
   column: GridColumn
   bounds: Bounds
   professionals: ReadonlyMap<string, Professional>
   onSlot?: (slot: FreeSlot) => void
+  onOpen: (id: string) => void
 }) {
   const t = useTranslations('agenda')
   const items = column.items.map((a) => ({
@@ -107,6 +109,7 @@ function Column({
               appointment={a}
               professional={professionals.get(a.professionalId)!}
               narrow={width >= 3}
+              onOpen={onOpen}
               style={{
                 ...down(bounds, a.startMin, a.startMin + a.durationMin),
                 ...across(col, width),
@@ -149,6 +152,7 @@ export function TimeGrid({
   professionals,
   widths,
   onSlot,
+  onOpen,
 }: {
   columns: GridColumn[]
   bounds: Bounds
@@ -157,6 +161,8 @@ export function TimeGrid({
   widths: string
   /** Quem pode agendar: clicar num horário livre abre o formulário. */
   onSlot?: (slot: FreeSlot) => void
+  /** Clicar num atendimento abre o painel dele. */
+  onOpen: (id: string) => void
 }) {
   const hours: number[] = []
   for (let m = bounds.startMin; m < bounds.endMin; m += SLOT) {
@@ -218,6 +224,7 @@ export function TimeGrid({
             bounds={bounds}
             professionals={professionals}
             onSlot={onSlot}
+            onOpen={onOpen}
           />
         ))}
       </div>

@@ -17,6 +17,7 @@ export function DayGrid({
   professionals,
   names,
   onSlot,
+  onOpen,
   single,
 }: {
   day: AgendaDay
@@ -28,6 +29,7 @@ export function DayGrid({
   professionals: ReadonlyMap<string, Professional>
   names: DateNames
   onSlot?: (slot: FreeSlot) => void
+  onOpen: (id: string) => void
   single: boolean
 }) {
   const t = useTranslations('agenda')
@@ -41,6 +43,7 @@ export function DayGrid({
   return (
     <TimeGrid
       onSlot={onSlot}
+      onOpen={onOpen}
       bounds={bounds}
       professionals={professionals}
       widths={merged ? '[--col:0px]' : '[--col:140px]'}
