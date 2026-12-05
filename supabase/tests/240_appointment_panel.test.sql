@@ -4,7 +4,7 @@
 -- atendimento. Inclui o isolamento A x B, o alcance "só os meus" e quem não vê o financeiro.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(69);
+select plan(72);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal (Lisboa), B = Brasil
@@ -327,6 +327,19 @@ select throws_ok($$ select public.register_sale(pg_temp.org('b'),
     '[]'::jsonb, '[]'::jsonb, pg_temp.appt('13')) $$,
   'appointment_not_found', 'venda de B não leva atendimento de A');
 select is(pg_temp.charge('13'), '25000,pending,avulso', 'o atendimento de A não mudou');
+
+-- Tela desatualizada: outra pessoa já mexeu no atendimento. Sem isto nasceriam duas vendas.
+select pg_temp.act_as('01');
+select throws_ok($$ select public.register_sale(pg_temp.org('a'),
+    jsonb_build_object('client_request_id', '24000000-0000-4000-8000-00000000e008',
+      'patient_id', 'f2400000-0000-4000-8000-0000000000a1',
+      'service_id', 'e2400000-0000-4000-8000-0000000000a1', 'kind', 'package', 'quantity', 5,
+      'full_price_cents', 65000, 'discount_cents', 0, 'total_cents', 65000,
+      'unit_price_cents', 13000, 'payment_mode', 'per_session'),
+    '[]'::jsonb, '[]'::jsonb, pg_temp.appt('13'), '2000-01-01T00:00:00Z'::timestamptz) $$,
+  'appointment_changed', 'venda ligada com o atendimento já mudado é recusada');
+select is(pg_temp.sale_count('24000000-0000-4000-8000-00000000e008'), 0, 'nada é vendido');
+select is(pg_temp.charge('13'), '25000,pending,avulso', 'o atendimento segue como estava');
 
 -- ===========================================================================
 -- Exclusão

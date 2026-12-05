@@ -2445,7 +2445,8 @@
       "categoryArchived": "A categoria de receitas de vendas está arquivada. Reative-a no financeiro.",
       "chargeAlreadyPaid": "A cobrança avulsa desse atendimento já foi paga: ele não pode virar a 1ª sessão.",
       "appointmentCancelled": "O atendimento está desmarcado: não pode virar a 1ª sessão.",
-      "appointmentNotFound": "Atendimento não encontrado ou sem permissão para alterá-lo."
+      "appointmentNotFound": "Atendimento não encontrado ou sem permissão para alterá-lo.",
+      "appointmentChanged": "O atendimento mudou enquanto a tela estava aberta. Feche e abra de novo."
     }
   }
 }

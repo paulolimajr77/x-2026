@@ -41,6 +41,8 @@ const SaleDraft = z.object({
   serviceId: uuid,
   // "Vender um pacote novo": o atendimento já marcado que vira a 1ª sessão (painel dele).
   linkAppointmentId: uuid.optional(),
+  // O instante em que a tela viu o atendimento: sem ele não se vende por cima de outra mudança.
+  linkSeenUpdatedAt: z.string().max(40).optional(),
   kind: z.enum(['package', 'plan']),
   // A pessoa escolheu "Agendar agora": sem atendimentos a venda não é gravada (não vende "sem marcar").
   scheduleNow: z.boolean().optional(),
@@ -109,6 +111,7 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['category_archived', 'categoryArchived'],
   ['charge_already_paid', 'chargeAlreadyPaid'],
   ['appointment_cancelled', 'appointmentCancelled'],
+  ['appointment_changed', 'appointmentChanged'],
   ['appointment_not_found', 'appointmentNotFound'],
 ]
 
@@ -152,6 +155,8 @@ export async function registerSale(renderedOrgId: string, draft: unknown): Promi
   if (!parsed.success) return refuse('invalidValue')
   const input = parsed.data
   if (input.scheduleNow && (input.appointments?.length ?? 0) === 0) return refuse('invalidValue')
+  const seenAt = input.linkSeenUpdatedAt
+  if (input.linkAppointmentId && !seenAt) return refuse('invalidValue')
 
   const [service, tiers, terms] = await Promise.all([
     client
@@ -222,7 +227,9 @@ export async function registerSale(renderedOrgId: string, draft: unknown): Promi
     p_sale: rpc.sale,
     p_installments: rpc.installments,
     p_appointments: rpc.appointments,
-    ...(input.linkAppointmentId ? { p_link_appointment_id: input.linkAppointmentId } : {}),
+    ...(input.linkAppointmentId
+      ? { p_link_appointment_id: input.linkAppointmentId, p_link_seen_updated_at: seenAt }
+      : {}),
   })
   if (error) return dbFailure(error, org.id)
 

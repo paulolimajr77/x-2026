@@ -61,7 +61,7 @@ export function NewSalePanel({
   onClose: () => void
   onRegistered: () => void
   /** "Vender um pacote novo": o atendimento já marcado que vira a 1ª sessão. */
-  link?: { appointmentId: string; serviceId: string }
+  link?: { appointmentId: string; serviceId: string; seenUpdatedAt: string }
 }) {
   const t = useTranslations('sales.panel')
   const te = useTranslations('sales.errors')
@@ -273,7 +273,9 @@ export function NewSalePanel({
     const draft = {
       ...baseInput,
       scheduleNow: scheduling,
-      ...(link ? { linkAppointmentId: link.appointmentId } : {}),
+      ...(link
+        ? { linkAppointmentId: link.appointmentId, linkSeenUpdatedAt: link.seenUpdatedAt }
+        : {}),
       ...(typedDiscount != null ? { discountCents: typedDiscount } : {}),
       ...(mode === 'installments' && edited
         ? {

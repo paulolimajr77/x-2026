@@ -212,7 +212,11 @@ export function PackagePanel({
           preferred_name: detail.patient.preferredName,
           phone_last4: null,
         }}
-        link={{ appointmentId: detail.id, serviceId: detail.service.id }}
+        link={{
+          appointmentId: detail.id,
+          serviceId: detail.service.id,
+          seenUpdatedAt: detail.updatedAt,
+        }}
         onRegistered={() => {}}
         onClose={onClose}
       />

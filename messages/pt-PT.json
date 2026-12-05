@@ -2445,7 +2445,8 @@
       "categoryArchived": "A categoria de receitas de vendas está arquivada. Reative-a no financeiro.",
       "chargeAlreadyPaid": "A cobrança avulsa dessa marcação já foi paga: não pode passar a 1.ª sessão.",
       "appointmentCancelled": "A marcação está desmarcada: não pode passar a 1.ª sessão.",
-      "appointmentNotFound": "Marcação não encontrada ou sem permissão para a alterar."
+      "appointmentNotFound": "Marcação não encontrada ou sem permissão para a alterar.",
+      "appointmentChanged": "A marcação mudou enquanto o ecrã estava aberto. Feche e abra de novo."
     }
   }
 }

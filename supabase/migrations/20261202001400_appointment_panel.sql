@@ -142,7 +142,7 @@ drop function public.register_sale(uuid, jsonb, jsonb, jsonb);
 
 create function public.register_sale(
   p_org uuid, p_sale jsonb, p_installments jsonb, p_appointments jsonb,
-  p_link_appointment_id uuid default null
+  p_link_appointment_id uuid default null, p_link_seen_updated_at timestamptz default null
 )
 returns uuid
 language plpgsql
@@ -208,7 +208,9 @@ begin
                   and a.status = 'cancelled') then
       raise exception using errcode = '22023', message = 'appointment_cancelled';
     end if;
-    perform public.move_appointment_to_sale(p_org, p_link_appointment_id, v_sale_id);
+    -- Com o instante que a tela viu: se outra pessoa já mexeu, nada é vendido.
+    perform public.move_appointment_to_sale(
+      p_org, p_link_appointment_id, v_sale_id, p_link_seen_updated_at);
   end if;
 
   if jsonb_array_length(v_appts) > 0 then
@@ -228,9 +230,9 @@ begin
 end;
 $$;
 
-revoke all on function public.register_sale(uuid, jsonb, jsonb, jsonb, uuid)
+revoke all on function public.register_sale(uuid, jsonb, jsonb, jsonb, uuid, timestamptz)
   from public, anon, authenticated, service_role;
-grant execute on function public.register_sale(uuid, jsonb, jsonb, jsonb, uuid) to authenticated;
+grant execute on function public.register_sale(uuid, jsonb, jsonb, jsonb, uuid, timestamptz) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Pendente ou Pago, sem valor, para quem vê o atendimento. security definer: quem vê a agenda nem

@@ -116,22 +116,38 @@ describe('registerSale: vender um pacote a partir de um atendimento', () => {
     firstDue: '2027-03-01',
   }
   const LINK = 'c0000000-0000-4000-8000-0000000000bb'
+  const SEEN = '2027-03-01T10:00:00.000001+00:00'
+  const linked = { ...draft, linkAppointmentId: LINK, linkSeenUpdatedAt: SEEN }
 
   it('manda o atendimento ao banco; sem ele o pedido é o de sempre', async () => {
-    await sales.registerSale(ORG, { ...draft, linkAppointmentId: LINK })
+    await sales.registerSale(ORG, linked)
     expect(spies.rpc.mock.lastCall?.[0]).toBe('register_sale')
-    expect(spies.rpc.mock.lastCall?.[1]).toMatchObject({ p_org: ORG, p_link_appointment_id: LINK })
+    expect(spies.rpc.mock.lastCall?.[1]).toMatchObject({
+      p_org: ORG,
+      p_link_appointment_id: LINK,
+      p_link_seen_updated_at: SEEN,
+    })
     await sales.registerSale(ORG, draft)
     expect(spies.rpc.mock.lastCall?.[1]).not.toHaveProperty('p_link_appointment_id')
+  })
+
+  it('sem o instante que a tela viu o atendimento não se vende por cima dele', async () => {
+    spies.rpc.mockClear()
+    expect(await sales.registerSale(ORG, { ...draft, linkAppointmentId: LINK })).toMatchObject({
+      ok: false,
+      error: 'invalidValue',
+    })
+    expect(spies.rpc).not.toHaveBeenCalled()
   })
 
   it.each([
     ['charge_already_paid', 'chargeAlreadyPaid'],
     ['appointment_cancelled', 'appointmentCancelled'],
     ['appointment_not_found', 'appointmentNotFound'],
+    ['appointment_changed', 'appointmentChanged'],
   ])('erro do banco %s vira texto', async (message, key) => {
     spies.rpc.mockResolvedValueOnce({ error: { message, code: '23514' } })
-    expect(await sales.registerSale(ORG, { ...draft, linkAppointmentId: LINK })).toMatchObject({
+    expect(await sales.registerSale(ORG, linked)).toMatchObject({
       ok: false,
       error: key,
     })
