@@ -75,6 +75,18 @@ export default async function PatientsPage({
   const total = rows.length > 0 ? Number(rows[0].total_count) : 0
   const indicator = ((indicatorResult.data ?? []) as PatientIndicatorRpcRow[])[0]
 
+  // Lista vazia sem busca: "nenhum paciente ainda" só quando não há mesmo nenhum (sob RLS).
+  let hasPatients = rows.length > 0 || q !== '' || page > 1
+  if (!hasPatients) {
+    const { count, error } = await db
+      .from('patients')
+      .select('id', { count: 'exact', head: true })
+      .eq('organization_id', org.id)
+      .is('archived_at', null)
+    if (error) throw new Error(`Pacientes: falha ao contar: ${error.message}`)
+    hasPatients = (count ?? 0) > 0
+  }
+
   // Quem responde pelos dependentes da página (pode não estar nela). A leitura é sob RLS; quando
   // o responsável não é visível para quem olha, o nome simplesmente não aparece.
   const responsibleOf = new Map<string, string>()
@@ -153,6 +165,7 @@ export default async function PatientsPage({
             withAppointments: indicator?.with_appointments ?? 0,
             newThisMonth: indicator?.new_this_month ?? 0,
           }}
+          hasPatients={hasPatients}
           canCreate={grants.has('patients.create')}
           canSeePackages={grants.has('patients.packages_view')}
           canManageLists={grants.has('clinic_settings.profile_edit')}

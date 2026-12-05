@@ -51,7 +51,9 @@ returns table (
   sessions_total integer,
   plan_name text,
   plan_sold_on date,
-  plan_others integer
+  plan_others integer,
+  needs_return boolean,
+  new_this_month boolean
 )
 language plpgsql
 stable
@@ -181,9 +183,13 @@ begin
     case when v_packages and b.sale_count > 0 then b.total_qty end,
     case when v_packages and b.sale_count > 0 then b.plan_name end,
     case when v_packages and b.sale_count > 0 then b.plan_sold_on end,
-    case when v_packages and b.sale_count > 0 then b.sale_count - 1 end
+    case when v_packages and b.sale_count > 0 then b.sale_count - 1 end,
+    b.needs_return,
+    b.new_this_month
     from base b
-   where case p_filter
+   -- Filtro nulo = a base inteira (os cartões contam todos de uma vez só).
+   where p_filter is null
+      or case p_filter
            when 'active' then b.status = 'active'
            when 'inactive' then b.status = 'inactive'
            when 'with_appointments' then b.has_appointments
@@ -200,7 +206,7 @@ revoke all on function app.patient_list_rows(uuid, text, text)
 
 -- ---------------------------------------------------------------------------
 -- Uma página da lista. O total é contado depois do filtro e da busca, antes do limite, e vai em
--- todas as linhas (inclusive quando o deslocamento passa do fim, aí sem linhas).
+-- todas as linhas; quando o deslocamento passa do fim, não vem linha nenhuma.
 -- ---------------------------------------------------------------------------
 create or replace function public.patient_list(
   p_org uuid, p_filter text, p_query text, p_limit int, p_offset int
@@ -230,7 +236,6 @@ as $$
 declare
   v_limit integer;
   v_offset integer;
-  v_total bigint;
 begin
   if p_org is null
      or (p_org in (select app.user_org_ids())) is not true
@@ -247,9 +252,6 @@ begin
   v_limit := least(greatest(coalesce(p_limit, 50), 1), 100);
   v_offset := greatest(coalesce(p_offset, 0), 0);
 
-  select count(*) into v_total
-    from app.patient_list_rows(p_org, p_filter, p_query);
-
   return query
     select
       b.id,
@@ -265,7 +267,7 @@ begin
       b.plan_name,
       b.plan_sold_on,
       b.plan_others,
-      v_total
+      count(*) over ()
       from app.patient_list_rows(p_org, p_filter, p_query) b
      order by b.full_name, b.id
      limit v_limit offset v_offset;
@@ -277,8 +279,8 @@ revoke all on function public.patient_list(uuid, text, text, int, int)
 grant execute on function public.patient_list(uuid, text, text, int, int) to authenticated;
 
 -- ---------------------------------------------------------------------------
--- Os quatro cartões. Cada número é a contagem do filtro correspondente sem busca: a mesma base
--- comum, para nunca divergir do total_count de public.patient_list. Sempre devolve uma linha.
+-- Os quatro cartões, numa leitura só. Cada número é a contagem do filtro correspondente sem busca,
+-- sobre a mesma base comum, para nunca divergir do total_count de public.patient_list. Sempre devolve uma linha.
 -- ---------------------------------------------------------------------------
 create or replace function public.patient_indicators(p_org uuid)
 returns table (
@@ -301,14 +303,11 @@ begin
 
   return query
     select
-      (select count(*)::integer
-         from app.patient_list_rows(p_org, 'active', null)),
-      (select count(*)::integer
-         from app.patient_list_rows(p_org, 'need_return', null)),
-      (select count(*)::integer
-         from app.patient_list_rows(p_org, 'with_appointments', null)),
-      (select count(*)::integer
-         from app.patient_list_rows(p_org, 'new_this_month', null));
+      (count(*) filter (where b.status = 'active'))::integer,
+      (count(*) filter (where b.needs_return))::integer,
+      (count(*) filter (where b.has_appointments))::integer,
+      (count(*) filter (where b.new_this_month))::integer
+      from app.patient_list_rows(p_org, null, null) b;
 end;
 $$;
 

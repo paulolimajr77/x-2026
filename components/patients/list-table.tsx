@@ -150,7 +150,12 @@ export function PatientListTable({
                         {p.planName}
                         {p.planOthers !== null && p.planOthers > 0 ? (
                           <span className="ml-1 text-xs font-normal text-muted-foreground">
-                            {t('table.planOthers', { count: p.planOthers })}
+                            <span aria-hidden="true">
+                              {t('table.planOthers', { count: p.planOthers })}
+                            </span>
+                            <span className="sr-only">
+                              {t('table.planOthersLabel', { count: p.planOthers })}
+                            </span>
                           </span>
                         ) : null}
                       </p>

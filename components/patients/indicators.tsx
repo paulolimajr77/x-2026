@@ -1,5 +1,6 @@
 'use client'
-// Os quatro cartões do topo da lista. Cada um leva à lista já filtrada, mantendo a busca.
+// Os quatro cartões do topo da lista. Cada número é do filtro inteiro, por isso o link não leva
+// a busca; o cartão do filtro ligado fica marcado.
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { listHref, type PatientFilter } from '@/lib/patients/list'
@@ -20,10 +21,10 @@ const CARDS = [
 
 export function PatientIndicators({
   indicators,
-  q,
+  filter,
 }: {
   indicators: PatientIndicatorsData
-  q: string
+  filter: PatientFilter
 }) {
   const t = useTranslations('patients')
 
@@ -32,8 +33,9 @@ export function PatientIndicators({
       {CARDS.map((card) => (
         <Link
           key={card.key}
-          href={listHref({ q, filter: card.filter, page: 1 })}
-          className="flex min-h-11 flex-col gap-0.5 rounded-xl border bg-card px-4 py-3 transition-colors hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+          href={listHref({ q: '', filter: card.filter, page: 1 })}
+          aria-current={filter === card.filter ? 'true' : undefined}
+          className="flex min-h-11 flex-col gap-0.5 rounded-xl border bg-card px-4 py-3 transition-colors hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid aria-current:border-primary aria-current:bg-primary-soft"
           data-testid={`patient-indicator-${card.key}`}
         >
           <span className="text-2xl leading-tight font-bold text-ink">{indicators[card.key]}</span>

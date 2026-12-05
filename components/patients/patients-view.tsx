@@ -32,6 +32,7 @@ export function PatientsView({
   filter,
   page,
   indicators,
+  hasPatients,
   canCreate,
   canSeePackages,
   canManageLists,
@@ -48,6 +49,8 @@ export function PatientsView({
   filter: PatientFilter
   page: number
   indicators: PatientIndicatorsData
+  /** Há algum paciente visível, em qualquer filtro. */
+  hasPatients: boolean
   canCreate: boolean
   canSeePackages: boolean
   canManageLists: boolean
@@ -93,7 +96,9 @@ export function PatientsView({
 
   const isEmpty = patients.length === 0
   const beyondEnd = isEmpty && page > 1
-  const noPatients = !beyondEnd && total === 0 && query === '' && filter === 'active'
+  const noPatients = !beyondEnd && !hasPatients
+  // Sem busca e sem ninguém: é o filtro que está vazio, não há o que "limpar".
+  const emptyFilter = !noPatients && query === ''
   const from = (page - 1) * PATIENT_PAGE_SIZE + 1
   const to = from + patients.length - 1
 
@@ -111,7 +116,7 @@ export function PatientsView({
         }
       />
 
-      <PatientIndicators indicators={indicators} q={query} />
+      <PatientIndicators indicators={indicators} filter={filter} />
 
       <Card className="gap-0 py-0 max-tab:py-0">
         <PatientFilters q={query} filter={filter} />
@@ -132,19 +137,31 @@ export function PatientsView({
         ) : isEmpty ? (
           <div className="p-3.5">
             <EmptyState
-              title={noPatients ? t('empty.title') : t('empty.noResults')}
+              title={
+                noPatients
+                  ? t('empty.title')
+                  : emptyFilter
+                    ? t('empty.filtered')
+                    : t('empty.noResults')
+              }
               description={
                 noPatients
                   ? canCreate
                     ? t('empty.description')
                     : undefined
-                  : t('empty.noResultsDescription')
+                  : emptyFilter
+                    ? t('empty.filteredDescription')
+                    : t('empty.noResultsDescription')
               }
               icon={noPatients ? <Users /> : <Search />}
               action={
                 noPatients && canCreate ? (
                   <Button type="button" onClick={() => setCreating(true)}>
                     {t('new')}
+                  </Button>
+                ) : emptyFilter && filter !== 'active' ? (
+                  <Button asChild>
+                    <Link href="/pacientes">{t('empty.seeActive')}</Link>
                   </Button>
                 ) : null
               }

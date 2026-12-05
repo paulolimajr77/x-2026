@@ -1551,7 +1551,8 @@
       "daysAgo": "há {days, plural, one {# dia} other {# dias}}",
       "sessionsLeft": "{remaining, plural, one {# restante} other {# restantes}} de {total}",
       "planOthers": "+{count}",
-      "whatsapp": "Abrir o WhatsApp de {name}"
+      "whatsapp": "Abrir o WhatsApp de {name}",
+      "planOthersLabel": "{count, plural, one {mais # pacote ou plano} other {mais # pacotes ou planos}}"
     },
     "status": {
       "active": "Ativo",
@@ -1564,10 +1565,13 @@
       "title": "Nenhum paciente ainda",
       "description": "Registe o primeiro paciente com nome e telemóvel. O resto pode vir depois.",
       "noResults": "Nenhum paciente encontrado",
-      "noResultsDescription": "Verifique o que escreveu ou limpe a pesquisa.",
+      "noResultsDescription": "Verifique o que escreveu. A pesquisa vale só no filtro marcado.",
       "pageBeyond": "Esta página não tem pacientes",
       "pageBeyondDescription": "A lista mudou ou a página passou do fim.",
-      "firstPage": "Ver a primeira página"
+      "firstPage": "Ver a primeira página",
+      "filtered": "Nenhum paciente neste filtro",
+      "filteredDescription": "Escolha outro filtro acima.",
+      "seeActive": "Ver ativos"
     },
     "form": {
       "title": "Novo paciente",
