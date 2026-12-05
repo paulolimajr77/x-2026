@@ -104,7 +104,9 @@ export function PatientListTable({
                 <div className="flex min-w-0 items-center gap-2.5">
                   <MemberAvatar name={p.name} className="max-tab:hidden" />
                   <div className="min-w-0">
-                    <p className="font-bold break-words text-ink">{p.name}</p>
+                    <Link href={`/pacientes/${p.id}`} className="font-bold break-words text-ink hover:underline">
+                      {p.name}
+                    </Link>
                     {p.email ? (
                       <p className="text-xs break-all text-muted-foreground">{p.email}</p>
                     ) : null}
