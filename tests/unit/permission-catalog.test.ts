@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import ptBR from '@/messages/pt-BR.json'
@@ -19,6 +19,21 @@ type CatalogRow = {
   levels: string[] | null
 }
 
+const MIGRATIONS = fileURLToPath(new URL('../../supabase/migrations/', import.meta.url))
+
+// Chaves que uma migration posterior passou a ter alcance.
+const scopedLater = (): Set<string> =>
+  new Set(
+    readdirSync(MIGRATIONS)
+      .filter((name) => name.endsWith('.sql'))
+      .flatMap((name) => [
+        ...readFileSync(MIGRATIONS + name, 'utf8').matchAll(
+          /^update public\.permission_catalog set has_scope = true where key = '([a-z_.]+)';/gm,
+        ),
+      ])
+      .map((m) => m[1]),
+  )
+
 const parseArray = (literal: string): string[] =>
   literal === '{}' ? [] : literal.replace(/^\{|\}$/g, '').split(',')
 
@@ -31,13 +46,14 @@ function readCatalogFromMigration(): CatalogRow[] {
   const block = sql.slice(start, sql.indexOf(';', start))
   const row =
     /\('([a-z_]+\.[a-z_]+)',\s*'([a-z_]+)',\s*'([a-z_.]+)',\s*'(\{[a-z_.,]*\})',\s*(true|false),\s*(true|false),\s*(null|'\{[a-z_,]*\}'),\s*\d+\)/g
+  const later = scopedLater()
   return [...block.matchAll(row)].map((m) => ({
     key: m[1],
     area: m[2],
     labelKey: m[3],
     dependsOn: parseArray(m[4]),
     restricted: m[5] === 'true',
-    hasScope: m[6] === 'true',
+    hasScope: m[6] === 'true' || later.has(m[1]),
     levels: m[7] === 'null' ? null : parseArray(m[7].slice(1, -1)),
   }))
 }
@@ -109,5 +125,6 @@ describe('catálogo de permissões', () => {
     expect(PERMISSIONS['files.view_usage'].area).toBe('files')
     expect(PERMISSIONS['agenda.change_status'].levels).toEqual(['none', 'via_record', 'free'])
     expect(PERMISSIONS['patients.finance_edit'].dependsOn).toEqual(['patients.finance_view'])
+    expect(PERMISSIONS['patients.view'].hasScope).toBe(true)
   })
 })

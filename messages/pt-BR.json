@@ -1342,6 +1342,7 @@
       "limitsDependents": "As permissões que dependem desta ficam limitadas a “{scope}”."
     },
     "scopeLabel": "Alcance: {name}",
+    "patientsScopeHelp": "Só os meus: pacientes que a pessoa atende ou cadastrou.",
     "levelLabel": "Nível: {name}",
     "copySuffix": "(cópia)",
     "duplicateNotice": "Cópia do perfil “{name}”. Confira os acessos e salve.",
