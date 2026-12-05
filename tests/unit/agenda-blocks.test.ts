@@ -114,8 +114,13 @@ describe('expandBlockRepetition', () => {
 
   it('Lisboa no verão é UTC+1 e São Paulo é sempre UTC-3', () => {
     expect(
-      expandBlockRepetition(rep({ startDate: '2027-07-06', endDate: '2027-07-06' }), 'Europe/Lisbon'),
-    ).toEqual([{ startsAt: at('2027-07-06T11:00:00.000Z'), endsAt: at('2027-07-06T12:00:00.000Z') }])
+      expandBlockRepetition(
+        rep({ startDate: '2027-07-06', endDate: '2027-07-06' }),
+        'Europe/Lisbon',
+      ),
+    ).toEqual([
+      { startsAt: at('2027-07-06T11:00:00.000Z'), endsAt: at('2027-07-06T12:00:00.000Z') },
+    ])
 
     expect(
       expandBlockRepetition(
@@ -128,7 +133,9 @@ describe('expandBlockRepetition', () => {
         }),
         'America/Sao_Paulo',
       ),
-    ).toEqual([{ startsAt: at('2027-01-06T11:00:00.000Z'), endsAt: at('2027-01-06T12:00:00.000Z') }])
+    ).toEqual([
+      { startsAt: at('2027-01-06T11:00:00.000Z'), endsAt: at('2027-01-06T12:00:00.000Z') },
+    ])
   })
 
   it('resultado em ordem crescente de início', () => {
@@ -229,10 +236,16 @@ describe('expandBlockRepetition', () => {
 
   it('mesmo dia: casa → 1 ocorrência; não casa → 0', () => {
     expect(
-      expandBlockRepetition(rep({ startDate: '2026-12-01', endDate: '2026-12-01' }), 'Europe/Lisbon'),
+      expandBlockRepetition(
+        rep({ startDate: '2026-12-01', endDate: '2026-12-01' }),
+        'Europe/Lisbon',
+      ),
     ).toHaveLength(1)
     expect(
-      expandBlockRepetition(rep({ startDate: '2026-12-02', endDate: '2026-12-02' }), 'Europe/Lisbon'),
+      expandBlockRepetition(
+        rep({ startDate: '2026-12-02', endDate: '2026-12-02' }),
+        'Europe/Lisbon',
+      ),
     ).toHaveLength(0)
   })
 
@@ -266,7 +279,17 @@ describe('validação da repetição', () => {
   })
 
   it('from fora do formato ou da faixa', () => {
-    for (const from of ['9:00', '09:0', '24:00', '12:60', '12:00:00', '', 'abc', '008:00', '-1:00']) {
+    for (const from of [
+      '9:00',
+      '09:0',
+      '24:00',
+      '12:60',
+      '12:00:00',
+      '',
+      'abc',
+      '008:00',
+      '-1:00',
+    ]) {
       expect(() => countBlockOccurrences(invalid({ from }))).toThrow('invalid_repetition')
       expect(() => expandBlockRepetition(invalid({ from }), 'Europe/Lisbon')).toThrow(
         'invalid_repetition',
@@ -297,7 +320,14 @@ describe('validação da repetição', () => {
   })
 
   it('startDate fora do formato ou de um dia que não existe', () => {
-    for (const startDate of ['2026-13-01', '2026-00-10', '2026-1-01', '01/12/2026', '', '2026-12-00']) {
+    for (const startDate of [
+      '2026-13-01',
+      '2026-00-10',
+      '2026-1-01',
+      '01/12/2026',
+      '',
+      '2026-12-00',
+    ]) {
       expect(() => countBlockOccurrences(invalid({ startDate }))).toThrow('invalid_repetition')
       expect(() => expandBlockRepetition(invalid({ startDate }), 'Europe/Lisbon')).toThrow(
         'invalid_repetition',
@@ -318,17 +348,21 @@ describe('validação da repetição', () => {
     expect(() => countBlockOccurrences(rep({ startDate: '2027-02-29' }))).toThrow(
       'invalid_repetition',
     )
-    expect(() => countBlockOccurrences(rep({ endDate: '2027-02-29' }))).toThrow('invalid_repetition')
+    expect(() => countBlockOccurrences(rep({ endDate: '2027-02-29' }))).toThrow(
+      'invalid_repetition',
+    )
     // 29/02 de ano bissexto é válido.
     expect(
-      countBlockOccurrences(rep({ weekdays: everyDay, startDate: '2028-02-29', endDate: '2028-02-29' })),
+      countBlockOccurrences(
+        rep({ weekdays: everyDay, startDate: '2028-02-29', endDate: '2028-02-29' }),
+      ),
     ).toBe(1)
   })
 
   it('endDate antes de startDate', () => {
-    expect(() => countBlockOccurrences(rep({ startDate: '2026-12-29', endDate: '2026-12-01' }))).toThrow(
-      'invalid_repetition',
-    )
+    expect(() =>
+      countBlockOccurrences(rep({ startDate: '2026-12-29', endDate: '2026-12-01' })),
+    ).toThrow('invalid_repetition')
     expect(() =>
       expandBlockRepetition(
         rep({ startDate: '2026-12-29', endDate: '2026-12-01' }),
