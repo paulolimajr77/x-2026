@@ -24,7 +24,9 @@ on conflict (user_id) do update set full_name = excluded.full_name;
 
 -- 01 admin de A; 02 inativo em A; 03 admin de B; 04 profissional de A (sem financeiro).
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
-select v.org, ('21600000-0000-4000-8000-0000000000' || v.n)::uuid, 'administrative', v.status,
+select v.org, ('21600000-0000-4000-8000-0000000000' || v.n)::uuid,
+       case when v.role_name = 'Profissional' then 'health_professional' else 'administrative' end,
+       v.status,
        (select r.id from public.roles r where r.organization_id = v.org and r.name = v.role_name)
   from (values
     ('a2160000-0000-4000-8000-00000000000a'::uuid, '01', 'active', 'Administrador(a)'),

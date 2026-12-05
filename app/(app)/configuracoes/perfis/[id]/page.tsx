@@ -24,7 +24,12 @@ export default async function RolePage({ params }: Props) {
         key={role.id}
         roleId={role.id}
         savedName={role.name}
-        initial={{ name: role.name, description: role.description, state: role.state }}
+        initial={{
+          name: role.name,
+          description: role.description,
+          audience: role.audience,
+          state: role.state,
+        }}
         readOnly={role.isProtected ? 'protected' : null}
         canEdit
         mine={[...grants.keys()]}

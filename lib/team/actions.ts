@@ -158,7 +158,11 @@ export async function inviteMember(
     p_job_title: v.jobTitle,
     p_message: v.message,
   })
-  if (added.error) return dbFailure(added.error, org.id)
+  if (added.error) {
+    // A lista de perfis pode ter mudado em outra aba: a tela volta a lê-la.
+    revalidatePath(PATH)
+    return dbFailure(added.error, org.id)
+  }
   // null = o banco não achou a conta (sem erro, para a tentativa contar no limite).
   if (!added.data) return fail('inviteFailed')
   revalidatePath(PATH)

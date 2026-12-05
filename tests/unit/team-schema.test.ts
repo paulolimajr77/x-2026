@@ -64,6 +64,7 @@ describe('mapTeamDbError', () => {
     ['forbidden', 'forbidden'],
     ['not_found', 'notFound'],
     ['not_invited', 'notInvited'],
+    ['role_audience_mismatch', 'roleAudienceMismatch'],
   ])('%s vira %s', (message, key) => {
     expect(mapTeamDbError({ message })).toBe(key)
   })

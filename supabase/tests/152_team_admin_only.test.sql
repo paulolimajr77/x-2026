@@ -14,6 +14,10 @@ insert into public.organizations (id, name, slug, country, currency, locale, tim
   ('b1520000-0000-4000-8000-00000000000b', 'Clínica B', 'teste-152-b', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon', 20);
 select app.seed_default_roles('a1520000-0000-4000-8000-00000000000a');
 select app.seed_default_roles('b1520000-0000-4000-8000-00000000000b');
+-- 1.7b: este teste liga o "Profissional" a vínculos administrativos; o público é testado no 165.
+update public.roles set audience = 'both'
+ where name = 'Profissional'
+   and organization_id in ('a1520000-0000-4000-8000-00000000000a', 'b1520000-0000-4000-8000-00000000000b');
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('15200000-0000-4000-8000-000000000001', 'admin.a@teste152.local', now()),

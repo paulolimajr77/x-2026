@@ -32,7 +32,8 @@ insert into auth.users (id, email) values
 
 update public.organizations set max_users = 50; -- limite do plano (1.6): este teste usa mais pessoas que o padrão
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
-select v.org, v.usr, 'administrative', v.status,
+select v.org, v.usr,
+       case when v.role_name = 'Profissional' then 'health_professional' else 'administrative' end, v.status,
        (select r.id from public.roles r where r.organization_id = v.org and r.name = v.role_name)
   from (values
     ('a3100000-0000-4000-8000-00000000000a'::uuid, '31000000-0000-4000-8000-000000000001'::uuid, 'active',   'Auditor'),
