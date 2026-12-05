@@ -350,3 +350,45 @@ test('Ver venda: painel só de leitura com o resumo da venda ligada ao lançamen
   await expect(panel).toContainText(f.sale.paymentModes.installments)
   await expect(panel).toContainText('02/03/2026')
 })
+
+test('quem criou e quem recebeu aparecem na lista e no painel', async ({ page }) => {
+  await login(page, OWNER.email)
+  await page.goto('/financeiro/lancamentos?mes=2099-03')
+  await page.getByRole('button', { name: f.newIncome }).first().click()
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel(f.panel.description).fill('Receita com autoria')
+  await panel.getByLabel(/^Valor/).fill('45')
+  await panel.getByLabel(f.panel.due).fill('2099-03-10')
+  await panel.getByRole('button', { name: f.panel.saveIncome }).click()
+  await expect(panel).toBeHidden()
+
+  const row = entries(page, 'income').filter({ hasText: 'Receita com autoria' })
+  await expect(row).toBeVisible()
+  await expect(row.getByTestId('entry-paid-by')).toHaveCount(0)
+
+  await row.getByRole('button', { name: f.item.markReceived }).click()
+  await page.getByRole('dialog').getByRole('combobox').last().selectOption('cash')
+  await page.getByRole('dialog').getByRole('button', { name: f.item.confirmReceipt }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+
+  await column(page, 'income')
+    .getByRole('button', { name: /Recebidos/ })
+    .click()
+  await expect(row.getByTestId('entry-paid-by')).toContainText(/^Recebido por .+ · \d{2}\/\d{2}/)
+
+  await row.getByTestId('entry-menu').click()
+  await item(page, f.item.edit).click()
+  const history = page.getByTestId('entry-history')
+  await expect(history).toContainText('Criado por ')
+  await expect(history).toContainText('Recebido por ')
+  await expect(history).not.toContainText(f.authorship.unknown)
+  await page.keyboard.press('Escape')
+
+  await row.getByTestId('entry-menu').click()
+  await item(page, f.item.reopen).click()
+  await page
+    .getByTestId('center-dialog')
+    .getByRole('button', { name: f.reopen.confirm, exact: true })
+    .click()
+  await expect(row.getByTestId('entry-paid-by')).toHaveCount(0)
+})

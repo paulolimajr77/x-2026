@@ -21,7 +21,14 @@ import {
   type EarlierOverdue,
   type FinanceEntry,
 } from '@/lib/finance/view'
-import { money, shortDay, useFinanceText, type CategoryOption, type Money } from './shared'
+import {
+  money,
+  shortDay,
+  useAuthorshipText,
+  useFinanceText,
+  type CategoryOption,
+  type Money,
+} from './shared'
 
 export type EntryActions = {
   can: MenuPermissions
@@ -48,6 +55,7 @@ function EntryItem({
 }) {
   const t = useTranslations('finance')
   const { categoryLabel } = useFinanceText()
+  const { paid: paidBy } = useAuthorshipText()(entry)
   const [menu, setMenu] = useState(false)
   const income = entry.kind === 'income'
   const state = entryState(entry, today)
@@ -161,6 +169,11 @@ function EntryItem({
           {money(signedCents(entry.kind, entry.amountCents), format)}
         </p>
       </div>
+      {paidBy ? (
+        <p className="text-xs break-words text-muted-foreground" data-testid="entry-paid-by">
+          {paidBy}
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex flex-wrap items-center gap-2 text-xs">
           {state === 'paid' ? (
