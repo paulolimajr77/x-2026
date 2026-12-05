@@ -294,7 +294,11 @@ export function BlockPanel({
             <NativeSelect
               id={`${id}-scope`}
               value={scope}
-              onChange={(e) => setScope(e.target.value as 'one' | 'series')}
+              onChange={(e) => {
+                setScope(e.target.value as 'one' | 'series')
+                // A confirmação valia para o alcance anterior.
+                setRemoving(false)
+              }}
             >
               <NativeSelectOption value="one">{t('scope.one')}</NativeSelectOption>
               <NativeSelectOption value="series">{t('scope.series')}</NativeSelectOption>

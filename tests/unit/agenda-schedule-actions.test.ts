@@ -40,7 +40,18 @@ vi.mock('@/lib/supabase/server', () => {
       then: (resolve: (value: unknown) => unknown) => resolve(result()),
       maybeSingle: async () => ({ data: (db.rows[table] ?? [])[0] ?? null, error: null }),
     }
-    for (const name of ['select', 'in', 'gte', 'gt', 'lt', 'limit', 'order', 'is', 'neq']) {
+    for (const name of [
+      'select',
+      'in',
+      'gte',
+      'gt',
+      'lt',
+      'limit',
+      'order',
+      'is',
+      'neq',
+      'range',
+    ]) {
       chain[name] = () => chain
     }
     chain.eq = (column: string, value: unknown) => {

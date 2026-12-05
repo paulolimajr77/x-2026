@@ -152,7 +152,13 @@ test('Enter num horário livre abre o Agendar; dentro do bloco aparece o aviso',
   page,
 }) => {
   await login(page)
+  // Tela baixa: o horário em foco pelo teclado tem de rolar junto.
+  await page.setViewportSize({ width: 1280, height: 420 })
   await page.goto('/agenda?v=day&d=2027-03-09')
+  await cursorAt(page, '12:00')
+  for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowDown')
+  await expect(page.getByTestId('agenda-cursor')).toBeInViewport()
+  for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowUp')
   await cursorAt(page, '12:00')
   await page.keyboard.press('Enter')
   const panel = side(page)
@@ -202,6 +208,8 @@ test('excluir a série tira os cinco bloqueios', async ({ page }) => {
     await expect(side(page)).toBeVisible({ timeout: 2000 })
   }).toPass()
   const panel = side(page)
+  // Pedir para excluir "só este" e trocar para a série não pode apagar tudo num clique.
+  await panel.getByRole('button', { name: b.remove, exact: true }).click()
   await panel.getByLabel(b.scope.label, { exact: true }).selectOption('series')
   await panel.getByRole('button', { name: b.remove, exact: true }).click()
   await panel.getByRole('button', { name: b.confirmRemove, exact: true }).click()

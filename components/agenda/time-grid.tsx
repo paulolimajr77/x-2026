@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { droppedStart, type GridBlock } from '@/lib/agenda/grid-move'
 import {
   agendaKeyReducer,
@@ -104,7 +104,8 @@ function BlockItem({
       title={label}
       className={cn(
         'absolute inset-x-0 overflow-hidden border-y border-dashed text-muted-foreground',
-        !whole && 'pointer-events-none',
+        // Sem quem editar, o clique passa para a coluna: bloqueio é só aviso e dá para agendar.
+        (!whole || !onBlock) && 'pointer-events-none',
       )}
       style={{ ...down(bounds, startMin, block.endMin), backgroundImage: HATCH }}
     >
@@ -319,6 +320,13 @@ export function TimeGrid({
     stored.cursor.min < grid.endMin
       ? stored
       : initialKeyState(grid)
+  // Quem anda pelo teclado não pode perder o horário em foco para fora da tela.
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    root.current
+      ?.querySelector('[data-testid="agenda-cursor"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [stored])
   const find = (id: string) => columns.flatMap((c) => c.items).find((a) => a.id === id)
   const movable = (appointment: AgendaAppointment) => Boolean(onMove && canMove?.(appointment))
   const movableId = (id: string) => {
@@ -423,6 +431,7 @@ export function TimeGrid({
 
   return (
     <div
+      ref={root}
       className="overflow-x-auto border-t focus-visible:outline-2 focus-visible:-outline-offset-2"
       data-testid="agenda-grid"
       role="application"

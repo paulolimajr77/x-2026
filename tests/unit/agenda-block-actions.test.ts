@@ -51,8 +51,12 @@ vi.mock('@/lib/supabase/server', () => {
   const from = (table: string) => {
     const query: Query = { table, op: 'select', filters: [] }
     db.queries.push(query)
+    // Como o servidor: nunca mais de 1000 linhas por pedido.
+    let page: [number, number] = [0, 999]
     const result = () => {
-      if (query.op === 'select') return { data: db.rows[table] ?? [], error: null }
+      if (query.op === 'select') {
+        return { data: (db.rows[table] ?? []).slice(page[0], page[1] + 1), error: null }
+      }
       return { data: db.writeError ? null : db.written, error: db.writeError }
     }
     const chain: Record<string, unknown> = {
@@ -72,8 +76,11 @@ vi.mock('@/lib/supabase/server', () => {
         return chain
       },
     }
-    for (const name of ['gte', 'gt', 'lt', 'limit', 'order', 'is', 'range'])
-      chain[name] = () => chain
+    for (const name of ['gte', 'gt', 'lt', 'limit', 'order', 'is']) chain[name] = () => chain
+    chain.range = (first: number, last: number) => {
+      page = [first, Math.min(last, first + 999)]
+      return chain
+    }
     for (const name of ['eq', 'neq', 'in']) {
       chain[name] = (column: string, value: unknown) => {
         query.filters.push([name, column, value])
@@ -376,5 +383,15 @@ describe('moveAppointment', () => {
     grant('agenda.view')
     expect((await move()).error).toBe('forbidden')
     expect(saved()).toBeUndefined()
+  })
+
+  it('avisa do bloqueio mesmo depois dos primeiros mil do período', async () => {
+    const outro = block({
+      starts_at: '2027-03-14T12:00:00+00:00',
+      ends_at: '2027-03-14T13:00:00+00:00',
+    })
+    db.rows.agenda_blocks = [...Array.from({ length: 1000 }, () => outro), block()]
+    const result = await move({ date: '2027-03-16', time: '12:00' })
+    expect(result.issues).toContain('blocked')
   })
 })
