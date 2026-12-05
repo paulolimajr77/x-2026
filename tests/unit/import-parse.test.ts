@@ -75,6 +75,43 @@ describe('parseSheet: CSV', () => {
   })
 })
 
+describe('parseSheet: CSV hostil (um processo atende todas as clínicas)', () => {
+  async function fails(text: string, code: string) {
+    const start = performance.now()
+    await expect(parseSheet(bytes(text), 'a.csv')).rejects.toThrow(code)
+    expect(performance.now() - start).toBeLessThan(1000)
+  }
+
+  it('aspas malformadas são recusadas sem tempo quadrático', async () => {
+    await fails('"' + '"x'.repeat(30_000) + ' '.repeat(100_000) + ';', 'invalid_file')
+    await fails('Nome;Telefone\n"Ana"x;1\n', 'invalid_file')
+  })
+
+  it('linhas em branco aos montes têm teto', async () => {
+    await fails('Nome;Telefone\n' + '\n'.repeat(1_000_000), 'too_many_rows')
+  })
+
+  it('para na coluna 101', async () => {
+    await fails('Nome;Telefone\n' + ';'.repeat(2_000_000), 'invalid_file')
+    await fails(';'.repeat(2_000_000), 'invalid_file')
+  })
+
+  it('para na linha de dados 3001, sem ler o resto', async () => {
+    await fails('Nome;Telefone\n' + 'Ana;1\n'.repeat(3001) + '"', 'too_many_rows')
+  })
+
+  it('aspas escapadas, quebra dentro da célula, CR sozinho e aspas no meio do texto', async () => {
+    const rows = await parseSheet(
+      bytes('"Nome";"Telefone"\r"Ana ""Nita""\nSilva";"1"\rRui "Zé";2'),
+      'a.csv',
+    )
+    expect(rows).toEqual([
+      { line: 2, values: { name: 'Ana "Nita"\nSilva', phone: '1' } },
+      { line: 3, values: { name: 'Rui "Zé"', phone: '2' } },
+    ])
+  })
+})
+
 describe('parseSheet: XLSX', () => {
   it('lê a primeira planilha, com número, data, link e fórmula', async () => {
     const data = await xlsx([

@@ -24,9 +24,14 @@ const MAX_UNZIPPED_BYTES = 30 * 1024 * 1024
 const MAX_ZIP_ENTRIES = 200
 const MAX_XML_DEPTH = 64
 const MAX_XML_ATTRIBUTES = 100
-// Elementos <row> e <c> aceitos, com ou sem valor (planilhas formatadas têm muitos vazios).
-const MAX_SHEET_ROWS = 50_000
-const MAX_SHEET_CELLS = 500_000
+// Elementos <row> e <c> aceitos, com ou sem valor (planilhas formatadas têm muitos vazios). As
+// linhas com valor têm teto próprio, bem menor.
+const MAX_SHEET_ROWS = 200_000
+const MAX_SHEET_CELLS = 1_000_000
+const MAX_SHARED_STRINGS = 500_000
+const MAX_STYLES = 65_536
+// Maior código de formato que o Excel grava.
+const MAX_FORMAT_CHARS = 255
 const MAX_SHARED_CHARS = 10_000_000
 
 const invalid = () => new ImportFileError('invalid_file')
@@ -136,6 +141,10 @@ function readXml(xml: string, handlers: Handlers): void {
 const append = (to: string, chunk: string) =>
   to.length >= MAX_CELL_CHARS ? to : (to + chunk).slice(0, MAX_CELL_CHARS)
 
+/** O formato grava certos caracteres como _xHHHH_ (a quebra de linha vira _x000D_). */
+const unescapeText = (text: string) =>
+  text.replace(/_x([0-9A-Fa-f]{4})_/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+
 /** Texto de <si> ou <is>: os <t>, sem a leitura fonética (<rPh>). */
 const isText = (path: string[]) => path.at(-1) === 't' && !path.includes('rPh')
 
@@ -181,8 +190,8 @@ function readSharedStrings(xml: string): string[] {
     },
     close(name) {
       if (name !== 'si') return
-      if (strings.length === MAX_SHEET_CELLS) throw invalid()
-      strings.push(current)
+      if (strings.length === MAX_SHARED_STRINGS) throw invalid()
+      strings.push(unescapeText(current))
     },
   })
   return strings
@@ -195,26 +204,32 @@ const isBuiltInDate = (id: number) =>
   (id >= 45 && id <= 47) ||
   (id >= 50 && id <= 58)
 
-/** Código de formato é de data quando sobram letras de data fora de textos e marcações. */
+/**
+ * Código de formato é de data quando sobram letras de data fora de textos e marcações. Texto ou
+ * marcação sem fechamento vai até o fim, para a expressão não voltar atrás.
+ */
 const isDateCode = (code: string) =>
-  /[ymdhs]/i.test(code.slice(0, 255).replace(/"[^"]*"|\[[^\]]*\]|[\\_*]./g, ''))
+  /[ymdhs]/i.test(code.slice(0, MAX_FORMAT_CHARS).replace(/"[^"]*"?|\[[^\]]*\]?|[\\_*]./g, ''))
 
 /** Para cada estilo de célula (índice do atributo `s`), se o número é uma data. */
 function readDateStyles(xml: string): boolean[] {
-  const codes = new Map<number, string>()
+  // Cada formato é avaliado uma vez só, por mais estilos que o usem.
+  const codes = new Map<number, boolean>()
   const formats: number[] = []
+  let declared = 0
   readXml(xml, {
     open(name, attributes, path) {
       if (name === 'numFmt' && path.at(-2) === 'numFmts') {
-        codes.set(Number(attributes.numFmtId), attributes.formatCode ?? '')
+        if (++declared > MAX_STYLES) throw invalid()
+        codes.set(Number(attributes.numFmtId), isDateCode(attributes.formatCode ?? ''))
       }
-      if (name === 'xf' && path.at(-2) === 'cellXfs') formats.push(Number(attributes.numFmtId))
+      if (name === 'xf' && path.at(-2) === 'cellXfs') {
+        if (formats.length === MAX_STYLES) throw invalid()
+        formats.push(Number(attributes.numFmtId))
+      }
     },
   })
-  return formats.map((id) => {
-    const code = codes.get(id)
-    return code === undefined ? isBuiltInDate(id) : isDateCode(code)
-  })
+  return formats.map((id) => codes.get(id) ?? isBuiltInDate(id))
 }
 
 function serialDate(serial: number, date1904: boolean): string {
@@ -250,7 +265,7 @@ export function xlsxLines(data: Uint8Array): Line[] {
   function cellText(): string {
     if (raw === '') return ''
     if (type === 's') return strings[Number(raw)] ?? ''
-    if (type === 'str' || type === 'inlineStr') return raw
+    if (type === 'str' || type === 'inlineStr') return unescapeText(raw)
     if (type === 'b') return raw === '1' ? 'true' : 'false'
     if (type === 'd') return raw.slice(0, 10)
     if (type !== 'n') return ''

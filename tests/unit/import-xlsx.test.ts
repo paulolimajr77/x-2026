@@ -242,13 +242,19 @@ describe('texto grande demais por célula', () => {
 
 describe('xlsx hostil: elementos sem fim', () => {
   it('recusa células vazias aos montes', async () => {
-    const data = book({ rows: HEADER + ANA + row(3, '<c/>'.repeat(600_000)) })
+    const data = book({ rows: HEADER + ANA + row(3, '<c/>'.repeat(1_100_000)) })
     await expect(parseSheet(data, 'a.xlsx')).rejects.toThrow('too_many_rows')
   })
 
   it('recusa linhas vazias aos montes', async () => {
-    const data = book({ rows: HEADER + ANA + '<row/>'.repeat(60_000) })
+    const data = book({ rows: HEADER + ANA + '<row/>'.repeat(210_000) })
     await expect(parseSheet(data, 'a.xlsx')).rejects.toThrow('too_many_rows')
+  })
+
+  it('linhas e células só de formatação não recusam planilha com poucos pacientes', async () => {
+    const blank = `<row>${'<c s="0"/>'.repeat(10)}</row>`
+    const data = book({ rows: HEADER + ANA + blank.repeat(60_000) })
+    expect(await parseSheet(data, 'a.xlsx')).toEqual(ONLY_ANA)
   })
 
   it('recusa XML fundo demais ou com atributos demais', async () => {
@@ -268,6 +274,27 @@ describe('xlsx hostil: elementos sem fim', () => {
       })
     expect(await parseSheet(file(3000), 'a.xlsx')).toHaveLength(3000)
     await expect(parseSheet(file(3001), 'a.xlsx')).rejects.toThrow('too_many_rows')
+  })
+})
+
+describe('xlsx hostil: estilos', () => {
+  const file = (styles: string) => book({ rows: HEADER + ANA, styles })
+
+  it('formato enorme usado por muitos estilos é avaliado uma vez só', async () => {
+    const data = file(
+      `<numFmts><numFmt numFmtId="164" formatCode="${'['.repeat(100_000)}"/></numFmts>` +
+        `<cellXfs>${'<xf numFmtId="164"/>'.repeat(60_000)}</cellXfs>`,
+    )
+    const start = performance.now()
+    expect(await parseSheet(data, 'a.xlsx')).toEqual(ONLY_ANA)
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
+
+  it.each([
+    ['cellXfs', `<cellXfs>${'<xf numFmtId="0"/>'.repeat(65_537)}</cellXfs>`],
+    ['numFmts', `<numFmts>${'<numFmt numFmtId="1"/>'.repeat(65_537)}</numFmts>`],
+  ])('recusa %s sem fim', async (_, styles) => {
+    await expect(parseSheet(file(styles), 'a.xlsx')).rejects.toThrow('invalid_file')
   })
 })
 
@@ -293,6 +320,17 @@ describe('xlsx legítimo', () => {
   ])('%s', async (_, cell, expected) => {
     const values = await read({ rows: header + born(cell) })
     expect(values).toEqual({ name: 'Ana', phone: '912345678', birth_date: expected })
+  })
+
+  it('decodifica os caracteres escritos como _xHHHH_', async () => {
+    const [ana] = await parseSheet(
+      book({
+        rows: HEADER + row(2, '<c r="A2" t="s"><v>0</v></c>', text('B2', '9_x0031_')),
+        shared: '<si><t>Ana_x000D_Silva _x005F_x000D_</t></si>',
+      }),
+      'a.xlsx',
+    )
+    expect(ana.values).toEqual({ name: 'Ana\rSilva _x000D_', phone: '91' })
   })
 
   it('datas contadas a partir de 1904', async () => {
