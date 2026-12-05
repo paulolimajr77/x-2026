@@ -259,13 +259,42 @@ export async function getResponsibleBilling(
   if (!UUID_RE.test(patientId)) return { ok: false, error: 'invalidReference' }
   const { data, error } = await client
     .from('patients')
-    .select('full_name, tax_id, birth_date, phone_e164, email')
+    .select('full_name, birth_date, phone_e164, email')
     .eq('organization_id', org.id)
     .eq('id', patientId)
     .maybeSingle()
   if (error) return { ok: false, error: mapDbError(error, org.id) }
   if (!data) return { ok: false, error: 'invalidReference' }
-  return { ok: true, data: billingFromResponsible(data) }
+  // O documento só sai pela função que registra a leitura.
+  const revealed = await client.rpc('reveal_patient_tax_id', {
+    p_org: org.id,
+    p_patient_id: patientId,
+  })
+  if (revealed.error) return { ok: false, error: mapDbError(revealed.error, org.id) }
+  return {
+    ok: true,
+    data: billingFromResponsible({ ...data, tax_id: (revealed.data ?? null) as string | null }),
+  }
+}
+
+/**
+ * Revela o documento (CPF/NIF) do paciente pela função do banco, registrando a leitura.
+ * O documento nunca é enviado ao navegador em outras leituras.
+ */
+export async function revealPatientTaxId(
+  renderedOrgId: string,
+  patientId: string,
+): Promise<{ ok: true; taxId: string | null } | { ok: false; error: string }> {
+  const ctx = await context(renderedOrgId, 'patients.view')
+  if (ctx.refusal !== null) return { ok: false, error: ctx.refusal }
+  const { org, client } = ctx
+  if (!UUID_RE.test(patientId)) return { ok: false, error: 'invalidReference' }
+  const { data, error } = await client.rpc('reveal_patient_tax_id', {
+    p_org: org.id,
+    p_patient_id: patientId,
+  })
+  if (error) return { ok: false, error: mapDbError(error, org.id) }
+  return { ok: true, taxId: (data ?? null) as string | null }
 }
 
 /**
@@ -290,6 +319,146 @@ export async function searchPatients(
   })
   if (error) return none(mapDbError(error, org.id))
   return { ok: true, error: null, patients: (data ?? []) as PatientLabel[] }
+}
+
+// ---------------------------------------------------------------------------
+// Edição, situação (ativo/inativo) e arquivamento ("excluir") do paciente.
+// ---------------------------------------------------------------------------
+
+/**
+ * Edita o paciente. O documento (CPF/NIF) só entra na gravação quando preenchido; vazio
+ * mantém o atual. Campos que o formulário não mostra não são tocados. O updated_at que a
+ * tela viu filtra a gravação: se o registro mudou, nada é salvo.
+ */
+export async function updatePatient(
+  renderedOrgId: string,
+  patientId: string,
+  _prev: PatientFormState,
+  formData: FormData,
+): Promise<PatientFormState> {
+  const ctx = await context(renderedOrgId, 'patients.edit')
+  if (ctx.refusal !== null) return refuse(ctx.refusal)
+  const { org, client } = ctx
+  if (!UUID_RE.test(patientId)) return refuse('notFound')
+
+  const fields: Record<string, string> = {}
+  for (const [name, value] of formData.entries()) {
+    if (typeof value === 'string') fields[name] = value
+  }
+  const today = todayIn(org.timezone)
+  const parsed = fullPatientSchema(org.country, today).safeParse(fields)
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {}
+    for (const issue of parsed.error.issues) {
+      fieldErrors[String(issue.path[0])] ??= issue.message
+    }
+    return refuse('review', fieldErrors)
+  }
+  const { guardian_consent, ...row } = parsed.data
+
+  const updateRow: Record<string, unknown> = { ...row }
+  // Documento vazio = mantém o atual: não entra na gravação.
+  if (row.tax_id === null) delete updateRow.tax_id
+  // Documento de faturação vazio também mantém o atual, salvo se quem paga mudou: o documento
+  // antigo não pode ficar junto do novo nome.
+  if (row.billing_tax_id === null) {
+    const samePayer =
+      (fields.prev_billing_kind ?? row.billing_kind) === row.billing_kind &&
+      (fields.prev_billing_name ?? row.billing_name ?? '') === (row.billing_name ?? '')
+    if (samePayer) delete updateRow.billing_tax_id
+  }
+
+  const consented = guardian_consent && row.birth_date !== null && isMinor(row.birth_date, today)
+  if (consented) updateRow.guardian_consent_at = new Date().toISOString()
+
+  const seen = fields.updated_at ?? ''
+  let query = client
+    .from('patients')
+    .update(updateRow)
+    .eq('id', patientId)
+    .eq('organization_id', org.id)
+    .is('archived_at', null)
+  if (seen !== '') query = query.eq('updated_at', seen)
+  const { data, error } = await query.select('id')
+  if (error) {
+    if (error.message.includes('invalid_birth_date')) {
+      return refuse('review', { birth_date: 'invalidBirthDate' })
+    }
+    return refuse(mapDbError(error, org.id))
+  }
+  if (!data || data.length !== 1) return refuse('notFound')
+
+  revalidatePath('/pacientes')
+  return { ok: true, error: null, fieldErrors: {} }
+}
+
+/** Ativa ou inativa o paciente (o histórico continua). */
+export async function setPatientStatus(
+  renderedOrgId: string,
+  id: string,
+  status: boolean | 'active' | 'inactive',
+  seenUpdatedAt?: string | FormData | { updated_at?: string | null } | null,
+): Promise<PatientFormState> {
+  const ctx = await context(renderedOrgId, 'patients.edit')
+  if (ctx.refusal !== null) return refuse(ctx.refusal)
+  if (!UUID_RE.test(id)) return refuse('notFound')
+  const normalized = typeof status === 'boolean' ? (status ? 'active' : 'inactive') : status
+  if (normalized !== 'active' && normalized !== 'inactive') return refuse('notFound')
+  const { org, client } = ctx
+
+  let seen = ''
+  if (typeof seenUpdatedAt === 'string') seen = seenUpdatedAt
+  else if (seenUpdatedAt instanceof FormData) seen = String(seenUpdatedAt.get('updated_at') ?? '')
+  else if (seenUpdatedAt && typeof seenUpdatedAt === 'object')
+    seen = String((seenUpdatedAt as { updated_at?: string | null }).updated_at ?? '')
+
+  let query = client
+    .from('patients')
+    .update({ status: normalized })
+    .eq('id', id)
+    .eq('organization_id', org.id)
+    .is('archived_at', null)
+  if (seen !== '') query = query.eq('updated_at', seen)
+  const { data, error } = await query.select('id')
+  if (error) return refuse(mapDbError(error, org.id))
+  if (!data || data.length !== 1) return refuse('notFound')
+
+  revalidatePath('/pacientes')
+  return { ok: true, error: null, fieldErrors: {} }
+}
+
+/** Arquiva ("exclui") o paciente. Exige patients.edit E patients.archive. */
+export async function archivePatient(
+  renderedOrgId: string,
+  id: string,
+  seenUpdatedAt?: string | FormData | { updated_at?: string | null } | null,
+): Promise<PatientFormState> {
+  const ctx = await context(renderedOrgId, 'patients.edit')
+  if (ctx.refusal !== null) return refuse(ctx.refusal)
+  if (!UUID_RE.test(id)) return refuse('notFound')
+  const archivePerm = await checkPermission('patients.archive')
+  if (!archivePerm.allowed) return refuse('forbidden')
+  const { org, client } = ctx
+
+  let seen = ''
+  if (typeof seenUpdatedAt === 'string') seen = seenUpdatedAt
+  else if (seenUpdatedAt instanceof FormData) seen = String(seenUpdatedAt.get('updated_at') ?? '')
+  else if (seenUpdatedAt && typeof seenUpdatedAt === 'object')
+    seen = String((seenUpdatedAt as { updated_at?: string | null }).updated_at ?? '')
+
+  let query = client
+    .from('patients')
+    .update({ archived_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('organization_id', org.id)
+    .is('archived_at', null)
+  if (seen !== '') query = query.eq('updated_at', seen)
+  const { data, error } = await query.select('id')
+  if (error) return refuse(mapDbError(error, org.id))
+  if (!data || data.length !== 1) return refuse('notFound')
+
+  revalidatePath('/pacientes')
+  return { ok: true, error: null, fieldErrors: {} }
 }
 
 // ---------------------------------------------------------------------------

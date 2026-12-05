@@ -1,0 +1,307 @@
+import { notFound } from 'next/navigation'
+import { getTranslations } from 'next-intl/server'
+import { PatientEditPanel } from '@/components/patients/record/patient-edit'
+import { RecordQuickActions } from '@/components/patients/record/quick-actions'
+import { PatientRecordView } from '@/components/patients/record/patient-record-view'
+import { ClinicScope } from '@/components/tenancy/ClinicScope'
+import { loadScheduleOptions } from '@/lib/agenda/schedule-options'
+import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
+import { todayIn } from '@/lib/dates'
+import { formatMoney } from '@/lib/money'
+import { readPatientEdit } from '@/lib/patients/edit-data'
+import { maskTaxId } from '@/lib/patients/mask'
+import { ageInYears, parseRecordParams, type PatientRecordTab } from '@/lib/patients/record'
+import { readRecordLinks } from '@/lib/patients/record-details'
+import { loadSaleOptions } from '@/lib/sales/read'
+import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const LIMIT = 200
+
+type Summary = {
+  next_appointment?: { starts_at: string; service: string | null } | null
+  last_visit?: string | null
+  sales?: {
+    sale_id: string
+    service: string
+    remaining: number
+    quantity: number
+    valid_until: string | null
+  }[]
+  finance_open_cents?: number
+  finance_overdue_cents?: number
+}
+
+type Named = { name: string } | null
+
+export default async function PatientRecordPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  const { id } = await params
+  const org = await getActiveOrg()
+  if (!org || !UUID_RE.test(id)) notFound()
+  const grants = await getMyPermissions()
+  if (!grants.has('patients.view')) notFound()
+
+  const db = await createSupabaseServerClient()
+  const { data: patient, error } = await db
+    .from('patients')
+    .select(
+      'id, full_name, preferred_name, phone_e164, email, status, birth_date, tax_id, updated_at, origin_channel_id, insurance_id, responsible_patient_id, responsible_relationship',
+    )
+    .eq('organization_id', org.id)
+    .eq('id', id)
+    .is('archived_at', null)
+    .maybeSingle()
+  if (error) throw new Error(`Ficha: falha ao ler paciente: ${error.message}`)
+  if (!patient) notFound()
+
+  const allowedTabs: PatientRecordTab[] = []
+  if (grants.has('patients.appointments_view') && grants.has('agenda.view'))
+    allowedTabs.push('appointments')
+  if (grants.has('patients.finance_view')) allowedTabs.push('finance')
+  if (grants.has('sales.view')) allowedTabs.push('sales')
+  const query = await searchParams
+  const state = parseRecordParams(query, allowedTabs)
+  const editing =
+    query.editar === '1' && grants.has('patients.edit')
+      ? await readPatientEdit(db, org.id, id, (await getTranslations('patients'))('record.hidden'))
+      : null
+  const tab = allowedTabs.includes(state.tab) ? state.tab : null
+
+  const dateTime = new Intl.DateTimeFormat(org.locale, {
+    timeZone: org.timezone,
+    dateStyle: 'short',
+    timeStyle: 'short',
+  })
+  const when = (iso: string) => dateTime.format(new Date(iso))
+  // Datas sem hora (AAAA-MM-DD) são dia civil: formatadas em UTC para não mudar de dia.
+  const dayFormat = new Intl.DateTimeFormat(org.locale, { timeZone: 'UTC', dateStyle: 'short' })
+  const day = (value: string) => dayFormat.format(new Date(`${value}T00:00:00Z`))
+  const money = (cents: number) => formatMoney(cents, org.currency, org.locale)
+  const fail = (what: string, message: string) => {
+    throw new Error(`Ficha: falha ao ler ${what}: ${message}`)
+  }
+
+  const summaryResult = await db.rpc('patient_summary', { p_org: org.id, p_id: id })
+  if (summaryResult.error) fail('o resumo', summaryResult.error.message)
+  const summary = (summaryResult.data ?? {}) as Summary
+
+  const t = await getTranslations('patients')
+  const teamNames = async () => {
+    const directory = await db.rpc('org_directory', { p_org: org.id })
+    if (directory.error) fail('a equipe', directory.error.message)
+    return new Map(
+      ((directory.data ?? []) as { user_id: string; display_name: string }[]).map((m) => [
+        m.user_id,
+        m.display_name,
+      ]),
+    )
+  }
+
+  let notice: string | null = null
+  let rows: { id: string; title: string; detail: string; status: string }[] = []
+  if (tab === 'appointments') {
+    const [list, names] = await Promise.all([
+      db
+        .from('appointments')
+        .select(
+          'id, starts_at, status, charge_kind, professional_user_id, service:services(name), room:rooms(name)',
+          { count: 'exact' },
+        )
+        .eq('organization_id', org.id)
+        .eq('patient_id', id)
+        .order('starts_at', { ascending: state.order === 'asc' })
+        .limit(LIMIT),
+      teamNames(),
+    ])
+    if (list.error) fail('os atendimentos', list.error.message)
+    const total = list.count ?? 0
+    // Com a agenda "só a minha" a lista é parcial: sem número, e a tela avisa.
+    const scope = await db.rpc('permission_scope', { p_org: org.id, p_key: 'agenda.view' })
+    if (scope.error) fail('o alcance da agenda', scope.error.message)
+    const whole = scope.data === 'team'
+    if (!whole) notice = t('record.partial')
+    rows = (list.data ?? []).map((a, index) => ({
+      id: a.id as string,
+      // Número do atendimento do paciente: 1 = o mais antigo.
+      title: whole
+        ? `${state.order === 'asc' ? index + 1 : total - index}. ${when(a.starts_at as string)}`
+        : when(a.starts_at as string),
+      detail: [
+        names.get(a.professional_user_id as string),
+        (a.service as unknown as Named)?.name,
+        t(`record.charge_${a.charge_kind as 'single'}`),
+        (a.room as unknown as Named)?.name,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      status: a.status as string,
+    }))
+  } else if (tab === 'finance') {
+    const entries = () =>
+      db
+        .from('finance_entries')
+        .select('id, description, amount_cents, due_date, status')
+        .eq('organization_id', org.id)
+        .eq('patient_id', id)
+        .eq('kind', 'income')
+    const [open, others] = await Promise.all([
+      // Pendentes pela data mais antiga: as vencidas vêm primeiro.
+      entries().eq('status', 'pending').order('due_date', { ascending: true }).limit(LIMIT),
+      entries().neq('status', 'pending').order('due_date', { ascending: false }).limit(LIMIT),
+    ])
+    if (open.error) fail('o financeiro', open.error.message)
+    if (others.error) fail('o financeiro', others.error.message)
+    const today = todayIn(org.timezone)
+    rows = [...(open.data ?? []), ...(others.data ?? [])].map((f) => ({
+      id: f.id as string,
+      title: `${day(f.due_date as string)} · ${money(f.amount_cents as number)}`,
+      detail: f.description as string,
+      status:
+        f.status === 'pending' && (f.due_date as string) < today ? 'overdue' : (f.status as string),
+    }))
+  } else if (tab === 'sales') {
+    const [list, names] = await Promise.all([
+      db
+        .from('sales')
+        .select(
+          'id, sold_on, total_cents, cancelled_at, sales_owner_user_id, service:services(name)',
+        )
+        .eq('organization_id', org.id)
+        .eq('patient_id', id)
+        .order('sold_on', { ascending: false })
+        .limit(LIMIT),
+      teamNames(),
+    ])
+    if (list.error) fail('as vendas', list.error.message)
+    rows = (list.data ?? []).map((s) => ({
+      id: s.id as string,
+      title: `${day(s.sold_on as string)} · ${money(s.total_cents as number)}`,
+      detail: [(s.service as unknown as Named)?.name, names.get(s.sales_owner_user_id as string)]
+        .filter(Boolean)
+        .join(' · '),
+      status: s.cancelled_at ? 'cancelled' : 'active',
+    }))
+  }
+
+  const links = await readRecordLinks(db, org.id, patient as never)
+  const user = await getSessionUser()
+  const scheduleOptions = user ? await loadScheduleOptions(db, org, user.id, grants) : null
+  const saleOptions = grants.has('sales.create')
+    ? await loadSaleOptions(db, org, {
+        schedule: grants.has('agenda.create'),
+        createPatient: grants.has('patients.create'),
+        manageLists: grants.has('clinic_settings.profile_edit'),
+      })
+    : null
+
+  const details: { label: string; value: string; href?: string }[] = []
+  if (links.origin)
+    details.push({
+      label: t('form.fields.origin'),
+      value: links.origin.key
+        ? t(`channels.keys.${links.origin.key}` as 'channels.keys.referral')
+        : links.origin.name,
+    })
+  if (links.insurance) details.push({ label: t('form.fields.insurance'), value: links.insurance })
+  if (links.responsible)
+    details.push({
+      label: t('form.fields.responsible'),
+      value: [
+        links.responsible.name,
+        links.responsible.relationship
+          ? t(`relationships.${links.responsible.relationship}` as 'relationships.other')
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      href: `/pacientes/${links.responsible.id}`,
+    })
+  for (const d of links.dependents)
+    details.push({ label: t('record.dependent'), value: d.name, href: `/pacientes/${d.id}` })
+
+  const taxId = (patient.tax_id as string | null) ?? null
+  const kind =
+    org.country === 'PT'
+      ? 'nif'
+      : (taxId ?? '').replace(/[\s.\-/]/g, '').length > 11
+        ? 'cnpj'
+        : 'cpf'
+  const birth = (patient.birth_date as string | null) ?? null
+
+  return (
+    <main className="min-w-0 flex-1 px-7 pt-6 pb-12 max-tab:px-3.5 max-tab:pt-4">
+      <ClinicScope orgId={org.id}>
+        <PatientRecordView
+          orgId={org.id}
+          patient={{
+            id: patient.id as string,
+            name: patient.full_name as string,
+            preferredName: patient.preferred_name as string | null,
+            phone: patient.phone_e164 as string | null,
+            email: patient.email as string | null,
+            status: patient.status as 'active' | 'inactive',
+            birthDate: birth ? day(birth) : null,
+            age: birth ? ageInYears(birth, todayIn(org.timezone)) : null,
+            // O documento inteiro nunca vai ao navegador: só a máscara.
+            maskedTaxId: taxId ? maskTaxId(taxId, kind) : null,
+            updatedAt: patient.updated_at as string,
+          }}
+          cards={{
+            next:
+              summary.next_appointment === undefined
+                ? undefined
+                : summary.next_appointment
+                  ? {
+                      when: when(summary.next_appointment.starts_at),
+                      service: summary.next_appointment.service,
+                    }
+                  : null,
+            lastVisit:
+              summary.last_visit === undefined
+                ? undefined
+                : summary.last_visit
+                  ? when(summary.last_visit)
+                  : null,
+            sales: summary.sales?.map((s) => ({
+              id: s.sale_id,
+              service: s.service,
+              remaining: s.remaining,
+              quantity: s.quantity,
+              validUntil: s.valid_until ? day(s.valid_until) : null,
+            })),
+            finance:
+              summary.finance_open_cents === undefined
+                ? undefined
+                : {
+                    open: money(summary.finance_open_cents),
+                    overdue: money(summary.finance_overdue_cents ?? 0),
+                  },
+          }}
+          tabs={allowedTabs}
+          tab={tab}
+          rows={rows}
+          notice={notice}
+          details={details}
+          actions={
+            <RecordQuickActions
+              patient={{ id: patient.id as string, name: patient.full_name as string }}
+              scheduleOptions={scheduleOptions}
+              saleOptions={saleOptions}
+            />
+          }
+          canEdit={grants.has('patients.edit')}
+          canArchive={grants.has('patients.edit') && grants.has('patients.archive')}
+        />
+        {editing ? (
+          <PatientEditPanel country={org.country} today={todayIn(org.timezone)} {...editing} />
+        ) : null}
+      </ClinicScope>
+    </main>
+  )
+}

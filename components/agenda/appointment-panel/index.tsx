@@ -104,8 +104,7 @@ export function AppointmentPanel({
       key: 'patient',
       label: t('menu.viewPatient'),
       description: t('menu.viewPatientHint'),
-      // A ficha do paciente ainda não existe: a lista, já buscando o nome.
-      onSelect: () => router.push(`/pacientes?q=${encodeURIComponent(detail.patient.name)}`),
+      onSelect: () => router.push(`/pacientes/${detail.patient.id}`),
     })
   }
   if (detail.can.delete) {

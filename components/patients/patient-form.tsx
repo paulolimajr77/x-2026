@@ -25,7 +25,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { Toggle } from '@/components/ui/toggle'
 import type { CountryCode } from '@/lib/country'
-import { createPatient, getResponsibleBilling } from '@/lib/patients/actions'
+import { createPatient, getResponsibleBilling, updatePatient } from '@/lib/patients/actions'
 import {
   COMPLAINT_MAX,
   GENDERS,
@@ -74,6 +74,18 @@ function Block({
   )
 }
 
+/** Dados para editar. O documento (do paciente e da faturação) nunca vem: vazio mantém o atual. */
+export type PatientEdit = {
+  id: string
+  updatedAt: string
+  values: Record<string, string>
+  usesSocialName: boolean
+  /** Responsável legal já autorizou: o banco não aceita autorizar de novo. */
+  guardianConsented: boolean
+  responsible: PatientLabel | null
+  referredBy: PatientLabel | null
+}
+
 export function PatientForm({
   country,
   today,
@@ -82,6 +94,7 @@ export function PatientForm({
   canManageLists,
   onClose,
   onCreated,
+  edit,
 }: {
   country: CountryCode
   today: string
@@ -91,20 +104,24 @@ export function PatientForm({
   onClose: () => void
   /** Chamado com o nome, quando o cadastro foi gravado (antes de fechar). */
   onCreated?: (fullName: string) => void
+  edit?: PatientEdit
 }) {
+  const initial = edit?.values ?? {}
   const t = useTranslations('patients')
   const clinic = useRenderedClinic()
   const formId = useId()
   const formRef = useRef<HTMLFormElement>(null)
-  const [full, setFull] = useState(false)
-  const [birth, setBirth] = useState('')
+  const [full, setFull] = useState(!!edit)
+  const [birth, setBirth] = useState(initial.birth_date ?? '')
   // Datas digitadas pela metade: o navegador as entrega vazias, e vazio seria aceito.
   const [incomplete, setIncomplete] = useState<string[]>([])
-  const [billing, setBilling] = useState<BillingKind>('person')
-  const [channelId, setChannelId] = useState('')
-  const [insuranceId, setInsuranceId] = useState('')
-  const [referredBy, setReferredBy] = useState<PatientLabel | null>(null)
-  const [responsible, setResponsible] = useState<PatientLabel | null>(null)
+  const [billing, setBilling] = useState<BillingKind>(
+    initial.billing_kind === 'company' ? 'company' : 'person',
+  )
+  const [channelId, setChannelId] = useState(initial.origin_channel_id ?? '')
+  const [insuranceId, setInsuranceId] = useState(initial.insurance_id ?? '')
+  const [referredBy, setReferredBy] = useState<PatientLabel | null>(edit?.referredBy ?? null)
+  const [responsible, setResponsible] = useState<PatientLabel | null>(edit?.responsible ?? null)
   // Atalho "usar os dados do responsável" na faturação: espera e erro só deste botão.
   const [billingPending, setBillingPending] = useState(false)
   const [billingError, setBillingError] = useState<string | null>(null)
@@ -114,7 +131,9 @@ export function PatientForm({
 
   const [state, formAction, pending] = useActionState<PatientFormState, FormData>(
     async (prev, form) => {
-      const result = await createPatient(clinic, prev, form)
+      const result = edit
+        ? await updatePatient(clinic, edit.id, prev, form)
+        : await createPatient(clinic, prev, form)
       if (result.ok) {
         onCreated?.(String(form.get('full_name') ?? '').trim())
         onClose()
@@ -209,7 +228,13 @@ export function PatientForm({
     label: string,
     props: React.ComponentProps<typeof Input> = {},
     hint?: string,
-  ) => field(name, label, (control) => <Input maxLength={120} {...props} {...control} />, hint)
+  ) =>
+    field(
+      name,
+      label,
+      (control) => <Input maxLength={120} defaultValue={initial[name]} {...props} {...control} />,
+      hint,
+    )
 
   const relationshipOptions = (
     <>
@@ -242,7 +267,7 @@ export function PatientForm({
     <SidePanel
       open
       onClose={onClose}
-      title={t('form.title')}
+      title={edit ? t('record.editTitle') : t('form.title')}
       actionLabel={pending ? t('form.saving') : t('form.submit')}
       actionFormId={formId}
       actionDisabled={pending}
@@ -256,6 +281,17 @@ export function PatientForm({
         className="flex flex-col gap-4"
         data-testid="patient-form"
       >
+        {edit ? (
+          <>
+            <input type="hidden" name="updated_at" value={edit.updatedAt} />
+            <input
+              type="hidden"
+              name="prev_billing_kind"
+              value={initial.billing_kind ?? 'person'}
+            />
+            <input type="hidden" name="prev_billing_name" value={initial.billing_name ?? ''} />
+          </>
+        ) : null}
         {incomplete.length > 0 ? (
           <Alert variant="danger">{message('review')}</Alert>
         ) : state.error ? (
@@ -275,6 +311,7 @@ export function PatientForm({
           (control) => (
             <Textarea
               {...control}
+              defaultValue={initial.chief_complaint}
               rows={2}
               maxLength={COMPLAINT_MAX}
               placeholder={t('form.fields.complaintPlaceholder')}
@@ -295,13 +332,14 @@ export function PatientForm({
             <AccordionContent forceMount hidden={!full} className="gap-5">
               <Block title={t('form.sections.personal')}>
                 <Label className="flex min-h-11 items-center gap-3">
-                  <Switch name="uses_social_name" />
+                  <Switch name="uses_social_name" defaultChecked={edit?.usesSocialName} />
                   {t('form.fields.socialName')}
                 </Label>
                 {input(
                   'tax_id',
                   t(country === 'PT' ? 'form.fields.taxIdNif' : 'form.fields.taxIdCpf'),
                   { maxLength: 20 },
+                  edit ? t('record.keepDocument') : undefined,
                 )}
                 {input('birth_date', t('form.fields.birthDate'), {
                   type: 'date',
@@ -313,14 +351,14 @@ export function PatientForm({
                   },
                   onKeyUp: (e) => checkDate(e.currentTarget),
                 })}
-                {isMinor(birth, today) ? (
+                {isMinor(birth, today) && !edit?.guardianConsented ? (
                   <Label className="flex min-h-11 items-center gap-3">
                     <Checkbox name="guardian_consent" />
                     {t('form.fields.guardianConsent')}
                   </Label>
                 ) : null}
                 {field('gender', t('form.fields.gender'), (control) => (
-                  <NativeSelect {...control} defaultValue="undisclosed">
+                  <NativeSelect {...control} defaultValue={initial.gender ?? 'undisclosed'}>
                     {GENDERS.map((key) => (
                       <NativeSelectOption key={key} value={key}>
                         {t(`form.genders.${key}`)}
@@ -427,7 +465,7 @@ export function PatientForm({
                     >
                       <NativeSelectOption value="">{t('form.select')}</NativeSelectOption>
                       {channels
-                        .filter((c) => !c.archived_at)
+                        .filter((c) => !c.archived_at || c.id === initial.origin_channel_id)
                         .map((c) => (
                           <NativeSelectOption key={c.id} value={c.id}>
                             {c.default_key ? t(`channels.keys.${c.default_key}`) : c.name}
@@ -457,7 +495,7 @@ export function PatientForm({
                     >
                       <NativeSelectOption value="">{t('form.select')}</NativeSelectOption>
                       {insurances
-                        .filter((i) => i.active)
+                        .filter((i) => i.active || i.id === initial.insurance_id)
                         .map((i) => (
                           <NativeSelectOption key={i.id} value={i.id}>
                             {i.name}
@@ -484,7 +522,10 @@ export function PatientForm({
                 />
                 {responsible
                   ? field('responsible_relationship', t('form.fields.relationship'), (control) => (
-                      <NativeSelect {...control} defaultValue="">
+                      <NativeSelect
+                        {...control}
+                        defaultValue={initial.responsible_relationship ?? ''}
+                      >
                         {relationshipOptions}
                       </NativeSelect>
                     ))
