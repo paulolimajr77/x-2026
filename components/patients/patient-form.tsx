@@ -476,7 +476,11 @@ export function PatientForm({
                   allowCreate
                   label={t('form.fields.responsible')}
                   selected={responsible}
-                  onSelect={setResponsible}
+                  onSelect={(patient) => {
+                    setResponsible(patient)
+                    // Erro do atalho da faturação era do responsável anterior.
+                    setBillingError(null)
+                  }}
                 />
                 {responsible
                   ? field('responsible_relationship', t('form.fields.relationship'), (control) => (

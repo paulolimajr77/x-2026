@@ -85,6 +85,9 @@ export function PatientPicker({
             value={query}
             placeholder={t('picker.placeholder')}
             onChange={(e) => setQuery(e.target.value)}
+            // Com o mini-cadastro aberto a busca fica parada: mudá-la o fecharia e perderia o
+            // que foi digitado nele.
+            readOnly={creating}
             // Enter na busca não envia o cadastro.
             onKeyDown={(e) => {
               if (e.key === 'Enter') e.preventDefault()
