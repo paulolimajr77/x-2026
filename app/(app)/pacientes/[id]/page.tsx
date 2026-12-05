@@ -10,6 +10,7 @@ import { todayIn } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
 import { readPatientEdit } from '@/lib/patients/edit-data'
 import { maskTaxId } from '@/lib/patients/mask'
+import { formatPhone } from '@/lib/patients/phone'
 import { ageInYears, parseRecordParams, type PatientRecordTab } from '@/lib/patients/record'
 import { readRecordLinks } from '@/lib/patients/record-details'
 import { loadSaleOptions } from '@/lib/sales/read'
@@ -51,7 +52,7 @@ export default async function PatientRecordPage({
   const { data: patient, error } = await db
     .from('patients')
     .select(
-      'id, full_name, preferred_name, phone_e164, email, status, birth_date, tax_id, updated_at, origin_channel_id, insurance_id, responsible_patient_id, responsible_relationship',
+      'id, full_name, preferred_name, phone_e164, email, status, birth_date, tax_id, created_at, updated_at, origin_channel_id, insurance_id, responsible_patient_id, responsible_relationship',
     )
     .eq('organization_id', org.id)
     .eq('id', id)
@@ -104,7 +105,7 @@ export default async function PatientRecordPage({
   }
 
   let notice: string | null = null
-  let rows: { id: string; title: string; detail: string; status: string }[] = []
+  let rows: { id: string; cells: string[]; status: string }[] = []
   if (tab === 'appointments') {
     const [list, names] = await Promise.all([
       db
@@ -129,17 +130,15 @@ export default async function PatientRecordPage({
     rows = (list.data ?? []).map((a, index) => ({
       id: a.id as string,
       // Número do atendimento do paciente: 1 = o mais antigo.
-      title: whole
-        ? `${state.order === 'asc' ? index + 1 : total - index}. ${when(a.starts_at as string)}`
-        : when(a.starts_at as string),
-      detail: [
-        names.get(a.professional_user_id as string),
-        (a.service as unknown as Named)?.name,
-        t(`record.charge_${a.charge_kind as 'single'}`),
-        (a.room as unknown as Named)?.name,
-      ]
-        .filter(Boolean)
-        .join(' · '),
+      cells: [
+        whole ? String(state.order === 'asc' ? index + 1 : total - index) : '—',
+        when(a.starts_at as string),
+        names.get(a.professional_user_id as string) ?? '—',
+        [(a.service as unknown as Named)?.name, t(`record.charge_${a.charge_kind as 'single'}`)]
+          .filter(Boolean)
+          .join(' · '),
+        (a.room as unknown as Named)?.name ?? '—',
+      ],
       status: a.status as string,
     }))
   } else if (tab === 'finance') {
@@ -160,8 +159,7 @@ export default async function PatientRecordPage({
     const today = todayIn(org.timezone)
     rows = [...(open.data ?? []), ...(others.data ?? [])].map((f) => ({
       id: f.id as string,
-      title: `${day(f.due_date as string)} · ${money(f.amount_cents as number)}`,
-      detail: f.description as string,
+      cells: [day(f.due_date as string), money(f.amount_cents as number), f.description as string],
       status:
         f.status === 'pending' && (f.due_date as string) < today ? 'overdue' : (f.status as string),
     }))
@@ -181,13 +179,17 @@ export default async function PatientRecordPage({
     if (list.error) fail('as vendas', list.error.message)
     rows = (list.data ?? []).map((s) => ({
       id: s.id as string,
-      title: `${day(s.sold_on as string)} · ${money(s.total_cents as number)}`,
-      detail: [(s.service as unknown as Named)?.name, names.get(s.sales_owner_user_id as string)]
-        .filter(Boolean)
-        .join(' · '),
+      cells: [
+        day(s.sold_on as string),
+        (s.service as unknown as Named)?.name ?? '—',
+        names.get(s.sales_owner_user_id as string) ?? '—',
+        money(s.total_cents as number),
+      ],
       status: s.cancelled_at ? 'cancelled' : 'active',
     }))
   }
+
+  if (rows.length >= LIMIT) notice = notice ?? t('record.truncated', { count: LIMIT })
 
   const links = await readRecordLinks(db, org.id, patient as never)
   const user = await getSessionUser()
@@ -244,6 +246,12 @@ export default async function PatientRecordPage({
             name: patient.full_name as string,
             preferredName: patient.preferred_name as string | null,
             phone: patient.phone_e164 as string | null,
+            phoneLabel: patient.phone_e164 ? formatPhone(patient.phone_e164 as string) : null,
+            since: new Intl.DateTimeFormat(org.locale, {
+              timeZone: org.timezone,
+              month: 'long',
+              year: 'numeric',
+            }).format(new Date(patient.created_at as string)),
             email: patient.email as string | null,
             status: patient.status as 'active' | 'inactive',
             birthDate: birth ? day(birth) : null,
@@ -286,6 +294,23 @@ export default async function PatientRecordPage({
           tabs={allowedTabs}
           tab={tab}
           rows={rows}
+          order={state.order}
+          tabAction={
+            tab === 'appointments' ? (
+              <RecordQuickActions
+                patient={{ id: patient.id as string, name: patient.full_name as string }}
+                scheduleOptions={scheduleOptions}
+                saleOptions={null}
+                scheduleLabel={t('record.newAppointment')}
+              />
+            ) : tab === 'sales' ? (
+              <RecordQuickActions
+                patient={{ id: patient.id as string, name: patient.full_name as string }}
+                scheduleOptions={null}
+                saleOptions={saleOptions}
+              />
+            ) : null
+          }
           notice={notice}
           details={details}
           actions={

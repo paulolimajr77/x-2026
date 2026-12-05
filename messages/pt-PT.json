@@ -1745,7 +1745,8 @@
       "consentLocked": "A autorização do responsável já registada não pode ser alterada nem apagada.",
       "incompleteDate": "Data incompleta. Acabe de escrever ou apague.",
       "searchFailed": "Não foi possível pesquisar agora. Verifique a ligação e tente novamente.",
-      "phoneInUse": "Este telemóvel já é de um paciente que não pode ser responsável."
+      "phoneInUse": "Este telemóvel já é de um paciente que não pode ser responsável.",
+      "patientHasOpenAppointments": "Este paciente tem marcações em aberto. Realize ou desmarque antes de excluir."
     },
     "newSale": "Nova venda",
     "rowMenu": "Ações de {name}",
@@ -1835,7 +1836,10 @@
       "upcomingTitle": "A vencer",
       "settledTitle": "Pagas e canceladas",
       "newAppointment": "Nova marcação",
-      "truncated": "Aparecem os primeiros {count} registos."
+      "truncated": "Aparecem os primeiros {count} registos.",
+      "more": "Mais ações do paciente",
+      "inactivateConfirm": "O paciente passa a aparecer como inativo. Pode reativar depois.",
+      "inactivateYes": "Sim, inativar"
     }
   },
   "agenda": {

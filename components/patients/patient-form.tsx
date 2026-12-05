@@ -268,7 +268,7 @@ export function PatientForm({
       open
       onClose={onClose}
       title={edit ? t('record.editTitle') : t('form.title')}
-      actionLabel={pending ? t('form.saving') : t('form.submit')}
+      actionLabel={pending ? t('form.saving') : edit ? t('record.save') : t('form.submit')}
       actionFormId={formId}
       actionDisabled={pending}
     >

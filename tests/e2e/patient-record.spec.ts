@@ -63,7 +63,8 @@ test('edita o nome sem apagar o documento nem os outros campos', async ({ page }
   )
   await login(page)
   await page.goto(`/pacientes/${ID}`)
-  await page.getByRole('link', { name: m.edit, exact: true }).click()
+  await page.getByRole('button', { name: m.more }).click()
+  await page.getByRole('menuitem', { name: m.edit, exact: true }).click()
   const form = page.getByTestId('patient-form')
   await expect(form.locator('input[name="tax_id"]')).toHaveValue('')
   await form.locator('input[name="full_name"]').fill('Maria Editada')
@@ -108,15 +109,35 @@ test('cabeçalho, telefone formatado, tabelas e botão Guardar', async ({ page }
   ])
 })
 
-test('inativa, ativa e exclui o paciente', async ({ page }) => {
+test('inativar e excluir pedem confirmação em janela', async ({ page }) => {
   await login(page)
   await page.goto(`/pacientes/${ID}`)
-  await page.getByRole('button', { name: m.inactivate, exact: true }).click()
-  await expect(page.getByRole('button', { name: m.activate, exact: true })).toBeVisible()
-  await page.getByRole('button', { name: m.activate, exact: true }).click()
-  await expect(page.getByRole('button', { name: m.inactivate, exact: true })).toBeVisible()
-  await page.getByRole('button', { name: m.archive, exact: true }).click()
-  await page.getByRole('button', { name: m.archiveYes }).click()
+  const more = page.getByRole('button', { name: m.more })
+  const pick = async (name: string) => {
+    await more.click()
+    await page.getByRole('menuitem', { name, exact: true }).click()
+  }
+  await pick(m.inactivate)
+  await page.getByRole('dialog').getByRole('button', { name: m.cancel }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await pick(m.inactivate)
+  await page.getByRole('dialog').getByRole('button', { name: m.inactivateYes }).click()
+  await expect(page.getByText(m.inactive, { exact: true })).toBeVisible()
+  await pick(m.activate)
+  await expect(page.getByText(m.active, { exact: true })).toBeVisible()
+  await db(
+    "insert into public.appointments (organization_id, patient_id, service_id, professional_user_id, starts_at, duration_min, status, charge_kind) select $1, $2, s.id, u.id, '2027-03-01T09:00:00Z', 60, 'scheduled', 'courtesy' from public.services s, public.memberships mm join auth.users u on u.id = mm.user_id where s.organization_id = $1 and mm.organization_id = $1 and mm.collaborator_type <> 'administrative' limit 1",
+    [ORG_PT, ID],
+  )
+  await pick(m.archive)
+  await page.getByRole('dialog').getByRole('button', { name: m.archiveYes }).click()
+  await expect(page.getByText(ptPT.patients.errors.patientHasOpenAppointments)).toBeVisible()
+  await db('delete from public.appointments where organization_id = $1 and patient_id = $2', [
+    ORG_PT,
+    ID,
+  ])
+  await pick(m.archive)
+  await page.getByRole('dialog').getByRole('button', { name: m.archiveYes }).click()
   await expect(page).toHaveURL(/\/pacientes$/)
   await expect(page.getByText('Maria Ficha')).toHaveCount(0)
 })

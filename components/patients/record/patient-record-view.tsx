@@ -4,6 +4,30 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
+import { MemberAvatar } from '@/components/settings/team/MemberAvatar'
+import { Badge } from '@/components/ui/badge'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { archivePatient, revealPatientTaxId, setPatientStatus } from '@/lib/patients/actions'
@@ -16,6 +40,8 @@ type Props = {
     name: string
     preferredName: string | null
     phone: string | null
+    phoneLabel: string | null
+    since: string
     email: string | null
     status: 'active' | 'inactive'
     birthDate: string | null
@@ -38,7 +64,9 @@ type Props = {
   }
   tabs: PatientRecordTab[]
   tab: PatientRecordTab | null
-  rows: { id: string; title: string; detail: string; status: string }[]
+  rows: { id: string; cells: string[]; status: string }[]
+  order: 'asc' | 'desc'
+  tabAction: React.ReactNode
   notice: string | null
   details: { label: string; value: string; href?: string }[]
   actions: React.ReactNode
@@ -53,6 +81,8 @@ export function PatientRecordView({
   tabs,
   tab,
   rows,
+  order,
+  tabAction,
   notice,
   details,
   actions,
@@ -63,7 +93,7 @@ export function PatientRecordView({
   const router = useRouter()
   const [revealed, setRevealed] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState(false)
+  const [confirming, setConfirming] = useState<'archive' | 'inactivate' | null>(null)
   const [pending, startTransition] = useTransition()
 
   const errorText = (code: string | null | undefined) =>
@@ -85,6 +115,7 @@ export function PatientRecordView({
     startTransition(async () => {
       const next = patient.status === 'active' ? 'inactive' : 'active'
       const res = await setPatientStatus(orgId, patient.id, next, patient.updatedAt)
+      setConfirming(null)
       if (res.error) setError(errorText(res.error))
       else router.refresh()
     })
@@ -96,22 +127,75 @@ export function PatientRecordView({
       const res = await archivePatient(orgId, patient.id, patient.updatedAt)
       if (res.error) {
         setError(errorText(res.error))
-        setConfirming(false)
+        setConfirming(null)
       } else router.push('/pacientes')
     })
   }
 
   const card = 'rounded-md border p-3'
+
+  function table(name: string, heads: string[], list: Props['rows']) {
+    if (list.length === 0) return <p className="text-sm">{label('empty')}</p>
+    return (
+      <Table className="table-cards" aria-label={name}>
+        <TableHeader>
+          <TableRow>
+            {heads.map((head) => (
+              <TableHead key={head}>
+                {head === 'colDate' ? (
+                  <Link
+                    href={`/pacientes/${patient.id}?aba=appointments&ordem=${order === 'asc' ? 'desc' : 'asc'}`}
+                    className="underline"
+                  >
+                    {label(head)}
+                  </Link>
+                ) : (
+                  label(head)
+                )}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.map((row) => (
+            <TableRow key={row.id}>
+              {row.cells.map((cell, i) => (
+                <TableCell
+                  key={heads[i]}
+                  data-label={label(heads[i])}
+                  className="whitespace-normal"
+                >
+                  {cell}
+                </TableCell>
+              ))}
+              <TableCell data-label={label('colStatus')}>
+                <Badge variant="neutral">{label(`status_${row.status}`)}</Badge>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    )
+  }
   const caption = 'text-xs text-muted-foreground'
 
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold break-words text-ink">{patient.name}</h1>
-          <p className={caption}>
-            {[patient.preferredName, label(patient.status)].filter(Boolean).join(' · ')}
-          </p>
+        <div className="flex min-w-0 items-center gap-3">
+          <MemberAvatar name={patient.name} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={patient.status === 'active' ? 'ok' : 'neutral'}>
+                {label(patient.status)}
+              </Badge>
+              <span className={caption} data-testid="record-since">
+                {t('record.since', { month: patient.since })}
+              </span>
+            </div>
+            <h1 className="text-2xl font-bold break-words text-ink">{patient.name}</h1>
+            {patient.preferredName ? <p className={caption}>{patient.preferredName}</p> : null}
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           {actions}
@@ -126,44 +210,70 @@ export function PatientRecordView({
               </a>
             </Button>
           ) : null}
-          {canEdit ? (
-            <Button asChild variant="outline">
-              <Link href={`/pacientes/${patient.id}?editar=1`}>{label('edit')}</Link>
-            </Button>
-          ) : null}
-          {canEdit ? (
-            <Button variant="outline" onClick={toggleStatus} disabled={pending}>
-              {patient.status === 'active' ? label('inactivate') : label('activate')}
-            </Button>
-          ) : null}
-          {canArchive ? (
-            <Button variant="destructive" onClick={() => setConfirming(true)} disabled={pending}>
-              {label('archive')}
-            </Button>
+          {canEdit || canArchive ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" aria-label={label('more')} disabled={pending}>
+                  …
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {canEdit ? (
+                  <DropdownMenuItem asChild>
+                    <Link href={`/pacientes/${patient.id}?editar=1`}>{label('edit')}</Link>
+                  </DropdownMenuItem>
+                ) : null}
+                {canEdit ? (
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      patient.status === 'active' ? setConfirming('inactivate') : toggleStatus()
+                    }
+                  >
+                    {patient.status === 'active' ? label('inactivate') : label('activate')}
+                  </DropdownMenuItem>
+                ) : null}
+                {canArchive ? (
+                  <DropdownMenuItem onSelect={() => setConfirming('archive')}>
+                    {label('archive')}
+                  </DropdownMenuItem>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : null}
         </div>
       </header>
 
       {error ? <Alert variant="danger">{error}</Alert> : null}
 
-      {confirming ? (
-        <div role="alertdialog" aria-label={label('archive')} className="rounded-md border p-4">
-          <p>{label('archiveConfirm')}</p>
-          <div className="mt-3 flex gap-2">
-            <Button variant="destructive" onClick={archive} disabled={pending}>
-              {label('archiveYes')}
-            </Button>
-            <Button variant="outline" onClick={() => setConfirming(false)} disabled={pending}>
+      <Dialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {label(confirming === 'inactivate' ? 'inactivate' : 'archive')}: {patient.name}
+            </DialogTitle>
+            <DialogDescription>
+              {label(confirming === 'inactivate' ? 'inactivateConfirm' : 'archiveConfirm')}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirming(null)} disabled={pending}>
               {label('cancel')}
             </Button>
-          </div>
-        </div>
-      ) : null}
+            <Button
+              variant="destructive"
+              onClick={confirming === 'inactivate' ? toggleStatus : archive}
+              disabled={pending}
+            >
+              {label(confirming === 'inactivate' ? 'inactivateYes' : 'archiveYes')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <dt className={caption}>{label('phone')}</dt>
-          <dd>{patient.phone ?? '—'}</dd>
+          <dd>{patient.phoneLabel ?? '—'}</dd>
         </div>
         <div>
           <dt className={caption}>{label('email')}</dt>
@@ -259,19 +369,34 @@ export function PatientRecordView({
               </Link>
             ))}
           </nav>
-          {notice ? <p className={caption}>{notice}</p> : null}
-          {rows.length === 0 ? (
-            <p>{label('empty')}</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {rows.map((row) => (
-                <li key={row.id} className="rounded border p-2">
-                  <span className="font-medium">{row.title}</span> · {row.detail} ·{' '}
-                  {label(`status_${row.status}`)}
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className={caption}>{notice}</p>
+            <div className="flex gap-2">{tabAction}</div>
+          </div>
+          {tab === 'finance'
+            ? (
+                [
+                  ['overdueTitle', rows.filter((r) => r.status === 'overdue')],
+                  ['upcomingTitle', rows.filter((r) => r.status === 'pending')],
+                  ['settledTitle', rows.filter((r) => !['overdue', 'pending'].includes(r.status))],
+                ] as const
+              ).map(([title, list]) => (
+                <section key={title} className="flex flex-col gap-2">
+                  <h2 className="text-sm font-bold text-ink">{label(title)}</h2>
+                  {table(label(title), ['colDue', 'colValue', 'colDescription', 'colStatus'], list)}
+                </section>
+              ))
+            : tab === 'sales'
+              ? table(
+                  label('tab_sales'),
+                  ['colSold', 'colService', 'colOwner', 'colValue', 'colStatus'],
+                  rows,
+                )
+              : table(
+                  label('tab_appointments'),
+                  ['colNumber', 'colDate', 'colProfessional', 'colService', 'colRoom', 'colStatus'],
+                  rows,
+                )}
         </>
       ) : null}
     </div>

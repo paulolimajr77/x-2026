@@ -48,6 +48,7 @@ const DB_ERRORS: [needle: string, key: string][] = [
 
 function mapDbError(error: DbError, orgId: string): string {
   for (const [needle, key] of DB_ERRORS) if (error.message.includes(needle)) return key
+  if (error.message?.includes('patient_has_open_appointments')) return 'patientHasOpenAppointments'
   if (error.code === '42501') return 'forbidden'
   if (error.code === '23503') return 'invalidReference'
   if (error.code === '23505') return 'duplicateName'

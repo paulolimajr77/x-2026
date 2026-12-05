@@ -1745,7 +1745,8 @@
       "consentLocked": "A autorização do responsável já gravada não pode ser mudada nem apagada.",
       "incompleteDate": "Data incompleta. Termine de digitar ou apague.",
       "searchFailed": "Não foi possível buscar agora. Confira a conexão e tente de novo.",
-      "phoneInUse": "Este celular já é de um paciente que não pode ser responsável."
+      "phoneInUse": "Este celular já é de um paciente que não pode ser responsável.",
+      "patientHasOpenAppointments": "Este paciente tem atendimento em aberto. Realize ou desmarque antes de excluir."
     },
     "newSale": "Nova venda",
     "rowMenu": "Ações de {name}",
@@ -1835,7 +1836,10 @@
       "upcomingTitle": "A vencer",
       "settledTitle": "Pagas e canceladas",
       "newAppointment": "Novo atendimento",
-      "truncated": "Aparecem os primeiros {count} registros."
+      "truncated": "Aparecem os primeiros {count} registros.",
+      "more": "Mais ações do paciente",
+      "inactivateConfirm": "O paciente passa a aparecer como inativo. Você pode reativar depois.",
+      "inactivateYes": "Sim, inativar"
     }
   },
   "agenda": {
