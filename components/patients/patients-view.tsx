@@ -1,50 +1,39 @@
 'use client'
-// Lista simples de pacientes (nome, telefone, situação e busca) e o botão "Novo paciente".
+// Lista completa de pacientes: indicadores, busca e filtros, tabela com pacote ou plano e última
+// visita, paginação e os painéis de sempre ("Novo paciente", "Agendar", "Nova venda").
 import { Plus, Search, Users } from 'lucide-react'
-import Form from 'next/form'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { SchedulePanel } from '@/components/agenda/schedule-panel'
 import { EmptyState } from '@/components/layout/EmptyState'
-import { RowMenu } from '@/components/layout/RowMenu'
-import { NewSalePanel } from '@/components/sales/new-sale-panel'
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { MoreMenu } from '@/components/layout/MoreMenu'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { MemberAvatar } from '@/components/settings/team/MemberAvatar'
+import { NewSalePanel } from '@/components/sales/new-sale-panel'
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
 import type { CountryCode } from '@/lib/country'
+import { listHref, PATIENT_PAGE_SIZE, type PatientFilter } from '@/lib/patients/list'
 import type { Insurance, LeadChannel } from '@/lib/patients/schema'
 import type { SaleOptions } from '@/lib/sales/read'
+import { PatientFilters } from './filters'
+import { PatientIndicators, type PatientIndicatorsData } from './indicators'
+import { PatientListTable, type PatientListRow } from './list-table'
 import { PatientForm } from './patient-form'
 
-export type PatientListRow = {
-  id: string
-  name: string
-  phone: string | null
-  email: string | null
-  status: 'active' | 'inactive'
-  responsibleName: string | null
-}
+export type { PatientListRow } from './list-table'
 
 export function PatientsView({
   patients,
   total,
   query,
+  filter,
+  page,
+  indicators,
   canCreate,
+  canSeePackages,
   canManageLists,
   country,
   today,
@@ -56,7 +45,11 @@ export function PatientsView({
   patients: PatientListRow[]
   total: number
   query: string
+  filter: PatientFilter
+  page: number
+  indicators: PatientIndicatorsData
   canCreate: boolean
+  canSeePackages: boolean
   canManageLists: boolean
   country: CountryCode
   today: string
@@ -76,7 +69,7 @@ export function PatientsView({
   const [registered, setRegistered] = useState(false)
   const [scheduling, setScheduling] = useState<PatientListRow | null>(null)
   const [scheduled, setScheduled] = useState(false)
-  const hasRowMenu = saleOptions !== null || scheduleOptions !== null
+
   const label = (p: PatientListRow) => ({
     id: p.id,
     full_name: p.name,
@@ -89,6 +82,20 @@ export function PatientsView({
       {t('new')}
     </Button>
   ) : null
+  const headerMenu = [
+    {
+      key: 'needReturn',
+      label: t('headerMenu.needReturn'),
+      description: t('headerMenu.needReturnDescription'),
+      href: listHref({ q: '', filter: 'need_return', page: 1 }),
+    },
+  ]
+
+  const isEmpty = patients.length === 0
+  const beyondEnd = isEmpty && page > 1
+  const noPatients = !beyondEnd && total === 0 && query === '' && filter === 'active'
+  const from = (page - 1) * PATIENT_PAGE_SIZE + 1
+  const to = from + patients.length - 1
 
   return (
     <>
@@ -96,146 +103,92 @@ export function PatientsView({
         breadcrumb={t('breadcrumb')}
         title={t('title')}
         subtitle={t('subtitle')}
-        actions={newButton}
+        actions={
+          <>
+            {newButton}
+            <MoreMenu items={headerMenu} />
+          </>
+        }
       />
 
-      {total === 0 && !query ? (
-        <EmptyState
-          title={t('empty.title')}
-          description={canCreate ? t('empty.description') : undefined}
-          icon={<Users />}
-          action={
-            canCreate ? (
-              <Button type="button" onClick={() => setCreating(true)}>
-                {t('new')}
-              </Button>
-            ) : null
-          }
-        />
-      ) : (
-        <Card className="gap-0 py-0 max-tab:py-0">
-          <Form
-            action="/pacientes"
-            role="search"
-            className="flex flex-wrap items-center gap-2.5 border-b px-[18px] py-4 max-tab:px-3.5"
-          >
-            <div className="relative min-w-0 flex-1 basis-56 max-tab:basis-full">
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              />
-              <Input
-                key={query}
-                type="search"
-                name="q"
-                defaultValue={query}
-                maxLength={120}
-                aria-label={t('search.label')}
-                placeholder={t('search.placeholder')}
-                className="pl-9"
-              />
-            </div>
-            <Button type="submit" variant="outline">
-              {t('search.submit')}
-            </Button>
-            {query ? (
-              <Button asChild variant="link" className="max-desk:min-h-11">
-                <Link href="/pacientes">{t('search.clear')}</Link>
-              </Button>
-            ) : null}
-          </Form>
+      <PatientIndicators indicators={indicators} q={query} />
 
-          {patients.length === 0 ? (
-            <div className="p-3.5">
-              <EmptyState
-                title={t('empty.noResults')}
-                description={t('empty.noResultsDescription')}
-                icon={<Search />}
-              />
+      <Card className="gap-0 py-0 max-tab:py-0">
+        <PatientFilters q={query} filter={filter} />
+
+        {beyondEnd ? (
+          <div className="p-3.5">
+            <EmptyState
+              title={t('empty.pageBeyond')}
+              description={t('empty.pageBeyondDescription')}
+              icon={<Search />}
+              action={
+                <Button asChild>
+                  <Link href={listHref({ q: query, filter, page: 1 })}>{t('empty.firstPage')}</Link>
+                </Button>
+              }
+            />
+          </div>
+        ) : isEmpty ? (
+          <div className="p-3.5">
+            <EmptyState
+              title={noPatients ? t('empty.title') : t('empty.noResults')}
+              description={
+                noPatients
+                  ? canCreate
+                    ? t('empty.description')
+                    : undefined
+                  : t('empty.noResultsDescription')
+              }
+              icon={noPatients ? <Users /> : <Search />}
+              action={
+                noPatients && canCreate ? (
+                  <Button type="button" onClick={() => setCreating(true)}>
+                    {t('new')}
+                  </Button>
+                ) : null
+              }
+            />
+          </div>
+        ) : (
+          <>
+            <PatientListTable
+              patients={patients}
+              canSeePackages={canSeePackages}
+              canSchedule={scheduleOptions !== null}
+              canSell={saleOptions !== null}
+              menu={menu}
+              onMenuChange={(open, id) => setMenu(open ? id : null)}
+              onSchedule={(p) => {
+                setScheduled(false)
+                setScheduling(p)
+              }}
+              onSell={(p) => setSelling(p)}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t px-[18px] py-3.5 max-tab:px-3.5">
+              <p className="text-xs text-muted-foreground" data-testid="patients-count">
+                {t('count', { from, to, total })}
+              </p>
+              <div className="flex gap-2">
+                {page > 1 ? (
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={listHref({ q: query, filter, page: page - 1 })} rel="prev">
+                      {t('pagination.previous')}
+                    </Link>
+                  </Button>
+                ) : null}
+                {to < total ? (
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={listHref({ q: query, filter, page: page + 1 })} rel="next">
+                      {t('pagination.next')}
+                    </Link>
+                  </Button>
+                ) : null}
+              </div>
             </div>
-          ) : (
-            <Table className="table-cards" aria-label={t('table.label')}>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('table.patient')}</TableHead>
-                  <TableHead>{t('table.phone')}</TableHead>
-                  <TableHead>{t('table.status')}</TableHead>
-                  {hasRowMenu ? (
-                    <TableHead>
-                      <span className="sr-only">{t('table.actions')}</span>
-                    </TableHead>
-                  ) : null}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {patients.map((p) => (
-                  <TableRow key={p.id} data-testid="patient-row">
-                    <TableCell data-label={t('table.patient')} className="whitespace-normal">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <MemberAvatar name={p.name} className="max-tab:hidden" />
-                        <div className="min-w-0">
-                          <p className="font-bold break-words text-ink">{p.name}</p>
-                          {p.email ? (
-                            <p className="text-xs break-all text-muted-foreground">{p.email}</p>
-                          ) : null}
-                          {p.responsibleName ? (
-                            <p
-                              className="text-xs break-words text-muted-foreground"
-                              data-testid="patient-responsible"
-                            >
-                              {t('dependentOf', { name: p.responsibleName })}
-                            </p>
-                          ) : null}
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell data-label={t('table.phone')}>
-                      <span>{p.phone ?? t('noPhone')}</span>
-                    </TableCell>
-                    <TableCell data-label={t('table.status')}>
-                      <Badge variant={p.status === 'active' ? 'ok' : 'neutral'}>
-                        {t(`status.${p.status}`)}
-                      </Badge>
-                    </TableCell>
-                    {hasRowMenu ? (
-                      <TableCell className="text-right">
-                        <RowMenu
-                          label={t('rowMenu', { name: p.name })}
-                          testId="patient-menu"
-                          open={menu === p.id}
-                          onOpenChange={(open) => setMenu(open ? p.id : null)}
-                        >
-                          {scheduleOptions ? (
-                            <DropdownMenuItem
-                              onSelect={() => {
-                                setScheduled(false)
-                                setScheduling(p)
-                              }}
-                            >
-                              {t('schedule')}
-                            </DropdownMenuItem>
-                          ) : null}
-                          {saleOptions ? (
-                            <DropdownMenuItem onSelect={() => setSelling(p)}>
-                              {t('newSale')}
-                            </DropdownMenuItem>
-                          ) : null}
-                        </RowMenu>
-                      </TableCell>
-                    ) : null}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-          <p
-            className="border-t px-[18px] py-3.5 text-xs text-muted-foreground max-tab:px-3.5"
-            data-testid="patients-count"
-          >
-            {t('count', { shown: patients.length, total })}
-          </p>
-        </Card>
-      )}
+          </>
+        )}
+      </Card>
 
       {registered ? (
         <Alert variant="ok" className="mt-4" data-testid="sale-registered">

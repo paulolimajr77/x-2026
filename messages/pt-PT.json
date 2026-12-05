@@ -1541,7 +1541,17 @@
       "patient": "Paciente",
       "phone": "Telemóvel",
       "status": "Situação",
-      "actions": "Ações"
+      "actions": "Ações",
+      "lastVisit": "Última visita",
+      "plan": "Pacote ou plano",
+      "noPlan": "—",
+      "noVisits": "Sem visitas",
+      "today": "hoje",
+      "yesterday": "ontem",
+      "daysAgo": "há {days, plural, one {# dia} other {# dias}}",
+      "sessionsLeft": "{remaining, plural, one {# restante} other {# restantes}} de {total}",
+      "planOthers": "+{count}",
+      "whatsapp": "Abrir o WhatsApp de {name}"
     },
     "status": {
       "active": "Ativo",
@@ -1549,12 +1559,15 @@
     },
     "dependentOf": "Dependente de {name}",
     "noPhone": "Sem telemóvel",
-    "count": "A mostrar {shown} de {total, plural, one {# paciente} other {# pacientes}}",
+    "count": "A mostrar {from}–{to} de {total}",
     "empty": {
       "title": "Nenhum paciente ainda",
       "description": "Registe o primeiro paciente com nome e telemóvel. O resto pode vir depois.",
       "noResults": "Nenhum paciente encontrado",
-      "noResultsDescription": "Verifique o que escreveu ou limpe a pesquisa."
+      "noResultsDescription": "Verifique o que escreveu ou limpe a pesquisa.",
+      "pageBeyond": "Esta página não tem pacientes",
+      "pageBeyondDescription": "A lista mudou ou a página passou do fim.",
+      "firstPage": "Ver a primeira página"
     },
     "form": {
       "title": "Novo paciente",
@@ -1732,7 +1745,28 @@
     },
     "newSale": "Nova venda",
     "rowMenu": "Ações de {name}",
-    "schedule": "Agendar"
+    "schedule": "Agendar",
+    "filters": {
+      "label": "Filtrar por situação",
+      "active": "Ativos",
+      "inactive": "Inativos",
+      "withAppointments": "Com marcações",
+      "withoutAppointments": "Sem marcações"
+    },
+    "indicators": {
+      "active": "Ativos",
+      "needReturn": "Precisam de retorno",
+      "withAppointments": "Com marcações",
+      "newThisMonth": "Novos no mês"
+    },
+    "headerMenu": {
+      "needReturn": "Ver quem precisa de retorno",
+      "needReturnDescription": "Pacientes ativos sem visita há 60 dias ou mais e sem próxima marcação."
+    },
+    "pagination": {
+      "previous": "Anterior",
+      "next": "Seguinte"
+    }
   },
   "agenda": {
     "title": "Agenda",
