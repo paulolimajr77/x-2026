@@ -12,6 +12,13 @@ import type { PermissionKey } from '@/lib/permissions/catalog'
 import { createAuditedServerClient } from '@/lib/supabase/server'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import {
+  contactRowSchema,
+  receiptSchema,
+  saleSummarySchema,
+  type Receipt,
+  type SaleSummary,
+} from './details'
+import {
   CATEGORY_NAME_MAX,
   ENTRY_KINDS,
   entryChanges,
@@ -48,6 +55,9 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['entry_already_paid', 'alreadyPaid'],
   ['invalid_entries', 'invalidEntries'],
   ['category_archived', 'categoryArchived'],
+  ['entry_not_paid', 'entryNotPaid'],
+  ['entry_changed', 'entryChanged'],
+  ['receipt_unavailable', 'receiptUnavailable'],
 ]
 
 function dbFailure(error: DbError, orgId: string): FinanceState {
@@ -59,13 +69,30 @@ function dbFailure(error: DbError, orgId: string): FinanceState {
   return refuse('generic')
 }
 
-async function context(renderedOrgId: string, permission: PermissionKey) {
+/** Basta uma das permissões (a regra de verdade é a do banco, que confere de novo). */
+async function contextAny(renderedOrgId: string, permissions: PermissionKey[]) {
   const { org, refusal } = await getOrgForWrite(renderedOrgId)
   if (!org) return { refusal }
   const denied = { refusal: 'forbidden' as const }
-  if (!(await checkPermission(permission)).allowed) return denied
+  let allowed = false
+  for (const permission of permissions) {
+    if ((await checkPermission(permission)).allowed) {
+      allowed = true
+      break
+    }
+  }
+  if (!allowed) return denied
   const client = await createAuditedServerClient()
   return client ? { refusal: null, org, client } : denied
+}
+
+function context(renderedOrgId: string, permission: PermissionKey) {
+  return contextAny(renderedOrgId, [permission])
+}
+
+/** A chave de finance.errors.* de um erro do banco. */
+function failureKey(error: DbError, orgId: string): string {
+  return dbFailure(error, orgId).error ?? 'generic'
 }
 
 function fieldsOf(formData: FormData): Record<string, string> {
@@ -275,4 +302,103 @@ export async function setCategoryArchived(
   return updateCategory(renderedOrgId, id, () => ({
     archived_at: archived === true ? new Date().toISOString() : null,
   }))
+}
+
+// ---------------------------------------------------------------------------
+// Menu do lançamento: voltar para pendente, contato de cobrança, recibo e resumo da venda.
+// ---------------------------------------------------------------------------
+
+/**
+ * "Voltar para pendente": desfaz o recebimento ou o pagamento. A tela manda o updated_at que viu:
+ * se o lançamento mudou desde então, nada é gravado. Quem fez e quando fica no registro de
+ * atividades (antes e depois), pelo gatilho do banco.
+ */
+export async function reopenEntry(
+  renderedOrgId: string,
+  entryId: string,
+  seenUpdatedAt: string,
+): Promise<FinanceState> {
+  const ctx = await contextAny(renderedOrgId, ['finance.edit', 'patients.finance_edit'])
+  if (ctx.refusal !== null) return refuse(ctx.refusal)
+  const { org, client } = ctx
+  if (!UUID_RE.test(entryId)) return refuse('notFound')
+  if (!INSTANT_RE.test(seenUpdatedAt)) return refuse('entryChanged')
+  const { error } = await client.rpc('reopen_entry', {
+    p_org: org.id,
+    p_entry_id: entryId,
+    p_seen_updated_at: seenUpdatedAt,
+  })
+  return error ? dbFailure(error, org.id) : done()
+}
+
+export type EntryContactResult =
+  { ok: true; phoneE164: string; firstName: string } | { ok: false; error: string }
+
+/**
+ * O telefone para cobrar pelo WhatsApp, buscado na hora do clique (a busca fica registrada).
+ * Só receita pendente de paciente com telefone; do contrário, "noContact" ou "notFound".
+ */
+export async function getEntryContact(
+  renderedOrgId: string,
+  entryId: string,
+): Promise<EntryContactResult> {
+  const ctx = await contextAny(renderedOrgId, ['finance.view', 'patients.finance_view'])
+  if (ctx.refusal !== null) return { ok: false, error: ctx.refusal }
+  const { org, client } = ctx
+  if (!UUID_RE.test(entryId)) return { ok: false, error: 'notFound' }
+  const { data, error } = await client.rpc('finance_entry_contact', {
+    p_org: org.id,
+    p_entry_id: entryId,
+  })
+  if (error) return { ok: false, error: failureKey(error, org.id) }
+  const row = contactRowSchema.safeParse(Array.isArray(data) ? data[0] : null)
+  return row.success
+    ? { ok: true, phoneE164: row.data.phone_e164, firstName: row.data.first_name }
+    : { ok: false, error: 'noContact' }
+}
+
+export type ReceiptResult = { ok: true; receipt: Receipt } | { ok: false; error: string }
+
+/** Os dados do recibo de uma receita paga com paciente (a emissão fica registrada). */
+export async function getReceipt(renderedOrgId: string, entryId: string): Promise<ReceiptResult> {
+  const ctx = await contextAny(renderedOrgId, ['finance.view', 'patients.finance_view'])
+  if (ctx.refusal !== null) return { ok: false, error: ctx.refusal }
+  const { org, client } = ctx
+  if (!UUID_RE.test(entryId)) return { ok: false, error: 'receiptUnavailable' }
+  const { data, error } = await client.rpc('finance_receipt', {
+    p_org: org.id,
+    p_entry_id: entryId,
+  })
+  if (error) return { ok: false, error: failureKey(error, org.id) }
+  const receipt = receiptSchema.safeParse(data)
+  if (!receipt.success) {
+    logError(new Error('finance: recibo com forma inesperada'), { route: 'finance', orgId: org.id })
+    return { ok: false, error: 'generic' }
+  }
+  return { ok: true, receipt: receipt.data }
+}
+
+export type SaleSummaryResult = { ok: true; sale: SaleSummary } | { ok: false; error: string }
+
+/** O resumo da venda ligada a um lançamento (parcelas sem valor para quem não vê o financeiro). */
+export async function getSaleSummary(
+  renderedOrgId: string,
+  saleId: string,
+): Promise<SaleSummaryResult> {
+  const ctx = await contextAny(renderedOrgId, ['sales.view', 'patients.packages_view'])
+  if (ctx.refusal !== null) return { ok: false, error: ctx.refusal }
+  const { org, client } = ctx
+  if (!UUID_RE.test(saleId)) return { ok: false, error: 'notFound' }
+  const { data, error } = await client.rpc('sale_summary', { p_org: org.id, p_sale_id: saleId })
+  if (error) return { ok: false, error: failureKey(error, org.id) }
+  if (data === null) return { ok: false, error: 'notFound' }
+  const sale = saleSummarySchema.safeParse(data)
+  if (!sale.success) {
+    logError(new Error('finance: resumo da venda com forma inesperada'), {
+      route: 'finance',
+      orgId: org.id,
+    })
+    return { ok: false, error: 'generic' }
+  }
+  return { ok: true, sale: sale.data }
 }

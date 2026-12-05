@@ -1818,6 +1818,7 @@
     "subtitle": "Receitas e despesas da clínica, mês a mês, pelo vencimento.",
     "newIncome": "Nova receita",
     "newExpense": "Nova despesa",
+    "chargeMessage": "Olá, {firstName}! Aqui é da {clinicName}. Passando para lembrar do pagamento de {amount}, com vencimento em {dueDate}. Se já pagou, é só desconsiderar esta mensagem. Agradecemos!",
     "month": {
       "previous": "Mês anterior",
       "next": "Próximo mês",
@@ -1985,7 +1986,10 @@
       "categoryArchived": "Essa categoria está arquivada. Escolha outra.",
       "alreadyPaid": "Esse lançamento já estava pago.",
       "duplicateName": "Já existe uma categoria com esse nome.",
-      "categoryName": "Informe um nome de até 40 caracteres."
+      "categoryName": "Informe um nome de até 40 caracteres.",
+      "entryNotPaid": "Esse lançamento não está pago, então não há o que voltar.",
+      "receiptUnavailable": "Não foi possível gerar o recibo deste lançamento.",
+      "noContact": "Este paciente não tem telefone cadastrado."
     }
   },
   "sales": {
