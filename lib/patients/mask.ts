@@ -17,9 +17,9 @@ export function maskTaxId(value: string, kind: TaxIdKind): string {
       return `***${bare.slice(3, 6)}***`
     }
     case 'cnpj': {
-      const upper = bare.toUpperCase()
-      if (!/^[A-Z\d]{12}\d{2}$/.test(upper)) return '***'
-      return `**.***.***/${upper.slice(8, 12)}-**`
+      // Valida antes de converter: há letras (ß, ſ) que viram A–Z em maiúsculas.
+      if (!/^[A-Za-z\d]{12}\d{2}$/.test(bare)) return '***'
+      return `**.***.***/${bare.slice(8, 12).toUpperCase()}-**`
     }
     default:
       return '***'

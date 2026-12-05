@@ -51,3 +51,10 @@ describe('maskTaxId', () => {
     }
   })
 })
+
+describe('maskTaxId com letra fora de A–Z', () => {
+  it('recusa caractere que muda ao virar maiúscula', () => {
+    expect(maskTaxId('0123456789ß12', 'cnpj')).toBe('***')
+    expect(maskTaxId('12345678000ſ95', 'cnpj')).toBe('***')
+  })
+})
