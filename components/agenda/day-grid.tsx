@@ -2,7 +2,7 @@
 import { useTranslations } from 'next-intl'
 import type { AgendaAppointment, AgendaDay } from '@/lib/agenda/read'
 import type { DateNames, Professional } from '@/lib/agenda/view'
-import { TimeGrid, type Bounds } from './time-grid'
+import { TimeGrid, type Bounds, type FreeSlot } from './time-grid'
 import { countActive, dayLabel } from './week-grid'
 
 /**
@@ -16,6 +16,7 @@ export function DayGrid({
   columns,
   professionals,
   names,
+  onSlot,
   single,
 }: {
   day: AgendaDay
@@ -26,6 +27,7 @@ export function DayGrid({
   columns: Professional[]
   professionals: ReadonlyMap<string, Professional>
   names: DateNames
+  onSlot?: (slot: FreeSlot) => void
   single: boolean
 }) {
   const t = useTranslations('agenda')
@@ -38,6 +40,7 @@ export function DayGrid({
   const merged = single || columns.length === 0
   return (
     <TimeGrid
+      onSlot={onSlot}
       bounds={bounds}
       professionals={professionals}
       widths={merged ? '[--col:0px]' : '[--col:140px]'}
@@ -51,6 +54,11 @@ export function DayGrid({
                   professionals.size === 1 ? [...professionals.values()][0].name : t('wholeTeam'),
                 warning,
                 items: appointments,
+                slot: {
+                  day: day.date,
+                  professionalId:
+                    professionals.size === 1 ? [...professionals.keys()][0] : undefined,
+                },
               },
             ]
           : columns.map((p) => {
@@ -61,6 +69,7 @@ export function DayGrid({
                 subtitle: t('count', { count: countActive(items) }),
                 warning,
                 items,
+                slot: { day: day.date, professionalId: p.id },
               }
             })
       }

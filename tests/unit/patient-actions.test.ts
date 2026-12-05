@@ -15,6 +15,7 @@ const db = vi.hoisted(() => ({
   insertError: null as null | { code: string; message: string },
   rpc: vi.fn(),
   insert: vi.fn(),
+  denied: [] as string[],
 }))
 
 vi.mock('@/lib/tenancy/active-org', () => ({
@@ -25,7 +26,9 @@ vi.mock('@/lib/tenancy/active-org', () => ({
     timezone: 'Europe/Lisbon',
   }),
 }))
-vi.mock('@/lib/auth/guards', () => ({ checkPermission: async () => ({ allowed: true }) }))
+vi.mock('@/lib/auth/guards', () => ({
+  checkPermission: async (key: string) => ({ allowed: !db.denied.includes(key) }),
+}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/observability/log-error', () => ({ logError: vi.fn() }))
 vi.mock('@/lib/supabase/server', () => ({
@@ -63,6 +66,7 @@ beforeEach(() => {
   db.found = []
   db.holders = []
   db.insertError = null
+  db.denied = []
   db.rpc.mockImplementation(async () => ({ data: db.found, error: null }))
 })
 
@@ -167,6 +171,14 @@ describe('quem pode ser responsável', () => {
     await searchPatients(ORG, 'ma', true)
     await searchPatients(ORG, 'ma')
     expect(db.rpc.mock.calls.map((c) => c[1].p_only_holders)).toEqual([true, false])
+  })
+
+  it('quem só agenda (sem ver pacientes) também busca pelo nome; sem as duas, não', async () => {
+    db.denied = ['patients.view']
+    expect((await searchPatients(ORG, 'ma')).ok).toBe(true)
+    db.denied = ['patients.view', 'agenda.create']
+    expect((await searchPatients(ORG, 'ma')).error).toBe('forbidden')
+    expect(db.rpc).toHaveBeenCalledTimes(1)
   })
 
   it.each([
