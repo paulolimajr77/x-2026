@@ -192,7 +192,7 @@ function Sidebar({
   // A coluna fixa também sai do servidor: no celular o CSS a esconde até a tela ser medida.
   const fixed = isMobile ? null : (
     <div
-      className="group peer hidden text-sidebar-foreground tab:block"
+      className="group peer hidden text-sidebar-foreground tab:block print:hidden"
       data-state={state}
       data-collapsible={state === 'collapsed' ? collapsible : ''}
       data-variant={variant}

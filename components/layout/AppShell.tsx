@@ -113,7 +113,7 @@ function Shell({ items, org, orgs, user, theme, children }: ShellProps) {
       </Sidebar>
 
       <div id={CONTENT_ID} tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
-        <div className="flex items-center gap-2.5 border-b bg-card px-3.5 py-2.5 tab:hidden">
+        <div className="flex items-center gap-2.5 border-b bg-card px-3.5 py-2.5 tab:hidden print:hidden">
           <Button
             type="button"
             variant="outline"
@@ -133,7 +133,7 @@ function Shell({ items, org, orgs, user, theme, children }: ShellProps) {
         {/* Topo do computador e do tablet: por ora, só a troca de tema. */}
         <div
           data-testid="topbar"
-          className="flex items-center justify-end gap-3 border-b bg-card px-7 py-2.5 max-desk:px-3.5 max-tab:hidden"
+          className="flex items-center justify-end gap-3 border-b bg-card px-7 py-2.5 max-desk:px-3.5 max-tab:hidden print:hidden"
         >
           <ThemeToggle theme={theme} />
         </div>
