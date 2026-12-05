@@ -51,6 +51,30 @@ test('a ficha mostra os 4 quadros, revela o NIF e regista a leitura', async ({ p
   }
 })
 
+test('edita o nome sem apagar o documento nem os outros campos', async ({ page }) => {
+  await db(
+    "update public.patients set occupation = 'Pintora', city = 'Porto' where organization_id = $1 and id = $2",
+    [ORG_PT, ID],
+  )
+  await login(page)
+  await page.goto(`/pacientes/${ID}`)
+  await page.getByRole('link', { name: m.edit, exact: true }).click()
+  const form = page.getByTestId('patient-form')
+  await expect(form.locator('input[name="tax_id"]')).toHaveValue('')
+  await form.locator('input[name="full_name"]').fill('Maria Editada')
+  await page.getByRole('button', { name: ptPT.patients.form.submit }).click()
+  await expect(page.getByRole('heading', { name: 'Maria Editada' })).toBeVisible()
+  const rows = await db(
+    "select 1 from public.patients where organization_id = $1 and id = $2 and tax_id = '123456789' and occupation = 'Pintora' and city = 'Porto' and full_name = 'Maria Editada'",
+    [ORG_PT, ID],
+  )
+  expect(JSON.stringify(rows)).toContain('1')
+  await db(
+    "update public.patients set full_name = 'Maria Ficha' where organization_id = $1 and id = $2",
+    [ORG_PT, ID],
+  )
+})
+
 test('inativa, ativa e exclui o paciente', async ({ page }) => {
   await login(page)
   await page.goto(`/pacientes/${ID}`)

@@ -1,9 +1,11 @@
 import { notFound } from 'next/navigation'
+import { PatientEditPanel } from '@/components/patients/record/patient-edit'
 import { PatientRecordView } from '@/components/patients/record/patient-record-view'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
+import { readPatientEdit } from '@/lib/patients/edit-data'
 import { maskTaxId } from '@/lib/patients/mask'
 import { ageInYears, parseRecordParams, type PatientRecordTab } from '@/lib/patients/record'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
@@ -57,7 +59,12 @@ export default async function PatientRecordPage({
   if (grants.has('patients.appointments_view')) allowedTabs.push('appointments')
   if (grants.has('patients.finance_view')) allowedTabs.push('finance')
   if (grants.has('sales.view')) allowedTabs.push('sales')
-  const state = parseRecordParams(await searchParams, allowedTabs)
+  const query = await searchParams
+  const state = parseRecordParams(query, allowedTabs)
+  const editing =
+    query.editar === '1' && grants.has('patients.edit')
+      ? await readPatientEdit(db, org.id, id)
+      : null
   const tab = allowedTabs.includes(state.tab) ? state.tab : null
 
   const dateTime = new Intl.DateTimeFormat(org.locale, {
@@ -203,6 +210,9 @@ export default async function PatientRecordPage({
           canEdit={grants.has('patients.edit')}
           canArchive={grants.has('patients.edit') && grants.has('patients.archive')}
         />
+        {editing ? (
+          <PatientEditPanel country={org.country} today={todayIn(org.timezone)} {...editing} />
+        ) : null}
       </ClinicScope>
     </main>
   )

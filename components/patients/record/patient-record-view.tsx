@@ -120,6 +120,11 @@ export function PatientRecordView({
             </Button>
           ) : null}
           {canEdit ? (
+            <Button asChild variant="outline">
+              <Link href={`/pacientes/${patient.id}?editar=1`}>{label('edit')}</Link>
+            </Button>
+          ) : null}
+          {canEdit ? (
             <Button variant="outline" onClick={toggleStatus} disabled={pending}>
               {patient.status === 'active' ? label('inactivate') : label('activate')}
             </Button>

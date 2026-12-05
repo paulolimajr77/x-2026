@@ -1806,7 +1806,10 @@
       "status_paid": "Pago",
       "status_active": "Ativa",
       "phone": "Telemóvel",
-      "taxId": "NIF"
+      "taxId": "NIF",
+      "edit": "Editar",
+      "editTitle": "Editar paciente",
+      "keepDocument": "Deixe vazio para manter o documento atual."
     }
   },
   "agenda": {

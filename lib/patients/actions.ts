@@ -350,6 +350,7 @@ export async function updatePatient(
   const updateRow: Record<string, unknown> = { ...row }
   // Documento vazio = mantém o atual: não entra na gravação.
   if (row.tax_id === null) delete updateRow.tax_id
+  if (row.billing_tax_id === null) delete updateRow.billing_tax_id
 
   const consented = guardian_consent && row.birth_date !== null && isMinor(row.birth_date, today)
   if (consented) updateRow.guardian_consent_at = new Date().toISOString()
