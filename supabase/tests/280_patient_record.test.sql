@@ -31,6 +31,7 @@ insert into public.patients (id, organization_id, full_name, tax_id, phone_e164)
 create function pg_temp.act_as(p_user text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', '28000000-0000-4000-8000-00000000000' || p_user, 'role', 'authenticated', 'aal', 'aal1')::text, true)
 $$;
+grant execute on function pg_temp.act_as(text) to authenticated;
 
 -- admin revela e registra
 set local role authenticated;
