@@ -5,9 +5,9 @@ const at = (iso: string) => new Date(iso)
 
 describe('daysSince', () => {
   it('São Paulo: conta dias civis, não horas', () => {
-    expect(daysSince(at('2027-03-10T01:00:00Z'), at('2027-03-10T12:00:00Z'), 'America/Sao_Paulo')).toBe(
-      1,
-    )
+    expect(
+      daysSince(at('2027-03-10T01:00:00Z'), at('2027-03-10T12:00:00Z'), 'America/Sao_Paulo'),
+    ).toBe(1)
   })
 
   it('Lisboa: dia de 23 horas ainda separa dois dias civis', () => {
