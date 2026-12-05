@@ -13,6 +13,7 @@ import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
 import * as account from '@/lib/account/actions'
 import * as agenda from '@/lib/agenda/actions'
+import * as blocks from '@/lib/agenda/block-actions'
 import { saveAppearance } from '@/lib/appearance/actions'
 import * as clinic from '@/lib/clinic/actions'
 import * as hours from '@/lib/clinic/hours-actions'
@@ -96,6 +97,12 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     deleteAppointment: (o) => agenda.deleteAppointment(o, ID, ANY),
     getAppointmentSaleOptions: (o) => agenda.getAppointmentSaleOptions(o, ID),
     moveAppointmentToSale: (o) => agenda.moveAppointmentToSale(o, ID, ID, ANY),
+    moveAppointment: (o) => agenda.moveAppointment(o, ID, ANY),
+  },
+  'lib/agenda/block-actions.ts': {
+    createBlocks: (o) => blocks.createBlocks(o, ANY, form()),
+    updateBlock: (o) => blocks.updateBlock(o, ID, ANY, form()),
+    deleteBlock: (o) => blocks.deleteBlock(o, ID, 'one'),
   },
   'lib/appearance/actions.ts': {
     saveAppearance: (o) => saveAppearance(o, ANY, appearanceForm()),

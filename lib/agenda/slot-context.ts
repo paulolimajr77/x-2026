@@ -1,8 +1,9 @@
 // SÓ SERVIDOR. O que slotIssues precisa para avisar sobre horários: expediente, feriados e os
-// atendimentos dos profissionais em volta dos horários pedidos. Lê com o cliente recebido (a RLS
+// atendimentos e bloqueios dos profissionais em volta dos horários pedidos. Lê com o cliente recebido (a RLS
 // decide o que a pessoa vê) e SEMPRE filtrado pela clínica.
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { collectPages } from './view'
 import {
   effectiveHolidays,
   type BusinessHours,
@@ -16,6 +17,8 @@ type DbError = { message: string; code?: string }
 
 export type SlotContextResult =
   { ok: true; context: SlotContext; durationMin: number } | { ok: false; error: DbError | null }
+
+type BlockRow = { starts_at: string; ends_at: string; professional_user_id: string }
 
 /** `ok: false` com erro nulo = o serviço não existe na clínica. */
 export async function loadSlotContext(
@@ -44,7 +47,25 @@ export async function loadSlotContext(
     .in('professional_user_id', [...new Set(professionalIds)])
     .gte('starts_at', from.toISOString())
     .lt('starts_at', to.toISOString())
-  const [service, hours, holidays, existing] = await Promise.all([
+  // Em páginas: repetição longa de vários profissionais passa de mil bloqueios.
+  const blocked = collectPages<BlockRow>(async (first, last) => {
+    const { data, error } = await client
+      .from('agenda_blocks')
+      .select('starts_at, ends_at, professional_user_id')
+      .eq('organization_id', org.id)
+      .in('professional_user_id', [...new Set(professionalIds)])
+      .gt('ends_at', from.toISOString())
+      .lt('starts_at', to.toISOString())
+      .order('starts_at')
+      .order('id')
+      .range(first, last)
+    if (error) throw error
+    return data as BlockRow[]
+  }).then(
+    (data) => ({ data, error: null }),
+    (error: { message: string; code?: string }) => ({ data: [] as BlockRow[], error }),
+  )
+  const [service, hours, holidays, existing, blocks] = await Promise.all([
     client
       .from('services')
       .select('duration_min, is_group_class')
@@ -60,8 +81,9 @@ export async function loadSlotContext(
       .select('kind, holiday_key, name, month, day')
       .eq('organization_id', org.id),
     (excludeAppointmentId ? around.neq('id', excludeAppointmentId) : around).limit(1000),
+    blocked,
   ])
-  const failure = service.error ?? hours.error ?? holidays.error ?? existing.error
+  const failure = service.error ?? hours.error ?? holidays.error ?? existing.error ?? blocks.error
   if (failure) return { ok: false, error: failure }
   const svc = service.data as { duration_min: number; is_group_class: boolean } | null
   if (!svc) return { ok: false, error: null }
@@ -93,7 +115,11 @@ export async function loadSlotContext(
         serviceId: a.service_id,
         status: a.status as AppointmentStatus,
       })),
-      blocks: [],
+      blocks: blocks.data.map((b) => ({
+        startsAt: new Date(b.starts_at),
+        endsAt: new Date(b.ends_at),
+        professionalId: b.professional_user_id,
+      })),
       groupServiceIds: new Set(svc.is_group_class ? [serviceId] : []),
     },
   }

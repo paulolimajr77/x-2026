@@ -1,8 +1,9 @@
 'use client'
 import { useTranslations } from 'next-intl'
-import type { AgendaAppointment, AgendaDay } from '@/lib/agenda/read'
+import type { AgendaAppointment, AgendaBlock, AgendaDay } from '@/lib/agenda/read'
 import { weekdayIndex, type DateNames, type Professional } from '@/lib/agenda/view'
-import { TimeGrid, type Bounds, type FreeSlot } from './time-grid'
+import { blocksOn } from '@/lib/agenda/grid-move'
+import { TimeGrid, type Bounds, type FreeSlot, type GridActions } from './time-grid'
 
 /** Quantos atendimentos contam (Desmarcado não). */
 export const countActive = (items: AgendaAppointment[]) =>
@@ -20,9 +21,12 @@ export function WeekGrid({
   names,
   onSlot,
   onOpen,
+  blocks,
+  shownProfessionals,
   wide,
   capMax,
   onlyProfessional,
+  ...actions
 }: {
   days: AgendaDay[]
   appointments: AgendaAppointment[]
@@ -37,10 +41,14 @@ export function WeekGrid({
   capMax: number
   /** O profissional, quando o filtro mostra um só. */
   onlyProfessional?: string
-}) {
+  blocks: AgendaBlock[]
+  /** Os profissionais à vista no filtro. */
+  shownProfessionals: ReadonlySet<string>
+} & GridActions) {
   const t = useTranslations('agenda')
   return (
     <TimeGrid
+      {...actions}
       onSlot={onSlot}
       onOpen={onOpen}
       bounds={bounds}
@@ -56,6 +64,7 @@ export function WeekGrid({
           subtitle: count === 0 && d.closed ? t('closed') : t('count', { count }),
           warning: d.holiday ? t('holidayNamed', { name: d.holiday }) : null,
           items,
+          blocks: blocksOn(blocks, d.date, shownProfessionals),
           // Com um profissional só à vista, o horário já é dele.
           slot: { day: d.date, professionalId: onlyProfessional },
           capDay: d.date,

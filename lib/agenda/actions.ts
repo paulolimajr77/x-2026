@@ -12,6 +12,7 @@
 // de permissão: vale para todo membro ativo, e o banco confere.
 import { revalidatePath } from 'next/cache'
 import { getTranslations } from 'next-intl/server'
+import { z } from 'zod'
 import { checkPermission, getMyPermissions } from '@/lib/auth/guards'
 import { isCivilDay } from '@/lib/finance/schema'
 import { logError } from '@/lib/observability/log-error'
@@ -23,6 +24,7 @@ import {
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import type { ChargeOption } from './charge'
 import { loadAppointmentDetail, type AppointmentDetail } from './detail'
+import type { MoveTarget } from './grid-move'
 import { localParts } from './range'
 import {
   APPOINTMENT_STATUSES,
@@ -33,7 +35,7 @@ import {
   type AppointmentState,
 } from './schema'
 import { loadSlotContext } from './slot-context'
-import { slotIssues } from './slots'
+import { slotIssues, type SlotIssue } from './slots'
 import { toUtc } from './time'
 import { clockTime, isAgendaView } from './view'
 
@@ -86,6 +88,7 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['status_via_record', 'statusViaRecord'],
   ['charge_already_paid', 'chargeAlreadyPaid'],
   ['appointment_changed', 'appointmentChanged'],
+  ['patient_not_visible', 'patientNotVisible'],
   ['appointment_not_found', 'appointmentNotFound'],
   ['sale_not_found', 'saleUnavailable'],
 ]
@@ -512,6 +515,111 @@ export async function updateAppointment(
   if (data?.length !== 1) return refuse('appointmentChanged')
   revalidateAppointments()
   return SAVED
+}
+
+export type MoveInput = MoveTarget & {
+  /** O updated_at que a grade mostrava. */
+  seenUpdatedAt: string
+  confirmIssues: boolean
+}
+
+export type MoveResult = { ok: boolean; error: string | null; issues: SlotIssue[] }
+
+const moveSchema = z.object({
+  date: z.string().refine(isCivilDay),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  professionalId: z.string().regex(UUID).nullable(),
+  roomId: z.string().regex(UUID).nullable(),
+  seenUpdatedAt: z.string().regex(INSTANT),
+  confirmIssues: z.boolean(),
+})
+
+/**
+ * Remarcar arrastando ou pelo teclado: muda só o início, o profissional ou a sala (a cobrança não
+ * é tocada). Mesmas travas da edição: updated_at que a tela viu, avisos do horário e o banco.
+ */
+export async function moveAppointment(
+  renderedOrgId: string,
+  appointmentId: string,
+  target: MoveInput,
+): Promise<MoveResult> {
+  const stop = (error: string | null, issues: SlotIssue[] = []): MoveResult => ({
+    ok: false,
+    error,
+    issues,
+  })
+  const ctx = await writing(renderedOrgId, 'agenda.edit', appointmentId)
+  if (ctx.refusal !== null) return stop(ctx.refusal)
+  const { org, client } = ctx
+  const parsed = moveSchema.safeParse(target)
+  if (!parsed.success) return stop('invalidValue')
+  const input = parsed.data
+
+  const found = await client
+    .from('appointments')
+    .select(
+      'service_id, professional_user_id, room_id, starts_at, duration_min, status, updated_at',
+    )
+    .eq('id', appointmentId)
+    .eq('organization_id', org.id)
+    .maybeSingle()
+  if (found.error) return stop(dbKey(found.error, org.id))
+  const current = found.data as (Current & { room_id: string | null }) | null
+  if (!current) return stop('appointmentNotFound')
+  if (current.updated_at !== input.seenUpdatedAt) return stop('appointmentChanged')
+
+  const local = localParts(new Date(current.starts_at), org.timezone)
+  const moved = input.date !== local.day || input.time !== clockTime(local.minutes)
+  let startsAt = new Date(current.starts_at)
+  if (moved) {
+    try {
+      startsAt = toUtc(input.date, input.time, org.timezone)
+    } catch {
+      return stop('invalidLocalTime')
+    }
+  }
+  const professionalId = input.professionalId ?? current.professional_user_id
+  const swapped = professionalId !== current.professional_user_id
+  const changes = {
+    ...(moved ? { starts_at: startsAt.toISOString() } : {}),
+    ...(swapped ? { professional_user_id: professionalId } : {}),
+    ...(input.roomId && input.roomId !== current.room_id ? { room_id: input.roomId } : {}),
+  }
+  if (Object.keys(changes).length === 0) return { ok: true, error: null, issues: [] }
+
+  if ((moved || swapped) && current.status !== 'cancelled' && !input.confirmIssues) {
+    const loaded = await loadSlotContext(client, org, {
+      serviceId: current.service_id,
+      professionalIds: [professionalId],
+      starts: [startsAt],
+      excludeAppointmentId: appointmentId,
+    })
+    if (!loaded.ok) {
+      return stop(loaded.error ? dbKey(loaded.error, org.id) : 'invalidReference')
+    }
+    const issues = slotIssues(
+      {
+        startsAt,
+        durationMin: current.duration_min,
+        professionalId,
+        serviceId: current.service_id,
+      },
+      loaded.context,
+    )
+    if (issues.length > 0) return stop(null, issues)
+  }
+
+  const { data, error } = await client
+    .from('appointments')
+    .update(changes)
+    .eq('id', appointmentId)
+    .eq('organization_id', org.id)
+    .eq('updated_at', input.seenUpdatedAt)
+    .select('id')
+  if (error) return stop(dbKey(error, org.id))
+  if (data?.length !== 1) return stop('appointmentChanged')
+  revalidateAppointments()
+  return { ok: true, error: null, issues: [] }
 }
 
 /** "Atribuir responsável pela venda": quem recebe a comissão de venda. */

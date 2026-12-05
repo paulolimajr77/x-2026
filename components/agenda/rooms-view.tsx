@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl'
 import { Alert } from '@/components/ui/alert'
 import type { AgendaAppointment, AgendaDay, AgendaRoom } from '@/lib/agenda/read'
 import type { DateNames, Professional } from '@/lib/agenda/view'
-import { TimeGrid, type Bounds, type FreeSlot } from './time-grid'
+import { TimeGrid, type Bounds, type FreeSlot, type GridActions } from './time-grid'
 import { countActive, dayLabel } from './week-grid'
 
 /** O dia por sala. Quem está sem sala não aparece nas colunas: a tela avisa quantos são. */
@@ -18,6 +18,7 @@ export function RoomsView({
   onSlot,
   onOpen,
   canManage,
+  ...actions
 }: {
   day: AgendaDay
   /** Só os do dia, já filtrados. */
@@ -29,7 +30,7 @@ export function RoomsView({
   onSlot?: (slot: FreeSlot) => void
   onOpen: (id: string) => void
   canManage: boolean
-}) {
+} & GridActions) {
   const t = useTranslations('agenda')
   const withoutRoom = countActive(appointments.filter((a) => a.roomId === null))
   // Arquivada só aparece no dia em que ainda tem atendimento.
@@ -66,6 +67,7 @@ export function RoomsView({
         </div>
       ) : (
         <TimeGrid
+          {...actions}
           onSlot={onSlot}
           onOpen={onOpen}
           bounds={bounds}
