@@ -27,8 +27,6 @@ const stateAt = (col: number, min: number): KeyState => ({
   action: null,
 })
 
-const atInitial = () => initialKeyState(base)
-
 const press = (state: KeyState, key: AgendaKey, grid: KeyGrid = base): KeyState =>
   agendaKeyReducer(state, key, grid)
 
@@ -74,11 +72,11 @@ describe('cardAt', () => {
         { id: 'z', col: 0, startMin: 540, endMin: 660 },
         { id: 'm', col: 0, startMin: 540, endMin: 600 },
         { id: 'b', col: 0, startMin: 540, endMin: 600 },
-        { id: 'y', col: 0, startMin: 510, endMin: 700 },
+        { id: 'y', col: 0, startMin: 510, endMin: 540 },
       ],
     }
     expect(cardAt(grid, 0, 540)).toEqual({ id: 'b', col: 0, startMin: 540, endMin: 600 })
-    expect(cardAt(grid, 0, 480)).toEqual({ id: 'y', col: 0, startMin: 510, endMin: 700 })
+    expect(cardAt(grid, 0, 510)).toEqual({ id: 'y', col: 0, startMin: 510, endMin: 540 })
   })
 
   it('não muta a grade', () => {
@@ -225,7 +223,7 @@ describe('reducer movendo', () => {
 
     const up = press(press(down, 'ArrowUp'), 'ArrowUp')
     expect(up.moving?.startMin).toBe(525)
-    expect(up.cursor).toEqual({ col: 1, min: 480 })
+    expect(up.cursor).toEqual({ col: 1, min: 510 })
   })
 
   it('não desce além do fim da grade nem sobe antes do começo', () => {
@@ -236,7 +234,8 @@ describe('reducer movendo', () => {
 
     let up = movingCard('b', 1, 555)
     for (let i = 0; i < 10; i++) up = press(up, 'ArrowUp')
-    expect(up.moving?.startMin).toBe(480)
+    // 09:15 → 08:45 → 08:15; 07:45 já ficaria antes do começo da grade.
+    expect(up.moving?.startMin).toBe(495)
     expect(up.cursor).toEqual({ col: 1, min: 480 })
   })
 
@@ -255,9 +254,20 @@ describe('reducer movendo', () => {
   })
 
   it('qualquer tecla solta a peça se ela sumiu da grade recarregada', () => {
-    const keys: AgendaKey[] = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Enter', ' ', 'Escape']
+    const keys: AgendaKey[] = [
+      'ArrowDown',
+      'ArrowUp',
+      'ArrowLeft',
+      'ArrowRight',
+      'Enter',
+      ' ',
+      'Escape',
+    ]
     for (const key of keys) {
-      const next = press(movingCard('sumiu', 1, 660, { col: 0, startMin: 540 }, { col: 1, min: 600 }), key)
+      const next = press(
+        movingCard('sumiu', 1, 660, { col: 0, startMin: 540 }, { col: 1, min: 600 }),
+        key,
+      )
       expect(next.moving).toBeNull()
       expect(next.action).toBeNull()
       expect(next.cursor).toEqual({ col: 1, min: 600 })
