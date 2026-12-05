@@ -61,14 +61,14 @@ select pg_temp.act_as('2');
 select throws_ok($$ select public.reveal_patient_tax_id('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1') $$, '42501', 'forbidden', 'documento de paciente alheio recusado');
 select throws_ok($$ select public.patient_summary('a2800000-0000-4000-8000-00000000000a','f2800000-0000-4000-8000-0000000000a1') $$, '42501', 'forbidden', 'resumo de paciente alheio recusado');
 
--- sem patients.finance_view o resumo vem sem dinheiro (perfil não protegido)
+-- sem patients.finance_view o resumo vem sem dinheiro (perfil próprio, só com patients.view)
 reset role;
-insert into auth.users (id, email) values ('28000000-0000-4000-8000-000000000003', 'recepcao.a@teste280.local');
+insert into public.roles (id, organization_id, name) values ('28000000-0000-4000-8000-0000000000f1', 'a2800000-0000-4000-8000-00000000000a', 'Só cadastro');
+insert into public.role_permissions (role_id, organization_id, permission_key, scope)
+values ('28000000-0000-4000-8000-0000000000f1', 'a2800000-0000-4000-8000-00000000000a', 'patients.view', 'team');
+insert into auth.users (id, email) values ('28000000-0000-4000-8000-000000000003', 'cadastro.a@teste280.local');
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
-select 'a2800000-0000-4000-8000-00000000000a'::uuid, '28000000-0000-4000-8000-000000000003'::uuid, 'administrative', 'active',
-       (select r.id from public.roles r where r.organization_id = 'a2800000-0000-4000-8000-00000000000a' and r.name = 'Recepção');
-delete from public.role_permissions where permission_key = 'patients.finance_view'
-  and role_id in (select id from public.roles where organization_id = 'a2800000-0000-4000-8000-00000000000a' and name = 'Recepção');
+values ('a2800000-0000-4000-8000-00000000000a', '28000000-0000-4000-8000-000000000003', 'administrative', 'active', '28000000-0000-4000-8000-0000000000f1');
 set local role authenticated;
 select pg_temp.act_as('3');
 select is(public.patient_summary('a2800000-0000-4000-8000-00000000000a','f2800000-0000-4000-8000-0000000000a1') ?| array['finance_open_cents','finance_overdue_cents'], false, 'sem finance_view sem chaves de dinheiro');
