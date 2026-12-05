@@ -5,6 +5,7 @@ import Form from 'next/form'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
+import { SchedulePanel } from '@/components/agenda/schedule-panel'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { RowMenu } from '@/components/layout/RowMenu'
 import { NewSalePanel } from '@/components/sales/new-sale-panel'
@@ -24,6 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
 import type { CountryCode } from '@/lib/country'
 import type { Insurance, LeadChannel } from '@/lib/patients/schema'
 import type { SaleOptions } from '@/lib/sales/read'
@@ -49,6 +51,7 @@ export function PatientsView({
   channels,
   insurances,
   saleOptions,
+  scheduleOptions,
 }: {
   patients: PatientListRow[]
   total: number
@@ -61,13 +64,25 @@ export function PatientsView({
   insurances: Insurance[]
   /** Nulo = quem vê a lista não registra vendas. */
   saleOptions: SaleOptions | null
+  /** Nulo = quem vê a lista não agenda. */
+  scheduleOptions: ScheduleOptions | null
 }) {
   const t = useTranslations('patients')
   const ts = useTranslations('sales')
+  const ta = useTranslations('agenda.schedule')
   const [creating, setCreating] = useState(false)
   const [selling, setSelling] = useState<PatientListRow | null>(null)
   const [menu, setMenu] = useState<string | null>(null)
   const [registered, setRegistered] = useState(false)
+  const [scheduling, setScheduling] = useState<PatientListRow | null>(null)
+  const [scheduled, setScheduled] = useState(false)
+  const hasRowMenu = saleOptions !== null || scheduleOptions !== null
+  const label = (p: PatientListRow) => ({
+    id: p.id,
+    full_name: p.name,
+    preferred_name: null,
+    phone_last4: null,
+  })
   const newButton = canCreate ? (
     <Button type="button" onClick={() => setCreating(true)}>
       <Plus aria-hidden="true" />
@@ -145,7 +160,7 @@ export function PatientsView({
                   <TableHead>{t('table.patient')}</TableHead>
                   <TableHead>{t('table.phone')}</TableHead>
                   <TableHead>{t('table.status')}</TableHead>
-                  {saleOptions ? (
+                  {hasRowMenu ? (
                     <TableHead>
                       <span className="sr-only">{t('table.actions')}</span>
                     </TableHead>
@@ -182,7 +197,7 @@ export function PatientsView({
                         {t(`status.${p.status}`)}
                       </Badge>
                     </TableCell>
-                    {saleOptions ? (
+                    {hasRowMenu ? (
                       <TableCell className="text-right">
                         <RowMenu
                           label={t('rowMenu', { name: p.name })}
@@ -190,9 +205,21 @@ export function PatientsView({
                           open={menu === p.id}
                           onOpenChange={(open) => setMenu(open ? p.id : null)}
                         >
-                          <DropdownMenuItem onSelect={() => setSelling(p)}>
-                            {t('newSale')}
-                          </DropdownMenuItem>
+                          {scheduleOptions ? (
+                            <DropdownMenuItem
+                              onSelect={() => {
+                                setScheduled(false)
+                                setScheduling(p)
+                              }}
+                            >
+                              {t('schedule')}
+                            </DropdownMenuItem>
+                          ) : null}
+                          {saleOptions ? (
+                            <DropdownMenuItem onSelect={() => setSelling(p)}>
+                              {t('newSale')}
+                            </DropdownMenuItem>
+                          ) : null}
                         </RowMenu>
                       </TableCell>
                     ) : null}
@@ -219,14 +246,24 @@ export function PatientsView({
       {selling && saleOptions ? (
         <NewSalePanel
           options={saleOptions}
-          patient={{
-            id: selling.id,
-            full_name: selling.name,
-            preferred_name: null,
-            phone_last4: null,
-          }}
+          patient={label(selling)}
           onClose={() => setSelling(null)}
           onRegistered={() => setRegistered(true)}
+        />
+      ) : null}
+
+      {scheduled ? (
+        <Alert variant="ok" role="status" className="mt-4" data-testid="appointment-created">
+          {ta('created')}
+        </Alert>
+      ) : null}
+
+      {scheduling && scheduleOptions ? (
+        <SchedulePanel
+          options={scheduleOptions}
+          prefill={{ patient: label(scheduling) }}
+          onClose={() => setScheduling(null)}
+          onCreated={() => setScheduled(true)}
         />
       ) : null}
 

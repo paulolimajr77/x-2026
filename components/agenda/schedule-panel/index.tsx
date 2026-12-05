@@ -1,0 +1,412 @@
+'use client'
+// Agendar atendimento (doc 12 §15b e §46) com a cobrança decidida no ato. O painel nasce com um
+// pedido novo (client_request_id): enviar duas vezes não cria dois atendimentos. Avisos do horário
+// (feriado, fora do expediente, profissional ocupado) pedem "Agendar mesmo assim"; a lotação da
+// sala e o saldo do pacote são travas do banco. Tudo é conferido de novo no servidor.
+import { useTranslations } from 'next-intl'
+import { useActionState, useCallback, useEffect, useId, useState } from 'react'
+import { keepValues } from '@/components/forms/keep-values'
+import { SidePanel } from '@/components/layout/SidePanel'
+import { PatientForm } from '@/components/patients/patient-form'
+import { PatientPicker } from '@/components/patients/patient-picker'
+import { Choice } from '@/components/sales/new-sale-panel/shared'
+import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion'
+import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  createAppointment,
+  getChargeOptions,
+  getRoomOccupancy,
+  type ChargeChoice,
+  type RoomUse,
+} from '@/lib/agenda/actions'
+import { suggestedCharge } from '@/lib/agenda/charge'
+import {
+  APPOINTMENT_STATUSES,
+  DURATION_MAX,
+  DURATION_MIN,
+  INITIAL_APPOINTMENT_STATE,
+  NOTES_MAX,
+  type AppointmentState,
+} from '@/lib/agenda/schema'
+import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
+import { clockTime } from '@/lib/agenda/view'
+import { centsToInput } from '@/lib/money'
+import type { PatientLabel } from '@/lib/patients/schema'
+import { ChargeSection, saleValue } from './charge-section'
+import { WhenSection } from './when-section'
+
+/** O que já se sabe ao abrir: pelo horário clicado ou pela lista de pacientes. */
+export type SchedulePrefill = {
+  patient?: PatientLabel
+  professionalId?: string
+  date?: string
+  /** 'HH:MM'. */
+  time?: string
+  roomId?: string
+}
+
+/** Os campos de que dependem os avisos do horário: mudou um, a confirmação anterior não vale. */
+const SLOT_FIELDS = ['service_id', 'professional_id', 'date', 'time', 'duration_min'] as const
+
+type PanelState = AppointmentState & { slot: string }
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
+
+export function SchedulePanel({
+  options,
+  prefill = {},
+  onClose,
+  onCreated,
+}: {
+  options: ScheduleOptions
+  prefill?: SchedulePrefill
+  onClose: () => void
+  onCreated: () => void
+}) {
+  const t = useTranslations('agenda.schedule')
+  const ts = useTranslations('agenda.status')
+  const clinic = useRenderedClinic()
+  const formId = useId()
+  const { services, professionals, rooms, money: format } = options
+
+  // Um pedido por painel aberto: o banco não grava o mesmo pedido duas vezes.
+  const [requestId] = useState(() => crypto.randomUUID())
+  const [patient, setPatient] = useState<PatientLabel | null>(prefill.patient ?? null)
+  const [creatingPatient, setCreatingPatient] = useState(false)
+  const [createdName, setCreatedName] = useState<string | null>(null)
+  const [serviceId, setServiceId] = useState('')
+  const [professionalId, setProfessionalId] = useState(() => {
+    const wanted = professionals.find((p) => p.id === prefill.professionalId)
+    return wanted?.id ?? (professionals.length === 1 ? professionals[0].id : '')
+  })
+  const [date, setDate] = useState(prefill.date ?? options.today)
+  const [time, setTime] = useState(prefill.time ?? '')
+  const [duration, setDuration] = useState('')
+  const [roomId, setRoomId] = useState(prefill.roomId ?? '')
+  const [status, setStatus] = useState<(typeof APPOINTMENT_STATUSES)[number]>('scheduled')
+  const [notes, setNotes] = useState('')
+  const [section, setSection] = useState('')
+  // A cobrança escolhida à mão vale para o paciente e o serviço em que foi escolhida.
+  const [picked, setPicked] = useState<{ key: string; value: string } | null>(null)
+  const [priceEdit, setPriceEdit] = useState<{ serviceId: string; text: string } | null>(null)
+  const [loaded, setLoaded] = useState<{
+    key: string
+    sales: ChargeChoice[]
+    error: string | null
+  } | null>(null)
+  const [occupied, setOccupied] = useState<{ key: string; rooms: RoomUse[] } | null>(null)
+
+  const service = services.find((s) => s.id === serviceId) ?? null
+  const professional = professionals.find((p) => p.id === professionalId) ?? null
+  const minutes = Number(duration)
+  const validDuration =
+    Number.isInteger(minutes) && minutes >= DURATION_MIN && minutes <= DURATION_MAX
+  const endsAt =
+    TIME.test(time) && validDuration
+      ? clockTime(Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) + minutes)
+      : null
+
+  // ---- Cobrança ------------------------------------------------------------------------------
+  const patientId = patient?.id ?? ''
+  const pickKey = `${patientId}|${serviceId}`
+  const chargeKey = patientId && serviceId && DAY.test(date) ? `${pickKey}|${date}` : null
+
+  useEffect(() => {
+    if (!chargeKey) return
+    const [forPatient, forService, day] = chargeKey.split('|')
+    let stale = false
+    const load = async () => {
+      let next: { sales: ChargeChoice[]; error: string | null }
+      try {
+        const result = await getChargeOptions(clinic, {
+          patientId: forPatient,
+          serviceId: forService,
+          date: day,
+        })
+        next = { sales: result.options, error: result.error }
+      } catch {
+        next = { sales: [], error: 'generic' }
+      }
+      if (!stale) setLoaded({ key: chargeKey, ...next })
+    }
+    void load()
+    return () => {
+      stale = true
+    }
+  }, [chargeKey, clinic])
+
+  const charges = chargeKey && loaded?.key === chargeKey ? loaded : null
+  const loadingCharges = chargeKey !== null && charges === null
+  const sales = charges?.sales ?? []
+  const suggested = suggestedCharge(sales)?.saleId ?? null
+  const handPicked = picked?.key === pickKey ? picked.value : null
+  const keep =
+    handPicked === 'single' ||
+    handPicked === 'courtesy' ||
+    sales.some((s) => saleValue(s.saleId) === handPicked)
+  const charge =
+    !patientId || !serviceId ? '' : keep ? handPicked! : suggested ? saleValue(suggested) : ''
+  const sale = sales.find((s) => saleValue(s.saleId) === charge) ?? null
+  const chargeKind = sale ? sale.kind : charge
+  const defaultPrice =
+    service?.singlePriceCents != null ? centsToInput(service.singlePriceCents) : ''
+  const price = priceEdit?.serviceId === serviceId ? priceEdit.text : defaultPrice
+
+  // ---- Ocupação das salas no horário ---------------------------------------------------------
+  const occupancyKey =
+    rooms.length > 0 && DAY.test(date) && TIME.test(time) && validDuration
+      ? `${date}|${time}|${minutes}`
+      : null
+
+  useEffect(() => {
+    if (!occupancyKey) return
+    const [day, start, length] = occupancyKey.split('|')
+    let stale = false
+    const timer = setTimeout(async () => {
+      try {
+        const result = await getRoomOccupancy(clinic, {
+          date: day,
+          time: start,
+          durationMin: Number(length),
+        })
+        if (!stale && result.ok) setOccupied({ key: occupancyKey, rooms: result.rooms })
+      } catch {
+        // Sem a ocupação a lista mostra só os nomes: o banco confere a lotação ao gravar.
+      }
+    }, 300)
+    return () => {
+      stale = true
+      clearTimeout(timer)
+    }
+  }, [occupancyKey, clinic])
+
+  // ---- Envio ---------------------------------------------------------------------------------
+  const [state, dispatch, pending] = useActionState<PanelState, FormData>(
+    async (previous, form) => {
+      const slot = SLOT_FIELDS.map((name) => String(form.get(name) ?? '')).join('|')
+      let result: AppointmentState
+      try {
+        result = await createAppointment(clinic, previous, form)
+      } catch {
+        result = { ...INITIAL_APPOINTMENT_STATE, error: 'generic' }
+      }
+      if (result.ok) {
+        onCreated()
+        onClose()
+      }
+      return { ...result, slot }
+    },
+    { ...INITIAL_APPOINTMENT_STATE, slot: '' },
+  )
+  const slot = [serviceId, professionalId, date, time, duration].join('|')
+  const issues = state.slot === slot ? state.issues : []
+  const errorText = (key: string | undefined | null) =>
+    key
+      ? t.has(`errors.${key}` as never)
+        ? t(`errors.${key}` as never)
+        : t('errors.generic')
+      : null
+
+  // Os avisos aparecem junto do botão, que muda de nome: traz a lista para a vista.
+  const reveal = useCallback((el: HTMLDivElement | null) => {
+    el?.scrollIntoView({ block: 'nearest' })
+  }, [])
+
+  const chooseService = (id: string) => {
+    setServiceId(id)
+    const next = services.find((s) => s.id === id)
+    if (next) setDuration(String(next.durationMin))
+  }
+
+  const dayText = DAY.test(date)
+    ? new Intl.DateTimeFormat(format.locale, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        timeZone: 'UTC',
+      }).format(new Date(`${date}T00:00:00Z`))
+    : null
+  const subtitle = [
+    dayText,
+    TIME.test(time) ? (endsAt ? `${time}–${endsAt}` : time) : null,
+    professional?.name,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  return (
+    <>
+      <SidePanel
+        open
+        onClose={onClose}
+        title={t('title')}
+        subtitle={subtitle || undefined}
+        actionLabel={issues.length > 0 ? t('submitAnyway') : t('submit')}
+        actionFormId={formId}
+        actionDisabled={pending || loadingCharges}
+      >
+        <form
+          id={formId}
+          noValidate
+          action={dispatch}
+          onSubmit={keepValues(dispatch)}
+          className="flex flex-col gap-5"
+        >
+          <input type="hidden" name="client_request_id" value={requestId} />
+          <input type="hidden" name="charge_kind" value={chargeKind} />
+          <input type="hidden" name="sale_id" value={sale?.saleId ?? ''} />
+          <input type="hidden" name="status" value={status} />
+          <input type="hidden" name="notes" value={notes} />
+          <input type="hidden" name="confirm_issues" value={issues.length > 0 ? '1' : ''} />
+
+          {state.error ? <Alert variant="danger">{errorText(state.error)}</Alert> : null}
+
+          <div className="flex flex-col gap-2">
+            <PatientPicker
+              name="patient_id"
+              label={t('patient')}
+              selected={patient}
+              onSelect={setPatient}
+            />
+            {state.fieldErrors.patient ? (
+              <FieldError>{errorText(state.fieldErrors.patient)}</FieldError>
+            ) : null}
+            {!patient && options.patientForm ? (
+              <Button
+                type="button"
+                variant="link"
+                className="self-start max-desk:min-h-11"
+                onClick={() => setCreatingPatient(true)}
+              >
+                {t('newPatient')}
+              </Button>
+            ) : null}
+            {createdName ? (
+              <p role="status" className="text-xs text-muted-foreground">
+                {t('patientCreated', { name: createdName })}
+              </p>
+            ) : null}
+          </div>
+
+          <Field>
+            <FieldLabel htmlFor={`${formId}-service`}>{t('service')}</FieldLabel>
+            <NativeSelect
+              id={`${formId}-service`}
+              name="service_id"
+              value={serviceId}
+              aria-invalid={state.fieldErrors.service ? true : undefined}
+              onChange={(e) => chooseService(e.target.value)}
+            >
+              <NativeSelectOption value="">{t('chooseService')}</NativeSelectOption>
+              {services.map((s) => (
+                <NativeSelectOption key={s.id} value={s.id}>
+                  {s.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+            {services.length === 0 ? <FieldDescription>{t('noServices')}</FieldDescription> : null}
+            {state.fieldErrors.service ? (
+              <FieldError>{errorText(state.fieldErrors.service)}</FieldError>
+            ) : null}
+          </Field>
+
+          <ChargeSection
+            ready={patientId !== '' && service !== null}
+            loading={loadingCharges}
+            failed={errorText(charges?.error)}
+            sales={sales}
+            suggested={suggested}
+            value={charge}
+            onChange={(value) => setPicked({ key: pickKey, value })}
+            serviceName={service?.name ?? ''}
+            price={price}
+            onPrice={(text) => setPriceEdit({ serviceId, text })}
+            servicePriceCents={service?.singlePriceCents ?? null}
+            format={format}
+            error={errorText(state.fieldErrors.charge)}
+            priceError={errorText(state.fieldErrors.price)}
+          />
+
+          <WhenSection
+            professionals={professionals}
+            professionalId={professionalId}
+            onProfessional={setProfessionalId}
+            date={date}
+            onDate={setDate}
+            time={time}
+            onTime={setTime}
+            duration={duration}
+            onDuration={setDuration}
+            endsAt={endsAt}
+            rooms={rooms}
+            roomId={roomId}
+            onRoom={setRoomId}
+            occupancy={occupancyKey && occupied?.key === occupancyKey ? occupied.rooms : null}
+            errors={{
+              professional: errorText(state.fieldErrors.professional) ?? undefined,
+              date: errorText(state.fieldErrors.date) ?? undefined,
+              time: errorText(state.fieldErrors.time) ?? undefined,
+              duration: errorText(state.fieldErrors.duration) ?? undefined,
+            }}
+          />
+
+          <Accordion type="single" collapsible value={section} onValueChange={setSection}>
+            <AccordionItem value="more">
+              <AccordionTrigger>{t('more')}</AccordionTrigger>
+              <AccordionContent className="flex flex-col gap-4">
+                {options.canSetStatus ? (
+                  <Choice
+                    label={t('status')}
+                    value={status}
+                    onChange={setStatus}
+                    options={APPOINTMENT_STATUSES.map((value) => ({ value, label: ts(value) }))}
+                  />
+                ) : null}
+                <Field>
+                  <FieldLabel htmlFor={`${formId}-notes`}>{t('notes')}</FieldLabel>
+                  <Textarea
+                    id={`${formId}-notes`}
+                    value={notes}
+                    maxLength={NOTES_MAX}
+                    onChange={(e) => setNotes(e.target.value)}
+                  />
+                  <FieldDescription>{t('notesHint')}</FieldDescription>
+                </Field>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+
+          {/* No fim do formulário, junto do botão que passa a ser "Agendar mesmo assim". */}
+          {issues.length > 0 ? (
+            <Alert variant="warn" data-testid="schedule-issues" ref={reveal}>
+              <p className="font-bold">{t('issuesTitle')}</p>
+              <ul className="list-disc pl-5">
+                {issues.map((issue) => (
+                  <li key={issue}>{t(`issues.${issue}`)}</li>
+                ))}
+              </ul>
+            </Alert>
+          ) : null}
+        </form>
+      </SidePanel>
+      {creatingPatient && options.patientForm ? (
+        <PatientForm
+          {...options.patientForm}
+          onCreated={(name) => setCreatedName(name)}
+          onClose={() => setCreatingPatient(false)}
+        />
+      ) : null}
+    </>
+  )
+}

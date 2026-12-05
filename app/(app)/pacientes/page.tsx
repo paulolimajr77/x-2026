@@ -1,13 +1,14 @@
 import { notFound } from 'next/navigation'
 import { PatientsView, type PatientListRow } from '@/components/patients/patients-view'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
+import { loadScheduleOptions } from '@/lib/agenda/schedule-options'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
 import { formatPhone } from '@/lib/patients/phone'
 import { sortChannels, type Insurance, type LeadChannel } from '@/lib/patients/schema'
 import { patientSearchFilter } from '@/lib/patients/search'
 import { loadSaleOptions } from '@/lib/sales/read'
-import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
 
 const PAGE_SIZE = 50
 
@@ -78,6 +79,10 @@ export default async function PatientsPage({
       })
     : null
 
+  // E quem agenda recebe o formulário "Agendar atendimento".
+  const user = await getSessionUser()
+  const scheduleOptions = user ? await loadScheduleOptions(db, org, user.id, grants) : null
+
   const list: PatientListRow[] = rows.map((p) => ({
     id: p.id,
     name: p.full_name,
@@ -103,6 +108,7 @@ export default async function PatientsPage({
           channels={sortChannels((channels.data ?? []) as LeadChannel[])}
           insurances={(insurances.data ?? []) as Insurance[]}
           saleOptions={saleOptions}
+          scheduleOptions={scheduleOptions}
         />
       </ClinicScope>
     </main>

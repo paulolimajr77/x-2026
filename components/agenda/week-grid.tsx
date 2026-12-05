@@ -2,7 +2,7 @@
 import { useTranslations } from 'next-intl'
 import type { AgendaAppointment, AgendaDay } from '@/lib/agenda/read'
 import { weekdayIndex, type DateNames, type Professional } from '@/lib/agenda/view'
-import { TimeGrid, type Bounds } from './time-grid'
+import { TimeGrid, type Bounds, type FreeSlot } from './time-grid'
 
 /** Quantos atendimentos contam (Desmarcado não). */
 export const countActive = (items: AgendaAppointment[]) =>
@@ -18,22 +18,28 @@ export function WeekGrid({
   bounds,
   professionals,
   names,
+  onSlot,
   wide,
   capMax,
+  onlyProfessional,
 }: {
   days: AgendaDay[]
   appointments: AgendaAppointment[]
   bounds: Bounds
   professionals: ReadonlyMap<string, Professional>
   names: DateNames
+  onSlot?: (slot: FreeSlot) => void
   /** Semana: no celular a grade rola dentro do cartão. */
   wide: boolean
   /** Quantos lado a lado antes do "+N". */
   capMax: number
+  /** O profissional, quando o filtro mostra um só. */
+  onlyProfessional?: string
 }) {
   const t = useTranslations('agenda')
   return (
     <TimeGrid
+      onSlot={onSlot}
       bounds={bounds}
       professionals={professionals}
       widths={wide ? '[--col:120px] max-tab:[--col:132px]' : '[--col:120px] max-tab:[--col:0px]'}
@@ -46,6 +52,8 @@ export function WeekGrid({
           subtitle: count === 0 && d.closed ? t('closed') : t('count', { count }),
           warning: d.holiday ? t('holidayNamed', { name: d.holiday }) : null,
           items,
+          // Com um profissional só à vista, o horário já é dele.
+          slot: { day: d.date, professionalId: onlyProfessional },
           capDay: d.date,
           capMax,
         }

@@ -24,7 +24,12 @@ export type GridColumn = {
   capDay?: string
   /** Quantos lado a lado antes do corte (3; menos em coluna muito estreita). */
   capMax?: number
+  /** O que esta coluna já diz sobre um horário livre clicado nela. */
+  slot?: { day: string; professionalId?: string; roomId?: string }
 }
+
+/** Horário livre clicado: o dia, a hora e, conforme a coluna, o profissional ou a sala. */
+export type FreeSlot = NonNullable<GridColumn['slot']> & { time: string }
 
 /** Posição horizontal na coluna: sozinho tem 4 px de margem; lado a lado, 2 px. */
 function across(col: number, cols: number): React.CSSProperties {
@@ -42,10 +47,12 @@ function Column({
   column,
   bounds,
   professionals,
+  onSlot,
 }: {
   column: GridColumn
   bounds: Bounds
   professionals: ReadonlyMap<string, Professional>
+  onSlot?: (slot: FreeSlot) => void
 }) {
   const t = useTranslations('agenda')
   const items = column.items.map((a) => ({
@@ -62,12 +69,25 @@ function Column({
   const maxCols = column.capDay ? max : Infinity
   const offset = (bounds.startMin % 60) * PX_PER_MIN
 
+  const { slot } = column
+  // Clique no fundo da coluna (não num cartão): o horário em passos de 30 minutos. Quem usa o
+  // teclado agenda pelo botão "Agendar" do topo.
+  const pick =
+    onSlot && slot
+      ? (event: React.MouseEvent<HTMLUListElement>) => {
+          if (event.target !== event.currentTarget) return
+          const offset = event.clientY - event.currentTarget.getBoundingClientRect().top
+          const minutes = Math.floor((bounds.startMin + offset / PX_PER_MIN) / SLOT) * SLOT
+          onSlot({ ...slot, time: clockTime(Math.max(0, minutes)) })
+        }
+      : undefined
   return (
     <ul
+      onClick={pick}
       aria-label={`${column.title}, ${column.subtitle}`}
       data-testid="agenda-column"
       data-column={column.key}
-      className="relative min-w-0 overflow-hidden border-l"
+      className={cn('relative min-w-0 overflow-hidden border-l', pick && 'cursor-pointer')}
       style={{
         height: (bounds.endMin - bounds.startMin) * PX_PER_MIN,
         backgroundImage:
@@ -128,12 +148,15 @@ export function TimeGrid({
   bounds,
   professionals,
   widths,
+  onSlot,
 }: {
   columns: GridColumn[]
   bounds: Bounds
   professionals: ReadonlyMap<string, Professional>
   /** Classe com a largura mínima de coluna (--col). */
   widths: string
+  /** Quem pode agendar: clicar num horário livre abre o formulário. */
+  onSlot?: (slot: FreeSlot) => void
 }) {
   const hours: number[] = []
   for (let m = bounds.startMin; m < bounds.endMin; m += SLOT) {
@@ -189,7 +212,13 @@ export function TimeGrid({
           ))}
         </div>
         {columns.map((c) => (
-          <Column key={c.key} column={c} bounds={bounds} professionals={professionals} />
+          <Column
+            key={c.key}
+            column={c}
+            bounds={bounds}
+            professionals={professionals}
+            onSlot={onSlot}
+          />
         ))}
       </div>
     </div>

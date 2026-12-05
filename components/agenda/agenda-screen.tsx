@@ -1,14 +1,17 @@
 'use client'
+import { Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState, useSyncExternalStore, useTransition } from 'react'
 import { MoreMenu } from '@/components/layout/MoreMenu'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { useViewport } from '@/hooks/use-viewport'
 import { setDefaultAgendaView, type AgendaActionError } from '@/lib/agenda/actions'
 import type { AgendaView } from '@/lib/agenda/range'
 import type { AgendaData } from '@/lib/agenda/read'
+import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
 import {
   AUTO_WEEK_MIN_WIDTH,
   effectiveView,
@@ -22,6 +25,8 @@ import { MiniCalendar } from './mini-calendar'
 import { MonthGrid } from './month-grid'
 import { ProfessionalFilter } from './professional-filter'
 import { RoomsView } from './rooms-view'
+import { SchedulePanel, type SchedulePrefill } from './schedule-panel'
+import type { FreeSlot } from './time-grid'
 import { Toolbar } from './toolbar'
 import { WeekGrid } from './week-grid'
 
@@ -49,6 +54,7 @@ export function AgendaScreen({
   longDate,
   userId,
   canManageRooms,
+  schedule,
 }: {
   data: AgendaData
   names: DateNames
@@ -56,6 +62,8 @@ export function AgendaScreen({
   longDate: string
   userId: string
   canManageRooms: boolean
+  /** Nulo = quem vê a agenda não agenda. */
+  schedule: ScheduleOptions | null
 }) {
   const t = useTranslations('agenda')
   const orgId = useRenderedClinic()
@@ -82,26 +90,51 @@ export function AgendaScreen({
     })
   }
 
+  // O formulário "Agendar atendimento": nulo = fechado.
+  const [scheduling, setScheduling] = useState<SchedulePrefill | null>(null)
+  const [created, setCreated] = useState(false)
+  const openSchedule = (prefill: SchedulePrefill) => {
+    setCreated(false)
+    setScheduling(prefill)
+  }
+  const onSlot = schedule
+    ? (slot: FreeSlot) =>
+        openSchedule({
+          date: slot.day,
+          time: slot.time,
+          professionalId: slot.professionalId,
+          roomId: slot.roomId,
+        })
+    : undefined
+
   const header = (
     <PageHeader
       breadcrumb={t('title')}
       title={t('title')}
       subtitle={<span data-testid="agenda-date">{longDate}</span>}
       actions={
-        <MoreMenu
-          items={
-            view
-              ? [
-                  {
-                    key: 'default-view',
-                    label: t('defaultView.label'),
-                    description: t('defaultView.description'),
-                    onSelect: () => saveDefault(view),
-                  },
-                ]
-              : []
-          }
-        />
+        <>
+          {schedule ? (
+            <Button type="button" onClick={() => openSchedule({ date: data.anchor })}>
+              <Plus aria-hidden="true" />
+              {t('schedule.button')}
+            </Button>
+          ) : null}
+          <MoreMenu
+            items={
+              view
+                ? [
+                    {
+                      key: 'default-view',
+                      label: t('defaultView.label'),
+                      description: t('defaultView.description'),
+                      onSelect: () => saveDefault(view),
+                    },
+                  ]
+                : []
+            }
+          />
+        </>
       }
     />
   )
@@ -150,6 +183,7 @@ export function AgendaScreen({
         professionals={byId}
         names={names}
         canManage={canManageRooms}
+        onSlot={onSlot}
       />
     )
   } else if (view === 'day') {
@@ -162,6 +196,7 @@ export function AgendaScreen({
         professionals={byId}
         names={names}
         single={phone}
+        onSlot={onSlot}
       />
     )
   } else if (view) {
@@ -173,6 +208,8 @@ export function AgendaScreen({
         professionals={byId}
         names={names}
         wide={view === 'week'}
+        onSlot={onSlot}
+        onlyProfessional={chosen.length === 1 ? chosen[0].id : undefined}
         // Em 3 dias no celular a coluna não comporta três: um cartão e o "+N".
         capMax={view === 'three_days' && phone ? 2 : 3}
       />
@@ -190,6 +227,11 @@ export function AgendaScreen({
           data-testid="agenda-default-saved"
         >
           {saved.error ? t(`errors.${saved.error}`) : t('defaultView.saved')}
+        </Alert>
+      ) : null}
+      {created ? (
+        <Alert variant="ok" role="status" className="mb-4" data-testid="appointment-created">
+          {t('schedule.created')}
         </Alert>
       ) : null}
       <div className="grid items-start gap-4 desk:grid-cols-[250px_minmax(0,1fr)]">
@@ -232,6 +274,14 @@ export function AgendaScreen({
           {grid}
         </section>
       </div>
+      {scheduling && schedule ? (
+        <SchedulePanel
+          options={schedule}
+          prefill={scheduling}
+          onClose={() => setScheduling(null)}
+          onCreated={() => setCreated(true)}
+        />
+      ) : null}
     </>
   )
 }
