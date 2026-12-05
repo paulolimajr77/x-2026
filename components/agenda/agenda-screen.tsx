@@ -130,9 +130,15 @@ export function AgendaScreen({
   const covers = (scope: Scope, professionalId: string) =>
     scope === 'team' || (scope === 'own' && professionalId === userId)
 
-  const runMove = (appointment: AgendaAppointment, target: MoveTarget, confirmed: boolean) => {
+  // Ação nova tira os avisos da anterior: fica um de cada vez.
+  const clearNotices = () => {
+    setCreated(false)
     setNotice(null)
     setMoveError(null)
+  }
+
+  const runMove = (appointment: AgendaAppointment, target: MoveTarget, confirmed: boolean) => {
+    clearNotices()
     startMoving(async () => {
       let result: MoveResult
       try {
@@ -156,6 +162,7 @@ export function AgendaScreen({
     if (!target) return
     // Quem só remarca os próprios não passa o atendimento para outro profissional.
     if (!covers(access.move, target.professionalId ?? appointment.professionalId)) {
+      clearNotices()
       setMoveError('forbidden')
       return
     }
@@ -165,18 +172,18 @@ export function AgendaScreen({
   // Quem pode ser bloqueado por quem cria ou edita.
   const blockable = (scope: Scope) => data.professionals.filter((p) => covers(scope, p.id))
   const openBlock = () => {
-    setNotice(null)
+    clearNotices()
     setBlocking({ kind: 'new', date: data.anchor })
   }
   const openExistingBlock = (id: string) => {
     const block = data.blocks.find((b) => b.id === id)
     if (!block) return
-    setNotice(null)
+    clearNotices()
     setBlocking({ kind: 'existing', block })
   }
 
   const openSchedule = (prefill: SchedulePrefill) => {
-    setCreated(false)
+    clearNotices()
     setScheduling(prefill)
   }
   const onSlot = schedule

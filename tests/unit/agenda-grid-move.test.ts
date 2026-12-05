@@ -1,6 +1,6 @@
 // Contas da grade: o pedaço de um bloqueio em cada dia, onde um cartão arrastado cai e o que muda.
 import { describe, expect, it } from 'vitest'
-import { droppedStart, moveTarget, segmentOn } from '@/lib/agenda/grid-move'
+import { coversBlock, droppedStart, moveTarget, segmentOn } from '@/lib/agenda/grid-move'
 
 const block = { startDay: '2027-03-15', startMin: 720, endDay: '2027-03-17', endMin: 600 }
 
@@ -57,5 +57,20 @@ describe('moveTarget', () => {
       roomId: 'r2',
     })
     expect(moveTarget(card, { day: '2027-03-16' }, 540)).toMatchObject({ date: '2027-03-16' })
+  })
+})
+
+describe('coversBlock', () => {
+  const card = { professionalId: 'p1', startMin: 720, durationMin: 60 }
+  const at = (startMin: number, endMin: number, professionalId = 'p1') => [
+    { id: 'b', professionalId, startMin, endMin },
+  ]
+
+  it('só o bloqueio do mesmo profissional que se sobrepõe', () => {
+    expect(coversBlock(card, at(750, 810))).toBe(true)
+    expect(coversBlock(card, at(780, 840))).toBe(false)
+    expect(coversBlock(card, at(660, 720))).toBe(false)
+    expect(coversBlock(card, at(720, 780, 'p2'))).toBe(false)
+    expect(coversBlock(card, [])).toBe(false)
   })
 })

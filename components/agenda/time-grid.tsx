@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
-import { droppedStart, type GridBlock } from '@/lib/agenda/grid-move'
+import { coversBlock, droppedStart, type GridBlock } from '@/lib/agenda/grid-move'
 import {
   agendaKeyReducer,
   cardAt,
@@ -21,6 +21,8 @@ import { DndLayer, useDropColumn, type Dropped } from './dnd-layer'
 /** Medidas do desenho: 64 px por hora, linhas de 30 em 30 minutos. */
 const PX_PER_MIN = 64 / 60
 const SLOT = 30
+/** O que sobra à direita de um cartão que tapa um bloqueio, em pixels. */
+const BLOCK_STRIP = 24
 
 export type Bounds = { startMin: number; endMin: number }
 
@@ -125,10 +127,17 @@ function BlockItem({
   )
 }
 
-/** Posição horizontal na coluna: sozinho tem 4 px de margem; lado a lado, 2 px. */
-function across(col: number, cols: number): React.CSSProperties {
-  if (cols === 1) return { left: 4, right: 4 }
-  return { left: `calc(${(col * 100) / cols}% + 2px)`, width: `calc(${100 / cols}% - 4px)` }
+/**
+ * Posição horizontal na coluna: sozinho tem 4 px de margem; lado a lado, 2 px. `strip` é a faixa
+ * que o último da direita deixa livre para o bloqueio embaixo dele aparecer.
+ */
+function across(col: number, cols: number, strip: number): React.CSSProperties {
+  if (cols === 1) return { left: 4, right: 4 + strip }
+  const free = col === cols - 1 ? strip : 0
+  return {
+    left: `calc(${(col * 100) / cols}% + 2px)`,
+    width: `calc(${100 / cols}% - ${4 + free}px)`,
+  }
 }
 
 function down(bounds: Bounds, startMin: number, endMin: number): React.CSSProperties {
@@ -189,6 +198,10 @@ function Column({
     <ul
       ref={setNode}
       onClick={pick}
+      // Clicar no fundo não leva o foco à grade: sem o quadro do teclado nem rolagem ao fechar.
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) event.preventDefault()
+      }}
       aria-label={`${column.title}, ${column.subtitle}`}
       data-testid="agenda-column"
       data-column={column.key}
@@ -231,7 +244,7 @@ function Column({
               movable={movable(a)}
               style={{
                 ...down(bounds, a.startMin, a.startMin + a.durationMin),
-                ...across(col, width),
+                ...across(col, width, coversBlock(a, column.blocks ?? []) ? BLOCK_STRIP : 0),
               }}
             />
           )

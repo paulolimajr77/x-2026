@@ -298,3 +298,42 @@ test('na visão Salas arrastar troca de sala; sala cheia devolve o cartão', asy
   expect(await roomOf(appt(12))).toBe(ROOM_A)
   expect(await startOf(appt(12))).toBe('2027-03-11T11:00:00.000Z')
 })
+
+test('agendar pelo mouse não deixa o quadro do teclado; o aviso antigo some', async ({ page }) => {
+  await login(page)
+  await page.goto('/agenda?v=day&d=2027-03-18')
+  await gridReady(page)
+  await book(20, '2027-03-18', '09:00', null)
+  await page.reload()
+  await gridReady(page)
+  // Deixa um aviso na tela antes de abrir o Agendar.
+  await dragCard(page, card(page), 0, 128)
+  await expect(page.getByTestId('agenda-notice')).toHaveText(a.move.moved)
+  await page.getByTestId('agenda-grid').blur()
+  const column = page.getByTestId('agenda-column').first()
+  await column.click({ position: { x: 40, y: 400 } })
+  await expect(side(page)).toBeVisible()
+  await expect(page.getByTestId('agenda-notice')).toHaveCount(0)
+  await side(page).getByRole('button', { name: 'Cancelar', exact: true }).click()
+  await expect(side(page)).toHaveCount(0)
+  await expect(page.getByTestId('agenda-cursor')).toHaveCount(0)
+  await expect(page.getByTestId('agenda-grid')).not.toBeFocused()
+})
+
+test('atendimento em cima de um bloqueio não o esconde', async ({ page }) => {
+  await db(
+    `insert into public.agenda_blocks (organization_id, professional_user_id, starts_at, ends_at)
+     values ($1, $2, '2027-03-19T12:00:00Z', '2027-03-19T13:00:00Z')`,
+    [ORG, PAULO.userId],
+  )
+  await book(21, '2027-03-19', '12:00', null)
+  await login(page)
+  await page.goto('/agenda?v=day&d=2027-03-19')
+  await gridReady(page)
+  const blockBox = (await page.getByTestId('agenda-block').boundingBox())!
+  const cardBox = (await card(page).boundingBox())!
+  expect(blockBox.x + blockBox.width - (cardBox.x + cardBox.width)).toBeGreaterThanOrEqual(20)
+  // A faixa que sobra abre o bloqueio.
+  await page.mouse.click(blockBox.x + blockBox.width - 10, blockBox.y + blockBox.height / 2)
+  await expect(side(page).getByTestId('block-panel')).toBeVisible()
+})

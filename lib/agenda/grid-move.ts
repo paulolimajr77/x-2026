@@ -69,3 +69,16 @@ export function blocksOn(
     return segment ? [{ id: block.id, professionalId: block.professionalId, ...segment }] : []
   })
 }
+
+/** O atendimento tapa um bloqueio do próprio profissional: a grade deixa uma faixa à vista. */
+export function coversBlock(
+  card: { professionalId: string; startMin: number; durationMin: number },
+  blocks: readonly GridBlock[],
+): boolean {
+  return blocks.some(
+    (b) =>
+      b.professionalId === card.professionalId &&
+      b.startMin < card.startMin + card.durationMin &&
+      b.endMin > card.startMin,
+  )
+}
