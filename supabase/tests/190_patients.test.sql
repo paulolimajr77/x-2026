@@ -28,8 +28,9 @@ insert into public.roles (id, organization_id, name) values
   ('c1900000-0000-4000-8000-000000000001', 'a1900000-0000-4000-8000-00000000000a', 'Sem acesso'),
   ('c1900000-0000-4000-8000-000000000002', 'a1900000-0000-4000-8000-00000000000a', 'Só agenda'),
   ('c1900000-0000-4000-8000-000000000003', 'a1900000-0000-4000-8000-00000000000a', 'Só cadastra');
+insert into public.role_permissions (role_id, organization_id, permission_key, scope) values
+  ('c1900000-0000-4000-8000-000000000003', 'a1900000-0000-4000-8000-00000000000a', 'patients.view', 'team');
 insert into public.role_permissions (role_id, organization_id, permission_key) values
-  ('c1900000-0000-4000-8000-000000000003', 'a1900000-0000-4000-8000-00000000000a', 'patients.view'),
   ('c1900000-0000-4000-8000-000000000003', 'a1900000-0000-4000-8000-00000000000a', 'patients.create');
 insert into public.role_permissions (role_id, organization_id, permission_key, scope) values
   ('c1900000-0000-4000-8000-000000000002', 'a1900000-0000-4000-8000-00000000000a', 'agenda.view', 'own'),

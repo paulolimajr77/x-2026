@@ -37,7 +37,7 @@ insert into public.role_permissions (role_id, organization_id, permission_key, s
   ('c1520000-0000-4000-8000-000000000001', 'a1520000-0000-4000-8000-00000000000a', 'clinic_settings.team_manage', null),
   ('c1520000-0000-4000-8000-000000000001', 'a1520000-0000-4000-8000-00000000000a', 'clinic_settings.roles_view', null),
   ('c1520000-0000-4000-8000-000000000001', 'a1520000-0000-4000-8000-00000000000a', 'clinic_settings.roles_edit', null),
-  ('c1520000-0000-4000-8000-00000000000b', 'b1520000-0000-4000-8000-00000000000b', 'patients.view', null);
+  ('c1520000-0000-4000-8000-00000000000b', 'b1520000-0000-4000-8000-00000000000b', 'patients.view', 'team');
 
 insert into public.memberships (id, organization_id, user_id, collaborator_type, status, role_id)
 select v.id, v.org, v.usr, v.ctype, v.st,
