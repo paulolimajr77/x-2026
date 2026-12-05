@@ -1,6 +1,12 @@
 // createPatient: telefone repetido não grava sem decisão; a decisão vale; a clínica é a ativa.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createPatient, searchPatients } from '@/lib/patients/actions'
+import {
+  archivePatient,
+  createPatient,
+  searchPatients,
+  setPatientStatus,
+  updatePatient,
+} from '@/lib/patients/actions'
 import { INITIAL_PATIENT_STATE } from '@/lib/patients/schema'
 import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
@@ -16,6 +22,10 @@ const db = vi.hoisted(() => ({
   rpc: vi.fn(),
   insert: vi.fn(),
   denied: [] as string[],
+  updateRow: null as unknown,
+  updateRows: [{ id: 'c0000000-0000-4000-8000-00000000000c' }] as { id: string }[],
+  updateError: null as null | { code: string; message: string },
+  updateEq: [] as [string, unknown][],
 }))
 
 vi.mock('@/lib/tenancy/active-org', () => ({
@@ -49,6 +59,25 @@ vi.mock('@/lib/supabase/server', () => ({
         db.insert(row)
         return Promise.resolve({ error: db.insertError })
       },
+      update: (row: unknown) => {
+        db.updateRow = row
+        db.updateEq = []
+        type Chain = {
+          eq: (col: string, val: unknown) => Chain
+          select: () => Promise<{
+            data: { id: string }[] | null
+            error: { code: string; message: string } | null
+          }>
+        }
+        const chain: Chain = {
+          eq: (col: string, val: unknown) => {
+            db.updateEq.push([col, val])
+            return chain
+          },
+          select: async () => ({ data: db.updateRows, error: db.updateError }),
+        }
+        return chain
+      },
     }),
   }),
 }))
@@ -67,6 +96,10 @@ beforeEach(() => {
   db.holders = []
   db.insertError = null
   db.denied = []
+  db.updateRow = null
+  db.updateRows = [{ id: 'c0000000-0000-4000-8000-00000000000c' }]
+  db.updateError = null
+  db.updateEq = []
   db.rpc.mockImplementation(async () => ({ data: db.found, error: null }))
 })
 
@@ -192,5 +225,141 @@ describe('quem pode ser responsável', () => {
     for (const messages of [ptBR, ptPT]) {
       expect((messages.patients.errors as Record<string, string>)[key]).toBeTruthy()
     }
+  })
+})
+
+describe('updatePatient', () => {
+  const ORG2 = 'b0000000-0000-4000-8000-00000000000b'
+  const ID = 'c0000000-0000-4000-8000-00000000000c'
+  const form = (extra: Record<string, string> = {}) => {
+    const d = new FormData()
+    for (const [k, v] of Object.entries({
+      full_name: 'João Silva',
+      phone: '912 345 678',
+      ...extra,
+    }))
+      d.set(k, v)
+    return d
+  }
+
+  it('sem permissão não grava', async () => {
+    db.denied = ['patients.edit']
+    const result = await updatePatient(
+      ORG2,
+      ID,
+      INITIAL_PATIENT_STATE,
+      form({ updated_at: '2026-01-01T00:00:00Z' }),
+    )
+    expect(result.error).toBe('forbidden')
+    expect(db.updateRow).toBeNull()
+  })
+
+  it('documento vazio não entra na gravação', async () => {
+    db.denied = []
+    const result = await updatePatient(
+      ORG2,
+      ID,
+      INITIAL_PATIENT_STATE,
+      form({ updated_at: '2026-01-01T00:00:00Z' }),
+    )
+    expect(result.ok).toBe(true)
+    expect(db.updateRow).not.toHaveProperty('tax_id')
+  })
+
+  it('documento preenchido substitui', async () => {
+    db.denied = []
+    const result = await updatePatient(
+      ORG2,
+      ID,
+      INITIAL_PATIENT_STATE,
+      form({ tax_id: '123456789', updated_at: '2026-01-01T00:00:00Z' }),
+    )
+    expect(result.ok).toBe(true)
+    expect((db.updateRow as { tax_id?: string | null }).tax_id).toBe('123456789')
+  })
+
+  it('filtra por organization_id, id e updated_at', async () => {
+    db.denied = []
+    db.updateRows = [{ id: ID }]
+    await updatePatient(
+      ORG2,
+      ID,
+      INITIAL_PATIENT_STATE,
+      form({ updated_at: '2026-01-01T00:00:00Z' }),
+    )
+    const cols = db.updateEq.map(([c]) => c)
+    expect(cols).toContain('id')
+    expect(cols).toContain('organization_id')
+    expect(cols).toContain('updated_at')
+  })
+
+  it('zero linhas vira erro', async () => {
+    db.denied = []
+    db.updateRows = []
+    const result = await updatePatient(
+      ORG2,
+      ID,
+      INITIAL_PATIENT_STATE,
+      form({ updated_at: '2026-01-01T00:00:00Z' }),
+    )
+    expect(result.error).toBe('notFound')
+  })
+})
+
+describe('setPatientStatus', () => {
+  const ORG2 = 'b0000000-0000-4000-8000-00000000000b'
+  const ID = 'c0000000-0000-4000-8000-00000000000c'
+  it('sem permissão não grava', async () => {
+    db.denied = ['patients.edit']
+    const result = await setPatientStatus(ORG2, ID, 'inactive', '2026-01-01T00:00:00Z')
+    expect(result.error).toBe('forbidden')
+    expect(db.updateRow).toBeNull()
+  })
+  it('filtra por organization_id, id e updated_at', async () => {
+    db.denied = []
+    db.updateRows = [{ id: ID }]
+    await setPatientStatus(ORG2, ID, 'inactive', '2026-01-01T00:00:00Z')
+    const cols = db.updateEq.map(([c]) => c)
+    expect(cols).toContain('id')
+    expect(cols).toContain('organization_id')
+    expect(cols).toContain('updated_at')
+  })
+  it('zero linhas vira erro', async () => {
+    db.denied = []
+    db.updateRows = []
+    const result = await setPatientStatus(ORG2, ID, 'inactive', '2026-01-01T00:00:00Z')
+    expect(result.error).toBe('notFound')
+  })
+})
+
+describe('archivePatient', () => {
+  const ORG2 = 'b0000000-0000-4000-8000-00000000000b'
+  const ID = 'c0000000-0000-4000-8000-00000000000c'
+  it('sem patients.edit não grava', async () => {
+    db.denied = ['patients.edit']
+    const result = await archivePatient(ORG2, ID, '2026-01-01T00:00:00Z')
+    expect(result.error).toBe('forbidden')
+    expect(db.updateRow).toBeNull()
+  })
+  it('sem patients.archive não grava', async () => {
+    db.denied = ['patients.archive']
+    const result = await archivePatient(ORG2, ID, '2026-01-01T00:00:00Z')
+    expect(result.error).toBe('forbidden')
+    expect(db.updateRow).toBeNull()
+  })
+  it('filtra por organization_id, id e updated_at', async () => {
+    db.denied = []
+    db.updateRows = [{ id: ID }]
+    await archivePatient(ORG2, ID, '2026-01-01T00:00:00Z')
+    const cols = db.updateEq.map(([c]) => c)
+    expect(cols).toContain('id')
+    expect(cols).toContain('organization_id')
+    expect(cols).toContain('updated_at')
+  })
+  it('zero linhas vira erro', async () => {
+    db.denied = []
+    db.updateRows = []
+    const result = await archivePatient(ORG2, ID, '2026-01-01T00:00:00Z')
+    expect(result.error).toBe('notFound')
   })
 })
