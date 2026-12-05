@@ -1617,7 +1617,8 @@
         "other": "Outro"
       },
       "manageChannels": "Gerir canais de origem",
-      "manageInsurances": "Gerir subsistemas e seguros"
+      "manageInsurances": "Gerir subsistemas e seguros",
+      "useResponsibleBilling": "Usar os dados do responsável"
     },
     "relationships": {
       "parent": "Pai/mãe",
@@ -1630,7 +1631,17 @@
       "results": "Pacientes encontrados",
       "none": "Nenhum paciente com esse nome",
       "ending": "terminado em {digits}",
-      "remove": "Remover {name}"
+      "remove": "Remover {name}",
+      "create": "Registar \"{name}\" como responsável"
+    },
+    "newResponsible": {
+      "title": "Novo responsável",
+      "name": "Nome completo",
+      "phone": "Telemóvel",
+      "save": "Registar",
+      "cancel": "Cancelar",
+      "phoneInUse": "Este telemóvel já está registado. Escolha a pessoa:",
+      "choose": "Escolher {name}"
     },
     "duplicate": {
       "title": "Este telemóvel já está registado",
@@ -1704,7 +1715,8 @@
       "consentNotMinor": "A autorização do responsável só se aplica a menores de 18 anos com data de nascimento.",
       "consentLocked": "A autorização do responsável já registada não pode ser alterada nem apagada.",
       "incompleteDate": "Data incompleta. Acabe de escrever ou apague.",
-      "searchFailed": "Não foi possível pesquisar agora. Verifique a ligação e tente novamente."
+      "searchFailed": "Não foi possível pesquisar agora. Verifique a ligação e tente novamente.",
+      "phoneInUse": "Este telemóvel já é de um paciente que não pode ser responsável."
     },
     "newSale": "Nova venda",
     "rowMenu": "Ações de {name}"

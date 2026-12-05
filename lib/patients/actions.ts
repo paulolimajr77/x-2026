@@ -13,12 +13,17 @@ import { createAuditedServerClient } from '@/lib/supabase/server'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import {
   LIST_NAME_MAX,
+  billingFromResponsible,
   fullPatientSchema,
   isMinor,
+  quickPatientSchema,
+  toPatientLabel,
+  type BillingPrefill,
   type DuplicatePatient,
   type ListFormState,
   type PatientFormState,
   type PatientLabel,
+  type ResponsibleResult,
 } from './schema'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -164,6 +169,93 @@ export async function createPatient(
 
   revalidatePath('/pacientes')
   return { ok: true, error: null, fieldErrors: {} }
+}
+
+/**
+ * Responsável que ainda não era paciente: ficha simples de titular, só nome e telefone. Se o
+ * número já é de alguém, NÃO grava e devolve os titulares que o usam, para a pessoa escolher.
+ */
+export async function createResponsible(
+  renderedOrgId: string,
+  input: { full_name: string; phone: string },
+): Promise<ResponsibleResult> {
+  const ctx = await context(renderedOrgId, 'patients.create')
+  if (ctx.refusal !== null) return { ok: false, error: ctx.refusal, fieldErrors: {} }
+  const { org, client } = ctx
+
+  const parsed = quickPatientSchema(org.country).safeParse({
+    full_name: input.full_name,
+    phone: input.phone,
+    preferred_name: '',
+    chief_complaint: '',
+  })
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {}
+    for (const issue of parsed.error.issues) {
+      fieldErrors[String(issue.path[0])] ??= issue.message
+    }
+    return { ok: false, error: 'review', fieldErrors }
+  }
+  const { full_name, phone_e164 } = parsed.data
+
+  const { data, error } = await client.rpc('find_patients_by_phone', {
+    p_org: org.id,
+    p_phone: phone_e164,
+  })
+  if (error) return { ok: false, error: mapDbError(error, org.id), fieldErrors: {} }
+  const found = (data ?? []) as PhoneOwner[]
+  if (found.length > 0) {
+    // Quem pode ser escolhido: o titular dono do número ou, se o número é de um dependente, o
+    // titular dele (o mesmo critério do aviso de telefone repetido do cadastro).
+    const holders = await responsiblesFor(client, org.id, found)
+    if ('error' in holders) {
+      return { ok: false, error: mapDbError(holders.error, org.id), fieldErrors: {} }
+    }
+    const owners = new Set(found.map((p) => p.id))
+    // A busca por telefone não devolve o nome preferido: o rótulo fica só com o nome completo.
+    const existing = holders.list.map((h) =>
+      toPatientLabel({
+        id: h.id,
+        full_name: h.name,
+        preferred_name: null,
+        phone_e164: owners.has(h.id) ? phone_e164 : null,
+      }),
+    )
+    return { ok: false, error: 'phoneInUse', fieldErrors: {}, existing }
+  }
+
+  const { data: created, error: insertError } = await client
+    .from('patients')
+    .insert({ organization_id: org.id, full_name, phone_e164 })
+    .select('id, full_name, preferred_name, phone_e164')
+    .single()
+  if (insertError) return { ok: false, error: mapDbError(insertError, org.id), fieldErrors: {} }
+
+  revalidatePath('/pacientes')
+  return { ok: true, patient: toPatientLabel(created) }
+}
+
+/**
+ * Dados do responsável para preencher a faturação do paciente. Só lê: a pessoa ainda revê e
+ * edita antes de gravar o cadastro.
+ */
+export async function getResponsibleBilling(
+  renderedOrgId: string,
+  patientId: string,
+): Promise<{ ok: true; data: BillingPrefill } | { ok: false; error: string }> {
+  const ctx = await context(renderedOrgId, 'patients.view')
+  if (ctx.refusal !== null) return { ok: false, error: ctx.refusal }
+  const { org, client } = ctx
+  if (!UUID_RE.test(patientId)) return { ok: false, error: 'invalidReference' }
+  const { data, error } = await client
+    .from('patients')
+    .select('full_name, tax_id, birth_date, phone_e164, email')
+    .eq('organization_id', org.id)
+    .eq('id', patientId)
+    .maybeSingle()
+  if (error) return { ok: false, error: mapDbError(error, org.id) }
+  if (!data) return { ok: false, error: 'invalidReference' }
+  return { ok: true, data: billingFromResponsible(data) }
 }
 
 /**

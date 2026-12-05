@@ -53,6 +53,53 @@ export type PatientLabel = {
 
 export type DuplicatePatient = { id: string; name: string }
 
+/** Resposta do cadastro do responsável feito na hora (só nome e telefone). */
+export type ResponsibleResult =
+  | { ok: true; patient: PatientLabel }
+  | { ok: false; error: string; fieldErrors: Record<string, string>; existing?: PatientLabel[] }
+
+/** Rótulo a partir da linha gravada: últimos 4 dígitos do telefone, ou null sem telefone. */
+export function toPatientLabel(row: {
+  id: string
+  full_name: string
+  preferred_name: string | null
+  phone_e164: string | null
+}): PatientLabel {
+  return {
+    id: row.id,
+    full_name: row.full_name,
+    preferred_name: row.preferred_name,
+    phone_last4: row.phone_e164 ? row.phone_e164.slice(-4) : null,
+  }
+}
+
+/** Campos da faturação (pessoa singular/física) prontos para preencher. */
+export type BillingPrefill = {
+  billing_name: string
+  billing_tax_id: string
+  billing_birth_date: string
+  billing_phone: string
+  billing_email: string
+}
+
+/** Dados do responsável -> campos da faturação (pessoa singular/física). null vira ''. */
+export function billingFromResponsible(row: {
+  full_name: string
+  tax_id: string | null
+  birth_date: string | null
+  phone_e164: string | null
+  email: string | null
+}): BillingPrefill {
+  return {
+    billing_name: row.full_name,
+    billing_tax_id: row.tax_id ?? '',
+    // O banco entrega a data civil em AAAA-MM-DD, o formato do <input type="date">.
+    billing_birth_date: row.birth_date ?? '',
+    billing_phone: row.phone_e164 ?? '',
+    billing_email: row.email ?? '',
+  }
+}
+
 export type PatientFormState = {
   ok: boolean
   error: string | null
