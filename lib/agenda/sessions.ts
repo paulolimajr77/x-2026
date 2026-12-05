@@ -16,10 +16,19 @@ export type SessionRow = {
 
 /** Divide a lista em grupos de no máximo `size`, preservando a ordem. */
 export function chunk<T>(items: readonly T[], size: number = SESSION_CHUNK): T[][] {
-  throw new Error('not_implemented')
+  if (!Number.isInteger(size) || size < 1) throw new Error('invalid_chunk')
+  const groups: T[][] = []
+  for (let start = 0; start < items.length; start += size) {
+    groups.push(items.slice(start, start + size))
+  }
+  return groups
 }
 
 /** O número da sessão por atendimento; quem não veio na leitura fica fora do mapa. */
 export function sessionMap(rows: readonly SessionRow[]): Map<string, SessionNumber> {
-  throw new Error('not_implemented')
+  const sessions = new Map<string, SessionNumber>()
+  for (const row of rows) {
+    sessions.set(row.appointment_id, { number: row.session_number, total: row.session_total })
+  }
+  return sessions
 }
