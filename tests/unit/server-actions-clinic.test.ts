@@ -18,6 +18,7 @@ import * as clinic from '@/lib/clinic/actions'
 import * as hours from '@/lib/clinic/hours-actions'
 import * as payments from '@/lib/clinic/payment-actions'
 import * as finance from '@/lib/finance/actions'
+import * as importing from '@/lib/import/actions'
 import * as patients from '@/lib/patients/actions'
 import * as roles from '@/lib/roles/actions'
 import * as rooms from '@/lib/rooms-actions'
@@ -133,6 +134,10 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     getEntryContact: (o) => finance.getEntryContact(o, ID),
     getReceipt: (o) => finance.getReceipt(o, ID),
     getSaleSummary: (o) => finance.getSaleSummary(o, ID),
+  },
+  'lib/import/actions.ts': {
+    reviewImport: (o) => importing.reviewImport(o, form()),
+    runImport: (o) => importing.runImport(o, form()),
   },
   'lib/patients/actions.ts': {
     createPatient: (o) => patients.createPatient(o, ANY, form()),
@@ -293,6 +298,7 @@ describe('texto do aviso', () => {
     'finance',
     'hours',
     'myProfile',
+    'patientImport',
     'patients',
     'paymentSettings',
     'roles',

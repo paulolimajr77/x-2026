@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { RoomsView } from '@/components/settings/rooms/RoomsView'
+import { menuCan } from '@/lib/import/access'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import type { Room } from '@/lib/rooms'
 import { visibleSettingsGroups } from '@/lib/settings-nav'
@@ -14,7 +15,7 @@ export default async function RoomsPage() {
   const grants = await getMyPermissions()
 
   if (!grants.has('clinic_settings.rooms_view')) {
-    const first = visibleSettingsGroups((key) => grants.has(key))[0]?.items[0]
+    const first = visibleSettingsGroups(menuCan(grants))[0]?.items[0]
     if (first) redirect(first.href)
     notFound()
   }

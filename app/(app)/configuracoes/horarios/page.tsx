@@ -4,6 +4,7 @@ import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { HolidaysCard, type HolidayItem } from '@/components/settings/hours/HolidaysCard'
 import { HoursCard, type DayView } from '@/components/settings/hours/HoursCard'
 import { HoursHeader } from '@/components/settings/hours/HoursHeader'
+import { menuCan } from '@/lib/import/access'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { effectiveHolidays, type ClinicHolidayRow } from '@/lib/clinic/holidays'
 import { WEEKDAYS, trimTime } from '@/lib/clinic/hours'
@@ -22,7 +23,7 @@ export default async function HoursPage({
   if (!org) notFound()
   const grants = await getMyPermissions()
   if (!grants.has('clinic_settings.hours_view')) {
-    const first = visibleSettingsGroups((key) => grants.has(key))[0]?.items[0]
+    const first = visibleSettingsGroups(menuCan(grants))[0]?.items[0]
     if (first) redirect(first.href)
     notFound()
   }

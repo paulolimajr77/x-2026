@@ -2,6 +2,7 @@ import { notFound, redirect } from 'next/navigation'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import type { TeamTab } from '@/components/settings/team/TeamTabs'
 import { TeamView } from '@/components/settings/team/TeamView'
+import { menuCan } from '@/lib/import/access'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { isClinicAdmin } from '@/lib/roles/admin'
 import { visibleSettingsGroups } from '@/lib/settings-nav'
@@ -24,7 +25,7 @@ export default async function TeamPage({ searchParams }: Props) {
   const canTeam = grants.has('clinic_settings.team_view')
   const canRoles = isAdmin
   if (!canTeam && !canRoles) {
-    const first = visibleSettingsGroups((key) => grants.has(key), isAdmin)[0]?.items[0]
+    const first = visibleSettingsGroups(menuCan(grants), isAdmin)[0]?.items[0]
     if (first) redirect(first.href)
     notFound()
   }
