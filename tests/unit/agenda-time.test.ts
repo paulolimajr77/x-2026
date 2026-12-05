@@ -63,9 +63,7 @@ describe('toUtc', () => {
   })
 
   it('salto de meia hora em Lord Howe: hora repetida vale a primeira', () => {
-    expect(toUtc('2027-04-04', '01:45', 'Australia/Lord_Howe')).toEqual(
-      at('2027-04-03T14:45:00Z'),
-    )
+    expect(toUtc('2027-04-04', '01:45', 'Australia/Lord_Howe')).toEqual(at('2027-04-03T14:45:00Z'))
   })
 
   it('meia-noite e último minuto do dia', () => {

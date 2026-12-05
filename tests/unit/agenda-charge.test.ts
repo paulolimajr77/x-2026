@@ -48,7 +48,11 @@ describe('suggestedCharge', () => {
   })
 
   it('o fim do pacote é a validade, não o fim do período', () => {
-    const pack = packageOption({ saleId: 'pack', validUntil: '2027-03-05', periodEnd: '2027-06-01' })
+    const pack = packageOption({
+      saleId: 'pack',
+      validUntil: '2027-03-05',
+      periodEnd: '2027-06-01',
+    })
     const plan = packageOption({ saleId: 'plan', kind: 'plan', periodEnd: '2027-04-01' })
     expect(suggestedCharge([plan, pack])?.saleId).toBe('pack')
   })
@@ -80,13 +84,17 @@ describe('suggestedCharge', () => {
   it('não muta nem ordena o array de entrada', () => {
     const first = packageOption({ saleId: 'a', validUntil: '2027-05-01' })
     const second = packageOption({ saleId: 'b', validUntil: '2027-04-01' })
-    const options = Object.freeze([first, second])
+    const options: ChargeOption[] = [first, second]
+    Object.freeze(options)
     expect(suggestedCharge(options)?.saleId).toBe('b')
     expect(options.map((o) => o.saleId)).toEqual(['a', 'b'])
   })
 
   it('array congelado não quebra', () => {
-    const options = Object.freeze([Object.freeze(packageOption())])
+    const frozen = packageOption()
+    Object.freeze(frozen)
+    const options: ChargeOption[] = [frozen]
+    Object.freeze(options)
     expect(() => suggestedCharge(options)).not.toThrow()
     expect(suggestedCharge(options)?.saleId).toBe('sale-1')
   })
