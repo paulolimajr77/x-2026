@@ -269,6 +269,26 @@ export async function getResponsibleBilling(
 }
 
 /**
+ * Revela o documento (CPF/NIF) do paciente pela função do banco, registrando a leitura.
+ * O documento nunca é enviado ao navegador em outras leituras.
+ */
+export async function revealPatientTaxId(
+  renderedOrgId: string,
+  patientId: string,
+): Promise<{ ok: true; taxId: string | null } | { ok: false; error: string }> {
+  const ctx = await context(renderedOrgId, 'patients.view')
+  if (ctx.refusal !== null) return { ok: false, error: ctx.refusal }
+  const { org, client } = ctx
+  if (!UUID_RE.test(patientId)) return { ok: false, error: 'invalidReference' }
+  const { data, error } = await client.rpc('reveal_patient_tax_id', {
+    p_org: org.id,
+    p_patient_id: patientId,
+  })
+  if (error) return { ok: false, error: mapDbError(error, org.id) }
+  return { ok: true, taxId: (data ?? null) as string | null }
+}
+
+/**
  * Rótulos para escolher um paciente (responsável, "indicado por"). `onlyHolders`: só quem
  * pode ser responsável. Não grava nada.
  */

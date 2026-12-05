@@ -151,7 +151,11 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     createResponsible: (o) =>
       patients.createResponsible(o, { full_name: 'Sandra Lima', phone: '912345678' }),
     getResponsibleBilling: (o) => patients.getResponsibleBilling(o, ID),
+    revealPatientTaxId: (o) => patients.revealPatientTaxId(o, ID),
     searchPatients: (o) => patients.searchPatients(o, 'ana'),
+    updatePatient: (o) => patients.updatePatient(o, ID, ANY, form()),
+    setPatientStatus: (o) => patients.setPatientStatus(o, ID, 'inactive'),
+    archivePatient: (o) => patients.archivePatient(o, ID),
     addLeadChannel: (o) => patients.addLeadChannel(o, ANY, form({ name: 'Panfleto' })),
     setLeadChannelArchived: (o) => patients.setLeadChannelArchived(o, ID, true),
     addInsurance: (o) => patients.addInsurance(o, ANY, form({ name: 'Plano X' })),
