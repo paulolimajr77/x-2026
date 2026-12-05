@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   existing: [] as { i: number; tax: boolean; pair: boolean }[],
   viewScope: 'team',
   rpcError: null as null | { message: string; code?: string },
+  jobError: null as null | { message: string },
   calls: [] as { name: string; args: Record<string, unknown> }[],
 }))
 
@@ -33,10 +34,10 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/observability/log-error', () => ({ logError: vi.fn() }))
 
 /** Consulta encadeada que sempre resolve com o mesmo resultado. */
-function query(data: unknown) {
+function query(data: unknown, error: unknown = null) {
   const chain: Record<string, unknown> = {}
   for (const method of ['select', 'eq', 'is', 'single']) chain[method] = () => chain
-  chain.then = (done: (value: unknown) => unknown) => done({ data, error: null })
+  chain.then = (done: (value: unknown) => unknown) => done({ data: error ? null : data, error })
   return chain
 }
 vi.mock('@/lib/supabase/server', () => ({
@@ -46,6 +47,7 @@ vi.mock('@/lib/supabase/server', () => ({
         table === 'lead_channels'
           ? [{ id: 'ch-ref', default_key: 'referral', name: null }]
           : { rows_imported: 1, rows_skipped: 1, rows_error: 1 },
+        table === 'import_jobs' ? state.jobError : null,
       ),
     rpc: async (name: string, args: Record<string, unknown>) => {
       state.calls.push({ name, args })
@@ -73,6 +75,7 @@ beforeEach(() => {
   state.viewScope = 'team'
   state.existing = [{ i: 1, tax: false, pair: true }]
   state.rpcError = null
+  state.jobError = null
   state.calls = []
 })
 
@@ -146,6 +149,15 @@ describe('runImport', () => {
   it('sem nada para importar não grava', async () => {
     expect((await runImport(ORG, upload('Nome;Telemóvel\nMá;1'))).error).toBe('nothing_to_import')
     expect(state.calls.some((call) => call.name === 'import_patients')).toBe(false)
+  })
+
+  it('gravou e a leitura do resumo falhou: não mostra erro', async () => {
+    state.jobError = { message: 'boom' }
+    expect(await runImport(ORG, upload())).toEqual({
+      ok: true,
+      error: null,
+      result: { imported: 1, skipped: 1, errors: 1 },
+    })
   })
 
   it('erro do banco vira chave de texto', async () => {

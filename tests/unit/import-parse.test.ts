@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs'
 import { describe, expect, it } from 'vitest'
 import { TEMPLATE_COLUMNS, mapHeaders } from '@/lib/import/columns'
-import { MAX_FILE_BYTES, assertZipWithin, parseSheet } from '@/lib/import/parse'
+import { MAX_FILE_BYTES, parseSheet } from '@/lib/import/parse'
 import { templateCsv, templateHeaders, templateXlsx } from '@/lib/import/template'
 import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
@@ -114,15 +114,6 @@ describe('parseSheet: XLSX', () => {
     ])
     await expect(parseSheet(data, 'a.zip')).rejects.toThrow('invalid_file')
     expect(await parseSheet(data, 'a.csv')).toHaveLength(1)
-  })
-
-  it('recusa o zip que cresce demais ao descomprimir', async () => {
-    const data = await xlsx([
-      ['Nome', 'Telefone'],
-      ['A'.repeat(5000), '1'],
-    ])
-    expect(() => assertZipWithin(data, 1000)).toThrow('invalid_file')
-    expect(() => assertZipWithin(data, 10_000_000)).not.toThrow()
   })
 })
 

@@ -170,14 +170,16 @@ export async function runImport(renderedOrgId: string, form: FormData): Promise<
     .eq('organization_id', org.id)
     .eq('id', jobId as string)
     .single()
-  if (job.error) return fail(dbError(job.error, org.id))
+  // A gravação já foi confirmada: sem o resumo do banco, vale a contagem feita aqui (mostrar
+  // erro levaria a pessoa a importar de novo).
+  if (job.error) dbError(job.error, org.id)
   return {
     ok: true,
     error: null,
     result: {
-      imported: job.data.rows_imported,
-      skipped: job.data.rows_skipped,
-      errors: job.data.rows_error,
+      imported: job.data?.rows_imported ?? patients.length,
+      skipped: job.data?.rows_skipped ?? count('duplicate'),
+      errors: job.data?.rows_error ?? count('error'),
     },
   }
 }
