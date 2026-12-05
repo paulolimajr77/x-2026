@@ -27,7 +27,7 @@ type View =
  * Importação em passos: origem, arquivo, revisão e conclusão. O navegador guarda o arquivo e o
  * manda de novo na confirmação: quem decide o que entra é sempre o servidor.
  */
-export function ImportView({ canViewPatients }: { canViewPatients: boolean }) {
+export function ImportView() {
   const t = useTranslations('patientImport')
   const clinic = useRenderedClinic()
   const [view, setView] = useState<View>({ step: 'origin' })
@@ -96,12 +96,7 @@ export function ImportView({ canViewPatients }: { canViewPatients: boolean }) {
         />
       ) : null}
       {view.step === 'done' ? (
-        <DoneStep
-          review={view.review}
-          result={view.result}
-          canViewPatients={canViewPatients}
-          onAgain={() => go('file')}
-        />
+        <DoneStep review={view.review} result={view.result} onAgain={() => go('file')} />
       ) : null}
     </div>
   )

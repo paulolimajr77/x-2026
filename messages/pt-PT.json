@@ -2322,7 +2322,6 @@
   "patientImport": {
     "title": "Importar dados",
     "subtitle": "Traga os pacientes de uma folha de cálculo. Confere tudo antes de gravar.",
-    "noPermission": "O seu perfil permite importar, mas não registar pacientes. Peça ao Administrador(a) da clínica.",
     "steps": {
       "label": "Passos",
       "origin": "Origem",

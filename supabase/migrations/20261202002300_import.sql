@@ -3,9 +3,9 @@
 --  - import_jobs: uma linha por importação (contagens e quem fez). Lê e grava com system.import;
 --    ninguém do app altera ou apaga.
 --  - import_existing_patients: diz, para as linhas enviadas, quais já existem na clínica (mesmo
---    documento, ou mesmo nome e telefone). security definer porque quem importa pode ter
---    pacientes "só os meus" (1.10b) e o duplicado precisa ser visto mesmo assim; devolve só a
---    posição da linha e o motivo, nunca dado do banco. Exige system.import e patients.create.
+--    documento, ou mesmo nome e telefone); devolve só a posição da linha e o motivo, nunca dado
+--    do banco. Mesmo o "sim ou não" é informação sobre o paciente: exige system.import,
+--    patients.create e patients.view de TODA A EQUIPE (quem só vê os próprios, 1.10b, não passa).
 --  - import_patients: grava tudo numa transação, como o chamador (a RLS decide), reconferindo os
 --    duplicados. A clínica vem do parâmetro, nunca das linhas.
 
@@ -115,7 +115,8 @@ begin
   if p_org is null
      or (p_org in (select app.user_org_ids())) is not true
      or not (app.has_permission(p_org, 'system.import')
-             and app.has_permission(p_org, 'patients.create')) then
+             and app.has_permission(p_org, 'patients.create'))
+     or (p_org in (select app.orgs_with_scope('patients.view', 'team'))) is not true then
     raise exception using errcode = '42501', message = 'forbidden';
   end if;
   if jsonb_typeof(p_rows) is distinct from 'array' then
@@ -177,7 +178,8 @@ begin
   if p_org is null
      or (p_org in (select app.user_org_ids())) is not true
      or not (app.has_permission(p_org, 'system.import')
-             and app.has_permission(p_org, 'patients.create')) then
+             and app.has_permission(p_org, 'patients.create'))
+     or (p_org in (select app.orgs_with_scope('patients.view', 'team'))) is not true then
     raise exception using errcode = '42501', message = 'forbidden';
   end if;
   if jsonb_typeof(p_rows) is distinct from 'array' then

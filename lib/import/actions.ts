@@ -1,17 +1,19 @@
 'use server'
 // Ações de servidor da importação de pacientes. As duas recebem o ARQUIVO: o servidor relê,
 // revalida e confere os duplicados a cada envio (nunca confia na revisão feita no navegador).
-// A clínica é a ativa (getOrgForWrite) e exige system.import e patients.create; o banco confere
+// A clínica é a ativa (getOrgForWrite); quem pode importar está em ./access, e o banco confere
 // de novo.
 import { revalidatePath } from 'next/cache'
 import { checkPermission } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
 import { logError } from '@/lib/observability/log-error'
+import type { PermissionKey, PermissionScope } from '@/lib/permissions/catalog'
 import { formatPhone } from '@/lib/patients/phone'
 import { createAuditedServerClient } from '@/lib/supabase/server'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
+import { importAllowed } from './access'
 import { MAX_FILE_BYTES } from './limits'
 import { ImportFileError, parseSheet } from './parse'
 import { importable, type ImportErrorKey, type ReviewState, type RunState } from './review'
@@ -34,9 +36,10 @@ function dbError(error: DbError, orgId: string): ImportErrorKey {
 async function open(renderedOrgId: string) {
   const { org, refusal } = await getOrgForWrite(renderedOrgId)
   if (!org) return fail(refusal)
-  for (const key of ['system.import', 'patients.create'] as const) {
-    if (!(await checkPermission(key)).allowed) return fail('forbidden')
-  }
+  const keys = ['system.import', 'patients.create', 'patients.view'] as const
+  const scopes = new Map<PermissionKey, PermissionScope | null>()
+  for (const key of keys) scopes.set(key, (await checkPermission(key)).scope)
+  if (!importAllowed((key) => scopes.get(key))) return fail('forbidden')
   const client = await createAuditedServerClient()
   if (!client) return fail('forbidden')
   return { ok: true as const, org, client }

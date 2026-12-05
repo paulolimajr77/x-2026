@@ -1,9 +1,9 @@
--- Importar pacientes (tarefa 1.23): permissão (system.import e patients.create), duplicados
--- conferidos no banco (também para quem só vê os próprios pacientes, sem revelar nada além do
--- sim ou não), isolamento A x B de import_jobs e dos pacientes.
+-- Importar pacientes (tarefa 1.23): permissão (system.import, patients.create e patients.view
+-- "toda a equipe": a conferência de duplicados responderia sobre pacientes que a pessoa não vê),
+-- duplicados conferidos no banco, isolamento A x B de import_jobs e dos pacientes.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(24);
+select plan(27);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a3300000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-330-a', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon', 20),
@@ -14,12 +14,13 @@ select app.seed_default_roles('b3300000-0000-4000-8000-00000000000b');
 
 insert into auth.users (id, email)
 select ('33000000-0000-4000-8000-00000000000' || n)::uuid, 'u' || n || '@teste330.local'
-  from unnest(array['1','2','3','4','5']) as n;
+  from unnest(array['1','2','3','4','5','6']) as n;
 
 insert into public.roles (id, organization_id, name) values
   ('c3300000-0000-4000-8000-000000000003', 'a3300000-0000-4000-8000-00000000000a', 'Cadastra sem importar'),
   ('c3300000-0000-4000-8000-000000000004', 'a3300000-0000-4000-8000-00000000000a', 'Importa sem cadastrar'),
-  ('c3300000-0000-4000-8000-000000000005', 'a3300000-0000-4000-8000-00000000000a', 'Importa só os meus');
+  ('c3300000-0000-4000-8000-000000000005', 'a3300000-0000-4000-8000-00000000000a', 'Importa só os meus'),
+  ('c3300000-0000-4000-8000-000000000006', 'a3300000-0000-4000-8000-00000000000a', 'Importa toda a equipe');
 
 insert into public.role_permissions (role_id, organization_id, permission_key, scope, level)
 select ('c3300000-0000-4000-8000-00000000000' || v.n)::uuid, 'a3300000-0000-4000-8000-00000000000a',
@@ -27,10 +28,12 @@ select ('c3300000-0000-4000-8000-00000000000' || v.n)::uuid, 'a3300000-0000-4000
   from (values
     ('3', 'patients.view', 'team'), ('3', 'patients.create', null),
     ('4', 'system.import', null),
-    ('5', 'patients.view', 'own'), ('5', 'patients.create', null), ('5', 'system.import', null)
+    ('5', 'patients.view', 'own'), ('5', 'patients.create', null), ('5', 'system.import', null),
+    ('6', 'patients.view', 'team'), ('6', 'patients.create', null), ('6', 'system.import', null)
   ) as v(n, key, scope);
 
 -- 1 admin A · 2 admin B · 3 cadastra sem importar · 4 importa sem cadastrar · 5 importa "só os meus"
+-- 6 importa vendo toda a equipe (4 também não tem patients.view)
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
 select v.org, ('33000000-0000-4000-8000-00000000000' || v.n)::uuid, 'administrative', 'active',
        (select r.id from public.roles r where r.organization_id = v.org and r.name = v.role_name)
@@ -39,7 +42,8 @@ select v.org, ('33000000-0000-4000-8000-00000000000' || v.n)::uuid, 'administrat
     ('b3300000-0000-4000-8000-00000000000b'::uuid, '2', 'Administrador(a)'),
     ('a3300000-0000-4000-8000-00000000000a'::uuid, '3', 'Cadastra sem importar'),
     ('a3300000-0000-4000-8000-00000000000a'::uuid, '4', 'Importa sem cadastrar'),
-    ('a3300000-0000-4000-8000-00000000000a'::uuid, '5', 'Importa só os meus')
+    ('a3300000-0000-4000-8000-00000000000a'::uuid, '5', 'Importa só os meus'),
+    ('a3300000-0000-4000-8000-00000000000a'::uuid, '6', 'Importa toda a equipe')
   ) as v(org, n, role_name);
 
 -- Já no banco: Maria (A, arquivada não), João arquivado (A) e Zélia (só B).
@@ -109,9 +113,28 @@ select is(
     pg_temp.row('María da Conceição', '+351912000001', '123456789'))),
   '[]'::jsonb, 'em B os pacientes de A não contam como duplicados');
 
--- "Só os meus": não vê a Maria, mas o duplicado é reconhecido (inclusive arquivado).
+-- "Só os meus", ou sem patients.view: a conferência de duplicados seria um oráculo sobre
+-- pacientes que a pessoa não vê. Recusa nas duas funções.
 select pg_temp.act_as('5');
-select is((select count(*) from public.patients), 0::bigint, '"só os meus" não vê pacientes alheios');
+select throws_ok(
+  $$ select public.import_existing_patients(pg_temp.a(),
+       jsonb_build_array(pg_temp.row('María da Conceição', '+351912000001'))) $$,
+  '42501', 'forbidden', '"só os meus" não consulta duplicados');
+select throws_ok(
+  $$ select public.import_patients(pg_temp.a(), pg_temp.job(1),
+       jsonb_build_array(pg_temp.row('Nova', '+351912000009'))) $$,
+  '42501', 'forbidden', '"só os meus" não importa');
+select pg_temp.act_as('4');
+select throws_ok(
+  $$ select public.import_existing_patients(pg_temp.a(),
+       jsonb_build_array(pg_temp.row('María da Conceição', '+351912000001'))) $$,
+  '42501', 'forbidden', 'sem patients.view não consulta duplicados');
+
+-- Quem vê toda a equipe: duplicados reconhecidos, inclusive arquivados.
+select pg_temp.act_as('6');
+select throws_ok(
+  $$ select public.import_existing_patients(pg_temp.b(), '[]'::jsonb) $$,
+  '42501', 'forbidden', '"toda a equipe" de A não vale em B');
 select is(
   public.import_existing_patients(pg_temp.a(), jsonb_build_array(
     pg_temp.row('  maria DA conceicao ', '+351912000001'),
@@ -130,13 +153,14 @@ select lives_ok(
        pg_temp.row('Nova Repetida', '+351912000011', '999999990'),
        pg_temp.row('Nova Pessoa', '+351912000010'),
        pg_temp.row('Outra Nova', '+351912000012'))) $$,
-  '"só os meus" com system.import importa');
+  'quem vê toda a equipe e tem system.import importa');
 select is(
-  (select string_agg(full_name, ',' order by full_name) from public.patients),
-  'Nova Pessoa,Outra Nova', 'entram só os novos, e passam a ser dele (foi quem cadastrou)');
+  (select string_agg(full_name, ',' order by full_name) from public.patients
+    where created_by = '33000000-0000-4000-8000-000000000006'),
+  'Nova Pessoa,Outra Nova', 'entram só os novos, com a autoria de quem importou');
 select results_eq(
   $$ select rows_total, rows_imported, rows_skipped, rows_error, created_by from public.import_jobs $$,
-  $$ values (6, 2, 3, 1, '33000000-0000-4000-8000-000000000005'::uuid) $$,
+  $$ values (6, 2, 3, 1, '33000000-0000-4000-8000-000000000006'::uuid) $$,
   'o registro conta importados, pulados e com erro, e quem fez');
 
 reset role;
@@ -144,7 +168,7 @@ select results_eq(
   $$ select organization_id, status, birth_date, archived_at, created_by
        from public.patients where full_name = 'Nova Pessoa' $$,
   $$ values (pg_temp.a(), 'inactive'::text, date '1988-03-25', null::timestamptz,
-             '33000000-0000-4000-8000-000000000005'::uuid) $$,
+             '33000000-0000-4000-8000-000000000006'::uuid) $$,
   'a clínica vem do parâmetro, nunca da linha; coluna fora da lista é ignorada');
 set local role authenticated;
 

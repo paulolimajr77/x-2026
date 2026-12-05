@@ -10,12 +10,10 @@ import { ReportButton } from './report'
 export function DoneStep({
   review,
   result,
-  canViewPatients,
   onAgain,
 }: {
   review: NonNullable<ReviewState['review']>
   result: NonNullable<RunState['result']>
-  canViewPatients: boolean
   onAgain: () => void
 }) {
   const t = useTranslations('patientImport.done')
@@ -30,11 +28,9 @@ export function DoneStep({
         {result.skipped > 0 ? <p>{t('duplicates', { count: result.skipped })}</p> : null}
         {result.errors > 0 ? <p>{t('errors', { count: result.errors })}</p> : null}
         <div className="flex flex-wrap gap-2.5">
-          {canViewPatients ? (
-            <Button asChild>
-              <Link href="/pacientes">{t('view')}</Link>
-            </Button>
-          ) : null}
+          <Button asChild>
+            <Link href="/pacientes">{t('view')}</Link>
+          </Button>
           <Button type="button" variant="outline" onClick={onAgain}>
             {t('again')}
           </Button>

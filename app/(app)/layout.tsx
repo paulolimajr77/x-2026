@@ -5,6 +5,7 @@ import { AppShell } from '@/components/layout/AppShell'
 import { RootAppearance } from '@/components/layout/RootAppearance'
 import type { SidebarItem } from '@/components/layout/Sidebar'
 import { ShellClinic } from '@/components/tenancy/ClinicScope'
+import { menuCan } from '@/lib/import/access'
 import { supportContacts } from '@/lib/account/support'
 import { loadAppearance } from '@/lib/appearance/read'
 import { THEME_COOKIE, rootAppearance } from '@/lib/appearance/schema'
@@ -42,7 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ])
   // Aparência da clínica ativa; o tema que a pessoa escolheu neste navegador vale por cima.
   const look = rootAppearance(appearance, cookieStore.get(THEME_COOKIE)?.value)
-  const allowed = new Set(neededPermissions(NAV).filter((k) => grants.has(k)))
+  const allowed = new Set(neededPermissions(NAV).filter(menuCan(grants)))
   const enabled = new Set(moduleKeys.filter((_, i) => moduleResults[i]))
 
   const items: SidebarItem[] = visibleNav(

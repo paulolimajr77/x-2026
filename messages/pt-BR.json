@@ -2322,7 +2322,6 @@
   "patientImport": {
     "title": "Importar dados",
     "subtitle": "Traga os pacientes de uma planilha. Você confere tudo antes de gravar.",
-    "noPermission": "Seu perfil permite importar, mas não cadastrar pacientes. Peça ao Administrador(a) da clínica.",
     "steps": {
       "label": "Passos",
       "origin": "Origem",

@@ -8,6 +8,7 @@ const ORG = 'b0000000-0000-4000-8000-00000000000b'
 const state = vi.hoisted(() => ({
   allowed: new Set<string>(),
   existing: [] as { i: number; tax: boolean; pair: boolean }[],
+  viewScope: 'team',
   rpcError: null as null | { message: string; code?: string },
   calls: [] as { name: string; args: Record<string, unknown> }[],
 }))
@@ -23,7 +24,10 @@ vi.mock('@/lib/tenancy/active-org', () => ({
   }),
 }))
 vi.mock('@/lib/auth/guards', () => ({
-  checkPermission: async (key: string) => ({ allowed: state.allowed.has(key), scope: null }),
+  checkPermission: async (key: string) =>
+    state.allowed.has(key)
+      ? { allowed: true, scope: key === 'patients.view' ? state.viewScope : 'team' }
+      : { allowed: false, scope: null },
 }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/observability/log-error', () => ({ logError: vi.fn() }))
@@ -65,7 +69,8 @@ function upload(content: string | Uint8Array<ArrayBuffer> = CSV, name = 'pacient
 }
 
 beforeEach(() => {
-  state.allowed = new Set(['system.import', 'patients.create'])
+  state.allowed = new Set(['system.import', 'patients.create', 'patients.view'])
+  state.viewScope = 'team'
   state.existing = [{ i: 1, tax: false, pair: true }]
   state.rpcError = null
   state.calls = []
@@ -92,12 +97,22 @@ describe('reviewImport', () => {
     ])
   })
 
-  it.each(['system.import', 'patients.create'])('sem %s nada é lido', async (key) => {
-    state.allowed.delete(key)
+  it('com pacientes "só os meus" nada é lido nem consultado', async () => {
+    state.viewScope = 'own'
     expect((await reviewImport(ORG, upload())).error).toBe('forbidden')
     expect((await runImport(ORG, upload())).error).toBe('forbidden')
     expect(state.calls).toEqual([])
   })
+
+  it.each(['system.import', 'patients.create', 'patients.view'])(
+    'sem %s nada é lido',
+    async (key) => {
+      state.allowed.delete(key)
+      expect((await reviewImport(ORG, upload())).error).toBe('forbidden')
+      expect((await runImport(ORG, upload())).error).toBe('forbidden')
+      expect(state.calls).toEqual([])
+    },
+  )
 
   it('recusa sem arquivo, grande demais ou ilegível', async () => {
     expect((await reviewImport(ORG, new FormData())).error).toBe('invalid_file')
