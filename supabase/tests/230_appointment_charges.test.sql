@@ -4,7 +4,7 @@
 -- A x B e quem agenda sem ver o financeiro.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(75);
+select plan(79);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal (Lisboa), B = Brasil
@@ -467,6 +467,30 @@ select is(
   (select count(*)::int from public.finance_entries
     where sale_id = (select v from made where k = 'venda')), 0,
   'cancelar a venda leva as cobranças pendentes');
+
+-- ===========================================================================
+-- Cancelar a venda não perdoa sessão que já aconteceu
+-- ===========================================================================
+reset role;
+select set_config('request.jwt.claims', '', true);
+insert into public.sales (id, organization_id, patient_id, service_id, kind, quantity,
+    full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode, sold_on,
+    client_request_id)
+values (pg_temp.sale('c1'), pg_temp.org('a'), 'f2300000-0000-4000-8000-0000000000a1',
+    'e2300000-0000-4000-8000-0000000000a1', 'package', 5, 65000, 0, 65000, 13000, 'per_session',
+    '2027-01-05', gen_random_uuid());
+select pg_temp.mk('60', '2027-05-03T10:00:00Z', 'package', null, 'c1', p_status => 'done');
+select pg_temp.mk('61', '2027-05-04T10:00:00Z', 'package', null, 'c1', p_status => 'no_show');
+select pg_temp.mk('62', '2027-05-05T10:00:00Z', 'package', null, 'c1');
+update public.sales set cancelled_at = now() where id = pg_temp.sale('c1');
+select is(pg_temp.charge('60'), '13000,2027-05-03,pending', 'sessão realizada continua a cobrar');
+select is(pg_temp.charge('61'), '13000,2027-05-04,pending', 'a falta também');
+select is(pg_temp.charge('62'), '', 'a sessão só agendada deixa de cobrar');
+
+-- Numa transação nova a sessão do app edita e cancela venda (001310): o gatilho é definer.
+select ok(
+  (select p.prosecdef from pg_proc p where p.oid = 'app.sales_before_update()'::regprocedure),
+  'o gatilho de edição de venda roda com os direitos do dono');
 
 -- ===========================================================================
 -- Apagar a clínica inteira continua funcionando, com cobrança paga
