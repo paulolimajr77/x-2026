@@ -7,6 +7,8 @@ test.describe.configure({ mode: 'serial' })
 
 const ORG_PT = '0b000000-0000-4000-8000-000000000002'
 const ID = '1b110000-0000-4000-8000-000000000001'
+const SERVICE = '1b110000-0000-4000-8000-000000000002'
+const PROFESSIONAL = '0a000000-0000-4000-8000-000000000003'
 const m = ptPT.patients.record
 
 async function login(page: Page) {
@@ -17,10 +19,36 @@ async function login(page: Page) {
   await expect(page.getByTestId('active-clinic-name')).toBeVisible()
 }
 
-const clean = () =>
-  db('delete from public.patients where organization_id = $1 and id = $2', [ORG_PT, ID])
+const clearRecord = async () => {
+  for (const table of ['appointments', 'finance_entries']) {
+    await db(`delete from public.${table} where organization_id = $1 and patient_id = $2`, [
+      ORG_PT,
+      ID,
+    ])
+  }
+}
+const clean = async () => {
+  await clearRecord()
+  await db('delete from public.patients where organization_id = $1 and id = $2', [ORG_PT, ID])
+  await db('delete from public.services where organization_id = $1 and id = $2', [ORG_PT, SERVICE])
+}
+// O seed local não tem serviços: o teste cria o seu e exige que o atendimento tenha entrado.
+async function book(startsAt: string) {
+  const rows = await db(
+    `insert into public.appointments (organization_id, patient_id, service_id,
+       professional_user_id, starts_at, duration_min, status, charge_kind)
+     values ($1, $2, $3, $4, $5, 60, 'scheduled', 'courtesy') returning id`,
+    [ORG_PT, ID, SERVICE, PROFESSIONAL, startsAt],
+  )
+  expect(rows).toHaveLength(1)
+}
 test.beforeAll(async () => {
   await clean()
+  await db(
+    `insert into public.services (id, organization_id, name, duration_min, sells_single,
+       single_price_cents) values ($1, $2, 'Serviço da ficha', 60, true, 5000)`,
+    [SERVICE, ORG_PT],
+  )
   await db(
     'insert into public.patients (id, organization_id, full_name, tax_id, phone_e164) values ($1, $2, $3, $4, $5)',
     [ID, ORG_PT, 'Maria Ficha', '123456789', '+351912000111'],
@@ -86,10 +114,7 @@ test('cabeçalho, telefone formatado, tabelas e botão Guardar', async ({ page }
     "insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date, status, patient_id, category_id) values ($1, $2, $3, 5000, $4, $5, $6, (select id from public.finance_categories where organization_id = $1 and kind = 'income' limit 1))",
     [ORG_PT, 'income', 'Mensalidade antiga', '2020-01-10', 'pending', ID],
   )
-  await db(
-    "insert into public.appointments (organization_id, patient_id, service_id, professional_user_id, starts_at, duration_min, status, charge_kind) select $1, $2, s.id, u.id, '2027-02-01T09:00:00Z', 60, 'scheduled', 'courtesy' from public.services s, public.memberships mm join auth.users u on u.id = mm.user_id where s.organization_id = $1 and mm.organization_id = $1 and mm.collaborator_type <> 'administrative' limit 1",
-    [ORG_PT, ID],
-  )
+  await book('2027-02-01T09:00:00Z')
   await login(page)
   await page.goto(`/pacientes/${ID}`)
   await expect(page.getByTestId('record-since')).toContainText('Paciente desde')
@@ -107,14 +132,7 @@ test('cabeçalho, telefone formatado, tabelas e botão Guardar', async ({ page }
   await expect(page.getByRole('heading', { name: m.upcomingTitle })).toBeVisible()
   await page.goto(`/pacientes/${ID}?editar=1`)
   await expect(page.getByRole('button', { name: m.save, exact: true })).toBeVisible()
-  await db('delete from public.appointments where organization_id = $1 and patient_id = $2', [
-    ORG_PT,
-    ID,
-  ])
-  await db('delete from public.finance_entries where organization_id = $1 and patient_id = $2', [
-    ORG_PT,
-    ID,
-  ])
+  await clearRecord()
 })
 
 test('inativar e excluir pedem confirmação em janela', async ({ page }) => {
@@ -133,10 +151,7 @@ test('inativar e excluir pedem confirmação em janela', async ({ page }) => {
   await expect(page.getByText(m.inactive, { exact: true })).toBeVisible()
   await pick(m.activate)
   await expect(page.getByText(m.active, { exact: true })).toBeVisible()
-  await db(
-    "insert into public.appointments (organization_id, patient_id, service_id, professional_user_id, starts_at, duration_min, status, charge_kind) select $1, $2, s.id, u.id, '2027-03-01T09:00:00Z', 60, 'scheduled', 'courtesy' from public.services s, public.memberships mm join auth.users u on u.id = mm.user_id where s.organization_id = $1 and mm.organization_id = $1 and mm.collaborator_type <> 'administrative' limit 1",
-    [ORG_PT, ID],
-  )
+  await book('2027-03-01T09:00:00Z')
   await page.reload()
   await pick(m.archive)
   await expect(page.getByRole('dialog')).toContainText('1 marcação em aberto')
@@ -148,9 +163,5 @@ test('inativar e excluir pedem confirmação em janela', async ({ page }) => {
     "select 1 from public.appointments where organization_id = $1 and patient_id = $2 and status = 'scheduled'",
     [ORG_PT, ID],
   )
-  expect(JSON.stringify(open)).not.toContain('1')
-  await db('delete from public.appointments where organization_id = $1 and patient_id = $2', [
-    ORG_PT,
-    ID,
-  ])
+  expect(open).toHaveLength(0)
 })
