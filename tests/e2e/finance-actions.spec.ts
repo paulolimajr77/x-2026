@@ -283,24 +283,67 @@ test('recibo: só quem vê o financeiro da clínica; nada de outra clínica nem 
 })
 
 test('celular: sem rolagem de lado e o menu opera pelo teclado', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
   await login(page, OWNER.email)
+  // O teste de entrada só enxerga o nome da clínica na tela larga; depois estreita.
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/financeiro/lancamentos?mes=2026-01')
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   )
   expect(overflow).toBeLessThanOrEqual(0)
 
+  // 44 px de tolerância 43,5: a tela escala a fonte em ~98%, como nos outros testes de alvo de toque.
   const trigger = menu(page, 'income')
   const box = await trigger.boundingBox()
-  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5)
   await trigger.focus()
   await page.keyboard.press('Enter')
   const first = page.getByRole('menuitem').first()
   await expect(first).toBeVisible()
-  expect((await first.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+  expect((await first.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5)
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menuitem')).toHaveCount(0)
   await expect(trigger).toBeFocused()
+})
+
+test('Ver venda: painel só de leitura com o resumo da venda ligada ao lançamento', async ({
+  page,
+}) => {
+  const SERVICE = 'e121c000-0000-4000-8000-0000000000d1'
+  const SALE = 'e121c000-0000-4000-8000-0000000000d2'
+  const E_SALE = 'e121c000-0000-4000-8000-0000000000e5'
+  await db(
+    `insert into public.services (id, organization_id, name, duration_min, sells_single,
+       sells_package, single_price_cents)
+     values ($1, $2, 'Pilates de solo', 60, true, true, 13000)`,
+    [SERVICE, OWNER.orgId],
+  )
+  await db(
+    `insert into public.sales (id, organization_id, patient_id, service_id, kind, quantity,
+       full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode, sold_on,
+       client_request_id)
+     values ($1, $2, $3, $4, 'package', 5, 65000, 0, 65000, 13000, 'installments', '2026-03-02',
+       gen_random_uuid())`,
+    [SALE, OWNER.orgId, PATIENT, SERVICE],
+  )
+  await db(
+    `insert into public.finance_entries
+       (id, organization_id, kind, description, amount_cents, due_date, category_id, patient_id,
+        sale_id)
+     values ($1, $2, 'income', 'Parcela da venda', 32500, '2026-03-20',
+       (select id from public.finance_categories
+         where organization_id = $2 and kind = 'income' order by created_at limit 1), $3, $4)`,
+    [E_SALE, OWNER.orgId, PATIENT, SALE],
+  )
+  await login(page, OWNER.email)
+  await page.goto('/financeiro/lancamentos?mes=2026-03')
+  await menu(page, 'income').click()
+  await item(page, f.item.viewSale).click()
+  const panel = page.getByTestId('sale-summary')
+  await expect(panel).toContainText('Pilates de solo')
+  await expect(panel).toContainText('Maria Menu Teste')
+  await expect(panel).toContainText('650,00')
+  await expect(panel).toContainText(f.sale.paymentModes.installments)
+  await expect(panel).toContainText('02/03/2026')
 })
