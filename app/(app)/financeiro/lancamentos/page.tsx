@@ -4,7 +4,9 @@ import { FinanceView } from '@/components/finance/finance-view'
 import type { CategoryOption, MethodOption } from '@/components/finance/shared'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
-import { readPatientNames } from '@/lib/finance/read'
+import type { AuditOrigin } from '@/lib/audit/context'
+import { authorshipStamp } from '@/lib/finance/authorship'
+import { readMemberNames, readPatientNames } from '@/lib/finance/read'
 import type { RecurrenceInterval } from '@/lib/finance/recurrence'
 import type { DefaultCategoryKey, EntryKind, RecurrenceKind } from '@/lib/finance/schema'
 import { readMonth, shiftMonth, todayIn, type EntryStatus } from '@/lib/finance/status'
@@ -35,6 +37,12 @@ type EntryRow = {
   recurrence_interval: RecurrenceInterval | null
   notes: string | null
   updated_at: string
+  appointment_id: string | null
+  created_by: string | null
+  created_origin: AuditOrigin | null
+  created_at: string
+  paid_by: string | null
+  paid_origin: AuditOrigin | null
 }
 
 // Financeiro › Lançamentos. Confere a clínica ativa e finance.view no servidor; o banco confere
@@ -62,7 +70,7 @@ export default async function FinanceEntriesPage({
       const { data, error } = await db
         .from('finance_entries')
         .select(
-          'id, kind, description, amount_cents, due_date, category_id, planned_method, status, paid_at, paid_method, patient_id, sale_id, supplier_name, installment_number, installment_count, recurrence_kind, recurrence_interval, notes, updated_at',
+          'id, kind, description, amount_cents, due_date, category_id, planned_method, status, paid_at, paid_method, patient_id, sale_id, supplier_name, installment_number, installment_count, recurrence_kind, recurrence_interval, notes, updated_at, appointment_id, created_by, created_origin, created_at, paid_by, paid_origin',
         )
         .eq('organization_id', org.id)
         .gte('due_date', `${month}-01`)
@@ -98,11 +106,19 @@ export default async function FinanceEntriesPage({
   if (categories.error) fail('as categorias', categories.error.message)
   if (methods.error) fail('as formas de pagamento', methods.error.message)
 
-  const names = await readPatientNames(
-    db,
-    org.id,
-    rows.flatMap((r) => r.patient_id ?? []),
-  )
+  const [names, members] = await Promise.all([
+    readPatientNames(
+      db,
+      org.id,
+      rows.flatMap((r) => r.patient_id ?? []),
+    ),
+    readMemberNames(
+      db,
+      org.id,
+      rows.flatMap((r) => [r.created_by, r.paid_by].filter((id) => id !== null)),
+    ),
+  ])
+  const stamp = (iso: string) => authorshipStamp(iso, org.locale, org.timezone)
 
   const entries: FinanceEntry[] = rows.map((r) => ({
     id: r.id,
@@ -125,6 +141,19 @@ export default async function FinanceEntriesPage({
     recurrenceInterval: r.recurrence_interval,
     notes: r.notes,
     updatedAt: r.updated_at,
+    authorship: {
+      createdBy: r.created_by ? (members.get(r.created_by) ?? null) : null,
+      createdOrigin: r.created_origin,
+      createdAt: stamp(r.created_at),
+      paidBy: r.paid_by ? (members.get(r.paid_by) ?? null) : null,
+      paidOrigin: r.paid_origin,
+      paidAt: r.status === 'paid' && r.paid_at ? stamp(r.paid_at) : null,
+      source: r.appointment_id
+        ? ('appointment' as const)
+        : r.sale_id
+          ? ('sale' as const)
+          : undefined,
+    },
   }))
 
   const categoryOptions: CategoryOption[] = (

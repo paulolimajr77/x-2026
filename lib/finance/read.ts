@@ -1,4 +1,5 @@
 // Leituras do financeiro que precisam de cuidado. Recebe o cliente de quem chama (RLS).
+import type { Member } from './authorship'
 
 type Rpc = {
   rpc: (
@@ -28,4 +29,27 @@ export async function readPatientNames(
       names.set(p.id, p.full_name)
   }
   return names
+}
+
+type MemberRpc = {
+  rpc: (
+    fn: 'member_names',
+    args: { p_org: string; p_user_ids: string[] },
+  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>
+}
+
+/** Nomes de quem criou ou recebeu lançamentos, inclusive ex-membros (public.member_names). */
+export async function readMemberNames(
+  db: MemberRpc,
+  orgId: string,
+  ids: readonly string[],
+): Promise<Map<string, Member>> {
+  const members = new Map<string, Member>()
+  const unique = [...new Set(ids)]
+  if (unique.length === 0) return members
+  const { data, error } = await db.rpc('member_names', { p_org: orgId, p_user_ids: unique })
+  if (error) throw new Error(`Financeiro: falha ao ler os nomes da equipe: ${error.message}`)
+  for (const m of (data ?? []) as { user_id: string; name: string; active: boolean }[])
+    members.set(m.user_id, { name: m.name, active: m.active })
+  return members
 }

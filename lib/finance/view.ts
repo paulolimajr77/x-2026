@@ -1,4 +1,5 @@
 // A tela de lançamentos: busca, filtro, ordem e as duas colunas. Módulo puro.
+import type { EntryAuthorship } from './authorship'
 import type { RecurrenceInterval } from './recurrence'
 import type { EntryKind, RecurrenceKind } from './schema'
 import { entryState, type EntryStatus } from './status'
@@ -25,6 +26,8 @@ export type FinanceEntry = {
   recurrenceKind: RecurrenceKind
   recurrenceInterval: RecurrenceInterval | null
   notes: string | null
+  /** Quem criou e quem recebeu ou pagou. */
+  authorship?: EntryAuthorship
   /** Como o banco devolve, sem conversão: a edição o manda de volta. */
   updatedAt: string
 }

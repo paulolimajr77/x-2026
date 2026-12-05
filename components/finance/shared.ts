@@ -2,7 +2,9 @@
 // O que as peças do financeiro compartilham: opções vindas do servidor e textos.
 import { useTranslations } from 'next-intl'
 import { useCallback } from 'react'
+import { authorshipLine } from '@/lib/finance/authorship'
 import type { DefaultCategoryKey, EntryKind } from '@/lib/finance/schema'
+import type { FinanceEntry } from '@/lib/finance/view'
 import { formatMoney, type Currency, type MoneyLocale } from '@/lib/money'
 
 export type CategoryOption = {
@@ -30,6 +32,35 @@ export function useFinanceText() {
     [t],
   )
   return { categoryLabel, message }
+}
+
+/** As frases de autoria de um lançamento. `paid` só existe depois de recebido ou pago. */
+export function useAuthorshipText() {
+  const t = useTranslations('finance.authorship')
+  return useCallback(
+    (entry: FinanceEntry): { created: string | null; paid: string | null } => {
+      const a = entry.authorship
+      if (!a) return { created: null, paid: null }
+      const say = (key: string, values?: Record<string, string>) => t(key as never, values as never)
+      const line = (input: Parameters<typeof authorshipLine>[0]) => authorshipLine(input, say)
+      return {
+        created: t('created', {
+          line: line({
+            who: a.createdBy,
+            origin: a.createdOrigin,
+            at: a.createdAt,
+            source: a.source,
+          }),
+        }),
+        paid: a.paidAt
+          ? t(entry.kind === 'income' ? 'received' : 'paid', {
+              line: line({ who: a.paidBy, origin: a.paidOrigin, at: a.paidAt }),
+            })
+          : null,
+      }
+    },
+    [t],
+  )
 }
 
 export const money = (cents: number, { currency, locale }: Money) =>

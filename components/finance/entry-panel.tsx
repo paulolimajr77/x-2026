@@ -43,6 +43,7 @@ import { CategoriesPanel } from './categories-panel'
 import {
   methodChoices,
   money,
+  useAuthorshipText,
   useFinanceText,
   type CategoryOption,
   type MethodOption,
@@ -129,6 +130,8 @@ export function EntryPanel({
 }) {
   const t = useTranslations('finance')
   const { categoryLabel, message } = useFinanceText()
+  const authorshipOf = useAuthorshipText()
+  const history = entry ? authorshipOf(entry) : null
   const clinic = useRenderedClinic()
   const formId = useId()
   const income = kind === 'income'
@@ -446,6 +449,18 @@ export function EntryPanel({
               </AccordionContent>
             </AccordionItem>
           </Accordion>
+
+          {history?.created ? (
+            <section
+              aria-label={t('authorship.history')}
+              data-testid="entry-history"
+              className="flex flex-col gap-1 border-t pt-3 text-xs text-muted-foreground"
+            >
+              <h3 className="font-bold uppercase">{t('authorship.history')}</h3>
+              <p className="break-words">{history.created}</p>
+              {history.paid ? <p className="break-words">{history.paid}</p> : null}
+            </section>
+          ) : null}
         </form>
       </SidePanel>
       {managing ? (

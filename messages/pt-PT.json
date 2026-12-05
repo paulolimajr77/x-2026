@@ -2050,6 +2050,20 @@
       "signature": "Assinatura · {clinic}",
       "clinicTaxId": "NIF: {taxId}",
       "print": "Imprimir ou guardar em PDF"
+    },
+    "authorship": {
+      "history": "Histórico",
+      "created": "Criado por {line}",
+      "received": "Recebido por {line}",
+      "paid": "Pago por {line}",
+      "former": "{name} (ex-membro)",
+      "unknown": "não registrado",
+      "aiAgent": "Agente de IA",
+      "assistant": "Assistente, confirmado por {name}",
+      "system": "Sistema",
+      "support": "Suporte da plataforma",
+      "fromSale": "pela venda",
+      "fromAppointment": "pela marcação"
     }
   },
   "sales": {
