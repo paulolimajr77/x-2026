@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
-import type { GridBlock } from '@/lib/agenda/grid-move'
+import { droppedStart, type GridBlock } from '@/lib/agenda/grid-move'
 import {
   agendaKeyReducer,
   cardAt,
@@ -16,6 +16,7 @@ import type { AgendaAppointment } from '@/lib/agenda/read'
 import { agendaHref, clockTime, type Professional } from '@/lib/agenda/view'
 import { cn } from '@/lib/utils'
 import { AppointmentCard } from './appointment-card'
+import { DndLayer, useDropColumn, type Dropped } from './dnd-layer'
 
 /** Medidas do desenho: 64 px por hora, linhas de 30 em 30 minutos. */
 const PX_PER_MIN = 64 / 60
@@ -143,6 +144,7 @@ function Column({
   onOpen,
   onBlock,
   cursor,
+  movable,
 }: {
   column: GridColumn
   bounds: Bounds
@@ -152,6 +154,7 @@ function Column({
   onBlock?: (id: string) => void
   /** O horário em foco pelo teclado (ou para onde a peça está indo). */
   cursor: { startMin: number; endMin: number; moving: boolean } | null
+  movable: (appointment: AgendaAppointment) => boolean
 }) {
   const t = useTranslations('agenda')
   const items = column.items.map((a) => ({
@@ -169,6 +172,7 @@ function Column({
   const offset = (bounds.startMin % 60) * PX_PER_MIN
 
   const { slot } = column
+  const { setNode, over, dragging } = useDropColumn(column.key, Boolean(slot))
   // Clique no fundo da coluna (não num cartão): o horário em passos de 30 minutos. Quem usa o
   // teclado agenda pelo botão "Agendar" do topo.
   const pick =
@@ -182,11 +186,17 @@ function Column({
       : undefined
   return (
     <ul
+      ref={setNode}
       onClick={pick}
       aria-label={`${column.title}, ${column.subtitle}`}
       data-testid="agenda-column"
       data-column={column.key}
-      className={cn('relative min-w-0 overflow-hidden border-l', pick && 'cursor-pointer')}
+      className={cn(
+        'relative min-w-0 border-l',
+        !dragging && 'overflow-hidden',
+        over && 'bg-primary-soft/40',
+        pick && 'cursor-pointer',
+      )}
       style={{
         height: (bounds.endMin - bounds.startMin) * PX_PER_MIN,
         backgroundImage:
@@ -217,6 +227,7 @@ function Column({
               professional={professionals.get(a.professionalId)!}
               narrow={width >= 3}
               onOpen={onOpen}
+              movable={movable(a)}
               style={{
                 ...down(bounds, a.startMin, a.startMin + a.durationMin),
                 ...across(col, width),
@@ -309,14 +320,25 @@ export function TimeGrid({
       ? stored
       : initialKeyState(grid)
   const find = (id: string) => columns.flatMap((c) => c.items).find((a) => a.id === id)
-  const movable = (id: string) => {
+  const movable = (appointment: AgendaAppointment) => Boolean(onMove && canMove?.(appointment))
+  const movableId = (id: string) => {
     const found = find(id)
-    return Boolean(found && onMove && canMove?.(found))
+    return Boolean(found && movable(found))
+  }
+  const dropped = ({ cardId, columnKey, deltaY }: Dropped) => {
+    const card = find(cardId)
+    const slot = columns.find((c) => c.key === columnKey)?.slot
+    if (!card || !slot) return
+    onMove?.(
+      card.id,
+      slot,
+      droppedStart(card.startMin, deltaY, PX_PER_MIN, card.durationMin, bounds),
+    )
   }
 
   const press = (key: AgendaKey) => {
     const card = cardAt(grid, keys.cursor.col, keys.cursor.min)
-    if (key === ' ' && !keys.moving && card && !movable(card.id)) return
+    if (key === ' ' && !keys.moving && card && !movableId(card.id)) return
     const next = agendaKeyReducer(keys, key, grid)
     setKeys(next)
     const action = next.action
@@ -343,7 +365,7 @@ export function TimeGrid({
     const id = (event.target as HTMLElement).closest<HTMLElement>('[data-appointment-id]')?.dataset
       .appointmentId
     const card = grid.cards.find((c) => c.id === id)
-    if (!card || !movable(card.id)) return
+    if (!card || !movableId(card.id)) return
     event.preventDefault()
     const line = Math.floor((card.startMin - grid.startMin) / SLOT) * SLOT + grid.startMin
     setKeys({
@@ -418,64 +440,70 @@ export function TimeGrid({
       <p className="sr-only" aria-live="polite" data-testid="agenda-keyboard-status">
         {focused ? announce() : ''}
       </p>
-      <div
-        className={cn('grid [--hours:52px] max-tab:[--hours:44px]', widths)}
-        style={{
-          gridTemplateColumns: `var(--hours) repeat(${n}, minmax(var(--col), 1fr))`,
-          minWidth: `calc(var(--hours) + ${n} * var(--col))`,
-        }}
-      >
-        <div className="sticky left-0 z-[2] border-b bg-muted" />
-        {columns.map((c) => (
-          <div
-            key={c.key}
-            data-testid="agenda-column-header"
-            className="min-w-0 border-b border-l bg-muted px-1.5 py-2.5 text-center"
-          >
-            <strong className="block truncate" title={c.title}>
-              {c.title}
-            </strong>
-            <span className="block truncate text-[0.86em] text-muted-foreground" title={c.subtitle}>
-              {c.subtitle}
-            </span>
-            {c.warning ? (
-              <span
-                className="block truncate text-[0.86em] font-bold text-danger"
-                title={c.warning}
-              >
-                {c.warning}
-              </span>
-            ) : null}
-          </div>
-        ))}
+      <DndLayer onDrop={dropped}>
         <div
-          aria-hidden="true"
-          className="sticky left-0 z-[2] bg-card"
-          style={{ height: (bounds.endMin - bounds.startMin) * PX_PER_MIN }}
+          className={cn('grid [--hours:52px] max-tab:[--hours:44px]', widths)}
+          style={{
+            gridTemplateColumns: `var(--hours) repeat(${n}, minmax(var(--col), 1fr))`,
+            minWidth: `calc(var(--hours) + ${n} * var(--col))`,
+          }}
         >
-          {hours.map((m) => (
-            <span
-              key={m}
-              className="absolute right-0 left-0 px-2 pt-0.5 text-[0.78em] text-muted-foreground"
-              style={{ top: (m - bounds.startMin) * PX_PER_MIN }}
+          <div className="sticky left-0 z-[2] border-b bg-muted" />
+          {columns.map((c) => (
+            <div
+              key={c.key}
+              data-testid="agenda-column-header"
+              className="min-w-0 border-b border-l bg-muted px-1.5 py-2.5 text-center"
             >
-              {clockTime(m)}
-            </span>
+              <strong className="block truncate" title={c.title}>
+                {c.title}
+              </strong>
+              <span
+                className="block truncate text-[0.86em] text-muted-foreground"
+                title={c.subtitle}
+              >
+                {c.subtitle}
+              </span>
+              {c.warning ? (
+                <span
+                  className="block truncate text-[0.86em] font-bold text-danger"
+                  title={c.warning}
+                >
+                  {c.warning}
+                </span>
+              ) : null}
+            </div>
+          ))}
+          <div
+            aria-hidden="true"
+            className="sticky left-0 z-[2] bg-card"
+            style={{ height: (bounds.endMin - bounds.startMin) * PX_PER_MIN }}
+          >
+            {hours.map((m) => (
+              <span
+                key={m}
+                className="absolute right-0 left-0 px-2 pt-0.5 text-[0.78em] text-muted-foreground"
+                style={{ top: (m - bounds.startMin) * PX_PER_MIN }}
+              >
+                {clockTime(m)}
+              </span>
+            ))}
+          </div>
+          {columns.map((c, index) => (
+            <Column
+              key={c.key}
+              onBlock={onBlock}
+              cursor={cursorIn(index)}
+              column={c}
+              bounds={bounds}
+              professionals={professionals}
+              onSlot={onSlot}
+              onOpen={onOpen}
+              movable={movable}
+            />
           ))}
         </div>
-        {columns.map((c, index) => (
-          <Column
-            key={c.key}
-            onBlock={onBlock}
-            cursor={cursorIn(index)}
-            column={c}
-            bounds={bounds}
-            professionals={professionals}
-            onSlot={onSlot}
-            onOpen={onOpen}
-          />
-        ))}
-      </div>
+      </DndLayer>
     </div>
   )
 }

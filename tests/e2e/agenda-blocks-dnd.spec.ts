@@ -1,6 +1,6 @@
-// Bloqueios com repetição e o teclado da grade (tarefa 1.17), contra o Supabase LOCAL com o seed
+// Bloqueios com repetição, teclado e arrastar na grade (tarefa 1.17), contra o Supabase LOCAL com o seed
 // (ver login.spec.ts). Clínica própria; março de 2027 (Lisboa ainda em UTC).
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
 import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
@@ -208,4 +208,85 @@ test('excluir a série tira os cinco bloqueios', async ({ page }) => {
   await expect(page.getByTestId('agenda-notice')).toHaveText(b.removed)
   // Fica só o bloqueio avulso do dia 17.
   expect(await blocks()).toBe(1)
+})
+
+const ROOM_A = '19e17000-0000-4000-8000-0000000000a1'
+const ROOM_B = '19e17000-0000-4000-8000-0000000000b1'
+
+async function book(n: number, day: string, hour: string, roomId: string | null) {
+  await db(
+    `insert into public.appointments (id, organization_id, patient_id, service_id,
+       professional_user_id, room_id, starts_at, duration_min, charge_kind, price_cents)
+     values ($1, $2, $3, $4, $5, $6, $7, 60, 'single', 15000)`,
+    [appt(n), ORG, MARIA, SERVICE, PAULO.userId, roomId, `${day}T${hour}:00Z`],
+  )
+}
+
+/** A página já responde ao teclado, então já responde ao mouse. */
+async function gridReady(page: Page) {
+  await page.setViewportSize({ width: 1280, height: 1400 })
+  await cursorAt(page, '09:00')
+}
+
+/** Arrasta o cartão `dx`, `dy` pixels com o mouse. */
+async function dragCard(page: Page, target: Locator, dx: number, dy: number) {
+  const box = (await target.boundingBox())!
+  const x = box.x + box.width / 2
+  const y = box.y + 12
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 8, y + 8, { steps: 4 })
+  await page.mouse.move(x + dx, y + dy, { steps: 12 })
+  await page.mouse.up()
+}
+
+test('arrastar de 09:00 para 11:00 continua lá depois de recarregar', async ({ page }) => {
+  await book(10, '2027-03-10', '09:00', null)
+  await login(page)
+  await page.goto('/agenda?v=day&d=2027-03-10')
+  await gridReady(page)
+  // 64 px por hora.
+  await dragCard(page, card(page), 0, 128)
+  await expect(page.getByTestId('agenda-notice')).toHaveText(a.move.moved)
+  // Arrastar não é clicar: o painel do atendimento não abre.
+  await expect(side(page)).toHaveCount(0)
+  await page.reload()
+  await expect(card(page)).toContainText('11:00')
+  expect(await startOf(appt(10))).toBe('2027-03-10T11:00:00.000Z')
+})
+
+test('na visão Salas arrastar troca de sala; sala cheia devolve o cartão', async ({ page }) => {
+  await db(
+    `insert into public.rooms (id, organization_id, name, capacity)
+     values ($1, $3, 'Sala A', 1), ($2, $3, 'Sala B', 1)`,
+    [ROOM_A, ROOM_B, ORG],
+  )
+  await book(11, '2027-03-11', '09:00', ROOM_A)
+  await book(12, '2027-03-11', '11:00', ROOM_A)
+  await login(page)
+  await page.goto('/agenda?v=rooms&d=2027-03-11')
+  await gridReady(page)
+  const column = (id: string) => page.locator(`[data-column="${id}"]`)
+  const first = (roomId: string) => column(roomId).getByTestId('appointment-card').first()
+  const width = (await column(ROOM_A).boundingBox())!.width
+
+  await dragCard(page, first(ROOM_A), width, 0)
+  await expect(page.getByTestId('agenda-notice')).toHaveText(a.move.moved)
+  await expect(column(ROOM_B).getByTestId('appointment-card')).toHaveCount(1)
+  const roomOf = (id: string) =>
+    db<{ room_id: string }>(
+      'select room_id from public.appointments where id = $1 and organization_id = $2',
+      [id, ORG],
+    ).then((rows) => rows[0].room_id)
+  expect(await roomOf(appt(11))).toBe(ROOM_B)
+
+  // O das 11:00 vai para a Sala B às 09:00, onde já não cabe. O profissional também está ocupado:
+  // primeiro vem o aviso, e ao confirmar o banco recusa a sala.
+  await dragCard(page, column(ROOM_A).getByTestId('appointment-card'), width, -128)
+  await expect(page.getByTestId('agenda-move-issues')).toContainText(s.issues.professional_busy)
+  await page.getByRole('button', { name: a.move.confirm, exact: true }).click()
+  await expect(page.getByTestId('agenda-move-error')).toHaveText(s.errors.roomFull)
+  await expect(column(ROOM_A).getByTestId('appointment-card')).toHaveCount(1)
+  expect(await roomOf(appt(12))).toBe(ROOM_A)
+  expect(await startOf(appt(12))).toBe('2027-03-11T11:00:00.000Z')
 })

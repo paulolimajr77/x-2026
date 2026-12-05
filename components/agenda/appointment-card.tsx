@@ -3,6 +3,7 @@ import { useTranslations } from 'next-intl'
 import type { AgendaAppointment } from '@/lib/agenda/read'
 import { clockTime, shortName, type Professional } from '@/lib/agenda/view'
 import { cn } from '@/lib/utils'
+import { useDragCard } from './dnd-layer'
 
 /** Marca do profissional: a gota na cor dele. */
 export function ColorDrop({ color, className }: { color: string; className?: string }) {
@@ -27,6 +28,7 @@ export function AppointmentCard({
   narrow,
   style,
   onOpen,
+  movable,
 }: {
   appointment: AgendaAppointment
   professional: Professional
@@ -34,6 +36,8 @@ export function AppointmentCard({
   narrow: boolean
   style: React.CSSProperties
   onOpen: (id: string) => void
+  /** Pode ser arrastado para remarcar. */
+  movable: boolean
 }) {
   const t = useTranslations('agenda')
   const time = clockTime(a.startMin)
@@ -44,9 +48,12 @@ export function AppointmentCard({
     .filter(Boolean)
     .join(' · ')
   const { color } = professional
+  const { setNode, handlers, dragging, style: dragStyle } = useDragCard(a.id, movable)
 
   return (
     <li
+      ref={setNode}
+      {...handlers}
       data-testid="appointment-card"
       data-appointment-id={a.id}
       data-status={a.status}
@@ -55,9 +62,12 @@ export function AppointmentCard({
         'absolute flex min-w-0 flex-col overflow-hidden rounded-lg border leading-[1.28]',
         narrow ? 'text-[0.75em]' : 'text-[0.9em]',
         faded && 'border-dashed text-muted-foreground',
+        movable && 'touch-manipulation select-none',
+        dragging && 'shadow-lg',
       )}
       style={{
         ...style,
+        ...dragStyle,
         borderColor: `color-mix(in srgb, ${color} 55%, var(--sf))`,
         background: faded ? 'var(--sf2)' : `color-mix(in srgb, ${color} 14%, var(--sf))`,
       }}
