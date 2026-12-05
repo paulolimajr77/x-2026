@@ -35,16 +35,20 @@ function fail(what: string, error: { message: string }): never {
   throw new Error(`Agendar: falha ao ler ${what}: ${error.message}`)
 }
 
-/** Nulo = quem vê a tela não agenda. */
+/**
+ * Nulo = quem vê a tela não tem a permissão pedida (agendar; no painel do atendimento, editar). O
+ * alcance dela decide quais profissionais aparecem.
+ */
 export async function loadScheduleOptions(
   db: SupabaseClient,
   org: ActiveOrg,
   userId: string,
   grants: ReadonlyMap<PermissionKey, PermissionGrant>,
+  permission: 'agenda.create' | 'agenda.edit' = 'agenda.create',
 ): Promise<ScheduleOptions | null> {
-  const create = grants.get('agenda.create')
-  if (!create) return null
-  const createPatient = grants.has('patients.create')
+  const grant = grants.get(permission)
+  if (!grant) return null
+  const createPatient = permission === 'agenda.create' && grants.has('patients.create')
   const today = todayIn(org.timezone)
   const [services, directory, rooms, channels, insurances] = await Promise.all([
     db
@@ -86,7 +90,7 @@ export async function loadScheduleOptions(
     }[]
   )
     .filter((d) => d.status === 'active' && d.collaborator_type === 'health_professional')
-    .filter((d) => create.scope === 'team' || d.user_id === userId)
+    .filter((d) => grant.scope === 'team' || d.user_id === userId)
     .map((d) => ({ id: d.user_id, name: d.display_name }))
   const status = grants.get('agenda.change_status')
 

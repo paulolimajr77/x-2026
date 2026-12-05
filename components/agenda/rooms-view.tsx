@@ -16,6 +16,7 @@ export function RoomsView({
   professionals,
   names,
   onSlot,
+  onOpen,
   canManage,
 }: {
   day: AgendaDay
@@ -26,6 +27,7 @@ export function RoomsView({
   professionals: ReadonlyMap<string, Professional>
   names: DateNames
   onSlot?: (slot: FreeSlot) => void
+  onOpen: (id: string) => void
   canManage: boolean
 }) {
   const t = useTranslations('agenda')
@@ -65,6 +67,7 @@ export function RoomsView({
       ) : (
         <TimeGrid
           onSlot={onSlot}
+          onOpen={onOpen}
           bounds={bounds}
           professionals={professionals}
           widths="[--col:140px] max-tab:[--col:120px]"

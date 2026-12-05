@@ -29,6 +29,7 @@ export function SidePanel({
   onAction,
   actionDisabled,
   actionFormId,
+  cancelLabel,
 }: {
   open: boolean
   onClose: () => void
@@ -40,6 +41,8 @@ export function SidePanel({
   actionDisabled?: boolean
   /** Se informado, o botão de ação envia o formulário com este id (type=submit). */
   actionFormId?: string
+  /** Em painel que só mostra, "Fechar" no lugar de "Cancelar". */
+  cancelLabel?: string
 }) {
   const t = useTranslations('shell')
   const returnFocus = useReturnFocus(open)
@@ -73,7 +76,7 @@ export function SidePanel({
         </div>
         <SheetFooter>
           <Button type="button" variant="outline" onClick={onClose}>
-            {t('cancel')}
+            {cancelLabel ?? t('cancel')}
           </Button>
           {actionLabel ? (
             <Button

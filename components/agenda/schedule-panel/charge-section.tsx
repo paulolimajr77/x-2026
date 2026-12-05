@@ -75,6 +75,8 @@ export function ChargeSection({
   format,
   error,
   priceError,
+  keep,
+  priceHint,
 }: {
   /** Paciente e serviço escolhidos. */
   ready: boolean
@@ -91,6 +93,10 @@ export function ChargeSection({
   format: Money
   error: string | null
   priceError: string | null
+  /** Na edição: continuar no pacote ou plano em que o atendimento está (valor "keep"). */
+  keep?: { title: string; hint: string }
+  /** Mais uma explicação sob o campo do valor. */
+  priceHint?: string
 }) {
   const t = useTranslations('agenda.schedule.charge')
   const labelId = useId()
@@ -111,6 +117,11 @@ export function ChargeSection({
         <>
           {failed ? <Alert variant="danger">{failed}</Alert> : null}
           <RadioGroup value={value} onValueChange={onChange} aria-labelledby={labelId}>
+            {keep ? (
+              <Option value="keep" selected={value === 'keep'} title={keep.title}>
+                <span>{keep.hint}</span>
+              </Option>
+            ) : null}
             {sales.map((sale) => (
               <Option
                 key={sale.saleId}
@@ -172,6 +183,7 @@ export function ChargeSection({
                   {t('servicePrice', { amount: money(servicePriceCents, format) })}
                 </FieldDescription>
               ) : null}
+              {priceHint ? <FieldDescription>{priceHint}</FieldDescription> : null}
               {priceError ? <FieldError>{priceError}</FieldError> : null}
             </Field>
           ) : null}

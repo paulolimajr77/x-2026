@@ -1,0 +1,129 @@
+'use client'
+// Aba "Ações": receber, usar em um pacote, situação e lembrete.
+import { PackageIcon, WalletIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
+import { useState, useTransition } from 'react'
+import { money } from '@/components/finance/shared'
+import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
+import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { setAppointmentStatus } from '@/lib/agenda/actions'
+import type { AppointmentDetail } from '@/lib/agenda/detail'
+import { APPOINTMENT_STATUSES } from '@/lib/agenda/schema'
+import type { AppointmentStatus } from '@/lib/agenda/slots'
+import { useDueText } from './finance-tab'
+import type { Open } from '.'
+import { Reminder } from './reminder'
+import { usePanelError } from './shared'
+
+const ACTION = 'h-auto min-h-14 w-full justify-start gap-3 py-2.5 text-left whitespace-normal'
+
+export function ActionsTab({
+  detail,
+  onOpen,
+  onChanged,
+}: {
+  detail: AppointmentDetail
+  onOpen: (open: Open) => void
+  onChanged: () => void
+}) {
+  const t = useTranslations('agenda.panel')
+  const ts = useTranslations('agenda.status')
+  const clinic = useRenderedClinic()
+  const errorText = usePanelError()
+  const dueText = useDueText()
+  const [result, setResult] = useState<{ status: AppointmentStatus; error: string | null } | null>(
+    null,
+  )
+  const [pending, startSaving] = useTransition()
+  const { entry } = detail
+  const paid = detail.chargeStatus === 'paid'
+  const free = detail.can.status === 'free'
+
+  const change = (status: AppointmentStatus) => {
+    setResult(null)
+    startSaving(async () => {
+      let error: string | null
+      try {
+        error = (await setAppointmentStatus(clinic, detail.id, status)).error
+      } catch {
+        error = 'generic'
+      }
+      setResult({ status, error })
+      if (!error) onChanged()
+    })
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      {entry?.status === 'pending' && detail.can.receive && detail.finance ? (
+        <Button type="button" className={ACTION} onClick={() => onOpen('pay')}>
+          <WalletIcon aria-hidden="true" />
+          <span className="flex min-w-0 flex-col">
+            <strong>{t('receive', { amount: money(entry.amountCents, detail.money) })}</strong>
+            <span className="text-xs font-normal">{dueText(entry, detail)}</span>
+          </span>
+        </Button>
+      ) : null}
+
+      {detail.can.edit && detail.status !== 'cancelled' ? (
+        <Button
+          type="button"
+          variant="outline"
+          className={ACTION}
+          disabled={paid}
+          onClick={() => onOpen('package')}
+        >
+          <PackageIcon aria-hidden="true" />
+          <span className="flex min-w-0 flex-col">
+            <strong>{t('usePackage')}</strong>
+            <span className="text-xs font-normal">
+              {t(paid ? 'usePackagePaid' : 'usePackageHint')}
+            </span>
+          </span>
+        </Button>
+      ) : null}
+
+      <section className="flex min-w-0 flex-col gap-2" aria-label={t('statusTitle')}>
+        <h3 className="font-bold text-ink">{t('statusTitle')}</h3>
+        <ToggleGroup
+          type="single"
+          spacing={0.5}
+          value={detail.status}
+          disabled={!free || pending}
+          onValueChange={(next) => (next ? change(next as AppointmentStatus) : undefined)}
+          aria-label={t('statusTitle')}
+          className="grid w-full grid-cols-4 bg-muted p-[3px] max-tab:grid-cols-2"
+        >
+          {APPOINTMENT_STATUSES.map((status) => (
+            <ToggleGroupItem
+              key={status}
+              value={status}
+              variant="segment"
+              className="h-10 min-w-0 px-1 max-desk:h-11"
+            >
+              {ts(status)}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        {free ? null : (
+          <p className="text-xs text-muted-foreground">
+            {t(detail.can.status === 'via_record' ? 'statusViaRecord' : 'statusNone')}
+          </p>
+        )}
+        <div role="status" data-testid="appointment-status-result">
+          {result ? (
+            <Alert variant={result.error ? 'danger' : 'ok'}>
+              {result.error
+                ? errorText(result.error)
+                : t('statusSaved', { status: ts(result.status) })}
+            </Alert>
+          ) : null}
+        </div>
+      </section>
+
+      {detail.status === 'scheduled' ? <Reminder detail={detail} /> : null}
+    </div>
+  )
+}

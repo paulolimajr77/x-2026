@@ -19,6 +19,7 @@ export function WeekGrid({
   professionals,
   names,
   onSlot,
+  onOpen,
   wide,
   capMax,
   onlyProfessional,
@@ -29,6 +30,7 @@ export function WeekGrid({
   professionals: ReadonlyMap<string, Professional>
   names: DateNames
   onSlot?: (slot: FreeSlot) => void
+  onOpen: (id: string) => void
   /** Semana: no celular a grade rola dentro do cartão. */
   wide: boolean
   /** Quantos lado a lado antes do "+N". */
@@ -40,9 +42,11 @@ export function WeekGrid({
   return (
     <TimeGrid
       onSlot={onSlot}
+      onOpen={onOpen}
       bounds={bounds}
       professionals={professionals}
-      widths={wide ? '[--col:120px] max-tab:[--col:132px]' : '[--col:120px] max-tab:[--col:0px]'}
+      // No celular, três cartões lado a lado precisam de 44 px de toque cada um.
+      widths={wide ? '[--col:120px] max-tab:[--col:153px]' : '[--col:120px] max-tab:[--col:0px]'}
       columns={days.map((d) => {
         const items = appointments.filter((a) => a.day === d.date)
         const count = countActive(items)
