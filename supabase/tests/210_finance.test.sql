@@ -652,35 +652,41 @@ select pg_temp.add('d1', 'd', 'income', (now() at time zone 'Etc/GMT+12')::date,
 set local role authenticated;
 select pg_temp.act_as('01');
 select results_eq(
-  $$ select * from public.finance_month_summary(pg_temp.org('a'), '2027-09-20') $$,
+  $$ select receivable_cents, payable_cents, result_cents, overdue_count
+       from public.finance_month_summary(pg_temp.org('a'), '2027-09-20') $$,
   $$ values (1000::bigint, 300::bigint, 1000::bigint, 0) $$,
   'mês: a receber e a pagar só o pendente; o resultado previsto conta tudo'
 );
 select results_eq(
-  $$ select * from public.finance_month_summary(pg_temp.org('a'), '2020-05-01') $$,
+  $$ select receivable_cents, payable_cents, result_cents, overdue_count
+       from public.finance_month_summary(pg_temp.org('a'), '2020-05-01') $$,
   $$ values (10::bigint, 20::bigint, -50::bigint, 2) $$,
   'vencidos são os pendentes de antes de hoje'
 );
 select results_eq(
-  $$ select * from public.finance_month_summary(pg_temp.org('a'), '2031-01-01') $$,
+  $$ select receivable_cents, payable_cents, result_cents, overdue_count
+       from public.finance_month_summary(pg_temp.org('a'), '2031-01-01') $$,
   $$ values (0::bigint, 0::bigint, 0::bigint, 0) $$,
   'mês vazio devolve zeros'
 );
 select pg_temp.act_as('03');
 select results_eq(
-  $$ select * from public.finance_month_summary(pg_temp.org('a'), '2027-09-01') $$,
+  $$ select receivable_cents, payable_cents, result_cents, overdue_count
+       from public.finance_month_summary(pg_temp.org('a'), '2027-09-01') $$,
   $$ values (1000::bigint, 0::bigint, 1000::bigint, 0) $$,
   'pela ficha, o resumo só soma o que a pessoa lê'
 );
 select pg_temp.act_as('02');
 select results_eq(
-  $$ select * from public.finance_month_summary(pg_temp.org('a'), '2027-09-01') $$,
+  $$ select receivable_cents, payable_cents, result_cents, overdue_count
+       from public.finance_month_summary(pg_temp.org('a'), '2027-09-01') $$,
   $$ values (0::bigint, 0::bigint, 0::bigint, 0) $$,
   'sem financeiro, zeros'
 );
 select pg_temp.act_as('07');
 select results_eq(
-  $$ select * from public.finance_month_summary(pg_temp.org('a'), '2027-09-01') $$,
+  $$ select receivable_cents, payable_cents, result_cents, overdue_count
+       from public.finance_month_summary(pg_temp.org('a'), '2027-09-01') $$,
   $$ values (0::bigint, 0::bigint, 0::bigint, 0) $$,
   'outra clínica não soma nada de A'
 );
