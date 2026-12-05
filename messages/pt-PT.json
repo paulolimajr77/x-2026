@@ -1817,7 +1817,25 @@
       "charge_plan": "Plano",
       "status_overdue": "Vencida",
       "hidden": "Paciente sem acesso",
-      "partial": "Aparecem só os atendimentos a que tem acesso."
+      "partial": "Aparecem só os atendimentos a que tem acesso.",
+      "save": "Guardar",
+      "since": "Paciente desde {month}",
+      "colNumber": "Nº",
+      "colDate": "Data e hora",
+      "colProfessional": "Profissional",
+      "colService": "Serviço",
+      "colRoom": "Sala",
+      "colStatus": "Situação",
+      "colDue": "Vencimento",
+      "colValue": "Valor",
+      "colDescription": "Descrição",
+      "colSold": "Data",
+      "colOwner": "Responsável",
+      "overdueTitle": "Vencidas",
+      "upcomingTitle": "A vencer",
+      "settledTitle": "Pagas e canceladas",
+      "newAppointment": "Nova marcação",
+      "truncated": "Aparecem os primeiros {count} registos."
     }
   },
   "agenda": {

@@ -52,7 +52,7 @@ test('a ficha mostra os 4 quadros, revela o NIF e regista a leitura', async ({ p
   expect(JSON.stringify(log)).toContain('1')
   for (const tab of [m.tab_finance, m.tab_sales, m.tab_appointments]) {
     await page.getByRole('link', { name: tab, exact: true }).last().click()
-    await expect(page.getByText(m.empty)).toBeVisible()
+    await expect(page.getByText(m.empty).first()).toBeVisible()
   }
 })
 
@@ -67,7 +67,7 @@ test('edita o nome sem apagar o documento nem os outros campos', async ({ page }
   const form = page.getByTestId('patient-form')
   await expect(form.locator('input[name="tax_id"]')).toHaveValue('')
   await form.locator('input[name="full_name"]').fill('Maria Editada')
-  await page.getByRole('button', { name: ptPT.patients.form.submit }).click()
+  await page.getByRole('button', { name: m.save, exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Maria Editada' })).toBeVisible()
   const rows = await db(
     "select 1 from public.patients where organization_id = $1 and id = $2 and tax_id = '123456789' and occupation = 'Pintora' and city = 'Porto' and full_name = 'Maria Editada'",
@@ -78,6 +78,34 @@ test('edita o nome sem apagar o documento nem os outros campos', async ({ page }
     "update public.patients set full_name = 'Maria Ficha' where organization_id = $1 and id = $2",
     [ORG_PT, ID],
   )
+})
+
+test('cabeçalho, telefone formatado, tabelas e botão Guardar', async ({ page }) => {
+  await db(
+    'insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date, status, patient_id, client_request_id) values ($1, $2, $3, 5000, $4, $5, $6, gen_random_uuid())',
+    [ORG_PT, 'income', 'Mensalidade antiga', '2020-01-10', 'pending', ID],
+  )
+  await login(page)
+  await page.goto(`/pacientes/${ID}`)
+  await expect(page.getByTestId('record-since')).toContainText('Paciente desde')
+  await expect(page.getByText('912 000 111')).toBeVisible()
+  const table = page.getByRole('table', { name: m.tab_appointments })
+  for (const head of [m.colNumber, m.colProfessional, m.colService, m.colRoom, m.colStatus]) {
+    await expect(table.getByRole('columnheader', { name: head, exact: true })).toBeVisible()
+  }
+  await table.getByRole('link', { name: m.colDate }).click()
+  await expect(page).toHaveURL(/ordem=asc/)
+  await page.goto(`/pacientes/${ID}?aba=finance`)
+  await expect(page.getByRole('table', { name: m.overdueTitle })).toContainText(
+    'Mensalidade antiga',
+  )
+  await expect(page.getByRole('heading', { name: m.upcomingTitle })).toBeVisible()
+  await page.goto(`/pacientes/${ID}?editar=1`)
+  await expect(page.getByRole('button', { name: m.save, exact: true })).toBeVisible()
+  await db('delete from public.finance_entries where organization_id = $1 and patient_id = $2', [
+    ORG_PT,
+    ID,
+  ])
 })
 
 test('inativa, ativa e exclui o paciente', async ({ page }) => {
