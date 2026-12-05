@@ -65,6 +65,12 @@ export async function addTempPerson(m: TempPerson) {
        from public.roles r
       where r.organization_id = $1::uuid
         and case when $3 = 'admin' then r.is_protected else r.name = $3 end`,
-    [m.orgId, m.userId, m.role, m.collaboratorType ?? 'administrative'],
+    // O "Profissional" semeado só serve a profissional de saúde (o banco recusa o resto).
+    [
+      m.orgId,
+      m.userId,
+      m.role,
+      m.collaboratorType ?? (m.role === 'Profissional' ? 'health_professional' : 'administrative'),
+    ],
   )
 }

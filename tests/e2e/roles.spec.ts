@@ -1,9 +1,16 @@
 // Perfis de acesso (1.7) contra o Supabase LOCAL (ver login.spec.ts). Usa clínica e pessoas
 // próprias, apagadas no fim: nenhum usuário do seed muda.
 import { expect, test, type Browser, type Page } from '@playwright/test'
+import { Client } from 'pg'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
-import { db } from './helpers/db'
-import { createTempMember, removeTempMember, type TempMember } from './helpers/temp-member'
+import { DB_URL, db } from './helpers/db'
+import {
+  addTempPerson,
+  createTempMember,
+  removeTempMember,
+  type TempMember,
+  type TempPerson,
+} from './helpers/temp-member'
 
 // Os testes mexem na mesma clínica e um continua o outro.
 test.describe.configure({ mode: 'serial' })
@@ -36,14 +43,16 @@ const person = (n: string, email: string): TempMember => ({
 const STAFF = person('2', 'equipa.perfis@teste170.local')
 const OTHER = person('3', 'consulta.perfis@teste170.local')
 
-async function addToClinic(m: TempMember, roleName: string) {
+async function addToClinic(m: TempMember, roleName: string, clinic = OWNER.orgId) {
   await createTempMember(m)
   await db('delete from public.organizations where id = $1', [m.orgId])
   await db(
     `insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
-     select $1::uuid, $2::uuid, 'administrative', 'active', r.id
+     select $1::uuid, $2::uuid,
+       case when r.audience = 'health_professional' then r.audience else 'administrative' end,
+       'active', r.id
        from public.roles r where r.organization_id = $1::uuid and r.name = $3`,
-    [OWNER.orgId, m.userId, roleName],
+    [clinic, m.userId, roleName],
   )
 }
 
@@ -53,8 +62,9 @@ async function sqlRole(name: string, keys: string[]) {
     [OWNER.orgId, name],
   )
   await db(
-    `insert into public.role_permissions (role_id, organization_id, permission_key)
-     select $1, $2, k from unnest($3::text[]) k`,
+    `insert into public.role_permissions (role_id, organization_id, permission_key, scope)
+     select $1, $2, k, case when c.has_scope then 'team' end
+       from unnest($3::text[]) k join public.permission_catalog c on c.key = k`,
     [id, OWNER.orgId, keys],
   )
   return id
@@ -160,7 +170,7 @@ test('cria "Recepção", entrega a uma pessoa e ela passa a ver só Agenda e Pac
     'agenda.create:team',
     'agenda.view:team',
     'patients.create',
-    'patients.view',
+    'patients.view:team',
   ])
 
   await page.goto('/configuracoes/equipe')
@@ -390,4 +400,177 @@ test('tablet e celular: sem rolagem horizontal com nome longo; alvos de 44 px', 
     await noOverflow()
     await page.keyboard.press('Escape')
   }
+})
+
+// 1.7b: "Para quem é". Clínica própria, com uma profissional de saúde no perfil "Profissional".
+const AUDIENCE_OWNER: TempMember = {
+  userId: 'e17b0000-0000-4000-8000-000000000001',
+  orgId: 'e17b0000-0000-4000-8000-00000000000a',
+  slug: 'e2e-perfis-publico',
+  orgName: 'Clínica do Público',
+  email: 'dona.publico@teste17b.local',
+  password: PASSWORD,
+  role: 'admin',
+}
+const HEALTH: TempPerson = {
+  userId: 'e17b0000-0000-4000-8000-000000000002',
+  orgId: AUDIENCE_OWNER.orgId,
+  email: 'saude.publico@teste17b.local',
+  password: PASSWORD,
+  role: 'Profissional',
+}
+
+test.describe('perfil de acesso diz para quem é', () => {
+  test.beforeAll(async () => {
+    await createTempMember(AUDIENCE_OWNER)
+    await db('update public.organizations set max_users = 10 where id = $1', [AUDIENCE_OWNER.orgId])
+    await addTempPerson(HEALTH)
+  })
+  test.afterAll(async () => {
+    await removeTempMember(HEALTH)
+    await removeTempMember(AUDIENCE_OWNER)
+  })
+
+  const audienceOf = async (name: string) =>
+    (
+      await db<{ audience: string }>(
+        'select audience from public.roles where organization_id = $1 and name = $2',
+        [AUDIENCE_OWNER.orgId, name],
+      )
+    )[0]?.audience
+  const radio = (page: Page, value: string) => page.getByTestId(`audience-${value}`)
+
+  test('o convite e a edição filtram pelo tipo; perfil em uso não muda de público', async ({
+    page,
+  }) => {
+    await login(page, AUDIENCE_OWNER.email)
+    await page.goto(LIST)
+    await expect(card(page, 'Profissional').getByTestId('role-card-audience')).toHaveText(
+      T.audience.health_professional,
+    )
+    await expect(card(page, 'Administrador(a)').getByTestId('role-card-audience')).toHaveText(
+      T.audience.both,
+    )
+    await card(page, 'Administrador(a)').click()
+    await expect(radio(page, 'both')).toBeChecked()
+    for (const value of ['administrative', 'health_professional', 'both'])
+      await expect(radio(page, value)).toBeDisabled()
+
+    await page.goto(`${LIST}/novo`)
+    await expect(radio(page, 'both')).toBeChecked()
+    await nameField(page).fill('Recepção')
+    await radio(page, 'administrative').click()
+    await expect(page.getByText(T.fields.audienceHint)).toBeVisible()
+    await page.getByTestId('role-save').click()
+    await expect(card(page, 'Recepção').getByTestId('role-card-audience')).toHaveText(
+      T.audience.administrative,
+    )
+    expect(await audienceOf('Recepção')).toBe('administrative')
+
+    // Convite: o tipo vem antes e a lista já chega filtrada.
+    await page.goto('/configuracoes/equipe')
+    await page.getByTestId('team-invite').click()
+    const panel = page.getByTestId('side-panel')
+    const role = panel.getByLabel(ptPT.team.fields.role, { exact: true })
+    const option = (name: string) => role.locator('option', { hasText: name })
+    await panel.getByTestId('type-health_professional').check()
+    await expect(option('Profissional')).toHaveCount(1)
+    await expect(option('Administrador(a)')).toHaveCount(1)
+    await expect(option('Recepção')).toHaveCount(0)
+    await panel.getByTestId('type-administrative').check()
+    await expect(option('Recepção')).toHaveCount(1)
+    await expect(option('Profissional')).toHaveCount(0)
+
+    // Trocar o tipo limpa o perfil que deixou de servir e diz qual era.
+    await role.selectOption({ label: 'Recepção' })
+    await panel.getByTestId('type-health_professional').check()
+    await expect(role).toHaveValue('')
+    await expect(panel.getByTestId('role-type-mismatch')).toHaveText(
+      ptPT.team.fields.roleMismatch
+        .replace('{name}', 'Recepção')
+        .replace('{type}', ptPT.team.collaborator.health_professional.label),
+    )
+    await role.selectOption({ label: 'Profissional' })
+    await expect(panel.getByTestId('role-type-mismatch')).toHaveCount(0)
+
+    // Edição de membro: o mesmo filtro, e grava depois de escolher outro.
+    await page.goto('/configuracoes/equipe')
+    await page
+      .getByTestId('team-row')
+      .filter({ hasText: HEALTH.email })
+      .getByTestId('team-edit')
+      .click()
+    await panel.getByTestId('type-administrative').check()
+    await expect(role).toHaveValue('')
+    await expect(panel.getByTestId('role-type-mismatch')).toBeVisible()
+    await role.selectOption({ label: 'Recepção' })
+    await panel.getByTestId('type-health_professional').check()
+    await role.selectOption({ label: 'Profissional' })
+    await panel.getByRole('button', { name: ptPT.team.edit.save, exact: true }).click()
+    await expect(panel).toHaveCount(0)
+
+    // "Profissional" está em uso por uma profissional de saúde.
+    await page.goto(LIST)
+    await card(page, 'Profissional').click()
+    await radio(page, 'administrative').click()
+    await page.getByTestId('role-save').click()
+    await expect(page.getByTestId('role-error')).toContainText('Há 1 pessoa com este perfil')
+    await expect(radio(page, 'administrative')).toBeChecked()
+    expect(await audienceOf('Profissional')).toBe('health_professional')
+    await radio(page, 'both').click()
+    await page.getByTestId('role-save').click()
+    await expect(page.getByTestId('roles-message')).toHaveText(T.done.saved)
+    expect(await audienceOf('Profissional')).toBe('both')
+  })
+
+  // Duas transações ao mesmo tempo: o vínculo novo e a troca de público não se cruzam.
+  test('vincular e estreitar o público ao mesmo tempo: o segundo espera e é recusado', async () => {
+    const [{ id: roleIdValue }] = await db<{ id: string }>(
+      `insert into public.roles (organization_id, name) values ($1, 'Corrida') returning id`,
+      [AUDIENCE_OWNER.orgId],
+    )
+    const link = `update public.memberships set role_id = $1
+       where organization_id = $2 and user_id = $3`
+    const narrow = `update public.roles set audience = 'administrative'
+       where id = $1 and organization_id = $2`
+    const race = async (
+      first: [string, string[]],
+      second: [string, string[]],
+      expected: string,
+    ) => {
+      const a = new Client({ connectionString: DB_URL })
+      const b = new Client({ connectionString: DB_URL })
+      await a.connect()
+      await b.connect()
+      try {
+        await a.query('begin')
+        await a.query(...first)
+        let done = false
+        const pending = b.query(...second).then(
+          () => 'ok',
+          (e: Error) => e.message,
+        )
+        void pending.then(() => (done = true))
+        await new Promise((r) => setTimeout(r, 700))
+        expect(done).toBe(false)
+        await a.query('commit')
+        expect(await pending).toBe(expected)
+      } finally {
+        await a.end()
+        await b.end()
+      }
+    }
+    const linkArgs: [string, string[]] = [link, [roleIdValue, AUDIENCE_OWNER.orgId, HEALTH.userId]]
+    const narrowArgs: [string, string[]] = [narrow, [roleIdValue, AUDIENCE_OWNER.orgId]]
+
+    await race(linkArgs, narrowArgs, 'role_audience_in_use')
+
+    await db(
+      `update public.memberships m set role_id = r.id from public.roles r
+        where r.organization_id = m.organization_id and r.name = 'Profissional'
+          and m.organization_id = $1 and m.user_id = $2`,
+      [AUDIENCE_OWNER.orgId, HEALTH.userId],
+    )
+    await race(narrowArgs, linkArgs, 'role_audience_mismatch')
+  })
 })

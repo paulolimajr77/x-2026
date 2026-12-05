@@ -106,8 +106,8 @@ select results_eq(
   $$ select key from public.permission_catalog where has_scope order by key $$,
   $$ values ('agenda.blocks_create'), ('agenda.blocks_delete'), ('agenda.blocks_edit'), ('agenda.change_status'),
             ('agenda.create'), ('agenda.delete'), ('agenda.edit'), ('agenda.view'),
-            ('finance.commissions_create'), ('finance.commissions_view'), ('patients.records_view') $$,
-  'as permissões com alcance (só os meus | toda a equipe) são as 11 esperadas'
+            ('finance.commissions_create'), ('finance.commissions_view'), ('patients.records_view'), ('patients.view') $$,
+  'as permissões com alcance (só os meus | toda a equipe) são as 12 esperadas'
 );
 select is(
   (select levels from public.permission_catalog where key = 'agenda.change_status'),
@@ -258,7 +258,7 @@ select ok(not app.has_permission('a3000000-0000-4000-8000-00000000000a', 'patien
   'Profissional NÃO vê o financeiro do paciente');
 select ok(app.has_permission('a3000000-0000-4000-8000-00000000000a', 'patients.packages_view'),
   'Profissional vê pacotes e planos do paciente');
-select is(app.permission_scope('a3000000-0000-4000-8000-00000000000a', 'patients.view'), 'team',
+select is(app.permission_scope('a3000000-0000-4000-8000-00000000000a', 'patients.packages_view'), 'team',
   'permissão sem alcance e sem pai com alcance: team (sem restrição)');
 select is(app.permission_scope('a3000000-0000-4000-8000-00000000000a', 'patients.records_edit'), 'own',
   'patients.records_edit herda own de patients.records_view');

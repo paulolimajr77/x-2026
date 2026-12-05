@@ -90,7 +90,7 @@ export const PERMISSIONS = {
     area: 'patients',
     dependsOn: [],
     restricted: false,
-    hasScope: false,
+    hasScope: true,
     levels: null,
   },
   'patients.create': {

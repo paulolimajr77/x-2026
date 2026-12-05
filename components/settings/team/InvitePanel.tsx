@@ -9,7 +9,6 @@ import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import type { AgendaColorKey } from '@/lib/agenda/colors'
 import { inviteMember } from '@/lib/team/actions'
@@ -17,17 +16,18 @@ import {
   INITIAL_TEAM_STATE,
   JOB_TITLE_MAX,
   MESSAGE_MAX,
-  type CollaboratorType,
   type TeamFormState,
   type TeamRole,
 } from '@/lib/team/schema'
 import { CollaboratorTypeField } from './CollaboratorTypeField'
+import { RoleField, useRoleByType } from './RoleField'
 
 // O convite foi gravado, só o e-mail não saiu: o painel fecha e a tela avisa (Reenviar convite).
 const SAVED_BUT_NOT_SENT = ['emailFailed', 'emailNotConfigured']
 
 export function InvitePanel({
   roles,
+  canEditRoles,
   lastSeat,
   nextColor,
   nextColorUnused,
@@ -35,6 +35,7 @@ export function InvitePanel({
   onNotice,
 }: {
   roles: TeamRole[]
+  canEditRoles: boolean
   lastSeat: boolean
   /** Cor que o banco vai escolher sozinho (a menos usada da clínica). */
   nextColor: AgendaColorKey
@@ -48,9 +49,8 @@ export function InvitePanel({
   // Os campos são controlados: um envio recusado não apaga o que a pessoa digitou.
   const [email, setEmail] = useState('')
   const [jobTitle, setJobTitle] = useState('')
-  const [roleId, setRoleId] = useState('')
   const [message, setMessage] = useState('')
-  const [type, setType] = useState<CollaboratorType>('administrative')
+  const access = useRoleByType(roles, { type: 'administrative', roleId: '' })
   const [state, formAction, pending] = useActionState<TeamFormState, FormData>(async (prev, fd) => {
     const result = await inviteMember(clinic, prev, fd)
     if (result.status === 'sent') onClose()
@@ -128,31 +128,8 @@ export function InvitePanel({
           {errorLine('jobTitle')}
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${formId}-role`}>{t('fields.role')}</Label>
-          <NativeSelect
-            id={`${formId}-role`}
-            name="roleId"
-            required
-            value={roleId}
-            onChange={(e) => setRoleId(e.target.value)}
-            aria-invalid={fieldError('roleId') ? true : undefined}
-          >
-            <NativeSelectOption value="" disabled>
-              {t('fields.rolePlaceholder')}
-            </NativeSelectOption>
-            {roles.map((r) => (
-              <NativeSelectOption key={r.id} value={r.id}>
-                {r.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          <p className="text-xs text-muted-foreground">{t('fields.roleHint')}</p>
-          {errorLine('roleId')}
-        </div>
-
-        <CollaboratorTypeField initial="administrative" onChange={setType} />
-        {type === 'health_professional' ? (
+        <CollaboratorTypeField initial="administrative" onChange={access.changeType} />
+        {access.type === 'health_professional' ? (
           <Alert variant="ok" role="note" data-testid="invite-color">
             <AgendaColorDot color={nextColor} />
             <AlertDescription>
@@ -160,6 +137,13 @@ export function InvitePanel({
             </AlertDescription>
           </Alert>
         ) : null}
+
+        <RoleField
+          selection={access}
+          canEditRoles={canEditRoles}
+          error={fieldError('roleId')}
+          hint={t('fields.roleHint')}
+        />
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${formId}-msg`}>{t('fields.message')}</Label>

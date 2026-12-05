@@ -3,6 +3,7 @@
 import 'server-only'
 import { fromRows, fullState, type GrantRow, type GrantState } from '@/lib/permissions/matrix'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import type { RoleAudience } from '@/lib/team/role-fit'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -11,6 +12,7 @@ export type RoleDetail = {
   name: string
   description: string
   isProtected: boolean
+  audience: RoleAudience
   state: GrantState
 }
 
@@ -20,7 +22,7 @@ export async function readRole(orgId: string, roleId: string): Promise<RoleDetai
   const [role, grants] = await Promise.all([
     db
       .from('roles')
-      .select('id, name, description, is_protected')
+      .select('id, name, description, is_protected, audience')
       .eq('organization_id', orgId)
       .eq('id', roleId)
       .maybeSingle(),
@@ -39,6 +41,7 @@ export async function readRole(orgId: string, roleId: string): Promise<RoleDetai
     name: role.data.name as string,
     description: (role.data.description as string | null) ?? '',
     isProtected,
+    audience: role.data.audience as RoleAudience,
     // O perfil protegido não tem linhas: tem tudo.
     state: isProtected ? fullState() : fromRows((grants.data ?? []) as GrantRow[]),
   }

@@ -98,9 +98,21 @@ describe('alcance e nível', () => {
   })
 
   it('alcance de quem não está ligado, ou não tem alcance, não muda nada', () => {
-    const state = on('patients.view')
+    const state = on('patients.view', 'patients.create')
     expect(setScope(state, 'agenda.view', 'own')).toEqual(state)
-    expect(setScope(state, 'patients.view', 'own')).toEqual(state)
+    expect(setScope(state, 'patients.create', 'own')).toEqual(state)
+  })
+
+  it('pacientes: nasce "toda a equipe" e passa a "só os meus"; as dependentes não têm alcance', () => {
+    const state = on('patients.view', 'patients.create', 'patients.edit')
+    expect(state['patients.view']).toEqual({ scope: 'team' })
+    const own = setScope(state, 'patients.view', 'own')
+    expect(own).toEqual({
+      'patients.view': { scope: 'own' },
+      'patients.create': {},
+      'patients.edit': {},
+    })
+    expect(limitsDependents(own, 'patients.view')).toBe(false)
   })
 
   it('limitsDependents: só quando há dependente ligada que também tem alcance', () => {
@@ -143,7 +155,8 @@ describe('contagens', () => {
     const full = fullState()
     expect(Object.keys(full)).toEqual(PERMISSION_KEYS)
     expect(full['agenda.change_status']).toEqual({ scope: 'team', level: 'free' })
-    expect(full['patients.view']).toEqual({})
+    expect(full['patients.view']).toEqual({ scope: 'team' })
+    expect(full['patients.create']).toEqual({})
   })
 })
 
@@ -230,7 +243,7 @@ describe('lockReason', () => {
 describe('ida e volta com o banco', () => {
   it('fromRows e toGrants preservam alcance e nível, na ordem do catálogo', () => {
     const state = fromRows([
-      { permission_key: 'patients.view', scope: null, level: null },
+      { permission_key: 'patients.view', scope: 'own', level: null },
       { permission_key: 'agenda.change_status', scope: 'own', level: 'via_record' },
       { permission_key: 'agenda.view', scope: 'team', level: null },
       { permission_key: 'chave.desconhecida', scope: null, level: null },
@@ -238,7 +251,7 @@ describe('ida e volta com o banco', () => {
     expect(toGrants(state)).toEqual([
       { key: 'agenda.view', scope: 'team' },
       { key: 'agenda.change_status', scope: 'own', level: 'via_record' },
-      { key: 'patients.view' },
+      { key: 'patients.view', scope: 'own' },
     ])
   })
 

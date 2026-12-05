@@ -14,6 +14,10 @@ insert into public.organizations (id, name, slug, country, currency, locale, tim
   ('b1520000-0000-4000-8000-00000000000b', 'Clínica B', 'teste-152-b', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon', 20);
 select app.seed_default_roles('a1520000-0000-4000-8000-00000000000a');
 select app.seed_default_roles('b1520000-0000-4000-8000-00000000000b');
+-- 1.7b: este teste liga o "Profissional" a vínculos administrativos; o público é testado no 165.
+update public.roles set audience = 'both'
+ where name = 'Profissional'
+   and organization_id in ('a1520000-0000-4000-8000-00000000000a', 'b1520000-0000-4000-8000-00000000000b');
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('15200000-0000-4000-8000-000000000001', 'admin.a@teste152.local', now()),
@@ -33,7 +37,7 @@ insert into public.role_permissions (role_id, organization_id, permission_key, s
   ('c1520000-0000-4000-8000-000000000001', 'a1520000-0000-4000-8000-00000000000a', 'clinic_settings.team_manage', null),
   ('c1520000-0000-4000-8000-000000000001', 'a1520000-0000-4000-8000-00000000000a', 'clinic_settings.roles_view', null),
   ('c1520000-0000-4000-8000-000000000001', 'a1520000-0000-4000-8000-00000000000a', 'clinic_settings.roles_edit', null),
-  ('c1520000-0000-4000-8000-00000000000b', 'b1520000-0000-4000-8000-00000000000b', 'patients.view', null);
+  ('c1520000-0000-4000-8000-00000000000b', 'b1520000-0000-4000-8000-00000000000b', 'patients.view', 'team');
 
 insert into public.memberships (id, organization_id, user_id, collaborator_type, status, role_id)
 select v.id, v.org, v.usr, v.ctype, v.st,

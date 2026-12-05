@@ -33,6 +33,7 @@ export default async function NewRolePage({ searchParams }: Props) {
         initial={{
           name: source ? copyName(source.name, t('copySuffix')) : '',
           description: source?.description ?? '',
+          audience: source?.audience ?? 'both',
           state: copied?.state ?? {},
         }}
         readOnly={null}

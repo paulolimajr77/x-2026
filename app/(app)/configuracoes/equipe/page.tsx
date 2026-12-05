@@ -45,7 +45,7 @@ export default async function TeamPage({ searchParams }: Props) {
     db.rpc('team_usage', { p_org: org.id }),
     db
       .from('roles')
-      .select('id, name, is_protected')
+      .select('id, name, is_protected, audience')
       .eq('organization_id', org.id)
       .order('name', { ascending: true }),
     getSessionUser(),
@@ -68,12 +68,16 @@ export default async function TeamPage({ searchParams }: Props) {
     ...m,
   }))
 
+  const roles = (
+    (rolesRes.data ?? []) as (Omit<TeamRole, 'isProtected'> & { is_protected: boolean })[]
+  ).map(({ is_protected, ...role }) => ({ ...role, isProtected: is_protected }))
+
   return (
     <ClinicScope orgId={org.id}>
       <TeamView
         members={members}
         usage={usage}
-        roles={(rolesRes.data ?? []) as TeamRole[]}
+        roles={roles}
         currentUserId={user?.id ?? ''}
         canManage={isAdmin}
         allowedTabs={allowedTabs}

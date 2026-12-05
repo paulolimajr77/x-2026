@@ -107,7 +107,10 @@ export function PermissionRow({
       ? t('lock.dependency', { names: names(lock.needs) })
       : limits
         ? t('lock.limitsDependents', { scope: ts('own') })
-        : null
+        : // "Só os meus" de pacientes não é óbvio: a linha explica.
+          permission === 'patients.view' && showScope
+          ? t('patientsScopeHelp')
+          : null
 
   const scope = showScope ? (
     <Segmented
