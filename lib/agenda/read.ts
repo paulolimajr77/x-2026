@@ -13,6 +13,7 @@ import {
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import type { BlockSpan } from './grid-move'
 import { localParts, viewRange, type AgendaView } from './range'
+import { chunk, sessionMap, type SessionNumber, type SessionRow } from './sessions'
 import type { AppointmentStatus } from './slots'
 import {
   addDaysISO,
@@ -42,6 +43,8 @@ export type AgendaAppointment = {
   /** Como chamar o paciente no cartão estreito. */
   patientShort: string
   service: string
+  /** Número da sessão na venda de pacote; nulo fora de pacote ou sem número. */
+  session: SessionNumber | null
 }
 
 export type AgendaBlock = BlockSpan & {
@@ -211,6 +214,20 @@ export async function loadAgenda(
   if (roomsRes.error) fail('as salas', roomsRes.error)
   if (countsRes.error) fail('as contagens', countsRes.error)
 
+  // Números das sessões: só os atendimentos de pacote que a grade carregou.
+  const sessions = new Map<string, SessionNumber>()
+  const packageIds = rows.filter((r) => r.charge_kind === 'package').map((r) => r.id)
+  for (const ids of chunk(packageIds)) {
+    const { data, error } = await db.rpc('session_numbers', {
+      p_org: org.id,
+      p_appointment_ids: ids,
+    })
+    if (error) fail('as sessões do pacote', error)
+    for (const [id, session] of sessionMap((data ?? []) as SessionRow[])) {
+      sessions.set(id, session)
+    }
+  }
+
   // Nomes de paciente (só os que a pessoa pode ver) e de serviço, em lotes.
   const patientIds = [...new Set(rows.map((r) => r.patient_id))]
   const serviceIds = [...new Set(rows.map((r) => r.service_id))]
@@ -252,6 +269,7 @@ export async function loadAgenda(
       patient: name,
       patientShort: patient?.preferred_name?.trim() || name.split(/\s+/)[0],
       service: services.get(r.service_id) ?? names.service,
+      session: sessions.get(r.id) ?? null,
     }
   })
 

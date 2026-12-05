@@ -124,6 +124,9 @@ export function AppointmentPanel({
     minutes: detail.durationMin,
   })
   const phone = detail.patient.phone
+  const chargeText = detail.session
+    ? tc('packageSession', { number: detail.session.number, total: detail.session.total })
+    : tc(detail.chargeKind)
 
   return (
     <>
@@ -164,7 +167,7 @@ export function AppointmentPanel({
               <span data-testid="appointment-charge" className="flex flex-wrap items-center gap-2">
                 <span>
                   {[
-                    tc(detail.chargeKind),
+                    chargeText,
                     detail.priceCents !== null ? money(detail.priceCents, detail.money) : null,
                   ]
                     .filter(Boolean)
