@@ -38,6 +38,11 @@ test('a ficha mostra os 4 quadros, revela o NIF e regista a leitura', async ({ p
   }
   await expect(page.getByTestId('tax-id')).toHaveText('***456***')
   expect(await page.content()).not.toContain('123456789')
+  for (const name of [ptPT.patients.schedule, ptPT.patients.newSale]) {
+    await page.getByRole('button', { name, exact: true }).click()
+    await expect(page.getByTestId('side-panel').first()).toBeVisible()
+    await page.goto(`/pacientes/${ID}`)
+  }
   await page.getByRole('button', { name: m.reveal }).click()
   await expect(page.getByTestId('tax-id')).toHaveText('123456789')
   const log = await db(

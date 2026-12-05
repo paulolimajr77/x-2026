@@ -1809,7 +1809,13 @@
       "taxId": "CPF/CNPJ",
       "edit": "Editar",
       "editTitle": "Editar paciente",
-      "keepDocument": "Deixe vazio para manter o documento atual."
+      "keepDocument": "Deixe vazio para manter o documento atual.",
+      "dependent": "Dependente",
+      "charge_single": "Avulso",
+      "charge_courtesy": "Cortesia",
+      "charge_package": "Pacote",
+      "charge_plan": "Plano",
+      "status_overdue": "Vencida"
     }
   },
   "agenda": {

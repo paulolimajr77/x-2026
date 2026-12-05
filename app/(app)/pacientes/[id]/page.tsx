@@ -1,14 +1,19 @@
 import { notFound } from 'next/navigation'
+import { getTranslations } from 'next-intl/server'
 import { PatientEditPanel } from '@/components/patients/record/patient-edit'
+import { RecordQuickActions } from '@/components/patients/record/quick-actions'
 import { PatientRecordView } from '@/components/patients/record/patient-record-view'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
+import { loadScheduleOptions } from '@/lib/agenda/schedule-options'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
 import { readPatientEdit } from '@/lib/patients/edit-data'
 import { maskTaxId } from '@/lib/patients/mask'
 import { ageInYears, parseRecordParams, type PatientRecordTab } from '@/lib/patients/record'
-import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { readRecordLinks } from '@/lib/patients/record-details'
+import { loadSaleOptions } from '@/lib/sales/read'
+import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const LIMIT = 200
@@ -46,7 +51,7 @@ export default async function PatientRecordPage({
   const { data: patient, error } = await db
     .from('patients')
     .select(
-      'id, full_name, preferred_name, phone_e164, email, status, birth_date, tax_id, updated_at',
+      'id, full_name, preferred_name, phone_e164, email, status, birth_date, tax_id, updated_at, origin_channel_id, insurance_id, responsible_patient_id, responsible_relationship',
     )
     .eq('organization_id', org.id)
     .eq('id', id)
@@ -85,30 +90,45 @@ export default async function PatientRecordPage({
   if (summaryResult.error) fail('o resumo', summaryResult.error.message)
   const summary = (summaryResult.data ?? {}) as Summary
 
-  let rows: { id: string; title: string; detail: string; status: string }[] = []
-  if (tab === 'appointments') {
-    const [list, directory] = await Promise.all([
-      db
-        .from('appointments')
-        .select('id, starts_at, status, professional_user_id, service:services(name)')
-        .eq('organization_id', org.id)
-        .eq('patient_id', id)
-        .order('starts_at', { ascending: state.order === 'asc' })
-        .limit(LIMIT),
-      db.rpc('org_directory', { p_org: org.id }),
-    ])
-    if (list.error) fail('os atendimentos', list.error.message)
+  const t = await getTranslations('patients')
+  const teamNames = async () => {
+    const directory = await db.rpc('org_directory', { p_org: org.id })
     if (directory.error) fail('a equipe', directory.error.message)
-    const names = new Map(
+    return new Map(
       ((directory.data ?? []) as { user_id: string; display_name: string }[]).map((m) => [
         m.user_id,
         m.display_name,
       ]),
     )
-    rows = (list.data ?? []).map((a) => ({
+  }
+
+  let rows: { id: string; title: string; detail: string; status: string }[] = []
+  if (tab === 'appointments') {
+    const [list, names] = await Promise.all([
+      db
+        .from('appointments')
+        .select(
+          'id, starts_at, status, charge_kind, professional_user_id, service:services(name), room:rooms(name)',
+          { count: 'exact' },
+        )
+        .eq('organization_id', org.id)
+        .eq('patient_id', id)
+        .order('starts_at', { ascending: state.order === 'asc' })
+        .limit(LIMIT),
+      teamNames(),
+    ])
+    if (list.error) fail('os atendimentos', list.error.message)
+    const total = list.count ?? 0
+    rows = (list.data ?? []).map((a, index) => ({
       id: a.id as string,
-      title: when(a.starts_at as string),
-      detail: [(a.service as unknown as Named)?.name, names.get(a.professional_user_id as string)]
+      // Número do atendimento do paciente: 1 = o mais antigo.
+      title: `${state.order === 'asc' ? index + 1 : total - index}. ${when(a.starts_at as string)}`,
+      detail: [
+        names.get(a.professional_user_id as string),
+        (a.service as unknown as Named)?.name,
+        t(`record.charge_${a.charge_kind as 'single'}`),
+        (a.room as unknown as Named)?.name,
+      ]
         .filter(Boolean)
         .join(' · '),
       status: a.status as string,
@@ -120,31 +140,81 @@ export default async function PatientRecordPage({
       .eq('organization_id', org.id)
       .eq('patient_id', id)
       .eq('kind', 'income')
-      .order('due_date', { ascending: false })
+      .order('due_date', { ascending: true })
       .limit(LIMIT)
     if (list.error) fail('o financeiro', list.error.message)
-    rows = (list.data ?? []).map((f) => ({
-      id: f.id as string,
-      title: `${day(f.due_date as string)} · ${money(f.amount_cents as number)}`,
-      detail: f.description as string,
-      status: f.status as string,
-    }))
+    const today = todayIn(org.timezone)
+    const rank: Record<string, number> = { overdue: 0, pending: 1 }
+    rows = (list.data ?? [])
+      .map((f) => ({
+        id: f.id as string,
+        title: `${day(f.due_date as string)} · ${money(f.amount_cents as number)}`,
+        detail: f.description as string,
+        status:
+          f.status === 'pending' && (f.due_date as string) < today
+            ? 'overdue'
+            : (f.status as string),
+      }))
+      .sort((x, y) => (rank[x.status] ?? 2) - (rank[y.status] ?? 2))
   } else if (tab === 'sales') {
-    const list = await db
-      .from('sales')
-      .select('id, sold_on, total_cents, cancelled_at, service:services(name)')
-      .eq('organization_id', org.id)
-      .eq('patient_id', id)
-      .order('sold_on', { ascending: false })
-      .limit(LIMIT)
+    const [list, names] = await Promise.all([
+      db
+        .from('sales')
+        .select(
+          'id, sold_on, total_cents, cancelled_at, sales_owner_user_id, service:services(name)',
+        )
+        .eq('organization_id', org.id)
+        .eq('patient_id', id)
+        .order('sold_on', { ascending: false })
+        .limit(LIMIT),
+      teamNames(),
+    ])
     if (list.error) fail('as vendas', list.error.message)
     rows = (list.data ?? []).map((s) => ({
       id: s.id as string,
       title: `${day(s.sold_on as string)} · ${money(s.total_cents as number)}`,
-      detail: (s.service as unknown as Named)?.name ?? '',
+      detail: [(s.service as unknown as Named)?.name, names.get(s.sales_owner_user_id as string)]
+        .filter(Boolean)
+        .join(' · '),
       status: s.cancelled_at ? 'cancelled' : 'active',
     }))
   }
+
+  const links = await readRecordLinks(db, org.id, patient as never)
+  const user = await getSessionUser()
+  const scheduleOptions = user ? await loadScheduleOptions(db, org, user.id, grants) : null
+  const saleOptions = grants.has('sales.create')
+    ? await loadSaleOptions(db, org, {
+        schedule: grants.has('agenda.create'),
+        createPatient: grants.has('patients.create'),
+        manageLists: grants.has('clinic_settings.profile_edit'),
+      })
+    : null
+
+  const details: { label: string; value: string; href?: string }[] = []
+  if (links.origin)
+    details.push({
+      label: t('form.fields.origin'),
+      value: links.origin.key
+        ? t(`channels.keys.${links.origin.key}` as 'channels.keys.referral')
+        : links.origin.name,
+    })
+  if (links.insurance) details.push({ label: t('form.fields.insurance'), value: links.insurance })
+  if (links.responsible)
+    details.push({
+      label: t('form.fields.responsible'),
+      value: [
+        links.responsible.name,
+        links.responsible.relationship
+          ? t(`relationships.${links.responsible.relationship}` as 'relationships.other')
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      href: `/pacientes/${links.responsible.id}`,
+    })
+  for (const d of links.dependents)
+    details.push({ label: t('record.dependent'), value: d.name, href: `/pacientes/${d.id}` })
 
   const taxId = (patient.tax_id as string | null) ?? null
   const kind =
@@ -207,6 +277,14 @@ export default async function PatientRecordPage({
           tabs={allowedTabs}
           tab={tab}
           rows={rows}
+          details={details}
+          actions={
+            <RecordQuickActions
+              patient={{ id: patient.id as string, name: patient.full_name as string }}
+              scheduleOptions={scheduleOptions}
+              saleOptions={saleOptions}
+            />
+          }
           canEdit={grants.has('patients.edit')}
           canArchive={grants.has('patients.edit') && grants.has('patients.archive')}
         />

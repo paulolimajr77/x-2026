@@ -39,6 +39,8 @@ type Props = {
   tabs: PatientRecordTab[]
   tab: PatientRecordTab | null
   rows: { id: string; title: string; detail: string; status: string }[]
+  details: { label: string; value: string; href?: string }[]
+  actions: React.ReactNode
   canEdit: boolean
   canArchive: boolean
 }
@@ -50,6 +52,8 @@ export function PatientRecordView({
   tabs,
   tab,
   rows,
+  details,
+  actions,
   canEdit,
   canArchive,
 }: Props) {
@@ -108,6 +112,7 @@ export function PatientRecordView({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {actions}
           {patient.phone ? (
             <Button asChild variant="outline">
               <a
@@ -180,6 +185,20 @@ export function PatientRecordView({
             ) : null}
           </dd>
         </div>
+        {details.map((d) => (
+          <div key={`${d.label}-${d.value}`}>
+            <dt className={caption}>{d.label}</dt>
+            <dd className="break-words">
+              {d.href ? (
+                <Link href={d.href} className="underline">
+                  {d.value}
+                </Link>
+              ) : (
+                d.value
+              )}
+            </dd>
+          </div>
+        ))}
       </dl>
 
       <section
