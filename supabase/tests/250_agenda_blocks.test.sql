@@ -2,7 +2,7 @@
 -- public.update_agenda_blocks. Isolamento A x B, alcance "só os meus" e quem não pode apagar.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(37);
+select plan(41);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -15,22 +15,24 @@ select app.seed_default_roles(id) from public.organizations where slug like 'tes
 
 insert into auth.users (id, email)
 select ('25000000-0000-4000-8000-0000000000' || n)::uuid, 'u' || n || '@teste250.local'
-  from unnest(array['01','02','03','04','05','06','07']) as n;
+  from unnest(array['01','02','03','04','05','06','07','08']) as n;
 
 insert into public.roles (id, organization_id, name)
 select ('c2500000-0000-4000-8000-0000000000' || v.n)::uuid, 'a2500000-0000-4000-8000-00000000000a', v.name
-  from (values ('04', 'Sem excluir'), ('05', 'Só ver')) as v(n, name);
+  from (values ('04', 'Sem excluir'), ('05', 'Só ver'), ('08', 'Vê tudo, mexe no seu')) as v(n, name);
 
 insert into public.role_permissions (role_id, organization_id, permission_key, scope, level)
 select ('c2500000-0000-4000-8000-0000000000' || v.n)::uuid, 'a2500000-0000-4000-8000-00000000000a',
-       v.key, 'team', null
+       v.key, v.scope, null
   from (values
-    ('04', 'agenda.view'), ('04', 'agenda.blocks_create'), ('04', 'agenda.blocks_edit'),
-    ('05', 'agenda.view')
-  ) as v(n, key);
+    ('04', 'agenda.view', 'team'), ('04', 'agenda.blocks_create', 'team'),
+    ('04', 'agenda.blocks_edit', 'team'), ('05', 'agenda.view', 'team'),
+    ('08', 'agenda.view', 'team'), ('08', 'agenda.blocks_edit', 'own'),
+    ('08', 'agenda.blocks_delete', 'own')
+  ) as v(n, key, scope);
 
 -- 01 admin A; 02 e 03 Profissional A; 04 sem excluir; 05 só ver; 06 inativo em A;
--- 07 admin de B.
+-- 07 admin de B; 08 vê a agenda toda, mas só edita e apaga o próprio bloqueio.
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
 select v.org, ('25000000-0000-4000-8000-0000000000' || v.n)::uuid, v.kind, v.status,
        (select r.id from public.roles r where r.organization_id = v.org and r.name = v.role_name)
@@ -41,7 +43,8 @@ select v.org, ('25000000-0000-4000-8000-0000000000' || v.n)::uuid, v.kind, v.sta
     ('a2500000-0000-4000-8000-00000000000a'::uuid, '04', 'administrative', 'active', 'Sem excluir'),
     ('a2500000-0000-4000-8000-00000000000a'::uuid, '05', 'administrative', 'active', 'Só ver'),
     ('a2500000-0000-4000-8000-00000000000a'::uuid, '06', 'health_professional', 'inactive', 'Profissional'),
-    ('b2500000-0000-4000-8000-00000000000b'::uuid, '07', 'health_professional', 'active', 'Administrador(a)')
+    ('b2500000-0000-4000-8000-00000000000b'::uuid, '07', 'health_professional', 'active', 'Administrador(a)'),
+    ('a2500000-0000-4000-8000-00000000000a'::uuid, '08', 'health_professional', 'active', 'Vê tudo, mexe no seu')
   ) as v(org, n, kind, status, role_name);
 
 create function pg_temp.act_as(p_user text)
@@ -172,6 +175,19 @@ select is((select count(*) from public.agenda_blocks), 3::bigint, 'quem só vê 
 select throws_ok($$ select pg_temp.mk('e5', 6, '02') $$, '42501', null, 'e não cria');
 update public.agenda_blocks set reason = 'mudado' where id = pg_temp.blk('a2');
 select is(pg_temp.reason_of('a2'), 'Almoço', 'nem edita');
+
+-- ---------------------------------------------------------------------------
+-- Vê a agenda toda (08), mas edita e apaga só o próprio: a leitura não é o que segura
+-- ---------------------------------------------------------------------------
+select pg_temp.act_as('01');
+select lives_ok($$ select pg_temp.mk('f8', 7, '08') $$, 'admin bloqueia o profissional 08');
+select pg_temp.act_as('08');
+update public.agenda_blocks set reason = 'mudado' where id = pg_temp.blk('a2');
+select is(pg_temp.reason_of('a2'), 'Almoço', 'com edição "só os meus" não edita o de colega');
+delete from public.agenda_blocks where id = pg_temp.blk('a3');
+select is(pg_temp.total('a'), 4::bigint, 'com exclusão "só os meus" não apaga o de colega');
+delete from public.agenda_blocks where id = pg_temp.blk('f8');
+select is(pg_temp.total('a'), 3::bigint, 'e apaga o próprio');
 
 -- ---------------------------------------------------------------------------
 -- Criar em lote
