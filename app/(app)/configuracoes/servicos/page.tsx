@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { ServicesView } from '@/components/settings/services/ServicesView'
+import { menuCan } from '@/lib/import/access'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import type { ServiceRow, ServiceWithPrices } from '@/lib/services/schema'
 import { visibleSettingsGroups } from '@/lib/settings-nav'
@@ -18,7 +19,7 @@ export default async function ServicesPage() {
 
   if (!grants.has('clinic_settings.services_view')) {
     // Quem não vê esta tela mas vê outra de Configurações vai para a primeira dela.
-    const first = visibleSettingsGroups((key) => grants.has(key))[0]?.items[0]
+    const first = visibleSettingsGroups(menuCan(grants))[0]?.items[0]
     if (first) redirect(first.href)
     notFound()
   }

@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   // impede o `next dev` de escrever no AGENTS.md do projeto
   agentRules: false,
   poweredByHeader: false,
+  // A planilha de pacientes (até 5 MB) vai inteira numa Server Action; o padrão é 1 MB.
+  experimental: { serverActions: { bodySizeLimit: '6mb' } },
   async headers() {
     // O link do e-mail traz o token na URL: a página intermediária não manda a URL como Referer.
     return [

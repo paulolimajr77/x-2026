@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { ClinicProfileView } from '@/components/settings/clinic-profile/ClinicProfileView'
 import { SettingsHeader } from '@/components/settings/SettingsHeader'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
+import { menuCan } from '@/lib/import/access'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { emptyClinicProfile, type ClinicProfile } from '@/lib/clinic/profile'
 import { visibleSettingsGroups } from '@/lib/settings-nav'
@@ -17,7 +18,7 @@ export default async function ClinicProfilePage() {
 
   if (!grants.has('clinic_settings.profile_view')) {
     // Quem não vê esta tela mas vê outra de Configurações vai para a primeira dela.
-    const first = visibleSettingsGroups((key) => grants.has(key))[0]?.items[0]
+    const first = visibleSettingsGroups(menuCan(grants))[0]?.items[0]
     if (first) redirect(first.href)
     notFound()
   }
