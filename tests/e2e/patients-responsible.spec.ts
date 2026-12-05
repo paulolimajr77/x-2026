@@ -3,27 +3,36 @@
 import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
+import { createTempMember, removeTempMember } from './helpers/temp-member'
 
-// Os testes mexem nos pacientes da clínica PT do seed: um de cada vez.
+// Clínica própria (PT) e só deste arquivo: os outros testes de pacientes apagam e contam os
+// pacientes da clínica PT do seed e rodam em paralelo com este.
 test.describe.configure({ mode: 'serial' })
 
-const DEV_PASSWORD = 'senha-dev-local-123'
-const ORG_PT = '0b000000-0000-4000-8000-000000000002'
 const m = ptPT.patients
+const TEMP = {
+  userId: '1a100000-0000-4000-8000-000000000001',
+  orgId: '1a100000-0000-4000-8000-00000000000a',
+  slug: 'e2e-responsavel',
+  orgName: 'Clínica E2E Responsável',
+  email: 'responsavel.e2e@teste.local',
+  password: 'senha-dev-local-123',
+  role: 'admin',
+}
+const ORG = TEMP.orgId
 
 async function login(page: Page) {
   await page.goto('/login')
-  await page.locator('input[type="email"]').fill('admin.pt@teste.local')
-  await page.locator('input[type="password"]').fill(DEV_PASSWORD)
+  await page.locator('input[type="email"]').fill(TEMP.email)
+  await page.locator('input[type="password"]').fill(TEMP.password)
   await page.locator('button[type="submit"]').first().click()
-  await expect(page.getByTestId('active-clinic-name')).toBeVisible()
+  await expect(page.getByTestId('active-clinic-name')).toHaveText(TEMP.orgName)
 }
 
-async function clean() {
-  await db('delete from public.patients where organization_id = $1', [ORG_PT])
-}
-test.beforeEach(clean)
-test.afterAll(clean)
+test.beforeAll(() => createTempMember(TEMP))
+test.beforeEach(() => db('delete from public.patients where organization_id = $1', [ORG]))
+// Apagar a clínica leva os pacientes junto.
+test.afterAll(() => removeTempMember(TEMP))
 
 // Abre o cadastro completo de um paciente novo, com nome e telemóvel preenchidos.
 async function openChild(page: Page, name: string, phone: string) {
@@ -49,9 +58,9 @@ test('responsável que não é paciente: cadastrado ali mesmo e já escolhido', 
   await mini.getByLabel(m.newResponsible.phone).fill('912 345 670')
   await mini.getByLabel(m.newResponsible.phone).press('Enter')
   await expect(page.getByTestId('side-panel')).toBeVisible()
-  expect(
-    await db('select 1 from public.patients where organization_id = $1', [ORG_PT]),
-  ).toHaveLength(0)
+  expect(await db('select 1 from public.patients where organization_id = $1', [ORG])).toHaveLength(
+    0,
+  )
 
   await mini.getByRole('button', { name: m.newResponsible.save }).click()
   await expect(mini).toHaveCount(0)
@@ -67,7 +76,7 @@ test('responsável que não é paciente: cadastrado ali mesmo e já escolhido', 
     `select p.full_name, p.phone_e164, r.full_name as responsible
        from public.patients p left join public.patients r on r.id = p.responsible_patient_id
       where p.organization_id = $1 order by p.full_name`,
-    [ORG_PT],
+    [ORG],
   )
   expect(rows).toEqual([
     { full_name: 'Sandra Lima', phone_e164: '+351912345670', responsible: null },
@@ -79,7 +88,7 @@ test('telemóvel já registado: oferece escolher a pessoa, sem gravar outra', as
   await db(
     `insert into public.patients (organization_id, full_name, phone_e164)
      values ($1, 'Sandra Lima', '+351912345670')`,
-    [ORG_PT],
+    [ORG],
   )
   const form = await openChild(page, 'Tiago Lima', '913 111 222')
   // Pesquisa por outro nome: a pessoa só descobre que já existe pelo telemóvel.
@@ -88,6 +97,8 @@ test('telemóvel já registado: oferece escolher a pessoa, sem gravar outra', as
     .getByRole('button', { name: m.picker.create.replace('{name}', 'Sandra Costa') })
     .click()
   const mini = form.getByTestId('new-responsible')
+  // Com o mini-cadastro aberto a busca fica parada (mudá-la apagaria o que se digitou).
+  await expect(form.getByLabel(m.form.fields.responsible)).not.toBeEditable()
   await mini.getByLabel(m.newResponsible.phone).fill('912 345 670')
   await mini.getByRole('button', { name: m.newResponsible.save }).click()
   await expect(mini.getByText(m.newResponsible.phoneInUse)).toBeVisible()
@@ -99,9 +110,34 @@ test('telemóvel já registado: oferece escolher a pessoa, sem gravar outra', as
   await expect(
     form.getByRole('button', { name: m.picker.remove.replace('{name}', 'Sandra Lima') }),
   ).toBeVisible()
-  expect(
-    await db('select 1 from public.patients where organization_id = $1', [ORG_PT]),
-  ).toHaveLength(1)
+  expect(await db('select 1 from public.patients where organization_id = $1', [ORG])).toHaveLength(
+    1,
+  )
+})
+
+test('telemóvel de um dependente: oferece o titular dele', async ({ page }) => {
+  await db(
+    `with maria as (
+       insert into public.patients (organization_id, full_name, phone_e164)
+       values ($1, 'Maria Silva', '+351912345678') returning id)
+     insert into public.patients
+       (organization_id, full_name, phone_e164, responsible_patient_id, responsible_relationship)
+     select $1, 'João Silva', '+351913000303', id, 'parent' from maria`,
+    [ORG],
+  )
+  const form = await openChild(page, 'Ana Silva', '913 111 222')
+  await form.getByLabel(m.form.fields.responsible).fill('Joana Silva')
+  await form.getByRole('button', { name: m.picker.create.replace('{name}', 'Joana Silva') }).click()
+  const mini = form.getByTestId('new-responsible')
+  await mini.getByLabel(m.newResponsible.phone).fill('913 000 303')
+  await mini.getByRole('button', { name: m.newResponsible.save }).click()
+  await expect(mini.getByRole('button', { name: /^Escolher / })).toHaveCount(1)
+  await mini
+    .getByRole('button', { name: m.newResponsible.choose.replace('{name}', 'Maria Silva') })
+    .click()
+  await expect(
+    form.getByRole('button', { name: m.picker.remove.replace('{name}', 'Maria Silva') }),
+  ).toBeVisible()
 })
 
 test('"Usar os dados do responsável" preenche a faturação, que ainda pode ser editada', async ({
@@ -110,7 +146,7 @@ test('"Usar os dados do responsável" preenche a faturação, que ainda pode ser
   await db(
     `insert into public.patients (organization_id, full_name, phone_e164, tax_id, birth_date, email)
      values ($1, 'Sandra Lima', '+351912345670', '123456789', '1985-04-02', 'sandra@exemplo.pt')`,
-    [ORG_PT],
+    [ORG],
   )
   const form = await openChild(page, 'Tiago Lima', '913 111 222')
   const useButton = form.getByRole('button', { name: m.form.useResponsibleBilling })
@@ -154,7 +190,7 @@ test('"Usar os dados do responsável" preenche a faturação, que ainda pode ser
               to_char(billing_birth_date, 'YYYY-MM-DD') as billing_birth,
               billing_phone_e164, billing_email
          from public.patients where organization_id = $1 and full_name = 'Tiago Lima'`,
-      [ORG_PT],
+      [ORG],
     ),
   ).toEqual([
     {

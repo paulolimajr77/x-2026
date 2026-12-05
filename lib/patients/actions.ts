@@ -204,13 +204,23 @@ export async function createResponsible(
   })
   if (error) return { ok: false, error: mapDbError(error, org.id), fieldErrors: {} }
   const found = (data ?? []) as PhoneOwner[]
-  // A busca por telefone não devolve o nome preferido: o rótulo fica só com o nome completo.
-  const existing = found
-    .filter((p) => p.responsible_patient_id === null)
-    .map((p) =>
-      toPatientLabel({ id: p.id, full_name: p.full_name, preferred_name: null, phone_e164 }),
-    )
   if (found.length > 0) {
+    // Quem pode ser escolhido: o titular dono do número ou, se o número é de um dependente, o
+    // titular dele (o mesmo critério do aviso de telefone repetido do cadastro).
+    const holders = await responsiblesFor(client, org.id, found)
+    if ('error' in holders) {
+      return { ok: false, error: mapDbError(holders.error, org.id), fieldErrors: {} }
+    }
+    const owners = new Set(found.map((p) => p.id))
+    // A busca por telefone não devolve o nome preferido: o rótulo fica só com o nome completo.
+    const existing = holders.list.map((h) =>
+      toPatientLabel({
+        id: h.id,
+        full_name: h.name,
+        preferred_name: null,
+        phone_e164: owners.has(h.id) ? phone_e164 : null,
+      }),
+    )
     return { ok: false, error: 'phoneInUse', fieldErrors: {}, existing }
   }
 
