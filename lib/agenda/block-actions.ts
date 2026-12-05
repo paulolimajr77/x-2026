@@ -1,0 +1,218 @@
+'use server'
+// Bloqueios de agenda (doc 12 §46). Confere a clínica ativa e agenda.blocks_*, valida e grava
+// pelas funções do banco (tudo ou nada). O alcance "só os meus" é da RLS. Erro do banco vira chave
+// de agenda.blocks.errors.*.
+import { randomUUID } from 'node:crypto'
+import { revalidatePath } from 'next/cache'
+import { checkPermission } from '@/lib/auth/guards'
+import { logError } from '@/lib/observability/log-error'
+import { createAuditedServerClient } from '@/lib/supabase/server'
+import { getOrgForWrite } from '@/lib/tenancy/write-org'
+import { readBlockForm, type BlockState } from './block-schema'
+import { expandBlockRepetition } from './blocks'
+import { localParts } from './range'
+import { toUtc } from './time'
+import { clockTime } from './view'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const COLUMNS = 'id, series_id, starts_at, ends_at'
+
+type DbError = { message: string; code?: string }
+type Row = { id: string; series_id: string | null; starts_at: string; ends_at: string }
+type Permission = 'agenda.blocks_create' | 'agenda.blocks_edit' | 'agenda.blocks_delete'
+
+function dbKey(error: DbError, orgId: string): string {
+  if (error.message.includes('invalid_professional')) return 'invalidProfessional'
+  if (error.message.includes('block_changed')) return 'blockChanged'
+  if (error.code === '42501') return 'forbidden'
+  logError(new Error(`bloqueios: ${error.code ?? ''} ${error.message}`), { route: 'agenda', orgId })
+  return 'generic'
+}
+
+/** Clínica ativa (o id da tela só é comparado), permissão e o cliente que grava. */
+async function writing(renderedOrgId: string, permission: Permission) {
+  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+  if (!org) return { refusal: refusal as string }
+  if (!(await checkPermission(permission)).allowed) return { refusal: 'forbidden' }
+  const client = await createAuditedServerClient()
+  if (!client) return { refusal: 'forbidden' }
+  return { refusal: null, org, client }
+}
+
+const refuse = (error: string | null, fieldErrors: BlockState['fieldErrors'] = {}): BlockState => ({
+  ok: false,
+  error,
+  fieldErrors,
+})
+const invalid = (field: string, key: string) => refuse('review', { [field]: key })
+
+function saved(): BlockState {
+  revalidatePath('/agenda')
+  return { ok: true, error: null, fieldErrors: {} }
+}
+
+export async function createBlocks(
+  renderedOrgId: string,
+  _previous: BlockState,
+  formData: FormData,
+): Promise<BlockState> {
+  const ctx = await writing(renderedOrgId, 'agenda.blocks_create')
+  if (ctx.refusal !== null) return refuse(ctx.refusal)
+  const { org, client } = ctx
+  const form = readBlockForm(formData)
+  if (!form.ok) return refuse('review', form.fieldErrors)
+  const input = form.value
+
+  let occurrences: { startsAt: Date; endsAt: Date }[]
+  let seriesId: string | null = null
+  if (input.mode === 'repeat') {
+    try {
+      occurrences = expandBlockRepetition(input.repetition, org.timezone)
+    } catch (error) {
+      return invalid(
+        'until_date',
+        (error as Error).message === 'too_many_occurrences' ? 'tooMany' : 'invalidDate',
+      )
+    }
+    if (occurrences.length === 0) return invalid('until_date', 'noOccurrences')
+    seriesId = randomUUID()
+  } else {
+    try {
+      occurrences = [
+        {
+          startsAt: toUtc(input.startDate, input.startTime, org.timezone),
+          endsAt: toUtc(input.endDate, input.endTime, org.timezone),
+        },
+      ]
+    } catch {
+      return invalid('start_time', 'invalidLocalTime')
+    }
+    if (occurrences[0].endsAt <= occurrences[0].startsAt) {
+      return invalid('end_time', 'endBeforeStart')
+    }
+  }
+
+  const { error } = await client.rpc('create_agenda_blocks', {
+    p_org: org.id,
+    p_blocks: occurrences.map((o) => ({
+      professional_user_id: input.professionalId,
+      starts_at: o.startsAt.toISOString(),
+      ends_at: o.endsAt.toISOString(),
+      reason: input.reason,
+      series_id: seriesId,
+    })),
+  })
+  return error ? refuse(dbKey(error, org.id)) : saved()
+}
+
+/** Edita "só este" ou "toda a série". Na série mudam horário, profissional e motivo. */
+export async function updateBlock(
+  renderedOrgId: string,
+  blockId: string,
+  _previous: BlockState,
+  formData: FormData,
+): Promise<BlockState> {
+  const ctx = await writing(renderedOrgId, 'agenda.blocks_edit')
+  if (ctx.refusal !== null) return refuse(ctx.refusal)
+  const { org, client } = ctx
+  if (!UUID.test(blockId)) return refuse('blockChanged')
+  const form = readBlockForm(formData)
+  if (!form.ok) return refuse('review', form.fieldErrors)
+  const input = form.value
+  if (input.mode !== 'period') return refuse('review')
+
+  const found = await client
+    .from('agenda_blocks')
+    .select(COLUMNS)
+    .eq('organization_id', org.id)
+    .eq('id', blockId)
+    .maybeSingle()
+  if (found.error) return refuse(dbKey(found.error, org.id))
+  const current = found.data as Row | null
+  if (!current) return refuse('blockChanged')
+
+  const localDay = (iso: string) => localParts(new Date(iso), org.timezone).day
+  // Dia e hora iguais: fica o mesmo instante (vale para a hora repetida do horário de verão).
+  const instant = (date: string, time: string, was: string) => {
+    const local = localParts(new Date(was), org.timezone)
+    return local.day === date && clockTime(local.minutes) === time
+      ? new Date(was)
+      : toUtc(date, time, org.timezone)
+  }
+
+  let rows = [current]
+  const series = formData.get('scope') === 'series' && current.series_id !== null
+  if (series) {
+    if (input.startDate !== localDay(current.starts_at)) return invalid('start_date', 'seriesDate')
+    if (input.endDate !== localDay(current.ends_at)) return invalid('end_date', 'seriesDate')
+    const all = await client
+      .from('agenda_blocks')
+      .select(COLUMNS)
+      .eq('organization_id', org.id)
+      .eq('series_id', current.series_id!)
+      .order('starts_at')
+      .limit(1000)
+    if (all.error) return refuse(dbKey(all.error, org.id))
+    rows = all.data as Row[]
+  }
+
+  const blocks = []
+  for (const row of rows) {
+    let startsAt: Date
+    let endsAt: Date
+    try {
+      startsAt = instant(
+        series ? localDay(row.starts_at) : input.startDate,
+        input.startTime,
+        row.starts_at,
+      )
+      endsAt = instant(series ? localDay(row.ends_at) : input.endDate, input.endTime, row.ends_at)
+    } catch {
+      return invalid('start_time', 'invalidLocalTime')
+    }
+    if (endsAt <= startsAt) return invalid('end_time', 'endBeforeStart')
+    blocks.push({
+      id: row.id,
+      professional_user_id: input.professionalId,
+      starts_at: startsAt.toISOString(),
+      ends_at: endsAt.toISOString(),
+      reason: input.reason,
+    })
+  }
+
+  const { error } = await client.rpc('update_agenda_blocks', { p_org: org.id, p_blocks: blocks })
+  return error ? refuse(dbKey(error, org.id)) : saved()
+}
+
+export async function deleteBlock(
+  renderedOrgId: string,
+  blockId: string,
+  scope: 'one' | 'series',
+): Promise<{ ok: boolean; error: string | null }> {
+  const no = (error: string) => ({ ok: false, error })
+  const ctx = await writing(renderedOrgId, 'agenda.blocks_delete')
+  if (ctx.refusal !== null) return no(ctx.refusal)
+  const { org, client } = ctx
+  if (!UUID.test(blockId)) return no('blockChanged')
+
+  const found = await client
+    .from('agenda_blocks')
+    .select(COLUMNS)
+    .eq('organization_id', org.id)
+    .eq('id', blockId)
+    .maybeSingle()
+  if (found.error) return no(dbKey(found.error, org.id))
+  const current = found.data as Row | null
+  if (!current) return no('blockChanged')
+
+  const remove = client.from('agenda_blocks').delete().eq('organization_id', org.id)
+  const { data, error } = await (
+    scope === 'series' && current.series_id
+      ? remove.eq('series_id', current.series_id)
+      : remove.eq('id', blockId)
+  ).select('id')
+  if (error) return no(dbKey(error, org.id))
+  if (!data?.length) return no('blockChanged')
+  revalidatePath('/agenda')
+  return { ok: true, error: null }
+}

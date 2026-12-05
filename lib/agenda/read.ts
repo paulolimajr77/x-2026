@@ -11,6 +11,7 @@ import {
   type EffectiveHoliday,
 } from '@/lib/clinic/holidays'
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
+import type { BlockSpan } from './grid-move'
 import { localParts, viewRange, type AgendaView } from './range'
 import type { AppointmentStatus } from './slots'
 import {
@@ -35,10 +36,19 @@ export type AgendaAppointment = {
   charge: ChargeKind
   professionalId: string
   roomId: string | null
+  /** O que a tela viu: a remarcação só grava se continuar igual. */
+  updatedAt: string
   patient: string
   /** Como chamar o paciente no cartão estreito. */
   patientShort: string
   service: string
+}
+
+export type AgendaBlock = BlockSpan & {
+  id: string
+  professionalId: string
+  reason: string | null
+  seriesId: string | null
 }
 
 export type AgendaDay = {
@@ -63,6 +73,8 @@ export type AgendaData = {
   /** Os dias carregados: os da visão, ou a semana quando a visão é automática. */
   days: AgendaDay[]
   appointments: AgendaAppointment[]
+  /** Bloqueios que tocam o período carregado. */
+  blocks: AgendaBlock[]
   professionals: Professional[]
   rooms: AgendaRoom[]
   hours: BusinessHours[]
@@ -79,6 +91,16 @@ type Row = {
   duration_min: number
   status: AppointmentStatus
   charge_kind: ChargeKind
+  updated_at: string
+}
+
+type BlockRow = {
+  id: string
+  professional_user_id: string
+  starts_at: string
+  ends_at: string
+  reason: string | null
+  series_id: string | null
 }
 
 type Label = { id: string; full_name: string; preferred_name: string | null }
@@ -136,39 +158,53 @@ export async function loadAgenda(
   const monthStart = `${query.month}-01`
   const monthEnd = addDaysISO(`${monthShift(query.month, 1)}-01`, -1)
 
-  const [rows, hoursRes, holidaysRes, directoryRes, roomsRes, countsRes] = await Promise.all([
-    collectPages<Row>(async (from, to) => {
-      const { data, error } = await db
-        .from('appointments')
-        .select(
-          'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind',
-        )
+  const [rows, blockRows, hoursRes, holidaysRes, directoryRes, roomsRes, countsRes] =
+    await Promise.all([
+      collectPages<Row>(async (from, to) => {
+        const { data, error } = await db
+          .from('appointments')
+          .select(
+            'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, updated_at',
+          )
+          .eq('organization_id', org.id)
+          .gte('starts_at', range.from.toISOString())
+          .lt('starts_at', range.to.toISOString())
+          .order('starts_at')
+          .order('id')
+          .range(from, to)
+        if (error) fail('os atendimentos', error)
+        return data as Row[]
+      }),
+      collectPages<BlockRow>(async (from, to) => {
+        const { data, error } = await db
+          .from('agenda_blocks')
+          .select('id, professional_user_id, starts_at, ends_at, reason, series_id')
+          .eq('organization_id', org.id)
+          .gt('ends_at', range.from.toISOString())
+          .lt('starts_at', range.to.toISOString())
+          .order('starts_at')
+          .order('id')
+          .range(from, to)
+        if (error) fail('os bloqueios', error)
+        return data as BlockRow[]
+      }),
+      db
+        .from('business_hours')
+        .select('weekday, is_open, opens_at, closes_at')
+        .eq('organization_id', org.id),
+      db
+        .from('clinic_holidays')
+        .select('kind, holiday_key, name, month, day')
+        .eq('organization_id', org.id),
+      db.rpc('org_directory', { p_org: org.id }),
+      db
+        .from('rooms')
+        .select('id, name, capacity, archived_at')
         .eq('organization_id', org.id)
-        .gte('starts_at', range.from.toISOString())
-        .lt('starts_at', range.to.toISOString())
-        .order('starts_at')
-        .order('id')
-        .range(from, to)
-      if (error) fail('os atendimentos', error)
-      return data as Row[]
-    }),
-    db
-      .from('business_hours')
-      .select('weekday, is_open, opens_at, closes_at')
-      .eq('organization_id', org.id),
-    db
-      .from('clinic_holidays')
-      .select('kind, holiday_key, name, month, day')
-      .eq('organization_id', org.id),
-    db.rpc('org_directory', { p_org: org.id }),
-    db
-      .from('rooms')
-      .select('id, name, capacity, archived_at')
-      .eq('organization_id', org.id)
-      .order('name')
-      .order('id'),
-    db.rpc('agenda_day_counts', { p_org: org.id, p_from: monthStart, p_to: monthEnd }),
-  ])
+        .order('name')
+        .order('id'),
+      db.rpc('agenda_day_counts', { p_org: org.id, p_from: monthStart, p_to: monthEnd }),
+    ])
   if (hoursRes.error) fail('os horários', hoursRes.error)
   if (holidaysRes.error) fail('os feriados', holidaysRes.error)
   if (directoryRes.error) fail('a equipe', directoryRes.error)
@@ -210,11 +246,27 @@ export async function loadAgenda(
       durationMin: r.duration_min,
       status: r.status,
       charge: r.charge_kind,
+      updatedAt: r.updated_at,
       professionalId: r.professional_user_id,
       roomId: r.room_id,
       patient: name,
       patientShort: patient?.preferred_name?.trim() || name.split(/\s+/)[0],
       service: services.get(r.service_id) ?? names.service,
+    }
+  })
+
+  const blocks: AgendaBlock[] = blockRows.map((b) => {
+    const start = localParts(new Date(b.starts_at), org.timezone)
+    const end = localParts(new Date(b.ends_at), org.timezone)
+    return {
+      id: b.id,
+      professionalId: b.professional_user_id,
+      startDay: start.day,
+      startMin: start.minutes,
+      endDay: end.day,
+      endMin: end.minutes,
+      reason: b.reason,
+      seriesId: b.series_id,
     }
   })
 
@@ -266,9 +318,10 @@ export async function loadAgenda(
     month: query.month,
     days: range.days.map(dayOf),
     appointments,
+    blocks,
     professionals: professionalOptions(
       directoryRes.data as DirectoryEntry[],
-      appointments.map((a) => a.professionalId),
+      [...appointments, ...blocks].map((item) => item.professionalId),
       viewer,
       names.professional,
     ),

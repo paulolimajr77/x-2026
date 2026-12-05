@@ -82,6 +82,14 @@ export default async function AgendaPage({
           userId={user.id}
           canManageRooms={grants.has('clinic_settings.rooms_view')}
           schedule={schedule}
+          access={{
+            blocks: {
+              create: grants.get('agenda.blocks_create')?.scope ?? null,
+              edit: grants.get('agenda.blocks_edit')?.scope ?? null,
+              remove: grants.get('agenda.blocks_delete')?.scope ?? null,
+            },
+            move: grants.get('agenda.edit')?.scope ?? null,
+          }}
         />
       </ClinicScope>
     </main>

@@ -1,0 +1,211 @@
+// Bloqueios com repetição e o teclado da grade (tarefa 1.17), contra o Supabase LOCAL com o seed
+// (ver login.spec.ts). Clínica própria; março de 2027 (Lisboa ainda em UTC).
+import { expect, test, type Page } from '@playwright/test'
+import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
+import { db } from './helpers/db'
+import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
+
+test.describe.configure({ mode: 'serial' })
+
+const DEV_PASSWORD = 'senha-dev-local-123'
+const a = ptPT.agenda
+const b = ptPT.agenda.blocks
+const s = ptPT.agenda.schedule
+const ORG = '19e17000-0000-4000-8000-00000000000a'
+const ADMIN = {
+  userId: '19e17000-0000-4000-8000-000000000001',
+  orgId: ORG,
+  slug: 'e2e-bloqueios',
+  orgName: 'Clínica E2E Bloqueios',
+  email: 'bloqueios-admin.e2e@teste.local',
+  password: DEV_PASSWORD,
+  role: 'admin' as const,
+  fullName: 'Ana Gestora',
+}
+const PAULO = {
+  userId: '19e17000-0000-4000-8000-000000000002',
+  orgId: ORG,
+  email: 'bloqueios-paulo.e2e@teste.local',
+  password: DEV_PASSWORD,
+  role: 'Profissional' as const,
+  fullName: 'Dr. Paulo',
+  collaboratorType: 'health_professional' as const,
+}
+const SERVICE = '19e17000-0000-4000-8000-0000000000e1'
+const MARIA = '19e17000-0000-4000-8000-0000000000f1'
+const appt = (n: number) => `19e17000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`
+
+async function cleanup() {
+  await removeTempMember(ADMIN)
+  await db('delete from auth.users where id = $1', [PAULO.userId])
+}
+
+test.beforeAll(async () => {
+  await cleanup()
+  await createTempMember(ADMIN)
+  await db('update public.organizations set max_users = 10 where id = $1', [ORG])
+  await addTempPerson(PAULO)
+  await db(
+    `insert into public.services (id, organization_id, name, duration_min, sells_single,
+       single_price_cents) values ($1, $2, 'Fisioterapia', 60, true, 15000)`,
+    [SERVICE, ORG],
+  )
+  await db(
+    `insert into public.patients (id, organization_id, full_name, phone_e164)
+     values ($1, $2, 'Maria Bloqueio Teste', '+351912171001')`,
+    [MARIA, ORG],
+  )
+  // Quartas 3 e 17 de março, 09:00.
+  for (const day of [3, 17]) {
+    await db(
+      `insert into public.appointments (id, organization_id, patient_id, service_id,
+         professional_user_id, starts_at, duration_min, charge_kind, price_cents)
+       values ($1, $2, $3, $4, $5, $6, 60, 'single', 15000)`,
+      [
+        appt(day),
+        ORG,
+        MARIA,
+        SERVICE,
+        PAULO.userId,
+        `2027-03-${String(day).padStart(2, '0')}T09:00:00Z`,
+      ],
+    )
+  }
+})
+test.afterAll(cleanup)
+
+async function login(page: Page) {
+  await page.goto('/login')
+  await page.locator('input[type="email"]').fill(ADMIN.email)
+  await page.locator('input[type="password"]').fill(DEV_PASSWORD)
+  await page.locator('button[type="submit"]').first().click()
+  await expect(page.getByTestId('active-clinic-name')).toBeVisible()
+}
+
+const side = (page: Page) => page.getByTestId('side-panel')
+const card = (page: Page) =>
+  page.getByTestId('appointment-card').filter({ hasText: 'Maria Bloqueio' })
+const status = (page: Page) => page.getByTestId('agenda-keyboard-status')
+const blocks = () =>
+  db<{ n: number }>(
+    'select count(*)::int as n from public.agenda_blocks where organization_id = $1',
+    [ORG],
+  ).then((rows) => rows[0].n)
+const startOf = (id: string) =>
+  db<{ at: Date }>(
+    'select starts_at as at from public.appointments where id = $1 and organization_id = $2',
+    [id, ORG],
+  ).then((rows) => rows[0].at.toISOString())
+
+/** Foca a grade e desce até o horário (a página já tem de responder ao teclado). */
+async function cursorAt(page: Page, time: string) {
+  const grid = page.getByTestId('agenda-grid')
+  await expect(async () => {
+    await grid.blur()
+    await grid.focus()
+    await expect(status(page)).not.toBeEmpty({ timeout: 1000 })
+  }).toPass()
+  for (let i = 0; i < 48; i++) {
+    if ((await status(page).textContent())?.startsWith(time)) return
+    await page.keyboard.press('ArrowDown')
+  }
+  throw new Error(`horário ${time} não encontrado na grade`)
+}
+
+/** Pega o cartão com o teclado e desce `steps` meias horas antes de soltar. */
+async function moveCard(page: Page, steps: number) {
+  await expect(async () => {
+    await card(page).getByRole('button').focus()
+    await page.keyboard.press(' ')
+    await expect(page.getByTestId('agenda-cursor')).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  for (let i = 0; i < steps; i++) await page.keyboard.press('ArrowDown')
+  await page.keyboard.press(' ')
+}
+
+test('bloqueia as terças por cinco semanas', async ({ page }) => {
+  await login(page)
+  await page.goto('/agenda?v=day&d=2027-03-02')
+  await expect(async () => {
+    await page.getByRole('button', { name: ptPT.shell.moreActions }).click({ timeout: 2000 })
+    await page.getByRole('menuitem', { name: new RegExp(b.menu) }).click({ timeout: 2000 })
+    await expect(side(page)).toBeVisible({ timeout: 2000 })
+  }).toPass()
+  const panel = side(page)
+  await panel.getByRole('button', { name: b.tabs.repeat, exact: true }).click()
+  await panel.getByRole('button', { name: a.weekdaysShort.tue, exact: true }).click()
+  await panel.getByLabel(b.from, { exact: true }).fill('12:00')
+  await panel.getByLabel(b.to, { exact: true }).fill('13:00')
+  await panel.getByLabel(b.fromDate, { exact: true }).fill('2027-03-02')
+  await panel.getByLabel(b.untilDate, { exact: true }).fill('2027-03-30')
+  await expect(panel.getByTestId('block-count')).toContainText('5')
+  await panel.getByRole('button', { name: b.reasons.lunch, exact: true }).click()
+  await panel.getByRole('button', { name: b.submit, exact: true }).click()
+  await expect(page.getByTestId('agenda-notice')).toHaveText(b.created)
+  expect(await blocks()).toBe(5)
+  await expect(page.getByTestId('agenda-block')).toHaveCount(1)
+  await page.goto('/agenda?v=day&d=2027-03-30')
+  await expect(page.getByTestId('agenda-block')).toHaveCount(1)
+})
+
+test('Enter num horário livre abre o Agendar; dentro do bloco aparece o aviso', async ({
+  page,
+}) => {
+  await login(page)
+  await page.goto('/agenda?v=day&d=2027-03-09')
+  await cursorAt(page, '12:00')
+  await page.keyboard.press('Enter')
+  const panel = side(page)
+  await expect(panel.getByLabel(s.when.start, { exact: true })).toHaveValue('12:00')
+  await panel.getByPlaceholder(ptPT.patients.picker.placeholder).fill('Maria')
+  await panel.getByRole('button', { name: /Maria Bloqueio Teste/ }).click()
+  await panel.getByLabel(s.service, { exact: true }).selectOption({ label: 'Fisioterapia' })
+  await panel.getByLabel(s.when.professional, { exact: true }).selectOption({ label: 'Dr. Paulo' })
+  await panel.getByRole('radio', { name: s.charge.courtesy }).click()
+  await panel.getByRole('button', { name: s.submit, exact: true }).click()
+  await expect(panel.getByTestId('schedule-issues')).toContainText(s.issues.blocked)
+})
+
+test('remarcar pelo teclado de 09:00 para 11:00 continua lá depois de recarregar', async ({
+  page,
+}) => {
+  await login(page)
+  await page.goto('/agenda?v=day&d=2027-03-03')
+  await moveCard(page, 4)
+  await expect(page.getByTestId('agenda-notice')).toHaveText(a.move.moved)
+  await page.reload()
+  await expect(card(page)).toContainText('11:00')
+  expect(await startOf(appt(3))).toBe('2027-03-03T11:00:00.000Z')
+})
+
+test('mover para dentro de um bloqueio pede confirmação', async ({ page }) => {
+  await db(
+    `insert into public.agenda_blocks (organization_id, professional_user_id, starts_at, ends_at)
+     values ($1, $2, '2027-03-17T12:00:00Z', '2027-03-17T13:00:00Z')`,
+    [ORG, PAULO.userId],
+  )
+  await login(page)
+  await page.goto('/agenda?v=day&d=2027-03-17')
+  await moveCard(page, 6)
+  await expect(page.getByTestId('agenda-move-issues')).toContainText(s.issues.blocked)
+  expect(await startOf(appt(17))).toBe('2027-03-17T09:00:00.000Z')
+  await page.getByRole('button', { name: a.move.confirm, exact: true }).click()
+  await expect(page.getByTestId('agenda-notice')).toHaveText(a.move.moved)
+  expect(await startOf(appt(17))).toBe('2027-03-17T12:00:00.000Z')
+})
+
+test('excluir a série tira os cinco bloqueios', async ({ page }) => {
+  await login(page)
+  await page.goto('/agenda?v=day&d=2027-03-23')
+  await expect(async () => {
+    await page.getByTestId('agenda-block').getByRole('button').click({ timeout: 2000 })
+    await expect(side(page)).toBeVisible({ timeout: 2000 })
+  }).toPass()
+  const panel = side(page)
+  await panel.getByLabel(b.scope.label, { exact: true }).selectOption('series')
+  await panel.getByRole('button', { name: b.remove, exact: true }).click()
+  await panel.getByRole('button', { name: b.confirmRemove, exact: true }).click()
+  await expect(page.getByTestId('agenda-notice')).toHaveText(b.removed)
+  // Fica só o bloqueio avulso do dia 17.
+  expect(await blocks()).toBe(1)
+})

@@ -1,6 +1,16 @@
 'use client'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
+import { useState } from 'react'
+import type { GridBlock } from '@/lib/agenda/grid-move'
+import {
+  agendaKeyReducer,
+  cardAt,
+  initialKeyState,
+  type AgendaKey,
+  type KeyGrid,
+  type KeyState,
+} from '@/lib/agenda/keyboard'
 import { capOverlaps, layoutDay } from '@/lib/agenda/layout'
 import type { AgendaAppointment } from '@/lib/agenda/read'
 import { agendaHref, clockTime, type Professional } from '@/lib/agenda/view'
@@ -20,6 +30,8 @@ export type GridColumn = {
   /** Aviso do dia (feriado). */
   warning?: string | null
   items: AgendaAppointment[]
+  /** Bloqueios do dia a desenhar nesta coluna. */
+  blocks?: GridBlock[]
   /** Com este dia, corta o que passar de `capMax` lado a lado e o "+N" abre o Dia. */
   capDay?: string
   /** Quantos lado a lado antes do corte (3; menos em coluna muito estreita). */
@@ -30,6 +42,86 @@ export type GridColumn = {
 
 /** Horário livre clicado: o dia, a hora e, conforme a coluna, o profissional ou a sala. */
 export type FreeSlot = NonNullable<GridColumn['slot']> & { time: string }
+
+/** O que a grade faz além de abrir e agendar. */
+export type GridActions = {
+  /** Quem pode editar ou excluir bloqueios. */
+  onBlock?: (id: string) => void
+  /** Pode remarcar este atendimento. */
+  canMove?: (appointment: AgendaAppointment) => boolean
+  /** Soltou numa coluna que aceita horário. */
+  onMove?: (id: string, slot: NonNullable<GridColumn['slot']>, startMin: number) => void
+}
+
+const HATCH =
+  'repeating-linear-gradient(135deg, var(--sf2) 0 6px, color-mix(in srgb, var(--ln) 80%, transparent) 6px 8px)'
+
+const KEYS: readonly string[] = [
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Enter',
+  ' ',
+  'Escape',
+]
+
+/**
+ * Bloqueio na grade, hachurado. Na coluna de um profissional o bloco inteiro abre a edição; na
+ * coluna de vários, só o rótulo, para o horário dos outros continuar clicável.
+ */
+function BlockItem({
+  block,
+  name,
+  bounds,
+  whole,
+  onBlock,
+}: {
+  block: GridBlock
+  name: string
+  bounds: Bounds
+  whole: boolean
+  onBlock?: (id: string) => void
+}) {
+  const t = useTranslations('agenda.blocks')
+  const startMin = Math.max(block.startMin, bounds.startMin)
+  if (Math.min(block.endMin, bounds.endMin) <= startMin) return null
+  const label = t('cardLabel', {
+    name,
+    start: clockTime(block.startMin),
+    end: clockTime(block.endMin),
+  })
+  const text = (
+    <span className="block truncate rounded bg-card/90 px-1 text-[0.8em] font-bold">
+      {t('blocked')} · {name}
+    </span>
+  )
+  const button = 'flex cursor-pointer items-start text-left focus-visible:-outline-offset-2'
+  return (
+    <li
+      data-testid="agenda-block"
+      title={label}
+      className={cn(
+        'absolute inset-x-0 overflow-hidden border-y border-dashed text-muted-foreground',
+        !whole && 'pointer-events-none',
+      )}
+      style={{ ...down(bounds, startMin, block.endMin), backgroundImage: HATCH }}
+    >
+      {onBlock ? (
+        <button
+          type="button"
+          aria-label={label}
+          onClick={() => onBlock(block.id)}
+          className={cn(button, 'p-1', whole ? 'size-full' : 'pointer-events-auto max-w-full')}
+        >
+          {text}
+        </button>
+      ) : (
+        <span className="block p-1">{text}</span>
+      )}
+    </li>
+  )
+}
 
 /** Posição horizontal na coluna: sozinho tem 4 px de margem; lado a lado, 2 px. */
 function across(col: number, cols: number): React.CSSProperties {
@@ -49,12 +141,17 @@ function Column({
   professionals,
   onSlot,
   onOpen,
+  onBlock,
+  cursor,
 }: {
   column: GridColumn
   bounds: Bounds
   professionals: ReadonlyMap<string, Professional>
   onSlot?: (slot: FreeSlot) => void
   onOpen: (id: string) => void
+  onBlock?: (id: string) => void
+  /** O horário em foco pelo teclado (ou para onde a peça está indo). */
+  cursor: { startMin: number; endMin: number; moving: boolean } | null
 }) {
   const t = useTranslations('agenda')
   const items = column.items.map((a) => ({
@@ -98,6 +195,16 @@ function Column({
         backgroundPosition: `0 -${offset}px`,
       }}
     >
+      {column.blocks?.map((b) => (
+        <BlockItem
+          key={b.id}
+          block={b}
+          name={professionals.get(b.professionalId)?.name ?? ''}
+          bounds={bounds}
+          whole={Boolean(slot?.professionalId)}
+          onBlock={onBlock}
+        />
+      ))}
       {column.items
         .filter((a) => shown.has(a.id))
         .map((a) => {
@@ -138,6 +245,17 @@ function Column({
           </Link>
         </li>
       ))}
+      {cursor ? (
+        <li
+          aria-hidden="true"
+          data-testid="agenda-cursor"
+          className={cn(
+            'pointer-events-none absolute inset-x-0.5 z-[2] rounded-lg border-2 border-brand',
+            cursor.moving && 'border-dashed bg-primary-soft/60',
+          )}
+          style={down(bounds, cursor.startMin, cursor.endMin)}
+        />
+      ) : null}
     </ul>
   )
 }
@@ -153,6 +271,9 @@ export function TimeGrid({
   widths,
   onSlot,
   onOpen,
+  onBlock,
+  canMove,
+  onMove,
 }: {
   columns: GridColumn[]
   bounds: Bounds
@@ -163,7 +284,115 @@ export function TimeGrid({
   onSlot?: (slot: FreeSlot) => void
   /** Clicar num atendimento abre o painel dele. */
   onOpen: (id: string) => void
-}) {
+} & GridActions) {
+  const t = useTranslations('agenda.keyboard')
+  const grid: KeyGrid = {
+    columns: Math.max(columns.length, 1),
+    startMin: bounds.startMin,
+    endMin: bounds.endMin,
+    cards: columns.flatMap((c, col) =>
+      c.items.map((a) => ({
+        id: a.id,
+        col,
+        startMin: a.startMin,
+        endMin: a.startMin + a.durationMin,
+      })),
+    ),
+  }
+  const [stored, setKeys] = useState<KeyState>(() => initialKeyState(grid))
+  const [focused, setFocused] = useState(false)
+  // Trocou o período ou a visão: o horário em foco pode não existir mais.
+  const keys =
+    stored.cursor.col < grid.columns &&
+    stored.cursor.min >= grid.startMin &&
+    stored.cursor.min < grid.endMin
+      ? stored
+      : initialKeyState(grid)
+  const find = (id: string) => columns.flatMap((c) => c.items).find((a) => a.id === id)
+  const movable = (id: string) => {
+    const found = find(id)
+    return Boolean(found && onMove && canMove?.(found))
+  }
+
+  const press = (key: AgendaKey) => {
+    const card = cardAt(grid, keys.cursor.col, keys.cursor.min)
+    if (key === ' ' && !keys.moving && card && !movable(card.id)) return
+    const next = agendaKeyReducer(keys, key, grid)
+    setKeys(next)
+    const action = next.action
+    if (!action) return
+    if (action.type === 'open') onOpen(action.id)
+    else if (action.type === 'schedule') {
+      const slot = columns[action.col]?.slot
+      if (slot) onSlot?.({ ...slot, time: clockTime(action.min) })
+    } else {
+      const slot = columns[action.to.col]?.slot
+      if (slot) onMove?.(action.id, slot, action.to.startMin)
+    }
+  }
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!KEYS.includes(event.key)) return
+    if (event.target === event.currentTarget) {
+      event.preventDefault()
+      press(event.key as AgendaKey)
+      return
+    }
+    // Espaço com o foco num cartão: pega aquele atendimento para mover.
+    if (event.key !== ' ') return
+    const id = (event.target as HTMLElement).closest<HTMLElement>('[data-appointment-id]')?.dataset
+      .appointmentId
+    const card = grid.cards.find((c) => c.id === id)
+    if (!card || !movable(card.id)) return
+    event.preventDefault()
+    const line = Math.floor((card.startMin - grid.startMin) / SLOT) * SLOT + grid.startMin
+    setKeys({
+      cursor: { col: card.col, min: line },
+      moving: {
+        id: card.id,
+        col: card.col,
+        startMin: card.startMin,
+        from: { col: card.col, startMin: card.startMin },
+      },
+      action: null,
+    })
+    event.currentTarget.focus()
+  }
+
+  const moving = keys.moving
+  const movingCard = moving ? grid.cards.find((c) => c.id === moving.id) : undefined
+  const cursorIn = (col: number) => {
+    if (!focused) return null
+    if (moving && movingCard) {
+      return moving.col === col
+        ? {
+            startMin: moving.startMin,
+            endMin: moving.startMin + movingCard.endMin - movingCard.startMin,
+            moving: true,
+          }
+        : null
+    }
+    return keys.cursor.col === col
+      ? { startMin: keys.cursor.min, endMin: keys.cursor.min + SLOT, moving: false }
+      : null
+  }
+  const announce = () => {
+    const column = columns[moving ? moving.col : keys.cursor.col]
+    if (!column) return ''
+    const where = `${column.title}, ${column.subtitle}`
+    if (moving) {
+      return t('moving', {
+        patient: find(moving.id)?.patient ?? '',
+        time: clockTime(moving.startMin),
+        column: where,
+      })
+    }
+    const card = cardAt(grid, keys.cursor.col, keys.cursor.min)
+    const time = clockTime(keys.cursor.min)
+    return card
+      ? t('busy', { time, column: where, patient: find(card.id)?.patient ?? '' })
+      : t('free', { time, column: where })
+  }
   const hours: number[] = []
   for (let m = bounds.startMin; m < bounds.endMin; m += SLOT) {
     if (m % 60 === 0 || m === bounds.startMin) hours.push(m)
@@ -171,7 +400,24 @@ export function TimeGrid({
   const n = columns.length
 
   return (
-    <div className="overflow-x-auto border-t" data-testid="agenda-grid">
+    <div
+      className="overflow-x-auto border-t focus-visible:outline-2 focus-visible:-outline-offset-2"
+      data-testid="agenda-grid"
+      role="application"
+      aria-label={t('grid')}
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      onFocus={(event) => setFocused(event.target === event.currentTarget)}
+      onBlur={(event) => {
+        if (event.target !== event.currentTarget) return
+        setFocused(false)
+        // Saiu da grade com a peça na mão: volta ao lugar.
+        if (moving) setKeys({ ...keys, moving: null, action: null })
+      }}
+    >
+      <p className="sr-only" aria-live="polite" data-testid="agenda-keyboard-status">
+        {focused ? announce() : ''}
+      </p>
       <div
         className={cn('grid [--hours:52px] max-tab:[--hours:44px]', widths)}
         style={{
@@ -217,9 +463,11 @@ export function TimeGrid({
             </span>
           ))}
         </div>
-        {columns.map((c) => (
+        {columns.map((c, index) => (
           <Column
             key={c.key}
+            onBlock={onBlock}
+            cursor={cursorIn(index)}
             column={c}
             bounds={bounds}
             professionals={professionals}

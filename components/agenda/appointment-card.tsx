@@ -48,6 +48,7 @@ export function AppointmentCard({
   return (
     <li
       data-testid="appointment-card"
+      data-appointment-id={a.id}
       data-status={a.status}
       title={full}
       className={cn(
