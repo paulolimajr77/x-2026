@@ -48,9 +48,9 @@ describe('isEnding — plano', () => {
   it('ignora remaining e validUntil', () => {
     expect(isEnding(plan({ periodEnd: '2027-04-04', remaining: 0 }), TODAY, false)).toBe(false)
     expect(isEnding(plan({ periodEnd: '2027-03-20', remaining: 0 }), TODAY, false)).toBe(true)
-    expect(isEnding(plan({ periodEnd: '2027-04-04', validUntil: '2027-03-20' }), TODAY, false)).toBe(
-      false,
-    )
+    expect(
+      isEnding(plan({ periodEnd: '2027-04-04', validUntil: '2027-03-20' }), TODAY, false),
+    ).toBe(false)
   })
 })
 
