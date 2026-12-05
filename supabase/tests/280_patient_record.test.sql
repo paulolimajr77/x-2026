@@ -1,6 +1,6 @@
 -- Ficha do paciente (tarefa 1.11): revelação do documento e resumo.
 begin;
-select plan(10);
+select plan(12);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a2800000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-280-a', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon', 10),
@@ -84,6 +84,23 @@ values ('28000000-0000-4000-8000-0000000000c1', 'a2800000-0000-4000-8000-0000000
 set local role authenticated;
 select pg_temp.act_as('1');
 select is(public.patient_summary('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1') #>> '{sales,0,valid_until}', '2027-06-30', 'validade do pacote no resumo');
+
+-- paciente com atendimento em aberto não é arquivado
+reset role;
+insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
+  starts_at, duration_min, status, charge_kind)
+values ('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1', '28000000-0000-4000-8000-0000000000e1', '28000000-0000-4000-8000-000000000002',
+  timestamptz '2027-03-01 09:00+00', 60, 'scheduled', 'courtesy');
+set local role authenticated;
+select pg_temp.act_as('1');
+select throws_ok($$ update public.patients set archived_at = now() where organization_id = 'a2800000-0000-4000-8000-00000000000a' and id = 'f2800000-0000-4000-8000-0000000000a1' $$,
+  '23514', 'patient_has_open_appointments', 'com atendimento em aberto não arquiva');
+reset role;
+update public.appointments set status = 'cancelled' where organization_id = 'a2800000-0000-4000-8000-00000000000a' and patient_id = 'f2800000-0000-4000-8000-0000000000a1';
+set local role authenticated;
+select pg_temp.act_as('1');
+select lives_ok($$ update public.patients set archived_at = now() where organization_id = 'a2800000-0000-4000-8000-00000000000a' and id = 'f2800000-0000-4000-8000-0000000000a1' $$,
+  'sem atendimento em aberto arquiva');
 
 -- anon não executa
 reset role;
