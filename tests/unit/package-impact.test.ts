@@ -83,8 +83,8 @@ describe('packageImpact', () => {
   })
 
   it('agendado preserva o restante mesmo com uma sessão só', () => {
-    expect(packageImpact({ remaining: 1, scheduled: 2, unscheduled: 1 }, 'scheduled').after).toEqual(
-      { remaining: 1, scheduled: 3, unscheduled: 0 },
-    )
+    expect(
+      packageImpact({ remaining: 1, scheduled: 2, unscheduled: 1 }, 'scheduled').after,
+    ).toEqual({ remaining: 1, scheduled: 3, unscheduled: 0 })
   })
 })
