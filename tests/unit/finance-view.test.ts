@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildColumn, filterEntries, type FinanceEntry } from '@/lib/finance/view'
+import { buildColumn, filterEntries, signedCents, type FinanceEntry } from '@/lib/finance/view'
 
 const entry = (id: string, over: Partial<FinanceEntry> = {}): FinanceEntry => ({
   id,
@@ -14,6 +14,7 @@ const entry = (id: string, over: Partial<FinanceEntry> = {}): FinanceEntry => ({
   paidMethod: null,
   patientId: null,
   patientName: null,
+  saleId: null,
   supplierName: null,
   installmentNumber: null,
   installmentCount: null,
@@ -61,5 +62,30 @@ describe('buildColumn', () => {
   it('a ordem pelo vencimento inverte', () => {
     const desc = buildColumn(list, 'income', '2027-03-10', 'desc')
     expect(ids(desc.attention)).toEqual(['2', '3'])
+  })
+})
+
+describe('totais por grupo e "Em dia"', () => {
+  const column = buildColumn(list, 'income', '2027-03-10', 'asc')
+  it('cada grupo soma os seus lançamentos', () => {
+    expect(column.attentionCents).toBe(600)
+    expect(column.upcomingCents).toBe(100)
+    expect(column.paidCents).toBe(800)
+  })
+  it('com algo vencido ou vencendo hoje não está em dia; sem isso, está', () => {
+    expect(column.upToDate).toBe(false)
+    const calm = buildColumn(list, 'income', '2027-02-01', 'asc')
+    expect(calm.attention).toEqual([])
+    expect(calm.upToDate).toBe(true)
+  })
+  it('coluna vazia não é "em dia": mostra o texto de vazio', () => {
+    expect(buildColumn([], 'income', '2027-03-10', 'asc').upToDate).toBe(false)
+  })
+})
+
+describe('signedCents', () => {
+  it('despesa vai com sinal de menos; receita não muda', () => {
+    expect(signedCents('expense', 80000)).toBe(-80000)
+    expect(signedCents('income', 80000)).toBe(80000)
   })
 })

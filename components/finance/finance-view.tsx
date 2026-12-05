@@ -4,7 +4,7 @@
 import { ChevronLeftIcon, ChevronRightIcon, SearchIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import { useState, useTransition } from 'react'
+import { useRef, useState, useTransition } from 'react'
 import { CenterDialog } from '@/components/layout/CenterDialog'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
@@ -13,9 +13,11 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { deleteEntry } from '@/lib/finance/actions'
+import { deleteEntry, getEntryContact } from '@/lib/finance/actions'
+import type { MenuPermissions } from '@/lib/finance/menu'
 import type { EntryKind } from '@/lib/finance/schema'
 import { monthOf, shiftMonth } from '@/lib/finance/status'
+import { waLink } from '@/lib/finance/wa-link'
 import {
   buildColumn,
   filterEntries,
@@ -26,14 +28,31 @@ import {
 import { EntriesColumn, type EntryActions } from './entries-columns'
 import { EntryPanel } from './entry-panel'
 import { MarkPaidPanel } from './mark-paid-panel'
-import { money, useFinanceText, type CategoryOption, type MethodOption, type Money } from './shared'
+import { ReopenDialog } from './reopen-dialog'
+import { SaleSummaryPanel } from './sale-summary-panel'
+import {
+  fullDay,
+  money,
+  useFinanceText,
+  type CategoryOption,
+  type MethodOption,
+  type Money,
+} from './shared'
 
-export type MonthSummary = { receivableCents: number; payableCents: number; resultCents: number }
+export type MonthSummary = {
+  receivableCents: number
+  payableCents: number
+  resultCents: number
+  overdueReceivableCents: number
+  overduePayableCents: number
+}
 
 type Open =
   | { panel: 'entry'; kind: EntryKind; entry: FinanceEntry | null }
   | { panel: 'pay'; entry: FinanceEntry }
   | { panel: 'delete'; entry: FinanceEntry }
+  | { panel: 'reopen'; entry: FinanceEntry }
+  | { panel: 'sale'; saleId: string }
   | null
 
 const href = (month: string) => `/financeiro/lancamentos?mes=${month}`
@@ -95,6 +114,7 @@ export function FinanceView({
   categories,
   methods,
   money: format,
+  clinicName,
   can,
 }: {
   month: string
@@ -105,10 +125,13 @@ export function FinanceView({
   categories: CategoryOption[]
   methods: MethodOption[]
   money: Money
-  can: { create: boolean; edit: boolean; delete: boolean; viewPatients: boolean }
+  clinicName: string
+  can: MenuPermissions & { create: boolean; viewPatients: boolean }
 }) {
   const t = useTranslations('finance')
-  const { categoryLabel } = useFinanceText()
+  const { categoryLabel, message } = useFinanceText()
+  const clinic = useRenderedClinic()
+  const [notice, setNotice] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [order, setOrder] = useState<SortOrder>('asc')
@@ -124,13 +147,63 @@ export function FinanceView({
   // Vencidos do mês inteiro, sem o filtro da tela.
   const overdue = (kind: EntryKind) => buildColumn(entries, kind, today, 'asc').overdueCount
 
+  /**
+   * Cobrar pelo WhatsApp. O navegador só deixa abrir uma aba num clique, e não depois de um
+   * "await": por isso a aba abre em branco AGORA, no clique, e o endereço é posto quando o
+   * contato chega (ou a aba fecha, se falhar). O vínculo com esta página é cortado logo na
+   * abertura (equivale ao "noopener", que não dá para usar aqui porque devolveria null).
+   */
+  // Cobrança em andamento: um segundo clique antes da resposta não abre outra aba.
+  const charging = useRef(false)
+  const chargeWhatsApp = (entry: FinanceEntry) => {
+    if (charging.current) return
+    setNotice(null)
+    const tab = window.open('', '_blank')
+    if (!tab) {
+      setNotice('popupBlocked')
+      return
+    }
+    tab.opener = null
+    charging.current = true
+    void (async () => {
+      try {
+        const contact = await getEntryContact(clinic, entry.id)
+        if (!contact.ok) {
+          tab.close()
+          setNotice(contact.error)
+          return
+        }
+        // Carregado só aqui: os dois idiomas do texto não pesam na tela principal.
+        const { chargeMessage } = await import('@/lib/finance/charge-message')
+        const text = chargeMessage(
+          {
+            firstName: contact.firstName,
+            clinicName,
+            amount: money(entry.amountCents, format),
+            dueDate: fullDay(entry.dueDate, format.locale),
+          },
+          format.locale,
+        )
+        tab.location.href = waLink(contact.phoneE164, text)
+      } catch {
+        tab.close()
+        setNotice('generic')
+      } finally {
+        charging.current = false
+      }
+    })()
+  }
+
   const actions: EntryActions = {
-    canEdit: can.edit,
-    canDelete: can.delete,
-    canViewPatients: can.viewPatients,
+    can,
     onEdit: (entry) => setOpen({ panel: 'entry', kind: entry.kind, entry }),
     onMarkPaid: (entry) => setOpen({ panel: 'pay', entry }),
     onDelete: (entry) => setOpen({ panel: 'delete', entry }),
+    onReopen: (entry) => setOpen({ panel: 'reopen', entry }),
+    onChargeWhatsApp: chargeWhatsApp,
+    onViewSale: (entry) => {
+      if (entry.saleId) setOpen({ panel: 'sale', saleId: entry.saleId })
+    },
   }
 
   const card = (testId: string, label: string, cents: number, note: string) => (
@@ -140,8 +213,10 @@ export function FinanceView({
       <p className="text-xs text-muted-foreground">{note}</p>
     </Card>
   )
-  const overdueNote = (count: number) =>
-    count === 0 ? t('cards.noOverdue') : t('cards.overdue', { count })
+  const overdueNote = (count: number, cents: number) =>
+    count === 0
+      ? t('cards.noOverdue')
+      : t('cards.overdueDetail', { count, amount: money(cents, format) })
 
   return (
     <>
@@ -201,13 +276,13 @@ export function FinanceView({
             'card-receivable',
             t('cards.receivable'),
             summary.receivableCents,
-            overdueNote(overdue('income')),
+            overdueNote(overdue('income'), summary.overdueReceivableCents),
           )}
           {card(
             'card-payable',
             t('cards.payable'),
             summary.payableCents,
-            overdueNote(overdue('expense')),
+            overdueNote(overdue('expense'), summary.overduePayableCents),
           )}
           {card('card-result', t('cards.result'), summary.resultCents, t('cards.resultHint'))}
         </section>
@@ -252,6 +327,12 @@ export function FinanceView({
           </Button>
         </div>
 
+        {notice ? (
+          <Alert variant="danger" role="alert" data-testid="finance-notice">
+            {message(notice)}
+          </Alert>
+        ) : null}
+
         <div className="grid items-start gap-3.5 desk:grid-cols-2">
           {(['income', 'expense'] as const).map((kind) => (
             <EntriesColumn
@@ -291,6 +372,12 @@ export function FinanceView({
           money={format}
           onClose={close}
         />
+      ) : null}
+      {open?.panel === 'reopen' ? (
+        <ReopenDialog entry={open.entry} money={format} onClose={close} />
+      ) : null}
+      {open?.panel === 'sale' ? (
+        <SaleSummaryPanel saleId={open.saleId} money={format} onClose={close} />
       ) : null}
       {open?.panel === 'delete' ? (
         <DeleteDialog entry={open.entry} money={format} onClose={close} />

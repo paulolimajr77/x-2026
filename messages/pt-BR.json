@@ -1818,6 +1818,7 @@
     "subtitle": "Receitas e despesas da clínica, mês a mês, pelo vencimento.",
     "newIncome": "Nova receita",
     "newExpense": "Nova despesa",
+    "chargeMessage": "Olá, {firstName}! Aqui é da {clinicName}. Passando para lembrar do pagamento de {amount}, com vencimento em {dueDate}. Se já pagou, é só desconsiderar esta mensagem. Agradecemos!",
     "month": {
       "previous": "Mês anterior",
       "next": "Próximo mês",
@@ -1830,7 +1831,7 @@
       "result": "Resultado previsto",
       "resultHint": "Entradas menos saídas, com pendentes",
       "noOverdue": "Nenhum vencido neste mês",
-      "overdue": "{count, plural, one {# vencido neste mês} other {# vencidos neste mês}}"
+      "overdueDetail": "{count, plural, one {# vencido · {amount}} other {# vencidos · {amount}}}"
     },
     "filters": {
       "search": "Paciente ou descrição",
@@ -1843,7 +1844,7 @@
       "income": "A receber",
       "expense": "A pagar",
       "open": "{amount} em aberto",
-      "attention": "Precisam de atenção · {count}",
+      "attention": "Precisam de atenção",
       "dueToday": "{count} hoje",
       "upcoming": "A vencer",
       "received": "Recebidos",
@@ -1851,7 +1852,9 @@
       "earlierOverdue": "{count, plural, one {# vencido em meses anteriores ({amount})} other {# vencidos em meses anteriores ({amount})}}",
       "emptyIncome": "Nenhuma receita neste mês",
       "emptyExpense": "Nenhuma despesa neste mês",
-      "noResults": "Nada encontrado com esses filtros"
+      "noResults": "Nada encontrado com esses filtros",
+      "groupTotal": "{label} · {count} · {amount}",
+      "upToDate": "Em dia"
     },
     "item": {
       "dueToday": "Vence hoje · {date}",
@@ -1870,7 +1873,13 @@
       "viewPatient": "Ver paciente",
       "delete": "Excluir lançamento",
       "installment": "Parcela {n}/{total}",
-      "fixed": "Repetição fixa"
+      "fixed": "Repetição fixa",
+      "dueBadge": "{kind, select, overdue {{days, plural, one {Vencido há # dia} other {Vencido há # dias}}} today {Vence hoje} soon {{days, plural, one {Vence em # dia} other {Vence em # dias}}} other {}}",
+      "fixedEvery": "Fixa · {interval, select, weekly {semanal} biweekly {quinzenal} monthly {mensal} bimonthly {bimestral} quarterly {trimestral} semiannual {semestral} annual {anual} other {}}",
+      "chargeWhatsApp": "Cobrar pelo WhatsApp",
+      "viewSale": "Ver venda",
+      "receipt": "Gerar recibo",
+      "reopen": "Voltar para pendente"
     },
     "panel": {
       "newIncome": "Nova receita",
@@ -1985,7 +1994,62 @@
       "categoryArchived": "Essa categoria está arquivada. Escolha outra.",
       "alreadyPaid": "Esse lançamento já estava pago.",
       "duplicateName": "Já existe uma categoria com esse nome.",
-      "categoryName": "Informe um nome de até 40 caracteres."
+      "categoryName": "Informe um nome de até 40 caracteres.",
+      "entryNotPaid": "Esse lançamento não está pago, então não há o que voltar.",
+      "receiptUnavailable": "Não foi possível gerar o recibo deste lançamento.",
+      "noContact": "Este paciente não tem telefone cadastrado.",
+      "popupBlocked": "O navegador bloqueou a nova aba. Permita janelas desta página e tente de novo."
+    },
+    "reopen": {
+      "title": "Voltar para pendente?",
+      "textIncome": "O lançamento volta a ficar em aberto e o recebimento de {date} é desfeito. Fica registrado quem fez.",
+      "textExpense": "O lançamento volta a ficar em aberto e o pagamento de {date} é desfeito. Fica registrado quem fez.",
+      "confirm": "Voltar para pendente",
+      "cancel": "Cancelar"
+    },
+    "sale": {
+      "title": "Venda",
+      "loading": "Carregando a venda…",
+      "patient": "Paciente",
+      "service": "Serviço",
+      "kind": "Tipo",
+      "kinds": {
+        "package": "Pacote",
+        "plan": "Plano"
+      },
+      "quantity": "Quantidade",
+      "total": "Total",
+      "paymentMode": "Pagamento",
+      "paymentModes": {
+        "upfront": "À vista",
+        "installments": "Parcelado",
+        "per_session": "Por atendimento"
+      },
+      "soldOn": "Vendida em",
+      "cancelled": "Venda cancelada em {date}",
+      "balanceTitle": "Saldo de atendimentos",
+      "consumed": "Realizados",
+      "scheduled": "Marcados",
+      "remaining": "Restantes",
+      "unscheduled": "Sem marcar",
+      "installmentsTitle": "Parcelas",
+      "installment": "{n}/{count}",
+      "installmentDue": "vence em {date}",
+      "states": {
+        "paid": "paga",
+        "overdue": "vencida",
+        "upcoming": "a vencer"
+      }
+    },
+    "receipt": {
+      "title": "Recibo",
+      "body": "Recebemos de {payer}{hasTaxId, select, yes {, documento {taxId},} other {}} a quantia de {amount}, referente a {description}, pago em {date}{hasMethod, select, yes { por {method}} other {}}.",
+      "footer": "Este documento não substitui a nota fiscal.",
+      "placeDate": "{place}, {date}",
+      "dateOnly": "{date}",
+      "signature": "Assinatura · {clinic}",
+      "clinicTaxId": "Documento: {taxId}",
+      "print": "Imprimir ou salvar em PDF"
     }
   },
   "sales": {

@@ -161,6 +161,10 @@ test('despesa fixa mensal e receita parcelada: os meses, o 28/02 e o "Pago"', as
   await panel(page).locator('select[name="paid_method"]').selectOption('mbway')
   await save(page, f.item.confirmPayment)
   await expect(panel(page)).toHaveCount(0)
+  // O grupo de pagos começa recolhido (1.21c): abre para ver o lançamento.
+  await column(page, 'expense')
+    .getByRole('button', { name: /^Pagos/ })
+    .click()
   await expect(entries(page, 'expense').getByText(f.item.paid, { exact: true })).toBeVisible()
   await expect(page.getByTestId('card-payable')).toContainText('0,00')
   // Só há a despesa no mês: o resultado previsto é negativo, com o sinal.
@@ -382,6 +386,10 @@ test('enviar o mesmo formulário duas vezes grava uma vez só, sem erro', async 
 test('num lançamento já pago, a edição corrige a forma usada', async ({ page }) => {
   await login(page, OWNER.email)
   await page.goto('/financeiro/lancamentos?mes=2027-07')
+  // Recebido: o grupo começa recolhido (1.21c), abre para ver o lançamento.
+  await column(page, 'income')
+    .getByRole('button', { name: /^Recebidos/ })
+    .click()
   await entries(page, 'income').getByTestId('entry-menu').click()
   await page.getByRole('menuitem', { name: f.item.edit }).click()
   const p = panel(page)

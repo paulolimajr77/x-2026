@@ -17,6 +17,8 @@ export type FinanceEntry = {
   paidMethod: string | null
   patientId: string | null
   patientName: string | null
+  /** Venda de origem (o menu mostra "Ver venda" só quando há). */
+  saleId: string | null
   supplierName: string | null
   installmentNumber: number | null
   installmentCount: number | null
@@ -56,8 +58,17 @@ export type Column = {
   overdueCount: number
   dueTodayCount: number
   openCents: number
+  /** Soma de cada grupo (valores positivos; o sinal da despesa é da tela, ver signedCents). */
+  attentionCents: number
+  upcomingCents: number
+  paidCents: number
+  /** Nada vencido nem vencendo hoje, e a coluna não está vazia ("Em dia"). */
+  upToDate: boolean
   count: number
 }
+
+/** O valor com o sinal da natureza: despesa sai negativa, receita não muda. */
+export const signedCents = (kind: EntryKind, cents: number) => (kind === 'expense' ? -cents : cents)
 
 export function buildColumn(
   entries: readonly FinanceEntry[],
@@ -81,21 +92,30 @@ export function buildColumn(
     overdueCount: 0,
     dueTodayCount: 0,
     openCents: 0,
+    attentionCents: 0,
+    upcomingCents: 0,
+    paidCents: 0,
+    upToDate: false,
     count: mine.length,
   }
   for (const e of mine) {
     const state = entryState(e, today)
     if (state === 'paid') {
       column.paid.push(e)
+      column.paidCents += e.amountCents
       continue
     }
     column.openCents += e.amountCents
-    if (state === 'upcoming') column.upcoming.push(e)
-    else {
+    if (state === 'upcoming') {
+      column.upcoming.push(e)
+      column.upcomingCents += e.amountCents
+    } else {
       column.attention.push(e)
+      column.attentionCents += e.amountCents
       if (state === 'overdue') column.overdueCount += 1
       else column.dueTodayCount += 1
     }
   }
+  column.upToDate = column.count > 0 && column.attention.length === 0
   return column
 }
