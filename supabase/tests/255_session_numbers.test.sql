@@ -15,7 +15,7 @@ select app.seed_default_roles(id) from public.organizations where slug like 'tes
 
 insert into auth.users (id, email)
 select ('25500000-0000-4000-8000-0000000000' || n)::uuid, 'u' || n || '@teste255.local'
-  from unnest(array['01','02','03','04','05','06','07','08']) as n;
+  from unnest(array['01','02','03','04','05','06','07','08','09']) as n;
 
 create function pg_temp.act_as(p_user text)
 returns void language sql as $$
@@ -54,12 +54,12 @@ create function pg_temp.svc(p text) returns uuid language sql immutable as $$
 $$;
 grant execute on function pg_temp.svc(text) to authenticated;
 
--- 04 sem a agenda; 05 vê a agenda mas não tem nenhuma das três chaves; 07 e 08 diferem só no
+-- 09 sem a agenda; 05 vê a agenda mas não tem nenhuma das três chaves; 07 e 08 diferem só no
 -- alcance de agenda.view (os dois têm sales.view).
 insert into public.roles (id, organization_id, name, audience)
 select ('f2550000-0000-4000-8000-0000000000' || v.n)::uuid, pg_temp.org('a'), v.name, v.audience
   from (values
-    ('04', 'Sem agenda', 'both'),
+    ('09', 'Sem agenda', 'both'),
     ('05', 'Só agenda', 'both'),
     ('07', 'Só os meus', 'health_professional'),
     ('08', 'Agenda toda', 'health_professional')
@@ -68,13 +68,13 @@ select ('f2550000-0000-4000-8000-0000000000' || v.n)::uuid, pg_temp.org('a'), v.
 insert into public.role_permissions (role_id, organization_id, permission_key, scope, level)
 select ('f2550000-0000-4000-8000-0000000000' || v.n)::uuid, pg_temp.org('a'), v.key, v.scope, null
   from (values
-    ('04', 'patients.view', null),
+    ('09', 'patients.view', 'team'), ('09', 'sales.view', null),
     ('05', 'agenda.view', 'team'),
     ('07', 'agenda.view', 'own'), ('07', 'sales.view', null),
     ('08', 'agenda.view', 'team'), ('08', 'sales.view', null)
   ) as v(n, key, scope);
 
--- 01 admin A; 02 e 03 Profissional A; 04 inativo A; 05 sem agenda.view; 06 admin B;
+-- 01 admin A; 02 e 03 Profissional A; 04 inativo A; 05 só a agenda; 06 admin B; 09 sem agenda.view;
 -- 07 vê só os seus; 08 vê a agenda toda. Os dois últimos têm sales.view.
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
 select v.org, ('25500000-0000-4000-8000-0000000000' || v.n)::uuid, v.kind, v.status,
@@ -87,7 +87,8 @@ select v.org, ('25500000-0000-4000-8000-0000000000' || v.n)::uuid, v.kind, v.sta
     (pg_temp.org('a'), '05', 'administrative', 'active', 'Só agenda'),
     (pg_temp.org('b'), '06', 'health_professional', 'active', 'Administrador(a)'),
     (pg_temp.org('a'), '07', 'health_professional', 'active', 'Só os meus'),
-    (pg_temp.org('a'), '08', 'health_professional', 'active', 'Agenda toda')
+    (pg_temp.org('a'), '08', 'health_professional', 'active', 'Agenda toda'),
+    (pg_temp.org('a'), '09', 'administrative', 'active', 'Sem agenda')
   ) as v(org, n, kind, status, role_name);
 
 -- Paciente e serviço de cada clínica.
@@ -114,17 +115,18 @@ create function pg_temp.mk_appt(
   p_id text, p_sale text, p_pro text, p_day integer, p_status text default 'scheduled'
 ) returns void language sql as $$
   insert into public.appointments (id, organization_id, patient_id, service_id,
-    professional_user_id, starts_at, duration_min, status, charge_kind)
+    professional_user_id, starts_at, duration_min, status, charge_kind, sale_id)
   select pg_temp.apt(p_id), s.organization_id, s.patient_id, s.service_id,
-         pg_temp.usr(p_pro), make_timestamptz(2027, 3, p_day, 9, 0, 0, 'UTC'), 60, p_status, s.kind
+         pg_temp.usr(p_pro), make_timestamptz(2027, 3, p_day, 9, 0, 0, 'UTC'), 60, p_status, s.kind,
+         s.id
     from public.sales s
    where s.id = pg_temp.sale(p_sale)
 $$;
 grant execute on function pg_temp.mk_appt(text, text, text, integer, text) to authenticated;
 
-select pg_temp.mk_appt('01', '01', '02', 10);
+select pg_temp.mk_appt('01', '01', '07', 10);
 select pg_temp.mk_appt('02', '01', '03', 11);
-select pg_temp.mk_appt('03', '01', '02', 12, 'no_show');
+select pg_temp.mk_appt('03', '01', '07', 12, 'no_show');
 select pg_temp.mk_appt('04', '01', '02', 13, 'cancelled');
 select pg_temp.mk_appt('05', '01', '03', 14);
 select pg_temp.mk_appt('b1', '02', '06', 10);
@@ -156,10 +158,11 @@ select throws_ok(
   $$ select * from public.session_numbers(pg_temp.org('a'), array[pg_temp.apt('01')]) $$,
   '42501', 'forbidden', 'vínculo inativo é recusado');
 
-select pg_temp.act_as('05');
+select pg_temp.act_as('09');
 select throws_ok(
   $$ select * from public.session_numbers(pg_temp.org('a'), array[pg_temp.apt('01')]) $$,
   '42501', 'forbidden', 'sem agenda.view é recusado');
+select pg_temp.act_as('05');
 select is(
   (select count(*) from public.session_numbers(pg_temp.org('a'), array[pg_temp.apt('01')])),
   0::bigint, 'sem sales.view, patients.packages_view e agenda.create devolve vazio, sem erro');
