@@ -1,0 +1,285 @@
+'use client'
+// "Editar atendimento" (doc 12 §29b): o paciente está travado; trocar o serviço ou a cobrança
+// atualiza o lançamento pendente. Com a cobrança paga, serviço e cobrança não mudam. Quem não vê o
+// financeiro não recebe o valor atual: deixar o campo vazio o mantém.
+import { useTranslations } from 'next-intl'
+import { useActionState, useCallback, useId, useState } from 'react'
+import { keepValues } from '@/components/forms/keep-values'
+import { SidePanel } from '@/components/layout/SidePanel'
+import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion'
+import { Alert } from '@/components/ui/alert'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Textarea } from '@/components/ui/textarea'
+import { Choice } from '@/components/sales/new-sale-panel/shared'
+import { updateAppointment } from '@/lib/agenda/actions'
+import type { AppointmentDetail } from '@/lib/agenda/detail'
+import {
+  APPOINTMENT_STATUSES,
+  DURATION_MAX,
+  DURATION_MIN,
+  INITIAL_APPOINTMENT_STATE,
+  NOTES_MAX,
+  type AppointmentState,
+} from '@/lib/agenda/schema'
+import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
+import { clockTime } from '@/lib/agenda/view'
+import { centsToInput } from '@/lib/money'
+import { ChargeSection } from '../schedule-panel/charge-section'
+import { WhenSection } from '../schedule-panel/when-section'
+import { ownerChoices } from './dialogs'
+import { usePanelError } from './shared'
+
+const SLOT_FIELDS = ['service_id', 'professional_id', 'date', 'time', 'duration_min'] as const
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
+
+export function EditPanel({
+  detail,
+  options,
+  onClose,
+}: {
+  detail: AppointmentDetail
+  options: ScheduleOptions
+  onClose: () => void
+}) {
+  const t = useTranslations('agenda.panel.editForm')
+  const tp = useTranslations('agenda.panel')
+  const ts = useTranslations('agenda.status')
+  const tf = useTranslations('agenda.schedule')
+  const clinic = useRenderedClinic()
+  const errorText = usePanelError()
+  const formId = useId()
+  // A cópia do que se editava: o painel de baixo pode reler o atendimento, o formulário não troca.
+  const [original] = useState(detail)
+  const paid = original.chargeStatus === 'paid'
+  const originalCharge = original.saleId
+    ? 'keep'
+    : original.chargeKind === 'courtesy'
+      ? 'courtesy'
+      : 'single'
+
+  const [serviceId, setServiceId] = useState(original.service.id)
+  const [picked, setPicked] = useState<string>(originalCharge)
+  const [priceEdit, setPriceEdit] = useState<{ serviceId: string; text: string } | null>(null)
+  const [professionalId, setProfessionalId] = useState(original.professional.id)
+  const [date, setDate] = useState(original.date)
+  const [time, setTime] = useState(original.time)
+  const [duration, setDuration] = useState(String(original.durationMin))
+  const [roomId, setRoomId] = useState(original.room?.id ?? '')
+  const [status, setStatus] = useState(original.status)
+  const [notes, setNotes] = useState(original.notes ?? '')
+  const [owner, setOwner] = useState(original.salesOwner?.id ?? '')
+  const [section, setSection] = useState('')
+
+  const sameService = serviceId === original.service.id
+  const service = options.services.find((s) => s.id === serviceId) ?? null
+  // "Continuar no pacote" só vale para o serviço em que a venda foi feita.
+  const charge = picked === 'keep' && !sameService ? '' : picked
+  const keepsPrice = sameService && original.chargeKind === 'single'
+  const defaultPrice = keepsPrice
+    ? original.ownPriceCents !== null
+      ? centsToInput(original.ownPriceCents)
+      : ''
+    : service?.singlePriceCents != null
+      ? centsToInput(service.singlePriceCents)
+      : ''
+  const price = priceEdit?.serviceId === serviceId ? priceEdit.text : defaultPrice
+
+  const minutes = Number(duration)
+  const endsAt =
+    TIME.test(time) &&
+    Number.isInteger(minutes) &&
+    minutes >= DURATION_MIN &&
+    minutes <= DURATION_MAX
+      ? clockTime(Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) + minutes)
+      : null
+
+  const [state, dispatch, pending] = useActionState<AppointmentState & { slot: string }, FormData>(
+    async (previous, form) => {
+      const slot = SLOT_FIELDS.map((name) => String(form.get(name) ?? '')).join('|')
+      let result: AppointmentState
+      try {
+        result = await updateAppointment(clinic, original.id, previous, form)
+      } catch {
+        result = { ...INITIAL_APPOINTMENT_STATE, error: 'generic' }
+      }
+      if (result.ok) onClose()
+      return { ...result, slot }
+    },
+    { ...INITIAL_APPOINTMENT_STATE, slot: '' },
+  )
+  const slot = [serviceId, professionalId, date, time, duration].join('|')
+  const issues = state.slot === slot ? state.issues : []
+  const fieldError = (name: string) => errorText(state.fieldErrors[name]) ?? undefined
+  const reveal = useCallback((el: HTMLDivElement | null) => {
+    el?.scrollIntoView({ block: 'nearest' })
+  }, [])
+
+  return (
+    <SidePanel
+      open
+      onClose={onClose}
+      title={t('title')}
+      subtitle={original.patient.name}
+      actionLabel={t(issues.length > 0 ? 'saveAnyway' : 'save')}
+      actionFormId={formId}
+      actionDisabled={pending}
+    >
+      <form
+        id={formId}
+        noValidate
+        action={dispatch}
+        onSubmit={keepValues(dispatch)}
+        className="flex flex-col gap-5"
+      >
+        <input type="hidden" name="updated_at" value={original.updatedAt} />
+        <input type="hidden" name="charge" value={charge} />
+        <input type="hidden" name="status" value={status} />
+        <input type="hidden" name="notes" value={notes} />
+        <input type="hidden" name="sales_owner_id" value={owner} />
+        <input type="hidden" name="confirm_issues" value={issues.length > 0 ? '1' : ''} />
+
+        {state.error ? <Alert variant="danger">{errorText(state.error)}</Alert> : null}
+
+        <p className="text-sm">
+          <span className="font-bold text-ink">{tf('patient')}: </span>
+          {original.patient.name}
+        </p>
+
+        <Field>
+          <FieldLabel htmlFor={`${formId}-service`}>{tf('service')}</FieldLabel>
+          {paid ? <input type="hidden" name="service_id" value={serviceId} /> : null}
+          <NativeSelect
+            id={`${formId}-service`}
+            name={paid ? undefined : 'service_id'}
+            value={serviceId}
+            disabled={paid}
+            onChange={(e) => setServiceId(e.target.value)}
+          >
+            {options.services.map((s) => (
+              <NativeSelectOption key={s.id} value={s.id}>
+                {s.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </Field>
+
+        {paid ? (
+          <Alert variant="warn">{t('paidLocked')}</Alert>
+        ) : (
+          <ChargeSection
+            ready
+            loading={false}
+            failed={null}
+            sales={[]}
+            suggested={null}
+            value={charge}
+            onChange={setPicked}
+            serviceName={service?.name ?? ''}
+            price={price}
+            onPrice={(text) => setPriceEdit({ serviceId, text })}
+            servicePriceCents={service?.singlePriceCents ?? null}
+            format={original.money}
+            error={fieldError('charge') ?? null}
+            priceError={fieldError('price') ?? null}
+            keep={
+              original.saleId && sameService ? { title: t('keep'), hint: t('keepHint') } : undefined
+            }
+            priceHint={
+              [
+                keepsPrice && !original.seeMoney ? t('priceKeep') : null,
+                original.chargeStatus === 'pending' ? t('willUpdate') : null,
+              ]
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
+          />
+        )}
+
+        <Field>
+          <FieldLabel htmlFor={`${formId}-owner`}>{tp('owner')}</FieldLabel>
+          <NativeSelect
+            id={`${formId}-owner`}
+            value={owner}
+            onChange={(e) => setOwner(e.target.value)}
+          >
+            <NativeSelectOption value="">{tp('noOwner')}</NativeSelectOption>
+            {ownerChoices(original).map((m) => (
+              <NativeSelectOption key={m.id} value={m.id}>
+                {m.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          <FieldDescription>{tp('ownerHint')}</FieldDescription>
+        </Field>
+
+        <WhenSection
+          professionals={options.professionals}
+          professionalId={professionalId}
+          onProfessional={setProfessionalId}
+          date={date}
+          onDate={setDate}
+          time={time}
+          onTime={setTime}
+          duration={duration}
+          onDuration={setDuration}
+          endsAt={endsAt}
+          rooms={options.rooms}
+          roomId={roomId}
+          onRoom={setRoomId}
+          // A contagem incluiria o próprio atendimento: a lotação é conferida ao salvar.
+          occupancy={null}
+          errors={{
+            professional: fieldError('professional'),
+            date: fieldError('date'),
+            time: fieldError('time'),
+            duration: fieldError('duration'),
+          }}
+        />
+
+        <Accordion type="single" collapsible value={section} onValueChange={setSection}>
+          <AccordionItem value="more">
+            <AccordionTrigger>{tf('more')}</AccordionTrigger>
+            <AccordionContent className="flex flex-col gap-4">
+              {original.can.status === 'free' ? (
+                <Choice
+                  label={t('status')}
+                  value={status}
+                  onChange={setStatus}
+                  options={APPOINTMENT_STATUSES.map((value) => ({ value, label: ts(value) }))}
+                />
+              ) : null}
+              <Field>
+                <FieldLabel htmlFor={`${formId}-notes`}>{tf('notes')}</FieldLabel>
+                <Textarea
+                  id={`${formId}-notes`}
+                  value={notes}
+                  maxLength={NOTES_MAX}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+                {state.fieldErrors.notes ? <FieldError>{fieldError('notes')}</FieldError> : null}
+              </Field>
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+
+        {issues.length > 0 ? (
+          <Alert variant="warn" data-testid="schedule-issues" ref={reveal}>
+            <p className="font-bold">{t('issuesTitle')}</p>
+            <ul className="list-disc pl-5">
+              {issues.map((issue) => (
+                <li key={issue}>{tf(`issues.${issue}`)}</li>
+              ))}
+            </ul>
+          </Alert>
+        ) : null}
+      </form>
+    </SidePanel>
+  )
+}

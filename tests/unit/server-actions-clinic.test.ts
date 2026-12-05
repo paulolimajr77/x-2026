@@ -89,6 +89,13 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     createAppointment: (o) => agenda.createAppointment(o, ANY, form()),
     getChargeOptions: (o) => agenda.getChargeOptions(o, ANY),
     getRoomOccupancy: (o) => agenda.getRoomOccupancy(o, ANY),
+    getAppointmentDetail: (o) => agenda.getAppointmentDetail(o, ID),
+    setAppointmentStatus: (o) => agenda.setAppointmentStatus(o, ID, 'done'),
+    updateAppointment: (o) => agenda.updateAppointment(o, ID, ANY, form()),
+    setAppointmentSalesOwner: (o) => agenda.setAppointmentSalesOwner(o, ID, ANY, null),
+    deleteAppointment: (o) => agenda.deleteAppointment(o, ID, ANY),
+    getAppointmentSaleOptions: (o) => agenda.getAppointmentSaleOptions(o, ID),
+    moveAppointmentToSale: (o) => agenda.moveAppointmentToSale(o, ID, ID, ANY),
   },
   'lib/appearance/actions.ts': {
     saveAppearance: (o) => saveAppearance(o, ANY, appearanceForm()),
@@ -157,6 +164,7 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     registerSale: (o) => sales.registerSale(o, ANY),
     cancelSale: (o) => sales.cancelSale(o, ID, 'Desistiu'),
     checkSaleSlots: (o) => sales.checkSaleSlots(o, ANY),
+    getSaleOptionsForAppointment: (o) => sales.getSaleOptionsForAppointment(o),
   },
   'lib/services/actions.ts': {
     saveService: (o) => services.saveService(o, ANY),

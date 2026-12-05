@@ -25,11 +25,25 @@ export async function loadSlotContext(
     serviceId,
     professionalIds,
     starts,
-  }: { serviceId: string; professionalIds: string[]; starts: Date[] },
+    excludeAppointmentId,
+  }: {
+    serviceId: string
+    professionalIds: string[]
+    starts: Date[]
+    /** Na remarcação, o próprio atendimento não conta como ocupação. */
+    excludeAppointmentId?: string
+  },
 ): Promise<SlotContextResult> {
   const times = starts.map((start) => start.getTime())
   const from = new Date(Math.min(...times) - 24 * 3_600_000)
   const to = new Date(Math.max(...times) + 24 * 3_600_000)
+  const around = client
+    .from('appointments')
+    .select('starts_at, ends_at, professional_user_id, service_id, status')
+    .eq('organization_id', org.id)
+    .in('professional_user_id', [...new Set(professionalIds)])
+    .gte('starts_at', from.toISOString())
+    .lt('starts_at', to.toISOString())
   const [service, hours, holidays, existing] = await Promise.all([
     client
       .from('services')
@@ -45,14 +59,7 @@ export async function loadSlotContext(
       .from('clinic_holidays')
       .select('kind, holiday_key, name, month, day')
       .eq('organization_id', org.id),
-    client
-      .from('appointments')
-      .select('starts_at, ends_at, professional_user_id, service_id, status')
-      .eq('organization_id', org.id)
-      .in('professional_user_id', [...new Set(professionalIds)])
-      .gte('starts_at', from.toISOString())
-      .lt('starts_at', to.toISOString())
-      .limit(1000),
+    (excludeAppointmentId ? around.neq('id', excludeAppointmentId) : around).limit(1000),
   ])
   const failure = service.error ?? hours.error ?? holidays.error ?? existing.error
   if (failure) return { ok: false, error: failure }

@@ -1908,9 +1908,132 @@
         "saleUnavailable": "Esse pacote ou plano não cobre mais este atendimento. Escolha de novo a cobrança.",
         "invalidProfessional": "O profissional escolhido não atende nesta clínica.",
         "invalidOwner": "O responsável pela venda não é da equipe.",
-        "statusViaRecord": "Você só pode agendar como Agendado: a situação muda pelo prontuário."
+        "statusViaRecord": "Você só pode agendar como Agendado: a situação muda pelo prontuário.",
+        "chargeAlreadyPaid": "A cobrança deste atendimento já foi paga: ela não muda e o atendimento não se exclui. Para mudar, volte o lançamento para pendente.",
+        "appointmentChanged": "O atendimento mudou enquanto a tela estava aberta. Feche e abra de novo.",
+        "appointmentNotFound": "Atendimento não encontrado. Recarregue a página."
       }
-    }
+    },
+    "reminder": {
+      "default": "Olá, {paciente}! Lembrando o seu horário na {clinica} em {data} às {hora}, com {profissional}. Se precisar mudar, é só responder esta mensagem."
+    },
+    "panel": {
+      "loading": "Abrindo o atendimento...",
+      "title": "Atendimento",
+      "close": "Fechar",
+      "edit": "Editar",
+      "when": "{day} · {start} às {end} ({minutes} min)",
+      "menu": {
+        "viewPatient": "Ver paciente",
+        "viewPatientHint": "Abre a lista de pacientes neste nome.",
+        "delete": "Excluir atendimento",
+        "deleteHint": "Apaga o atendimento e a cobrança pendente."
+      },
+      "phone": "Telefone",
+      "noPhone": "Sem telefone",
+      "whatsapp": "WhatsApp",
+      "professional": "Profissional",
+      "service": "Serviço",
+      "room": "Sala",
+      "noRoom": "Sem sala",
+      "charge": "Cobrança",
+      "pending": "Pendente",
+      "paid": "Pago",
+      "owner": "Responsável pela venda",
+      "noOwner": "Sem responsável",
+      "assignOwner": "Atribuir responsável pela venda",
+      "ownerHint": "Usado na comissão do tipo venda.",
+      "ownerSave": "Salvar",
+      "notes": "Observações",
+      "tabs": {
+        "actions": "Ações",
+        "finance": "Financeiro"
+      },
+      "receive": "Receber {amount}",
+      "usePackage": "Usar em um pacote",
+      "usePackageHint": "Como atendimento de um pacote do paciente, existente ou novo.",
+      "usePackagePaid": "A cobrança já foi paga: não dá para passar a um pacote.",
+      "statusTitle": "Situação do atendimento",
+      "statusViaRecord": "Para o seu perfil, a situação muda pelo prontuário.",
+      "statusNone": "O seu perfil não muda a situação.",
+      "statusSaved": "Situação alterada para {status}.",
+      "reminder": {
+        "title": "Enviar lembrete",
+        "hint": "Você confere antes de enviar.",
+        "message": "Mensagem",
+        "open": "Abrir o WhatsApp",
+        "copy": "Copiar mensagem",
+        "copied": "Mensagem copiada.",
+        "copyFailed": "Não foi possível copiar. Selecione o texto e copie.",
+        "noPhone": "O paciente não tem telefone: copie a mensagem."
+      },
+      "finance": {
+        "hidden": "O seu perfil não vê valores.",
+        "courtesy": "Cortesia: não há cobrança.",
+        "sale": "A cobrança é a do pacote ou plano: este atendimento não tem lançamento próprio.",
+        "cancelled": "Desmarcado: não há cobrança deste atendimento.",
+        "none": "Este atendimento não tem lançamento no financeiro.",
+        "cancelledPending": "O atendimento está desmarcado e esta cobrança continua pendente. Se não for cobrar, exclua o lançamento no financeiro.",
+        "due": "Vence em {date}",
+        "dueToday": "Vence hoje",
+        "overdue": "Venceu em {date}",
+        "paidOn": "Recebido em {date}",
+        "editEntry": "Editar lançamento",
+        "reopen": "Voltar para pendente",
+        "viewSale": "Ver venda"
+      },
+      "package": {
+        "title": "Usar em um pacote",
+        "subtitle": "{service} de {date} às {time} · {patient}",
+        "intro": "Continua como {service} e passa a contar no pacote.",
+        "choose": "Escolha o pacote",
+        "loading": "Procurando pacotes do paciente...",
+        "empty": "O paciente não tem outro pacote ou plano deste serviço com vaga nesse dia.",
+        "option": "{kind, select, plan {Plano} other {Pacote}} · restam {remaining} de {quantity}",
+        "available": "Com vaga",
+        "new": "Vender um pacote novo",
+        "newHint": "Este atendimento vira a 1ª sessão.",
+        "impact": "Como o pacote fica depois do vínculo",
+        "before": "Antes",
+        "after": "Depois",
+        "remaining": "Restantes",
+        "scheduled": "Agendados",
+        "unscheduled": "Sem agendar",
+        "ofTotal": "{value} de {total}",
+        "chargeTitle": "Cobrança deste atendimento",
+        "current": "Atual",
+        "then": "Depois",
+        "noCharge": "Sem cobrança própria",
+        "removed": "Cobrança removida: vale o valor do pacote. O lançamento deste atendimento é removido.",
+        "removedUnit": "Cobrança removida: vale o valor do pacote, {amount} por atendimento. O lançamento deste atendimento é removido.",
+        "perSession": "Passa a ser cobrado o valor da sessão do pacote.",
+        "perSessionUnit": "Passa a ser cobrado o valor da sessão do pacote: {amount}.",
+        "nothing": "Não há cobrança própria a mudar.",
+        "submit": "Usar neste pacote",
+        "sell": "Continuar para a venda"
+      },
+      "editForm": {
+        "title": "Editar atendimento",
+        "keep": "Continuar no pacote ou plano",
+        "keepHint": "Segue contando na venda em que está.",
+        "priceKeep": "Deixe em branco para manter o valor atual.",
+        "willUpdate": "O lançamento pendente será atualizado.",
+        "paidLocked": "A cobrança já foi paga e não muda.",
+        "status": "Situação",
+        "save": "Salvar",
+        "saveAnyway": "Salvar mesmo assim",
+        "issuesTitle": "Confira antes de salvar:",
+        "saved": "Atendimento atualizado."
+      },
+      "remove": {
+        "title": "Excluir atendimento?",
+        "text": "O atendimento de {patient} em {date} às {time} é apagado, junto com a cobrança pendente dele. Não dá para desfazer.",
+        "paid": "A cobrança deste atendimento já foi paga: ele não se exclui. Para excluir, volte o lançamento para pendente.",
+        "cancel": "Cancelar",
+        "confirm": "Excluir atendimento"
+      }
+    },
+    "cardHint": "Abrir o atendimento"
   },
   "finance": {
     "breadcrumb": "Financeiro",
@@ -2288,7 +2411,10 @@
       "slotProfessionalLabel": "Profissional do atendimento {n}",
       "slotRoomLabel": "Sala do atendimento {n}",
       "saveEmpty": "Registrar venda",
-      "patientCreated": "{name} cadastrado. Busque pelo nome para escolher."
+      "patientCreated": "{name} cadastrado. Busque pelo nome para escolher.",
+      "linkTitle": "Vender um pacote novo",
+      "linkHint": "Este atendimento vira a 1ª sessão do pacote; a cobrança avulsa pendente dele sai.",
+      "linkNotSold": "Este serviço não é vendido em pacote."
     },
     "errors": {
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
@@ -2316,7 +2442,11 @@
       "invalidProfessional": "O profissional escolhido não atende nesta clínica.",
       "roomFull": "A sala está cheia nesse horário.",
       "patientLocked": "Esse paciente está bloqueado e não pode receber vendas ou atendimentos.",
-      "categoryArchived": "A categoria de receitas de vendas está arquivada. Reative-a no financeiro."
+      "categoryArchived": "A categoria de receitas de vendas está arquivada. Reative-a no financeiro.",
+      "chargeAlreadyPaid": "A cobrança avulsa desse atendimento já foi paga: ele não pode virar a 1ª sessão.",
+      "appointmentCancelled": "O atendimento está desmarcado: não pode virar a 1ª sessão.",
+      "appointmentNotFound": "Atendimento não encontrado ou sem permissão para alterá-lo.",
+      "appointmentChanged": "O atendimento mudou enquanto a tela estava aberta. Feche e abra de novo."
     }
   },
   "patientImport": {

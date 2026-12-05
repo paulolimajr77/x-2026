@@ -53,6 +53,7 @@ const FIELD_ERRORS: Record<string, [string, string]> = {
   patientId: ['patient', 'pickPatient'],
   serviceId: ['service', 'pickService'],
   chargeKind: ['charge', 'pickCharge'],
+  charge: ['charge', 'pickCharge'],
   saleId: ['charge', 'pickCharge'],
   priceCents: ['price', 'invalidPrice'],
   professionalId: ['professional', 'pickProfessional'],
@@ -87,15 +88,71 @@ export function readAppointmentForm(
     confirmIssues: text('confirm_issues') === '1',
   })
   if (parsed.success) return { ok: true, value: parsed.data }
+  return { ok: false, fieldErrors: fieldErrorsOf(parsed.error.issues) }
+}
+
+function fieldErrorsOf(issues: { path: PropertyKey[] }[]): Record<string, string> {
   const fieldErrors: Record<string, string> = {}
-  for (const issue of parsed.error.issues) {
+  for (const issue of issues) {
     const [field, key] = FIELD_ERRORS[String(issue.path[0])] ?? ['form', 'invalidValue']
     fieldErrors[field] = key
   }
-  return { ok: false, fieldErrors }
+  return fieldErrors
 }
 
-/** Resposta de createAppointment. */
+/**
+ * "Editar atendimento" (doc 12 §29b). O paciente não entra: está travado. "keep" = continua no
+ * pacote ou plano em que está. Preço vazio = o servidor decide (mantém, quando pode).
+ */
+const editSchema = z.object({
+  /** O updated_at que a tela viu: se o atendimento mudou, nada é gravado. */
+  seenUpdatedAt: z.string().max(40),
+  serviceId: uuid,
+  charge: z.enum(['keep', 'single', 'courtesy']),
+  /** Centavos digitados; nulo = campo vazio. */
+  priceCents: z.number().int().positive().max(100_000_000_000).nullable(),
+  professionalId: uuid,
+  date: z.string().refine(isCivilDay),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  durationMin: z.number().int().min(DURATION_MIN).max(DURATION_MAX),
+  roomId: uuid.nullable(),
+  status: z.enum(APPOINTMENT_STATUSES),
+  notes: z.string().max(NOTES_MAX).nullable(),
+  salesOwnerId: uuid.nullable(),
+  confirmIssues: z.boolean(),
+})
+
+export type AppointmentEditInput = z.infer<typeof editSchema>
+
+export function readAppointmentEditForm(
+  data: FormData,
+  locale: MoneyLocale,
+): { ok: true; value: AppointmentEditInput } | { ok: false; fieldErrors: Record<string, string> } {
+  const text = (name: string) => String(data.get(name) ?? '').trim()
+  const duration = text('duration_min')
+  const price = text('price')
+  const charge = text('charge')
+  const parsed = editSchema.safeParse({
+    seenUpdatedAt: text('updated_at'),
+    serviceId: text('service_id'),
+    charge,
+    // Digitado e que não é um valor maior que zero vira -1: recusado, não ignorado.
+    priceCents: charge === 'single' && price !== '' ? parseMoneyInput(price, locale) || -1 : null,
+    professionalId: text('professional_id'),
+    date: text('date'),
+    time: text('time'),
+    durationMin: duration === '' ? Number.NaN : Number(duration),
+    roomId: text('room_id') || null,
+    status: text('status'),
+    notes: text('notes') || null,
+    salesOwnerId: text('sales_owner_id') || null,
+    confirmIssues: text('confirm_issues') === '1',
+  })
+  if (parsed.success) return { ok: true, value: parsed.data }
+  return { ok: false, fieldErrors: fieldErrorsOf(parsed.error.issues) }
+}
+
+/** Resposta de createAppointment e de updateAppointment. */
 export type AppointmentState = {
   ok: boolean
   error: string | null

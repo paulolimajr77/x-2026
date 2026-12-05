@@ -1908,9 +1908,132 @@
         "saleUnavailable": "Este pacote ou plano já não cobre esta marcação. Escolha de novo a cobrança.",
         "invalidProfessional": "O profissional escolhido não atende nesta clínica.",
         "invalidOwner": "O responsável pela venda não é da equipa.",
-        "statusViaRecord": "Só pode marcar como Agendado: o estado muda pelo processo clínico."
+        "statusViaRecord": "Só pode marcar como Agendado: o estado muda pelo processo clínico.",
+        "chargeAlreadyPaid": "A cobrança desta marcação já foi paga: não muda e a marcação não se elimina. Para alterar, volte o movimento a pendente.",
+        "appointmentChanged": "A marcação mudou enquanto o ecrã estava aberto. Feche e abra novamente.",
+        "appointmentNotFound": "Marcação não encontrada. Recarregue a página."
       }
-    }
+    },
+    "reminder": {
+      "default": "Olá, {paciente}! Lembramos a sua marcação na {clinica} em {data} às {hora}, com {profissional}. Se precisar de alterar, basta responder a esta mensagem."
+    },
+    "panel": {
+      "loading": "A abrir a marcação...",
+      "title": "Marcação",
+      "close": "Fechar",
+      "edit": "Editar",
+      "when": "{day} · {start} às {end} ({minutes} min)",
+      "menu": {
+        "viewPatient": "Ver paciente",
+        "viewPatientHint": "Abre a lista de pacientes neste nome.",
+        "delete": "Eliminar marcação",
+        "deleteHint": "Elimina a marcação e a cobrança pendente."
+      },
+      "phone": "Telemóvel",
+      "noPhone": "Sem telemóvel",
+      "whatsapp": "WhatsApp",
+      "professional": "Profissional",
+      "service": "Serviço",
+      "room": "Sala",
+      "noRoom": "Sem sala",
+      "charge": "Cobrança",
+      "pending": "Pendente",
+      "paid": "Pago",
+      "owner": "Responsável pela venda",
+      "noOwner": "Sem responsável",
+      "assignOwner": "Atribuir responsável pela venda",
+      "ownerHint": "Usado na comissão do tipo venda.",
+      "ownerSave": "Guardar",
+      "notes": "Observações",
+      "tabs": {
+        "actions": "Ações",
+        "finance": "Financeiro"
+      },
+      "receive": "Receber {amount}",
+      "usePackage": "Usar num pacote",
+      "usePackageHint": "Como marcação de um pacote do paciente, existente ou novo.",
+      "usePackagePaid": "A cobrança já foi paga: não é possível passar a um pacote.",
+      "statusTitle": "Estado da marcação",
+      "statusViaRecord": "Para o seu perfil, o estado muda pelo processo clínico.",
+      "statusNone": "O seu perfil não altera o estado.",
+      "statusSaved": "Estado alterado para {status}.",
+      "reminder": {
+        "title": "Enviar lembrete",
+        "hint": "Confirma antes de enviar.",
+        "message": "Mensagem",
+        "open": "Abrir o WhatsApp",
+        "copy": "Copiar mensagem",
+        "copied": "Mensagem copiada.",
+        "copyFailed": "Não foi possível copiar. Selecione o texto e copie.",
+        "noPhone": "O paciente não tem telemóvel: copie a mensagem."
+      },
+      "finance": {
+        "hidden": "O seu perfil não vê valores.",
+        "courtesy": "Cortesia: não há cobrança.",
+        "sale": "A cobrança é a do pacote ou plano: esta marcação não tem movimento próprio.",
+        "cancelled": "Desmarcado: não há cobrança desta marcação.",
+        "none": "Esta marcação não tem movimento no financeiro.",
+        "cancelledPending": "A marcação está desmarcada e esta cobrança continua pendente. Se não for cobrar, elimine o movimento no financeiro.",
+        "due": "Vence em {date}",
+        "dueToday": "Vence hoje",
+        "overdue": "Venceu em {date}",
+        "paidOn": "Recebido em {date}",
+        "editEntry": "Editar movimento",
+        "reopen": "Voltar a pendente",
+        "viewSale": "Ver venda"
+      },
+      "package": {
+        "title": "Usar num pacote",
+        "subtitle": "{service} de {date} às {time} · {patient}",
+        "intro": "Continua como {service} e passa a contar no pacote.",
+        "choose": "Escolha o pacote",
+        "loading": "A procurar pacotes do paciente...",
+        "empty": "O paciente não tem outro pacote ou plano deste serviço com vaga nesse dia.",
+        "option": "{kind, select, plan {Plano} other {Pacote}} · restam {remaining} de {quantity}",
+        "available": "Com vaga",
+        "new": "Vender um pacote novo",
+        "newHint": "Esta marcação passa a ser a 1.ª sessão.",
+        "impact": "Como fica o pacote depois da ligação",
+        "before": "Antes",
+        "after": "Depois",
+        "remaining": "Restantes",
+        "scheduled": "Marcados",
+        "unscheduled": "Por marcar",
+        "ofTotal": "{value} de {total}",
+        "chargeTitle": "Cobrança desta marcação",
+        "current": "Atual",
+        "then": "Depois",
+        "noCharge": "Sem cobrança própria",
+        "removed": "Cobrança retirada: vale o valor do pacote. O movimento desta marcação é eliminado.",
+        "removedUnit": "Cobrança retirada: vale o valor do pacote, {amount} por marcação. O movimento desta marcação é eliminado.",
+        "perSession": "Passa a ser cobrado o valor da sessão do pacote.",
+        "perSessionUnit": "Passa a ser cobrado o valor da sessão do pacote: {amount}.",
+        "nothing": "Não há cobrança própria a alterar.",
+        "submit": "Usar neste pacote",
+        "sell": "Continuar para a venda"
+      },
+      "editForm": {
+        "title": "Editar marcação",
+        "keep": "Continuar no pacote ou plano",
+        "keepHint": "Continua a contar na venda em que está.",
+        "priceKeep": "Deixe em branco para manter o valor atual.",
+        "willUpdate": "O movimento pendente será atualizado.",
+        "paidLocked": "A cobrança já foi paga e não muda.",
+        "status": "Estado",
+        "save": "Guardar",
+        "saveAnyway": "Guardar mesmo assim",
+        "issuesTitle": "Confirme antes de guardar:",
+        "saved": "Marcação atualizada."
+      },
+      "remove": {
+        "title": "Eliminar marcação?",
+        "text": "A marcação de {patient} em {date} às {time} é eliminada, juntamente com a cobrança pendente. Não é possível anular.",
+        "paid": "A cobrança desta marcação já foi paga: não se elimina. Para eliminar, volte o movimento a pendente.",
+        "cancel": "Cancelar",
+        "confirm": "Eliminar marcação"
+      }
+    },
+    "cardHint": "Abrir a marcação"
   },
   "finance": {
     "breadcrumb": "Financeiro",
@@ -2288,7 +2411,10 @@
       "slotProfessionalLabel": "Profissional da marcação {n}",
       "slotRoomLabel": "Sala da marcação {n}",
       "saveEmpty": "Registar venda",
-      "patientCreated": "{name} registado. Pesquise pelo nome para escolher."
+      "patientCreated": "{name} registado. Pesquise pelo nome para escolher.",
+      "linkTitle": "Vender um pacote novo",
+      "linkHint": "Esta marcação passa a ser a 1.ª sessão do pacote; a cobrança avulsa pendente é retirada.",
+      "linkNotSold": "Este serviço não é vendido em pacote."
     },
     "errors": {
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
@@ -2316,7 +2442,11 @@
       "invalidProfessional": "O profissional escolhido não atende nesta clínica.",
       "roomFull": "A sala está cheia nesse horário.",
       "patientLocked": "Este paciente está bloqueado e não pode receber vendas ou marcações.",
-      "categoryArchived": "A categoria de receitas de vendas está arquivada. Reative-a no financeiro."
+      "categoryArchived": "A categoria de receitas de vendas está arquivada. Reative-a no financeiro.",
+      "chargeAlreadyPaid": "A cobrança avulsa dessa marcação já foi paga: não pode passar a 1.ª sessão.",
+      "appointmentCancelled": "A marcação está desmarcada: não pode passar a 1.ª sessão.",
+      "appointmentNotFound": "Marcação não encontrada ou sem permissão para a alterar.",
+      "appointmentChanged": "A marcação mudou enquanto o ecrã estava aberto. Feche e abra de novo."
     }
   },
   "patientImport": {

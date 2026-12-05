@@ -16,6 +16,7 @@ import { createAuditedServerClient, createSupabaseServerClient } from '@/lib/sup
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import { todayIn } from '@/lib/dates'
 import { buildSalePayload, SalePayloadError, salePayloadToRpc } from './payload'
+import { loadSaleOptions, type SaleOptions } from './read'
 
 export type SaleState = {
   ok: boolean
@@ -38,6 +39,10 @@ const SaleDraft = z.object({
   clientRequestId: uuid,
   patientId: uuid,
   serviceId: uuid,
+  // "Vender um pacote novo": o atendimento já marcado que vira a 1ª sessão (painel dele).
+  linkAppointmentId: uuid.optional(),
+  // O instante em que a tela viu o atendimento: sem ele não se vende por cima de outra mudança.
+  linkSeenUpdatedAt: z.string().max(40).optional(),
   kind: z.enum(['package', 'plan']),
   // A pessoa escolheu "Agendar agora": sem atendimentos a venda não é gravada (não vende "sem marcar").
   scheduleNow: z.boolean().optional(),
@@ -104,6 +109,10 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['sale_already_cancelled', 'saleCancelled'],
   ['patient_locked', 'patientLocked'],
   ['category_archived', 'categoryArchived'],
+  ['charge_already_paid', 'chargeAlreadyPaid'],
+  ['appointment_cancelled', 'appointmentCancelled'],
+  ['appointment_changed', 'appointmentChanged'],
+  ['appointment_not_found', 'appointmentNotFound'],
 ]
 
 const PAYLOAD_ERRORS: Record<string, string> = {
@@ -146,6 +155,8 @@ export async function registerSale(renderedOrgId: string, draft: unknown): Promi
   if (!parsed.success) return refuse('invalidValue')
   const input = parsed.data
   if (input.scheduleNow && (input.appointments?.length ?? 0) === 0) return refuse('invalidValue')
+  const seenAt = input.linkSeenUpdatedAt
+  if (input.linkAppointmentId && !seenAt) return refuse('invalidValue')
 
   const [service, tiers, terms] = await Promise.all([
     client
@@ -216,11 +227,15 @@ export async function registerSale(renderedOrgId: string, draft: unknown): Promi
     p_sale: rpc.sale,
     p_installments: rpc.installments,
     p_appointments: rpc.appointments,
+    ...(input.linkAppointmentId
+      ? { p_link_appointment_id: input.linkAppointmentId, p_link_seen_updated_at: seenAt }
+      : {}),
   })
   if (error) return dbFailure(error, org.id)
 
   revalidatePath('/vendas')
   revalidatePath('/agenda')
+  revalidatePath('/pacientes')
   revalidatePath('/financeiro/lancamentos')
   return { ok: true, error: null, fieldErrors: {}, saleId: String(data) }
 }
@@ -248,6 +263,30 @@ export async function cancelSale(
   revalidatePath('/vendas')
   revalidatePath('/financeiro/lancamentos')
   return { ok: true, error: null, fieldErrors: {} }
+}
+
+/** O que o painel "Nova venda" precisa, pedido só quando alguém o abre a partir da agenda. */
+export async function getSaleOptionsForAppointment(
+  renderedOrgId: string,
+): Promise<{ ok: boolean; error: string | null; options: SaleOptions | null }> {
+  const none = (error: string) => ({ ok: false, error, options: null })
+  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+  if (!org) return none(refusal)
+  if (!(await checkPermission('sales.create')).allowed) return none('forbidden')
+  const client = await createSupabaseServerClient()
+  if (!client) return none('forbidden')
+  try {
+    // O atendimento já existe: nada se agenda aqui, e o paciente já é o dele.
+    const options = await loadSaleOptions(client, org, {
+      schedule: false,
+      createPatient: false,
+      manageLists: false,
+    })
+    return { ok: true, error: null, options }
+  } catch (error) {
+    logError(error, { route: 'getSaleOptionsForAppointment', orgId: org.id })
+    return none('generic')
+  }
 }
 
 export type SlotCheckState = {

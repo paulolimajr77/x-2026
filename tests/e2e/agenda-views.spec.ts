@@ -249,6 +249,8 @@ test('no telemóvel a agenda abre no Dia, sem rolagem horizontal e com alvos de 
   for (const view of ['day', 'three_days', 'week', 'month', 'rooms']) {
     await page.goto(`/agenda?v=${view}&d=2027-03-16`)
     await expect(panel(page)).toHaveAttribute('data-view', view)
+    // Em 3 dias o servidor ainda não sabe que é um celular: espera o corte em um cartão.
+    if (view === 'three_days') await expect(cards(page)).toHaveCount(1)
     expect(await pageWidth(), view).toBeLessThanOrEqual(390)
     const short = await page.locator('main').evaluate((root) =>
       [...root.querySelectorAll<HTMLElement>('a, button')]

@@ -11,7 +11,8 @@
 // getOrgForWrite() (a ativa; o id da tela só é comparado) e a pessoa é a da sessão. Não há chave
 // de permissão: vale para todo membro ativo, e o banco confere.
 import { revalidatePath } from 'next/cache'
-import { checkPermission } from '@/lib/auth/guards'
+import { getTranslations } from 'next-intl/server'
+import { checkPermission, getMyPermissions } from '@/lib/auth/guards'
 import { isCivilDay } from '@/lib/finance/schema'
 import { logError } from '@/lib/observability/log-error'
 import {
@@ -21,11 +22,20 @@ import {
 } from '@/lib/supabase/server'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import type { ChargeOption } from './charge'
-import { DURATION_MAX, DURATION_MIN, readAppointmentForm, type AppointmentState } from './schema'
+import { loadAppointmentDetail, type AppointmentDetail } from './detail'
+import { localParts } from './range'
+import {
+  APPOINTMENT_STATUSES,
+  DURATION_MAX,
+  DURATION_MIN,
+  readAppointmentEditForm,
+  readAppointmentForm,
+  type AppointmentState,
+} from './schema'
 import { loadSlotContext } from './slot-context'
 import { slotIssues } from './slots'
 import { toUtc } from './time'
-import { isAgendaView } from './view'
+import { clockTime, isAgendaView } from './view'
 
 export type AgendaActionError =
   'accountChanged' | 'clinicChanged' | 'forbidden' | 'invalidValue' | 'generic'
@@ -74,6 +84,10 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['invalid_professional', 'invalidProfessional'],
   ['invalid_sales_owner', 'invalidOwner'],
   ['status_via_record', 'statusViaRecord'],
+  ['charge_already_paid', 'chargeAlreadyPaid'],
+  ['appointment_changed', 'appointmentChanged'],
+  ['appointment_not_found', 'appointmentNotFound'],
+  ['sale_not_found', 'saleUnavailable'],
 ]
 
 function dbKey(error: DbError, orgId: string): string {
@@ -94,8 +108,11 @@ const refuse = (error: string | null, extra: Partial<AppointmentState> = {}): Ap
 
 const SAVED: AppointmentState = { ok: true, error: null, fieldErrors: {}, issues: [] }
 
+type AgendaPermission =
+  'agenda.create' | 'agenda.view' | 'agenda.edit' | 'agenda.delete' | 'agenda.change_status'
+
 /** Clínica ativa (o id da tela só é comparado) e permissão. */
-async function allowed(renderedOrgId: string, permission: 'agenda.create' | 'agenda.view') {
+async function allowed(renderedOrgId: string, permission: AgendaPermission) {
   const { org, refusal } = await getOrgForWrite(renderedOrgId)
   if (!org) return { refusal }
   if (!(await checkPermission(permission)).allowed) return { refusal: 'forbidden' as const }
@@ -210,10 +227,15 @@ export async function createAppointment(
     return refuse(dbKey(error, org.id))
   }
 
+  revalidateAppointments()
+  return SAVED
+}
+
+function revalidateAppointments() {
   revalidatePath('/agenda')
   revalidatePath('/pacientes')
+  revalidatePath('/vendas')
   revalidatePath('/financeiro/lancamentos')
-  return SAVED
 }
 
 export type ChargeChoice = ChargeOption & {
@@ -297,4 +319,304 @@ export async function getRoomOccupancy(
       capacity: r.capacity,
     })),
   }
+}
+
+// ---------------------------------------------------------------------------
+// Painel do atendimento (doc 12 §29b)
+// ---------------------------------------------------------------------------
+
+export type PanelResult = { ok: boolean; error: string | null }
+
+const done = (): PanelResult => {
+  revalidateAppointments()
+  return { ok: true, error: null }
+}
+const no = (error: string): PanelResult => ({ ok: false, error })
+
+// Instante como o banco o devolve; vai de volta na consulta sem conversão (microssegundos).
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/
+
+/** Clínica, permissão, atendimento e o cliente que grava (com o contexto de auditoria). */
+async function writing(renderedOrgId: string, permission: AgendaPermission, id: string) {
+  const ctx = await allowed(renderedOrgId, permission)
+  if (ctx.refusal !== null) return { refusal: ctx.refusal }
+  if (!UUID.test(id)) return { refusal: 'appointmentNotFound' as const }
+  const client = await createAuditedServerClient()
+  if (!client) return { refusal: 'forbidden' as const }
+  return { refusal: null, org: ctx.org, client }
+}
+
+/** O que o painel mostra. Só lê. */
+export async function getAppointmentDetail(
+  renderedOrgId: string,
+  appointmentId: string,
+): Promise<{ ok: boolean; error: string | null; detail: AppointmentDetail | null }> {
+  const none = (error: string) => ({ ok: false, error, detail: null })
+  const ctx = await allowed(renderedOrgId, 'agenda.view')
+  if (ctx.refusal !== null) return none(ctx.refusal)
+  if (!UUID.test(appointmentId)) return none('appointmentNotFound')
+  const client = await createSupabaseServerClient()
+  const user = await getSessionUser()
+  if (!client || !user) return none('forbidden')
+  try {
+    const [grants, t] = await Promise.all([getMyPermissions(), getTranslations('agenda.unknown')])
+    const detail = await loadAppointmentDetail(client, ctx.org, user.id, grants, appointmentId, {
+      patient: t('patient'),
+      professional: t('professional'),
+      service: t('service'),
+    })
+    return detail ? { ok: true, error: null, detail } : none('appointmentNotFound')
+  } catch (error) {
+    logError(error, { route: 'getAppointmentDetail', orgId: ctx.org.id })
+    return none('generic')
+  }
+}
+
+/** Agendado, Realizado, Desmarcado ou Falta. O nível e o alcance são do banco. */
+export async function setAppointmentStatus(
+  renderedOrgId: string,
+  appointmentId: string,
+  status: string,
+): Promise<PanelResult> {
+  const ctx = await writing(renderedOrgId, 'agenda.change_status', appointmentId)
+  if (ctx.refusal !== null) return no(ctx.refusal)
+  if (!(APPOINTMENT_STATUSES as readonly string[]).includes(status)) return no('invalidValue')
+  const { error } = await ctx.client.rpc('set_appointment_status', {
+    p_org: ctx.org.id,
+    p_id: appointmentId,
+    p_status: status,
+    p_reason: null,
+  })
+  return error ? no(dbKey(error, ctx.org.id)) : done()
+}
+
+type Current = {
+  service_id: string
+  professional_user_id: string
+  starts_at: string
+  duration_min: number
+  status: string
+  charge_kind: string
+  price_cents: number | null
+  sale_id: string | null
+  updated_at: string
+}
+
+/**
+ * Edita o atendimento (o paciente está travado). Trocar serviço ou cobrança atualiza o lançamento
+ * pendente (no banco). Só grava se o atendimento é o que a tela viu.
+ */
+export async function updateAppointment(
+  renderedOrgId: string,
+  appointmentId: string,
+  _previous: AppointmentState,
+  formData: FormData,
+): Promise<AppointmentState> {
+  const ctx = await writing(renderedOrgId, 'agenda.edit', appointmentId)
+  if (ctx.refusal !== null) return refuse(ctx.refusal)
+  const { org, client } = ctx
+  const form = readAppointmentEditForm(formData, org.locale)
+  if (!form.ok) return refuse('review', { fieldErrors: form.fieldErrors })
+  const input = form.value
+  if (!INSTANT.test(input.seenUpdatedAt)) return refuse('appointmentChanged')
+
+  const found = await client
+    .from('appointments')
+    .select(
+      'service_id, professional_user_id, starts_at, duration_min, status, charge_kind, price_cents, sale_id, updated_at',
+    )
+    .eq('id', appointmentId)
+    .eq('organization_id', org.id)
+    .maybeSingle()
+  if (found.error) return refuse(dbKey(found.error, org.id))
+  const current = found.data as Current | null
+  if (!current) return refuse('appointmentNotFound')
+  if (current.updated_at !== input.seenUpdatedAt) return refuse('appointmentChanged')
+
+  const sameService = input.serviceId === current.service_id
+  let charge: { charge_kind: string; price_cents: number | null; sale_id: string | null }
+  if (input.charge === 'keep') {
+    if (!current.sale_id || !sameService) {
+      return refuse('review', { fieldErrors: { charge: 'pickCharge' } })
+    }
+    charge = { charge_kind: current.charge_kind, price_cents: null, sale_id: current.sale_id }
+  } else if (input.charge === 'courtesy') {
+    charge = { charge_kind: 'courtesy', price_cents: null, sale_id: null }
+  } else {
+    // Campo vazio: quem não vê o valor mantém o que está, se continua o mesmo avulso.
+    const price =
+      input.priceCents ??
+      (sameService && current.charge_kind === 'single' ? current.price_cents : null)
+    if (price === null) return refuse('review', { fieldErrors: { price: 'invalidPrice' } })
+    charge = { charge_kind: 'single', price_cents: price, sale_id: null }
+  }
+
+  // Dia e hora iguais: fica o mesmo instante (na hora repetida do horário de verão, recalcular
+  // poderia mover o atendimento sem ninguém pedir).
+  const local = localParts(new Date(current.starts_at), org.timezone)
+  const moved = input.date !== local.day || input.time !== clockTime(local.minutes)
+  let startsAt = current.starts_at
+  if (moved) {
+    try {
+      startsAt = toUtc(input.date, input.time, org.timezone).toISOString()
+    } catch {
+      return refuse('review', { fieldErrors: { time: 'invalidLocalTime' } })
+    }
+  }
+
+  const slotChanged =
+    moved ||
+    !sameService ||
+    input.durationMin !== current.duration_min ||
+    input.professionalId !== current.professional_user_id
+  if (slotChanged && input.status !== 'cancelled' && !input.confirmIssues) {
+    const loaded = await loadSlotContext(client, org, {
+      serviceId: input.serviceId,
+      professionalIds: [input.professionalId],
+      starts: [new Date(startsAt)],
+      excludeAppointmentId: appointmentId,
+    })
+    if (!loaded.ok) {
+      return refuse(loaded.error ? dbKey(loaded.error, org.id) : 'invalidReference')
+    }
+    const issues = slotIssues(
+      {
+        startsAt: new Date(startsAt),
+        durationMin: input.durationMin,
+        professionalId: input.professionalId,
+        serviceId: input.serviceId,
+      },
+      loaded.context,
+    )
+    if (issues.length > 0) return refuse(null, { issues })
+  }
+
+  const { data, error } = await client
+    .from('appointments')
+    .update({
+      service_id: input.serviceId,
+      room_id: input.roomId,
+      professional_user_id: input.professionalId,
+      starts_at: startsAt,
+      duration_min: input.durationMin,
+      ...charge,
+      sales_owner_user_id: input.salesOwnerId,
+      notes: input.notes,
+      ...(input.status === current.status ? {} : { status: input.status, status_reason: null }),
+    })
+    .eq('id', appointmentId)
+    .eq('organization_id', org.id)
+    .eq('updated_at', input.seenUpdatedAt)
+    .select('id')
+  if (error) return refuse(dbKey(error, org.id))
+  if (data?.length !== 1) return refuse('appointmentChanged')
+  revalidateAppointments()
+  return SAVED
+}
+
+/** "Atribuir responsável pela venda": quem recebe a comissão de venda. */
+export async function setAppointmentSalesOwner(
+  renderedOrgId: string,
+  appointmentId: string,
+  seenUpdatedAt: string,
+  ownerId: string | null,
+): Promise<PanelResult> {
+  const ctx = await writing(renderedOrgId, 'agenda.edit', appointmentId)
+  if (ctx.refusal !== null) return no(ctx.refusal)
+  if (ownerId !== null && !UUID.test(ownerId)) return no('invalidOwner')
+  if (!INSTANT.test(seenUpdatedAt)) return no('appointmentChanged')
+  const { data, error } = await ctx.client
+    .from('appointments')
+    .update({ sales_owner_user_id: ownerId })
+    .eq('id', appointmentId)
+    .eq('organization_id', ctx.org.id)
+    .eq('updated_at', seenUpdatedAt)
+    .select('id')
+  if (error) return no(dbKey(error, ctx.org.id))
+  return data?.length === 1 ? done() : no('appointmentChanged')
+}
+
+/** Exclui o atendimento e o lançamento pendente dele. Com a cobrança paga o banco recusa. */
+export async function deleteAppointment(
+  renderedOrgId: string,
+  appointmentId: string,
+  seenUpdatedAt: string,
+): Promise<PanelResult> {
+  const ctx = await writing(renderedOrgId, 'agenda.delete', appointmentId)
+  if (ctx.refusal !== null) return no(ctx.refusal)
+  if (!INSTANT.test(seenUpdatedAt)) return no('appointmentChanged')
+  const { data, error } = await ctx.client
+    .from('appointments')
+    .delete()
+    .eq('id', appointmentId)
+    .eq('organization_id', ctx.org.id)
+    .eq('updated_at', seenUpdatedAt)
+    .select('id')
+  if (error) return no(dbKey(error, ctx.org.id))
+  return data?.length === 1 ? done() : no('appointmentChanged')
+}
+
+export type PackageOption = ChargeOption & {
+  paymentMode: 'upfront' | 'installments' | 'per_session'
+  /** Valor da sessão; nulo para quem não vê o financeiro. */
+  unitPriceCents: number | null
+}
+
+/** As vendas do paciente que podem receber este atendimento. Só lê. */
+export async function getAppointmentSaleOptions(
+  renderedOrgId: string,
+  appointmentId: string,
+): Promise<{ ok: boolean; error: string | null; options: PackageOption[] }> {
+  const none = (error: string) => ({ ok: false, error, options: [] })
+  const ctx = await allowed(renderedOrgId, 'agenda.edit')
+  if (ctx.refusal !== null) return none(ctx.refusal)
+  if (!UUID.test(appointmentId)) return none('appointmentNotFound')
+  const client = await createSupabaseServerClient()
+  if (!client) return none('forbidden')
+  const { data, error } = await client.rpc('appointment_sale_options', {
+    p_org: ctx.org.id,
+    p_appointment_id: appointmentId,
+  })
+  if (error) return none(dbKey(error, ctx.org.id))
+  return {
+    ok: true,
+    error: null,
+    options: (
+      data as (Omit<ChargeRow, 'sales_owner_user_id'> & {
+        payment_mode: PackageOption['paymentMode']
+        unit_price_cents: number | null
+      })[]
+    ).map((row) => ({
+      saleId: row.sale_id,
+      kind: row.kind,
+      quantity: row.quantity,
+      remaining: row.remaining,
+      unscheduled: row.unscheduled,
+      validUntil: row.valid_until,
+      periodEnd: row.period_end,
+      soldOn: row.sold_on,
+      paymentMode: row.payment_mode,
+      unitPriceCents: row.unit_price_cents,
+    })),
+  }
+}
+
+/** "Usar neste pacote": o atendimento passa a contar na venda escolhida. */
+export async function moveAppointmentToSale(
+  renderedOrgId: string,
+  appointmentId: string,
+  saleId: string,
+  seenUpdatedAt: string,
+): Promise<PanelResult> {
+  const ctx = await writing(renderedOrgId, 'agenda.edit', appointmentId)
+  if (ctx.refusal !== null) return no(ctx.refusal)
+  if (!UUID.test(saleId)) return no('saleUnavailable')
+  if (!INSTANT.test(seenUpdatedAt)) return no('appointmentChanged')
+  const { error } = await ctx.client.rpc('move_appointment_to_sale', {
+    p_org: ctx.org.id,
+    p_appointment_id: appointmentId,
+    p_sale_id: saleId,
+    p_seen_updated_at: seenUpdatedAt,
+  })
+  return error ? no(dbKey(error, ctx.org.id)) : done()
 }
