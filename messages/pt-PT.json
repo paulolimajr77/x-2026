@@ -1363,7 +1363,7 @@
       "restrictedPermission": "Há um acesso restrito que só quem já o tem pode permitir.",
       "permissionDependency": "Há uma permissão sem outra de que ela depende. Confira os acessos.",
       "invalidValue": "Confira os campos.",
-      "audienceInUse": "{count, plural, one {Há # pessoa com este perfil (incluindo convidadas e inativas) que não é desse tipo. Mude primeiro o perfil dela.} other {Há # pessoas com este perfil (incluindo convidadas e inativas) que não são desse tipo. Mude primeiro o perfil delas.}}"
+      "audienceInUse": "{count, plural, one {Há # pessoa com este perfil (incluindo convidadas e inativas) que não é desse tipo. Mude primeiro o perfil dela ou anule o convite.} other {Há # pessoas com este perfil (incluindo convidadas e inativas) que não são desse tipo. Mude primeiro o perfil delas ou anule os convites.}}"
     },
     "audience": {
       "administrative": "Administrativo",

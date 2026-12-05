@@ -5,7 +5,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { keepRoleOnTypeChange, rolesForType } from '@/lib/team/role-fit'
+import { keepRoleOnTypeChange, rolesForType, selectedRole } from '@/lib/team/role-fit'
 import type { CollaboratorType, TeamRole } from '@/lib/team/schema'
 
 /**
@@ -21,11 +21,13 @@ export function useRoleByType(
   const [type, setType] = useState(initial.type)
   const [roleId, setRoleId] = useState(initial.roleId)
   const [dropped, setDropped] = useState<string | null>(null)
+  const options = fixed ? roles : rolesForType(roles, type)
   return {
     type,
-    roleId,
+    // O perfil pode sair da lista em outra aba: a tela nunca escolhe outro sozinha.
+    roleId: fixed ? roleId : selectedRole(roleId, options),
     dropped,
-    options: fixed ? roles : rolesForType(roles, type),
+    options,
     choose(next: string) {
       setRoleId(next)
       setDropped(null)

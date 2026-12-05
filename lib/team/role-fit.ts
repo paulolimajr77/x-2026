@@ -16,3 +16,8 @@ export function rolesForType<
 >(roles: T[], type: CollaboratorType): T[] {
   return roles.filter((r) => r.isProtected || keepRoleOnTypeChange(r.audience, type))
 }
+
+/** O perfil escolhido só vale enquanto está na lista; senão a escolha volta a ficar vazia. */
+export function selectedRole(roleId: string, options: readonly { id: string }[]): string {
+  return options.some((r) => r.id === roleId) ? roleId : ''
+}

@@ -1,6 +1,11 @@
 // "Para quem é": quais perfis servem a cada tipo de colaborador (o banco confere de novo).
 import { describe, expect, it } from 'vitest'
-import { keepRoleOnTypeChange, rolesForType, ROLE_AUDIENCES } from '@/lib/team/role-fit'
+import {
+  keepRoleOnTypeChange,
+  rolesForType,
+  ROLE_AUDIENCES,
+  selectedRole,
+} from '@/lib/team/role-fit'
 
 const roles = [
   { id: 'admin', audience: 'both' as const, isProtected: true },
@@ -43,5 +48,19 @@ describe('keepRoleOnTypeChange', () => {
     expect(keepRoleOnTypeChange('administrative', 'administrative')).toBe(true)
     expect(keepRoleOnTypeChange('administrative', 'health_professional')).toBe(false)
     expect(keepRoleOnTypeChange('health_professional', 'administrative')).toBe(false)
+  })
+})
+
+describe('selectedRole', () => {
+  const options = [{ id: 'admin' }, { id: 'recepcao' }]
+
+  it('mantém o perfil que continua na lista', () => {
+    expect(selectedRole('recepcao', options)).toBe('recepcao')
+  })
+
+  // Mudou em outra aba: sem isto a tela passaria a mostrar (e enviar) o primeiro da lista.
+  it('perfil que saiu da lista volta a "escolha um perfil"', () => {
+    expect(selectedRole('medico', options)).toBe('')
+    expect(selectedRole('', options)).toBe('')
   })
 })
