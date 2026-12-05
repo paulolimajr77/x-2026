@@ -156,6 +156,7 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     updatePatient: (o) => patients.updatePatient(o, ID, ANY, form()),
     setPatientStatus: (o) => patients.setPatientStatus(o, ID, 'inactive'),
     archivePatient: (o) => patients.archivePatient(o, ID),
+    archivePatientCancelling: (o) => patients.archivePatientCancelling(o, ID, ANY),
     addLeadChannel: (o) => patients.addLeadChannel(o, ANY, form({ name: 'Panfleto' })),
     setLeadChannelArchived: (o) => patients.setLeadChannelArchived(o, ID, true),
     addInsurance: (o) => patients.addInsurance(o, ANY, form({ name: 'Plano X' })),

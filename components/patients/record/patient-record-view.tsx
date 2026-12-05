@@ -30,7 +30,12 @@ import {
 } from '@/components/ui/table'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { archivePatient, revealPatientTaxId, setPatientStatus } from '@/lib/patients/actions'
+import {
+  archivePatient,
+  archivePatientCancelling,
+  revealPatientTaxId,
+  setPatientStatus,
+} from '@/lib/patients/actions'
 import type { PatientRecordTab } from '@/lib/patients/record'
 
 type Props = {
@@ -66,6 +71,7 @@ type Props = {
   tab: PatientRecordTab | null
   rows: { id: string; cells: string[]; status: string }[]
   order: 'asc' | 'desc'
+  openAppointments: number
   tabAction: React.ReactNode
   notice: string | null
   details: { label: string; value: string; href?: string }[]
@@ -82,6 +88,7 @@ export function PatientRecordView({
   tab,
   rows,
   order,
+  openAppointments,
   tabAction,
   notice,
   details,
@@ -95,6 +102,8 @@ export function PatientRecordView({
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<'archive' | 'inactivate' | null>(null)
   const [pending, startTransition] = useTransition()
+  // Com atendimento em aberto a exclusão pede uma segunda confirmação.
+  const [second, setSecond] = useState(false)
 
   const errorText = (code: string | null | undefined) =>
     code && t.has(`errors.${code}` as never) ? t(`errors.${code}` as never) : t('errors.generic')
@@ -133,6 +142,23 @@ export function PatientRecordView({
   }
 
   const card = 'rounded-md border p-3'
+  const withOpen = confirming === 'archive' && openAppointments > 0
+
+  function close() {
+    setConfirming(null)
+    setSecond(false)
+  }
+
+  function cancelAndArchive() {
+    setError(null)
+    startTransition(async () => {
+      const res = await archivePatientCancelling(orgId, patient.id, patient.updatedAt)
+      if (res.error) {
+        setError(errorText(res.error))
+        close()
+      } else router.push('/pacientes')
+    })
+  }
 
   function table(name: string, heads: string[], list: Props['rows']) {
     if (list.length === 0) return <p className="text-sm">{label('empty')}</p>
@@ -245,26 +271,46 @@ export function PatientRecordView({
 
       {error ? <Alert variant="danger">{error}</Alert> : null}
 
-      <Dialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
+      <Dialog open={confirming !== null} onOpenChange={(open) => !open && close()}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
               {label(confirming === 'inactivate' ? 'inactivate' : 'archive')}: {patient.name}
             </DialogTitle>
             <DialogDescription>
-              {label(confirming === 'inactivate' ? 'inactivateConfirm' : 'archiveConfirm')}
+              {withOpen
+                ? t(second ? 'record.openSecond' : 'record.openWarning', {
+                    count: openAppointments,
+                  })
+                : label(confirming === 'inactivate' ? 'inactivateConfirm' : 'archiveConfirm')}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirming(null)} disabled={pending}>
+            <Button variant="outline" onClick={close} disabled={pending}>
               {label('cancel')}
             </Button>
             <Button
               variant="destructive"
-              onClick={confirming === 'inactivate' ? toggleStatus : archive}
+              onClick={
+                withOpen
+                  ? second
+                    ? cancelAndArchive
+                    : () => setSecond(true)
+                  : confirming === 'inactivate'
+                    ? toggleStatus
+                    : archive
+              }
               disabled={pending}
             >
-              {label(confirming === 'inactivate' ? 'inactivateYes' : 'archiveYes')}
+              {label(
+                withOpen
+                  ? second
+                    ? 'cancelAndArchiveYes'
+                    : 'cancelAndArchive'
+                  : confirming === 'inactivate'
+                    ? 'inactivateYes'
+                    : 'archiveYes',
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

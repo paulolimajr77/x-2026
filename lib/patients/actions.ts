@@ -393,6 +393,29 @@ export async function updatePatient(
   return { ok: true, error: null, fieldErrors: {} }
 }
 
+/** Desmarca todos os atendimentos em aberto e exclui (arquiva) o paciente. */
+export async function archivePatientCancelling(
+  renderedOrgId: string,
+  patientId: string,
+  seenUpdatedAt: string,
+): Promise<PatientFormState> {
+  const ctx = await context(renderedOrgId, 'patients.edit')
+  if (ctx.refusal !== null) return refuse(ctx.refusal)
+  const allowed = await context(renderedOrgId, 'patients.archive')
+  if (allowed.refusal !== null) return refuse(allowed.refusal)
+  const { org, client } = ctx
+  if (!UUID_RE.test(patientId)) return refuse('notFound')
+  const { error } = await client.rpc('archive_patient_cancelling', {
+    p_org: org.id,
+    p_patient_id: patientId,
+    p_seen: seenUpdatedAt,
+  })
+  if (error) return refuse(mapDbError(error, org.id))
+  revalidatePath('/pacientes')
+  revalidatePath('/agenda')
+  return { ok: true, error: null, fieldErrors: {} }
+}
+
 /** Ativa ou inativa o paciente (o histórico continua). */
 export async function setPatientStatus(
   renderedOrgId: string,

@@ -1839,7 +1839,11 @@
       "truncated": "Aparecem os primeiros {count} registos.",
       "more": "Mais ações do paciente",
       "inactivateConfirm": "O paciente passa a aparecer como inativo. Pode reativar depois.",
-      "inactivateYes": "Sim, inativar"
+      "inactivateYes": "Sim, inativar",
+      "openWarning": "Este paciente tem {count, plural, one {# marcação em aberto} other {# marcações em aberto}}. Para excluir, todas têm de ser desmarcadas.",
+      "openSecond": "Confirme: {count, plural, one {# marcação será desmarcada} other {# marcações serão desmarcadas}} e o paciente será excluído.",
+      "cancelAndArchive": "Desmarcar todas e excluir",
+      "cancelAndArchiveYes": "Confirmar exclusão"
     }
   },
   "agenda": {

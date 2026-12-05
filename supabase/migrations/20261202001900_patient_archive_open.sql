@@ -26,3 +26,33 @@ revoke all on function app.patients_block_archive_open() from public, anon, auth
 create trigger patients_block_archive_open
   before update of archived_at on public.patients
   for each row execute function app.patients_block_archive_open();
+
+-- Desmarca todos os atendimentos em aberto e arquiva, numa só transação. Invoker: valem as regras
+-- de quem pede; se houver atendimento que a pessoa não pode desmarcar, a trava acima desfaz tudo.
+create function public.archive_patient_cancelling(p_org uuid, p_patient_id uuid, p_seen timestamptz)
+returns integer
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_count integer;
+begin
+  update public.appointments
+     set status = 'cancelled', status_reason = 'Paciente excluído'
+   where organization_id = p_org and patient_id = p_patient_id and status = 'scheduled';
+  get diagnostics v_count = row_count;
+  update public.patients
+     set archived_at = now()
+   where organization_id = p_org and id = p_patient_id and archived_at is null
+     and updated_at = p_seen;
+  if not found then
+    raise exception using errcode = '42501', message = 'forbidden';
+  end if;
+  return v_count;
+end;
+$$;
+
+revoke all on function public.archive_patient_cancelling(uuid, uuid, timestamptz)
+  from public, anon, authenticated, service_role;
+grant execute on function public.archive_patient_cancelling(uuid, uuid, timestamptz) to authenticated;

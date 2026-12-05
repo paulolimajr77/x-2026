@@ -83,7 +83,7 @@ test('edita o nome sem apagar o documento nem os outros campos', async ({ page }
 
 test('cabeçalho, telefone formatado, tabelas e botão Guardar', async ({ page }) => {
   await db(
-    'insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date, status, patient_id, client_request_id) values ($1, $2, $3, 5000, $4, $5, $6, gen_random_uuid())',
+    "insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date, status, patient_id, client_request_id, category_id) values ($1, $2, $3, 5000, $4, $5, $6, gen_random_uuid(), (select id from public.finance_categories where organization_id = $1 and kind = 'income' limit 1))",
     [ORG_PT, 'income', 'Mensalidade antiga', '2020-01-10', 'pending', ID],
   )
   await login(page)
@@ -129,15 +129,20 @@ test('inativar e excluir pedem confirmação em janela', async ({ page }) => {
     "insert into public.appointments (organization_id, patient_id, service_id, professional_user_id, starts_at, duration_min, status, charge_kind) select $1, $2, s.id, u.id, '2027-03-01T09:00:00Z', 60, 'scheduled', 'courtesy' from public.services s, public.memberships mm join auth.users u on u.id = mm.user_id where s.organization_id = $1 and mm.organization_id = $1 and mm.collaborator_type <> 'administrative' limit 1",
     [ORG_PT, ID],
   )
+  await page.reload()
   await pick(m.archive)
-  await page.getByRole('dialog').getByRole('button', { name: m.archiveYes }).click()
-  await expect(page.getByText(ptPT.patients.errors.patientHasOpenAppointments)).toBeVisible()
+  await expect(page.getByRole('dialog')).toContainText('1 marcação em aberto')
+  await page.getByRole('dialog').getByRole('button', { name: m.cancelAndArchive }).click()
+  await page.getByRole('dialog').getByRole('button', { name: m.cancelAndArchiveYes }).click()
+  await expect(page).toHaveURL(/\/pacientes$/)
+  await expect(page.getByText('Maria Ficha')).toHaveCount(0)
+  const open = await db(
+    "select 1 from public.appointments where organization_id = $1 and patient_id = $2 and status = 'scheduled'",
+    [ORG_PT, ID],
+  )
+  expect(JSON.stringify(open)).not.toContain('1')
   await db('delete from public.appointments where organization_id = $1 and patient_id = $2', [
     ORG_PT,
     ID,
   ])
-  await pick(m.archive)
-  await page.getByRole('dialog').getByRole('button', { name: m.archiveYes }).click()
-  await expect(page).toHaveURL(/\/pacientes$/)
-  await expect(page.getByText('Maria Ficha')).toHaveCount(0)
 })

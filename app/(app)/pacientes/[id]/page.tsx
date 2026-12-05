@@ -191,6 +191,14 @@ export default async function PatientRecordPage({
 
   if (rows.length >= LIMIT) notice = notice ?? t('record.truncated', { count: LIMIT })
 
+  const open = await db
+    .from('appointments')
+    .select('id', { count: 'exact', head: true })
+    .eq('organization_id', org.id)
+    .eq('patient_id', id)
+    .eq('status', 'scheduled')
+  if (open.error) fail('os atendimentos em aberto', open.error.message)
+
   const links = await readRecordLinks(db, org.id, patient as never)
   const user = await getSessionUser()
   const scheduleOptions = user ? await loadScheduleOptions(db, org, user.id, grants) : null
@@ -294,6 +302,7 @@ export default async function PatientRecordPage({
           tabs={allowedTabs}
           tab={tab}
           rows={rows}
+          openAppointments={open.count ?? 0}
           order={state.order}
           tabAction={
             tab === 'appointments' ? (
