@@ -1,0 +1,124 @@
+// SÓ SERVIDOR. O que o painel "Agendar atendimento" precisa para desenhar o formulário, lido com
+// o cliente da sessão e SEMPRE filtrado pela clínica ativa conferida no servidor (a RLS confere
+// de novo). O servidor e o banco conferem tudo de novo ao gravar.
+import 'server-only'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Money } from '@/components/finance/shared'
+import { todayIn } from '@/lib/dates'
+import { sortChannels, type Insurance, type LeadChannel } from '@/lib/patients/schema'
+import type { PermissionGrant } from '@/lib/permissions/check'
+import type { PermissionKey } from '@/lib/permissions/catalog'
+import type { SalePatientForm, SalePerson } from '@/lib/sales/read'
+import type { ActiveOrg } from '@/lib/tenancy/active-org'
+
+export type ScheduleService = {
+  id: string
+  name: string
+  durationMin: number
+  /** Preço avulso do serviço; nulo = o serviço não tem. */
+  singlePriceCents: number | null
+}
+
+export type ScheduleOptions = {
+  services: ScheduleService[]
+  /** Quem pode receber o atendimento (com "só os meus", só a própria pessoa). */
+  professionals: SalePerson[]
+  rooms: SalePerson[]
+  today: string
+  money: Money
+  /** Pode lançar já como Realizado, Desmarcado ou Falta. */
+  canSetStatus: boolean
+  patientForm: SalePatientForm | null
+}
+
+function fail(what: string, error: { message: string }): never {
+  throw new Error(`Agendar: falha ao ler ${what}: ${error.message}`)
+}
+
+/** Nulo = quem vê a tela não agenda. */
+export async function loadScheduleOptions(
+  db: SupabaseClient,
+  org: ActiveOrg,
+  userId: string,
+  grants: ReadonlyMap<PermissionKey, PermissionGrant>,
+): Promise<ScheduleOptions | null> {
+  const create = grants.get('agenda.create')
+  if (!create) return null
+  const createPatient = grants.has('patients.create')
+  const today = todayIn(org.timezone)
+  const [services, directory, rooms, channels, insurances] = await Promise.all([
+    db
+      .from('services')
+      .select('id, name, duration_min, sells_single, single_price_cents')
+      .eq('organization_id', org.id)
+      .eq('status', 'active')
+      .order('name'),
+    db.rpc('org_directory', { p_org: org.id }),
+    db
+      .from('rooms')
+      .select('id, name')
+      .eq('organization_id', org.id)
+      .is('archived_at', null)
+      .order('name'),
+    createPatient
+      ? db
+          .from('lead_channels')
+          .select('id, default_key, name, archived_at')
+          .eq('organization_id', org.id)
+          .order('name')
+      : null,
+    createPatient
+      ? db.from('insurances').select('id, name, active').eq('organization_id', org.id).order('name')
+      : null,
+  ])
+  if (services.error) fail('os serviços', services.error)
+  if (directory.error) fail('a equipe', directory.error)
+  if (rooms.error) fail('as salas', rooms.error)
+  if (channels?.error) fail('os canais', channels.error)
+  if (insurances?.error) fail('os convênios', insurances.error)
+
+  const professionals = (
+    directory.data as {
+      user_id: string
+      display_name: string
+      collaborator_type: string
+      status: string
+    }[]
+  )
+    .filter((d) => d.status === 'active' && d.collaborator_type === 'health_professional')
+    .filter((d) => create.scope === 'team' || d.user_id === userId)
+    .map((d) => ({ id: d.user_id, name: d.display_name }))
+  const status = grants.get('agenda.change_status')
+
+  return {
+    services: (
+      (services.data ?? []) as {
+        id: string
+        name: string
+        duration_min: number
+        sells_single: boolean
+        single_price_cents: number | null
+      }[]
+    ).map((s) => ({
+      id: s.id,
+      name: s.name,
+      durationMin: s.duration_min,
+      singlePriceCents:
+        s.sells_single && s.single_price_cents !== null ? Number(s.single_price_cents) : null,
+    })),
+    professionals,
+    rooms: (rooms.data ?? []) as SalePerson[],
+    today,
+    money: { currency: org.currency, locale: org.locale },
+    canSetStatus: status?.level === 'free',
+    patientForm: createPatient
+      ? {
+          country: org.country,
+          today,
+          channels: sortChannels((channels?.data ?? []) as LeadChannel[]),
+          insurances: (insurances?.data ?? []) as Insurance[],
+          canManageLists: grants.has('clinic_settings.profile_edit'),
+        }
+      : null,
+  }
+}

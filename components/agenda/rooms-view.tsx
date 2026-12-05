@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl'
 import { Alert } from '@/components/ui/alert'
 import type { AgendaAppointment, AgendaDay, AgendaRoom } from '@/lib/agenda/read'
 import type { DateNames, Professional } from '@/lib/agenda/view'
-import { TimeGrid, type Bounds } from './time-grid'
+import { TimeGrid, type Bounds, type FreeSlot } from './time-grid'
 import { countActive, dayLabel } from './week-grid'
 
 /** O dia por sala. Quem está sem sala não aparece nas colunas: a tela avisa quantos são. */
@@ -15,6 +15,7 @@ export function RoomsView({
   bounds,
   professionals,
   names,
+  onSlot,
   canManage,
 }: {
   day: AgendaDay
@@ -24,6 +25,7 @@ export function RoomsView({
   bounds: Bounds
   professionals: ReadonlyMap<string, Professional>
   names: DateNames
+  onSlot?: (slot: FreeSlot) => void
   canManage: boolean
 }) {
   const t = useTranslations('agenda')
@@ -62,6 +64,7 @@ export function RoomsView({
         </div>
       ) : (
         <TimeGrid
+          onSlot={onSlot}
           bounds={bounds}
           professionals={professionals}
           widths="[--col:140px] max-tab:[--col:120px]"
@@ -75,6 +78,7 @@ export function RoomsView({
               title: r.name,
               subtitle: r.archived ? `${t('rooms.archived')} · ${capacity}` : capacity,
               items: appointments.filter((a) => a.roomId === r.id),
+              slot: r.archived ? undefined : { day: day.date, roomId: r.id },
             }
           })}
         />

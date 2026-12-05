@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { AgendaScreen } from '@/components/agenda/agenda-screen'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { loadAgenda, loadDefaultView } from '@/lib/agenda/read'
+import { loadScheduleOptions } from '@/lib/agenda/schedule-options'
 import { readAgendaQuery, type DateNames } from '@/lib/agenda/view'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
@@ -52,6 +53,8 @@ export default async function AgendaPage({
     },
   })
 
+  const schedule = await loadScheduleOptions(db, org, user.id, grants)
+
   // Nomes de data prontos no servidor: o navegador não formata nada por conta própria.
   const monthName = (month: number, style: 'short' | 'long') =>
     new Intl.DateTimeFormat(locale, { month: style, timeZone: 'UTC' })
@@ -78,6 +81,7 @@ export default async function AgendaPage({
           longDate={longDate}
           userId={user.id}
           canManageRooms={grants.has('clinic_settings.rooms_view')}
+          schedule={schedule}
         />
       </ClinicScope>
     </main>

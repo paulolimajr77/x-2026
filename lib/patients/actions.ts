@@ -58,11 +58,21 @@ function mapDbError(error: DbError, orgId: string): string {
   return 'generic'
 }
 
-async function context(renderedOrgId: string, permission: PermissionKey) {
+/** `alternative`: outra permissão que também serve. */
+async function context(
+  renderedOrgId: string,
+  permission: PermissionKey,
+  alternative?: PermissionKey,
+) {
   const { org, refusal } = await getOrgForWrite(renderedOrgId)
   if (!org) return { refusal }
   const denied = { refusal: 'forbidden' as const }
-  if (!(await checkPermission(permission)).allowed) return denied
+  if (
+    !(await checkPermission(permission)).allowed &&
+    !(alternative && (await checkPermission(alternative)).allowed)
+  ) {
+    return denied
+  }
   const client = await createAuditedServerClient()
   return client ? { refusal: null, org, client } : denied
 }
@@ -268,7 +278,8 @@ export async function searchPatients(
   onlyHolders = false,
 ): Promise<{ ok: boolean; error: string | null; patients: PatientLabel[] }> {
   const none = (error: string) => ({ ok: false, error, patients: [] })
-  const ctx = await context(renderedOrgId, 'patients.view')
+  // Quem agenda escolhe o paciente pelo nome, mesmo sem ver o cadastro (o banco aceita os dois).
+  const ctx = await context(renderedOrgId, 'patients.view', 'agenda.create')
   if (ctx.refusal !== null) return none(ctx.refusal)
   const { org, client } = ctx
   const { data, error } = await client.rpc('search_patient_labels', {

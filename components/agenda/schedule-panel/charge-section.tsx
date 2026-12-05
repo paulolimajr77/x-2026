@@ -1,0 +1,186 @@
+'use client'
+// A cobrança decidida no ato (doc 12 §15b): o pacote ou plano que cobre o atendimento vem
+// sugerido e marcado, mas a pessoa pode trocar para avulsa ou cortesia. Sem pacote, nada vem
+// marcado.
+import { useTranslations } from 'next-intl'
+import { useId } from 'react'
+import { money, type Money } from '@/components/finance/shared'
+import { Alert } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Progress } from '@/components/ui/progress'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import type { ChargeChoice } from '@/lib/agenda/actions'
+import { shortDate } from '@/components/sales/new-sale-panel/schedule-section'
+import { cn } from '@/lib/utils'
+
+/** O valor do rádio de uma venda. */
+export const saleValue = (saleId: string) => `sale:${saleId}`
+
+function Option({
+  value,
+  selected,
+  title,
+  badge,
+  children,
+}: {
+  value: string
+  selected: boolean
+  title: string
+  badge?: string
+  children: React.ReactNode
+}) {
+  const id = useId()
+  return (
+    <label
+      className={cn(
+        'flex min-h-11 min-w-0 cursor-pointer items-start gap-3 rounded-lg border bg-card p-3',
+        selected && 'border-brand bg-primary-soft',
+      )}
+    >
+      <RadioGroupItem
+        value={value}
+        className="mt-0.5"
+        aria-labelledby={id}
+        aria-describedby={`${id}-about`}
+      />
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex flex-wrap items-center gap-2">
+          <strong id={id} className="text-ink">
+            {title}
+          </strong>
+          {badge ? <Badge>{badge}</Badge> : null}
+        </span>
+        <span id={`${id}-about`} className="flex flex-col gap-1.5 text-sm text-muted-foreground">
+          {children}
+        </span>
+      </span>
+    </label>
+  )
+}
+
+export function ChargeSection({
+  ready,
+  loading,
+  failed,
+  sales,
+  suggested,
+  value,
+  onChange,
+  serviceName,
+  price,
+  onPrice,
+  servicePriceCents,
+  format,
+  error,
+  priceError,
+}: {
+  /** Paciente e serviço escolhidos. */
+  ready: boolean
+  loading: boolean
+  failed: string | null
+  sales: ChargeChoice[]
+  suggested: string | null
+  value: string
+  onChange: (value: string) => void
+  serviceName: string
+  price: string
+  onPrice: (price: string) => void
+  servicePriceCents: number | null
+  format: Money
+  error: string | null
+  priceError: string | null
+}) {
+  const t = useTranslations('agenda.schedule.charge')
+  const labelId = useId()
+  const priceId = useId()
+  const symbol = format.currency === 'EUR' ? '€' : 'R$'
+  const chosen = sales.find((s) => saleValue(s.saleId) === value)
+
+  return (
+    <Field data-testid="schedule-charge">
+      <FieldLabel id={labelId}>{t('title')}</FieldLabel>
+      {!ready ? (
+        <FieldDescription>{t('pickFirst')}</FieldDescription>
+      ) : loading ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t('loading')}
+        </p>
+      ) : (
+        <>
+          {failed ? <Alert variant="danger">{failed}</Alert> : null}
+          <RadioGroup value={value} onValueChange={onChange} aria-labelledby={labelId}>
+            {sales.map((sale) => (
+              <Option
+                key={sale.saleId}
+                value={saleValue(sale.saleId)}
+                selected={value === saleValue(sale.saleId)}
+                title={t('sale')}
+                badge={sale.saleId === suggested ? t('suggested') : undefined}
+              >
+                <span className="break-words">
+                  {t('balance', {
+                    service: serviceName,
+                    remaining: sale.remaining,
+                    quantity: sale.quantity,
+                    unscheduled: sale.unscheduled,
+                  })}
+                </span>
+                <Progress
+                  value={(sale.remaining / sale.quantity) * 100}
+                  aria-label={t('balanceBar', {
+                    remaining: sale.remaining,
+                    quantity: sale.quantity,
+                  })}
+                />
+                {sale.periodEnd ? (
+                  <span>{t('periodEnd', { date: shortDate(sale.periodEnd, format.locale) })}</span>
+                ) : sale.validUntil ? (
+                  <span>
+                    {t('validUntil', { date: shortDate(sale.validUntil, format.locale) })}
+                  </span>
+                ) : null}
+                {value === saleValue(sale.saleId) ? (
+                  <span className="font-semibold text-ink">
+                    {t('occupies', { remaining: sale.remaining })}
+                  </span>
+                ) : null}
+              </Option>
+            ))}
+            <Option value="single" selected={value === 'single'} title={t('single')}>
+              <span>{t('singleHint')}</span>
+            </Option>
+            <Option value="courtesy" selected={value === 'courtesy'} title={t('courtesy')}>
+              <span>{t('courtesyHint')}</span>
+            </Option>
+          </RadioGroup>
+          {value === 'single' ? (
+            <Field>
+              <FieldLabel htmlFor={priceId}>{t('price', { symbol })}</FieldLabel>
+              <Input
+                id={priceId}
+                name="price"
+                inputMode="decimal"
+                autoComplete="off"
+                value={price}
+                aria-invalid={priceError ? true : undefined}
+                onChange={(e) => onPrice(e.target.value)}
+              />
+              {servicePriceCents !== null ? (
+                <FieldDescription>
+                  {t('servicePrice', { amount: money(servicePriceCents, format) })}
+                </FieldDescription>
+              ) : null}
+              {priceError ? <FieldError>{priceError}</FieldError> : null}
+            </Field>
+          ) : null}
+          {chosen && !chosen.hasOwner ? (
+            <p className="text-xs font-semibold text-warn">{t('noOwner')}</p>
+          ) : null}
+        </>
+      )}
+      {error ? <FieldError>{error}</FieldError> : null}
+    </Field>
+  )
+}

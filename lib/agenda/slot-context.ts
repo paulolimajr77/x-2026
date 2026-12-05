@@ -1,0 +1,93 @@
+// SÓ SERVIDOR. O que slotIssues precisa para avisar sobre horários: expediente, feriados e os
+// atendimentos dos profissionais em volta dos horários pedidos. Lê com o cliente recebido (a RLS
+// decide o que a pessoa vê) e SEMPRE filtrado pela clínica.
+import 'server-only'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import {
+  effectiveHolidays,
+  type BusinessHours,
+  type ClinicHolidayRow,
+  type EffectiveHoliday,
+} from '@/lib/clinic/holidays'
+import type { ActiveOrg } from '@/lib/tenancy/active-org'
+import type { AppointmentStatus, SlotContext } from './slots'
+
+type DbError = { message: string; code?: string }
+
+export type SlotContextResult =
+  { ok: true; context: SlotContext; durationMin: number } | { ok: false; error: DbError | null }
+
+/** `ok: false` com erro nulo = o serviço não existe na clínica. */
+export async function loadSlotContext(
+  client: SupabaseClient,
+  org: ActiveOrg,
+  {
+    serviceId,
+    professionalIds,
+    starts,
+  }: { serviceId: string; professionalIds: string[]; starts: Date[] },
+): Promise<SlotContextResult> {
+  const times = starts.map((start) => start.getTime())
+  const from = new Date(Math.min(...times) - 24 * 3_600_000)
+  const to = new Date(Math.max(...times) + 24 * 3_600_000)
+  const [service, hours, holidays, existing] = await Promise.all([
+    client
+      .from('services')
+      .select('duration_min, is_group_class')
+      .eq('id', serviceId)
+      .eq('organization_id', org.id)
+      .maybeSingle(),
+    client
+      .from('business_hours')
+      .select('weekday, is_open, opens_at, closes_at')
+      .eq('organization_id', org.id),
+    client
+      .from('clinic_holidays')
+      .select('kind, holiday_key, name, month, day')
+      .eq('organization_id', org.id),
+    client
+      .from('appointments')
+      .select('starts_at, ends_at, professional_user_id, service_id, status')
+      .eq('organization_id', org.id)
+      .in('professional_user_id', [...new Set(professionalIds)])
+      .gte('starts_at', from.toISOString())
+      .lt('starts_at', to.toISOString())
+      .limit(1000),
+  ])
+  const failure = service.error ?? hours.error ?? holidays.error ?? existing.error
+  if (failure) return { ok: false, error: failure }
+  const svc = service.data as { duration_min: number; is_group_class: boolean } | null
+  if (!svc) return { ok: false, error: null }
+
+  const years = new Set(times.map((time) => new Date(time).getUTCFullYear()))
+  for (const year of [...years]) years.add(year - 1).add(year + 1)
+  const effective: EffectiveHoliday[] = [...years].flatMap((year) =>
+    effectiveHolidays(org.country, year, (holidays.data ?? []) as ClinicHolidayRow[]),
+  )
+  return {
+    ok: true,
+    durationMin: svc.duration_min,
+    context: {
+      tz: org.timezone,
+      hours: (hours.data ?? []) as BusinessHours[],
+      holidays: effective,
+      existing: (
+        (existing.data ?? []) as {
+          starts_at: string
+          ends_at: string
+          professional_user_id: string
+          service_id: string
+          status: string
+        }[]
+      ).map((a) => ({
+        startsAt: new Date(a.starts_at),
+        endsAt: new Date(a.ends_at),
+        professionalId: a.professional_user_id,
+        serviceId: a.service_id,
+        status: a.status as AppointmentStatus,
+      })),
+      blocks: [],
+      groupServiceIds: new Set(svc.is_group_class ? [serviceId] : []),
+    },
+  }
+}
