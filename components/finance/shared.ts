@@ -41,6 +41,15 @@ export const shortDay = (day: string, locale: MoneyLocale) =>
     new Date(`${day}T00:00:00Z`),
   )
 
+/** Dia civil 'AAAA-MM-DD' completo (dd/mm/aaaa) no idioma da clínica. */
+export const fullDay = (day: string, locale: MoneyLocale) =>
+  new Intl.DateTimeFormat(locale, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${day}T00:00:00Z`))
+
 /** As formas ligadas, mais a que já está gravada (mesmo desligada). */
 export function methodChoices(methods: MethodOption[], current: string | null): MethodOption[] {
   return methods.filter((m) => m.accepted || m.key === current)

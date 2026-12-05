@@ -27,6 +27,7 @@ type EntryRow = {
   paid_at: string | null
   paid_method: string | null
   patient_id: string | null
+  sale_id: string | null
   supplier_name: string | null
   installment_number: number | null
   installment_count: number | null
@@ -61,7 +62,7 @@ export default async function FinanceEntriesPage({
       const { data, error } = await db
         .from('finance_entries')
         .select(
-          'id, kind, description, amount_cents, due_date, category_id, planned_method, status, paid_at, paid_method, patient_id, supplier_name, installment_number, installment_count, recurrence_kind, recurrence_interval, notes, updated_at',
+          'id, kind, description, amount_cents, due_date, category_id, planned_method, status, paid_at, paid_method, patient_id, sale_id, supplier_name, installment_number, installment_count, recurrence_kind, recurrence_interval, notes, updated_at',
         )
         .eq('organization_id', org.id)
         .gte('due_date', `${month}-01`)
@@ -115,6 +116,7 @@ export default async function FinanceEntriesPage({
     paidDay: r.paid_at ? todayIn(org.timezone, new Date(r.paid_at)) : null,
     paidMethod: r.paid_method,
     patientId: r.patient_id,
+    saleId: r.sale_id,
     patientName: r.patient_id ? (names.get(r.patient_id) ?? null) : null,
     supplierName: r.supplier_name,
     installmentNumber: r.installment_number,
@@ -150,7 +152,13 @@ export default async function FinanceEntriesPage({
   )
 
   const totals = (
-    summary.data as { receivable_cents: number; payable_cents: number; result_cents: number }[]
+    summary.data as {
+      receivable_cents: number
+      payable_cents: number
+      result_cents: number
+      overdue_receivable_cents: number
+      overdue_payable_cents: number
+    }[]
   )[0]
 
   const earlierOverdue: Partial<Record<EntryKind, EarlierOverdue>> = {}
@@ -181,15 +189,22 @@ export default async function FinanceEntriesPage({
             receivableCents: totals.receivable_cents,
             payableCents: totals.payable_cents,
             resultCents: totals.result_cents,
+            overdueReceivableCents: totals.overdue_receivable_cents,
+            overduePayableCents: totals.overdue_payable_cents,
           }}
           categories={categoryOptions}
           methods={methodOptions}
           money={{ currency: org.currency, locale: org.locale }}
+          clinicName={org.name}
+          // Só decide o que se mostra: cada ação confere de novo no servidor e no banco.
           can={{
             create: grants.has('finance.create'),
             edit: grants.has('finance.edit'),
             delete: grants.has('finance.delete'),
             viewPatients: grants.has('patients.view'),
+            viewPatient: grants.has('patients.view'),
+            viewSale: grants.has('sales.view') || grants.has('patients.packages_view'),
+            receipt: grants.has('finance.view') || grants.has('patients.finance_view'),
           }}
         />
       </ClinicScope>

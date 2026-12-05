@@ -3,25 +3,34 @@
 // foi recebido ou pago.
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { ChevronDownIcon } from 'lucide-react'
+import { useId, useState } from 'react'
 import { RowMenu } from '@/components/layout/RowMenu'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { dueLabel } from '@/lib/finance/due-label'
+import { entryMenu, type MenuItem, type MenuPermissions } from '@/lib/finance/menu'
 import type { EntryKind } from '@/lib/finance/schema'
 import { entryState, monthOf } from '@/lib/finance/status'
-import type { Column, EarlierOverdue, FinanceEntry } from '@/lib/finance/view'
+import {
+  signedCents,
+  type Column,
+  type EarlierOverdue,
+  type FinanceEntry,
+} from '@/lib/finance/view'
 import { money, shortDay, useFinanceText, type CategoryOption, type Money } from './shared'
 
 export type EntryActions = {
-  canEdit: boolean
-  canDelete: boolean
-  canViewPatients: boolean
+  can: MenuPermissions
   onEdit: (entry: FinanceEntry) => void
   onMarkPaid: (entry: FinanceEntry) => void
   onDelete: (entry: FinanceEntry) => void
+  onReopen: (entry: FinanceEntry) => void
+  onChargeWhatsApp: (entry: FinanceEntry) => void
+  onViewSale: (entry: FinanceEntry) => void
 }
 
 function EntryItem({
@@ -48,26 +57,98 @@ function EntryItem({
     state === 'paid' ? (entry.paidDay ?? entry.dueDate) : entry.dueDate,
     format.locale,
   )
+  // Pendente: "Vencido há 9 dias · 01/03"; a mais de 30 dias, só a data.
+  const due = dueLabel(entry.dueDate, today)
   const when =
     state === 'paid'
       ? t(income ? 'item.receivedOn' : 'item.paidOn', { date })
-      : state === 'overdue'
-        ? t('item.overdue', { date })
-        : state === 'due_today'
-          ? t('item.dueToday', { date })
-          : t('item.upcoming', { date })
+      : due.kind === 'date'
+        ? t('item.upcoming', { date })
+        : `${t('item.dueBadge', { kind: due.kind, days: due.days })} · ${date}`
   const details = [
     who ? entry.description : null,
     category ? categoryLabel(category) : null,
     entry.installmentNumber
       ? t('item.installment', { n: entry.installmentNumber, total: entry.installmentCount ?? 0 })
       : entry.recurrenceKind === 'fixed'
-        ? t('item.fixed')
+        ? entry.recurrenceInterval
+          ? t('item.fixedEvery', { interval: entry.recurrenceInterval })
+          : t('item.fixed')
         : null,
   ].filter(Boolean)
-  const canPay = actions.canEdit && state !== 'paid'
-  const patientLink = entry.patientName && actions.canViewPatients
-  const hasMenu = actions.canEdit || actions.canDelete || patientLink
+  const canPay = actions.can.edit && state !== 'paid'
+  // A ficha do paciente ainda não existe: abre a lista já filtrada pelo nome.
+  const patientHref = entry.patientName
+    ? `/pacientes?q=${encodeURIComponent(entry.patientName)}`
+    : '/pacientes'
+  const items = entryMenu(
+    {
+      kind: entry.kind,
+      status: entry.status,
+      dueDate: entry.dueDate,
+      patientId: entry.patientId,
+      saleId: entry.saleId,
+    },
+    actions.can,
+    today,
+  )
+
+  const render = (menuItem: MenuItem) => {
+    switch (menuItem) {
+      case 'markPaid':
+        return (
+          <DropdownMenuItem key={menuItem} onSelect={() => actions.onMarkPaid(entry)}>
+            {t(income ? 'item.confirmReceipt' : 'item.confirmPayment')}
+          </DropdownMenuItem>
+        )
+      case 'edit':
+        return (
+          <DropdownMenuItem key={menuItem} onSelect={() => actions.onEdit(entry)}>
+            {t('item.edit')}
+          </DropdownMenuItem>
+        )
+      case 'chargeWhatsApp':
+        return (
+          <DropdownMenuItem key={menuItem} onSelect={() => actions.onChargeWhatsApp(entry)}>
+            {t('item.chargeWhatsApp')}
+          </DropdownMenuItem>
+        )
+      case 'viewPatient':
+        return (
+          <DropdownMenuItem key={menuItem} asChild>
+            <Link href={patientHref}>{t('item.viewPatient')}</Link>
+          </DropdownMenuItem>
+        )
+      case 'viewSale':
+        return (
+          <DropdownMenuItem key={menuItem} onSelect={() => actions.onViewSale(entry)}>
+            {t('item.viewSale')}
+          </DropdownMenuItem>
+        )
+      case 'receipt':
+        return (
+          <DropdownMenuItem key={menuItem} asChild>
+            <Link href={`/financeiro/recibo/${entry.id}`}>{t('item.receipt')}</Link>
+          </DropdownMenuItem>
+        )
+      case 'reopen':
+        return (
+          <DropdownMenuItem key={menuItem} onSelect={() => actions.onReopen(entry)}>
+            {t('item.reopen')}
+          </DropdownMenuItem>
+        )
+      case 'delete':
+        return (
+          <DropdownMenuItem
+            key={menuItem}
+            variant="destructive"
+            onSelect={() => actions.onDelete(entry)}
+          >
+            {t('item.delete')}
+          </DropdownMenuItem>
+        )
+    }
+  }
 
   return (
     <li className="flex flex-col gap-2 rounded-lg border bg-card p-3" data-testid="finance-entry">
@@ -77,7 +158,7 @@ function EntryItem({
           <p className="text-xs break-words text-muted-foreground">{details.join(' · ')}</p>
         </div>
         <p className="flex-none font-bold whitespace-nowrap text-ink">
-          {money(entry.amountCents, format)}
+          {money(signedCents(entry.kind, entry.amountCents), format)}
         </p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -108,36 +189,14 @@ function EntryItem({
               {t(income ? 'item.markReceived' : 'item.markPaid')}
             </Button>
           ) : null}
-          {hasMenu ? (
+          {items.length > 0 ? (
             <RowMenu
               label={t('item.menu', { name })}
               testId="entry-menu"
               open={menu}
               onOpenChange={setMenu}
             >
-              {canPay ? (
-                <DropdownMenuItem onSelect={() => actions.onMarkPaid(entry)}>
-                  {t(income ? 'item.confirmReceipt' : 'item.confirmPayment')}
-                </DropdownMenuItem>
-              ) : null}
-              {actions.canEdit ? (
-                <DropdownMenuItem onSelect={() => actions.onEdit(entry)}>
-                  {t('item.edit')}
-                </DropdownMenuItem>
-              ) : null}
-              {patientLink ? (
-                // A ficha do paciente ainda não existe: abre a lista já filtrada pelo nome.
-                <DropdownMenuItem asChild>
-                  <Link href={`/pacientes?q=${encodeURIComponent(entry.patientName!)}`}>
-                    {t('item.viewPatient')}
-                  </Link>
-                </DropdownMenuItem>
-              ) : null}
-              {actions.canDelete ? (
-                <DropdownMenuItem variant="destructive" onSelect={() => actions.onDelete(entry)}>
-                  {t('item.delete')}
-                </DropdownMenuItem>
-              ) : null}
+              {items.map(render)}
             </RowMenu>
           ) : null}
         </span>
@@ -170,36 +229,53 @@ export function EntriesColumn({
   const income = kind === 'income'
   const byId = new Map(categories.map((c) => [c.id, c]))
   const title = t(income ? 'columns.income' : 'columns.expense')
+  // Recebidos/Pagos começam recolhidos: é o que já foi resolvido.
+  const [paidOpen, setPaidOpen] = useState(false)
+  const paidListId = useId()
 
-  const group = (label: string, entries: FinanceEntry[], note?: string) =>
+  const heading = (label: string, entries: FinanceEntry[], cents: number) =>
+    t('columns.groupTotal', {
+      label,
+      count: entries.length,
+      amount: money(signedCents(kind, cents), format),
+    })
+
+  const list = (label: string, entries: FinanceEntry[], id?: string) => (
+    <ul id={id} aria-label={`${title}: ${label}`} className="flex flex-col gap-2">
+      {entries.map((entry) => (
+        <EntryItem
+          key={entry.id}
+          entry={entry}
+          category={byId.get(entry.categoryId)}
+          today={today}
+          money={format}
+          actions={actions}
+        />
+      ))}
+    </ul>
+  )
+
+  const group = (label: string, entries: FinanceEntry[], cents: number, note?: string) =>
     entries.length === 0 ? null : (
       <div className="flex flex-col gap-2">
         <h3 className="text-xs font-bold text-muted-foreground uppercase">
-          {label}
+          {heading(label, entries, cents)}
           {note ? <span className="font-normal normal-case"> — {note}</span> : null}
         </h3>
-        <ul aria-label={`${title}: ${label}`} className="flex flex-col gap-2">
-          {entries.map((entry) => (
-            <EntryItem
-              key={entry.id}
-              entry={entry}
-              category={byId.get(entry.categoryId)}
-              today={today}
-              money={format}
-              actions={actions}
-            />
-          ))}
-        </ul>
+        {list(label, entries)}
       </div>
     )
+
+  const paidLabel = t(income ? 'columns.received' : 'columns.paid')
 
   return (
     <Card className="min-w-0 gap-4 px-[18px] py-4 max-tab:px-3.5">
       <section aria-label={title} data-testid={`column-${kind}`} className="flex flex-col gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-[1.1em] font-semibold text-ink">{title}</h2>
-          <p className="text-xs text-muted-foreground">
-            {t('columns.open', { amount: money(column.openCents, format) })}
+          <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            {column.upToDate ? <Badge variant="ok">{t('columns.upToDate')}</Badge> : null}
+            {t('columns.open', { amount: money(signedCents(kind, column.openCents), format) })}
           </p>
         </div>
         {earlier ? (
@@ -223,14 +299,36 @@ export function EntriesColumn({
           </p>
         ) : null}
         {group(
-          t('columns.attention', { count: column.attention.length }),
+          t('columns.attention'),
           column.attention,
+          column.attentionCents,
           column.dueTodayCount > 0
             ? t('columns.dueToday', { count: column.dueTodayCount })
             : undefined,
         )}
-        {group(t('columns.upcoming'), column.upcoming)}
-        {group(t(income ? 'columns.received' : 'columns.paid'), column.paid)}
+        {group(t('columns.upcoming'), column.upcoming, column.upcomingCents)}
+        {column.paid.length === 0 ? null : (
+          <div className="flex flex-col gap-2">
+            <h3 className="text-xs font-bold text-muted-foreground uppercase">
+              <button
+                type="button"
+                aria-expanded={paidOpen}
+                aria-controls={paidOpen ? paidListId : undefined}
+                onClick={() => setPaidOpen(!paidOpen)}
+                className="flex w-full items-center justify-between gap-2 rounded-md py-1 text-left uppercase focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-desk:min-h-11"
+              >
+                <span className="min-w-0 break-words">
+                  {heading(paidLabel, column.paid, column.paidCents)}
+                </span>
+                <ChevronDownIcon
+                  aria-hidden="true"
+                  className={`size-4 flex-none transition-transform ${paidOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+            </h3>
+            {paidOpen ? list(paidLabel, column.paid, paidListId) : null}
+          </div>
+        )}
       </section>
     </Card>
   )
