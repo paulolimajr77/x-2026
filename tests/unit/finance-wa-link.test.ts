@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { waLink } from '@/lib/finance/wa-link'
+import { waChatLink, waLink } from '@/lib/finance/wa-link'
 
 describe('waLink', () => {
   it('monta o link com os dígitos do telefone e o texto codificado', () => {
@@ -23,5 +23,12 @@ describe('waLink', () => {
   it('recusa texto vazio ou só com espaços', () => {
     expect(() => waLink('+351912345678', '')).toThrow('empty_text')
     expect(() => waLink('+351912345678', '   ')).toThrow('empty_text')
+  })
+})
+
+describe('waChatLink', () => {
+  it('abre a conversa sem texto e recusa telefone fora do padrão', () => {
+    expect(waChatLink('+351912345678')).toBe('https://wa.me/351912345678')
+    expect(() => waChatLink('912345678')).toThrow('invalid_phone')
   })
 })

@@ -43,6 +43,8 @@ const refuse = (error: string, fieldErrors: Record<string, string> = {}): Financ
 
 function done(): FinanceState {
   revalidatePath(PATH)
+  // O painel do atendimento, na agenda, mostra o mesmo lançamento.
+  revalidatePath('/agenda')
   return { ok: true, error: null, fieldErrors: {} }
 }
 

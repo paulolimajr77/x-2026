@@ -1,11 +1,18 @@
 // cancelSale: o motivo é validado antes de chegar ao banco.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as sales from '@/lib/sales/actions'
+import ptBR from '@/messages/pt-BR.json'
+import ptPT from '@/messages/pt-PT.json'
 
 const ORG = 'b0000000-0000-4000-8000-00000000000b'
 const SALE = 'c0000000-0000-4000-8000-00000000000c'
 
-const spies = vi.hoisted(() => ({ rpc: vi.fn(async () => ({ error: null })) }))
+const spies = vi.hoisted(() => ({
+  rpc: vi.fn<(name: string, args: Record<string, unknown>) => Promise<{ error: DbError | null }>>(
+    async () => ({ error: null }),
+  ),
+}))
+type DbError = { message: string; code?: string }
 vi.mock('@/lib/tenancy/active-org', () => ({
   getActiveOrg: async () => ({
     id: 'b0000000-0000-4000-8000-00000000000b',
@@ -17,7 +24,26 @@ vi.mock('@/lib/tenancy/active-org', () => ({
 }))
 vi.mock('@/lib/auth/guards', () => ({ checkPermission: async () => ({ allowed: true }) }))
 vi.mock('@/lib/supabase/server', () => ({
-  createAuditedServerClient: async () => ({ rpc: spies.rpc }),
+  createAuditedServerClient: async () => ({
+    rpc: spies.rpc,
+    from: (table: string) => {
+      const service = {
+        id: 'c0000000-0000-4000-8000-00000000000c',
+        single_price_cents: 15000,
+        package_discount_enabled: false,
+        sells_package: true,
+        sells_plan: false,
+        plan_sessions_per_week: null,
+      }
+      const chain: Record<string, unknown> = {
+        maybeSingle: async () => ({ data: table === 'services' ? service : null, error: null }),
+        then: (resolve: (value: unknown) => unknown) => resolve({ data: [], error: null }),
+      }
+      chain.select = () => chain
+      chain.eq = () => chain
+      return chain
+    },
+  }),
   createSupabaseServerClient: vi.fn(),
 }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
@@ -76,5 +102,39 @@ describe('registerSale: "Agendar agora" sem atendimentos', () => {
       error: 'invalidValue',
     })
     expect(spies.rpc).not.toHaveBeenCalled()
+  })
+})
+
+describe('registerSale: vender um pacote a partir de um atendimento', () => {
+  const draft = {
+    clientRequestId: 'c0000000-0000-4000-8000-0000000000aa',
+    patientId: SALE,
+    serviceId: SALE,
+    kind: 'package',
+    quantity: 5,
+    paymentMode: 'upfront',
+    firstDue: '2027-03-01',
+  }
+  const LINK = 'c0000000-0000-4000-8000-0000000000bb'
+
+  it('manda o atendimento ao banco; sem ele o pedido é o de sempre', async () => {
+    await sales.registerSale(ORG, { ...draft, linkAppointmentId: LINK })
+    expect(spies.rpc.mock.lastCall?.[0]).toBe('register_sale')
+    expect(spies.rpc.mock.lastCall?.[1]).toMatchObject({ p_org: ORG, p_link_appointment_id: LINK })
+    await sales.registerSale(ORG, draft)
+    expect(spies.rpc.mock.lastCall?.[1]).not.toHaveProperty('p_link_appointment_id')
+  })
+
+  it.each([
+    ['charge_already_paid', 'chargeAlreadyPaid'],
+    ['appointment_cancelled', 'appointmentCancelled'],
+    ['appointment_not_found', 'appointmentNotFound'],
+  ])('erro do banco %s vira texto', async (message, key) => {
+    spies.rpc.mockResolvedValueOnce({ error: { message, code: '23514' } })
+    expect(await sales.registerSale(ORG, { ...draft, linkAppointmentId: LINK })).toMatchObject({
+      ok: false,
+      error: key,
+    })
+    for (const messages of [ptBR, ptPT]) expect(messages.sales.errors).toHaveProperty(key)
   })
 })

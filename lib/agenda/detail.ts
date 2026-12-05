@@ -1,0 +1,258 @@
+// SÓ SERVIDOR. O que o painel do atendimento mostra (doc 12 §29b), lido com o cliente da sessão e
+// SEMPRE filtrado pela clínica ativa conferida no servidor (a RLS confere de novo). O valor só é
+// lido para quem tem finance.view ou patients.finance_view; para os demais vai só o tipo de
+// cobrança e se está pendente ou paga.
+import 'server-only'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { CategoryOption, MethodOption, Money } from '@/components/finance/shared'
+import { todayIn } from '@/lib/dates'
+import { authorIds, ENTRY_COLUMNS, toFinanceEntry, type EntryRow } from '@/lib/finance/entry-row'
+import { loadCategoryOptions, loadMethodOptions } from '@/lib/finance/options'
+import { readMemberNames } from '@/lib/finance/read'
+import type { EntryStatus } from '@/lib/finance/status'
+import type { FinanceEntry } from '@/lib/finance/view'
+import type { PermissionKey } from '@/lib/permissions/catalog'
+import type { PermissionGrant } from '@/lib/permissions/check'
+import type { SalePerson } from '@/lib/sales/read'
+import type { ActiveOrg } from '@/lib/tenancy/active-org'
+import { localParts } from './range'
+import type { ChargeKind } from './read'
+import { loadScheduleOptions, type ScheduleOptions } from './schedule-options'
+import type { AppointmentStatus } from './slots'
+import { clockTime } from './view'
+
+export type AppointmentDetail = {
+  id: string
+  /** Como o banco devolve: editar, vincular e excluir o mandam de volta. */
+  updatedAt: string
+  status: AppointmentStatus
+  /** Dia e hora no fuso da clínica. */
+  date: string
+  time: string
+  durationMin: number
+  notes: string | null
+  patient: { id: string; name: string; preferredName: string | null; phone: string | null }
+  service: { id: string; name: string }
+  professional: { id: string; name: string }
+  room: { id: string; name: string } | null
+  chargeKind: ChargeKind
+  saleId: string | null
+  /** Do lançamento do próprio atendimento; nulo = não tem. */
+  chargeStatus: EntryStatus | null
+  seeMoney: boolean
+  /** O valor mostrado (o do lançamento, se houver). Nulo para quem não vê o financeiro. */
+  priceCents: number | null
+  /** O preço avulso gravado no atendimento (o que o formulário edita). Nulo como acima. */
+  ownPriceCents: number | null
+  entry: FinanceEntry | null
+  salesOwner: SalePerson | null
+  /** A equipe ativa (responsável pela venda); vazia para quem não edita. */
+  members: SalePerson[]
+  today: string
+  money: Money
+  clinicName: string
+  /** Só decide o que se mostra: cada ação confere de novo no servidor e no banco. */
+  can: {
+    edit: boolean
+    delete: boolean
+    status: 'free' | 'via_record' | 'none'
+    sellPackage: boolean
+    viewPatient: boolean
+    receive: boolean
+    reopen: boolean
+    viewSale: boolean
+  }
+  editOptions: ScheduleOptions | null
+  /** Para os painéis do lançamento; nulo para quem não mexe nele. */
+  finance: { categories: CategoryOption[]; methods: MethodOption[] } | null
+}
+
+type Row = {
+  id: string
+  patient_id: string
+  service_id: string
+  room_id: string | null
+  professional_user_id: string
+  starts_at: string
+  duration_min: number
+  status: AppointmentStatus
+  charge_kind: ChargeKind
+  price_cents?: number | null
+  sale_id: string | null
+  sales_owner_user_id: string | null
+  notes: string | null
+  updated_at: string
+}
+
+type Person = { user_id: string; display_name: string; status: string }
+
+const COLUMNS =
+  'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, sales_owner_user_id, notes, updated_at'
+
+function fail(what: string, error: { message: string }): never {
+  throw new Error(`Atendimento: falha ao ler ${what}: ${error.message}`)
+}
+
+/** O que o atendimento já usa continua na lista, mesmo inativo ou arquivado. */
+const including = <T extends { id: string }>(list: T[], item: T) =>
+  list.some((x) => x.id === item.id) ? list : [...list, item]
+
+/** Nulo = o atendimento não existe para quem pergunta (outra clínica ou fora do alcance). */
+export async function loadAppointmentDetail(
+  db: SupabaseClient,
+  org: ActiveOrg,
+  userId: string,
+  grants: ReadonlyMap<PermissionKey, PermissionGrant>,
+  appointmentId: string,
+  unknown: { patient: string; professional: string; service: string },
+): Promise<AppointmentDetail | null> {
+  const seeMoney = grants.has('finance.view') || grants.has('patients.finance_view')
+  const found = await db
+    .from('appointments')
+    .select(seeMoney ? `${COLUMNS}, price_cents` : COLUMNS)
+    .eq('id', appointmentId)
+    .eq('organization_id', org.id)
+    .maybeSingle()
+  if (found.error) fail('o atendimento', found.error)
+  const row = found.data as unknown as Row | null
+  if (!row) return null
+
+  const covers = (key: PermissionKey) => {
+    const grant = grants.get(key)
+    return !!grant && (grant.scope === 'team' || row.professional_user_id === userId)
+  }
+  const canEdit = covers('agenda.edit')
+  const level = covers('agenda.change_status')
+    ? grants.get('agenda.change_status')?.level
+    : undefined
+
+  const [labels, service, room, directory, chargeStatus, entryRead, options] = await Promise.all([
+    db.rpc('patient_labels', { p_org: org.id, p_ids: [row.patient_id] }),
+    db
+      .from('services')
+      .select('id, name, duration_min')
+      .eq('id', row.service_id)
+      .eq('organization_id', org.id)
+      .maybeSingle(),
+    row.room_id
+      ? db
+          .from('rooms')
+          .select('id, name')
+          .eq('id', row.room_id)
+          .eq('organization_id', org.id)
+          .maybeSingle()
+      : null,
+    db.rpc('org_directory', { p_org: org.id }),
+    db.rpc('appointment_charge_status', { p_org: org.id, p_appointment_id: row.id }),
+    seeMoney
+      ? db
+          .from('finance_entries')
+          .select(ENTRY_COLUMNS)
+          .eq('appointment_id', row.id)
+          .eq('organization_id', org.id)
+          .maybeSingle()
+      : null,
+    canEdit ? loadScheduleOptions(db, org, userId, grants, 'agenda.edit') : null,
+  ])
+  if (labels.error) fail('o paciente', labels.error)
+  if (service.error) fail('o serviço', service.error)
+  if (room?.error) fail('a sala', room.error)
+  if (directory.error) fail('a equipe', directory.error)
+  if (chargeStatus.error) fail('a situação da cobrança', chargeStatus.error)
+  if (entryRead?.error) fail('o lançamento', entryRead.error)
+
+  const label = (
+    labels.data as { full_name: string; preferred_name: string | null; phone_e164: string | null }[]
+  )[0]
+  const patientName = label?.full_name ?? unknown.patient
+  const people = directory.data as Person[]
+  const nameOf = (id: string) =>
+    people.find((p) => p.user_id === id)?.display_name ?? unknown.professional
+  const serviceRow = service.data as { id: string; name: string; duration_min: number } | null
+  const serviceName = serviceRow?.name ?? unknown.service
+  const roomRow = (room?.data ?? null) as { id: string; name: string } | null
+
+  const entryRow = (entryRead?.data ?? null) as unknown as EntryRow | null
+  const entry = entryRow
+    ? toFinanceEntry(entryRow, {
+        patientName,
+        members: await readMemberNames(db, org.id, authorIds(entryRow)),
+        org,
+      })
+    : null
+
+  const receive = grants.has('finance.edit')
+  const reopen = receive || grants.has('patients.finance_edit')
+  const finance =
+    entry && reopen
+      ? {
+          categories: await loadCategoryOptions(db, org.id),
+          methods: await loadMethodOptions(db, org),
+        }
+      : null
+
+  const editOptions = options && {
+    ...options,
+    services: including(options.services, {
+      id: row.service_id,
+      name: serviceName,
+      durationMin: serviceRow?.duration_min ?? row.duration_min,
+      singlePriceCents: null,
+    }),
+    professionals: including(options.professionals, {
+      id: row.professional_user_id,
+      name: nameOf(row.professional_user_id),
+    }),
+    rooms: roomRow ? including(options.rooms, roomRow) : options.rooms,
+  }
+
+  const { day, minutes } = localParts(new Date(row.starts_at), org.timezone)
+  return {
+    id: row.id,
+    updatedAt: row.updated_at,
+    status: row.status,
+    date: day,
+    time: clockTime(minutes),
+    durationMin: row.duration_min,
+    notes: row.notes,
+    patient: {
+      id: row.patient_id,
+      name: patientName,
+      preferredName: label?.preferred_name?.trim() || null,
+      phone: label?.phone_e164 ?? null,
+    },
+    service: { id: row.service_id, name: serviceName },
+    professional: { id: row.professional_user_id, name: nameOf(row.professional_user_id) },
+    room: roomRow,
+    chargeKind: row.charge_kind,
+    saleId: row.sale_id,
+    chargeStatus: (chargeStatus.data as EntryStatus | null) || null,
+    seeMoney,
+    priceCents: seeMoney ? (entry?.amountCents ?? row.price_cents ?? null) : null,
+    ownPriceCents: seeMoney ? (row.price_cents ?? null) : null,
+    entry,
+    salesOwner: row.sales_owner_user_id
+      ? { id: row.sales_owner_user_id, name: nameOf(row.sales_owner_user_id) }
+      : null,
+    members: canEdit
+      ? people
+          .filter((p) => p.status === 'active')
+          .map((p) => ({ id: p.user_id, name: p.display_name }))
+      : [],
+    today: todayIn(org.timezone),
+    money: { currency: org.currency, locale: org.locale },
+    clinicName: org.name,
+    can: {
+      edit: canEdit,
+      delete: covers('agenda.delete'),
+      status: level === 'free' ? 'free' : level === 'via_record' ? 'via_record' : 'none',
+      sellPackage: canEdit && grants.has('sales.create'),
+      viewPatient: grants.has('patients.view'),
+      receive,
+      reopen,
+      viewSale: grants.has('sales.view') || grants.has('patients.packages_view'),
+    },
+    editOptions,
+    finance,
+  }
+}
