@@ -20,7 +20,16 @@ export class ImportFileError extends Error {
 
 export type Line = { line: number; cells: string[] }
 
-const MAX_UNZIPPED_BYTES = 30 * 1024 * 1024
+// 3000 pacientes com todas as colunas ficam bem abaixo disto.
+const MAX_UNZIPPED_BYTES = 12 * 1024 * 1024
+// O que torna o XML caro de ler (um arquivo de 30 KB chegava a derrubar o processo): conta-se
+// antes de interpretar.
+const MAX_XML_COSTLY: [char: string, max: number][] = [
+  ['<', 1_200_000],
+  ['&', 200_000],
+  ['\r', 100_000],
+]
+const MAX_SHEETS = 1_000
 const MAX_ZIP_ENTRIES = 200
 const MAX_XML_DEPTH = 64
 const MAX_XML_ATTRIBUTES = 100
@@ -131,6 +140,11 @@ function readXml(xml: string, handlers: Handlers): void {
   const text = (chunk: string) => handlers.text?.(chunk, path)
   parser.on('text', text)
   parser.on('cdata', text)
+  for (const [char, max] of MAX_XML_COSTLY) {
+    let found = 0
+    for (let at = xml.indexOf(char); at >= 0; at = xml.indexOf(char, at + 1))
+      if (++found > max) throw invalid()
+  }
   try {
     parser.write(xml).close()
   } catch (error) {
@@ -156,7 +170,7 @@ function readWorkbook(read: (name: string) => string) {
       if (name === 'workbookPr') date1904 = /^(1|true)$/.test(attributes.date1904 ?? '')
       if (name === 'sheet' && path.at(-2) === 'sheets') {
         const key = Object.keys(attributes).find((k) => k.endsWith(':id'))
-        if (key) sheetIds.push(attributes[key])
+        if (key && sheetIds.push(attributes[key]) > MAX_SHEETS) throw invalid()
       }
     },
   })
@@ -166,6 +180,7 @@ function readWorkbook(read: (name: string) => string) {
       if (name !== 'Relationship' || !Id || !Type || !Target) return
       const part = Target.startsWith('/') ? Target.slice(1) : posix.join('xl', Target)
       targets.set(Id, { kind: localName(Type.slice(Type.lastIndexOf('/') + 1)), part })
+      if (targets.size > MAX_SHEETS) throw invalid()
     },
   })
   const sheet = sheetIds.map((id) => targets.get(id)).find((t) => t?.kind === 'worksheet')

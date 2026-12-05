@@ -365,3 +365,37 @@ describe('xlsx legítimo', () => {
     ])
   })
 })
+
+// Arquivos minúsculos que travavam ou derrubavam o processo (a causa está no leitor de XML):
+// contam-se os caracteres caros antes de interpretar.
+describe('xlsx hostil: XML pequeno no disco e caro de ler', () => {
+  const refused = (data: Buffer) =>
+    expect(parseSheet(data, 'a.xlsx')).rejects.toThrow('invalid_file')
+
+  it('retornos de carro aos montes', async () => {
+    await refused(book({ rows: HEADER + ANA, after: '\r'.repeat(150_000) }))
+  })
+
+  it('entidades aos montes', async () => {
+    await refused(book({ rows: HEADER + ANA, after: `<x>${'&lt;'.repeat(250_000)}</x>` }))
+  })
+
+  it('elementos aos montes', async () => {
+    await refused(book({ rows: HEADER + ANA, after: '<a/>'.repeat(1_300_000) }))
+  })
+
+  it('planilhas e relações aos montes', async () => {
+    const workbook = `<sheets>${'<sheet r:id="a"/>'.repeat(1_001)}</sheets>`
+    await refused(book({ rows: HEADER + ANA, workbook }))
+  })
+
+  it('acima do teto descomprimido', async () => {
+    await refused(book({ rows: HEADER + ANA, after: `<x>${' '.repeat(13 * 1024 * 1024)}</x>` }))
+  })
+
+  it('o que uma planilha de verdade tem continua a passar', async () => {
+    const note = `<x>${'a &amp; b\r\n'.repeat(5_000)}</x>`
+    const [read] = await parseSheet(book({ rows: HEADER + ANA, after: note }), 'a.xlsx')
+    expect(read.values.name).toBe('Ana')
+  })
+})
