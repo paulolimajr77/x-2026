@@ -62,8 +62,9 @@ async function sqlRole(name: string, keys: string[]) {
     [OWNER.orgId, name],
   )
   await db(
-    `insert into public.role_permissions (role_id, organization_id, permission_key)
-     select $1, $2, k from unnest($3::text[]) k`,
+    `insert into public.role_permissions (role_id, organization_id, permission_key, scope)
+     select $1, $2, k, case when c.has_scope then 'team' end
+       from unnest($3::text[]) k join public.permission_catalog c on c.key = k`,
     [id, OWNER.orgId, keys],
   )
   return id
@@ -169,7 +170,7 @@ test('cria "Recepção", entrega a uma pessoa e ela passa a ver só Agenda e Pac
     'agenda.create:team',
     'agenda.view:team',
     'patients.create',
-    'patients.view',
+    'patients.view:team',
   ])
 
   await page.goto('/configuracoes/equipe')

@@ -32,13 +32,14 @@ insert into public.roles (id, organization_id, name) values
   ('c1600000-0000-4000-8000-000000000003', 'a1600000-0000-4000-8000-00000000000a', 'Com restrita'),
   ('c1600000-0000-4000-8000-00000000000b', 'b1600000-0000-4000-8000-00000000000b', 'Perfil de B'),
   ('c1600000-0000-4000-8000-00000000000c', 'b1600000-0000-4000-8000-00000000000b', 'Gestor de B');
+insert into public.role_permissions (role_id, organization_id, permission_key, scope) values
+  ('c1600000-0000-4000-8000-00000000000b', 'b1600000-0000-4000-8000-00000000000b', 'patients.view', 'team');
 insert into public.role_permissions (role_id, organization_id, permission_key) values
   ('c1600000-0000-4000-8000-000000000001', 'a1600000-0000-4000-8000-00000000000a', 'clinic_settings.roles_view'),
   ('c1600000-0000-4000-8000-000000000001', 'a1600000-0000-4000-8000-00000000000a', 'clinic_settings.roles_edit'),
   ('c1600000-0000-4000-8000-000000000002', 'a1600000-0000-4000-8000-00000000000a', 'clinic_settings.roles_view'),
   ('c1600000-0000-4000-8000-000000000003', 'a1600000-0000-4000-8000-00000000000a', 'clinic_settings.team_view'),
   ('c1600000-0000-4000-8000-000000000003', 'a1600000-0000-4000-8000-00000000000a', 'clinic_settings.team_manage'),
-  ('c1600000-0000-4000-8000-00000000000b', 'b1600000-0000-4000-8000-00000000000b', 'patients.view'),
   ('c1600000-0000-4000-8000-00000000000c', 'b1600000-0000-4000-8000-00000000000b', 'clinic_settings.roles_view'),
   ('c1600000-0000-4000-8000-00000000000c', 'b1600000-0000-4000-8000-00000000000b', 'clinic_settings.roles_edit');
 
@@ -127,9 +128,9 @@ select pg_temp.act_as('1');
 
 select lives_ok(
   $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, '  Recepção ', '  Balcão  ',
-       '[{"key":"patients.create"},{"key":"patients.view"},{"key":"agenda.view","scope":"team"}]', 'both') $$,
+       '[{"key":"patients.create"},{"key":"patients.view","scope":"team"},{"key":"agenda.view","scope":"team"}]', 'both') $$,
   'cria "Recepção" (a dependente pode vir antes da dependência)');
-select is(pg_temp.grants_of('Recepção'), 'agenda.view:team,patients.create,patients.view', '3 linhas');
+select is(pg_temp.grants_of('Recepção'), 'agenda.view:team,patients.create,patients.view:team', '3 linhas');
 select results_eq(
   $$ select name, description, is_protected from public.roles
       where id = pg_temp.role_id('Recepção') $$,
@@ -215,19 +216,19 @@ select throws_ok($$ select pg_temp.save('Recepção', '[{"key":"agenda.create","
 select is(pg_temp.grants_of('Recepção'),
   'agenda.create:own,agenda.edit:own,agenda.view:team,patients.records_create,patients.records_view:team',
   'recusa não muda nada');
-select lives_ok($$ select pg_temp.save('Recepção', '[{"key":"patients.view"}]', 'Balcão') $$,
+select lives_ok($$ select pg_temp.save('Recepção', '[{"key":"patients.view","scope":"team"}]', 'Balcão') $$,
   'tira dependências e dependentes juntas e renomeia');
-select is(pg_temp.grants_of('Balcão'), 'patients.view', 'só o que ficou');
+select is(pg_temp.grants_of('Balcão'), 'patients.view:team', 'só o que ficou');
 select lives_ok($$ select pg_temp.save('Balcão', '[]') $$, 'perfil sem nenhum acesso é permitido');
 
 -- ===========================================================================
 -- Perfil que já tinha chaves restritas continua salvável sem regravá-las
 -- ===========================================================================
 select lives_ok($$ select pg_temp.save('Com restrita',
-  '[{"key":"clinic_settings.team_view"},{"key":"clinic_settings.team_manage"},{"key":"patients.view"}]') $$,
+  '[{"key":"clinic_settings.team_view"},{"key":"clinic_settings.team_manage"},{"key":"patients.view","scope":"team"}]') $$,
   'salva perfil que já tinha a restrita');
 select is(pg_temp.grants_of('Com restrita'),
-  'clinic_settings.team_manage,clinic_settings.team_view,patients.view', 'a restrita continua lá');
+  'clinic_settings.team_manage,clinic_settings.team_view,patients.view:team', 'a restrita continua lá');
 
 -- ===========================================================================
 -- Só o Administrador(a): a antiga roles_edit não dá mais escrita
@@ -338,7 +339,7 @@ select throws_ok(
 -- ===========================================================================
 select pg_temp.act_as('1');
 select lives_ok($$ select pg_temp.save('Balcão',
-  '[{"key":"agenda.view","scope":"team"},{"key":"agenda.create","scope":"team"},{"key":"patients.view"},{"key":"patients.create"}]') $$,
+  '[{"key":"agenda.view","scope":"team"},{"key":"agenda.create","scope":"team"},{"key":"patients.view","scope":"team"},{"key":"patients.create"}]') $$,
   'Balcão com Agenda e Pacientes');
 select pg_temp.act_as('4'); -- só roles_view (chave sem efeito desde a 1.6-fix2)
 select throws_ok(
