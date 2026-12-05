@@ -10,13 +10,8 @@ import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
 import { isCivilDay } from '@/lib/finance/schema'
 import { logError } from '@/lib/observability/log-error'
-import { slotIssues, type AppointmentStatus, type SlotIssue } from '@/lib/agenda/slots'
-import {
-  effectiveHolidays,
-  type BusinessHours,
-  type ClinicHolidayRow,
-  type EffectiveHoliday,
-} from '@/lib/clinic/holidays'
+import { loadSlotContext } from '@/lib/agenda/slot-context'
+import { slotIssues, type SlotIssue } from '@/lib/agenda/slots'
 import { createAuditedServerClient, createSupabaseServerClient } from '@/lib/supabase/server'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import { todayIn } from '@/lib/dates'
@@ -287,63 +282,20 @@ export async function checkSaleSlots(
 
   const client = await createSupabaseServerClient()
   if (!client) return none('forbidden')
-  const times = slots.map((slot) => new Date(slot.startsAt).getTime())
-  const from = new Date(Math.min(...times) - 24 * 3_600_000)
-  const to = new Date(Math.max(...times) + 24 * 3_600_000)
-  const [service, hours, holidays, existing] = await Promise.all([
-    client
-      .from('services')
-      .select('duration_min, is_group_class')
-      .eq('id', serviceId)
-      .eq('organization_id', org.id)
-      .maybeSingle(),
-    client
-      .from('business_hours')
-      .select('weekday, is_open, opens_at, closes_at')
-      .eq('organization_id', org.id),
-    client
-      .from('clinic_holidays')
-      .select('kind, holiday_key, name, month, day')
-      .eq('organization_id', org.id),
-    client
-      .from('appointments')
-      .select('starts_at, ends_at, professional_user_id, service_id, status')
-      .eq('organization_id', org.id)
-      .in('professional_user_id', [...new Set(slots.map((s) => s.professionalId))])
-      .gte('starts_at', from.toISOString())
-      .lt('starts_at', to.toISOString())
-      .limit(1000),
-  ])
-  const failure = service.error ?? hours.error ?? holidays.error ?? existing.error
-  if (failure) {
-    logError(new Error(`sales: ${failure.code ?? ''} ${failure.message}`), {
+  const loaded = await loadSlotContext(client, org, {
+    serviceId,
+    professionalIds: slots.map((s) => s.professionalId),
+    starts: slots.map((s) => new Date(s.startsAt)),
+  })
+  if (!loaded.ok) {
+    if (!loaded.error) return none('notFound')
+    logError(new Error(`sales: ${loaded.error.code ?? ''} ${loaded.error.message}`), {
       route: 'sales',
       orgId: org.id,
     })
     return none('generic')
   }
-  const svc = service.data
-  if (!svc) return none('notFound')
 
-  const years = new Set(times.map((t) => new Date(t).getUTCFullYear()))
-  for (const year of [...years]) years.add(year - 1).add(year + 1)
-  const effective: EffectiveHoliday[] = [...years].flatMap((year) =>
-    effectiveHolidays(org.country, year, (holidays.data ?? []) as ClinicHolidayRow[]),
-  )
-  const context = {
-    tz: org.timezone,
-    hours: (hours.data ?? []) as BusinessHours[],
-    holidays: effective,
-    existing: (existing.data ?? []).map((a) => ({
-      startsAt: new Date(a.starts_at),
-      endsAt: new Date(a.ends_at),
-      professionalId: a.professional_user_id,
-      serviceId: a.service_id,
-      status: a.status as AppointmentStatus,
-    })),
-    blocks: [],
-    groupServiceIds: new Set(svc.is_group_class ? [serviceId] : []),
-  }
   return {
     ok: true,
     error: null,
@@ -351,11 +303,11 @@ export async function checkSaleSlots(
       slotIssues(
         {
           startsAt: new Date(slot.startsAt),
-          durationMin: svc.duration_min,
+          durationMin: loaded.durationMin,
           professionalId: slot.professionalId,
           serviceId,
         },
-        context,
+        loaded.context,
       ),
     ),
   }

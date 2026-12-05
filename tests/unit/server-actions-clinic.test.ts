@@ -85,6 +85,9 @@ const PROTECTED: Record<string, Record<string, Call>> = {
   },
   'lib/agenda/actions.ts': {
     setDefaultAgendaView: (o) => agenda.setDefaultAgendaView(o, ID, 'week'),
+    createAppointment: (o) => agenda.createAppointment(o, ANY, form()),
+    getChargeOptions: (o) => agenda.getChargeOptions(o, ANY),
+    getRoomOccupancy: (o) => agenda.getRoomOccupancy(o, ANY),
   },
   'lib/appearance/actions.ts': {
     saveAppearance: (o) => saveAppearance(o, ANY, appearanceForm()),
