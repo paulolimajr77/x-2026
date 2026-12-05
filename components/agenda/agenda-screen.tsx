@@ -3,14 +3,21 @@ import { Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState, useSyncExternalStore, useTransition } from 'react'
 import { MoreMenu } from '@/components/layout/MoreMenu'
+import { CenterDialog } from '@/components/layout/CenterDialog'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useViewport } from '@/hooks/use-viewport'
-import { setDefaultAgendaView, type AgendaActionError } from '@/lib/agenda/actions'
+import {
+  moveAppointment,
+  setDefaultAgendaView,
+  type AgendaActionError,
+  type MoveResult,
+} from '@/lib/agenda/actions'
+import { blocksOn, moveTarget, type MoveTarget } from '@/lib/agenda/grid-move'
 import type { AgendaView } from '@/lib/agenda/range'
-import type { AgendaData } from '@/lib/agenda/read'
+import type { AgendaAppointment, AgendaData } from '@/lib/agenda/read'
 import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
 import {
   AUTO_WEEK_MIN_WIDTH,
@@ -21,13 +28,14 @@ import {
   type DateNames,
 } from '@/lib/agenda/view'
 import { AppointmentPanel } from './appointment-panel'
+import { BlockPanel, type BlockPanelState } from './block-panel'
 import { DayGrid } from './day-grid'
 import { MiniCalendar } from './mini-calendar'
 import { MonthGrid } from './month-grid'
 import { ProfessionalFilter } from './professional-filter'
 import { RoomsView } from './rooms-view'
 import { SchedulePanel, type SchedulePrefill } from './schedule-panel'
-import type { FreeSlot } from './time-grid'
+import type { FreeSlot, GridActions } from './time-grid'
 import { Toolbar } from './toolbar'
 import { WeekGrid } from './week-grid'
 
@@ -47,6 +55,20 @@ const useWide = () =>
     () => null,
   )
 
+type Scope = 'own' | 'team' | null
+
+export type AgendaAccess = {
+  blocks: { create: Scope; edit: Scope; remove: Scope }
+  /** Alcance de agenda.edit: quem pode remarcar pela grade. */
+  move: Scope
+}
+
+type PendingMove = {
+  appointment: AgendaAppointment
+  target: MoveTarget
+  issues: MoveResult['issues']
+}
+
 type Saved = { view: AgendaView; error: AgendaActionError | null }
 
 export function AgendaScreen({
@@ -56,6 +78,7 @@ export function AgendaScreen({
   userId,
   canManageRooms,
   schedule,
+  access,
 }: {
   data: AgendaData
   names: DateNames
@@ -65,6 +88,7 @@ export function AgendaScreen({
   canManageRooms: boolean
   /** Nulo = quem vê a agenda não agenda. */
   schedule: ScheduleOptions | null
+  access: AgendaAccess
 }) {
   const t = useTranslations('agenda')
   const orgId = useRenderedClinic()
@@ -96,6 +120,61 @@ export function AgendaScreen({
   const [created, setCreated] = useState(false)
   // O painel do atendimento: o id do cartão clicado.
   const [opened, setOpened] = useState<string | null>(null)
+  // Bloqueio: painel aberto e o aviso do que foi feito.
+  const [blocking, setBlocking] = useState<BlockPanelState | null>(null)
+  const [notice, setNotice] = useState<'created' | 'changed' | 'removed' | 'moved' | null>(null)
+  // Remarcação pela grade (teclado).
+  const [moveError, setMoveError] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState<PendingMove | null>(null)
+  const [movingNow, startMoving] = useTransition()
+  const covers = (scope: Scope, professionalId: string) =>
+    scope === 'team' || (scope === 'own' && professionalId === userId)
+
+  const runMove = (appointment: AgendaAppointment, target: MoveTarget, confirmed: boolean) => {
+    setNotice(null)
+    setMoveError(null)
+    startMoving(async () => {
+      let result: MoveResult
+      try {
+        result = await moveAppointment(orgId, appointment.id, {
+          ...target,
+          seenUpdatedAt: appointment.updatedAt,
+          confirmIssues: confirmed,
+        })
+      } catch {
+        result = { ok: false, error: 'generic', issues: [] }
+      }
+      setConfirming(result.issues.length ? { appointment, target, issues: result.issues } : null)
+      setMoveError(result.error)
+      if (result.ok) setNotice('moved')
+    })
+  }
+  const move: GridActions['onMove'] = (id, slot, startMin) => {
+    const appointment = data.appointments.find((a) => a.id === id)
+    if (!appointment || movingNow) return
+    const target = moveTarget(appointment, slot, startMin)
+    if (!target) return
+    // Quem só remarca os próprios não passa o atendimento para outro profissional.
+    if (!covers(access.move, target.professionalId ?? appointment.professionalId)) {
+      setMoveError('forbidden')
+      return
+    }
+    runMove(appointment, target, false)
+  }
+
+  // Quem pode ser bloqueado por quem cria ou edita.
+  const blockable = (scope: Scope) => data.professionals.filter((p) => covers(scope, p.id))
+  const openBlock = () => {
+    setNotice(null)
+    setBlocking({ kind: 'new', date: data.anchor })
+  }
+  const openExistingBlock = (id: string) => {
+    const block = data.blocks.find((b) => b.id === id)
+    if (!block) return
+    setNotice(null)
+    setBlocking({ kind: 'existing', block })
+  }
+
   const openSchedule = (prefill: SchedulePrefill) => {
     setCreated(false)
     setScheduling(prefill)
@@ -124,8 +203,18 @@ export function AgendaScreen({
             </Button>
           ) : null}
           <MoreMenu
-            items={
-              view
+            items={[
+              ...(access.blocks.create && blockable(access.blocks.create).length > 0
+                ? [
+                    {
+                      key: 'block',
+                      label: t('blocks.menu'),
+                      description: t('blocks.menuHint'),
+                      onSelect: openBlock,
+                    },
+                  ]
+                : []),
+              ...(view
                 ? [
                     {
                       key: 'default-view',
@@ -134,8 +223,8 @@ export function AgendaScreen({
                       onSelect: () => saveDefault(view),
                     },
                   ]
-                : []
-            }
+                : []),
+            ]}
           />
         </>
       }
@@ -153,10 +242,19 @@ export function AgendaScreen({
   const chosen = data.professionals.filter((p) => !hidden.has(p.id))
   const byId = new Map(data.professionals.map((p) => [p.id, p]))
   const days = view ? visibleDays(view, loaded, new Set(all.map((a) => a.day))) : loaded
-  const bounds = gridBounds(
-    data.hours,
-    all.map((a) => ({ startMin: a.startMin, endMin: a.startMin + a.durationMin })),
-  )
+  const everyone = new Set(data.professionals.map((p) => p.id))
+  // Bloqueio que toma o dia inteiro não estica a grade.
+  const bounds = gridBounds(data.hours, [
+    ...all.map((a) => ({ startMin: a.startMin, endMin: a.startMin + a.durationMin })),
+    ...loaded
+      .flatMap((d) => blocksOn(data.blocks, d.date, everyone))
+      .filter((b) => b.startMin > 0 && b.endMin < 24 * 60),
+  ])
+  const gridActions: GridActions = {
+    onBlock: access.blocks.edit || access.blocks.remove ? openExistingBlock : undefined,
+    canMove: (a) => covers(access.move, a.professionalId),
+    onMove: access.move ? move : undefined,
+  }
 
   let grid: React.ReactNode = null
   if (view === 'month') {
@@ -179,6 +277,7 @@ export function AgendaScreen({
   } else if (view === 'rooms') {
     grid = (
       <RoomsView
+        {...gridActions}
         day={days[0]}
         appointments={filtered}
         rooms={data.rooms}
@@ -193,6 +292,8 @@ export function AgendaScreen({
   } else if (view === 'day') {
     grid = (
       <DayGrid
+        {...gridActions}
+        blocks={data.blocks}
         day={days[0]}
         appointments={filtered}
         bounds={bounds}
@@ -207,6 +308,9 @@ export function AgendaScreen({
   } else if (view) {
     grid = (
       <WeekGrid
+        {...gridActions}
+        blocks={data.blocks}
+        shownProfessionals={new Set(chosen.map((p) => p.id))}
         days={days}
         appointments={filtered}
         bounds={bounds}
@@ -238,6 +342,16 @@ export function AgendaScreen({
       {created ? (
         <Alert variant="ok" role="status" className="mb-4" data-testid="appointment-created">
           {t('schedule.created')}
+        </Alert>
+      ) : null}
+      {notice ? (
+        <Alert variant="ok" role="status" className="mb-4" data-testid="agenda-notice">
+          {notice === 'moved' ? t('move.moved') : t(`blocks.${notice}`)}
+        </Alert>
+      ) : null}
+      {moveError ? (
+        <Alert variant="danger" role="alert" className="mb-4" data-testid="agenda-move-error">
+          {t(`schedule.errors.${moveError}` as never)}
         </Alert>
       ) : null}
       <div className="grid items-start gap-4 desk:grid-cols-[250px_minmax(0,1fr)]">
@@ -282,6 +396,58 @@ export function AgendaScreen({
       </div>
       {opened ? (
         <AppointmentPanel key={opened} appointmentId={opened} onClose={() => setOpened(null)} />
+      ) : null}
+      {confirming ? (
+        <CenterDialog
+          title={t('move.confirmTitle')}
+          onClose={() => setConfirming(null)}
+          footer={
+            <>
+              <Button type="button" variant="outline" onClick={() => setConfirming(null)}>
+                {t('move.cancel')}
+              </Button>
+              <Button
+                type="button"
+                disabled={movingNow}
+                onClick={() => runMove(confirming.appointment, confirming.target, true)}
+              >
+                {t('move.confirm')}
+              </Button>
+            </>
+          }
+        >
+          <ul className="list-disc pl-5" data-testid="agenda-move-issues">
+            {confirming.issues.map((issue) => (
+              <li key={issue}>{t(`schedule.issues.${issue}`)}</li>
+            ))}
+          </ul>
+        </CenterDialog>
+      ) : null}
+      {blocking ? (
+        <BlockPanel
+          key={blocking.kind === 'new' ? 'new' : blocking.block.id}
+          state={blocking}
+          today={data.today}
+          professionals={
+            blocking.kind === 'new'
+              ? blockable(access.blocks.create)
+              : data.professionals.filter(
+                  (p) => covers(access.blocks.edit, p.id) || p.id === blocking.block.professionalId,
+                )
+          }
+          canEdit={
+            blocking.kind === 'new' || covers(access.blocks.edit, blocking.block.professionalId)
+          }
+          canDelete={
+            blocking.kind === 'existing' &&
+            covers(access.blocks.remove, blocking.block.professionalId)
+          }
+          onClose={() => setBlocking(null)}
+          onDone={(done) => {
+            setBlocking(null)
+            setNotice(done)
+          }}
+        />
       ) : null}
       {scheduling && schedule ? (
         <SchedulePanel

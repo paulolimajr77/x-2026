@@ -80,7 +80,8 @@ vi.mock('@/lib/supabase/server', () => {
         return chain
       },
     }
-    for (const name of ['gte', 'lt', 'limit', 'order', 'is', 'range']) chain[name] = () => chain
+    for (const name of ['gte', 'gt', 'lt', 'limit', 'order', 'is', 'range'])
+      chain[name] = () => chain
     for (const name of ['eq', 'neq', 'in']) {
       chain[name] = (column: string, value: unknown) => {
         query.filters.push([name, column, value])

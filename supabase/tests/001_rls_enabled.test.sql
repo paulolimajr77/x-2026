@@ -42,7 +42,7 @@ select is_empty(
 -- 4. As tabelas desta tarefa existem (os testes acima não passam "por vazio").
 select tables_are(
   'public',
-  array['organizations', 'memberships', 'org_modules', 'permission_catalog', 'roles', 'role_permissions', 'platform_admins', 'clinic_profiles', 'rooms', 'business_hours', 'org_settings', 'clinic_holidays', 'services', 'service_package_tiers', 'service_plan_terms', 'org_payment_methods', 'clinic_appearance', 'user_profiles', 'patients', 'lead_channels', 'insurances', 'appointments', 'finance_categories', 'finance_entries', 'sales', 'import_jobs'],
+  array['organizations', 'memberships', 'org_modules', 'permission_catalog', 'roles', 'role_permissions', 'platform_admins', 'clinic_profiles', 'rooms', 'business_hours', 'org_settings', 'clinic_holidays', 'services', 'service_package_tiers', 'service_plan_terms', 'org_payment_methods', 'clinic_appearance', 'user_profiles', 'patients', 'lead_channels', 'insurances', 'appointments', 'finance_categories', 'finance_entries', 'sales', 'agenda_blocks', 'import_jobs'],
   'public tem exatamente as tabelas esperadas'
 );
 
@@ -96,7 +96,7 @@ select is_empty(
         and not (c.relname = 'user_profiles' and p.priv in ('INSERT', 'UPDATE'))
         and not (c.relname in ('patients', 'lead_channels', 'insurances')
                  and p.priv in ('INSERT', 'UPDATE'))
-        and not (c.relname = 'appointments' and p.priv in ('INSERT', 'UPDATE', 'DELETE'))
+        and not (c.relname in ('appointments', 'agenda_blocks') and p.priv in ('INSERT', 'UPDATE', 'DELETE'))
         and not (c.relname = 'finance_categories' and p.priv in ('INSERT', 'UPDATE'))
         and not (c.relname = 'finance_entries' and p.priv in ('INSERT', 'UPDATE', 'DELETE'))
         and not (c.relname = 'sales' and p.priv in ('INSERT', 'UPDATE'))

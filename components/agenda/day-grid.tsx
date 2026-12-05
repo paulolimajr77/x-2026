@@ -1,8 +1,9 @@
 'use client'
 import { useTranslations } from 'next-intl'
-import type { AgendaAppointment, AgendaDay } from '@/lib/agenda/read'
+import { blocksOn } from '@/lib/agenda/grid-move'
+import type { AgendaAppointment, AgendaBlock, AgendaDay } from '@/lib/agenda/read'
 import type { DateNames, Professional } from '@/lib/agenda/view'
-import { TimeGrid, type Bounds, type FreeSlot } from './time-grid'
+import { TimeGrid, type Bounds, type FreeSlot, type GridActions } from './time-grid'
 import { countActive, dayLabel } from './week-grid'
 
 /**
@@ -19,6 +20,8 @@ export function DayGrid({
   onSlot,
   onOpen,
   single,
+  blocks,
+  ...actions
 }: {
   day: AgendaDay
   /** Só os do dia, já filtrados. */
@@ -31,7 +34,8 @@ export function DayGrid({
   onSlot?: (slot: FreeSlot) => void
   onOpen: (id: string) => void
   single: boolean
-}) {
+  blocks: AgendaBlock[]
+} & GridActions) {
   const t = useTranslations('agenda')
   const warning = day.holiday
     ? t('holidayNamed', { name: day.holiday })
@@ -42,6 +46,7 @@ export function DayGrid({
   const merged = single || columns.length === 0
   return (
     <TimeGrid
+      {...actions}
       onSlot={onSlot}
       onOpen={onOpen}
       bounds={bounds}
@@ -57,6 +62,7 @@ export function DayGrid({
                   professionals.size === 1 ? [...professionals.values()][0].name : t('wholeTeam'),
                 warning,
                 items: appointments,
+                blocks: blocksOn(blocks, day.date, new Set(columns.map((p) => p.id))),
                 slot: {
                   day: day.date,
                   professionalId:
@@ -72,6 +78,7 @@ export function DayGrid({
                 subtitle: t('count', { count: countActive(items) }),
                 warning,
                 items,
+                blocks: blocksOn(blocks, day.date, new Set([p.id])),
                 slot: { day: day.date, professionalId: p.id },
               }
             })

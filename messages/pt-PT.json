@@ -1911,7 +1911,8 @@
         "statusViaRecord": "Só pode marcar como Agendado: o estado muda pelo processo clínico.",
         "chargeAlreadyPaid": "A cobrança desta marcação já foi paga: não muda e a marcação não se elimina. Para alterar, volte o movimento a pendente.",
         "appointmentChanged": "A marcação mudou enquanto o ecrã estava aberto. Feche e abra novamente.",
-        "appointmentNotFound": "Marcação não encontrada. Recarregue a página."
+        "appointmentNotFound": "Marcação não encontrada. Recarregue a página.",
+        "patientNotVisible": "Este profissional não tem acesso a este paciente."
       }
     },
     "reminder": {
@@ -2033,7 +2034,92 @@
         "confirm": "Eliminar marcação"
       }
     },
-    "cardHint": "Abrir a marcação"
+    "cardHint": "Abrir a marcação",
+    "blocks": {
+      "menu": "Bloquear horário",
+      "menuHint": "Reserve um período em que o profissional não atende.",
+      "newTitle": "Novo bloqueio",
+      "editTitle": "Bloqueio",
+      "tabs": {
+        "period": "Período",
+        "repeat": "Repetição"
+      },
+      "professional": "Profissional",
+      "shortcuts": {
+        "label": "Atalhos",
+        "today": "Hoje",
+        "tomorrow": "Amanhã",
+        "allDay": "Dia inteiro",
+        "week": "7 dias"
+      },
+      "startDate": "Começa em",
+      "startTime": "Hora de início",
+      "endDate": "Termina em",
+      "endTime": "Hora de fim",
+      "weekdays": "Dias da semana",
+      "workdays": "Segunda a sexta",
+      "from": "Das",
+      "to": "Às",
+      "fromDate": "A partir de",
+      "untilDate": "Repete até",
+      "count": "{count, plural, =0 {Nenhuma ocorrência} one {# ocorrência} other {# ocorrências}}",
+      "summary": "{name}: de {start} até {end}",
+      "reason": "Motivo (opcional)",
+      "reasonHint": "Só aparece a quem vê a agenda.",
+      "reasons": {
+        "lunch": "Almoço",
+        "meeting": "Reunião",
+        "course": "Curso",
+        "vacation": "Férias"
+      },
+      "scope": {
+        "label": "Aplicar a",
+        "one": "Só este",
+        "series": "Toda a série",
+        "hint": "Na série mudam o horário, o profissional e o motivo."
+      },
+      "submit": "Bloquear horário",
+      "save": "Guardar",
+      "remove": "Eliminar",
+      "confirmRemove": "Eliminar mesmo",
+      "close": "Fechar",
+      "blocked": "Bloqueado",
+      "cardLabel": "Bloqueio de {name}, {start} às {end}",
+      "created": "Horário bloqueado.",
+      "changed": "Bloqueio atualizado.",
+      "removed": "Bloqueio eliminado.",
+      "errors": {
+        "review": "Verifique os campos.",
+        "pickProfessional": "Escolha o profissional.",
+        "invalidDate": "Data inválida.",
+        "invalidTime": "Hora inválida.",
+        "invalidLocalTime": "Essa hora não existe nesse dia (mudança da hora).",
+        "endBeforeStart": "O fim tem de ser depois do início.",
+        "reasonTooLong": "Use até 120 caracteres.",
+        "pickWeekday": "Escolha pelo menos um dia da semana.",
+        "tooMany": "São mais de 366 ocorrências. Encurte o período.",
+        "noOccurrences": "Nenhum dia do período cai nos dias escolhidos.",
+        "seriesDate": "Para mudar o dia, escolha \"Só este\".",
+        "invalidProfessional": "Esse profissional não está ativo na clínica.",
+        "blockChanged": "Este bloqueio mudou ou não o pode alterar. Recarregue a página.",
+        "accountChanged": "A conta mudou neste navegador. Recarregue a página.",
+        "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+        "forbidden": "Não pode fazer essa alteração.",
+        "generic": "Não foi possível concluir agora. Tente novamente."
+      }
+    },
+    "move": {
+      "confirmTitle": "Mover mesmo assim?",
+      "confirm": "Mover mesmo assim",
+      "cancel": "Manter onde estava",
+      "moved": "Marcação reagendada."
+    },
+    "keyboard": {
+      "grid": "Grelha de horários. As setas escolhem o horário; Enter marca ou abre; Espaço pega na marcação para a mover; Esc cancela.",
+      "free": "{time}, {column}: livre",
+      "busy": "{time}, {column}: {patient}",
+      "moving": "A mover {patient}: {time}, {column}. Espaço solta, Esc cancela."
+    }
   },
   "finance": {
     "breadcrumb": "Financeiro",
