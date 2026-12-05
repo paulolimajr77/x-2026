@@ -53,7 +53,10 @@ describe('groupAppointments', () => {
       { serviceId: 'pilates' },
     ]
     for (const change of cases) {
-      const entries = groupAppointments([item({ id: 'a' }), item({ id: 'b', ...change })], GROUP_SERVICES)
+      const entries = groupAppointments(
+        [item({ id: 'a' }), item({ id: 'b', ...change })],
+        GROUP_SERVICES,
+      )
       expect(entries).toHaveLength(2)
       expect(entries.every((e) => e.kind === 'group')).toBe(true)
     }
