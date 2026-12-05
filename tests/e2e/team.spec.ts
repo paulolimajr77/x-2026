@@ -58,6 +58,8 @@ async function fillInvite(page: Page, email: string, message = '') {
   const panel = page.getByTestId('side-panel')
   await panel.getByLabel(T.fields.email, { exact: true }).fill(email)
   await panel.getByLabel(T.fields.jobTitle, { exact: true }).fill('Recepção')
+  // O perfil "Profissional" só aparece para profissional de saúde.
+  await panel.getByTestId('type-health_professional').check()
   await panel.getByLabel(T.fields.role, { exact: true }).selectOption({ label: 'Profissional' })
   if (message) await panel.getByLabel(T.fields.message, { exact: true }).fill(message)
   return panel
@@ -83,7 +85,6 @@ test('admin.pt convida recepcao: linha "Convidado", e-mail com a mensagem e o co
 
   await openInvite(page)
   await fillInvite(page, NEW_EMAIL, 'Bem-vinda à equipa!')
-  await page.getByTestId('type-administrative').check()
   await submit(page).click()
   await expect(page.getByTestId('side-panel')).toHaveCount(0)
 
@@ -108,7 +109,7 @@ test('admin.pt convida recepcao: linha "Convidado", e-mail com a mensagem e o co
   )
   expect(m).toEqual({
     status: 'invited',
-    collaborator_type: 'administrative',
+    collaborator_type: 'health_professional',
     job_title: 'Recepção',
     invited_by: ADMIN_PT,
     organization_id: ORG_PT,
@@ -252,7 +253,7 @@ test('duas pessoas convidando ao mesmo tempo para a última vaga: só um convite
       ORG_PT,
       email,
       role,
-      'administrative',
+      'health_professional',
     ])
 
   const first = await open()
@@ -325,7 +326,6 @@ test('convite recusado mantém o perfil escolhido; reenviar sem editar convida c
   await login(page, 'admin.pt@teste.local')
   await openInvite(page)
   const panel = await fillInvite(page, NEW_EMAIL, 'Olá')
-  await panel.getByTestId('type-health_professional').check()
   const role = panel.getByLabel(T.fields.role, { exact: true })
   const [{ id: professional }] = await db<{ id: string }>(
     `select id from public.roles where organization_id = $1 and name = 'Profissional'`,
@@ -385,7 +385,7 @@ test('edição recusada mantém o perfil e o cargo escolhidos', async ({ page })
   // Uma segunda pessoa (sozinha, a tela mostra o estado vazio, sem lista).
   await db(
     `insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
-     select $1::uuid, $2::uuid, 'administrative', 'active', r.id
+     select $1::uuid, $2::uuid, 'health_professional', 'active', r.id
        from public.roles r where r.organization_id = $1::uuid and r.name = 'Profissional'`,
     [EDITOR.orgId, EDITOR_OTHER.userId],
   )
