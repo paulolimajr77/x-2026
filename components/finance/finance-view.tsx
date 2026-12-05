@@ -4,7 +4,7 @@
 import { ChevronLeftIcon, ChevronRightIcon, SearchIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import { useState, useTransition } from 'react'
+import { useRef, useState, useTransition } from 'react'
 import { CenterDialog } from '@/components/layout/CenterDialog'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
@@ -153,7 +153,10 @@ export function FinanceView({
    * contato chega (ou a aba fecha, se falhar). O vínculo com esta página é cortado logo na
    * abertura (equivale ao "noopener", que não dá para usar aqui porque devolveria null).
    */
+  // Cobrança em andamento: um segundo clique antes da resposta não abre outra aba.
+  const charging = useRef(false)
   const chargeWhatsApp = (entry: FinanceEntry) => {
+    if (charging.current) return
     setNotice(null)
     const tab = window.open('', '_blank')
     if (!tab) {
@@ -161,6 +164,7 @@ export function FinanceView({
       return
     }
     tab.opener = null
+    charging.current = true
     void (async () => {
       try {
         const contact = await getEntryContact(clinic, entry.id)
@@ -184,6 +188,8 @@ export function FinanceView({
       } catch {
         tab.close()
         setNotice('generic')
+      } finally {
+        charging.current = false
       }
     })()
   }

@@ -86,9 +86,10 @@ export function SaleSummaryPanel({
                   {t('sale.installmentsTitle')}
                 </h3>
                 <ul className="flex flex-col gap-2 text-sm">
-                  {sale.installments.map((i) => (
+                  {sale.installments.map((i, index) => (
                     <li
-                      key={i.n}
+                      // Lançamento sem número de parcela vem como 1: o número sozinho pode repetir.
+                      key={`${i.n}-${index}`}
                       className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 rounded-lg border p-2.5"
                     >
                       <span>
