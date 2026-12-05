@@ -2448,5 +2448,135 @@
       "appointmentNotFound": "Marcação não encontrada ou sem permissão para a alterar.",
       "appointmentChanged": "A marcação mudou enquanto o ecrã estava aberto. Feche e abra de novo."
     }
+  },
+  "patientImport": {
+    "title": "Importar dados",
+    "subtitle": "Traga os pacientes de uma folha de cálculo. Confere tudo antes de gravar.",
+    "steps": {
+      "label": "Passos",
+      "origin": "Origem",
+      "file": "Ficheiro",
+      "review": "Revisão"
+    },
+    "origin": {
+      "title": "De onde vêm os seus pacientes?",
+      "ownTitle": "Folha de cálculo própria",
+      "ownText": "Excel, Folhas Google ou CSV, com o nosso modelo.",
+      "choose": "Usar folha de cálculo própria"
+    },
+    "file": {
+      "title": "Importar da sua folha de cálculo",
+      "how": "Como utilizar o modelo",
+      "downloadXlsx": "Descarregar modelo (.xlsx)",
+      "downloadCsv": "Descarregar modelo (.csv)",
+      "fill": "Preencha uma linha por paciente. Nome e telemóvel são obrigatórios. Datas como 25/03/1988. Situação: Ativo ou Inativo (vazio vale Ativo). Género: Feminino, Masculino, Não binário ou Outro. Não altere os títulos das colunas.",
+      "send": "Guarde e envie o ficheiro. Nada é gravado antes de conferir.",
+      "notImported": "Receitas, despesas, pacotes e marcações não são importados.",
+      "drop": "Arraste o ficheiro para aqui",
+      "pick": "Escolher ficheiro",
+      "accepts": "Aceitamos .xlsx e .csv, até 5 MB e 3000 pacientes.",
+      "reading": "A ler o ficheiro...",
+      "back": "Voltar"
+    },
+    "review": {
+      "summary": "{name} · {total, plural, one {# linha lida} other {# linhas lidas}} · {active, plural, one {# ativo} other {# ativos}} e {inactive, plural, one {# inativo} other {# inativos}}",
+      "filters": "Mostrar linhas",
+      "cards": {
+        "ready": "Prontos",
+        "warning": "Com avisos",
+        "error": "Com erro",
+        "duplicate": "Já registados"
+      },
+      "hints": {
+        "ready": "Serão criados tal como estão no ficheiro.",
+        "warning": "Serão criados; o que o aviso indica fica em branco ou no valor predefinido.",
+        "error": "Não serão importados. Corrija no ficheiro e envie de novo.",
+        "duplicate": "Já existem na clínica (mesmo documento, ou nome e telemóvel) ou repetem-se no ficheiro. Não serão repetidos."
+      },
+      "search": "Procurar por nome, documento ou telemóvel",
+      "emptyGroup": "Nenhuma linha aqui.",
+      "patient": "Paciente",
+      "contact": "Contacto",
+      "situation": "Situação",
+      "result": "Importação",
+      "line": "Linha {line} do ficheiro",
+      "noName": "Sem nome",
+      "active": "Ativo",
+      "inactive": "Inativo",
+      "more": "A mostrar {shown} de {total}. Use a pesquisa para encontrar uma linha.",
+      "report": "Descarregar relatório das rejeitadas",
+      "footer": "{count, plural, one {# paciente será importado} other {# pacientes serão importados}} · {out, plural, one {# fica de fora} other {# ficam de fora}}",
+      "another": "Enviar outro ficheiro",
+      "confirm": "Importar {count}",
+      "importing": "A importar..."
+    },
+    "done": {
+      "title": "{count, plural, one {# paciente importado} other {# pacientes importados}}",
+      "inList": "Já aparecem na lista de Pacientes.",
+      "duplicates": "{count, plural, one {# paciente já estava registado e ficou de fora.} other {# pacientes já estavam registados e ficaram de fora.}}",
+      "errors": "{count, plural, one {# linha com erro ficou de fora.} other {# linhas com erro ficaram de fora.}}",
+      "view": "Ver pacientes",
+      "again": "Importar outro"
+    },
+    "status": {
+      "ready": "Pronto",
+      "warning": "Com aviso",
+      "error": "Com erro",
+      "duplicate": "Já registado"
+    },
+    "reasons": {
+      "missing_name": "Falta o nome.",
+      "name_too_long": "Nome longo demais.",
+      "missing_phone": "Falta o telemóvel.",
+      "invalid_phone": "Telemóvel inválido.",
+      "invalid_tax_id": "NIF inválido.",
+      "invalid_date": "Data de nascimento inválida.",
+      "invalid_email": "E-mail inválido.",
+      "complaint_too_long": "Queixa principal longa demais.",
+      "field_too_long": "Profissão ou morada com texto longo demais.",
+      "unknown_origin": "Origem desconhecida: fica em branco.",
+      "unknown_gender": "Género não reconhecido: fica como não informado.",
+      "unknown_status": "Situação não reconhecida: fica como ativo.",
+      "duplicate": "Já registado ou repetido no ficheiro."
+    },
+    "report": {
+      "fileName": "linhas-rejeitadas.csv",
+      "line": "Linha",
+      "status": "Situação",
+      "reasons": "Motivos"
+    },
+    "template": {
+      "fileName": "modelo-pacientes"
+    },
+    "columns": {
+      "name": "Nome",
+      "phone": "Telemóvel",
+      "email": "E-mail",
+      "tax_id": "NIF",
+      "birth_date": "Data de nascimento",
+      "gender": "Género",
+      "occupation": "Profissão",
+      "postal_code": "Código postal",
+      "street": "Morada",
+      "street_number": "Número",
+      "complement": "Complemento",
+      "district": "Freguesia",
+      "city": "Localidade",
+      "state": "Distrito",
+      "origin": "Origem",
+      "status": "Situação",
+      "chief_complaint": "Queixa principal"
+    },
+    "errors": {
+      "forbidden": "Não tem permissão para fazer isto.",
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+      "generic": "Não foi possível importar. Tente novamente.",
+      "file_too_large": "O ficheiro excede 5 MB.",
+      "too_many_rows": "O ficheiro tem mais de 3000 pacientes. Divida-o em partes.",
+      "invalid_file": "Não foi possível ler o ficheiro. Envie um .xlsx ou .csv.",
+      "missing_columns": "Faltam as colunas Nome e Telemóvel. Utilize o modelo sem alterar os títulos.",
+      "empty_file": "O ficheiro não tem nenhuma linha preenchida.",
+      "nothing_to_import": "Nenhuma linha pode ser importada."
+    }
   }
 }

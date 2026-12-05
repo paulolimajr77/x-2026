@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { SettingsMenu } from '@/components/settings/SettingsNav'
+import { menuCan } from '@/lib/import/access'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { isClinicAdmin } from '@/lib/roles/admin'
 import { settingsMenuGroups } from '@/lib/settings-nav'
@@ -19,7 +20,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
     createSupabaseServerClient(),
   ])
   // "Perfis de acesso" é só do Administrador(a): o banco decide (is_clinic_admin).
-  const groups = settingsMenuGroups((key) => grants.has(key), await isClinicAdmin(db, org.id))
+  const groups = settingsMenuGroups(menuCan(grants), await isClinicAdmin(db, org.id))
 
   const view = groups.map((g) => ({
     group: g.group,

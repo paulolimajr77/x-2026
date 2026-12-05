@@ -2,6 +2,7 @@ import { cookies } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { AppearanceView } from '@/components/settings/appearance/AppearanceView'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
+import { menuCan } from '@/lib/import/access'
 import { APPEARANCE_COLUMNS } from '@/lib/appearance/read'
 import { THEME_COOKIE, parseAppearance, personalTheme } from '@/lib/appearance/schema'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
@@ -17,7 +18,7 @@ export default async function AppearancePage() {
 
   if (!grants.has('clinic_settings.profile_edit')) {
     // Quem não vê esta tela mas vê outra de Configurações vai para a primeira dela.
-    const first = visibleSettingsGroups((key) => grants.has(key))[0]?.items[0]
+    const first = visibleSettingsGroups(menuCan(grants))[0]?.items[0]
     if (first) redirect(first.href)
     notFound()
   }
