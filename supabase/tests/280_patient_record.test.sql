@@ -1,6 +1,6 @@
 -- Ficha do paciente (tarefa 1.11): revelação do documento e resumo.
 begin;
-select plan(12);
+select plan(9);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a2800000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-280-a', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon', 10),
@@ -52,9 +52,26 @@ select throws_ok(
   '42501', 'forbidden', 'outra clínica recusada'
 );
 
--- summary sem permissões: chaves ausentes
+-- admin recebe todos os blocos
 select pg_temp.act_as('1');
-select is((public.patient_summary('a2800000-0000-4000-8000-00000000000a','f2800000-0000-4000-8000-0000000000a1') ? 'next_appointment'), false, 'sem appointments_view sem chave');
+select ok(public.patient_summary('a2800000-0000-4000-8000-00000000000a','f2800000-0000-4000-8000-0000000000a1') ?& array['next_appointment','last_visit','sales','finance_open_cents'], 'admin recebe o resumo completo');
+
+-- profissional "só os meus" não alcança paciente alheio
+select pg_temp.act_as('2');
+select throws_ok($$ select public.reveal_patient_tax_id('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1') $$, '42501', 'forbidden', 'documento de paciente alheio recusado');
+select throws_ok($$ select public.patient_summary('a2800000-0000-4000-8000-00000000000a','f2800000-0000-4000-8000-0000000000a1') $$, '42501', 'forbidden', 'resumo de paciente alheio recusado');
+
+-- sem patients.finance_view o resumo vem sem dinheiro (perfil não protegido)
+reset role;
+insert into auth.users (id, email) values ('28000000-0000-4000-8000-000000000003', 'recepcao.a@teste280.local');
+insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
+select 'a2800000-0000-4000-8000-00000000000a'::uuid, '28000000-0000-4000-8000-000000000003'::uuid, 'administrative', 'active',
+       (select r.id from public.roles r where r.organization_id = 'a2800000-0000-4000-8000-00000000000a' and r.name = 'Recepção');
+delete from public.role_permissions where permission_key = 'patients.finance_view'
+  and role_id in (select id from public.roles where organization_id = 'a2800000-0000-4000-8000-00000000000a' and name = 'Recepção');
+set local role authenticated;
+select pg_temp.act_as('3');
+select is(public.patient_summary('a2800000-0000-4000-8000-00000000000a','f2800000-0000-4000-8000-0000000000a1') ?| array['finance_open_cents','finance_overdue_cents'], false, 'sem finance_view sem chaves de dinheiro');
 
 -- anon não executa
 reset role;

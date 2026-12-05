@@ -3,46 +3,29 @@ import { PatientRecordView } from '@/components/patients/record/patient-record-v
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
-import { ageInYears, parseRecordParams } from '@/lib/patients/record'
+import { formatMoney } from '@/lib/money'
+import { maskTaxId } from '@/lib/patients/mask'
+import { ageInYears, parseRecordParams, type PatientRecordTab } from '@/lib/patients/record'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
-type PatientRow = {
-  id: string
-  full_name: string
-  preferred_name: string | null
-  phone_e164: string | null
-  email: string | null
-  status: 'active' | 'inactive'
-  birth_date: string | null
-  notes: string | null
-  updated_at: string
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const LIMIT = 200
+
+type Summary = {
+  next_appointment?: { starts_at: string; service: string | null } | null
+  last_visit?: string | null
+  sales?: {
+    sale_id: string
+    service: string
+    remaining: number
+    quantity: number
+    valid_until: string | null
+  }[]
+  finance_open_cents?: number
+  finance_overdue_cents?: number
 }
 
-type AppointmentRow = {
-  id: string
-  starts_at: string
-  status: string
-  service: { name: string } | null
-  professional: { full_name: string } | null
-}
-
-type SaleRow = {
-  id: string
-  sold_on: string
-  total_cents: number
-  status: string
-  service: { name: string } | null
-  professional: { full_name: string } | null
-}
-
-type FinanceRow = {
-  id: string
-  kind: string
-  description: string
-  amount_cents: number
-  due_date: string
-  status: string
-}
+type Named = { name: string } | null
 
 export default async function PatientRecordPage({
   params,
@@ -53,14 +36,16 @@ export default async function PatientRecordPage({
 }) {
   const { id } = await params
   const org = await getActiveOrg()
-  if (!org) notFound()
+  if (!org || !UUID_RE.test(id)) notFound()
   const grants = await getMyPermissions()
   if (!grants.has('patients.view')) notFound()
 
   const db = await createSupabaseServerClient()
   const { data: patient, error } = await db
     .from('patients')
-    .select('id, full_name, preferred_name, phone_e164, email, status, birth_date, notes, updated_at')
+    .select(
+      'id, full_name, preferred_name, phone_e164, email, status, birth_date, tax_id, updated_at',
+    )
     .eq('organization_id', org.id)
     .eq('id', id)
     .is('archived_at', null)
@@ -68,51 +53,100 @@ export default async function PatientRecordPage({
   if (error) throw new Error(`Ficha: falha ao ler paciente: ${error.message}`)
   if (!patient) notFound()
 
-  const canAppointments = grants.has('patients.appointments_view')
-  const canFinance = grants.has('patients.finance_view')
-  const canSalesView = grants.has('sales.view')
-  const canPackages = grants.has('patients.packages_view')
-  const canEdit = grants.has('patients.edit')
-  const canArchive = grants.has('patients.archive')
+  const allowedTabs: PatientRecordTab[] = []
+  if (grants.has('patients.appointments_view')) allowedTabs.push('appointments')
+  if (grants.has('patients.finance_view')) allowedTabs.push('finance')
+  if (grants.has('sales.view')) allowedTabs.push('sales')
+  const state = parseRecordParams(await searchParams, allowedTabs)
+  const tab = allowedTabs.includes(state.tab) ? state.tab : null
 
-  const allowedTabs: ('appointments' | 'finance' | 'sales')[] = []
-  if (canAppointments) allowedTabs.push('appointments')
-  if (canFinance) allowedTabs.push('finance')
-  if (canSalesView) allowedTabs.push('sales')
+  const dateTime = new Intl.DateTimeFormat(org.locale, {
+    timeZone: org.timezone,
+    dateStyle: 'short',
+    timeStyle: 'short',
+  })
+  const when = (iso: string) => dateTime.format(new Date(iso))
+  // Datas sem hora (AAAA-MM-DD) são dia civil: formatadas em UTC para não mudar de dia.
+  const dayFormat = new Intl.DateTimeFormat(org.locale, { timeZone: 'UTC', dateStyle: 'short' })
+  const day = (value: string) => dayFormat.format(new Date(`${value}T00:00:00Z`))
+  const money = (cents: number) => formatMoney(cents, org.currency, org.locale)
+  const fail = (what: string, message: string) => {
+    throw new Error(`Ficha: falha ao ler ${what}: ${message}`)
+  }
 
-  const state = parseRecordParams(await searchParams, allowedTabs.length ? allowedTabs : ['appointments'])
+  const summaryResult = await db.rpc('patient_summary', { p_org: org.id, p_id: id })
+  if (summaryResult.error) fail('o resumo', summaryResult.error.message)
+  const summary = (summaryResult.data ?? {}) as Summary
 
-  const [summaryResult, appointmentsResult, salesResult, financeResult] = await Promise.all([
-    db.rpc('patient_summary', { p_org: org.id, p_id: id }),
-    canAppointments
-      ? db
-          .from('appointments')
-          .select('id, starts_at, status, service:services(name), professional:profiles(full_name)')
-          .eq('organization_id', org.id)
-          .eq('patient_id', id)
-          .order('starts_at', { ascending: state.order === 'asc' })
-      : Promise.resolve({ data: [], error: null }),
-    canSalesView
-      ? db
-          .from('sales')
-          .select('id, sold_on, total_cents, status, service:services(name), professional:profiles(full_name)')
-          .eq('organization_id', org.id)
-          .eq('patient_id', id)
-          .order('sold_on', { ascending: false })
-      : Promise.resolve({ data: [], error: null }),
-    canFinance
-      ? db
-          .from('finance_entries')
-          .select('id, kind, description, amount_cents, due_date, status')
-          .eq('organization_id', org.id)
-          .eq('patient_id', id)
-          .order('due_date', { ascending: false })
-      : Promise.resolve({ data: [], error: null }),
-  ])
+  let rows: { id: string; title: string; detail: string; status: string }[] = []
+  if (tab === 'appointments') {
+    const [list, directory] = await Promise.all([
+      db
+        .from('appointments')
+        .select('id, starts_at, status, professional_user_id, service:services(name)')
+        .eq('organization_id', org.id)
+        .eq('patient_id', id)
+        .order('starts_at', { ascending: state.order === 'asc' })
+        .limit(LIMIT),
+      db.rpc('org_directory', { p_org: org.id }),
+    ])
+    if (list.error) fail('os atendimentos', list.error.message)
+    if (directory.error) fail('a equipe', directory.error.message)
+    const names = new Map(
+      ((directory.data ?? []) as { user_id: string; display_name: string }[]).map((m) => [
+        m.user_id,
+        m.display_name,
+      ]),
+    )
+    rows = (list.data ?? []).map((a) => ({
+      id: a.id as string,
+      title: when(a.starts_at as string),
+      detail: [(a.service as unknown as Named)?.name, names.get(a.professional_user_id as string)]
+        .filter(Boolean)
+        .join(' · '),
+      status: a.status as string,
+    }))
+  } else if (tab === 'finance') {
+    const list = await db
+      .from('finance_entries')
+      .select('id, description, amount_cents, due_date, status')
+      .eq('organization_id', org.id)
+      .eq('patient_id', id)
+      .eq('kind', 'income')
+      .order('due_date', { ascending: false })
+      .limit(LIMIT)
+    if (list.error) fail('o financeiro', list.error.message)
+    rows = (list.data ?? []).map((f) => ({
+      id: f.id as string,
+      title: `${day(f.due_date as string)} · ${money(f.amount_cents as number)}`,
+      detail: f.description as string,
+      status: f.status as string,
+    }))
+  } else if (tab === 'sales') {
+    const list = await db
+      .from('sales')
+      .select('id, sold_on, total_cents, cancelled_at, service:services(name)')
+      .eq('organization_id', org.id)
+      .eq('patient_id', id)
+      .order('sold_on', { ascending: false })
+      .limit(LIMIT)
+    if (list.error) fail('as vendas', list.error.message)
+    rows = (list.data ?? []).map((s) => ({
+      id: s.id as string,
+      title: `${day(s.sold_on as string)} · ${money(s.total_cents as number)}`,
+      detail: (s.service as unknown as Named)?.name ?? '',
+      status: s.cancelled_at ? 'cancelled' : 'active',
+    }))
+  }
 
-  const summary = (summaryResult.data ?? {}) as Record<string, unknown>
-
-  const p = patient as PatientRow
+  const taxId = (patient.tax_id as string | null) ?? null
+  const kind =
+    org.country === 'PT'
+      ? 'nif'
+      : (taxId ?? '').replace(/[\s.\-/]/g, '').length > 11
+        ? 'cnpj'
+        : 'cpf'
+  const birth = (patient.birth_date as string | null) ?? null
 
   return (
     <main className="min-w-0 flex-1 px-7 pt-6 pb-12 max-tab:px-3.5 max-tab:pt-4">
@@ -120,33 +154,54 @@ export default async function PatientRecordPage({
         <PatientRecordView
           orgId={org.id}
           patient={{
-            id: p.id,
-            name: p.full_name,
-            preferredName: p.preferred_name,
-            phone: p.phone_e164,
-            email: p.email,
-            status: p.status,
-            birthDate: p.birth_date,
-            notes: p.notes,
-            age: p.birth_date ? ageInYears(p.birth_date, todayIn(org.timezone)) : null,
-            updatedAt: p.updated_at,
+            id: patient.id as string,
+            name: patient.full_name as string,
+            preferredName: patient.preferred_name as string | null,
+            phone: patient.phone_e164 as string | null,
+            email: patient.email as string | null,
+            status: patient.status as 'active' | 'inactive',
+            birthDate: birth ? day(birth) : null,
+            age: birth ? ageInYears(birth, todayIn(org.timezone)) : null,
+            // O documento inteiro nunca vai ao navegador: só a máscara.
+            maskedTaxId: taxId ? maskTaxId(taxId, kind) : null,
+            updatedAt: patient.updated_at as string,
           }}
-          summary={summary}
-          appointments={(appointmentsResult.data ?? []) as AppointmentRow[]}
-          sales={(salesResult.data ?? []) as SaleRow[]}
-          finance={(financeResult.data ?? []) as FinanceRow[]}
-          allowedTabs={allowedTabs}
-          state={state}
-          permissions={{
-            canEdit,
-            canArchive,
-            canAppointments,
-            canFinance,
-            canSalesView,
-            canPackages,
+          cards={{
+            next:
+              summary.next_appointment === undefined
+                ? undefined
+                : summary.next_appointment
+                  ? {
+                      when: when(summary.next_appointment.starts_at),
+                      service: summary.next_appointment.service,
+                    }
+                  : null,
+            lastVisit:
+              summary.last_visit === undefined
+                ? undefined
+                : summary.last_visit
+                  ? when(summary.last_visit)
+                  : null,
+            sales: summary.sales?.map((s) => ({
+              id: s.sale_id,
+              service: s.service,
+              remaining: s.remaining,
+              quantity: s.quantity,
+              validUntil: s.valid_until ? day(s.valid_until) : null,
+            })),
+            finance:
+              summary.finance_open_cents === undefined
+                ? undefined
+                : {
+                    open: money(summary.finance_open_cents),
+                    overdue: money(summary.finance_overdue_cents ?? 0),
+                  },
           }}
-          country={org.country}
-          timezone={org.timezone}
+          tabs={allowedTabs}
+          tab={tab}
+          rows={rows}
+          canEdit={grants.has('patients.edit')}
+          canArchive={grants.has('patients.edit') && grants.has('patients.archive')}
         />
       </ClinicScope>
     </main>
