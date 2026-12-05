@@ -43,7 +43,8 @@ insert into public.role_permissions (role_id, organization_id, permission_key) v
   ('c1600000-0000-4000-8000-00000000000c', 'b1600000-0000-4000-8000-00000000000b', 'clinic_settings.roles_edit');
 
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
-select v.org, v.usr, 'administrative', 'active',
+select v.org, v.usr,
+       case when v.role_name = 'Profissional' then 'health_professional' else 'administrative' end, 'active',
        (select r.id from public.roles r where r.organization_id = v.org and r.name = v.role_name)
   from (values
     ('a1600000-0000-4000-8000-00000000000a'::uuid, '16000000-0000-4000-8000-000000000001'::uuid, 'Administrador(a)'),
@@ -76,7 +77,7 @@ $$;
 create function pg_temp.save(p_name text, p_grants jsonb, p_new_name text default null)
 returns uuid language sql as $$
   select public.save_role('a1600000-0000-4000-8000-00000000000a', pg_temp.role_id(p_name),
-                          coalesce(p_new_name, p_name), null, p_grants)
+                          coalesce(p_new_name, p_name), null, p_grants, 'both')
 $$;
 create function pg_temp.act_as(p_user text)
 returns void language sql as $$
@@ -91,17 +92,17 @@ grant execute on function pg_temp.role_id(text, uuid), pg_temp.grants_of(text),
 -- ===========================================================================
 -- Estrutura e privilégios
 -- ===========================================================================
-select has_function('public', 'save_role', array['uuid','uuid','text','text','jsonb'], 'save_role existe');
+select has_function('public', 'save_role', array['uuid','uuid','text','text','jsonb','text'], 'save_role existe');
 select has_function('public', 'delete_role', array['uuid','uuid'], 'delete_role existe');
 select has_function('public', 'role_summaries', array['uuid'], 'role_summaries existe');
 select ok(
-  not (select prosecdef from pg_proc where oid = 'public.save_role(uuid,uuid,text,text,jsonb)'::regprocedure),
+  not (select prosecdef from pg_proc where oid = 'public.save_role(uuid,uuid,text,text,jsonb,text)'::regprocedure),
   'save_role é security invoker (RLS e gatilhos valem para quem chama)');
 select ok(
-  not has_function_privilege('anon', 'public.save_role(uuid,uuid,text,text,jsonb)', 'EXECUTE')
+  not has_function_privilege('anon', 'public.save_role(uuid,uuid,text,text,jsonb,text)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.delete_role(uuid,uuid)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.role_summaries(uuid)', 'EXECUTE')
-  and has_function_privilege('authenticated', 'public.save_role(uuid,uuid,text,text,jsonb)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.save_role(uuid,uuid,text,text,jsonb,text)', 'EXECUTE')
   and has_function_privilege('authenticated', 'public.delete_role(uuid,uuid)', 'EXECUTE')
   and has_function_privilege('authenticated', 'public.role_summaries(uuid)', 'EXECUTE'),
   'só authenticated executa');
@@ -126,7 +127,7 @@ select pg_temp.act_as('1');
 
 select lives_ok(
   $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, '  Recepção ', '  Balcão  ',
-       '[{"key":"patients.create"},{"key":"patients.view"},{"key":"agenda.view","scope":"team"}]') $$,
+       '[{"key":"patients.create"},{"key":"patients.view"},{"key":"agenda.view","scope":"team"}]', 'both') $$,
   'cria "Recepção" (a dependente pode vir antes da dependência)');
 select is(pg_temp.grants_of('Recepção'), 'agenda.view:team,patients.create,patients.view', '3 linhas');
 select results_eq(
@@ -136,36 +137,36 @@ select results_eq(
   'nome e descrição aparados');
 select throws_ok(
   $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Quebrado', null,
-       '[{"key":"patients.finance_edit"}]') $$,
+       '[{"key":"patients.finance_edit"}]', 'both') $$,
   'P0L05', 'permission_dependency', 'dependente sem a dependência');
 select is(pg_temp.role_id('Quebrado'), null, 'nada fica pela metade');
 select throws_ok(
-  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Recepção', null, '[]') $$,
+  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Recepção', null, '[]', 'both') $$,
   '23505', 'role_name_taken', 'nome repetido ao criar');
 select throws_ok(
   $$ select pg_temp.save('Recepção', '[]', 'Profissional') $$,
   '23505', 'role_name_taken', 'nome repetido ao renomear');
 select throws_ok(
-  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, '   ', null, '[]') $$,
+  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, '   ', null, '[]', 'both') $$,
   '22023', 'invalid_value', 'nome vazio');
 select throws_ok(
-  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, repeat('a', 81), null, '[]') $$,
+  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, repeat('a', 81), null, '[]', 'both') $$,
   '22023', 'invalid_value', 'nome de 81 letras');
 select throws_ok(
-  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Longa', repeat('a', 281), '[]') $$,
+  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Longa', repeat('a', 281), '[]', 'both') $$,
   '22023', 'invalid_value', 'descrição de 281 letras');
 select throws_ok(
-  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'X', null, '{}') $$,
+  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'X', null, '{}', 'both') $$,
   '22023', 'invalid_grants', 'p_grants que não é lista');
 select throws_ok(
-  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'X', null, '[{"key":"nao.existe"}]') $$,
+  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'X', null, '[{"key":"nao.existe"}]', 'both') $$,
   '22023', 'invalid_grants', 'chave fora do catálogo');
 select throws_ok(
   $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'X', null,
-       '[{"key":"patients.view"},{"key":"patients.view"}]') $$,
+       '[{"key":"patients.view"},{"key":"patients.view"}]', 'both') $$,
   '22023', 'invalid_grants', 'chave repetida');
 select throws_ok(
-  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'X', null, '[{"key":"agenda.view"}]') $$,
+  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'X', null, '[{"key":"agenda.view"}]', 'both') $$,
   '22023', 'invalid_scope', 'alcance obrigatório continua valendo');
 
 -- ===========================================================================
@@ -236,7 +237,7 @@ select is(public.is_clinic_admin('b1600000-0000-4000-8000-00000000000b'), false,
 
 select pg_temp.act_as('3'); -- Gestor de perfis: tem roles_view e roles_edit, não é admin
 select is(public.is_clinic_admin('a1600000-0000-4000-8000-00000000000a'), false, 'roles_edit não faz administrador');
-select throws_ok($$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Do gestor', null, '[]') $$,
+select throws_ok($$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Do gestor', null, '[]', 'both') $$,
   '42501', 'forbidden', 'com roles_edit não cria');
 select throws_ok($$ select pg_temp.save('Balcão', '[{"key":"patients.view"}]') $$,
   '42501', 'forbidden', 'com roles_edit não edita');
@@ -264,7 +265,7 @@ set local role authenticated;
 
 select pg_temp.act_as('8'); -- Administrador(a) de A, Gestor (com roles_edit) em B
 select throws_ok(
-  $$ select public.save_role('b1600000-0000-4000-8000-00000000000b', null, 'Em B', null, '[]') $$,
+  $$ select public.save_role('b1600000-0000-4000-8000-00000000000b', null, 'Em B', null, '[]', 'both') $$,
   '42501', 'forbidden', 'admin de A sem ser admin de B não cria em B');
 select throws_ok(
   $$ select public.delete_role('b1600000-0000-4000-8000-00000000000b', 'c1600000-0000-4000-8000-00000000000b') $$,
@@ -277,12 +278,12 @@ select is(
   (select count(*)::int from public.roles where id = 'c1600000-0000-4000-8000-00000000000b'), 1,
   'nem apaga direto em B');
 select lives_ok(
-  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Criado em A', null, '[]') $$,
+  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Criado em A', null, '[]', 'both') $$,
   'mas cria em A, onde é administrador');
 
 select pg_temp.act_as('9'); -- vínculo de administrador INATIVO
 select throws_ok(
-  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Do ex', null, '[]') $$,
+  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Do ex', null, '[]', 'both') $$,
   '42501', 'forbidden', 'administrador inativo não escreve');
 
 -- ===========================================================================
@@ -358,7 +359,7 @@ select is(
   'só os perfis da clínica pedida');
 select pg_temp.act_as('4');
 select throws_ok(
-  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Do leitor', null, '[]') $$,
+  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Do leitor', null, '[]', 'both') $$,
   '42501', 'forbidden', 'só ver não cria');
 select throws_ok(
   $$ select public.delete_role('a1600000-0000-4000-8000-00000000000a', pg_temp.role_id('Balcão')) $$,
@@ -376,26 +377,26 @@ select throws_ok(
   $$ select * from public.role_summaries('a1600000-0000-4000-8000-00000000000a') $$,
   '42501', 'forbidden', 'B não vê o resumo de A');
 select throws_ok(
-  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Invasor', null, '[]') $$,
+  $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', null, 'Invasor', null, '[]', 'both') $$,
   '42501', 'forbidden', 'B não cria em A');
 select throws_ok(
   $$ select public.delete_role('a1600000-0000-4000-8000-00000000000a', 'c1600000-0000-4000-8000-000000000002') $$,
   '42501', 'forbidden', 'B não exclui em A');
 select throws_ok(
   $$ select public.save_role('b1600000-0000-4000-8000-00000000000b', 'c1600000-0000-4000-8000-000000000002',
-       'Tomado', null, '[]') $$,
+       'Tomado', null, '[]', 'both') $$,
   '22023', 'role_not_found', 'B não edita perfil de A passando a própria clínica');
 
 select pg_temp.act_as('5'); -- administrador das duas
 select throws_ok(
   $$ select public.save_role('a1600000-0000-4000-8000-00000000000a', 'c1600000-0000-4000-8000-00000000000b',
-       'Trocado', null, '[]') $$,
+       'Trocado', null, '[]', 'both') $$,
   '22023', 'role_not_found', 'membro de A e B: save_role(A, perfil de B) é recusado');
 select throws_ok(
   $$ select public.delete_role('a1600000-0000-4000-8000-00000000000a', 'c1600000-0000-4000-8000-00000000000b') $$,
   '22023', 'role_not_found', 'membro de A e B: delete_role(A, perfil de B) é recusado');
 select throws_ok(
-  $$ select public.save_role(null, null, 'Sem clínica', null, '[]') $$,
+  $$ select public.save_role(null, null, 'Sem clínica', null, '[]', 'both') $$,
   '42501', 'forbidden', 'sem clínica');
 select results_eq(
   $$ select r.name, rp.permission_key from public.roles r

@@ -36,7 +36,8 @@ insert into public.role_permissions (role_id, organization_id, permission_key, s
   ('c1900000-0000-4000-8000-000000000002', 'a1900000-0000-4000-8000-00000000000a', 'agenda.create', 'own');
 
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
-select v.org, v.usr, 'administrative', 'active',
+select v.org, v.usr,
+       case when v.role_name = 'Profissional' then 'health_professional' else 'administrative' end, 'active',
        (select r.id from public.roles r where r.organization_id = v.org and r.name = v.role_name)
   from (values
     ('a1900000-0000-4000-8000-00000000000a'::uuid, '19000000-0000-4000-8000-000000000001'::uuid, 'Administrador(a)'),
