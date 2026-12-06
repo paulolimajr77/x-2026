@@ -2048,7 +2048,7 @@
         "appointmentChanged": "A marcação mudou enquanto o ecrã estava aberto. Feche e abra novamente.",
         "appointmentNotFound": "Marcação não encontrada. Recarregue a página.",
         "patientNotVisible": "Este profissional não tem acesso a este paciente.",
-        "patientArchived": "Este paciente foi excluído (arquivado). Não é possível marcar nem reabrir atendimentos para ele."
+        "patientArchived": "Este paciente foi excluído (arquivado). Não é possível marcar nem reabrir marcações para ele."
       }
     },
     "reminder": {

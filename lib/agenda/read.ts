@@ -1,7 +1,6 @@
 // SÓ SERVIDOR. O que a tela da agenda mostra, lido com o cliente da sessão e SEMPRE filtrado pela
 // clínica ativa conferida no servidor (a RLS confere de novo). O valor do atendimento não é
 // buscado: a grade mostra só o tipo de cobrança.
-import { hideCancelledOfArchived } from './hide-archived'
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
@@ -14,6 +13,7 @@ import {
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import type { BlockSpan } from './grid-move'
 import { localParts, viewRange, type AgendaView } from './range'
+import { hideCancelledOfArchived } from './hide-archived'
 import { chunk, sessionMap, type SessionNumber, type SessionRow } from './sessions'
 import type { AppointmentStatus } from './slots'
 import {
