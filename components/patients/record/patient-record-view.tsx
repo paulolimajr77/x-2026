@@ -1,5 +1,6 @@
 'use client'
 
+import { Eye, EyeOff } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
@@ -28,6 +29,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Progress } from '@/components/ui/progress'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -36,6 +39,7 @@ import {
   revealPatientTaxId,
   setPatientStatus,
 } from '@/lib/patients/actions'
+import type { SaleBalance } from '@/lib/patients/packages'
 import type { PatientRecordTab } from '@/lib/patients/record'
 
 type Props = {
@@ -56,20 +60,22 @@ type Props = {
   }
   // undefined = sem permissão (o quadro não aparece); null = nada a mostrar.
   cards: {
-    next?: { when: string; service: string | null } | null
-    lastVisit?: string | null
-    sales?: {
-      id: string
-      service: string
+    next?: { when: string; detail: string | null } | null
+    lastVisit?: { ago: string; date: string } | null
+    packages?: {
       remaining: number
       quantity: number
-      validUntil: string | null
-    }[]
-    finance?: { open: string; overdue: string }
+      scheduled: number
+      unscheduled: number
+      items: (SaleBalance & { unscheduled: number })[]
+    }
+    finance?: { open: string; overdue: string; overdueCount: number }
   }
+  total: number | null
+  totals: { overdueTitle?: string; upcomingTitle?: string }
   tabs: PatientRecordTab[]
   tab: PatientRecordTab | null
-  rows: { id: string; cells: string[]; status: string }[]
+  rows: { id: string; cells: string[]; status: string; hint?: string }[]
   order: 'asc' | 'desc'
   openAppointments: number
   tabAction: React.ReactNode
@@ -80,10 +86,22 @@ type Props = {
   canArchive: boolean
 }
 
+const STATUS_VARIANT: Record<string, 'brand' | 'ok' | 'warn' | 'danger' | 'neutral'> = {
+  scheduled: 'brand',
+  done: 'ok',
+  paid: 'ok',
+  active: 'ok',
+  pending: 'warn',
+  no_show: 'warn',
+  overdue: 'danger',
+}
+
 export function PatientRecordView({
   orgId,
   patient,
   cards,
+  total,
+  totals,
   tabs,
   tab,
   rows,
@@ -141,7 +159,8 @@ export function PatientRecordView({
     })
   }
 
-  const card = 'rounded-md border p-3'
+  const card = 'flex flex-col items-start gap-1 rounded-md border bg-card p-3'
+  const value = 'text-lg font-bold text-ink'
   const withOpen = confirming === 'archive' && openAppointments > 0
 
   function close() {
@@ -173,7 +192,7 @@ export function PatientRecordView({
                     href={`/pacientes/${patient.id}?aba=appointments&ordem=${order === 'asc' ? 'desc' : 'asc'}`}
                     className="underline"
                   >
-                    {label(head)}
+                    {label(head)} <span aria-hidden="true">{order === 'asc' ? '↑' : '↓'}</span>
                   </Link>
                 ) : (
                   label(head)
@@ -192,10 +211,15 @@ export function PatientRecordView({
                   className="whitespace-normal"
                 >
                   {cell}
+                  {heads[i] === 'colService' && row.hint ? (
+                    <span className="block text-xs text-muted-foreground">{row.hint}</span>
+                  ) : null}
                 </TableCell>
               ))}
               <TableCell data-label={label('colStatus')}>
-                <Badge variant="neutral">{label(`status_${row.status}`)}</Badge>
+                <Badge variant={STATUS_VARIANT[row.status] ?? 'neutral'}>
+                  {label(`status_${row.status}`)}
+                </Badge>
               </TableCell>
             </TableRow>
           ))}
@@ -223,7 +247,7 @@ export function PatientRecordView({
             {patient.preferredName ? <p className={caption}>{patient.preferredName}</p> : null}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 max-tab:grid max-tab:w-full max-tab:grid-cols-2">
           {actions}
           {patient.phone ? (
             <Button asChild variant="outline">
@@ -316,12 +340,12 @@ export function PatientRecordView({
         </DialogContent>
       </Dialog>
 
-      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div>
           <dt className={caption}>{label('phone')}</dt>
           <dd>{patient.phoneLabel ?? '—'}</dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className={caption}>{label('email')}</dt>
           <dd className="break-all">{patient.email ?? '—'}</dd>
         </div>
@@ -334,12 +358,19 @@ export function PatientRecordView({
         </div>
         <div>
           <dt className={caption}>{label('taxId')}</dt>
-          <dd className="flex gap-2">
+          <dd className="flex items-center gap-1">
             <span data-testid="tax-id">{revealed ?? patient.maskedTaxId ?? '—'}</span>
-            {patient.maskedTaxId && !revealed ? (
-              <button type="button" className="underline" onClick={reveal} disabled={pending}>
-                {label('reveal')}
-              </button>
+            {patient.maskedTaxId ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={label(revealed ? 'hide' : 'reveal')}
+                onClick={revealed ? () => setRevealed(null) : reveal}
+                disabled={pending}
+              >
+                {revealed ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+              </Button>
             ) : null}
           </dd>
         </div>
@@ -366,37 +397,37 @@ export function PatientRecordView({
         {cards.next !== undefined ? (
           <div className={card}>
             <p className={caption}>{label('cardNext')}</p>
-            <p className="font-medium">{cards.next?.when ?? label('none')}</p>
-            {cards.next?.service ? <p className={caption}>{cards.next.service}</p> : null}
+            <p className={value}>{cards.next?.when ?? label('none')}</p>
+            {cards.next?.detail ? <p className={caption}>{cards.next.detail}</p> : null}
           </div>
         ) : null}
-        {cards.sales !== undefined ? (
-          <div className={card}>
-            <p className={caption}>{label('cardRemaining')}</p>
-            <p className="font-medium">{cards.sales.reduce((sum, s) => sum + s.remaining, 0)}</p>
-            {cards.sales.map((s) => (
-              <p key={s.id} className={caption}>
-                {t('record.saleBalance', {
-                  service: s.service,
-                  remaining: s.remaining,
-                  quantity: s.quantity,
-                })}
-                {s.validUntil ? ` · ${t('record.validUntil', { date: s.validUntil })}` : ''}
-              </p>
-            ))}
-          </div>
-        ) : null}
+        {cards.packages ? <PackagesCard className={card} packages={cards.packages} /> : null}
         {cards.lastVisit !== undefined ? (
           <div className={card}>
             <p className={caption}>{label('cardLastVisit')}</p>
-            <p className="font-medium">{cards.lastVisit ?? label('none')}</p>
+            <p className={value}>{cards.lastVisit?.ago ?? label('none')}</p>
+            {cards.lastVisit ? (
+              <p className={caption}>{t('record.visitOn', { date: cards.lastVisit.date })}</p>
+            ) : null}
           </div>
         ) : null}
         {cards.finance ? (
           <div className={card}>
             <p className={caption}>{label('cardFinance')}</p>
-            <p className="font-medium">{t('record.open', { value: cards.finance.open })}</p>
-            <p className={caption}>{t('record.overdue', { value: cards.finance.overdue })}</p>
+            <p className={value}>{t('record.openValue', { value: cards.finance.open })}</p>
+            {cards.finance.overdueCount > 0 ? (
+              <>
+                <Badge variant="danger">{label('overdueBadge')}</Badge>
+                <p className={caption}>
+                  {t('record.overdueDetail', {
+                    value: cards.finance.overdue,
+                    count: cards.finance.overdueCount,
+                  })}
+                </p>
+              </>
+            ) : (
+              <p className={caption}>{label('nothingOverdue')}</p>
+            )}
           </div>
         ) : null}
       </section>
@@ -416,8 +447,15 @@ export function PatientRecordView({
             ))}
           </nav>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className={caption}>{notice}</p>
-            <div className="flex gap-2">{tabAction}</div>
+            <div>
+              {total !== null ? (
+                <p className="text-sm font-medium" data-testid="tab-count">
+                  {t(`record.count_${tab}`, { count: total })}
+                </p>
+              ) : null}
+              {notice ? <p className={caption}>{notice}</p> : null}
+            </div>
+            <div className="ml-auto flex gap-2">{tabAction}</div>
           </div>
           {tab === 'finance'
             ? (
@@ -427,8 +465,17 @@ export function PatientRecordView({
                   ['settledTitle', rows.filter((r) => !['overdue', 'pending'].includes(r.status))],
                 ] as const
               ).map(([title, list]) => (
-                <section key={title} className="flex flex-col gap-2">
-                  <h2 className="text-sm font-bold text-ink">{label(title)}</h2>
+                <section key={title} className="flex flex-col gap-2" data-testid={`group-${title}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-bold text-ink">
+                      {label(title)} · {list.length}
+                    </h2>
+                    {title !== 'settledTitle' && totals[title] ? (
+                      <span className="text-sm font-bold text-ink" data-testid="group-total">
+                        {totals[title]}
+                      </span>
+                    ) : null}
+                  </div>
                   {table(label(title), ['colDue', 'colValue', 'colDescription', 'colStatus'], list)}
                 </section>
               ))
@@ -445,6 +492,88 @@ export function PatientRecordView({
                 )}
         </>
       ) : null}
+    </div>
+  )
+}
+
+function PackagesCard({
+  className,
+  packages,
+}: {
+  className: string
+  packages: NonNullable<Props['cards']['packages']>
+}) {
+  const t = useTranslations('patients.record')
+  const caption = 'text-xs text-muted-foreground'
+  const [first] = packages.items
+  return (
+    <div className={className}>
+      <p className={caption}>{t('cardRemaining')}</p>
+      {first ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            <span className="text-lg font-bold text-ink">{packages.remaining}</span>{' '}
+            {t('remainingOf', { total: packages.quantity })}
+          </p>
+          {packages.items.length === 1 ? (
+            <p className="text-sm font-medium">
+              {first.service}
+              {first.validUntil ? ` · ${t('validUntil', { date: first.validUntil })}` : ''}
+            </p>
+          ) : null}
+          <Progress
+            aria-label={t('cardRemaining')}
+            value={packages.quantity - packages.remaining}
+            max={packages.quantity}
+          />
+          <p className={caption}>
+            {t('split', { scheduled: packages.scheduled, open: packages.unscheduled })}
+          </p>
+          {packages.items.length > 1 ? (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button type="button" variant="link" className="h-auto p-0">
+                  {t('packagesSee', { count: packages.items.length })}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                className="max-h-96 overflow-y-auto"
+                data-testid="packages-popover"
+              >
+                <p className="font-bold">{t('packagesTitle')}</p>
+                <p className={caption}>
+                  {t('packagesSummary', {
+                    remaining: packages.remaining,
+                    total: packages.quantity,
+                    count: packages.items.length,
+                  })}
+                </p>
+                {packages.items.map((item) => (
+                  <div key={item.id} className="flex flex-col gap-1 border-t pt-2">
+                    <p className="font-medium">{item.service}</p>
+                    <p className={caption}>
+                      {t('balance', { remaining: item.remaining, quantity: item.quantity })}
+                      {item.validUntil ? ` · ${t('validUntil', { date: item.validUntil })}` : ''}
+                    </p>
+                    <Progress
+                      aria-label={item.service}
+                      value={item.quantity - item.remaining}
+                      max={item.quantity}
+                    />
+                    <p className={caption}>{t('doneCount', { count: item.done })}</p>
+                    <p className={caption}>
+                      {t('split', { scheduled: item.scheduled, open: item.unscheduled })}
+                    </p>
+                  </div>
+                ))}
+              </PopoverContent>
+            </Popover>
+          ) : null}
+        </>
+      ) : (
+        <p className="text-lg font-bold text-ink">{t('noPackages')}</p>
+      )}
     </div>
   )
 }
