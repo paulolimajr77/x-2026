@@ -182,6 +182,22 @@ test('quadros com pacotes, contagens das abas, totais e olho no documento', asyn
   const overdue = page.getByTestId('group-overdueTitle')
   await expect(overdue.getByRole('heading')).toHaveText(`${m.overdueTitle} · 1`)
   await expect(overdue.getByTestId('group-total')).toContainText('650,00')
+  // Mais de 200 lançamentos: contagem e total continuam inteiros.
+  await db(
+    `insert into public.finance_entries (organization_id, kind, description, amount_cents,
+       due_date, status, patient_id, category_id)
+     select $1, 'income', 'Parcela ' || n, 100,
+       case when n <= 205 then date '2020-02-01' else date '2099-01-01' end, 'pending', $2,
+       (select id from public.finance_categories where organization_id = $1 and kind = 'income' limit 1)
+     from generate_series(1, 207) as n`,
+    [ORG_PT, ID],
+  )
+  await page.reload()
+  await expect(overdue.getByRole('heading')).toHaveText(`${m.overdueTitle} · 206`)
+  await expect(overdue.getByTestId('group-total')).toContainText('855,00')
+  const upcoming = page.getByTestId('group-upcomingTitle')
+  await expect(upcoming.getByRole('heading')).toHaveText(`${m.upcomingTitle} · 2`)
+  await expect(upcoming.getByTestId('group-total')).toContainText('2,00')
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto(`/pacientes/${ID}`)
   const wide = await page.evaluate(() => document.documentElement.scrollWidth)
@@ -200,6 +216,7 @@ test('inativar e excluir pedem confirmação em janela', async ({ page }) => {
   await pick(m.inactivate)
   await page.getByRole('dialog').getByRole('button', { name: m.cancel }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(more).toBeFocused()
   await pick(m.inactivate)
   await page.getByRole('dialog').getByRole('button', { name: m.inactivateYes }).click()
   await expect(page.getByText(m.inactive, { exact: true })).toBeVisible()
