@@ -101,7 +101,7 @@ $$;
 revoke all on function app.appointments_block_archived_patient()
   from public, anon, authenticated, service_role;
 
--- Pela ordem alfabética roda depois de appointments_guard_update (a permissão).
-create trigger appointments_patient_archived
+-- Pela ordem alfabética roda depois da permissão e da regra de paciente visível.
+create trigger appointments_patient_visible_archived
   before insert or update on public.appointments
   for each row execute function app.appointments_block_archived_patient();
