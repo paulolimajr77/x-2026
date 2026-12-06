@@ -38,9 +38,12 @@ describe('parseReturnParams', () => {
   })
 
   it('valor vazio ou desconhecido cai no padrão', () => {
-    expect(
-      parseReturnParams({ view: '', chip: '', q: '', professional: '' }),
-    ).toEqual({ view: 'queue', chip: 'queue', q: '', professional: null })
+    expect(parseReturnParams({ view: '', chip: '', q: '', professional: '' })).toEqual({
+      view: 'queue',
+      chip: 'queue',
+      q: '',
+      professional: null,
+    })
     expect(parseReturnParams({ view: 'tabela', chip: 'todos' })).toMatchObject({
       view: 'queue',
       chip: 'queue',
@@ -54,8 +57,9 @@ describe('parseReturnParams', () => {
 
   it('o profissional só vale como UUID v1–v5 e volta em minúsculas', () => {
     expect(parseReturnParams({ professional: UUID_V4_MAIUSCULO }).professional).toBe(UUID_V4)
-    expect(parseReturnParams({ professional: 'a0000000-0000-5000-8000-00000000000a' }).professional)
-      .toBe('a0000000-0000-5000-8000-00000000000a')
+    expect(
+      parseReturnParams({ professional: 'a0000000-0000-5000-8000-00000000000a' }).professional,
+    ).toBe('a0000000-0000-5000-8000-00000000000a')
     expect(parseReturnParams({ professional: 'nao-e-uuid' }).professional).toBeNull()
     // Versão 6 não é aceita.
     expect(
