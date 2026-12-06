@@ -88,6 +88,14 @@ test('o profissional vê só os pacientes dele; com "Toda a equipe" passa a ver 
   await expect(prof.getByText('João Junqueira')).toHaveCount(0)
   expect((await prof.goto(`/pacientes/${JOAO}`))?.status()).toBe(404)
   await expect(prof.getByText('João Junqueira')).toHaveCount(0)
+  // Na ficha do próprio paciente, com a agenda "só a minha": aviso e sem contagem.
+  await prof.goto(`/pacientes/${MARIA}`)
+  await expect(prof.getByRole('heading', { name: 'Maria Meireles' })).toBeVisible()
+  await expect(prof.getByText(ptPT.patients.record.partial)).toBeVisible()
+  await expect(prof.getByTestId('tab-count')).toHaveCount(0)
+  await prof.setViewportSize({ width: 375, height: 812 })
+  expect(await prof.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  await prof.setViewportSize({ width: 1440, height: 900 })
 
   // O administrador muda o perfil para "Toda a equipe".
   const admin = await asUser(browser, ADMIN.email)
