@@ -116,6 +116,10 @@ export default async function PatientRecordPage({
   if (summaryResult.error) fail('o resumo', summaryResult.error.message)
   const summary = (summaryResult.data ?? {}) as Summary
 
+  const scope = await db.rpc('permission_scope', { p_org: org.id, p_key: 'agenda.view' })
+  if (scope.error) fail('o alcance da agenda', scope.error.message)
+  const wholeAgenda = scope.data === 'team'
+
   const t = await getTranslations('patients')
   let directoryNames: Promise<Map<string, string>> | null = null
   const teamNames = () => (directoryNames ??= readTeamNames())
@@ -134,7 +138,10 @@ export default async function PatientRecordPage({
   let rows: { id: string; cells: string[]; status: string; hint?: string }[] = []
   // Contagem mostrada no topo da aba; nula quando a lista é parcial.
   let total: number | null = null
+  // Totais e contagens dos grupos vêm do banco inteiro, não das linhas mostradas.
   const totals: { overdueTitle?: string; upcomingTitle?: string } = {}
+  const counts: { overdueTitle?: number; upcomingTitle?: number; settledTitle?: number } = {}
+  let truncated = false
   if (tab === 'appointments') {
     const [list, names] = await Promise.all([
       db
@@ -151,10 +158,9 @@ export default async function PatientRecordPage({
     ])
     if (list.error) fail('os atendimentos', list.error.message)
     const count = list.count ?? 0
+    truncated = count > LIMIT
     // Com a agenda "só a minha" a lista é parcial: sem número, e a tela avisa.
-    const scope = await db.rpc('permission_scope', { p_org: org.id, p_key: 'agenda.view' })
-    if (scope.error) fail('o alcance da agenda', scope.error.message)
-    const whole = scope.data === 'team'
+    const whole = wholeAgenda
     if (!whole) notice = t('record.partial')
     else total = count
     rows = (list.data ?? []).map((a, index) => ({
@@ -187,15 +193,14 @@ export default async function PatientRecordPage({
     if (others.error) fail('o financeiro', others.error.message)
     const today = todayIn(org.timezone)
     total = (open.count ?? 0) + (others.count ?? 0)
+    const overdueCents = summary.finance_overdue_cents ?? 0
+    totals.overdueTitle = money(overdueCents)
+    totals.upcomingTitle = money((summary.finance_open_cents ?? 0) - overdueCents)
+    counts.overdueTitle = summary.finance_overdue_count ?? 0
+    counts.upcomingTitle = (open.count ?? 0) - counts.overdueTitle
+    counts.settledTitle = others.count ?? 0
+    truncated = (open.count ?? 0) > LIMIT || (others.count ?? 0) > LIMIT
     const pendingEntries = open.data ?? []
-    const sum = (late: boolean) =>
-      money(
-        pendingEntries
-          .filter((f) => (f.due_date as string) < today === late)
-          .reduce((cents, f) => cents + (f.amount_cents as number), 0),
-      )
-    totals.overdueTitle = sum(true)
-    totals.upcomingTitle = sum(false)
     rows = [...pendingEntries, ...(others.data ?? [])].map((f) => ({
       id: f.id as string,
       cells: [day(f.due_date as string), money(f.amount_cents as number), f.description as string],
@@ -218,6 +223,7 @@ export default async function PatientRecordPage({
     ])
     if (list.error) fail('as vendas', list.error.message)
     total = list.count ?? 0
+    truncated = total > LIMIT
     rows = (list.data ?? []).map((s) => ({
       id: s.id as string,
       cells: [
@@ -230,15 +236,21 @@ export default async function PatientRecordPage({
     }))
   }
 
-  if (rows.length >= LIMIT) notice = notice ?? t('record.truncated', { count: LIMIT })
+  if (truncated)
+    notice = [notice, t('record.truncated', { count: LIMIT })].filter(Boolean).join(' ')
 
-  const open = await db
-    .from('appointments')
-    .select('id', { count: 'exact', head: true })
-    .eq('organization_id', org.id)
-    .eq('patient_id', id)
-    .eq('status', 'scheduled')
-  if (open.error) fail('os atendimentos em aberto', open.error.message)
+  // Sem ver toda a agenda não há número: a trava do banco recusa e a tela diz o motivo.
+  let openAppointments = 0
+  if (wholeAgenda) {
+    const open = await db
+      .from('appointments')
+      .select('id', { count: 'exact', head: true })
+      .eq('organization_id', org.id)
+      .eq('patient_id', id)
+      .eq('status', 'scheduled')
+    if (open.error) fail('os atendimentos em aberto', open.error.message)
+    openAppointments = open.count ?? 0
+  }
 
   const links = await readRecordLinks(db, org.id, patient as never)
   const user = await getSessionUser()
@@ -372,10 +384,11 @@ export default async function PatientRecordPage({
           }}
           total={total}
           totals={totals}
+          counts={counts}
           tabs={allowedTabs}
           tab={tab}
           rows={rows}
-          openAppointments={open.count ?? 0}
+          openAppointments={openAppointments}
           order={state.order}
           tabAction={
             tab === 'appointments' ? (

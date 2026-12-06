@@ -98,8 +98,8 @@ test('o profissional vê só os pacientes dele; com "Toda a equipe" passa a ver 
   await prof.setViewportSize({ width: 1440, height: 900 })
   // Quem exclui sem ver toda a agenda não recebe número nem "desmarcar todas": só a recusa.
   await db(
-    `insert into public.role_permissions (role_id, organization_id, permission_key, scope)
-     select r.id, r.organization_id, k, 'team' from public.roles r,
+    `insert into public.role_permissions (role_id, organization_id, permission_key)
+     select r.id, r.organization_id, k from public.roles r,
        unnest(array['patients.edit', 'patients.archive']) as k
      where r.organization_id = $1 and r.name = 'Profissional'
      on conflict do nothing`,

@@ -44,6 +44,8 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['patient_has_dependents', 'patientHasDependents'],
   ['guardian_consent_not_minor', 'consentNotMinor'],
   ['guardian_consent_locked', 'consentLocked'],
+  ['patient_open_changed', 'openChanged'],
+  ['patient_changed', 'patientChanged'],
 ]
 
 function mapDbError(error: DbError, orgId: string): string {
@@ -398,6 +400,8 @@ export async function archivePatientCancelling(
   renderedOrgId: string,
   patientId: string,
   seenUpdatedAt: string,
+  expected: number,
+  reason: string,
 ): Promise<PatientFormState> {
   const ctx = await context(renderedOrgId, 'patients.edit')
   if (ctx.refusal !== null) return refuse(ctx.refusal)
@@ -409,6 +413,8 @@ export async function archivePatientCancelling(
     p_org: org.id,
     p_patient_id: patientId,
     p_seen: seenUpdatedAt,
+    p_expected: expected,
+    p_reason: reason,
   })
   if (error) return refuse(mapDbError(error, org.id))
   revalidatePath('/pacientes')

@@ -4,7 +4,7 @@ import { Eye, EyeOff } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useState, useTransition } from 'react'
+import { useRef, useState, useTransition } from 'react'
 import { MemberAvatar } from '@/components/settings/team/MemberAvatar'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -73,6 +73,7 @@ type Props = {
   }
   total: number | null
   totals: { overdueTitle?: string; upcomingTitle?: string }
+  counts: { overdueTitle?: number; upcomingTitle?: number; settledTitle?: number }
   tabs: PatientRecordTab[]
   tab: PatientRecordTab | null
   rows: { id: string; cells: string[]; status: string; hint?: string }[]
@@ -102,6 +103,7 @@ export function PatientRecordView({
   cards,
   total,
   totals,
+  counts,
   tabs,
   tab,
   rows,
@@ -122,6 +124,8 @@ export function PatientRecordView({
   const [pending, startTransition] = useTransition()
   // Com atendimento em aberto a exclusão pede uma segunda confirmação.
   const [second, setSecond] = useState(false)
+  // A janela abre pelo menu "…", que já fechou: ao sair dela o foco volta ao botão.
+  const moreButton = useRef<HTMLButtonElement>(null)
 
   const errorText = (code: string | null | undefined) =>
     code && t.has(`errors.${code}` as never) ? t(`errors.${code}` as never) : t('errors.generic')
@@ -155,6 +159,7 @@ export function PatientRecordView({
       if (res.error) {
         setError(errorText(res.error))
         setConfirming(null)
+        router.refresh()
       } else router.push('/pacientes')
     })
   }
@@ -171,10 +176,17 @@ export function PatientRecordView({
   function cancelAndArchive() {
     setError(null)
     startTransition(async () => {
-      const res = await archivePatientCancelling(orgId, patient.id, patient.updatedAt)
+      const res = await archivePatientCancelling(
+        orgId,
+        patient.id,
+        patient.updatedAt,
+        openAppointments,
+        label('cancelReason'),
+      )
       if (res.error) {
         setError(errorText(res.error))
         close()
+        router.refresh()
       } else router.push('/pacientes')
     })
   }
@@ -186,7 +198,12 @@ export function PatientRecordView({
         <TableHeader>
           <TableRow>
             {heads.map((head) => (
-              <TableHead key={head}>
+              <TableHead
+                key={head}
+                aria-sort={
+                  head === 'colDate' ? (order === 'asc' ? 'ascending' : 'descending') : undefined
+                }
+              >
                 {head === 'colDate' ? (
                   <Link
                     href={`/pacientes/${patient.id}?aba=appointments&ordem=${order === 'asc' ? 'desc' : 'asc'}`}
@@ -263,7 +280,12 @@ export function PatientRecordView({
           {canEdit || canArchive ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" aria-label={label('more')} disabled={pending}>
+                <Button
+                  ref={moreButton}
+                  variant="outline"
+                  aria-label={label('more')}
+                  disabled={pending}
+                >
                   …
                 </Button>
               </DropdownMenuTrigger>
@@ -296,7 +318,12 @@ export function PatientRecordView({
       {error ? <Alert variant="danger">{error}</Alert> : null}
 
       <Dialog open={confirming !== null} onOpenChange={(open) => !open && close()}>
-        <DialogContent>
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            moreButton.current?.focus()
+          }}
+        >
           <DialogHeader>
             <DialogTitle>
               {label(confirming === 'inactivate' ? 'inactivate' : 'archive')}: {patient.name}
@@ -468,7 +495,7 @@ export function PatientRecordView({
                 <section key={title} className="flex flex-col gap-2" data-testid={`group-${title}`}>
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-sm font-bold text-ink">
-                      {label(title)} · {list.length}
+                      {label(title)} · {counts[title] ?? list.length}
                     </h2>
                     {title !== 'settledTitle' && totals[title] ? (
                       <span className="text-sm font-bold text-ink" data-testid="group-total">

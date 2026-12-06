@@ -160,8 +160,10 @@ select throws_ok($$ select public.archive_patient_cancelling('a2800000-0000-4000
 select throws_ok($$ select public.archive_patient_cancelling('b2800000-0000-4000-8000-00000000000b', 'f2800000-0000-4000-8000-0000000000a1', now(), 1, 'motivo') $$,
   '23514', 'patient_open_changed', 'outra clínica não alcança nada');
 reset role;
-insert into public.role_permissions (role_id, organization_id, permission_key, scope)
-select '28000000-0000-4000-8000-0000000000f1', 'a2800000-0000-4000-8000-00000000000a', k, s from (values ('patients.edit', 'team'), ('patients.archive', 'team'), ('agenda.view', 'own'), ('agenda.change_status', 'own')) as v(k, s);
+insert into public.role_permissions (role_id, organization_id, permission_key, scope, level)
+select '28000000-0000-4000-8000-0000000000f1', 'a2800000-0000-4000-8000-00000000000a', k, s, l
+  from (values ('patients.edit', null, null), ('patients.archive', null, null), ('agenda.view', 'own', null),
+    ('agenda.change_status', 'own', 'free')) as v(k, s, l);
 set local role authenticated;
 select pg_temp.act_as('3');
 select throws_ok($$ select public.archive_patient_cancelling('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1', (select updated_at from public.patients where id = 'f2800000-0000-4000-8000-0000000000a1'), 0, 'motivo') $$,
