@@ -88,6 +88,32 @@ test('o profissional vê só os pacientes dele; com "Toda a equipe" passa a ver 
   await expect(prof.getByText('João Junqueira')).toHaveCount(0)
   expect((await prof.goto(`/pacientes/${JOAO}`))?.status()).toBe(404)
   await expect(prof.getByText('João Junqueira')).toHaveCount(0)
+  // Na ficha do próprio paciente, com a agenda "só a minha": aviso e sem contagem.
+  await prof.goto(`/pacientes/${MARIA}`)
+  await expect(prof.getByRole('heading', { name: 'Maria Meireles' })).toBeVisible()
+  await expect(prof.getByText(ptPT.patients.record.partial)).toBeVisible()
+  await expect(prof.getByTestId('tab-count')).toHaveCount(0)
+  await prof.setViewportSize({ width: 375, height: 812 })
+  expect(await prof.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  await prof.setViewportSize({ width: 1440, height: 900 })
+  // Quem exclui sem ver toda a agenda não recebe número nem "desmarcar todas": só a recusa.
+  await db(
+    `insert into public.role_permissions (role_id, organization_id, permission_key)
+     select r.id, r.organization_id, k from public.roles r,
+       unnest(array['patients.edit', 'patients.archive']) as k
+     where r.organization_id = $1 and r.name = 'Profissional'
+     on conflict do nothing`,
+    [ADMIN.orgId],
+  )
+  await prof.reload()
+  const m = ptPT.patients.record
+  await prof.getByRole('button', { name: m.more }).click()
+  await prof.getByRole('menuitem', { name: m.archive, exact: true }).click()
+  const dialog = prof.getByRole('dialog')
+  await expect(dialog).toContainText(m.archiveConfirm)
+  await expect(dialog.getByRole('button', { name: m.cancelAndArchive })).toHaveCount(0)
+  await dialog.getByRole('button', { name: m.archiveYes }).click()
+  await expect(prof.getByText(ptPT.patients.errors.patientHasOpenAppointments)).toBeVisible()
 
   // O administrador muda o perfil para "Toda a equipe".
   const admin = await asUser(browser, ADMIN.email)

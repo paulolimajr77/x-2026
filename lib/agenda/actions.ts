@@ -89,6 +89,7 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['charge_already_paid', 'chargeAlreadyPaid'],
   ['appointment_changed', 'appointmentChanged'],
   ['patient_not_visible', 'patientNotVisible'],
+  ['patient_archived', 'patientArchived'],
   ['appointment_not_found', 'appointmentNotFound'],
   ['sale_not_found', 'saleUnavailable'],
 ]

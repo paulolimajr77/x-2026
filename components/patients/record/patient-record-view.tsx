@@ -1,12 +1,45 @@
 'use client'
 
+import { Eye, EyeOff } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useState, useTransition } from 'react'
+import { useRef, useState, useTransition } from 'react'
+import { MemberAvatar } from '@/components/settings/team/MemberAvatar'
+import { Badge } from '@/components/ui/badge'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Progress } from '@/components/ui/progress'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { archivePatient, revealPatientTaxId, setPatientStatus } from '@/lib/patients/actions'
+import {
+  archivePatient,
+  archivePatientCancelling,
+  revealPatientTaxId,
+  setPatientStatus,
+} from '@/lib/patients/actions'
+import type { SaleBalance } from '@/lib/patients/packages'
 import type { PatientRecordTab } from '@/lib/patients/record'
 
 type Props = {
@@ -16,6 +49,8 @@ type Props = {
     name: string
     preferredName: string | null
     phone: string | null
+    phoneLabel: string | null
+    since: string
     email: string | null
     status: 'active' | 'inactive'
     birthDate: string | null
@@ -25,20 +60,26 @@ type Props = {
   }
   // undefined = sem permissão (o quadro não aparece); null = nada a mostrar.
   cards: {
-    next?: { when: string; service: string | null } | null
-    lastVisit?: string | null
-    sales?: {
-      id: string
-      service: string
+    next?: { when: string; detail: string | null } | null
+    lastVisit?: { ago: string; date: string } | null
+    packages?: {
       remaining: number
       quantity: number
-      validUntil: string | null
-    }[]
-    finance?: { open: string; overdue: string }
+      scheduled: number
+      unscheduled: number
+      items: (SaleBalance & { unscheduled: number })[]
+    }
+    finance?: { open: string; overdue: string; overdueCount: number }
   }
+  total: number | null
+  totals: { overdueTitle?: string; upcomingTitle?: string }
+  counts: { overdueTitle?: number; upcomingTitle?: number; settledTitle?: number }
   tabs: PatientRecordTab[]
   tab: PatientRecordTab | null
-  rows: { id: string; title: string; detail: string; status: string }[]
+  rows: { id: string; cells: string[]; status: string; hint?: string }[]
+  order: 'asc' | 'desc'
+  openAppointments: number
+  tabAction: React.ReactNode
   notice: string | null
   details: { label: string; value: string; href?: string }[]
   actions: React.ReactNode
@@ -46,13 +87,29 @@ type Props = {
   canArchive: boolean
 }
 
+const STATUS_VARIANT: Record<string, 'brand' | 'ok' | 'warn' | 'danger' | 'neutral'> = {
+  scheduled: 'brand',
+  done: 'ok',
+  paid: 'ok',
+  active: 'ok',
+  pending: 'warn',
+  no_show: 'warn',
+  overdue: 'danger',
+}
+
 export function PatientRecordView({
   orgId,
   patient,
   cards,
+  total,
+  totals,
+  counts,
   tabs,
   tab,
   rows,
+  order,
+  openAppointments,
+  tabAction,
   notice,
   details,
   actions,
@@ -63,8 +120,12 @@ export function PatientRecordView({
   const router = useRouter()
   const [revealed, setRevealed] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState(false)
+  const [confirming, setConfirming] = useState<'archive' | 'inactivate' | null>(null)
   const [pending, startTransition] = useTransition()
+  // Com atendimento em aberto a exclusão pede uma segunda confirmação.
+  const [second, setSecond] = useState(false)
+  // A janela abre pelo menu "…", que já fechou: ao sair dela o foco volta ao botão.
+  const moreButton = useRef<HTMLButtonElement>(null)
 
   const errorText = (code: string | null | undefined) =>
     code && t.has(`errors.${code}` as never) ? t(`errors.${code}` as never) : t('errors.generic')
@@ -85,6 +146,7 @@ export function PatientRecordView({
     startTransition(async () => {
       const next = patient.status === 'active' ? 'inactive' : 'active'
       const res = await setPatientStatus(orgId, patient.id, next, patient.updatedAt)
+      setConfirming(null)
       if (res.error) setError(errorText(res.error))
       else router.refresh()
     })
@@ -96,24 +158,113 @@ export function PatientRecordView({
       const res = await archivePatient(orgId, patient.id, patient.updatedAt)
       if (res.error) {
         setError(errorText(res.error))
-        setConfirming(false)
+        setConfirming(null)
+        router.refresh()
       } else router.push('/pacientes')
     })
   }
 
-  const card = 'rounded-md border p-3'
+  const card = 'flex flex-col items-start gap-1 rounded-md border bg-card p-3'
+  const value = 'text-lg font-bold text-ink'
+  const withOpen = confirming === 'archive' && openAppointments > 0
+
+  function close() {
+    setConfirming(null)
+    setSecond(false)
+  }
+
+  function cancelAndArchive() {
+    setError(null)
+    startTransition(async () => {
+      const res = await archivePatientCancelling(
+        orgId,
+        patient.id,
+        patient.updatedAt,
+        openAppointments,
+        label('cancelReason'),
+      )
+      if (res.error) {
+        setError(errorText(res.error))
+        close()
+        router.refresh()
+      } else router.push('/pacientes')
+    })
+  }
+
+  function table(name: string, heads: string[], list: Props['rows']) {
+    if (list.length === 0) return <p className="text-sm">{label('empty')}</p>
+    return (
+      <Table className="table-cards" aria-label={name}>
+        <TableHeader>
+          <TableRow>
+            {heads.map((head) => (
+              <TableHead
+                key={head}
+                aria-sort={
+                  head === 'colDate' ? (order === 'asc' ? 'ascending' : 'descending') : undefined
+                }
+              >
+                {head === 'colDate' ? (
+                  <Link
+                    href={`/pacientes/${patient.id}?aba=appointments&ordem=${order === 'asc' ? 'desc' : 'asc'}`}
+                    className="underline"
+                  >
+                    {label(head)} <span aria-hidden="true">{order === 'asc' ? '↑' : '↓'}</span>
+                  </Link>
+                ) : (
+                  label(head)
+                )}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {list.map((row) => (
+            <TableRow key={row.id}>
+              {row.cells.map((cell, i) => (
+                <TableCell
+                  key={heads[i]}
+                  data-label={label(heads[i])}
+                  className="whitespace-normal"
+                >
+                  {cell}
+                  {heads[i] === 'colService' && row.hint ? (
+                    <span className="block text-xs text-muted-foreground">{row.hint}</span>
+                  ) : null}
+                </TableCell>
+              ))}
+              <TableCell data-label={label('colStatus')}>
+                <Badge variant={STATUS_VARIANT[row.status] ?? 'neutral'}>
+                  {label(`status_${row.status}`)}
+                </Badge>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    )
+  }
   const caption = 'text-xs text-muted-foreground'
 
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold break-words text-ink">{patient.name}</h1>
-          <p className={caption}>
-            {[patient.preferredName, label(patient.status)].filter(Boolean).join(' · ')}
-          </p>
+        <div className="flex min-w-0 items-center gap-3">
+          <MemberAvatar name={patient.name} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={patient.status === 'active' ? 'ok' : 'neutral'}>
+                {label(patient.status)}
+              </Badge>
+              <span className={caption} data-testid="record-since">
+                {t('record.since', { month: patient.since })}
+              </span>
+            </div>
+            <h1 className="text-2xl font-bold break-words text-ink">{patient.name}</h1>
+            {patient.preferredName ? <p className={caption}>{patient.preferredName}</p> : null}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 max-tab:grid max-tab:w-full max-tab:grid-cols-2">
           {actions}
           {patient.phone ? (
             <Button asChild variant="outline">
@@ -126,46 +277,102 @@ export function PatientRecordView({
               </a>
             </Button>
           ) : null}
-          {canEdit ? (
-            <Button asChild variant="outline">
-              <Link href={`/pacientes/${patient.id}?editar=1`}>{label('edit')}</Link>
-            </Button>
-          ) : null}
-          {canEdit ? (
-            <Button variant="outline" onClick={toggleStatus} disabled={pending}>
-              {patient.status === 'active' ? label('inactivate') : label('activate')}
-            </Button>
-          ) : null}
-          {canArchive ? (
-            <Button variant="destructive" onClick={() => setConfirming(true)} disabled={pending}>
-              {label('archive')}
-            </Button>
+          {canEdit || canArchive ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  ref={moreButton}
+                  variant="outline"
+                  aria-label={label('more')}
+                  disabled={pending}
+                >
+                  …
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {canEdit ? (
+                  <DropdownMenuItem asChild>
+                    <Link href={`/pacientes/${patient.id}?editar=1`}>{label('edit')}</Link>
+                  </DropdownMenuItem>
+                ) : null}
+                {canEdit ? (
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      patient.status === 'active' ? setConfirming('inactivate') : toggleStatus()
+                    }
+                  >
+                    {patient.status === 'active' ? label('inactivate') : label('activate')}
+                  </DropdownMenuItem>
+                ) : null}
+                {canArchive ? (
+                  <DropdownMenuItem onSelect={() => setConfirming('archive')}>
+                    {label('archive')}
+                  </DropdownMenuItem>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : null}
         </div>
       </header>
 
       {error ? <Alert variant="danger">{error}</Alert> : null}
 
-      {confirming ? (
-        <div role="alertdialog" aria-label={label('archive')} className="rounded-md border p-4">
-          <p>{label('archiveConfirm')}</p>
-          <div className="mt-3 flex gap-2">
-            <Button variant="destructive" onClick={archive} disabled={pending}>
-              {label('archiveYes')}
-            </Button>
-            <Button variant="outline" onClick={() => setConfirming(false)} disabled={pending}>
+      <Dialog open={confirming !== null} onOpenChange={(open) => !open && close()}>
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            moreButton.current?.focus()
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>
+              {label(confirming === 'inactivate' ? 'inactivate' : 'archive')}: {patient.name}
+            </DialogTitle>
+            <DialogDescription>
+              {withOpen
+                ? t(second ? 'record.openSecond' : 'record.openWarning', {
+                    count: openAppointments,
+                  })
+                : label(confirming === 'inactivate' ? 'inactivateConfirm' : 'archiveConfirm')}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={close} disabled={pending}>
               {label('cancel')}
             </Button>
-          </div>
-        </div>
-      ) : null}
+            <Button
+              variant="destructive"
+              onClick={
+                withOpen
+                  ? second
+                    ? cancelAndArchive
+                    : () => setSecond(true)
+                  : confirming === 'inactivate'
+                    ? toggleStatus
+                    : archive
+              }
+              disabled={pending}
+            >
+              {label(
+                withOpen
+                  ? second
+                    ? 'cancelAndArchiveYes'
+                    : 'cancelAndArchive'
+                  : confirming === 'inactivate'
+                    ? 'inactivateYes'
+                    : 'archiveYes',
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div>
           <dt className={caption}>{label('phone')}</dt>
-          <dd>{patient.phone ?? '—'}</dd>
+          <dd>{patient.phoneLabel ?? '—'}</dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className={caption}>{label('email')}</dt>
           <dd className="break-all">{patient.email ?? '—'}</dd>
         </div>
@@ -178,12 +385,19 @@ export function PatientRecordView({
         </div>
         <div>
           <dt className={caption}>{label('taxId')}</dt>
-          <dd className="flex gap-2">
+          <dd className="flex items-center gap-1">
             <span data-testid="tax-id">{revealed ?? patient.maskedTaxId ?? '—'}</span>
-            {patient.maskedTaxId && !revealed ? (
-              <button type="button" className="underline" onClick={reveal} disabled={pending}>
-                {label('reveal')}
-              </button>
+            {patient.maskedTaxId ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={label(revealed ? 'hide' : 'reveal')}
+                onClick={revealed ? () => setRevealed(null) : reveal}
+                disabled={pending}
+              >
+                {revealed ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+              </Button>
             ) : null}
           </dd>
         </div>
@@ -210,37 +424,37 @@ export function PatientRecordView({
         {cards.next !== undefined ? (
           <div className={card}>
             <p className={caption}>{label('cardNext')}</p>
-            <p className="font-medium">{cards.next?.when ?? label('none')}</p>
-            {cards.next?.service ? <p className={caption}>{cards.next.service}</p> : null}
+            <p className={value}>{cards.next?.when ?? label('none')}</p>
+            {cards.next?.detail ? <p className={caption}>{cards.next.detail}</p> : null}
           </div>
         ) : null}
-        {cards.sales !== undefined ? (
-          <div className={card}>
-            <p className={caption}>{label('cardRemaining')}</p>
-            <p className="font-medium">{cards.sales.reduce((sum, s) => sum + s.remaining, 0)}</p>
-            {cards.sales.map((s) => (
-              <p key={s.id} className={caption}>
-                {t('record.saleBalance', {
-                  service: s.service,
-                  remaining: s.remaining,
-                  quantity: s.quantity,
-                })}
-                {s.validUntil ? ` · ${t('record.validUntil', { date: s.validUntil })}` : ''}
-              </p>
-            ))}
-          </div>
-        ) : null}
+        {cards.packages ? <PackagesCard className={card} packages={cards.packages} /> : null}
         {cards.lastVisit !== undefined ? (
           <div className={card}>
             <p className={caption}>{label('cardLastVisit')}</p>
-            <p className="font-medium">{cards.lastVisit ?? label('none')}</p>
+            <p className={value}>{cards.lastVisit?.ago ?? label('none')}</p>
+            {cards.lastVisit ? (
+              <p className={caption}>{t('record.visitOn', { date: cards.lastVisit.date })}</p>
+            ) : null}
           </div>
         ) : null}
         {cards.finance ? (
           <div className={card}>
             <p className={caption}>{label('cardFinance')}</p>
-            <p className="font-medium">{t('record.open', { value: cards.finance.open })}</p>
-            <p className={caption}>{t('record.overdue', { value: cards.finance.overdue })}</p>
+            <p className={value}>{t('record.openValue', { value: cards.finance.open })}</p>
+            {cards.finance.overdueCount > 0 ? (
+              <>
+                <Badge variant="danger">{label('overdueBadge')}</Badge>
+                <p className={caption}>
+                  {t('record.overdueDetail', {
+                    value: cards.finance.overdue,
+                    count: cards.finance.overdueCount,
+                  })}
+                </p>
+              </>
+            ) : (
+              <p className={caption}>{label('nothingOverdue')}</p>
+            )}
           </div>
         ) : null}
       </section>
@@ -259,21 +473,134 @@ export function PatientRecordView({
               </Link>
             ))}
           </nav>
-          {notice ? <p className={caption}>{notice}</p> : null}
-          {rows.length === 0 ? (
-            <p>{label('empty')}</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {rows.map((row) => (
-                <li key={row.id} className="rounded border p-2">
-                  <span className="font-medium">{row.title}</span> · {row.detail} ·{' '}
-                  {label(`status_${row.status}`)}
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              {total !== null ? (
+                <p className="text-sm font-medium" data-testid="tab-count">
+                  {t(`record.count_${tab}`, { count: total })}
+                </p>
+              ) : null}
+              {notice ? <p className={caption}>{notice}</p> : null}
+            </div>
+            <div className="ml-auto flex gap-2">{tabAction}</div>
+          </div>
+          {tab === 'finance'
+            ? (
+                [
+                  ['overdueTitle', rows.filter((r) => r.status === 'overdue')],
+                  ['upcomingTitle', rows.filter((r) => r.status === 'pending')],
+                  ['settledTitle', rows.filter((r) => !['overdue', 'pending'].includes(r.status))],
+                ] as const
+              ).map(([title, list]) => (
+                <section key={title} className="flex flex-col gap-2" data-testid={`group-${title}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-bold text-ink">
+                      {label(title)} · {counts[title] ?? list.length}
+                    </h2>
+                    {title !== 'settledTitle' && totals[title] ? (
+                      <span className="text-sm font-bold text-ink" data-testid="group-total">
+                        {totals[title]}
+                      </span>
+                    ) : null}
+                  </div>
+                  {table(label(title), ['colDue', 'colValue', 'colDescription', 'colStatus'], list)}
+                </section>
+              ))
+            : tab === 'sales'
+              ? table(
+                  label('tab_sales'),
+                  ['colSold', 'colService', 'colOwner', 'colValue', 'colStatus'],
+                  rows,
+                )
+              : table(
+                  label('tab_appointments'),
+                  ['colNumber', 'colDate', 'colProfessional', 'colService', 'colRoom', 'colStatus'],
+                  rows,
+                )}
         </>
       ) : null}
+    </div>
+  )
+}
+
+function PackagesCard({
+  className,
+  packages,
+}: {
+  className: string
+  packages: NonNullable<Props['cards']['packages']>
+}) {
+  const t = useTranslations('patients.record')
+  const caption = 'text-xs text-muted-foreground'
+  const [first] = packages.items
+  return (
+    <div className={className}>
+      <p className={caption}>{t('cardRemaining')}</p>
+      {first ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            <span className="text-lg font-bold text-ink">{packages.remaining}</span>{' '}
+            {t('remainingOf', { total: packages.quantity })}
+          </p>
+          {packages.items.length === 1 ? (
+            <p className="text-sm font-medium">
+              {first.service}
+              {first.validUntil ? ` · ${t('validUntil', { date: first.validUntil })}` : ''}
+            </p>
+          ) : null}
+          <Progress
+            aria-label={t('cardRemaining')}
+            value={packages.quantity - packages.remaining}
+            max={packages.quantity}
+          />
+          <p className={caption}>
+            {t('split', { scheduled: packages.scheduled, open: packages.unscheduled })}
+          </p>
+          {packages.items.length > 1 ? (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button type="button" variant="link" className="h-auto p-0">
+                  {t('packagesSee', { count: packages.items.length })}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                className="max-h-96 overflow-y-auto"
+                data-testid="packages-popover"
+              >
+                <p className="font-bold">{t('packagesTitle')}</p>
+                <p className={caption}>
+                  {t('packagesSummary', {
+                    remaining: packages.remaining,
+                    total: packages.quantity,
+                    count: packages.items.length,
+                  })}
+                </p>
+                {packages.items.map((item) => (
+                  <div key={item.id} className="flex flex-col gap-1 border-t pt-2">
+                    <p className="font-medium">{item.service}</p>
+                    <p className={caption}>
+                      {t('balance', { remaining: item.remaining, quantity: item.quantity })}
+                      {item.validUntil ? ` · ${t('validUntil', { date: item.validUntil })}` : ''}
+                    </p>
+                    <Progress
+                      aria-label={item.service}
+                      value={item.quantity - item.remaining}
+                      max={item.quantity}
+                    />
+                    <p className={caption}>{t('doneCount', { count: item.done })}</p>
+                    <p className={caption}>
+                      {t('split', { scheduled: item.scheduled, open: item.unscheduled })}
+                    </p>
+                  </div>
+                ))}
+              </PopoverContent>
+            </Popover>
+          ) : null}
+        </>
+      ) : (
+        <p className="text-lg font-bold text-ink">{t('noPackages')}</p>
+      )}
     </div>
   )
 }

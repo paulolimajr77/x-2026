@@ -13,10 +13,12 @@ export function RecordQuickActions({
   patient,
   scheduleOptions,
   saleOptions,
+  scheduleLabel,
 }: {
   patient: { id: string; name: string }
   scheduleOptions: ScheduleOptions | null
   saleOptions: SaleOptions | null
+  scheduleLabel?: string
 }) {
   const t = useTranslations('patients')
   const router = useRouter()
@@ -26,7 +28,7 @@ export function RecordQuickActions({
     <>
       {scheduleOptions ? (
         <Button type="button" onClick={() => setPanel('schedule')}>
-          {t('schedule')}
+          {scheduleLabel ?? t('schedule')}
         </Button>
       ) : null}
       {saleOptions ? (

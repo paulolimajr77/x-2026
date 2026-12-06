@@ -108,6 +108,7 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['sale_not_found', 'notFound'],
   ['sale_already_cancelled', 'saleCancelled'],
   ['patient_locked', 'patientLocked'],
+  ['patient_archived', 'patientArchived'],
   ['category_archived', 'categoryArchived'],
   ['charge_already_paid', 'chargeAlreadyPaid'],
   ['appointment_cancelled', 'appointmentCancelled'],

@@ -44,10 +44,13 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['patient_has_dependents', 'patientHasDependents'],
   ['guardian_consent_not_minor', 'consentNotMinor'],
   ['guardian_consent_locked', 'consentLocked'],
+  ['patient_open_changed', 'openChanged'],
+  ['patient_changed', 'patientChanged'],
 ]
 
 function mapDbError(error: DbError, orgId: string): string {
   for (const [needle, key] of DB_ERRORS) if (error.message.includes(needle)) return key
+  if (error.message?.includes('patient_has_open_appointments')) return 'patientHasOpenAppointments'
   if (error.code === '42501') return 'forbidden'
   if (error.code === '23503') return 'invalidReference'
   if (error.code === '23505') return 'duplicateName'
@@ -389,6 +392,33 @@ export async function updatePatient(
   if (!data || data.length !== 1) return refuse('notFound')
 
   revalidatePath('/pacientes')
+  return { ok: true, error: null, fieldErrors: {} }
+}
+
+/** Desmarca todos os atendimentos em aberto e exclui (arquiva) o paciente. */
+export async function archivePatientCancelling(
+  renderedOrgId: string,
+  patientId: string,
+  seenUpdatedAt: string,
+  expected: number,
+  reason: string,
+): Promise<PatientFormState> {
+  const ctx = await context(renderedOrgId, 'patients.edit')
+  if (ctx.refusal !== null) return refuse(ctx.refusal)
+  const allowed = await context(renderedOrgId, 'patients.archive')
+  if (allowed.refusal !== null) return refuse(allowed.refusal)
+  const { org, client } = ctx
+  if (!UUID_RE.test(patientId)) return refuse('notFound')
+  const { error } = await client.rpc('archive_patient_cancelling', {
+    p_org: org.id,
+    p_patient_id: patientId,
+    p_seen: seenUpdatedAt,
+    p_expected: expected,
+    p_reason: reason,
+  })
+  if (error) return refuse(mapDbError(error, org.id))
+  revalidatePath('/pacientes')
+  revalidatePath('/agenda')
   return { ok: true, error: null, fieldErrors: {} }
 }
 

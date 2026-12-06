@@ -1,6 +1,6 @@
 -- Ficha do paciente (tarefa 1.11): revelação do documento e resumo.
 begin;
-select plan(10);
+select plan(24);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a2800000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-280-a', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon', 10),
@@ -71,7 +71,7 @@ insert into public.memberships (organization_id, user_id, collaborator_type, sta
 values ('a2800000-0000-4000-8000-00000000000a', '28000000-0000-4000-8000-000000000003', 'administrative', 'active', '28000000-0000-4000-8000-0000000000f1');
 set local role authenticated;
 select pg_temp.act_as('3');
-select is(public.patient_summary('a2800000-0000-4000-8000-00000000000a','f2800000-0000-4000-8000-0000000000a1') ?| array['finance_open_cents','finance_overdue_cents'], false, 'sem finance_view sem chaves de dinheiro');
+select is(public.patient_summary('a2800000-0000-4000-8000-00000000000a','f2800000-0000-4000-8000-0000000000a1') ?| array['finance_open_cents','finance_overdue_cents','finance_overdue_count'], false, 'sem finance_view sem chaves de dinheiro');
 
 -- a validade do pacote aparece no resumo
 reset role;
@@ -84,6 +84,91 @@ values ('28000000-0000-4000-8000-0000000000c1', 'a2800000-0000-4000-8000-0000000
 set local role authenticated;
 select pg_temp.act_as('1');
 select is(public.patient_summary('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1') #>> '{sales,0,valid_until}', '2027-06-30', 'validade do pacote no resumo');
+
+-- saldo do pacote (realizados e marcados) e quantidade de parcelas vencidas
+reset role;
+insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
+  starts_at, duration_min, status, charge_kind, sale_id)
+select 'a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1', '28000000-0000-4000-8000-0000000000e1', '28000000-0000-4000-8000-000000000002',
+  v.at, 60, v.status, 'package', '28000000-0000-4000-8000-0000000000c1'
+  from (values (timestamptz '2026-01-05 09:00+00', 'done'), (timestamptz '2027-05-05 09:00+00', 'scheduled'),
+    (timestamptz '2027-05-06 09:00+00', 'cancelled')) as v(at, status);
+insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date, status, patient_id, category_id)
+select 'a2800000-0000-4000-8000-00000000000a', 'income', v.d, 1000, v.due, 'pending', 'f2800000-0000-4000-8000-0000000000a1',
+  (select id from public.finance_categories where organization_id = 'a2800000-0000-4000-8000-00000000000a' and kind = 'income' limit 1)
+  from (values ('vencida 1', date '2020-01-01'), ('vencida 2', date '2020-02-01'), ('futura', date '2099-01-01')) as v(d, due);
+set local role authenticated;
+select pg_temp.act_as('1');
+select is(public.patient_summary('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1') #>> '{sales,0,done}', '1', 'realizados do pacote');
+select is(public.patient_summary('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1') #>> '{sales,0,scheduled}', '1', 'marcados do pacote');
+select is(public.patient_summary('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1') #>> '{sales,0,remaining}', '4', 'restantes do pacote');
+select is(public.patient_summary('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1') ->> 'finance_overdue_count', '2', 'parcelas vencidas');
+reset role;
+delete from public.finance_entries where organization_id = 'a2800000-0000-4000-8000-00000000000a' and patient_id = 'f2800000-0000-4000-8000-0000000000a1';
+delete from public.appointments where organization_id = 'a2800000-0000-4000-8000-00000000000a' and sale_id = '28000000-0000-4000-8000-0000000000c1';
+
+-- paciente com atendimento em aberto não é arquivado
+reset role;
+insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
+  starts_at, duration_min, status, charge_kind)
+values ('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1', '28000000-0000-4000-8000-0000000000e1', '28000000-0000-4000-8000-000000000002',
+  timestamptz '2027-03-01 09:00+00', 60, 'scheduled', 'courtesy');
+set local role authenticated;
+select pg_temp.act_as('1');
+select throws_ok($$ update public.patients set archived_at = now() where organization_id = 'a2800000-0000-4000-8000-00000000000a' and id = 'f2800000-0000-4000-8000-0000000000a1' $$,
+  '23514', 'patient_has_open_appointments', 'com atendimento em aberto não arquiva');
+reset role;
+update public.appointments set status = 'cancelled' where organization_id = 'a2800000-0000-4000-8000-00000000000a' and patient_id = 'f2800000-0000-4000-8000-0000000000a1';
+set local role authenticated;
+select pg_temp.act_as('1');
+select lives_ok($$ update public.patients set archived_at = now() where organization_id = 'a2800000-0000-4000-8000-00000000000a' and id = 'f2800000-0000-4000-8000-0000000000a1' $$,
+  'sem atendimento em aberto arquiva');
+
+-- desmarcar todos e arquivar, numa só operação
+reset role;
+update public.patients set archived_at = null where organization_id = 'a2800000-0000-4000-8000-00000000000a' and id = 'f2800000-0000-4000-8000-0000000000a1';
+insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
+  starts_at, duration_min, status, charge_kind)
+values ('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1', '28000000-0000-4000-8000-0000000000e1', '28000000-0000-4000-8000-000000000002',
+  timestamptz '2027-04-01 09:00+00', 60, 'scheduled', 'courtesy');
+set local role authenticated;
+select pg_temp.act_as('1');
+select is(public.archive_patient_cancelling('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1', (select updated_at from public.patients where id = 'f2800000-0000-4000-8000-0000000000a1'), 1, 'motivo'), 1,
+  'desmarca o atendimento em aberto e arquiva');
+reset role;
+select ok(
+  (select archived_at is not null from public.patients where id = 'f2800000-0000-4000-8000-0000000000a1')
+  and not exists (select 1 from public.appointments where organization_id = 'a2800000-0000-4000-8000-00000000000a' and patient_id = 'f2800000-0000-4000-8000-0000000000a1' and status = 'scheduled'),
+  'ficou arquivado e sem atendimento em aberto');
+
+-- arquivado não ganha atendimento nem reabre um desmarcado
+select throws_ok($$ insert into public.appointments (organization_id, patient_id, service_id, professional_user_id, starts_at, duration_min, status, charge_kind)
+  values ('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1', '28000000-0000-4000-8000-0000000000e1', '28000000-0000-4000-8000-000000000002', timestamptz '2027-07-01 09:00+00', 60, 'scheduled', 'courtesy') $$,
+  '23514', 'patient_archived', 'arquivado não ganha atendimento');
+select throws_ok($$ update public.appointments set status = 'scheduled' where organization_id = 'a2800000-0000-4000-8000-00000000000a' and patient_id = 'f2800000-0000-4000-8000-0000000000a1' and starts_at = timestamptz '2027-04-01 09:00+00' $$,
+  '23514', 'patient_archived', 'desmarcado de arquivado não reabre');
+
+-- quantidade diferente da confirmada, cadastro mudado, outra clínica e agenda "só a minha"
+update public.patients set archived_at = null where id = 'f2800000-0000-4000-8000-0000000000a1';
+update public.appointments set status = 'scheduled' where organization_id = 'a2800000-0000-4000-8000-00000000000a' and patient_id = 'f2800000-0000-4000-8000-0000000000a1' and starts_at = timestamptz '2027-04-01 09:00+00';
+set local role authenticated;
+select pg_temp.act_as('1');
+select throws_ok($$ select public.archive_patient_cancelling('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1', (select updated_at from public.patients where id = 'f2800000-0000-4000-8000-0000000000a1'), 0, 'motivo') $$,
+  '23514', 'patient_open_changed', 'quantidade diferente da confirmada não desmarca');
+select throws_ok($$ select public.archive_patient_cancelling('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1', timestamptz '2000-01-01', 1, 'motivo') $$,
+  '23514', 'patient_changed', 'cadastro mudado avisa para recarregar');
+select throws_ok($$ select public.archive_patient_cancelling('b2800000-0000-4000-8000-00000000000b', 'f2800000-0000-4000-8000-0000000000a1', now(), 1, 'motivo') $$,
+  '23514', 'patient_open_changed', 'outra clínica não alcança nada');
+reset role;
+insert into public.role_permissions (role_id, organization_id, permission_key, scope, level)
+select '28000000-0000-4000-8000-0000000000f1', 'a2800000-0000-4000-8000-00000000000a', k, s, l
+  from (values ('patients.edit', null, null), ('patients.archive', null, null), ('agenda.view', 'own', null),
+    ('agenda.change_status', 'own', 'free')) as v(k, s, l);
+set local role authenticated;
+select pg_temp.act_as('3');
+select throws_ok($$ select public.archive_patient_cancelling('a2800000-0000-4000-8000-00000000000a', 'f2800000-0000-4000-8000-0000000000a1', (select updated_at from public.patients where id = 'f2800000-0000-4000-8000-0000000000a1'), 0, 'motivo') $$,
+  '23514', 'patient_has_open_appointments', 'com agenda só a minha, atendimento alheio trava tudo');
+reset role;
 
 -- anon não executa
 reset role;
