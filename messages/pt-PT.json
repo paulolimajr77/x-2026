@@ -21,6 +21,9 @@
     "unexpectedTitle": "Algo correu mal",
     "unexpectedBody": "Não foi possível concluir. Tente novamente; se continuar, contacte o suporte.",
     "code": "Código: {code}",
+    "notFoundTitle": "Página não encontrada",
+    "notFoundBody": "O endereço não existe ou não tem acesso a ele.",
+    "notFoundHome": "Voltar ao início",
     "retry": "Tentar novamente",
     "invalidCredentials": "E-mail ou palavra-passe incorretos.",
     "rateLimited": "Demasiadas tentativas. Aguarde alguns minutos e tente novamente.",
@@ -1840,7 +1843,7 @@
       "inactivateConfirm": "O paciente passa a aparecer como inativo. Pode reativar depois.",
       "inactivateYes": "Sim, inativar",
       "openWarning": "Este paciente tem {count, plural, one {# marcação em aberto} other {# marcações em aberto}}. Para excluir, todas têm de ser desmarcadas. As cobranças por pagar dessas marcações também são removidas.",
-      "openSecond": "Confirme: {count, plural, one {# marcação será desmarcada} other {# marcações serão desmarcadas}} e o paciente será excluído.",
+      "openSecond": "Confirme: {count, plural, one {# marcação será desmarcada e retirada da agenda} other {# marcações serão desmarcadas e retiradas da agenda}}; o paciente será excluído e o histórico fica guardado.",
       "cancelAndArchive": "Desmarcar todas e excluir",
       "cancelAndArchiveYes": "Confirmar exclusão",
       "hide": "Ocultar documento",
@@ -2044,7 +2047,8 @@
         "chargeAlreadyPaid": "A cobrança desta marcação já foi paga: não muda e a marcação não se elimina. Para alterar, volte o movimento a pendente.",
         "appointmentChanged": "A marcação mudou enquanto o ecrã estava aberto. Feche e abra novamente.",
         "appointmentNotFound": "Marcação não encontrada. Recarregue a página.",
-        "patientNotVisible": "Este profissional não tem acesso a este paciente."
+        "patientNotVisible": "Este profissional não tem acesso a este paciente.",
+        "patientArchived": "Este paciente foi excluído (arquivado). Não é possível marcar nem reabrir marcações para ele."
       }
     },
     "reminder": {

@@ -21,6 +21,9 @@
     "unexpectedTitle": "Algo deu errado",
     "unexpectedBody": "Não foi possível concluir. Tente de novo; se continuar, fale com o suporte.",
     "code": "Código: {code}",
+    "notFoundTitle": "Página não encontrada",
+    "notFoundBody": "O endereço não existe ou você não tem acesso a ele.",
+    "notFoundHome": "Voltar ao início",
     "retry": "Tentar de novo",
     "invalidCredentials": "E-mail ou senha incorretos.",
     "rateLimited": "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
@@ -1840,7 +1843,7 @@
       "inactivateConfirm": "O paciente passa a aparecer como inativo. Você pode reativar depois.",
       "inactivateYes": "Sim, inativar",
       "openWarning": "Este paciente tem {count, plural, one {# atendimento em aberto} other {# atendimentos em aberto}}. Para excluir, todos precisam ser desmarcados. As cobranças pendentes desses atendimentos também são removidas.",
-      "openSecond": "Confirme: {count, plural, one {# atendimento será desmarcado} other {# atendimentos serão desmarcados}} e o paciente será excluído.",
+      "openSecond": "Confirme: {count, plural, one {# atendimento será desmarcado e retirado da agenda} other {# atendimentos serão desmarcados e retirados da agenda}}; o paciente será excluído e o histórico fica guardado.",
       "cancelAndArchive": "Desmarcar todos e excluir",
       "cancelAndArchiveYes": "Confirmar exclusão",
       "hide": "Ocultar documento",
@@ -2044,7 +2047,8 @@
         "chargeAlreadyPaid": "A cobrança deste atendimento já foi paga: ela não muda e o atendimento não se exclui. Para mudar, volte o lançamento para pendente.",
         "appointmentChanged": "O atendimento mudou enquanto a tela estava aberta. Feche e abra de novo.",
         "appointmentNotFound": "Atendimento não encontrado. Recarregue a página.",
-        "patientNotVisible": "Este profissional não tem acesso a este paciente."
+        "patientNotVisible": "Este profissional não tem acesso a este paciente.",
+        "patientArchived": "Este paciente foi excluído (arquivado). Não é possível marcar nem reabrir atendimentos para ele."
       }
     },
     "reminder": {

@@ -13,6 +13,7 @@ import {
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import type { BlockSpan } from './grid-move'
 import { localParts, viewRange, type AgendaView } from './range'
+import { hideCancelledOfArchived } from './hide-archived'
 import { chunk, sessionMap, type SessionNumber, type SessionRow } from './sessions'
 import type { AppointmentStatus } from './slots'
 import {
@@ -161,7 +162,7 @@ export async function loadAgenda(
   const monthStart = `${query.month}-01`
   const monthEnd = addDaysISO(`${monthShift(query.month, 1)}-01`, -1)
 
-  const [rows, blockRows, hoursRes, holidaysRes, directoryRes, roomsRes, countsRes] =
+  const [allRows, blockRows, hoursRes, holidaysRes, directoryRes, roomsRes, countsRes] =
     await Promise.all([
       collectPages<Row>(async (from, to) => {
         const { data, error } = await db
@@ -213,6 +214,18 @@ export async function loadAgenda(
   if (directoryRes.error) fail('a equipe', directoryRes.error)
   if (roomsRes.error) fail('as salas', roomsRes.error)
   if (countsRes.error) fail('as contagens', countsRes.error)
+
+  // Paciente excluído (arquivado): o desmarcado dele some da agenda (1.11-fix).
+  const cancelledPatients = [
+    ...new Set(allRows.filter((r) => r.status === 'cancelled').map((r) => r.patient_id)),
+  ]
+  const archivedPatients = new Set<string>()
+  for (const ids of chunk(cancelledPatients)) {
+    const { data, error } = await db.rpc('archived_patient_ids', { p_org: org.id, p_ids: ids })
+    if (error) fail('os pacientes excluídos', error)
+    for (const id of (data ?? []) as string[]) archivedPatients.add(id)
+  }
+  const rows = hideCancelledOfArchived(allRows, archivedPatients)
 
   // Números das sessões: só os atendimentos de pacote que a grade carregou.
   const sessions = new Map<string, SessionNumber>()
