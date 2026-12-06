@@ -46,7 +46,7 @@ test.beforeAll(async () => {
   await clean()
   await db(
     `insert into public.services (id, organization_id, name, duration_min, sells_single,
-       single_price_cents) values ($1, $2, 'Serviço da ficha', 60, true, 5000)`,
+       sells_package, single_price_cents) values ($1, $2, 'Serviço da ficha', 60, true, true, 5000)`,
     [SERVICE, ORG_PT],
   )
   await db(
