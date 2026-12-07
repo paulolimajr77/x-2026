@@ -60,6 +60,8 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['entry_not_paid', 'entryNotPaid'],
   ['entry_changed', 'entryChanged'],
   ['receipt_unavailable', 'receiptUnavailable'],
+  ['sale_patient_mismatch', 'salePatientMismatch'],
+  ['sale_cancelled', 'saleCancelled'],
 ]
 
 function dbFailure(error: DbError, orgId: string): FinanceState {

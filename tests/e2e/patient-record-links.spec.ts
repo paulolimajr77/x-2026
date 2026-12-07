@@ -155,6 +155,8 @@ test('Financeiro: recebidas recolhidas com o total, e o pendente abre o lançame
 test('Imprimir o relatório de vendas abre a folha e fica registrado', async ({ page, context }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await login(page)
+  // Conta só as impressões deste teste: o registro sobrevive à clínica apagada de outra rodada.
+  const started = (await db<{ now: string }>('select now()::text as now'))[0].now
   await page.goto(`/pacientes/${PATIENT}?aba=sales`)
   await page.getByRole('button', { name: ptPT.shell.moreActions, exact: true }).click()
   const [sheet] = await Promise.all([
@@ -168,8 +170,9 @@ test('Imprimir o relatório de vendas abre a folha e fica registrado', async ({ 
   await expect(sheet.getByTestId('print-sheet')).toContainText(r.status_sale_paid)
   const logged = await db<{ n: string }>(
     `select count(*) as n from app.audit_log
-      where organization_id = $1 and action = 'print' and metadata->>'event' = 'patient.sales'`,
-    [ORG],
+      where organization_id = $1 and action = 'print' and metadata->>'event' = 'patient.sales'
+        and occurred_at >= $2::timestamptz`,
+    [ORG, started],
   )
   expect(Number(logged[0].n)).toBe(1)
 })

@@ -4,7 +4,7 @@
 -- (public.record_print). Inclui isolamento A x B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(53);
+select plan(61);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -17,13 +17,15 @@ select app.seed_default_roles(id) from public.organizations where slug like 'tes
 
 insert into auth.users (id, email)
 select ('38000000-0000-4000-8000-00000000000' || n)::uuid, 'u' || n || '@teste380.local'
-  from unnest(array['1', '2', '3', '4', '5', '8']) as n;
+  from unnest(array['1', '2', '3', '4', '5', '6', '7', '8']) as n;
 
 -- 2 edita venda sem ver valores; 3 só vê vendas; 4 vê pacientes sem vendas.
 insert into public.roles (id, organization_id, name) values
   ('c3800000-0000-4000-8000-000000000002', 'a3800000-0000-4000-8000-00000000000a', 'Edita sem dinheiro'),
   ('c3800000-0000-4000-8000-000000000003', 'a3800000-0000-4000-8000-00000000000a', 'Só vê vendas'),
-  ('c3800000-0000-4000-8000-000000000004', 'a3800000-0000-4000-8000-00000000000a', 'Sem vendas');
+  ('c3800000-0000-4000-8000-000000000004', 'a3800000-0000-4000-8000-00000000000a', 'Sem vendas'),
+  ('c3800000-0000-4000-8000-000000000006', 'a3800000-0000-4000-8000-00000000000a', 'Agenda sem histórico'),
+  ('c3800000-0000-4000-8000-000000000007', 'a3800000-0000-4000-8000-00000000000a', 'Só os meus');
 insert into public.role_permissions (role_id, organization_id, permission_key, scope) values
   ('c3800000-0000-4000-8000-000000000002', 'a3800000-0000-4000-8000-00000000000a', 'sales.view', null),
   ('c3800000-0000-4000-8000-000000000002', 'a3800000-0000-4000-8000-00000000000a', 'sales.edit', null),
@@ -31,7 +33,16 @@ insert into public.role_permissions (role_id, organization_id, permission_key, s
   ('c3800000-0000-4000-8000-000000000003', 'a3800000-0000-4000-8000-00000000000a', 'sales.view', null),
   ('c3800000-0000-4000-8000-000000000003', 'a3800000-0000-4000-8000-00000000000a', 'sales.finance_view', null),
   ('c3800000-0000-4000-8000-000000000003', 'a3800000-0000-4000-8000-00000000000a', 'patients.view', 'team'),
-  ('c3800000-0000-4000-8000-000000000004', 'a3800000-0000-4000-8000-00000000000a', 'patients.view', 'team');
+  ('c3800000-0000-4000-8000-000000000004', 'a3800000-0000-4000-8000-00000000000a', 'patients.view', 'team'),
+  -- 6 vê a agenda e o paciente, mas não o histórico de atendimentos nem o financeiro dele.
+  ('c3800000-0000-4000-8000-000000000006', 'a3800000-0000-4000-8000-00000000000a', 'agenda.view', 'team'),
+  ('c3800000-0000-4000-8000-000000000006', 'a3800000-0000-4000-8000-00000000000a', 'patients.view', 'team'),
+  ('c3800000-0000-4000-8000-000000000006', 'a3800000-0000-4000-8000-00000000000a', 'finance.view', null),
+  -- 7 vê tudo da ficha, mas só dos próprios pacientes.
+  ('c3800000-0000-4000-8000-000000000007', 'a3800000-0000-4000-8000-00000000000a', 'patients.view', 'own'),
+  ('c3800000-0000-4000-8000-000000000007', 'a3800000-0000-4000-8000-00000000000a', 'sales.view', null),
+  ('c3800000-0000-4000-8000-000000000007', 'a3800000-0000-4000-8000-00000000000a', 'agenda.view', 'team'),
+  ('c3800000-0000-4000-8000-000000000007', 'a3800000-0000-4000-8000-00000000000a', 'patients.appointments_view', null);
 
 -- 1 admin A; 5 profissional de A; 8 admin B.
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
@@ -43,6 +54,8 @@ select v.org, ('38000000-0000-4000-8000-00000000000' || v.n)::uuid, v.kind, 'act
     ('a3800000-0000-4000-8000-00000000000a'::uuid, '3', 'administrative', 'Só vê vendas'),
     ('a3800000-0000-4000-8000-00000000000a'::uuid, '4', 'administrative', 'Sem vendas'),
     ('a3800000-0000-4000-8000-00000000000a'::uuid, '5', 'health_professional', 'Profissional'),
+    ('a3800000-0000-4000-8000-00000000000a'::uuid, '6', 'administrative', 'Agenda sem histórico'),
+    ('a3800000-0000-4000-8000-00000000000a'::uuid, '7', 'administrative', 'Só os meus'),
     ('b3800000-0000-4000-8000-00000000000b'::uuid, '8', 'administrative', 'Administrador(a)')
   ) as v(org, n, kind, role_name);
 
@@ -131,9 +144,11 @@ values
    'f3800000-0000-4000-8000-0000000000a1', pg_temp.sid('02')),
   (pg_temp.a(), 'income', 'Fisio', 10000, '2030-06-04', pg_temp.cat(pg_temp.a()), 'pending', null,
    'f3800000-0000-4000-8000-0000000000a1', pg_temp.sid('04')),
-  (pg_temp.a(), 'income', 'Fisio sessão 1', 2000, '2030-06-05', pg_temp.cat(pg_temp.a()), 'paid', now(),
+  -- 05: além das sessões (lançadas pelos atendimentos abaixo), uma taxa à mão paga e outra
+  -- pendente: o ajuste da venda por atendimento não as conta nem as reescreve.
+  (pg_temp.a(), 'income', 'Taxa de material', 3000, '2030-06-05', pg_temp.cat(pg_temp.a()), 'paid', now(),
    'f3800000-0000-4000-8000-0000000000a1', pg_temp.sid('05')),
-  (pg_temp.a(), 'income', 'Fisio sessão 2', 2000, '2030-06-12', pg_temp.cat(pg_temp.a()), 'pending', null,
+  (pg_temp.a(), 'income', 'Taxa de material 2', 5000, '2030-06-06', pg_temp.cat(pg_temp.a()), 'pending', null,
    'f3800000-0000-4000-8000-0000000000a1', pg_temp.sid('05')),
   (pg_temp.a(), 'income', 'Fisio', 4000, '2030-06-06', pg_temp.cat(pg_temp.a()), 'pending', null,
    'f3800000-0000-4000-8000-0000000000a1', pg_temp.sid('06'));
@@ -146,7 +161,15 @@ values
   (pg_temp.a(), 'f3800000-0000-4000-8000-0000000000a1', 'e3800000-0000-4000-8000-0000000000a1',
    pg_temp.u('5'), '2030-06-10 09:00+00', 30, 'package', 'done', pg_temp.sid('02')),
   (pg_temp.a(), 'f3800000-0000-4000-8000-0000000000a1', 'e3800000-0000-4000-8000-0000000000a1',
-   pg_temp.u('5'), '2030-06-17 09:00+00', 30, 'package', 'scheduled', pg_temp.sid('02'));
+   pg_temp.u('5'), '2030-06-17 09:00+00', 30, 'package', 'scheduled', pg_temp.sid('02')),
+  -- 05 por atendimento: cada atendimento lança a sua sessão (20 €); a primeira é paga.
+  (pg_temp.a(), 'f3800000-0000-4000-8000-0000000000a1', 'e3800000-0000-4000-8000-0000000000a1',
+   pg_temp.u('5'), '2030-06-05 09:00+00', 30, 'package', 'done', pg_temp.sid('05')),
+  (pg_temp.a(), 'f3800000-0000-4000-8000-0000000000a1', 'e3800000-0000-4000-8000-0000000000a1',
+   pg_temp.u('5'), '2030-06-12 09:00+00', 30, 'package', 'scheduled', pg_temp.sid('05'));
+update public.finance_entries e set status = 'paid', paid_at = now()
+ where e.sale_id = pg_temp.sid('05') and e.appointment_id is not null
+   and e.due_date = '2030-06-05';
 
 -- ---------------------------------------------------------------------------
 -- 1. Situação da venda: uma função só
@@ -319,6 +342,25 @@ select lives_ok(
 reset role;
 select is((select row(quantity, unit_price_cents, total_cents)::text from public.sales where id = pg_temp.sid('05')),
   row(6, 2000::bigint, 12000::bigint)::text, 'por atendimento: 6 sessões de 20 € = 120 €');
+select is(
+  (select amount_cents from public.finance_entries
+    where sale_id = pg_temp.sid('05') and description = 'Taxa de material 2'),
+  5000::bigint, 'a taxa pendente lançada à mão não é reescrita');
+
+select pg_temp.act_as('1');
+set local role authenticated;
+select lives_ok(
+  $$select public.adjust_sale(pg_temp.a(), pg_temp.sid('05'), 14000, null, 'Valor novo das sessões', pg_temp.ver('05'))$$,
+  'venda por atendimento aceita total novo');
+reset role;
+select is(
+  (select row(s.unit_price_cents, s.total_cents)::text from public.sales s where s.id = pg_temp.sid('05')),
+  row(2400::bigint, 14000::bigint)::text,
+  'sessões não pagas: (140 - 20 recebidos na sessão) / 5 = 24 €; a taxa paga não conta como sessão');
+select is(
+  (select array_agg(amount_cents order by appointment_id is null, amount_cents)
+     from public.finance_entries where sale_id = pg_temp.sid('05') and status = 'pending'),
+  array[2400, 5000]::bigint[], 'a sessão pendente passa a 24 €; a taxa pendente fica 50 €');
 
 -- O histórico continua só de acréscimo.
 select throws_like(
@@ -401,6 +443,22 @@ set local role authenticated;
 select throws_like(
   $$select public.record_print(pg_temp.a(), 'patient.sales', 'f3800000-0000-4000-8000-0000000000a1')$$,
   '%forbidden%', 'sem sales.view não imprime vendas');
+-- A impressão exige as mesmas permissões da aba (achado da revisão cega).
+select pg_temp.act_as('6');
+select throws_like(
+  $$select public.record_print(pg_temp.a(), 'patient.appointments', 'f3800000-0000-4000-8000-0000000000a1')$$,
+  '%forbidden%', 'sem patients.appointments_view não imprime os atendimentos (a aba não aparece)');
+select throws_like(
+  $$select public.record_print(pg_temp.a(), 'patient.finance', 'f3800000-0000-4000-8000-0000000000a1')$$,
+  '%forbidden%', 'sem patients.finance_view não imprime o extrato (a aba não aparece)');
+-- "Só os meus": paciente de outra pessoa não sai na ficha nem na impressão.
+select pg_temp.act_as('7');
+select is(
+  (select count(*)::integer from public.patient_sales(pg_temp.a(), 'f3800000-0000-4000-8000-0000000000a1')),
+  0, '"só os meus": vendas de paciente alheio não saem');
+select throws_like(
+  $$select public.record_print(pg_temp.a(), 'patient.appointments', 'f3800000-0000-4000-8000-0000000000a1')$$,
+  '%not_found%', '"só os meus": paciente alheio não é impresso');
 select pg_temp.act_as('8');
 select throws_like(
   $$select public.record_print(pg_temp.b(), 'sale', pg_temp.sid('02'))$$,

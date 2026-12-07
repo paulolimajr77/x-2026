@@ -2679,7 +2679,9 @@
       "entryNotPaid": "Esse lançamento não está pago, então não há o que voltar.",
       "receiptUnavailable": "Não foi possível gerar o recibo deste lançamento.",
       "noContact": "Este paciente não tem telefone cadastrado.",
-      "popupBlocked": "O navegador bloqueou a nova aba. Permita janelas desta página e tente de novo."
+      "popupBlocked": "O navegador bloqueou a nova aba. Permita janelas desta página e tente de novo.",
+      "salePatientMismatch": "O lançamento da venda tem de ser do paciente dela.",
+      "saleCancelled": "A venda foi cancelada: não recebe lançamento novo."
     },
     "reopen": {
       "title": "Voltar para pendente?",

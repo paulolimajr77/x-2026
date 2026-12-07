@@ -13,6 +13,8 @@
 --  - public.sale_installments devolve também o id do lançamento.
 --  - Lançamento ligado a uma venda ("Novo lançamento" do painel) tem de ser do mesmo paciente
 --    e, ao nascer, de venda não cancelada (app.finance_entries_sale_match).
+--  - Venda "por atendimento": ajuste e troca de profissional mexem só nos lançamentos das
+--    sessões; o que foi lançado à mão na venda não conta como sessão nem é reescrito.
 -- Nenhuma tabela nova.
 
 -- ---------------------------------------------------------------------------
@@ -262,10 +264,13 @@ begin
   on conflict do nothing;
 
   if v_sale.payment_mode = 'per_session' then
+    -- Só os lançamentos das sessões (ligados a atendimento); lançamento à mão na venda (taxa,
+    -- "Novo lançamento") não é sessão paga nem tem o valor reescrito.
     select coalesce(sum(e.amount_cents), 0), count(*)::integer
       into v_paid, v_paid_count
       from public.finance_entries e
-     where e.organization_id = p_org and e.sale_id = p_sale_id and e.status = 'paid';
+     where e.organization_id = p_org and e.sale_id = p_sale_id and e.status = 'paid'
+       and e.appointment_id is not null;
     if v_qty < v_paid_count then
       raise exception using errcode = '23514', message = 'quantity_below_used';
     end if;
@@ -307,7 +312,7 @@ begin
     update public.finance_entries e
        set amount_cents = v_unit
      where e.organization_id = p_org and e.sale_id = p_sale_id and e.status = 'pending'
-       and e.amount_cents <> v_unit;
+       and e.appointment_id is not null and e.amount_cents <> v_unit;
   end if;
 
   insert into public.sale_adjustments (organization_id, sale_id, kind, before, after, reason)
@@ -354,10 +359,11 @@ begin
     raise exception using errcode = '42501', message = 'forbidden';
   end if;
 
+  -- As mesmas permissões das abas da ficha (app/(app)/pacientes/[id]/page.tsx).
   v_allowed := case p_what
     when 'patient.appointments' then app.has_permission(p_org, 'agenda.view')
-    when 'patient.finance' then app.has_permission(p_org, 'finance.view')
-                                or app.has_permission(p_org, 'patients.finance_view')
+                                     and app.has_permission(p_org, 'patients.appointments_view')
+    when 'patient.finance' then app.has_permission(p_org, 'patients.finance_view')
     when 'patient.sales' then app.has_permission(p_org, 'sales.view')
     when 'sale' then app.has_permission(p_org, 'sales.view')
   end;
@@ -373,8 +379,14 @@ begin
       from public.sales s where s.id = p_id and s.organization_id = p_org;
     v_entity := 'public.sales';
   else
+    -- O paciente tem de estar no alcance de quem imprime ("só os meus").
     select p.id into v_patient
-      from public.patients p where p.id = p_id and p.organization_id = p_org;
+      from public.patients p
+     where p.id = p_id and p.organization_id = p_org
+       and app.has_permission(p_org, 'patients.view')
+       and (app.permission_scope(p_org, 'patients.view') <> 'own'
+            or p.created_by = (select auth.uid())
+            or app.is_my_patient(p_org, p.id));
     v_entity := 'public.patients';
   end if;
   if v_patient is null then
@@ -548,3 +560,152 @@ $$;
 
 revoke all on function public.create_finance_entries(uuid, jsonb, uuid) from public, anon, authenticated, service_role;
 grant execute on function public.create_finance_entries(uuid, jsonb, uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Troca de profissional (1.10d), a mesma, com uma correção: na venda "por atendimento" só os
+-- lançamentos das sessões (ligados a atendimento) contam como pagos e têm o valor reescrito; um
+-- lançamento à mão na venda ("Novo lançamento" da 1.29) fica como está.
+-- ---------------------------------------------------------------------------
+create or replace function public.change_sale_professional(
+  p_org uuid, p_sale_id uuid, p_new_user uuid, p_new_total_cents bigint, p_reason text,
+  p_expected_updated_at timestamptz
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_sale public.sales;
+  v_reason text := btrim(coalesce(p_reason, ''));
+  v_total bigint;
+  v_unit bigint;
+  v_paid bigint;
+  v_paid_count integer;
+  v_adjustment uuid;
+begin
+  if p_org is null or p_sale_id is null or p_new_user is null
+     or (p_org in (select app.user_org_ids())) is not true
+     or not app.has_permission(p_org, 'sales.change_professional')
+     or (p_new_total_cents is not null and not app.has_permission(p_org, 'sales.finance_view')) then
+    raise exception using errcode = '42501', message = 'forbidden';
+  end if;
+  if char_length(v_reason) not between 5 and 200 then
+    raise exception using errcode = '22023', message = 'reason_required';
+  end if;
+  if p_new_total_cents is not null and p_new_total_cents <= 0 then
+    raise exception using errcode = '22023', message = 'invalid_total';
+  end if;
+
+  select s.* into v_sale
+    from public.sales s
+   where s.id = p_sale_id and s.organization_id = p_org
+     for update;
+  if not found then
+    raise exception using errcode = '22023', message = 'sale_not_found';
+  end if;
+  if v_sale.cancelled_at is not null then
+    raise exception using errcode = '23514', message = 'sale_cancelled';
+  end if;
+  if p_expected_updated_at is null or v_sale.updated_at <> p_expected_updated_at then
+    raise exception using errcode = '22023', message = 'sale_changed';
+  end if;
+  if v_sale.kind <> 'package' or not app.service_priced_per_professional(p_org, v_sale.service_id) then
+    raise exception using errcode = '23514', message = 'sale_not_bound';
+  end if;
+  if not exists (select 1 from public.service_professionals sp
+                  where sp.organization_id = p_org and sp.service_id = v_sale.service_id
+                    and sp.user_id = p_new_user) then
+    raise exception using errcode = '23514', message = 'professional_not_in_service';
+  end if;
+  if not exists (select 1 from public.memberships m
+                  where m.organization_id = p_org and m.user_id = p_new_user
+                    and m.status = 'active' and m.collaborator_type = 'health_professional') then
+    raise exception using errcode = '23514', message = 'not_a_professional';
+  end if;
+
+  v_total := coalesce(p_new_total_cents, v_sale.total_cents);
+  v_unit := v_sale.unit_price_cents;
+
+  insert into app.sale_adjust_tokens (sale_id, txid) values (p_sale_id, txid_current())
+  on conflict do nothing;
+
+  if v_sale.payment_mode = 'per_session' then
+    select coalesce(sum(e.amount_cents), 0), count(*)::integer
+      into v_paid, v_paid_count
+      from public.finance_entries e
+     where e.organization_id = p_org and e.sale_id = p_sale_id and e.status = 'paid'
+       and e.appointment_id is not null;
+    if v_total < v_paid then
+      raise exception using errcode = '23514', message = 'total_below_received';
+    end if;
+    if v_total <> v_sale.total_cents then
+      if v_sale.quantity - v_paid_count <= 0 then
+        raise exception using errcode = '23514', message = 'total_below_received';
+      end if;
+      v_unit := (v_total - v_paid) / (v_sale.quantity - v_paid_count);
+      -- Valor por sessão zerado deixaria as sessões restantes de graça sem ninguém ver.
+      if v_unit <= 0 then
+        raise exception using errcode = '23514', message = 'pending_too_small';
+      end if;
+      -- O total é o que de fato será cobrado (o resto da divisão não some).
+      v_total := v_paid + v_unit * (v_sale.quantity - v_paid_count);
+      if v_total <= 0 then
+        raise exception using errcode = '22023', message = 'invalid_total';
+      end if;
+    end if;
+  elsif v_total <> v_sale.total_cents then
+    -- Valor de cada sessão que o painel do atendimento mostra (como na venda nova).
+    v_unit := v_total / v_sale.quantity;
+  end if;
+
+  update public.sales s
+     set professional_user_id = p_new_user,
+         total_cents = v_total,
+         full_price_cents = v_total + s.discount_cents,
+         unit_price_cents = v_unit
+   where s.id = p_sale_id and s.organization_id = p_org;
+
+  if v_sale.payment_mode = 'per_session' then
+    if v_unit > 0 then
+      update public.finance_entries e
+         set amount_cents = v_unit
+       where e.organization_id = p_org and e.sale_id = p_sale_id and e.status = 'pending'
+         and e.appointment_id is not null and e.amount_cents <> v_unit;
+    else
+      delete from public.finance_entries e
+       where e.organization_id = p_org and e.sale_id = p_sale_id and e.status = 'pending'
+         and e.appointment_id is not null;
+    end if;
+  elsif v_total <> v_sale.total_cents then
+    perform app.redistribute_sale_pending(p_org, p_sale_id, v_total);
+  end if;
+
+  -- Os futuros ainda Agendados passam para o novo profissional (como quem chama).
+  update public.appointments a
+     set professional_user_id = p_new_user
+   where a.organization_id = p_org and a.sale_id = p_sale_id
+     and a.status = 'scheduled' and a.starts_at > now()
+     and a.professional_user_id <> p_new_user;
+
+  insert into public.sale_adjustments (organization_id, sale_id, kind, before, after, reason)
+  values (p_org, p_sale_id,
+          case when p_new_user is distinct from v_sale.professional_user_id then 'professional' else 'price' end,
+          jsonb_build_object('professional_user_id', v_sale.professional_user_id,
+                             'total_cents', v_sale.total_cents,
+                             'unit_price_cents', v_sale.unit_price_cents),
+          jsonb_build_object('professional_user_id', p_new_user,
+                             'total_cents', v_total,
+                             'unit_price_cents', v_unit),
+          v_reason)
+  returning id into v_adjustment;
+
+  delete from app.sale_adjust_tokens t where t.sale_id = p_sale_id and t.txid = txid_current();
+  return v_adjustment;
+end;
+$$;
+
+revoke all on function public.change_sale_professional(uuid, uuid, uuid, bigint, text, timestamptz)
+  from public, anon, authenticated, service_role;
+grant execute on function public.change_sale_professional(uuid, uuid, uuid, bigint, text, timestamptz)
+  to authenticated;

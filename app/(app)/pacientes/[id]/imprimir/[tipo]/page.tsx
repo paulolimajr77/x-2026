@@ -31,6 +31,14 @@ export default async function PrintPatientTab({
   if (!org) notFound()
   const grants = await getMyPermissions()
   if (!grants.has('patients.view')) notFound()
+  // As mesmas permissões da aba (o banco confere de novo em record_print).
+  const tabAllowed =
+    kind === 'appointments'
+      ? grants.has('agenda.view') && grants.has('patients.appointments_view')
+      : kind === 'finance'
+        ? grants.has('patients.finance_view')
+        : grants.has('sales.view')
+  if (!tabAllowed) notFound()
   const db = await createSupabaseServerClient()
   if (!db) notFound()
 
