@@ -61,6 +61,10 @@ export function HolidaysCard({
   const [error, setError] = useState<string | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const [confirming, setConfirming] = useState<HolidayItem | null>(null)
+  // Devolver um nacional ou ligar um sugerido também pede confirmação (1.26b).
+  const [turningOn, setTurningOn] = useState<
+    (HolidayCandidate & { kind: 'holidayRestore' | 'holidayEnable' }) | null
+  >(null)
   const tc = useTranslations('confirmations')
 
   const run = (action: () => Promise<HoursFormState>) =>
@@ -125,6 +129,25 @@ export function HolidaysCard({
         <p className="text-xs text-muted-foreground">{t('holidays.subtitle')}</p>
 
         {error ? <Alert variant="danger">{message(error)}</Alert> : null}
+        {turningOn ? (
+          <ConfirmDialog
+            testId="holiday-on-confirm"
+            title={tc(`${turningOn.kind}.title`)}
+            description={tc(`${turningOn.kind}.text`, { name: turningOn.label })}
+            confirmLabel={tc(`${turningOn.kind}.yes`)}
+            pending={pending}
+            onClose={() => setTurningOn(null)}
+            onConfirm={() => {
+              const h = turningOn
+              setTurningOn(null)
+              run(() =>
+                h.kind === 'holidayRestore'
+                  ? setNationalHolidayOff(clinic, h.key, false)
+                  : setSuggestedHolidayOn(clinic, h.key, true),
+              )
+            }}
+          />
+        ) : null}
         {confirming ? (
           <ConfirmDialog
             testId="holiday-confirm"
@@ -199,7 +222,7 @@ export function HolidaysCard({
                       variant="outline"
                       size="sm"
                       disabled={pending}
-                      onClick={() => run(() => setNationalHolidayOff(clinic, h.key, false))}
+                      onClick={() => setTurningOn({ ...h, kind: 'holidayRestore' })}
                     >
                       {t('holidays.restore')}
                     </Button>
@@ -223,7 +246,7 @@ export function HolidaysCard({
                       disabled={pending}
                       aria-label={`${t('holidays.add')}: ${h.label}`}
                       className="h-auto min-h-10 max-w-full py-1.5 text-left whitespace-normal max-desk:h-auto max-desk:min-h-11"
-                      onClick={() => run(() => setSuggestedHolidayOn(clinic, h.key, true))}
+                      onClick={() => setTurningOn({ ...h, kind: 'holidayEnable' })}
                     >
                       <Plus aria-hidden="true" />
                       <span>

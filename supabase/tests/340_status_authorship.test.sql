@@ -98,7 +98,7 @@ select is((select count(*)::int from public.appointments where id = 'd3400000-00
   0, 'clínica B não lê o atendimento da A');
 select throws_ok(
   $$ select public.set_appointment_status('a3400000-0000-4000-8000-00000000000a', 'd3400000-0000-4000-8000-0000000000a1', 'done', null) $$,
-  '42501', null, 'clínica B não muda a situação');
+  '22023', 'appointment_not_found', 'clínica B não muda a situação nem descobre o atendimento');
 select is(
   (select count(*)::int from public.member_names('a3400000-0000-4000-8000-00000000000a',
      array['34000000-0000-4000-8000-000000000001']::uuid[])),
