@@ -10,9 +10,9 @@ test.describe.configure({ mode: 'serial' })
 
 const DEV_PASSWORD = 'senha-dev-local-123'
 const m = ptPT.agenda
-const ORG = '19e16000-0000-4000-8000-00000000000a'
+const ORG = '12800000-0000-4000-8000-00000000000a'
 const ADMIN = {
-  userId: '19e16000-0000-4000-8000-000000000001',
+  userId: '12800000-0000-4000-8000-000000000001',
   orgId: ORG,
   slug: 'e2e-agenda-mouse',
   orgName: 'Clínica E2E Mouse',
@@ -22,7 +22,7 @@ const ADMIN = {
   fullName: 'Ana Gestora',
 }
 const PAULO = {
-  userId: '19e16000-0000-4000-8000-000000000002',
+  userId: '12800000-0000-4000-8000-000000000002',
   orgId: ORG,
   email: 'mouse-paulo.e2e@teste.local',
   password: DEV_PASSWORD,
@@ -32,11 +32,11 @@ const PAULO = {
 }
 const JOANA = {
   ...PAULO,
-  userId: '19e16000-0000-4000-8000-000000000003',
+  userId: '12800000-0000-4000-8000-000000000003',
   email: 'mouse-joana.e2e@teste.local',
   fullName: 'Dra. Joana',
 }
-const SERVICE = '19e16000-0000-4000-8000-0000000000e1'
+const SERVICE = '12800000-0000-4000-8000-0000000000e1'
 // Segunda a quarta de março de 2024 (Lisboa ainda no horário de inverno: hora escrita = local).
 const HOVER_DAY = '2024-03-11'
 const OUTSIDE_DAY = '2024-03-12'
@@ -46,7 +46,7 @@ const PX_PER_MIN = 64 / 60
 const y = (minutes: number) => Math.round((minutes - 8 * 60) * PX_PER_MIN)
 
 async function patient(name: string, n: number) {
-  const id = `19e16000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`
+  const id = `12800000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`
   await db('insert into public.patients (id, organization_id, full_name) values ($1, $2, $3)', [
     id,
     ORG,
@@ -153,7 +153,7 @@ test('sobre um cartão o quadro some', async ({ page }) => {
   await expect(hoverSlot(page)).toHaveCount(0)
   // Saiu do cartão para o fundo da coluna: o quadro volta.
   const paulo = column(page, PAULO.userId)
-  await paulo.hover({ position: { x: 60, y: y(14 * 60) } })
+  await paulo.hover({ position: { x: 60, y: y(14 * 60 + 5) } })
   await expect(hoverSlot(page)).toHaveText('+ Agendar 14:00')
 })
 
