@@ -4,10 +4,13 @@
 // As mensagens de erro são CHAVES de messages/*.json › services.errors.*.
 import type { CountryCode } from '@/lib/country'
 import { centsToInput, parseMoneyInput, type MoneyLocale } from '@/lib/money'
+import { packIssues } from './packs'
 
 export type VatMode = '' | 'rate' | 'exempt'
 
 export type DraftTier = { minQty: string; unitPrice: string }
+/** Pack pronto (1.10c): sessões e valor do pack, em texto como se digita. */
+export type DraftPack = { sessions: string; total: string; active: boolean }
 /** Vigência de 2 a 12 meses (a de 1 mês é a mensalidade, sempre incluída). */
 export type DraftTerm = { months: number; price: string }
 
@@ -24,6 +27,7 @@ export type ServiceDraft = {
   singlePrice: string
   packageDiscountEnabled: boolean
   tiers: DraftTier[]
+  packs: DraftPack[]
   planSessionsPerWeek: number
   monthlyPrice: string
   terms: DraftTerm[]
@@ -45,6 +49,7 @@ export function emptyDraft(country: CountryCode): ServiceDraft {
     singlePrice: '',
     packageDiscountEnabled: false,
     tiers: [],
+    packs: [],
     planSessionsPerWeek: 2,
     monthlyPrice: '',
     terms: [],
@@ -54,7 +59,7 @@ export function emptyDraft(country: CountryCode): ServiceDraft {
   }
 }
 
-/** Corpo de public.save_service (p_service, p_tiers, p_terms). */
+/** Corpo de public.save_service (p_service, p_tiers, p_terms, p_packs). */
 export type ServicePayload = {
   service: {
     id?: string
@@ -74,6 +79,8 @@ export type ServicePayload = {
   }
   tiers: { min_qty: number; unit_price_cents: number }[]
   terms: { months: number; monthly_price_cents: number }[]
+  /** Os packs que valem; o que não vier é desligado pelo banco. */
+  packs: { sessions: number; total_cents: number; active: boolean; sort: number }[]
 }
 
 export type ServiceParseResult =
@@ -136,6 +143,25 @@ export function parseServiceDraft(
       const previous = i > 0 ? tiers[i - 1].unit_price_cents : singleCents
       if (previous !== null && t.unit_price_cents >= previous) fail('tiers', 'tierNotLower')
     })
+  }
+
+  // Packs prontos (1.10c): mesmas regras do banco; o erro é o primeiro problema da lista.
+  const packs: ServicePayload['packs'] = []
+  if (d.sellsPackage) {
+    const parsedPacks = d.packs.map((p) => {
+      const qtyText = p.sessions.trim()
+      return {
+        sessions: INTEGER.test(qtyText) ? Number(qtyText) : NaN,
+        totalCents: parseMoneyInput(p.total, locale) ?? NaN,
+        active: p.active,
+      }
+    })
+    const issue = packIssues(singleCents ?? 0, parsedPacks)[0]
+    if (issue) fail('packs', issue.code)
+    else
+      parsedPacks.forEach((p, sort) =>
+        packs.push({ sessions: p.sessions, total_cents: p.totalCents, active: p.active, sort }),
+      )
   }
 
   // Plano mensal: a mensalidade é a vigência de 1 mês (sempre incluída).
@@ -211,6 +237,7 @@ export function parseServiceDraft(
       },
       tiers,
       terms,
+      packs,
     },
   }
 }
@@ -223,6 +250,7 @@ export const FIELD_STEP: Record<string, 1 | 2 | 3> = {
   sell: 2,
   singlePrice: 3,
   tiers: 3,
+  packs: 3,
   plan: 3,
   monthlyPrice: 3,
   terms: 3,
@@ -255,6 +283,7 @@ export type ServiceRow = {
 export type ServiceWithPrices = ServiceRow & {
   tiers: { minQty: number; unitCents: number }[]
   terms: { months: number; monthlyCents: number }[]
+  packs: { id: string; sessions: number; totalCents: number; active: boolean; sort: number }[]
 }
 
 /** Serviço gravado -> rascunho para o editor (valores em texto, com vírgula). */
@@ -274,6 +303,14 @@ export function draftFromService(s: ServiceWithPrices): ServiceDraft {
     tiers: [...s.tiers]
       .sort((a, b) => a.minQty - b.minQty)
       .map((t) => ({ minQty: String(t.minQty), unitPrice: centsToInput(t.unitCents) })),
+    packs: [...s.packs]
+      .filter((p) => p.active)
+      .sort((a, b) => a.sort - b.sort || a.sessions - b.sessions)
+      .map((p) => ({
+        sessions: String(p.sessions),
+        total: centsToInput(p.totalCents),
+        active: true,
+      })),
     planSessionsPerWeek: s.plan_sessions_per_week ?? 2,
     monthlyPrice: money(s.terms.find((t) => t.months === 1)?.monthlyCents ?? null),
     terms: s.terms

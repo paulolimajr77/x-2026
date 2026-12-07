@@ -849,7 +849,20 @@
       "vatRateValue": "Taxa de IVA (%)",
       "vatExempt": "Isento (motivo)",
       "vatReason": "Motivo da isenção",
-      "vatReasonPlaceholder": "Ex.: Isento nos termos do art. 9.º do CIVA"
+      "vatReasonPlaceholder": "Ex.: Isento nos termos do art. 9.º do CIVA",
+      "tierSuggestHint": "A sugestão cria duas faixas: a partir de 5 sessões com 10% de desconto e a partir de 10 com 20%. Pode mudar os valores depois.",
+      "packs": {
+        "title": "Packs prontos",
+        "hint": "Pacotes fechados (ex.: 5 sessões por 300). Na venda escolhe-se um e as sessões e o valor vêm preenchidos. Até 10 ligados.",
+        "packN": "Pack {n}",
+        "sessions": "Sessões",
+        "total": "Valor do pack",
+        "active": "Disponível na venda",
+        "add": "Adicionar pack",
+        "remove": "Remover",
+        "moveUp": "Subir o pack {n}",
+        "moveDown": "Descer o pack {n}"
+      }
     },
     "summary": {
       "title": "Resumo para conferência",
@@ -885,7 +898,12 @@
       "invalidTerm": "Vigência inválida: de 2 a 12 meses.",
       "vatRequired": "Informe o tratamento do IVA: taxa ou isento.",
       "invalidVatRate": "Taxa de IVA inválida: de 0 a 100.",
-      "vatReasonRequired": "Informe o motivo da isenção de IVA."
+      "vatReasonRequired": "Informe o motivo da isenção de IVA.",
+      "pack_above_full_price": "O valor do pack não pode passar do avulso vezes as sessões.",
+      "pack_duplicate_sessions": "Há dois packs com o mesmo número de sessões.",
+      "pack_invalid_sessions": "Cada pack tem de ter de 2 a 999 sessões.",
+      "pack_invalid_total": "Indique o valor de cada pack.",
+      "too_many_packs": "No máximo 10 packs ligados por serviço."
     },
     "rowEdit": "Editar",
     "vatExemptShort": "Isento",
@@ -3103,6 +3121,21 @@
       "title": "Reativar subsistema ou seguro",
       "text": "«{name}» volta a aparecer nas escolhas dos novos registos.",
       "yes": "Reativar"
+    }
+  },
+  "priceBreakdown": {
+    "full": "Valor cheio",
+    "fullValue": "{qty} × {single} = {full}",
+    "discount": "Desconto",
+    "discountValue": "−{amount} ({percent}%)",
+    "total": "Total",
+    "totalValue": "{total} ({perSession} por sessão)",
+    "explainLabel": "Como este valor é calculado",
+    "explain": "O valor cheio é o preço avulso vezes as sessões. O desconto é a diferença para o preço do pack ou da faixa. O total é o que o cliente paga.",
+    "source": {
+      "pack": "Aqui o total é o valor do pack pronto definido no serviço.",
+      "tier": "Aqui o total vem da tabela de faixas de desconto do serviço.",
+      "manual": "Aqui o desconto foi alterado à mão na venda."
     }
   }
 }

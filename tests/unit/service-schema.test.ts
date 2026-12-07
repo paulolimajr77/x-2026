@@ -198,3 +198,47 @@ describe('packageListing (coluna Pacote da lista)', () => {
     })
   })
 })
+
+describe('parseServiceDraft: packs prontos (1.10c)', () => {
+  const pkg = (packs: ServiceDraft['packs']) =>
+    base({ sellsSingle: false, sellsPackage: true, singlePrice: '70', packs })
+
+  it('packs viram sessões e centavos, na ordem da lista', () => {
+    const r = parseServiceDraft(
+      pkg([
+        { sessions: '5', total: '300', active: true },
+        { sessions: '10', total: '550', active: true },
+      ]),
+      'pt-PT',
+      'PT',
+    )
+    expect(r.ok && r.value.packs).toEqual([
+      { sessions: 5, total_cents: 30000, active: true, sort: 0 },
+      { sessions: 10, total_cents: 55000, active: true, sort: 1 },
+    ])
+  })
+
+  it('pack acima de avulso x sessões é erro do campo packs', () => {
+    expect(errorsOf(pkg([{ sessions: '5', total: '360', active: true }]))).toEqual({
+      packs: 'pack_above_full_price',
+    })
+  })
+
+  it('pack com sessões inválidas ou valor vazio é erro', () => {
+    expect(errorsOf(pkg([{ sessions: '1', total: '60', active: true }]))).toHaveProperty('packs')
+    expect(errorsOf(pkg([{ sessions: '5', total: '', active: true }]))).toHaveProperty('packs')
+  })
+
+  it('sem pacote, os packs vão vazios (o banco desliga os que havia)', () => {
+    const r = parseServiceDraft(
+      base({ packs: [{ sessions: '5', total: '300', active: true }] }),
+      'pt-PT',
+      'PT',
+    )
+    expect(r.ok && r.value.packs).toEqual([])
+  })
+
+  it('serviço novo começa sem packs', () => {
+    expect(emptyDraft('BR').packs).toEqual([])
+  })
+})
