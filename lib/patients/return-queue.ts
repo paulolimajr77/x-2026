@@ -4,6 +4,9 @@
 import { daysSince } from './last-visit'
 import type { ReturnBucket } from './return'
 
+/** A tela da fila de retorno. */
+export const RETURN_PATH = '/pacientes/retorno'
+
 export const RETURN_VIEWS = ['queue', 'board'] as const
 export type ReturnView = (typeof RETURN_VIEWS)[number]
 
@@ -107,7 +110,7 @@ export function returnHref(params: ReturnParams, patch: Partial<ReturnParams>): 
   if (next.q !== '') search.set('q', next.q)
   if (next.professional !== null) search.set('professional', next.professional)
   const query = search.toString()
-  return query === '' ? '/pacientes/retorno' : `/pacientes/retorno?${query}`
+  return query === '' ? RETURN_PATH : `${RETURN_PATH}?${query}`
 }
 
 /** Tira faixa, busca e profissional e mantém a vista (Fila ou Quadro). */

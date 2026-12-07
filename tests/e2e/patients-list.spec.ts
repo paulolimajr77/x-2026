@@ -179,14 +179,15 @@ test('admin vê os indicadores, os filtros e a tabela com pacote, visita e depen
   await expect(page.getByTestId('return-row')).toHaveCount(1)
   await expect(page.getByTestId('return-row')).toContainText('Carla Campos')
 
-  // O cartão leva ao filtro; o número é do filtro inteiro, então o link não leva a busca.
+  // Os cartões de filtro levam ao filtro; o do retorno leva à tela da fila. O número é do filtro
+  // inteiro, então o link não leva a busca.
   await page.goto('/pacientes')
   await page.getByTestId('patient-indicator-newThisMonth').click()
   await expect(page.getByTestId('patient-row')).toHaveCount(6)
   await page.goto('/pacientes?q=Eva')
   await expect(page.getByTestId('patient-indicator-needReturn')).toHaveAttribute(
     'href',
-    '/pacientes?filtro=need_return',
+    '/pacientes/retorno',
   )
 })
 
@@ -261,26 +262,18 @@ test('o filtro ligado aparece na tela, também quando a busca não acha ninguém
   page,
 }) => {
   await login(page, ADMIN.email)
-  await page.goto('/pacientes?filtro=need_return&q=Eva')
-  const chip = page.getByRole('search').getByRole('link', { name: m.indicators.needReturn })
+  await page.goto('/pacientes?filtro=new_this_month&q=zzzz')
+  const chip = page.getByRole('search').getByRole('link', { name: m.indicators.newThisMonth })
   await expect(chip).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByTestId('patient-indicator-needReturn')).toHaveAttribute(
+  await expect(page.getByTestId('patient-indicator-newThisMonth')).toHaveAttribute(
     'aria-current',
     'true',
   )
   await expect(page.getByTestId('empty-state')).toContainText(m.empty.noResultsDescription)
 
-  // Sem busca e sem ninguém no filtro: não manda limpar uma busca que não existe.
-  await db(
-    `insert into public.appointments (organization_id, patient_id, service_id,
-       professional_user_id, starts_at, duration_min, charge_kind, status)
-     values ($1, $2, $3, $4, now() + interval '9 days', 30, 'courtesy', 'scheduled')`,
-    [ORG, CARLA, SERVICE, PROF.userId],
-  )
+  // O endereço antigo do filtro de retorno leva à tela da fila.
   await page.goto('/pacientes?filtro=need_return')
-  await expect(page.getByTestId('empty-state')).toContainText(m.empty.filtered)
-  await page.getByRole('link', { name: m.empty.seeActive }).click()
-  await expect(page.getByTestId('patient-row')).toHaveCount(5)
+  await expect(page).toHaveURL(/\/pacientes\/retorno$/)
 })
 
 test('clínica só com pacientes inativos não diz que não há paciente nenhum', async ({ page }) => {
