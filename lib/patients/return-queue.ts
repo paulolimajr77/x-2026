@@ -4,6 +4,9 @@
 import { daysSince } from './last-visit'
 import type { ReturnBucket } from './return'
 
+/** A tela da fila de retorno. */
+export const RETURN_PATH = '/pacientes/retorno'
+
 export const RETURN_VIEWS = ['queue', 'board'] as const
 export type ReturnView = (typeof RETURN_VIEWS)[number]
 
@@ -55,17 +58,69 @@ export function parseReturnParams(
   }
 }
 
-/** Separa a fila em "Já têm atendimento marcado" e "Precisam de contato", mantendo a ordem. */
-export function groupReturnRows<T extends { has_future_appointment: boolean }>(
-  rows: readonly T[],
-): { scheduled: T[]; needContact: T[] } {
+/**
+ * Separa a fila por situação, mantendo a ordem recebida: "Já têm atendimento marcado" (não
+ * precisam de contato agora), "Com retorno marcado" (têm data para voltar) e "Sem contato
+ * marcado" (sem data para voltar). Quem já tem atendimento marcado fica só no primeiro grupo.
+ */
+export function groupReturnRows<
+  T extends { has_future_appointment: boolean; nextContactOn: string | null },
+>(rows: readonly T[]): { scheduled: T[]; withNext: T[]; noNext: T[] } {
   const scheduled: T[] = []
-  const needContact: T[] = []
+  const withNext: T[] = []
+  const noNext: T[] = []
   for (const row of rows) {
     if (row.has_future_appointment) scheduled.push(row)
-    else needContact.push(row)
+    else if (row.nextContactOn !== null) withNext.push(row)
+    else noNext.push(row)
   }
-  return { scheduled, needContact }
+  return { scheduled, withNext, noNext }
+}
+
+/** Sem acento e sem diferença de maiúsculas. */
+const fold = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+
+/**
+ * Busca da fila: só números (com espaço, parênteses, traço, ponto ou +) procura no telefone;
+ * qualquer outra coisa procura no nome, sem acento e sem diferença de maiúsculas.
+ */
+export function matchesReturnQuery(
+  row: { name: string; phoneDigits: string | null },
+  query: string,
+): boolean {
+  const q = query.trim()
+  if (q === '') return true
+  if (/^[0-9\s()+.-]+$/.test(q) && /[0-9]/.test(q)) {
+    const digits = q.replace(/\D/g, '')
+    return row.phoneDigits !== null && row.phoneDigits.includes(digits)
+  }
+  return fold(row.name).includes(fold(q))
+}
+
+/** Endereço da página só com o que difere do padrão, na ordem view, chip, q, professional. */
+export function returnHref(params: ReturnParams, patch: Partial<ReturnParams>): string {
+  const next = { ...params, ...patch }
+  const search = new URLSearchParams()
+  if (next.view !== 'queue') search.set('view', next.view)
+  if (next.chip !== 'queue') search.set('chip', next.chip)
+  if (next.q !== '') search.set('q', next.q)
+  if (next.professional !== null) search.set('professional', next.professional)
+  const query = search.toString()
+  return query === '' ? RETURN_PATH : `${RETURN_PATH}?${query}`
+}
+
+/** Tira faixa, busca e profissional e mantém a vista (Fila ou Quadro). */
+export function clearReturnFiltersHref(params: ReturnParams): string {
+  return returnHref(params, { chip: 'queue', q: '', professional: null })
+}
+
+/** Há algum filtro ligado além do padrão (a fila de 60 dias ou mais)? */
+export function hasReturnFilters(params: ReturnParams): boolean {
+  return params.chip !== 'queue' || params.q !== '' || params.professional !== null
 }
 
 /** O recorte do chip: `queue` soma 60_90 e 90_plus; os demais são a própria faixa. */

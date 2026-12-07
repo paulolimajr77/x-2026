@@ -1858,9 +1858,9 @@
       "cancelReason": "Paciente excluído"
     },
     "return": {
-      "breadcrumb": "Pacientes",
+      "breadcrumb": "Atendimento / Pacientes / Precisam de retorno",
       "title": "Precisam de retorno",
-      "subtitle": "Quem está sem voltar há um tempo, com a última visita e o último contato.",
+      "subtitle": "Pacientes ativos que não voltam há 60 dias ou mais.",
       "views": {
         "label": "Visão",
         "queue": "Fila",
@@ -1884,24 +1884,31 @@
         "inactive": "Inativo"
       },
       "search": {
-        "label": "Buscar pelo nome do paciente",
-        "placeholder": "Buscar pelo nome",
+        "label": "Buscar por nome ou celular",
+        "placeholder": "Buscar por nome ou celular",
         "submit": "Buscar",
         "clear": "Limpar busca"
       },
       "professional": {
-        "label": "Profissional",
+        "label": "Profissional da última visita",
         "all": "Todos os profissionais"
       },
       "empty": {
         "title": "Nada na fila",
         "description": "Quando um paciente passar 60 dias sem visita, ele aparece aqui.",
         "chip": "Ninguém nesta faixa.",
-        "search": "Nenhum paciente com esse nome nesta faixa."
+        "search": "Nenhum paciente encontrado nesta faixa.",
+        "queueTitle": "Ninguém precisa de retorno agora",
+        "queueDescription": "Nenhum paciente está há 60 dias ou mais sem vir. Veja quem está chegando perto, entre 30 e 59 dias.",
+        "queueAction": "Ver 30 a 59 dias"
       },
       "groups": {
-        "scheduled": "Já têm atendimento marcado",
-        "needContact": "Precisam de contato"
+        "scheduled": "Já têm agendamento",
+        "scheduledHint": "Não precisam de contato agora",
+        "withNext": "Com retorno marcado",
+        "withNextHint": "Já têm data para voltar",
+        "noNext": "Sem contato marcado",
+        "noNextHint": "Sem data para voltar"
       },
       "visitedToday": "Última visita hoje",
       "daysAgo": "{days, plural, one {Última visita há # dia} other {Última visita há # dias}}",
@@ -1936,7 +1943,12 @@
         "outcome": "O que aconteceu",
         "outcomeHint": "Opcional, até 200 caracteres.",
         "registered": "Contato registrado.",
-        "register": "Registrar contato"
+        "register": "Registrar contato",
+        "region": "Painel do paciente",
+        "dataTitle": "Dados",
+        "phone": "Celular",
+        "lastVisit": "Última visita",
+        "professional": "Profissional"
       },
       "errors": {
         "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
@@ -1947,6 +1959,27 @@
         "invalidDay": "Escolha hoje ou uma data futura.",
         "review": "Confira os campos destacados.",
         "generic": "Não foi possível salvar. Tente de novo."
+      },
+      "back": "Pacientes",
+      "scheduledTag": "Atendimento marcado",
+      "clearFilters": "Limpar filtros",
+      "window": "Janela: {label}",
+      "removeWindow": "Remover a janela {label}",
+      "summary": {
+        "queue": "Fila",
+        "text": "{label} · {count, plural, one {# paciente} other {# pacientes}}"
+      },
+      "rowMenu": "Ações de {name}",
+      "menu": {
+        "record": "Ver detalhes",
+        "schedule": "Agendar atendimento",
+        "register": "Registrar contato",
+        "markNext": "Marcar retorno"
+      },
+      "board": {
+        "empty": "Nenhum paciente nesta faixa",
+        "inactiveShow": "Mostrar inativos ({count})",
+        "inactiveHide": "Esconder inativos"
       }
     }
   },

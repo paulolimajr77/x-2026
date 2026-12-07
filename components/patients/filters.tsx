@@ -16,9 +16,9 @@ const CHIPS = [
   { key: 'without_appointments', label: 'filters.withoutAppointments' },
 ] as const satisfies readonly { key: PatientFilter; label: string }[]
 
-// Filtros que vêm dos cartões: o chip só aparece enquanto estiverem ligados.
+// Filtros que vêm dos cartões: o chip só aparece enquanto estiverem ligados. O retorno não
+// está aqui: o cartão dele abre a tela da fila.
 const CARD_CHIPS = [
-  { key: 'need_return', label: 'indicators.needReturn' },
   { key: 'new_this_month', label: 'indicators.newThisMonth' },
 ] as const satisfies readonly { key: PatientFilter; label: string }[]
 

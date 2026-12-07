@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
+  clearReturnFiltersHref,
   contactLabel,
   filterReturnRows,
   groupReturnRows,
+  hasReturnFilters,
   isValidNextContact,
+  matchesReturnQuery,
   parseReturnParams,
+  returnHref,
 } from '@/lib/patients/return-queue'
 
 const UUID_V4 = 'a0000000-0000-4000-8000-00000000000a'
@@ -74,25 +78,106 @@ describe('parseReturnParams', () => {
 
 describe('groupReturnRows', () => {
   const rows = [
-    { id: '1', has_future_appointment: true },
-    { id: '2', has_future_appointment: false },
-    { id: '3', has_future_appointment: true },
-    { id: '4', has_future_appointment: false },
+    { id: '1', has_future_appointment: true, nextContactOn: null },
+    { id: '2', has_future_appointment: false, nextContactOn: null },
+    { id: '3', has_future_appointment: true, nextContactOn: '2026-12-20' },
+    { id: '4', has_future_appointment: false, nextContactOn: '2026-12-20' },
+    { id: '5', has_future_appointment: false, nextContactOn: null },
   ]
 
-  it('separa em dois grupos mantendo a ordem recebida', () => {
+  it('separa em três grupos mantendo a ordem recebida', () => {
     const groups = groupReturnRows(rows)
     expect(groups.scheduled.map((r) => r.id)).toEqual(['1', '3'])
-    expect(groups.needContact.map((r) => r.id)).toEqual(['2', '4'])
+    expect(groups.withNext.map((r) => r.id)).toEqual(['4'])
+    expect(groups.noNext.map((r) => r.id)).toEqual(['2', '5'])
   })
 
-  it('lista vazia devolve dois grupos vazios', () => {
-    expect(groupReturnRows([])).toEqual({ scheduled: [], needContact: [] })
+  it('quem já tem atendimento marcado fica só no primeiro grupo, mesmo com retorno marcado', () => {
+    const groups = groupReturnRows(rows)
+    expect(groups.withNext.some((r) => r.has_future_appointment)).toBe(false)
+  })
+
+  it('lista vazia devolve três grupos vazios', () => {
+    expect(groupReturnRows([])).toEqual({ scheduled: [], withNext: [], noNext: [] })
   })
 
   it('não mexe na lista original', () => {
     groupReturnRows(rows)
-    expect(rows.map((r) => r.id)).toEqual(['1', '2', '3', '4'])
+    expect(rows.map((r) => r.id)).toEqual(['1', '2', '3', '4', '5'])
+  })
+})
+
+describe('matchesReturnQuery', () => {
+  it('busca vazia acha todos', () => {
+    expect(matchesReturnQuery({ name: 'Ana Silva', phoneDigits: null }, '')).toBe(true)
+  })
+  it('acha o nome sem acento e sem diferença de maiúsculas', () => {
+    expect(matchesReturnQuery({ name: 'João Conceição', phoneDigits: null }, 'joao conc')).toBe(
+      true,
+    )
+    expect(matchesReturnQuery({ name: 'João Conceição', phoneDigits: null }, 'maria')).toBe(false)
+  })
+  it('acha o telefone por dígitos, com ou sem máscara', () => {
+    const row = { name: 'Ana', phoneDigits: '351912000117' }
+    expect(matchesReturnQuery(row, '912 000 117')).toBe(true)
+    expect(matchesReturnQuery(row, '(912) 000-117')).toBe(true)
+    expect(matchesReturnQuery(row, '912000999')).toBe(false)
+  })
+  it('telefone não casa quando o paciente não tem telefone', () => {
+    expect(matchesReturnQuery({ name: 'Ana', phoneDigits: null }, '912')).toBe(false)
+  })
+  it('busca só de números não casa com o nome', () => {
+    expect(matchesReturnQuery({ name: 'Ana 912', phoneDigits: null }, '912')).toBe(false)
+  })
+})
+
+describe('returnHref', () => {
+  const base = { view: 'queue', chip: 'queue', q: '', professional: null } as const
+  it('sem nada além do padrão é só o caminho da página', () => {
+    expect(returnHref(base, {})).toBe('/pacientes/retorno')
+  })
+  it('leva só o que difere do padrão, na ordem view, chip, q, professional', () => {
+    expect(returnHref(base, { view: 'board', chip: '0_30', q: 'ana', professional: UUID_V4 })).toBe(
+      `/pacientes/retorno?view=board&chip=0_30&q=ana&professional=${UUID_V4}`,
+    )
+  })
+  it('a busca com acento e espaço é codificada', () => {
+    expect(returnHref(base, { q: 'joão silva' })).toBe('/pacientes/retorno?q=jo%C3%A3o+silva')
+  })
+  it('trocar um campo preserva os outros', () => {
+    expect(returnHref({ ...base, chip: '60_90', q: 'ana' }, { view: 'board' })).toBe(
+      '/pacientes/retorno?view=board&chip=60_90&q=ana',
+    )
+  })
+})
+
+describe('clearReturnFiltersHref', () => {
+  it('limpa faixa, busca e profissional e mantém a vista', () => {
+    expect(
+      clearReturnFiltersHref({ view: 'board', chip: '0_30', q: 'ana', professional: UUID_V4 }),
+    ).toBe('/pacientes/retorno?view=board')
+  })
+  it('na vista Fila volta ao caminho puro', () => {
+    expect(
+      clearReturnFiltersHref({ view: 'queue', chip: '90_plus', q: '', professional: null }),
+    ).toBe('/pacientes/retorno')
+  })
+})
+
+describe('hasReturnFilters', () => {
+  it('só o padrão não conta como filtro', () => {
+    expect(hasReturnFilters({ view: 'board', chip: 'queue', q: '', professional: null })).toBe(
+      false,
+    )
+  })
+  it('faixa, busca ou profissional contam', () => {
+    expect(hasReturnFilters({ view: 'queue', chip: '0_30', q: '', professional: null })).toBe(true)
+    expect(hasReturnFilters({ view: 'queue', chip: 'queue', q: 'a', professional: null })).toBe(
+      true,
+    )
+    expect(hasReturnFilters({ view: 'queue', chip: 'queue', q: '', professional: UUID_V4 })).toBe(
+      true,
+    )
   })
 })
 
