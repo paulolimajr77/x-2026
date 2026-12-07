@@ -21,6 +21,7 @@ import * as payments from '@/lib/clinic/payment-actions'
 import * as finance from '@/lib/finance/actions'
 import * as importing from '@/lib/import/actions'
 import * as patients from '@/lib/patients/actions'
+import * as returns from '@/lib/patients/return-actions'
 import * as roles from '@/lib/roles/actions'
 import * as rooms from '@/lib/rooms-actions'
 import * as sales from '@/lib/sales/actions'
@@ -163,6 +164,10 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     addInsurance: (o) => patients.addInsurance(o, ANY, form({ name: 'Plano X' })),
     renameInsurance: (o) => patients.renameInsurance(o, ID, ANY, form({ name: 'Plano Y' })),
     setInsuranceActive: (o) => patients.setInsuranceActive(o, ID, false),
+  },
+  'lib/patients/return-actions.ts': {
+    logContact: (o) => returns.logContact(o, ANY, form({ patient_id: ID, channel: 'whatsapp' })),
+    setNextContact: (o) => returns.setNextContact(o, ANY, form({ patient_id: ID, day: '' })),
   },
   'lib/roles/actions.ts': {
     saveRole: (o) => roles.saveRole(o, ID, ANY, form({ name: 'Recepção', grants: '[]' })),

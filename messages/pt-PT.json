@@ -1097,10 +1097,7 @@
     "menu": {
       "open": "Opções da sala {name}",
       "edit": "Editar",
-      "archive": "Arquivar",
-      "archiveConfirm": "Arquivar a sala {name}? Deixa de aparecer na agenda.",
-      "archiveYes": "Arquivar",
-      "archiveNo": "Cancelar"
+      "archive": "Arquivar"
     },
     "errors": {
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
@@ -1273,12 +1270,6 @@
       "reactivate": "Reativar",
       "resend": "Reenviar convite",
       "cancelInvite": "Cancelar convite",
-      "cancelInviteConfirm": "Cancelar o convite de {email}? A vaga volta a ficar livre.",
-      "cancelInviteYes": "Cancelar convite",
-      "cancelInviteNo": "Manter",
-      "deactivateConfirm": "Inativar {name}? A pessoa perde o acesso agora e a vaga volta a ficar livre.",
-      "deactivateYes": "Inativar",
-      "deactivateNo": "Manter",
       "resent": "Convite reenviado.",
       "resendShort": "Reenviar"
     },
@@ -1971,6 +1962,98 @@
       "count_finance": "{count, plural, =0 {Nenhum lançamento} one {# lançamento} other {# lançamentos}}",
       "count_sales": "{count, plural, =0 {Nenhuma venda} one {# venda} other {# vendas}}",
       "cancelReason": "Paciente excluído"
+    },
+    "return": {
+      "breadcrumb": "Pacientes",
+      "title": "Precisam de retorno",
+      "subtitle": "Quem está sem voltar há algum tempo, com a última visita e o último contacto.",
+      "views": {
+        "label": "Vista",
+        "queue": "Fila",
+        "board": "Quadro"
+      },
+      "chips": {
+        "label": "Filtrar por tempo sem visita",
+        "countLabel": "{count, plural, one {# paciente} other {# pacientes}}",
+        "queue": "60 dias ou mais",
+        "90_plus": "90 dias ou mais",
+        "60_90": "60 a 89 dias",
+        "30_60": "30 a 59 dias",
+        "0_30": "Até 29 dias",
+        "inactive": "Inativos"
+      },
+      "bucket": {
+        "0_30": "Até 29 dias",
+        "30_60": "30 a 59 dias",
+        "60_90": "60 a 89 dias",
+        "90_plus": "90 dias ou mais",
+        "inactive": "Inativo"
+      },
+      "search": {
+        "label": "Pesquisar pelo nome do paciente",
+        "placeholder": "Pesquisar pelo nome",
+        "submit": "Pesquisar",
+        "clear": "Limpar pesquisa"
+      },
+      "professional": {
+        "label": "Profissional",
+        "all": "Todos os profissionais"
+      },
+      "empty": {
+        "title": "Nada na fila",
+        "description": "Quando um paciente passar 60 dias sem visita, aparece aqui.",
+        "chip": "Ninguém nesta faixa.",
+        "search": "Nenhum paciente com esse nome nesta faixa."
+      },
+      "groups": {
+        "scheduled": "Já têm marcação",
+        "needContact": "Precisam de contacto"
+      },
+      "visitedToday": "Última visita hoje",
+      "daysAgo": "{days, plural, one {Última visita há # dia} other {Última visita há # dias}}",
+      "nextContact": "Próximo contacto em {date}",
+      "openDetails": "Abrir detalhes de {name}",
+      "contact": {
+        "none": "Sem contacto registado",
+        "today": "Último contacto hoje",
+        "days": "{days, plural, one {Último contacto há # dia} other {Último contacto há # dias}}"
+      },
+      "panel": {
+        "close": "Fechar",
+        "whatsapp": "WhatsApp",
+        "call": "Ligar",
+        "data": "Ver ficha",
+        "schedule": "Marcar atendimento",
+        "noPhone": "Este paciente não tem telefone.",
+        "nextTitle": "Próximo contacto",
+        "nextEmpty": "Nenhuma data marcada.",
+        "nextHint": "Hoje ou uma data futura. Deixe vazio para limpar.",
+        "markNext": "Marcar data",
+        "clearNext": "Limpar data",
+        "nextSaved": "Próximo contacto guardado.",
+        "registerTitle": "Registar contacto",
+        "channel": "Canal",
+        "channels": {
+          "whatsapp": "WhatsApp",
+          "phone": "Telefone",
+          "email": "E-mail",
+          "other": "Outro"
+        },
+        "outcome": "O que aconteceu",
+        "outcomeHint": "Opcional, até 200 caracteres.",
+        "registered": "Contacto registado.",
+        "register": "Registar contacto"
+      },
+      "errors": {
+        "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+        "forbidden": "Não tem permissão para fazer isto.",
+        "patientNotFound": "Paciente não encontrado nesta clínica.",
+        "invalidChannel": "Escolha um canal.",
+        "outcomeTooLong": "O resultado passa de 200 caracteres.",
+        "invalidDay": "Escolha hoje ou uma data futura.",
+        "review": "Verifique os campos assinalados.",
+        "generic": "Não foi possível guardar. Tente novamente."
+      }
     }
   },
   "agenda": {
@@ -2323,7 +2406,6 @@
       "submit": "Bloquear horário",
       "save": "Guardar",
       "remove": "Eliminar",
-      "confirmRemove": "Eliminar mesmo",
       "close": "Fechar",
       "blocked": "Bloqueado",
       "cardLabel": "Bloqueio de {name}, {start} às {end}",
@@ -3015,6 +3097,69 @@
       "missing_columns": "Faltam as colunas Nome e Telemóvel. Utilize o modelo sem alterar os títulos.",
       "empty_file": "O ficheiro não tem nenhuma linha preenchida.",
       "nothing_to_import": "Nenhuma linha pode ser importada."
+    }
+  },
+  "confirmations": {
+    "holidayDelete": {
+      "title": "Eliminar feriado",
+      "text": "O feriado «{name}» será eliminado do calendário da clínica.",
+      "yes": "Eliminar"
+    },
+    "holidayRemove": {
+      "title": "Retirar feriado",
+      "text": "O feriado «{name}» deixará de contar nos horários e na agenda da clínica. Pode restaurá-lo depois.",
+      "yes": "Retirar"
+    },
+    "categoryArchive": {
+      "title": "Arquivar categoria",
+      "text": "A categoria «{name}» deixa de aparecer nas escolhas dos novos lançamentos. Os lançamentos que já a usam continuam como estão.",
+      "yes": "Arquivar"
+    },
+    "channelArchive": {
+      "title": "Arquivar canal de origem",
+      "text": "O canal «{name}» deixa de aparecer nas escolhas dos novos registos. Os pacientes que já o usam continuam como estão.",
+      "yes": "Arquivar"
+    },
+    "insuranceDeactivate": {
+      "title": "Desativar subsistema ou seguro",
+      "text": "«{name}» deixa de aparecer nas escolhas dos novos registos. Os pacientes que já o usam continuam como estão.",
+      "yes": "Desativar"
+    },
+    "paymentOff": {
+      "title": "Desativar forma de pagamento",
+      "text": "«{name}» deixa de ser aceite nas novas cobranças. As cobranças e os recebimentos que já existem não mudam.",
+      "yes": "Desativar"
+    },
+    "serviceInactivate": {
+      "title": "Inativar serviço",
+      "text": "O serviço «{name}» deixa de aparecer para novas marcações e vendas. O que já foi marcado ou vendido continua como está.",
+      "yes": "Inativar"
+    },
+    "appointmentCancel": {
+      "title": "Desmarcar marcação",
+      "text": "A marcação de {patient} será desmarcada. Se houver cobrança pendente, ela continua no financeiro até a eliminar.",
+      "yes": "Desmarcar"
+    },
+    "blockDelete": {
+      "title": "Eliminar bloqueio",
+      "text": "O bloqueio será eliminado e o horário volta a ficar livre na agenda.",
+      "textSeries": "Toda a série de bloqueios será eliminada e os horários voltam a ficar livres na agenda.",
+      "yes": "Eliminar"
+    },
+    "roomArchive": {
+      "title": "Arquivar sala",
+      "text": "A sala «{name}» deixa de aparecer nas escolhas das novas marcações. O que já foi marcado nela continua como está.",
+      "yes": "Arquivar"
+    },
+    "memberInactivate": {
+      "title": "Inativar pessoa",
+      "text": "{name} perde o acesso à clínica. O histórico fica guardado e pode reativá-la depois.",
+      "yes": "Inativar"
+    },
+    "inviteCancel": {
+      "title": "Anular convite",
+      "text": "O convite enviado para {email} deixa de valer.",
+      "yes": "Anular convite"
     }
   }
 }

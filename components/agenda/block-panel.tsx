@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { createBlocks, deleteBlock, updateBlock } from '@/lib/agenda/block-actions'
 import { INITIAL_BLOCK_STATE, REASON_MAX, type BlockState } from '@/lib/agenda/block-schema'
 import { countBlockOccurrences } from '@/lib/agenda/blocks'
@@ -75,6 +76,7 @@ export function BlockPanel({
 }) {
   const t = useTranslations('agenda.blocks')
   const tw = useTranslations('agenda.weekdaysShort')
+  const tc = useTranslations('confirmations')
   const clinic = useRenderedClinic()
   const id = useId()
   const existing = state.kind === 'existing' ? state.block : null
@@ -296,8 +298,6 @@ export function BlockPanel({
               value={scope}
               onChange={(e) => {
                 setScope(e.target.value as 'one' | 'series')
-                // A confirmação valia para o alcance anterior.
-                setRemoving(false)
               }}
             >
               <NativeSelectOption value="one">{t('scope.one')}</NativeSelectOption>
@@ -307,15 +307,34 @@ export function BlockPanel({
           </Field>
         ) : null}
 
+        {removing ? (
+          <ConfirmDialog
+            testId="block-confirm"
+            title={tc('blockDelete.title')}
+            description={tc(
+              existing?.seriesId && scope === 'series'
+                ? 'blockDelete.textSeries'
+                : 'blockDelete.text',
+            )}
+            confirmLabel={tc('blockDelete.yes')}
+            pending={pending}
+            onClose={() => setRemoving(false)}
+            onConfirm={() => {
+              setRemoving(false)
+              remove()
+            }}
+          />
+        ) : null}
+
         {canDelete ? (
           <Button
             type="button"
             variant="outline"
             className="self-start text-danger"
             disabled={pending}
-            onClick={removing ? remove : () => setRemoving(true)}
+            onClick={() => setRemoving(true)}
           >
-            {removing ? t('confirmRemove') : t('remove')}
+            {t('remove')}
           </Button>
         ) : null}
       </div>

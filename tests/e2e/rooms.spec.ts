@@ -2,6 +2,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
+import { accept, dismiss, expectConfirm } from './helpers/confirm'
 
 // Os testes mexem nas salas das clínicas do seed: um de cada vez.
 test.describe.configure({ mode: 'serial' })
@@ -92,7 +93,18 @@ test('arquivar tira a sala da lista e libera o nome', async ({ page }) => {
   const card = page.getByTestId('room-card').filter({ hasText: 'Sala Velha' })
   await card.getByTestId('room-menu').click()
   await card.getByTestId('room-archive').click()
-  await card.getByTestId('room-archive-confirm').click()
+  await expectConfirm(page, 'Sala Velha')
+  await dismiss(page)
+  // O foco volta ao botão "…" que abriu o menu, não se perde no corpo da página.
+  await expect(card.getByTestId('room-menu')).toBeFocused()
+  await expect(card).toBeVisible()
+  const [kept] = await db<{ archived_at: string | null }>(
+    "select archived_at from public.rooms where name = 'Sala Velha'",
+  )
+  expect(kept.archived_at).toBeNull()
+  await card.getByTestId('room-menu').click()
+  await card.getByTestId('room-archive').click()
+  await accept(page, ptPT.confirmations.roomArchive.yes)
   await expect(page.getByTestId('room-card')).toHaveCount(0)
   const [row] = await db<{ archived_at: string | null }>(
     "select archived_at from public.rooms where name = 'Sala Velha'",

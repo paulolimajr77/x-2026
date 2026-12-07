@@ -6,6 +6,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
 import { createTempMember, removeTempMember, type TempMember } from './helpers/temp-member'
+import { accept } from './helpers/confirm'
 
 // Os testes mexem nas mesmas clínicas: um de cada vez.
 test.describe.configure({ mode: 'serial' })
@@ -176,6 +177,7 @@ test('botões (confirmar horários, retirar feriado) não agem na outra clínica
 
   const holidays = page.getByTestId('card-holidays')
   await holidays.getByRole('button', { name: ptPT.hours.holidays.remove }).first().click()
+  await accept(page, ptPT.confirmations.holidayRemove.yes)
   await expect.soft(refused(holidays)).toBeVisible()
   expect(await snapshot()).toEqual(before)
 })
@@ -192,6 +194,7 @@ test('botões (desligar forma de pagamento, arquivar sala) não agem na outra cl
 
   await switchInOtherTab(context, B)
   await remove.click()
+  await accept(page, ptPT.confirmations.paymentOff.yes)
   await expect.soft(refused(page)).toBeVisible()
   expect(await snapshot()).toEqual(before)
 
@@ -200,7 +203,7 @@ test('botões (desligar forma de pagamento, arquivar sala) não agem na outra cl
   await page.getByTestId('room-menu').click()
   await page.getByTestId('room-archive').click()
   await switchInOtherTab(context, B)
-  await page.getByTestId('room-archive-confirm').click()
+  await accept(page, ptPT.confirmations.roomArchive.yes)
   await expect(page.getByRole('alert').filter({ hasText: CHANGED })).toBeVisible()
   expect(await snapshot()).toEqual(before)
 })

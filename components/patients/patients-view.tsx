@@ -90,7 +90,7 @@ export function PatientsView({
       key: 'needReturn',
       label: t('headerMenu.needReturn'),
       description: t('headerMenu.needReturnDescription'),
-      href: listHref({ q: '', filter: 'need_return', page: 1 }),
+      href: '/pacientes/retorno',
     },
   ]
 

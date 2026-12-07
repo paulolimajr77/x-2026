@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl'
 import { useActionState, useId, useState, useTransition } from 'react'
 import { keepValues } from '@/components/forms/keep-values'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { RowMenu } from '@/components/layout/RowMenu'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
@@ -94,6 +95,8 @@ export function CategoriesPanel({
   const [menu, setMenu] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  const [confirming, setConfirming] = useState<CategoryOption | null>(null)
+  const tc = useTranslations('confirmations')
 
   const setArchived = (id: string, archived: boolean) =>
     startTransition(async () => {
@@ -113,6 +116,21 @@ export function CategoriesPanel({
     >
       <div className="flex flex-col gap-3" data-testid="categories-panel">
         {error ? <Alert variant="danger">{message(error)}</Alert> : null}
+        {confirming ? (
+          <ConfirmDialog
+            testId="category-confirm"
+            returnFocusLabel={t('categories.menu', { name: categoryLabel(confirming) })}
+            title={tc('categoryArchive.title')}
+            description={tc('categoryArchive.text', { name: categoryLabel(confirming) })}
+            confirmLabel={tc('categoryArchive.yes')}
+            pending={pending}
+            onClose={() => setConfirming(null)}
+            onConfirm={() => {
+              setArchived(confirming.id, true)
+              setConfirming(null)
+            }}
+          />
+        ) : null}
         {editing === 'new' ? (
           <NameForm kind={kind} category={null} onClose={() => setEditing(null)} />
         ) : null}
@@ -148,7 +166,11 @@ export function CategoriesPanel({
                       <DropdownMenuItem
                         variant={category.archived ? 'default' : 'destructive'}
                         disabled={pending}
-                        onSelect={() => setArchived(category.id, !category.archived)}
+                        onSelect={() =>
+                          category.archived
+                            ? setArchived(category.id, false)
+                            : setConfirming(category)
+                        }
                       >
                         {category.archived ? t('categories.reactivate') : t('categories.archive')}
                       </DropdownMenuItem>

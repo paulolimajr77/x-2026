@@ -3,6 +3,7 @@ import { Pencil, Plus, Wallet } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 import { SettingsHeader } from '@/components/settings/SettingsHeader'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -33,6 +34,8 @@ export function PaymentMethodsView({
 }) {
   const t = useTranslations('paymentSettings')
   const tm = useTranslations('paymentMethods')
+  const tc = useTranslations('confirmations')
+  const [turningOff, setTurningOff] = useState<{ key: string; name: string } | null>(null)
   const clinic = useRenderedClinic()
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -98,7 +101,9 @@ export function PaymentMethodsView({
               checked={m.accepted}
               aria-busy={pending}
               aria-label={t('toggle', { name })}
-              onCheckedChange={(value) => change(m.key, value)}
+              onCheckedChange={(value) =>
+                value ? change(m.key, true) : setTurningOff({ key: m.key, name })
+              }
             />
           </>
         ) : null}
@@ -108,6 +113,20 @@ export function PaymentMethodsView({
 
   return (
     <>
+      {turningOff ? (
+        <ConfirmDialog
+          testId="method-confirm"
+          title={tc('paymentOff.title')}
+          description={tc('paymentOff.text', { name: turningOff.name })}
+          confirmLabel={tc('paymentOff.yes')}
+          pending={pending}
+          onClose={() => setTurningOff(null)}
+          onConfirm={() => {
+            change(turningOff.key, false)
+            setTurningOff(null)
+          }}
+        />
+      ) : null}
       <SettingsHeader
         title={t('title')}
         subtitle={<span data-testid="payment-notice">{t('notice')}</span>}

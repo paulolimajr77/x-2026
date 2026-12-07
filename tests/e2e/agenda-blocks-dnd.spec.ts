@@ -4,6 +4,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
 import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
+import { accept, dismiss, expectConfirm } from './helpers/confirm'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -210,9 +211,13 @@ test('excluir a série tira os cinco bloqueios', async ({ page }) => {
   const panel = side(page)
   // Pedir para excluir "só este" e trocar para a série não pode apagar tudo num clique.
   await panel.getByRole('button', { name: b.remove, exact: true }).click()
+  await expectConfirm(page, ptPT.confirmations.blockDelete.text)
+  await dismiss(page)
+  expect(await blocks()).toBeGreaterThan(1)
   await panel.getByLabel(b.scope.label, { exact: true }).selectOption('series')
   await panel.getByRole('button', { name: b.remove, exact: true }).click()
-  await panel.getByRole('button', { name: b.confirmRemove, exact: true }).click()
+  await expectConfirm(page, ptPT.confirmations.blockDelete.textSeries)
+  await accept(page, ptPT.confirmations.blockDelete.yes)
   await expect(page.getByTestId('agenda-notice')).toHaveText(b.removed)
   // Fica só o bloqueio avulso do dia 17.
   expect(await blocks()).toBe(1)

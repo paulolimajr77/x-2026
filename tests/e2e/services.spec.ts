@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import ptBR from '../../messages/pt-BR.json' with { type: 'json' }
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
+import { accept, dismiss, expectConfirm } from './helpers/confirm'
 
 // Os testes mexem nos serviços das duas clínicas do seed: um de cada vez.
 test.describe.configure({ mode: 'serial' })
@@ -217,6 +218,12 @@ test('editar: muda o preço e inativa pelo menu "…"; o filtro Inativos mostra 
   await page.getByTestId('service-row-Avaliação').click()
   await page.getByRole('button', { name: m.edit.menu }).click()
   await page.getByRole('menuitem', { name: m.edit.inactivate }).click()
+  await expectConfirm(page, 'Avaliação')
+  await dismiss(page)
+  await expect(page.getByTestId('service-dialog')).toBeVisible()
+  await page.getByRole('button', { name: m.edit.menu }).click()
+  await page.getByRole('menuitem', { name: m.edit.inactivate }).click()
+  await accept(page, ptPT.confirmations.serviceInactivate.yes)
   await expect(page.getByTestId('service-dialog')).toHaveCount(0)
   await page.getByRole('button', { name: /^Inativos/ }).click()
   await expect(page.getByTestId('service-row-Avaliação')).toContainText(m.status.inactive)

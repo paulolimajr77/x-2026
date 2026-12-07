@@ -6,6 +6,7 @@ import { db } from './helpers/db'
 import { ensurePlatformAdmin } from './helpers/platform-admin'
 import { createTempMember, removeTempMember, type TempMember } from './helpers/temp-member'
 import { totp } from './helpers/totp'
+import { accept, confirmModal, dismiss, expectConfirm } from './helpers/confirm'
 
 const DEV_PASSWORD = 'senha-dev-local-123'
 
@@ -527,16 +528,18 @@ test('editar membro tem "Inativar pessoa", com confirmação; em si mesmo não a
     await expect(panel).toHaveCount(0)
 
     await other.getByRole('button', { name: ptPT.team.actions.edit, exact: true }).click()
-    // A confirmação abre com o foco no "não"; desistir devolve o foco a quem abriu.
+    // A janela de confirmação abre com o foco em "Cancelar"; desistir devolve o foco a quem abriu.
     const opener = panel.getByTestId('team-edit-deactivate')
     await opener.click()
-    const keep = panel.getByRole('button', { name: ptPT.team.actions.deactivateNo, exact: true })
-    await expect(keep).toBeFocused()
-    await keep.click()
+    await expectConfirm(page, TEAM_OTHER.email)
+    await expect(
+      confirmModal(page).getByRole('button', { name: 'Cancelar', exact: true }),
+    ).toBeFocused()
+    await dismiss(page)
     await expect(opener).toBeFocused()
 
     await panel.getByTestId('team-edit-deactivate').click()
-    await panel.getByTestId('team-edit-deactivate-yes').click()
+    await accept(page, ptPT.confirmations.memberInactivate.yes)
     await expect(panel).toHaveCount(0)
     await expect(other.getByTestId('team-status')).toHaveText(ptPT.team.status.inactive)
     const [row] = await db<{ status: string }>(
