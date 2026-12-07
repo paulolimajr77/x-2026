@@ -10,6 +10,8 @@
 --  - app.sales_before_update: a senha de ajuste (1.10d) passa a deixar mudar a quantidade.
 --  - public.record_print: registra cada impressão da ficha e do painel da venda (§15b).
 --  - public.sale_installments devolve também o id do lançamento.
+--  - Lançamento ligado a uma venda ("Novo lançamento" do painel) tem de ser do mesmo paciente
+--    e, ao nascer, de venda não cancelada (app.finance_entries_sale_match).
 -- Nenhuma tabela nova.
 
 -- ---------------------------------------------------------------------------
@@ -660,3 +662,42 @@ comment on function public.sale_installments(uuid, uuid) is
 revoke all on function public.sale_installments(uuid, uuid)
   from public, anon, authenticated, service_role;
 grant execute on function public.sale_installments(uuid, uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Lançamento ligado a uma venda: mesmo paciente; venda cancelada não recebe lançamento novo.
+-- security definer porque lê a venda, que nem todo mundo que lança no financeiro lê.
+-- ---------------------------------------------------------------------------
+create or replace function app.finance_entries_sale_match()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_patient uuid;
+  v_cancelled timestamptz;
+begin
+  if new.sale_id is null or app.is_trusted_db_role() then
+    return new;
+  end if;
+  select s.patient_id, s.cancelled_at into v_patient, v_cancelled
+    from public.sales s
+   where s.id = new.sale_id and s.organization_id = new.organization_id;
+  if not found then
+    return new; -- a chave estrangeira composta recusa
+  end if;
+  if new.patient_id is distinct from v_patient then
+    raise exception using errcode = '23514', message = 'sale_patient_mismatch';
+  end if;
+  if tg_op = 'INSERT' and v_cancelled is not null then
+    raise exception using errcode = '23514', message = 'sale_cancelled';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function app.finance_entries_sale_match() from public, anon, authenticated, service_role;
+
+create trigger finance_entries_sale_match
+  before insert or update of patient_id, sale_id on public.finance_entries
+  for each row execute function app.finance_entries_sale_match();

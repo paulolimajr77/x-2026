@@ -41,6 +41,10 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['invalid_total', 'invalidTotal'],
   ['sale_bound_professional', 'saleBoundProfessional'],
   ['status_via_record', 'forbidden'],
+  ['quantity_below_used', 'quantityBelowUsed'],
+  ['plan_quantity_locked', 'planQuantityLocked'],
+  ['nothing_to_change', 'nothingToChange'],
+  ['invalid_quantity', 'invalidValue'],
 ]
 
 function dbFailure(error: DbError, orgId: string): SaleUpdateState {
@@ -151,6 +155,58 @@ export async function changeSaleProfessional(
   return { ok: true, error: null }
 }
 
+const AdjustSale = z.object({
+  // Nulo = mantém (quem não vê os valores só muda as sessões).
+  totalCents: z.number().int().positive().max(1_000_000_000).nullable(),
+  quantity: z.number().int().positive().max(1000).nullable(),
+  reason: z.string().trim().min(5).max(200),
+  expectedUpdatedAt: z.string().min(1).max(40),
+})
+
+/**
+ * Muda o total e/ou as sessões da venda pelo painel (1.29), com justificativa. O banco
+ * (public.adjust_sale) confere a permissão, a versão vista, o recebido, as sessões usadas e grava
+ * o ajuste com o autor; o que já foi recebido não muda.
+ */
+export async function adjustSale(
+  renderedOrgId: string,
+  saleId: string,
+  input: unknown,
+): Promise<SaleUpdateState> {
+  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+  if (!org) return fail(refusal)
+  if (!(await checkPermission('sales.edit')).allowed) return fail('forbidden')
+  if (!UUID_RE.test(saleId)) return fail('invalidValue')
+  const parsed = AdjustSale.safeParse(input)
+  if (!parsed.success) {
+    const reason = parsed.error.issues.some((i) => i.path[0] === 'reason')
+    return fail(reason ? 'reasonRequired' : 'invalidValue')
+  }
+  const { totalCents, quantity, reason, expectedUpdatedAt } = parsed.data
+  if (totalCents === null && quantity === null) return fail('nothingToChange')
+  if (totalCents !== null && !(await checkPermission('sales.finance_view')).allowed) {
+    return fail('forbidden')
+  }
+
+  const client = await createAuditedServerClient()
+  if (!client) return fail('forbidden')
+  const { error } = await client.rpc('adjust_sale', {
+    p_org: org.id,
+    p_sale_id: saleId,
+    p_total_cents: totalCents,
+    p_quantity: quantity,
+    p_reason: reason,
+    p_expected_updated_at: expectedUpdatedAt,
+  })
+  if (error) return dbFailure(error, org.id)
+
+  revalidatePath('/vendas')
+  revalidatePath('/vendas/acabando')
+  revalidatePath('/pacientes')
+  revalidatePath('/financeiro/lancamentos')
+  return { ok: true, error: null }
+}
+
 export type SalePanelAppointment = {
   id: string
   /** Instante do atendimento, ISO. */
@@ -181,6 +237,18 @@ export type SalePanelData = {
   change: SaleProfessionalChange | null
   /** Ajustes da venda (troca de profissional, preço), do mais antigo ao mais novo. */
   adjustments: SaleAdjustment[]
+  /** Sessões da venda e quantas já foram usadas ou estão agendadas (o mínimo do ajuste). */
+  quantity: number
+  usedOrScheduled: number
+  /** Valores do Resumo; nulos sem `sales.finance_view`. */
+  fullPriceCents: number | null
+  discountCents: number | null
+  totalCents: number | null
+  paymentMode: SaleProfessionalChange['paymentMode']
+  paymentMethodName: string | null
+  /** Pode ajustar sessões (sales.edit) e o total (sales.edit + sales.finance_view). */
+  canAdjust: boolean
+  canAdjustTotal: boolean
 }
 
 export type SaleProfessionalChange = {
@@ -209,10 +277,14 @@ export type SaleAdjustment = {
   toProfessional: string | null
   fromTotalCents: number | null
   toTotalCents: number | null
+  fromQuantity: number | null
+  toQuantity: number | null
   reason: string
 }
 
 export type SalePanelInstallment = {
+  /** Id do lançamento (tocar abre o lançamento; "Registrar" recebe a próxima). */
+  entryId: string
   n: number
   count: number
   state: 'paid' | 'overdue' | 'upcoming'
@@ -226,6 +298,7 @@ type InstallmentRow = {
   state: SalePanelInstallment['state']
   amount_cents: number | null
   due_date: string | null
+  entry_id: string
 }
 
 export type SalePanelResult = { ok: true; data: SalePanelData } | { ok: false; error: string }
@@ -244,7 +317,10 @@ type SaleRow = {
   service_pack_id: string | null
   quantity: number
   total_cents: number
+  full_price_cents: number
+  discount_cents: number
   payment_mode: SaleProfessionalChange['paymentMode']
+  payment_method: string | null
 }
 
 type AdjustmentRow = {
@@ -291,7 +367,7 @@ export async function getSalePanelData(
     client
       .from('sales')
       .select(
-        'id, kind, sold_on, valid_until, period_end, sales_owner_user_id, cancelled_at, updated_at, professional_user_id, service_id, service_pack_id, quantity, total_cents, payment_mode',
+        'id, kind, sold_on, valid_until, period_end, sales_owner_user_id, cancelled_at, updated_at, professional_user_id, service_id, service_pack_id, quantity, total_cents, full_price_cents, discount_cents, payment_mode, payment_method',
       )
       .eq('id', saleId)
       .eq('organization_id', org.id)
@@ -385,6 +461,7 @@ export async function getSalePanelData(
   const cents = (v: unknown) => (typeof v === 'number' || typeof v === 'string' ? Number(v) : null)
 
   const panelInstallments = ((installments.data ?? []) as InstallmentRow[]).map((i) => ({
+    entryId: i.entry_id,
     n: i.n,
     count: i.count,
     state: i.state,
@@ -460,6 +537,19 @@ export async function getSalePanelData(
         }
   }
 
+  // Nome da forma de pagamento da venda (só para o Resumo; sem permissão de valores, oculto).
+  let paymentMethodName: string | null = null
+  if (seesMoney && row.payment_method) {
+    const method = await client
+      .from('org_payment_methods')
+      .select('name')
+      .eq('organization_id', org.id)
+      .eq('method_key', row.payment_method)
+      .maybeSingle()
+    paymentMethodName = method.data?.name ?? null
+  }
+  const cancelledSale = row.cancelled_at !== null
+
   return {
     ok: true,
     data: {
@@ -492,8 +582,19 @@ export async function getSalePanelData(
         toProfessional: nameOf(a.after?.professional_user_id),
         fromTotalCents: seesMoney ? cents(a.before?.total_cents) : null,
         toTotalCents: seesMoney ? cents(a.after?.total_cents) : null,
+        fromQuantity: cents(a.before?.quantity),
+        toQuantity: cents(a.after?.quantity),
         reason: a.reason,
       })),
+      quantity: row.quantity,
+      usedOrScheduled: appts.filter((a) => a.status !== 'cancelled').length,
+      fullPriceCents: seesMoney ? Number(row.full_price_cents) : null,
+      discountCents: seesMoney ? Number(row.discount_cents) : null,
+      totalCents: seesMoney ? Number(row.total_cents) : null,
+      paymentMode: row.payment_mode,
+      paymentMethodName,
+      canAdjust: canEdit && !cancelledSale,
+      canAdjustTotal: canEdit && seesMoney && !cancelledSale,
     },
   }
 }

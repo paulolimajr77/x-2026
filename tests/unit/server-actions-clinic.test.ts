@@ -20,6 +20,7 @@ import * as clinic from '@/lib/clinic/actions'
 import * as hours from '@/lib/clinic/hours-actions'
 import * as payments from '@/lib/clinic/payment-actions'
 import * as finance from '@/lib/finance/actions'
+import * as entryPanel from '@/lib/finance/entry-panel-actions'
 import * as importing from '@/lib/import/actions'
 import * as patients from '@/lib/patients/actions'
 import * as returns from '@/lib/patients/return-actions'
@@ -140,6 +141,9 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     createPaymentMethod: (o) => payments.createPaymentMethod(o, 'Cheque'),
     renamePaymentMethod: (o) => payments.renamePaymentMethod(o, 'mbway', 'MB'),
   },
+  'lib/finance/entry-panel-actions.ts': {
+    getEntryPanelData: (o) => entryPanel.getEntryPanelData(o, ID),
+  },
   'lib/finance/actions.ts': {
     createEntry: (o) => finance.createEntry(o, 'expense', ANY, form()),
     updateEntry: (o) => finance.updateEntry(o, ID, ANY, form()),
@@ -202,6 +206,13 @@ const PROTECTED: Record<string, Record<string, Call>> = {
         professionalId: ID,
         totalCents: null,
         reason: 'Férias do profissional',
+        expectedUpdatedAt: '2027-01-01T00:00:00Z',
+      }),
+    adjustSale: (o) =>
+      salesList.adjustSale(o, ID, {
+        totalCents: 12000,
+        quantity: null,
+        reason: 'Sessão extra combinada',
         expectedUpdatedAt: '2027-01-01T00:00:00Z',
       }),
   },

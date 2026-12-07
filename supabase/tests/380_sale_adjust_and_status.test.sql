@@ -4,7 +4,7 @@
 -- (public.record_print). Inclui isolamento A x B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(48);
+select plan(51);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -327,6 +327,37 @@ select is(
      from public.sale_installments(pg_temp.a(), pg_temp.sid('02')) i),
   (select array_agg(e.id order by e.id) from public.finance_entries e where e.sale_id = pg_temp.sid('02')),
   'parcelas da venda com o id de cada lançamento');
+reset role;
+
+-- "Novo lançamento" no painel da venda: só do mesmo paciente e em venda ativa.
+insert into public.patients (id, organization_id, full_name) values
+  ('f3800000-0000-4000-8000-0000000000a2', 'a3800000-0000-4000-8000-00000000000a', 'Outro Paciente');
+select pg_temp.act_as('1');
+set local role authenticated;
+select lives_ok(
+  $$insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date,
+      category_id, patient_id, sale_id)
+    values (pg_temp.a(), 'income', 'Sessão extra', 1500, '2030-07-10',
+      (select c.id from public.finance_categories c where c.organization_id = pg_temp.a()
+        and c.kind = 'income' and c.default_key = 'sales'),
+      'f3800000-0000-4000-8000-0000000000a1', pg_temp.sid('01'))$$,
+  'lançamento novo ligado à venda do mesmo paciente');
+select throws_like(
+  $$insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date,
+      category_id, patient_id, sale_id)
+    values (pg_temp.a(), 'income', 'Sessão extra', 1500, '2030-07-10',
+      (select c.id from public.finance_categories c where c.organization_id = pg_temp.a()
+        and c.kind = 'income' and c.default_key = 'sales'),
+      'f3800000-0000-4000-8000-0000000000a2', pg_temp.sid('01'))$$,
+  '%sale_patient_mismatch%', 'lançamento de outro paciente não entra na venda');
+select throws_like(
+  $$insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date,
+      category_id, patient_id, sale_id)
+    values (pg_temp.a(), 'income', 'Sessão extra', 1500, '2030-07-10',
+      (select c.id from public.finance_categories c where c.organization_id = pg_temp.a()
+        and c.kind = 'income' and c.default_key = 'sales'),
+      'f3800000-0000-4000-8000-0000000000a1', pg_temp.sid('04'))$$,
+  '%sale_cancelled%', 'venda cancelada não recebe lançamento novo');
 reset role;
 
 -- ---------------------------------------------------------------------------
