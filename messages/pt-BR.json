@@ -991,10 +991,7 @@
     "menu": {
       "open": "Opções da sala {name}",
       "edit": "Editar",
-      "archive": "Arquivar",
-      "archiveConfirm": "Arquivar a sala {name}? Ela deixa de aparecer na agenda.",
-      "archiveYes": "Arquivar",
-      "archiveNo": "Cancelar"
+      "archive": "Arquivar"
     },
     "errors": {
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
@@ -1167,12 +1164,6 @@
       "reactivate": "Reativar",
       "resend": "Reenviar convite",
       "cancelInvite": "Cancelar convite",
-      "cancelInviteConfirm": "Cancelar o convite de {email}? A vaga volta a ficar livre.",
-      "cancelInviteYes": "Cancelar convite",
-      "cancelInviteNo": "Manter",
-      "deactivateConfirm": "Inativar {name}? A pessoa perde o acesso agora e a vaga volta a ficar livre.",
-      "deactivateYes": "Inativar",
-      "deactivateNo": "Manter",
       "resent": "Convite reenviado.",
       "resendShort": "Reenviar"
     },
@@ -2217,7 +2208,6 @@
       "submit": "Bloquear horário",
       "save": "Salvar",
       "remove": "Excluir",
-      "confirmRemove": "Excluir mesmo",
       "close": "Fechar",
       "blocked": "Bloqueado",
       "cardLabel": "Bloqueio de {name}, {start} às {end}",
@@ -2860,7 +2850,7 @@
       "yes": "Inativar"
     },
     "inviteCancel": {
-      "title": "Cancelar convite",
+      "title": "Anular convite",
       "text": "O convite enviado para {email} deixa de valer.",
       "yes": "Anular convite"
     }
