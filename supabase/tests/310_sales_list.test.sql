@@ -252,10 +252,11 @@ values
    'e3100000-0000-4000-8000-0000000000a1', 'package', 4, null, null, null,
    pg_temp.today() + 40, 4000, 0, 4000, 1000, 'upfront', pg_temp.today() - 20,
    gen_random_uuid(), null, null),
-  -- Pacote do paciente do colega, com 1 restante: entra, mas "só os meus" não vê o nome.
+  -- Pacote do paciente do colega, com 1 restante (vendido depois das outras vendas dele, para não
+  -- ser substituído por uma mais nova): entra, mas "só os meus" não vê o nome.
   (pg_temp.sid('0211'), pg_temp.a(), pg_temp.pid('a2'),
-   'e3100000-0000-4000-8000-0000000000a1', 'package', 3, null, null, null, null,
-   3000, 0, 3000, 1000, 'upfront', pg_temp.today() - 20, gen_random_uuid(), null, null);
+   'e3100000-0000-4000-8000-0000000000a1', 'package', 1, null, null, null, null,
+   1000, 0, 1000, 1000, 'upfront', '2031-01-01', gen_random_uuid(), null, null);
 
 insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
     starts_at, duration_min, charge_kind, status, sale_id)

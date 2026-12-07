@@ -137,7 +137,7 @@ begin
       select
         count(*) filter (where f.status = 'pending') as pending_count,
         count(*) filter (where f.status = 'paid') as paid_count,
-        coalesce(sum(f.amount_cents) filter (where f.status = 'pending'), 0) as pending_cents
+        coalesce(sum(f.amount_cents) filter (where f.status = 'pending'), 0)::bigint as pending_cents
       from public.finance_entries f
       where f.organization_id = s.organization_id
         and f.sale_id = s.id
@@ -252,7 +252,7 @@ begin
       select
         count(*) filter (where f.status = 'pending') as pending_count,
         count(*) filter (where f.status = 'paid') as paid_count,
-        coalesce(sum(f.amount_cents) filter (where f.status = 'pending'), 0) as pending_cents
+        coalesce(sum(f.amount_cents) filter (where f.status = 'pending'), 0)::bigint as pending_cents
       from public.finance_entries f
       where f.organization_id = s.organization_id
         and f.sale_id = s.id
