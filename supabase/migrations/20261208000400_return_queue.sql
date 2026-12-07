@@ -58,6 +58,10 @@ create trigger patient_contact_logs_before_insert
   before insert on public.patient_contact_logs
   for each row execute function app.patient_contact_logs_before_insert();
 
+create trigger zz_guard_immutable_keys
+  before update on public.patient_contact_logs
+  for each row execute function app.guard_immutable_keys('id', 'organization_id', 'contacted_at', 'created_by');
+
 select app.enable_audit('public.patient_contact_logs');
 
 -- ---------------------------------------------------------------------------

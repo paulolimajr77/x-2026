@@ -42,7 +42,7 @@ select is_empty(
 -- 4. As tabelas desta tarefa existem (os testes acima não passam "por vazio").
 select tables_are(
   'public',
-  array['organizations', 'memberships', 'org_modules', 'permission_catalog', 'roles', 'role_permissions', 'platform_admins', 'clinic_profiles', 'rooms', 'business_hours', 'org_settings', 'clinic_holidays', 'services', 'service_package_tiers', 'service_plan_terms', 'org_payment_methods', 'clinic_appearance', 'user_profiles', 'patients', 'lead_channels', 'insurances', 'appointments', 'finance_categories', 'finance_entries', 'sales', 'agenda_blocks', 'import_jobs'],
+  array['organizations', 'memberships', 'org_modules', 'permission_catalog', 'roles', 'role_permissions', 'platform_admins', 'clinic_profiles', 'rooms', 'business_hours', 'org_settings', 'clinic_holidays', 'services', 'service_package_tiers', 'service_plan_terms', 'org_payment_methods', 'clinic_appearance', 'user_profiles', 'patients', 'lead_channels', 'insurances', 'appointments', 'finance_categories', 'finance_entries', 'sales', 'agenda_blocks', 'import_jobs', 'patient_contact_logs'],
   'public tem exatamente as tabelas esperadas'
 );
 
@@ -75,7 +75,8 @@ select is_empty(
 -- INSERT/UPDATE em finance_categories (finance.edit; categoria se arquiva) e
 -- INSERT/UPDATE/DELETE em finance_entries (a RLS exige as permissões do financeiro ou da ficha) e
 -- INSERT/UPDATE em sales (a RLS exige sales.create / sales.edit / sales.cancel; venda não se apaga) e
--- INSERT em import_jobs (registro das importações; a RLS exige system.import).
+-- INSERT em import_jobs (registro das importações; a RLS exige system.import) e em
+-- patient_contact_logs (contatos com o paciente; a RLS exige patients.edit).
 select is_empty(
   $$ select c.relname::text || ':' || p.priv
        from pg_class c
@@ -100,7 +101,7 @@ select is_empty(
         and not (c.relname = 'finance_categories' and p.priv in ('INSERT', 'UPDATE'))
         and not (c.relname = 'finance_entries' and p.priv in ('INSERT', 'UPDATE', 'DELETE'))
         and not (c.relname = 'sales' and p.priv in ('INSERT', 'UPDATE'))
-        and not (c.relname = 'import_jobs' and p.priv = 'INSERT') $$,
+        and not (c.relname in ('import_jobs', 'patient_contact_logs') and p.priv = 'INSERT') $$,
   'authenticated só tem SELECT em relação de public (fora a gestão de perfis, os dados da clínica, a aparência, o horário, os feriados, os serviços, as salas, as formas de pagamento, o perfil da própria pessoa e os pacientes com as suas listas, a agenda e o financeiro)'
 );
 select ok(
