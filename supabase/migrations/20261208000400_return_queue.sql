@@ -145,6 +145,7 @@ begin
          where a.organization_id = p_org
            and a.patient_id = p.id
            and a.status = 'done'
+           and a.starts_at <= now()
          order by a.starts_at desc, a.id desc
          limit 1
       ) lv on true
@@ -198,7 +199,8 @@ grant execute on function public.return_queue(uuid, uuid) to authenticated;
 -- ---------------------------------------------------------------------------
 -- Marcar o próximo contato. security invoker: a RLS de patients decide se a linha existe para
 -- quem chama (sem patients.edit, nenhuma linha é atualizada). Não revela se o paciente existe:
--- 0 linhas vira patient_not_found. Data de ontem (no fuso da clínica) é recusada; nulo limpa.
+-- 0 linhas vira patient_not_found. Data de ontem (no fuso da clínica) ou a mais de cinco anos é recusada; paciente arquivado não
+-- é encontrado; nulo limpa.
 -- ---------------------------------------------------------------------------
 create function public.set_patient_next_contact(p_org uuid, p_patient_id uuid, p_day date)
 returns void
@@ -219,7 +221,7 @@ begin
     select o.timezone into v_zone from public.organizations o where o.id = p_org;
     v_zone := coalesce(v_zone, 'UTC');
     v_today := (now() at time zone v_zone)::date;
-    if p_day < v_today then
+    if p_day < v_today or p_day > v_today + 1826 then
       raise exception using errcode = '22023', message = 'invalid_day';
     end if;
   end if;
@@ -227,7 +229,8 @@ begin
   update public.patients p
      set next_contact_on = p_day
    where p.id = p_patient_id
-     and p.organization_id = p_org;
+     and p.organization_id = p_org
+     and p.archived_at is null;
   get diagnostics v_count = row_count;
 
   if v_count = 0 then
