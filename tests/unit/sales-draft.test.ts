@@ -23,6 +23,7 @@ const service: SaleServiceOption = {
   tiers: [{ minQty: 5, unitCents: 13000 }],
   terms: [],
   packs: [],
+  professionalRows: { professionals: [], packPrices: [] },
 }
 const ctx = { service, tiers: service.tiers, terms: service.terms, tz: TZ, today: '2027-03-01' }
 

@@ -32,6 +32,8 @@ export function WhenSection({
   onRoom,
   occupancy,
   errors,
+  professionalHint,
+  professionalLocked = false,
 }: {
   professionals: SalePerson[]
   professionalId: string
@@ -51,6 +53,10 @@ export function WhenSection({
   /** Ocupação de cada sala no horário; nula enquanto não se sabe. */
   occupancy: RoomUse[] | null
   errors: Partial<Record<'professional' | 'date' | 'time' | 'duration', string>>
+  /** Dica abaixo do profissional (ex.: "Pacote com Ana Costa", 1.10d). */
+  professionalHint?: string
+  /** Pacote preso: o profissional vem fixo. */
+  professionalLocked?: boolean
 }) {
   const t = useTranslations('agenda.schedule.when')
   const id = useId()
@@ -75,6 +81,7 @@ export function WhenSection({
           name="professional_id"
           value={professionalId}
           aria-invalid={errors.professional ? true : undefined}
+          disabled={professionalLocked}
           onChange={(e) => onProfessional(e.target.value)}
         >
           <NativeSelectOption value="">{t('chooseProfessional')}</NativeSelectOption>
@@ -84,9 +91,13 @@ export function WhenSection({
             </NativeSelectOption>
           ))}
         </NativeSelect>
+        {professionalLocked ? (
+          <input type="hidden" name="professional_id" value={professionalId} />
+        ) : null}
         {professionals.length === 0 ? (
           <FieldDescription>{t('noProfessionals')}</FieldDescription>
         ) : null}
+        {professionalHint ? <FieldDescription>{professionalHint}</FieldDescription> : null}
         {errors.professional ? <FieldError>{errors.professional}</FieldError> : null}
       </Field>
       <div className="grid grid-cols-2 gap-3 max-tab:grid-cols-1">

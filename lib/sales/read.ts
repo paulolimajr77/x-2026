@@ -80,60 +80,89 @@ export async function loadSaleOptions(
   can: { schedule: boolean; createPatient: boolean; manageLists: boolean },
 ): Promise<SaleOptions> {
   const today = todayIn(org.timezone)
-  const [services, tiers, terms, methods, directory, rooms, channels, insurances, tm, packs] =
-    await Promise.all([
-      db
-        .from('services')
-        .select(
-          'id, name, duration_min, is_group_class, sells_package, sells_plan, single_price_cents, package_discount_enabled, plan_sessions_per_week',
-        )
-        .eq('organization_id', org.id)
-        .eq('status', 'active')
-        .order('name'),
-      db
-        .from('service_package_tiers')
-        .select('service_id, min_qty, unit_price_cents')
-        .eq('organization_id', org.id),
-      db
-        .from('service_plan_terms')
-        .select('service_id, months, monthly_price_cents')
-        .eq('organization_id', org.id),
-      db
-        .from('org_payment_methods')
-        .select('method_key, accepted, name')
-        .eq('organization_id', org.id),
-      db.rpc('org_directory', { p_org: org.id }),
-      db
-        .from('rooms')
-        .select('id, name')
-        .eq('organization_id', org.id)
-        .is('archived_at', null)
-        .order('name'),
-      can.createPatient
-        ? db
-            .from('lead_channels')
-            .select('id, default_key, name, archived_at')
-            .eq('organization_id', org.id)
-            .order('name')
-        : null,
-      can.createPatient
-        ? db
-            .from('insurances')
-            .select('id, name, active')
-            .eq('organization_id', org.id)
-            .order('name')
-        : null,
-      getTranslations('paymentMethods'),
-      db
-        .from('service_packs')
-        .select('id, service_id, sessions, total_cents, active, sort')
-        .eq('organization_id', org.id)
-        .eq('active', true),
-    ])
+  const [
+    services,
+    tiers,
+    terms,
+    methods,
+    directory,
+    rooms,
+    channels,
+    insurances,
+    tm,
+    packs,
+    serviceProfessionals,
+    packPrices,
+  ] = await Promise.all([
+    db
+      .from('services')
+      .select(
+        'id, name, duration_min, is_group_class, sells_package, sells_plan, single_price_cents, package_discount_enabled, plan_sessions_per_week',
+      )
+      .eq('organization_id', org.id)
+      .eq('status', 'active')
+      .order('name'),
+    db
+      .from('service_package_tiers')
+      .select('service_id, min_qty, unit_price_cents')
+      .eq('organization_id', org.id),
+    db
+      .from('service_plan_terms')
+      .select('service_id, months, monthly_price_cents')
+      .eq('organization_id', org.id),
+    db
+      .from('org_payment_methods')
+      .select('method_key, accepted, name')
+      .eq('organization_id', org.id),
+    db.rpc('org_directory', { p_org: org.id }),
+    db
+      .from('rooms')
+      .select('id, name')
+      .eq('organization_id', org.id)
+      .is('archived_at', null)
+      .order('name'),
+    can.createPatient
+      ? db
+          .from('lead_channels')
+          .select('id, default_key, name, archived_at')
+          .eq('organization_id', org.id)
+          .order('name')
+      : null,
+    can.createPatient
+      ? db.from('insurances').select('id, name, active').eq('organization_id', org.id).order('name')
+      : null,
+    getTranslations('paymentMethods'),
+    db
+      .from('service_packs')
+      .select('id, service_id, sessions, total_cents, active, sort')
+      .eq('organization_id', org.id)
+      .eq('active', true),
+    db
+      .from('service_professionals')
+      .select('service_id, user_id, single_price_cents')
+      .eq('organization_id', org.id),
+    db
+      .from('service_pack_prices')
+      .select('pack_id, user_id, total_cents')
+      .eq('organization_id', org.id),
+  ])
   if (services.error) fail('os serviços', services.error)
   if (tiers.error) fail('as faixas', tiers.error)
   if (terms.error) fail('as vigências', terms.error)
   if (packs.error) fail('os packs', packs.error)
+  if (serviceProfessionals.error) fail('quem faz cada serviço', serviceProfessionals.error)
+  if (packPrices.error) fail('os preços por profissional', packPrices.error)
+  const listed = (serviceProfessionals.data ?? []) as {
+    service_id: string
+    user_id: string
+    single_price_cents: number | null
+  }[]
+  const packRows = (packs.data ?? []) as PackRow[]
+  const priceRows = (packPrices.data ?? []) as {
+    pack_id: string
+    user_id: string
+    total_cents: number
+  }[]
   if (methods.error) fail('as formas de pagamento', methods.error)
   if (directory.error) fail('a equipe', directory.error)
   if (rooms.error) fail('as salas', rooms.error)
@@ -177,10 +206,25 @@ export async function loadSaleOptions(
         .filter((x) => x.service_id === s.id)
         .map((x) => ({ months: x.months, monthlyPriceCents: Number(x.monthly_price_cents) }))
         .sort((a, b) => a.months - b.months),
-      packs: ((packs.data ?? []) as PackRow[])
+      packs: packRows
         .filter((x) => x.service_id === s.id)
         .map(toPack)
         .sort((a, b) => a.sort - b.sort || a.sessions - b.sessions),
+      professionalRows: {
+        professionals: listed
+          .filter((x) => x.service_id === s.id)
+          .map((x) => ({
+            userId: x.user_id,
+            singlePriceCents: x.single_price_cents === null ? null : Number(x.single_price_cents),
+          })),
+        packPrices: priceRows
+          .filter((x) => packRows.some((p) => p.id === x.pack_id && p.service_id === s.id))
+          .map((x) => ({
+            packId: x.pack_id,
+            userId: x.user_id,
+            totalCents: Number(x.total_cents),
+          })),
+      },
     })),
     methods: clinicPaymentMethods(org.country, methods.data ?? [])
       .filter((m) => m.accepted)

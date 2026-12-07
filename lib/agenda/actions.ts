@@ -85,6 +85,8 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['sale_service_mismatch', 'saleUnavailable'],
   ['sale_charge_mismatch', 'saleUnavailable'],
   ['invalid_professional', 'invalidProfessional'],
+  ['professional_not_in_service', 'professionalNotInService'],
+  ['sale_bound_professional', 'saleBoundProfessional'],
   ['invalid_sales_owner', 'invalidOwner'],
   ['status_via_record', 'statusViaRecord'],
   ['status_reason_required', 'reasonRequired'],
@@ -137,6 +139,7 @@ type ChargeRow = {
   period_end: string | null
   sold_on: string
   sales_owner_user_id: string | null
+  professional_user_id: string | null
 }
 
 /** Agenda o atendimento com a cobrança escolhida. Com avisos no horário, devolve-os sem gravar. */
@@ -251,6 +254,8 @@ function revalidateAppointments() {
 export type ChargeChoice = ChargeOption & {
   /** A venda tem responsável (quem recebe a comissão de venda). */
   hasOwner: boolean
+  /** Pacote preso a este profissional (1.10d); nulo = qualquer um que faça o serviço. */
+  professionalId: string | null
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -288,6 +293,7 @@ export async function getChargeOptions(
       periodEnd: row.period_end,
       soldOn: row.sold_on,
       hasOwner: row.sales_owner_user_id !== null,
+      professionalId: row.professional_user_id,
     })),
   }
 }

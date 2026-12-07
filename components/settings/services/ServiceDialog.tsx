@@ -11,10 +11,12 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { deleteService, saveService, setServiceStatus } from '@/lib/services/actions'
 import { FIELD_STEP, parseServiceDraft, type ServiceDraft } from '@/lib/services/schema'
+import { ProfessionalsStep } from './ProfessionalsStep'
 import { BasicsSection, SellSection, ValuesSection, type FieldContext } from './ServiceFields'
 
-type Step = 1 | 2 | 3
-const STEP_KEYS = ['basics', 'sell', 'values'] as const
+type Step = 1 | 2 | 3 | 4
+const STEP_KEYS = ['basics', 'sell', 'values', 'professionals'] as const
+const LAST: Step = 4
 
 type Props = {
   mode: 'create' | 'edit'
@@ -103,7 +105,7 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
   }
 
   const primary = () => {
-    if (mode === 'edit' || step === 3) return submit()
+    if (mode === 'edit' || step === LAST) return submit()
     // Avançar: só trava pelos erros do passo atual.
     if (!parsed.ok && firstErrorStep(parsed.fieldErrors, step) !== null) {
       setShowErrors(true)
@@ -224,7 +226,7 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
       </div>
     ) : (
       <p className="mt-1 text-xs text-muted-foreground">
-        {t('wizard.stepOf', { current: step, total: 3 })}
+        {t('wizard.stepOf', { current: step, total: LAST })}
       </p>
     )
 
@@ -233,10 +235,10 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
       role="progressbar"
       aria-label={t('wizard.progress')}
       aria-valuemin={1}
-      aria-valuemax={3}
+      aria-valuemax={LAST}
       aria-valuenow={step}
-      aria-valuetext={t('wizard.stepOf', { current: step, total: 3 })}
-      className="mb-4 grid grid-cols-3 gap-2"
+      aria-valuetext={t('wizard.stepOf', { current: step, total: LAST })}
+      className="mb-4 grid grid-cols-4 gap-2 max-tab:grid-cols-2"
     >
       {STEP_KEYS.map((key, i) => (
         <div key={key} className="min-w-0">
@@ -254,7 +256,7 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
       ? pending
         ? t('edit.saving')
         : t('edit.save')
-      : step < 3
+      : step < LAST
         ? t('wizard.next')
         : pending
           ? t('wizard.creating')
@@ -281,6 +283,16 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
       {step === 1 ? <BasicsSection {...sections} /> : null}
       {step === 2 ? <SellSection {...sections} /> : null}
       {step === 3 ? <ValuesSection {...sections} /> : null}
+      {step === 4 ? (
+        <ProfessionalsStep
+          draft={draft}
+          patch={patch}
+          error={fieldError('professionals')}
+          professionals={ctx.professionals}
+          currency={ctx.currency}
+          locale={ctx.locale}
+        />
+      ) : null}
     </>
   )
 

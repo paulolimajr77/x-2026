@@ -19,6 +19,10 @@ export type ScheduleService = {
   singlePriceCents: number | null
   /** Vende-se só em pacote (sem avulso): sem venda, o Agendar avisa e oferece vender (1.10c). */
   packageOnly: boolean
+  /** Quem faz o serviço (1.10d); nulo = todos os profissionais. */
+  professionalIds: string[] | null
+  /** Preço avulso próprio de cada profissional (1.10d); quem não está aqui usa o do serviço. */
+  professionalPrices: Record<string, number>
 }
 
 export type ScheduleOptions = {
@@ -33,6 +37,22 @@ export type ScheduleOptions = {
   /** Pode vender pacote a partir do Agendar ("Vender pacote"). */
   canSell: boolean
   patientForm: SalePatientForm | null
+}
+
+/** Quem faz o serviço e o avulso próprio de cada um (lista vazia = todos, sem preço próprio). */
+function serviceProfessionalsOf(
+  rows: readonly { service_id: string; user_id: string; single_price_cents: number | null }[],
+  serviceId: string,
+): Pick<ScheduleService, 'professionalIds' | 'professionalPrices'> {
+  const mine = rows.filter((r) => r.service_id === serviceId)
+  const professionalPrices: Record<string, number> = {}
+  for (const r of mine) {
+    if (r.single_price_cents !== null) professionalPrices[r.user_id] = Number(r.single_price_cents)
+  }
+  return {
+    professionalIds: mine.length === 0 ? null : mine.map((r) => r.user_id),
+    professionalPrices,
+  }
 }
 
 function fail(what: string, error: { message: string }): never {
@@ -54,36 +74,51 @@ export async function loadScheduleOptions(
   if (!grant) return null
   const createPatient = permission === 'agenda.create' && grants.has('patients.create')
   const today = todayIn(org.timezone)
-  const [services, directory, rooms, channels, insurances] = await Promise.all([
-    db
-      .from('services')
-      .select('id, name, duration_min, sells_single, sells_package, single_price_cents')
-      .eq('organization_id', org.id)
-      .eq('status', 'active')
-      .order('name'),
-    db.rpc('org_directory', { p_org: org.id }),
-    db
-      .from('rooms')
-      .select('id, name')
-      .eq('organization_id', org.id)
-      .is('archived_at', null)
-      .order('name'),
-    createPatient
-      ? db
-          .from('lead_channels')
-          .select('id, default_key, name, archived_at')
-          .eq('organization_id', org.id)
-          .order('name')
-      : null,
-    createPatient
-      ? db.from('insurances').select('id, name, active').eq('organization_id', org.id).order('name')
-      : null,
-  ])
+  const [services, directory, rooms, channels, insurances, serviceProfessionals] =
+    await Promise.all([
+      db
+        .from('services')
+        .select('id, name, duration_min, sells_single, sells_package, single_price_cents')
+        .eq('organization_id', org.id)
+        .eq('status', 'active')
+        .order('name'),
+      db.rpc('org_directory', { p_org: org.id }),
+      db
+        .from('rooms')
+        .select('id, name')
+        .eq('organization_id', org.id)
+        .is('archived_at', null)
+        .order('name'),
+      createPatient
+        ? db
+            .from('lead_channels')
+            .select('id, default_key, name, archived_at')
+            .eq('organization_id', org.id)
+            .order('name')
+        : null,
+      createPatient
+        ? db
+            .from('insurances')
+            .select('id, name, active')
+            .eq('organization_id', org.id)
+            .order('name')
+        : null,
+      db
+        .from('service_professionals')
+        .select('service_id, user_id, single_price_cents')
+        .eq('organization_id', org.id),
+    ])
   if (services.error) fail('os serviços', services.error)
   if (directory.error) fail('a equipe', directory.error)
   if (rooms.error) fail('as salas', rooms.error)
   if (channels?.error) fail('os canais', channels.error)
   if (insurances?.error) fail('os convênios', insurances.error)
+  if (serviceProfessionals.error) fail('quem faz cada serviço', serviceProfessionals.error)
+  const listed = (serviceProfessionals.data ?? []) as {
+    service_id: string
+    user_id: string
+    single_price_cents: number | null
+  }[]
 
   const professionals = (
     directory.data as {
@@ -115,6 +150,7 @@ export async function loadScheduleOptions(
       singlePriceCents:
         s.sells_single && s.single_price_cents !== null ? Number(s.single_price_cents) : null,
       packageOnly: s.sells_package && !s.sells_single,
+      ...serviceProfessionalsOf(listed, s.id),
     })),
     professionals,
     rooms: (rooms.data ?? []) as SalePerson[],

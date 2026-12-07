@@ -242,3 +242,66 @@ describe('parseServiceDraft: packs prontos (1.10c)', () => {
     expect(emptyDraft('BR').packs).toEqual([])
   })
 })
+
+describe('parseServiceDraft: profissionais (1.10d)', () => {
+  const fisio = (professionals: ServiceDraft['professionals']) =>
+    base({
+      sellsPackage: true,
+      singlePrice: '60',
+      packs: [{ sessions: '5', total: '300', active: true }],
+      professionals,
+    })
+
+  it('serviço novo começa sem ninguém marcado (todos fazem)', () => {
+    expect(emptyDraft('PT').professionals).toEqual([])
+  })
+
+  it('quem faz, com avulso próprio (vazio = o do serviço) e valor de pack', () => {
+    const r = parseServiceDraft(
+      fisio([
+        { userId: 'ana', singlePrice: '', packs: { '5': '300' } },
+        { userId: 'rui', singlePrice: '120', packs: { '5': '500' } },
+      ]),
+      'pt-PT',
+      'PT',
+    )
+    expect(r.ok && r.value.professionals).toEqual([
+      { user_id: 'ana', single_price_cents: null, packs: [{ sessions: 5, total_cents: 30000 }] },
+      { user_id: 'rui', single_price_cents: 12000, packs: [{ sessions: 5, total_cents: 50000 }] },
+    ])
+  })
+
+  it('valor de pack vazio fica fora (vale o do pack)', () => {
+    const r = parseServiceDraft(
+      fisio([{ userId: 'ana', singlePrice: '', packs: { '5': '' } }]),
+      'pt-PT',
+      'PT',
+    )
+    expect(r.ok && r.value.professionals).toEqual([
+      { user_id: 'ana', single_price_cents: null, packs: [] },
+    ])
+  })
+
+  it('pack do profissional acima de avulso dele x sessões é erro', () => {
+    expect(errorsOf(fisio([{ userId: 'ana', singlePrice: '', packs: { '5': '301' } }]))).toEqual({
+      professionals: 'pack_above_full_price',
+    })
+  })
+
+  it('avulso próprio inválido é erro', () => {
+    expect(errorsOf(fisio([{ userId: 'ana', singlePrice: '0', packs: {} }]))).toEqual({
+      professionals: 'moneyPositive',
+    })
+  })
+
+  it('sem pacote, os valores de pack não vão', () => {
+    const r = parseServiceDraft(
+      base({ professionals: [{ userId: 'ana', singlePrice: '', packs: { '5': '300' } }] }),
+      'pt-PT',
+      'PT',
+    )
+    expect(r.ok && r.value.professionals).toEqual([
+      { user_id: 'ana', single_price_cents: null, packs: [] },
+    ])
+  })
+})
