@@ -10,6 +10,7 @@ const plan = (over: Partial<EndingInput> = {}): EndingInput => ({
   periodEnd: null,
   validUntil: null,
   remaining: 0,
+  lastUsedOn: null,
   ...over,
 })
 
@@ -19,6 +20,7 @@ const pkg = (over: Partial<EndingInput> = {}): EndingInput => ({
   periodEnd: null,
   validUntil: null,
   remaining: 3,
+  lastUsedOn: null,
   ...over,
 })
 
@@ -102,6 +104,56 @@ describe('isEnding — desqualificadores', () => {
   it('venda mais nova nunca entra', () => {
     expect(isEnding(plan({ periodEnd: '2027-03-20' }), TODAY, true)).toBe(false)
     expect(isEnding(pkg({ remaining: 0 }), TODAY, true)).toBe(false)
+  })
+})
+
+describe('isEnding — pacote todo usado depois de 60 dias', () => {
+  it('última sessão há 59 dias ainda entra', () => {
+    expect(isEnding(pkg({ remaining: 0, lastUsedOn: '2027-01-15' }), TODAY, false)).toBe(true)
+  })
+
+  it('última sessão há 60 dias sai', () => {
+    expect(isEnding(pkg({ remaining: 0, lastUsedOn: '2027-01-14' }), TODAY, false)).toBe(false)
+  })
+
+  it('última sessão há mais de 60 dias sai', () => {
+    expect(isEnding(pkg({ remaining: 0, lastUsedOn: '2026-12-01' }), TODAY, false)).toBe(false)
+  })
+
+  it('sessão usada hoje ainda entra', () => {
+    expect(isEnding(pkg({ remaining: 0, lastUsedOn: TODAY }), TODAY, false)).toBe(true)
+  })
+
+  it('a data de validade não segura um pacote todo usado há 60 dias', () => {
+    expect(
+      isEnding(
+        pkg({ remaining: 0, lastUsedOn: '2027-01-14', validUntil: '2027-03-20' }),
+        TODAY,
+        false,
+      ),
+    ).toBe(false)
+  })
+
+  it('pacote com sessões sobrando não usa a regra', () => {
+    expect(isEnding(pkg({ remaining: 2, lastUsedOn: '2026-12-01' }), TODAY, false)).toBe(false)
+  })
+
+  it('pacote todo usado sem data de sessão continua na janela', () => {
+    expect(isEnding(pkg({ remaining: 0, lastUsedOn: null }), TODAY, false)).toBe(true)
+  })
+
+  it('data de última sessão malformada não tira o pacote', () => {
+    expect(isEnding(pkg({ remaining: 0, lastUsedOn: '2026-02-30' }), TODAY, false)).toBe(true)
+  })
+
+  it('a regra não vale para plano', () => {
+    expect(
+      isEnding(
+        plan({ periodEnd: '2027-03-20', remaining: 0, lastUsedOn: '2026-12-01' }),
+        TODAY,
+        false,
+      ),
+    ).toBe(true)
   })
 })
 
