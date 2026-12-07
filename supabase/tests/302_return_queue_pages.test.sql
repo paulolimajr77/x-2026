@@ -229,25 +229,26 @@ select results_eq(
 
 -- ===========================================================================
 -- (c) Pacote terminado: serviço e data da última sessão
+-- (a fila inteira, até 200: o paciente 01, com 61 dias, cai fora da 1ª página de 50)
 -- ===========================================================================
 select is(
-  (select ended_package_service from public.return_queue(pg_temp.a())
+  (select ended_package_service from public.return_queue(pg_temp.a(), null, 200, 0)
     where patient_id = pg_temp.pid('0001')),
   'Fisioterapia', 'quem tem pacote terminado recebe o nome do serviço');
 select is(
-  (select ended_package_last_on from public.return_queue(pg_temp.a())
+  (select ended_package_last_on from public.return_queue(pg_temp.a(), null, 200, 0)
     where patient_id = pg_temp.pid('0001')),
   pg_temp.lisbon_day(-61), 'e a data da última sessão usada');
 select is(
-  (select ended_package_service from public.return_queue(pg_temp.a())
+  (select ended_package_service from public.return_queue(pg_temp.a(), null, 200, 0)
     where patient_id = pg_temp.pid('0002')),
   null::text, 'pacote usado há 59 dias ainda não terminou');
 select is(
-  (select ended_package_service from public.return_queue(pg_temp.a())
+  (select ended_package_service from public.return_queue(pg_temp.a(), null, 200, 0)
     where patient_id = pg_temp.pid('0003')),
   null::text, 'venda mais nova do mesmo serviço tira o selo antes dos 60 dias');
 select is(
-  (select count(*)::int from public.return_queue(pg_temp.a())
+  (select count(*)::int from public.return_queue(pg_temp.a(), null, 200, 0)
     where patient_id = pg_temp.pid('0004') and ended_package_service is not null),
   0, 'quem nunca teve pacote não tem selo');
 
@@ -256,11 +257,11 @@ select is(
 -- ===========================================================================
 select pg_temp.act_as('02');
 select is(
-  (select ended_package_service from public.return_queue(pg_temp.a())
+  (select ended_package_service from public.return_queue(pg_temp.a(), null, 200, 0)
     where patient_id = pg_temp.pid('0001')),
   null::text, 'sem sales.view o serviço do pacote vem nulo');
 select is(
-  (select ended_package_last_on from public.return_queue(pg_temp.a())
+  (select ended_package_last_on from public.return_queue(pg_temp.a(), null, 200, 0)
     where patient_id = pg_temp.pid('0001')),
   null::date, 'sem sales.view a data do pacote vem nula');
 select is(
