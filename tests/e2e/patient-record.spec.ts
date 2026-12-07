@@ -221,6 +221,11 @@ test('inativar e excluir pedem confirmação em janela', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: m.inactivateYes }).click()
   await expect(page.getByText(m.inactive, { exact: true })).toBeVisible()
   await pick(m.activate)
+  // Ativar também pede confirmação (1.26b).
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: ptPT.confirmations.patientActivate.yes })
+    .click()
   await expect(page.getByText(m.active, { exact: true })).toBeVisible()
   await book('2027-03-01T09:00:00Z')
   await page.reload()

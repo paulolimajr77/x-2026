@@ -2284,7 +2284,10 @@
         "paid": "A cobrança desta marcação já foi paga: não se elimina. Para eliminar, volte o movimento a pendente.",
         "cancel": "Cancelar",
         "confirm": "Eliminar marcação"
-      }
+      },
+      "statusBy": "{status} por {name} em {date} às {time}",
+      "statusByAgent": "{status} pelo agente em {date} às {time}",
+      "statusByAssistant": "{status} pelo assistente (confirmado por {name}) em {date} às {time}"
     },
     "cardHint": "Abrir a marcação",
     "blocks": {
@@ -3103,6 +3106,46 @@
       "title": "Reativar subsistema ou seguro",
       "text": "«{name}» volta a aparecer nas escolhas dos novos registos.",
       "yes": "Reativar"
+    },
+    "serviceRestore": {
+      "title": "Reativar serviço",
+      "text": "O serviço «{name}» volta a aparecer para novas marcações e vendas.",
+      "yes": "Reativar"
+    },
+    "memberRestore": {
+      "title": "Reativar pessoa",
+      "text": "{name} volta a ter acesso à clínica.",
+      "yes": "Reativar"
+    },
+    "inviteResend": {
+      "title": "Reenviar convite",
+      "text": "Um novo e-mail de convite será enviado para {email}.",
+      "yes": "Reenviar"
+    },
+    "holidayRestore": {
+      "title": "Devolver feriado",
+      "text": "O feriado «{name}» volta a contar nos horários e na agenda da clínica.",
+      "yes": "Devolver"
+    },
+    "holidayEnable": {
+      "title": "Adicionar feriado",
+      "text": "O feriado «{name}» passa a contar nos horários e na agenda da clínica.",
+      "yes": "Adicionar"
+    },
+    "paymentEnable": {
+      "title": "Ativar forma de pagamento",
+      "text": "«{name}» volta a ser aceite nas novas cobranças.",
+      "yes": "Ativar"
+    },
+    "patientActivate": {
+      "title": "Ativar paciente",
+      "text": "{name} volta a aparecer como paciente ativo.",
+      "yes": "Ativar"
+    },
+    "appointmentStatus": {
+      "title": "Mudar a situação",
+      "text": "Alterar a marcação de «{patient}» em {date} às {time} para {status}?",
+      "yes": "Confirmar"
     }
   }
 }

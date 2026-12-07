@@ -2284,7 +2284,10 @@
         "paid": "A cobrança deste atendimento já foi paga: ele não se exclui. Para excluir, volte o lançamento para pendente.",
         "cancel": "Cancelar",
         "confirm": "Excluir atendimento"
-      }
+      },
+      "statusBy": "{status} por {name} em {date} às {time}",
+      "statusByAgent": "{status} pelo agente em {date} às {time}",
+      "statusByAssistant": "{status} pelo assistente (confirmado por {name}) em {date} às {time}"
     },
     "cardHint": "Abrir o atendimento",
     "blocks": {
@@ -3103,6 +3106,46 @@
       "title": "Reativar convênio",
       "text": "O convênio «{name}» volta a aparecer nas escolhas dos novos cadastros.",
       "yes": "Reativar"
+    },
+    "serviceRestore": {
+      "title": "Reativar serviço",
+      "text": "O serviço «{name}» volta a aparecer para novos agendamentos e vendas.",
+      "yes": "Reativar"
+    },
+    "memberRestore": {
+      "title": "Reativar pessoa",
+      "text": "{name} volta a ter acesso à clínica.",
+      "yes": "Reativar"
+    },
+    "inviteResend": {
+      "title": "Reenviar convite",
+      "text": "Um novo e-mail de convite será enviado para {email}.",
+      "yes": "Reenviar"
+    },
+    "holidayRestore": {
+      "title": "Devolver feriado",
+      "text": "O feriado «{name}» volta a contar nos horários e na agenda da clínica.",
+      "yes": "Devolver"
+    },
+    "holidayEnable": {
+      "title": "Adicionar feriado",
+      "text": "O feriado «{name}» passa a contar nos horários e na agenda da clínica.",
+      "yes": "Adicionar"
+    },
+    "paymentEnable": {
+      "title": "Ativar forma de pagamento",
+      "text": "«{name}» volta a ser aceita nas novas cobranças.",
+      "yes": "Ativar"
+    },
+    "patientActivate": {
+      "title": "Ativar paciente",
+      "text": "{name} volta a aparecer como paciente ativo.",
+      "yes": "Ativar"
+    },
+    "appointmentStatus": {
+      "title": "Mudar a situação",
+      "text": "Marcar o atendimento de «{patient}» em {date} às {time} como {status}?",
+      "yes": "Confirmar"
     }
   }
 }

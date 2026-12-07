@@ -51,7 +51,11 @@ function MemberRow({
   const tc = useTranslations('confirmations')
   const clinic = useRenderedClinic()
   const [menu, setMenu] = useState(false)
-  const [confirm, setConfirm] = useState<'deactivate' | 'cancel' | null>(null)
+  const [confirm, setConfirm] = useState<'deactivate' | 'cancel' | 'reactivate' | 'resend' | null>(
+    null,
+  )
+  // Quem abriu pelo menu "…" recebe o foco de volta no botão do menu.
+  const [fromMenu, setFromMenu] = useState(true)
   const [pending, startTransition] = useTransition()
   const name = member.full_name ?? member.email
   const invited = member.status === 'invited'
@@ -68,7 +72,17 @@ function MemberRow({
       if (result.status === 'error') onMessage({ kind: 'error', text: errorText(result.error) })
       else if (okText) onMessage({ kind: 'ok', text: okText })
     })
-  const resend = () => run(() => resendInvite(clinic, member.membership_id), t('actions.resent'))
+  const ask = (kind: NonNullable<typeof confirm>, menuOpened = true) => {
+    setMenu(false)
+    setFromMenu(menuOpened)
+    setConfirm(kind)
+  }
+  const confirmKey = {
+    cancel: 'inviteCancel',
+    deactivate: 'memberInactivate',
+    reactivate: 'memberRestore',
+    resend: 'inviteResend',
+  } as const
 
   return (
     <TableRow data-testid="team-row" data-status={member.status}>
@@ -86,23 +100,21 @@ function MemberRow({
         {confirm ? (
           <ConfirmDialog
             testId="team-confirm"
-            returnFocusLabel={t('actions.open', { name })}
-            title={tc(confirm === 'cancel' ? 'inviteCancel.title' : 'memberInactivate.title')}
-            description={
-              confirm === 'cancel'
-                ? tc('inviteCancel.text', { email: member.email })
-                : tc('memberInactivate.text', { name })
-            }
-            confirmLabel={tc(confirm === 'cancel' ? 'inviteCancel.yes' : 'memberInactivate.yes')}
+            returnFocusLabel={fromMenu ? t('actions.open', { name }) : undefined}
+            title={tc(`${confirmKey[confirm]}.title`)}
+            description={tc(`${confirmKey[confirm]}.text`, { name, email: member.email })}
+            confirmLabel={tc(`${confirmKey[confirm]}.yes`)}
             pending={pending}
             onClose={() => setConfirm(null)}
-            onConfirm={() =>
-              run(() =>
-                confirm === 'cancel'
-                  ? cancelInvite(clinic, member.membership_id)
-                  : setMemberStatus(clinic, member.membership_id, 'inactive'),
-              )
-            }
+            onConfirm={() => {
+              const id = member.membership_id
+              if (confirm === 'resend') run(() => resendInvite(clinic, id), t('actions.resent'))
+              else if (confirm === 'cancel') run(() => cancelInvite(clinic, id))
+              else
+                run(() =>
+                  setMemberStatus(clinic, id, confirm === 'reactivate' ? 'active' : 'inactive'),
+                )
+            }}
           />
         ) : null}
       </TableCell>
@@ -129,7 +141,12 @@ function MemberRow({
         <TableCell data-actions data-label={t('table.actions')}>
           <div className="flex flex-wrap items-center gap-2">
             {invited ? (
-              <Button type="button" variant="outline" disabled={pending} onClick={resend}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending}
+                onClick={() => ask('resend', false)}
+              >
                 {t('actions.resendShort')}
               </Button>
             ) : (
@@ -151,7 +168,7 @@ function MemberRow({
                       data-testid="team-resend"
                       onSelect={(event) => {
                         event.preventDefault()
-                        resend()
+                        ask('resend')
                       }}
                     >
                       {t('actions.resend')}
@@ -160,8 +177,7 @@ function MemberRow({
                       data-testid="team-cancel-invite"
                       onSelect={(event) => {
                         event.preventDefault()
-                        setMenu(false)
-                        setConfirm('cancel')
+                        ask('cancel')
                       }}
                     >
                       {t('actions.cancelInvite')}
@@ -173,7 +189,7 @@ function MemberRow({
                     data-testid="team-reactivate"
                     onSelect={(event) => {
                       event.preventDefault()
-                      run(() => setMemberStatus(clinic, member.membership_id, 'active'))
+                      ask('reactivate')
                     }}
                   >
                     {t('actions.reactivate')}
@@ -183,8 +199,7 @@ function MemberRow({
                     data-testid="team-deactivate"
                     onSelect={(event) => {
                       event.preventDefault()
-                      setMenu(false)
-                      setConfirm('deactivate')
+                      ask('deactivate')
                     }}
                   >
                     {t('actions.deactivate')}

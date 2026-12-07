@@ -1,5 +1,6 @@
 'use client'
 
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { Eye, EyeOff } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -121,6 +122,8 @@ export function PatientRecordView({
   const [revealed, setRevealed] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<'archive' | 'inactivate' | null>(null)
+  const [activating, setActivating] = useState(false)
+  const tc = useTranslations('confirmations')
   const [pending, startTransition] = useTransition()
   // Com atendimento em aberto a exclusão pede uma segunda confirmação.
   const [second, setSecond] = useState(false)
@@ -298,7 +301,9 @@ export function PatientRecordView({
                 {canEdit ? (
                   <DropdownMenuItem
                     onSelect={() =>
-                      patient.status === 'active' ? setConfirming('inactivate') : toggleStatus()
+                      patient.status === 'active'
+                        ? setConfirming('inactivate')
+                        : setActivating(true)
                     }
                   >
                     {patient.status === 'active' ? label('inactivate') : label('activate')}
@@ -316,6 +321,22 @@ export function PatientRecordView({
       </header>
 
       {error ? <Alert variant="danger">{error}</Alert> : null}
+
+      {activating ? (
+        <ConfirmDialog
+          testId="patient-activate-confirm"
+          returnFocusLabel={label('more')}
+          title={tc('patientActivate.title')}
+          description={tc('patientActivate.text', { name: patient.name })}
+          confirmLabel={tc('patientActivate.yes')}
+          pending={pending}
+          onClose={() => setActivating(false)}
+          onConfirm={() => {
+            setActivating(false)
+            toggleStatus()
+          }}
+        />
+      ) : null}
 
       <Dialog open={confirming !== null} onOpenChange={(open) => !open && close()}>
         <DialogContent
