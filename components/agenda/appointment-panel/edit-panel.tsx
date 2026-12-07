@@ -29,12 +29,14 @@ import {
   type AppointmentState,
 } from '@/lib/agenda/schema'
 import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
+import { needsReason, type ReasonStatus } from '@/lib/agenda/status-reason'
 import { clockTime } from '@/lib/agenda/view'
 import { centsToInput } from '@/lib/money'
 import { ChargeSection } from '../schedule-panel/charge-section'
 import { WhenSection } from '../schedule-panel/when-section'
 import { ownerChoices } from './dialogs'
 import { usePanelError } from './shared'
+import { StatusReasonDialog, type ReasonChoice } from './status-reason-dialog'
 
 const SLOT_FIELDS = ['service_id', 'professional_id', 'date', 'time', 'duration_min'] as const
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -51,6 +53,7 @@ export function EditPanel({
   const t = useTranslations('agenda.panel.editForm')
   const tp = useTranslations('agenda.panel')
   const ts = useTranslations('agenda.status')
+  const tr = useTranslations('agenda.reason')
   const tf = useTranslations('agenda.schedule')
   const clinic = useRenderedClinic()
   const errorText = usePanelError()
@@ -75,6 +78,16 @@ export function EditPanel({
   const [duration, setDuration] = useState(String(original.durationMin))
   const [roomId, setRoomId] = useState(original.room?.id ?? '')
   const [status, setStatus] = useState(original.status)
+  // Trocar para Falta ou Desmarcado abre a janela do motivo; "Cancelar" mantém a situação.
+  const [asking, setAsking] = useState<ReasonStatus | null>(null)
+  const [reason, setReason] = useState<ReasonChoice | null>(null)
+  const chooseStatus = (next: (typeof APPOINTMENT_STATUSES)[number]) => {
+    if (next !== original.status && needsReason(next)) setAsking(next)
+    else {
+      setStatus(next)
+      setReason(null)
+    }
+  }
   const [notes, setNotes] = useState(original.notes ?? '')
   const [owner, setOwner] = useState(original.salesOwner?.id ?? '')
   const [section, setSection] = useState('')
@@ -143,6 +156,8 @@ export function EditPanel({
         <input type="hidden" name="updated_at" value={original.updatedAt} />
         <input type="hidden" name="charge" value={charge} />
         <input type="hidden" name="status" value={status} />
+        <input type="hidden" name="status_reason_id" value={reason?.reasonId ?? ''} />
+        <input type="hidden" name="status_note" value={reason?.note ?? ''} />
         <input type="hidden" name="notes" value={notes} />
         <input type="hidden" name="sales_owner_id" value={owner} />
         <input type="hidden" name="confirm_issues" value={issues.length > 0 ? '1' : ''} />
@@ -263,10 +278,12 @@ export function EditPanel({
                 <Choice
                   label={t('status')}
                   value={status}
-                  onChange={setStatus}
+                  onChange={chooseStatus}
                   options={APPOINTMENT_STATUSES.map((value) => ({ value, label: ts(value) }))}
+                  hint={reason ? `${tr('label')}: ${reason.label}` : undefined}
                 />
               ) : null}
+              {fieldError('reason') ? <FieldError>{fieldError('reason')}</FieldError> : null}
               <Field>
                 <FieldLabel htmlFor={`${formId}-notes`}>{tf('notes')}</FieldLabel>
                 <Textarea
@@ -292,6 +309,20 @@ export function EditPanel({
           </Alert>
         ) : null}
       </form>
+      {asking ? (
+        <StatusReasonDialog
+          status={asking}
+          patient={original.patient.name}
+          date={date}
+          time={time}
+          onClose={() => setAsking(null)}
+          onConfirm={(choice) => {
+            setStatus(asking)
+            setReason(choice)
+            setAsking(null)
+          }}
+        />
+      ) : null}
     </SidePanel>
   )
 }

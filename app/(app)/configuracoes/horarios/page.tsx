@@ -4,6 +4,7 @@ import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { HolidaysCard, type HolidayItem } from '@/components/settings/hours/HolidaysCard'
 import { HoursCard, type DayView } from '@/components/settings/hours/HoursCard'
 import { HoursHeader } from '@/components/settings/hours/HoursHeader'
+import { StatusReasonsCard } from '@/components/settings/hours/StatusReasonsCard'
 import { menuCan } from '@/lib/import/access'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { effectiveHolidays, type ClinicHolidayRow } from '@/lib/clinic/holidays'
@@ -38,7 +39,7 @@ export default async function HoursPage({
   const year = Number.isInteger(asked) && asked >= 2000 && asked <= 2100 ? asked : currentYear
 
   const db = await createSupabaseServerClient()
-  const [hoursRes, holidaysRes, settingsRes] = await Promise.all([
+  const [hoursRes, holidaysRes, settingsRes, reasonsRes] = await Promise.all([
     db
       .from('business_hours')
       .select('weekday, is_open, opens_at, closes_at')
@@ -52,8 +53,15 @@ export default async function HoursPage({
       .select('hours_confirmed_at')
       .eq('organization_id', org.id)
       .maybeSingle(),
+    db
+      .from('appointment_status_reasons')
+      .select('id, label, applies_no_show, applies_cancelled, active, sort')
+      .eq('organization_id', org.id)
+      .is('system_key', null)
+      .order('sort')
+      .order('label'),
   ])
-  for (const res of [hoursRes, holidaysRes, settingsRes]) {
+  for (const res of [hoursRes, holidaysRes, settingsRes, reasonsRes]) {
     if (res.error) throw new Error(`Horários: falha ao ler: ${res.error.message}`)
   }
 
@@ -114,6 +122,16 @@ export default async function HoursPage({
   )
 
   const canEdit = grants.has('clinic_settings.hours_edit')
+  // Sem ver a agenda nem editar, o banco não entrega a lista: o cartão não aparece.
+  const seeReasons = canEdit || grants.has('agenda.view')
+  const reasons = (reasonsRes.data ?? []).map((r) => ({
+    id: r.id as string,
+    label: r.label as string,
+    appliesNoShow: r.applies_no_show as boolean,
+    appliesCancelled: r.applies_cancelled as boolean,
+    active: r.active as boolean,
+    sort: r.sort as number,
+  }))
   return (
     <ClinicScope orgId={org.id}>
       <HoursHeader needsConfirm={canEdit && !settingsRes.data?.hours_confirmed_at} />
@@ -131,6 +149,7 @@ export default async function HoursPage({
           canCreate={grants.has('clinic_settings.holidays_create')}
           canDelete={grants.has('clinic_settings.holidays_delete')}
         />
+        {seeReasons ? <StatusReasonsCard reasons={reasons} canEdit={canEdit} /> : null}
       </div>
     </ClinicScope>
   )

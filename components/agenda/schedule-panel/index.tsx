@@ -7,6 +7,10 @@ import { useTranslations } from 'next-intl'
 import { useActionState, useCallback, useEffect, useId, useState } from 'react'
 import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
+import {
+  StatusReasonDialog,
+  type ReasonChoice,
+} from '@/components/agenda/appointment-panel/status-reason-dialog'
 import { PatientForm } from '@/components/patients/patient-form'
 import { PatientPicker } from '@/components/patients/patient-picker'
 import { NewSalePanel } from '@/components/sales/new-sale-panel'
@@ -40,6 +44,7 @@ import {
   type AppointmentState,
 } from '@/lib/agenda/schema'
 import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
+import { needsReason, type ReasonStatus } from '@/lib/agenda/status-reason'
 import { clockTime } from '@/lib/agenda/view'
 import { centsToInput } from '@/lib/money'
 import type { PatientLabel } from '@/lib/patients/schema'
@@ -79,6 +84,7 @@ export function SchedulePanel({
 }) {
   const t = useTranslations('agenda.schedule')
   const ts = useTranslations('agenda.status')
+  const tr = useTranslations('agenda.reason')
   const clinic = useRenderedClinic()
   const formId = useId()
   const { services, professionals, rooms, money: format } = options
@@ -98,6 +104,16 @@ export function SchedulePanel({
   const [duration, setDuration] = useState('')
   const [roomId, setRoomId] = useState(prefill.roomId ?? '')
   const [status, setStatus] = useState<(typeof APPOINTMENT_STATUSES)[number]>('scheduled')
+  // Falta ou Desmarcado abre a janela do motivo; "Cancelar" mantém a situação anterior.
+  const [asking, setAsking] = useState<ReasonStatus | null>(null)
+  const [reason, setReason] = useState<ReasonChoice | null>(null)
+  const chooseStatus = (next: (typeof APPOINTMENT_STATUSES)[number]) => {
+    if (needsReason(next)) setAsking(next)
+    else {
+      setStatus(next)
+      setReason(null)
+    }
+  }
   const [notes, setNotes] = useState('')
   const [section, setSection] = useState('')
   // A cobrança escolhida à mão vale para o paciente e o serviço em que foi escolhida.
@@ -276,6 +292,8 @@ export function SchedulePanel({
           <input type="hidden" name="charge_kind" value={chargeKind} />
           <input type="hidden" name="sale_id" value={sale?.saleId ?? ''} />
           <input type="hidden" name="status" value={status} />
+          <input type="hidden" name="status_reason_id" value={reason?.reasonId ?? ''} />
+          <input type="hidden" name="status_note" value={reason?.note ?? ''} />
           <input type="hidden" name="notes" value={notes} />
           <input type="hidden" name="confirm_issues" value={issues.length > 0 ? '1' : ''} />
 
@@ -397,9 +415,13 @@ export function SchedulePanel({
                   <Choice
                     label={t('status')}
                     value={status}
-                    onChange={setStatus}
+                    onChange={chooseStatus}
                     options={APPOINTMENT_STATUSES.map((value) => ({ value, label: ts(value) }))}
+                    hint={reason ? `${tr('label')}: ${reason.label}` : undefined}
                   />
+                ) : null}
+                {state.fieldErrors.reason ? (
+                  <FieldError>{errorText(state.fieldErrors.reason)}</FieldError>
                 ) : null}
                 <Field>
                   <FieldLabel htmlFor={`${formId}-notes`}>{t('notes')}</FieldLabel>
@@ -428,6 +450,20 @@ export function SchedulePanel({
           ) : null}
         </form>
       </SidePanel>
+      {asking ? (
+        <StatusReasonDialog
+          status={asking}
+          patient={patient?.full_name ?? null}
+          date={date}
+          time={time}
+          onClose={() => setAsking(null)}
+          onConfirm={(choice) => {
+            setStatus(asking)
+            setReason(choice)
+            setAsking(null)
+          }}
+        />
+      ) : null}
       {creatingPatient && options.patientForm ? (
         <PatientForm
           {...options.patientForm}

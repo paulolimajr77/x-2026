@@ -14,10 +14,12 @@ import type { AppointmentDetail } from '@/lib/agenda/detail'
 import { APPOINTMENT_STATUSES } from '@/lib/agenda/schema'
 import type { AppointmentStatus } from '@/lib/agenda/slots'
 import { statusAuthorLine } from '@/lib/agenda/status-author'
+import { needsReason, reasonLine } from '@/lib/agenda/status-reason'
 import { useDueText } from './finance-tab'
 import type { Open } from '.'
 import { Reminder } from './reminder'
 import { usePanelError } from './shared'
+import { StatusReasonDialog } from './status-reason-dialog'
 
 const ACTION = 'h-auto min-h-14 w-full justify-start gap-3 py-2.5 text-left whitespace-normal'
 
@@ -39,7 +41,7 @@ export function ActionsTab({
     null,
   )
   const [pending, startSaving] = useTransition()
-  // Toda troca de situação passa por uma janela de confirmação (1.26b).
+  // Toda troca de situação passa por uma janela (1.26b); Falta e Desmarcado pedem o motivo (1.27).
   const [asking, setAsking] = useState<AppointmentStatus | null>(null)
   const ta = useTranslations('agenda')
   const tc = useTranslations('confirmations')
@@ -53,13 +55,14 @@ export function ActionsTab({
     detail.money.locale,
     ta,
   )
+  const reason = reasonLine(detail.status, detail.statusReason.label, ta)
 
-  const change = (status: AppointmentStatus) => {
+  const change = (status: AppointmentStatus, choice?: { reasonId: string; note: string }) => {
     setResult(null)
     startSaving(async () => {
       let error: string | null
       try {
-        error = (await setAppointmentStatus(clinic, detail.id, status)).error
+        error = (await setAppointmentStatus(clinic, detail.id, status, choice)).error
       } catch {
         error = 'generic'
       }
@@ -98,23 +101,30 @@ export function ActionsTab({
         </Button>
       ) : null}
 
-      {asking ? (
+      {asking && needsReason(asking) ? (
+        <StatusReasonDialog
+          status={asking}
+          patient={detail.patient.name}
+          date={detail.date}
+          time={detail.time}
+          pending={pending}
+          onClose={() => setAsking(null)}
+          onConfirm={(choice) => {
+            setAsking(null)
+            change(asking, choice)
+          }}
+        />
+      ) : asking ? (
         <ConfirmDialog
           testId="appointment-status-confirm"
-          title={tc(asking === 'cancelled' ? 'appointmentCancel.title' : 'appointmentStatus.title')}
-          description={
-            asking === 'cancelled'
-              ? tc('appointmentCancel.text', { patient: detail.patient.name })
-              : tc('appointmentStatus.text', {
-                  patient: detail.patient.name,
-                  date: `${detail.date.slice(8, 10)}/${detail.date.slice(5, 7)}`,
-                  time: detail.time,
-                  status: ts(asking),
-                })
-          }
-          confirmLabel={tc(
-            asking === 'cancelled' ? 'appointmentCancel.yes' : 'appointmentStatus.yes',
-          )}
+          title={tc('appointmentStatus.title')}
+          description={tc('appointmentStatus.text', {
+            patient: detail.patient.name,
+            date: `${detail.date.slice(8, 10)}/${detail.date.slice(5, 7)}`,
+            time: detail.time,
+            status: ts(asking),
+          })}
+          confirmLabel={tc('appointmentStatus.yes')}
           pending={pending}
           onClose={() => setAsking(null)}
           onConfirm={() => {
@@ -147,6 +157,14 @@ export function ActionsTab({
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
+        {reason ? (
+          <div className="text-sm" data-testid="appointment-status-reason">
+            <p className="font-bold text-ink">{reason}</p>
+            {detail.statusReason.note ? (
+              <p className="break-words text-muted-foreground">{detail.statusReason.note}</p>
+            ) : null}
+          </div>
+        ) : null}
         {author ? (
           <p className="text-xs text-muted-foreground" data-testid="appointment-status-author">
             {author}

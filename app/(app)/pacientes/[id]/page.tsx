@@ -4,6 +4,7 @@ import { PatientEditPanel } from '@/components/patients/record/patient-edit'
 import { RecordQuickActions } from '@/components/patients/record/quick-actions'
 import { PatientRecordView } from '@/components/patients/record/patient-record-view'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
+import { needsReason } from '@/lib/agenda/status-reason'
 import { loadScheduleOptions } from '@/lib/agenda/schedule-options'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
@@ -135,7 +136,7 @@ export default async function PatientRecordPage({
   }
 
   let notice: string | null = null
-  let rows: { id: string; cells: string[]; status: string; hint?: string }[] = []
+  let rows: { id: string; cells: string[]; status: string; hint?: string; reason?: string }[] = []
   // Contagem mostrada no topo da aba; nula quando a lista é parcial.
   let total: number | null = null
   // Totais e contagens dos grupos vêm do banco inteiro, não das linhas mostradas.
@@ -147,7 +148,7 @@ export default async function PatientRecordPage({
       db
         .from('appointments')
         .select(
-          'id, starts_at, status, charge_kind, professional_user_id, service:services(name), room:rooms(name)',
+          'id, starts_at, status, charge_kind, professional_user_id, service:services(name), room:rooms(name), reason:appointment_status_reasons(label)',
           { count: 'exact' },
         )
         .eq('organization_id', org.id)
@@ -159,6 +160,7 @@ export default async function PatientRecordPage({
     if (list.error) fail('os atendimentos', list.error.message)
     const count = list.count ?? 0
     truncated = count > LIMIT
+    const noReason = (await getTranslations('agenda.reason'))('none')
     // Com a agenda "só a minha" a lista é parcial: sem número, e a tela avisa.
     const whole = wholeAgenda
     if (!whole) notice = t('record.partial')
@@ -175,6 +177,9 @@ export default async function PatientRecordPage({
       ],
       status: a.status as string,
       hint: t(`record.charge_${a.charge_kind as 'single'}`),
+      reason: needsReason(a.status as string)
+        ? ((a.reason as unknown as { label: string } | null)?.label ?? noReason)
+        : undefined,
     }))
   } else if (tab === 'finance') {
     const entries = () =>

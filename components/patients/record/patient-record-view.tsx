@@ -77,7 +77,7 @@ type Props = {
   counts: { overdueTitle?: number; upcomingTitle?: number; settledTitle?: number }
   tabs: PatientRecordTab[]
   tab: PatientRecordTab | null
-  rows: { id: string; cells: string[]; status: string; hint?: string }[]
+  rows: { id: string; cells: string[]; status: string; hint?: string; reason?: string }[]
   order: 'asc' | 'desc'
   openAppointments: number
   tabAction: React.ReactNode
@@ -240,6 +240,9 @@ export function PatientRecordView({
                 <Badge variant={STATUS_VARIANT[row.status] ?? 'neutral'}>
                   {label(`status_${row.status}`)}
                 </Badge>
+                {row.reason ? (
+                  <span className="block text-xs text-muted-foreground">{row.reason}</span>
+                ) : null}
               </TableCell>
             </TableRow>
           ))}
