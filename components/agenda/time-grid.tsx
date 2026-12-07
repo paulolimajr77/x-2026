@@ -2,8 +2,14 @@
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
-import { coversBlock, droppedStart, type GridBlock } from '@/lib/agenda/grid-move'
-import { PX_PER_MIN, SLOT, slotMinuteAt, slotWarning } from '@/lib/agenda/grid-hover'
+import {
+  coversBlock,
+  droppedStart,
+  type GridBlock,
+  dropOutcome,
+  type DropRefusal,
+} from '@/lib/agenda/grid-move'
+import { hoverTone, PX_PER_MIN, SLOT, slotMinuteAt, slotWarning } from '@/lib/agenda/grid-hover'
 import {
   agendaKeyReducer,
   cardAt,
@@ -40,6 +46,8 @@ export type GridColumn = {
   capMax?: number
   /** O que esta coluna já diz sobre um horário livre clicado nela. */
   slot?: { day: string; professionalId?: string; roomId?: string }
+  /** Sem `slot`: por que a coluna recusa um cartão solto nela. */
+  refusal?: DropRefusal
   /** Feriado do dia desta coluna: o quadro "+ Agendar" avisa em cinza. */
   holiday?: boolean
   /** Expediente do dia em minutos; nulo = dia sem horário de funcionamento. */
@@ -57,6 +65,8 @@ export type GridActions = {
   canMove?: (appointment: AgendaAppointment) => boolean
   /** Soltou numa coluna que aceita horário. */
   onMove?: (id: string, slot: NonNullable<GridColumn['slot']>, startMin: number) => void
+  /** Soltou numa coluna que não aceita: a tela avisa o motivo. */
+  onRefused?: (refusal: DropRefusal) => void
 }
 
 const HATCH =
@@ -189,7 +199,7 @@ function Column({
   const offset = (bounds.startMin % 60) * PX_PER_MIN
 
   const { slot } = column
-  const { setNode, over, dragging } = useDropColumn(column.key, Boolean(slot))
+  const { setNode, over, dragging } = useDropColumn(column.key, Boolean(slot || column.refusal))
   // Clique no fundo da coluna (não num cartão): o horário em passos de 30 minutos. Quem usa o
   // teclado agenda pelo botão "Agendar" do topo.
   const pick =
@@ -233,7 +243,7 @@ function Column({
       className={cn(
         'relative min-w-0 border-l',
         !dragging && 'overflow-hidden',
-        over && 'bg-primary-soft/40',
+        over && slot && 'bg-primary-soft/40',
         pick && 'cursor-pointer',
       )}
       style={{
@@ -262,9 +272,7 @@ function Column({
           data-warning={warn ?? undefined}
           className={cn(
             'pointer-events-none absolute inset-x-1 overflow-hidden rounded-lg border border-dashed px-1 pt-0.5 text-[0.8em] font-bold',
-            warn
-              ? 'border-muted-foreground bg-card/85 text-muted-foreground'
-              : 'border-brand bg-card/85 text-primary-ink',
+            hoverTone(warn),
           )}
           style={down(bounds, hoverAt, hoverAt + SLOT)}
         >
@@ -348,6 +356,7 @@ export function TimeGrid({
   onBlock,
   canMove,
   onMove,
+  onRefused,
 }: {
   columns: GridColumn[]
   bounds: Bounds
@@ -397,13 +406,20 @@ export function TimeGrid({
     const found = find(id)
     return Boolean(found && movable(found))
   }
+  const land = (id: string, column: GridColumn | undefined, startMin: number) => {
+    const card = find(id)
+    if (!card || !onMove) return
+    const outcome = dropOutcome(column, card, startMin)
+    if (!outcome) return
+    if ('slot' in outcome) onMove(id, outcome.slot, startMin)
+    else onRefused?.(outcome.refusal)
+  }
   const dropped = ({ cardId, columnKey, deltaY }: Dropped) => {
     const card = find(cardId)
-    const slot = columns.find((c) => c.key === columnKey)?.slot
-    if (!card || !slot) return
-    onMove?.(
+    if (!card) return
+    land(
       card.id,
-      slot,
+      columns.find((c) => c.key === columnKey),
       droppedStart(card.startMin, deltaY, PX_PER_MIN, card.durationMin, bounds),
     )
   }
@@ -420,8 +436,7 @@ export function TimeGrid({
       const slot = columns[action.col]?.slot
       if (slot) onSlot?.({ ...slot, time: clockTime(action.min) })
     } else {
-      const slot = columns[action.to.col]?.slot
-      if (slot) onMove?.(action.id, slot, action.to.startMin)
+      land(action.id, columns[action.to.col], action.to.startMin)
     }
   }
 

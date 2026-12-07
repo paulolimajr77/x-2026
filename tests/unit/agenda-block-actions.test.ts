@@ -115,6 +115,7 @@ const block = (extra: Record<string, unknown> = {}) => ({
   // Terça-feira, 16/03/2027, 12:00 às 13:00 em Lisboa.
   starts_at: '2027-03-16T12:00:00+00:00',
   ends_at: '2027-03-16T13:00:00+00:00',
+  updated_at: SEEN,
   ...extra,
 })
 const appointment = (extra: Record<string, unknown> = {}) => ({
@@ -172,6 +173,7 @@ const period = (extra: Record<string, string> = {}) =>
     start_time: '12:00',
     end_date: '2027-03-16',
     end_time: '13:00',
+    seen_updated_at: SEEN,
     ...extra,
   })
 const repeat = (extra: Record<string, string | string[]> = {}) =>
@@ -287,6 +289,37 @@ describe('updateBlock', () => {
     ])
   })
 
+  it('leva a versão lida de cada um e diz quantos mudaram', async () => {
+    db.rows.agenda_blocks = [block({ series_id: OTHER }), block({ id: SALE, series_id: OTHER })]
+    db.rpc.mockImplementation(async () => ({ data: 2, error: null }))
+    const state = await edit({ scope: 'series' })
+    expect(state).toMatchObject({ ok: true, count: 2 })
+    expect(db.rpc.mock.calls[0][1]).toMatchObject({ p_series: OTHER })
+    expect(sent().p_blocks.map((b) => b.updated_at)).toEqual([SEEN, SEEN])
+  })
+
+  it('versão antiga na tela é recusada sem gravar', async () => {
+    db.rows.agenda_blocks = [block({ updated_at: '2027-03-02T09:00:00.000000+00:00' })]
+    expect((await edit()).error).toBe('blockChanged')
+    expect(db.rpc).not.toHaveBeenCalled()
+  })
+
+  it('sem a versão vista não grava', async () => {
+    db.rows.agenda_blocks = [block()]
+    expect((await edit({ seen_updated_at: '' })).error).toBe('blockChanged')
+    expect(db.rpc).not.toHaveBeenCalled()
+  })
+
+  it('série com bloqueio que a pessoa não pode mudar: nada muda, com aviso próprio', async () => {
+    db.rows.agenda_blocks = [block({ series_id: OTHER })]
+    db.rpc.mockImplementation(async () => ({
+      data: null,
+      error: { message: 'series_partial', code: '23514' },
+    }))
+    expect((await edit({ scope: 'series' })).error).toBe('seriesPartial')
+    known('seriesPartial')
+  })
+
   it('na série o dia não muda', async () => {
     db.rows.agenda_blocks = [block({ series_id: OTHER })]
     const state = await edit({ scope: 'series', start_date: '2027-03-17', end_date: '2027-03-17' })
@@ -304,7 +337,7 @@ describe('updateBlock', () => {
 describe('deleteBlock', () => {
   it('apaga só este, na clínica ativa', async () => {
     db.rows.agenda_blocks = [block({ series_id: OTHER })]
-    expect(await deleteBlock(ORG, ID, 'one')).toEqual({ ok: true, error: null })
+    expect(await deleteBlock(ORG, ID, 'one')).toEqual({ ok: true, error: null, count: 1 })
     const removed = queries('agenda_blocks', 'delete')[0]
     expect(removed.filters).toEqual([
       ['eq', 'organization_id', ORG],
@@ -312,10 +345,21 @@ describe('deleteBlock', () => {
     ])
   })
 
-  it('apaga a série', async () => {
+  it('apaga a série inteira pela função do banco e diz quantos', async () => {
     db.rows.agenda_blocks = [block({ series_id: OTHER })]
-    await deleteBlock(ORG, ID, 'series')
-    expect(queries('agenda_blocks', 'delete')[0].filters).toContainEqual(['eq', 'series_id', OTHER])
+    db.rpc.mockImplementation(async () => ({ data: 3, error: null }))
+    expect(await deleteBlock(ORG, ID, 'series')).toEqual({ ok: true, error: null, count: 3 })
+    expect(db.rpc.mock.calls[0]).toEqual(['delete_agenda_series', { p_org: ORG, p_series: OTHER }])
+    expect(queries('agenda_blocks', 'delete')).toHaveLength(0)
+  })
+
+  it('série que só em parte é da pessoa não é apagada', async () => {
+    db.rows.agenda_blocks = [block({ series_id: OTHER })]
+    db.rpc.mockImplementation(async () => ({
+      data: null,
+      error: { message: 'series_partial', code: '23514' },
+    }))
+    expect(await deleteBlock(ORG, ID, 'series')).toEqual({ ok: false, error: 'seriesPartial' })
   })
 
   it('nada apagado (sem alcance) é avisado', async () => {

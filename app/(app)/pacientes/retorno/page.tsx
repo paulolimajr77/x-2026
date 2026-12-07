@@ -8,7 +8,12 @@ import { todayIn } from '@/lib/dates'
 import { waChatLink } from '@/lib/finance/wa-link'
 import { formatPhone } from '@/lib/patients/phone'
 import type { ReturnBucket, ReturnCounts } from '@/lib/patients/return'
-import { contactLabel, parseReturnParams, RETURN_PAGE_SIZE } from '@/lib/patients/return-queue'
+import {
+  contactLabel,
+  endedServiceId,
+  parseReturnParams,
+  RETURN_PAGE_SIZE,
+} from '@/lib/patients/return-queue'
 import { loadSaleOptions } from '@/lib/sales/read'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
 
@@ -113,6 +118,23 @@ export default async function ReturnQueuePage({
   const now = new Date()
   const queueRows = (queue.data ?? []) as ReturnQueueRpcRow[]
   const total = Number(queueRows[0]?.total_count ?? 0)
+  // O serviço de cada pacote terminado, só para quem vai vender (e lê as vendas pela RLS).
+  const endedIds = saleOptions
+    ? queueRows.filter((r) => r.ended_package_service !== null).map((r) => r.patient_id)
+    : []
+  const ended = endedIds.length
+    ? await db
+        .from('sales')
+        .select('patient_id, service_id, services(name)')
+        .eq('organization_id', org.id)
+        .eq('kind', 'package')
+        .is('cancelled_at', null)
+        .in('patient_id', endedIds)
+        .order('sold_on', { ascending: false })
+    : null
+  // Sem esta leitura a Nova venda só abre sem o serviço escolhido.
+  const endedSales = (ended?.data ?? []) as unknown as Parameters<typeof endedServiceId>[0]
+
   const rows: ReturnRow[] = queueRows.map((row) => ({
     id: row.patient_id,
     name: row.full_name,
@@ -131,6 +153,7 @@ export default async function ReturnQueuePage({
     contact: contactLabel(row.last_contact_at, now, org.timezone),
     endedPackageService: row.ended_package_service,
     endedPackageLastOn: row.ended_package_last_on,
+    endedPackageServiceId: endedServiceId(endedSales, row.patient_id, row.ended_package_service),
   }))
 
   const counts: ReturnCounts = ((queueCounts.data ?? []) as ReturnCountsRpcRow[])[0] ?? {

@@ -126,6 +126,8 @@ export function AgendaScreen({
   // Bloqueio: painel aberto e o aviso do que foi feito.
   const [blocking, setBlocking] = useState<BlockPanelState | null>(null)
   const [notice, setNotice] = useState<'created' | 'changed' | 'removed' | 'moved' | null>(null)
+  // Quantos bloqueios a última ação atingiu: acima de um, o aviso diz o número.
+  const [noticeCount, setNoticeCount] = useState(1)
   // Remarcação pela grade (teclado).
   const [moveError, setMoveError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<PendingMove | null>(null)
@@ -270,6 +272,10 @@ export function AgendaScreen({
     onBlock: access.blocks.edit || access.blocks.remove ? openExistingBlock : undefined,
     canMove: (a) => covers(access.move, a.professionalId),
     onMove: access.move ? move : undefined,
+    onRefused: (refusal) => {
+      clearNotices()
+      setMoveError(refusal)
+    },
   }
 
   let grid: React.ReactNode = null
@@ -365,7 +371,11 @@ export function AgendaScreen({
       ) : null}
       {notice ? (
         <Alert variant="ok" role="status" className="mb-4" data-testid="agenda-notice">
-          {notice === 'moved' ? t('move.moved') : t(`blocks.${notice}`)}
+          {notice === 'moved'
+            ? t('move.moved')
+            : noticeCount > 1 && notice !== 'created'
+              ? t(`blocks.${notice}Many`, { count: noticeCount })
+              : t(`blocks.${notice}`)}
         </Alert>
       ) : null}
       {moveError ? (
@@ -463,8 +473,9 @@ export function AgendaScreen({
             covers(access.blocks.remove, blocking.block.professionalId)
           }
           onClose={() => setBlocking(null)}
-          onDone={(done) => {
+          onDone={(done, count) => {
             setBlocking(null)
+            setNoticeCount(count ?? 1)
             setNotice(done)
           }}
         />

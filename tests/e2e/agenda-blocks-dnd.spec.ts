@@ -218,7 +218,7 @@ test('excluir a série tira os cinco bloqueios', async ({ page }) => {
   await panel.getByRole('button', { name: b.remove, exact: true }).click()
   await expectConfirm(page, ptPT.confirmations.blockDelete.textSeries)
   await accept(page, ptPT.confirmations.blockDelete.yes)
-  await expect(page.getByTestId('agenda-notice')).toHaveText(b.removed)
+  await expect(page.getByTestId('agenda-notice')).toHaveText(b.removedMany.replace('{count}', '5'))
   // Fica só o bloqueio avulso do dia 17.
   expect(await blocks()).toBe(1)
 })

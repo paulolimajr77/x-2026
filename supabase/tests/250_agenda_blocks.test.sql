@@ -90,6 +90,12 @@ create function pg_temp.reason_of(p text) returns text language sql security def
 $$;
 grant execute on function pg_temp.reason_of(text) to authenticated;
 
+-- A versão gravada, para os pedidos de edição.
+create function pg_temp.ver(p text) returns timestamptz language sql security definer as $$
+  select b.updated_at from public.agenda_blocks b where b.id = pg_temp.blk(p)
+$$;
+grant execute on function pg_temp.ver(text) to authenticated;
+
 -- Item do pedido de criação.
 create function pg_temp.item(p_pro text, p_day integer) returns jsonb language sql as $$
   select jsonb_build_object('professional_user_id', pg_temp.usr(p_pro),
@@ -102,7 +108,7 @@ select ok(not has_table_privilege('anon', 'public.agenda_blocks', 'select'),
   'anon não lê bloqueios');
 select ok(
   not has_function_privilege('anon', 'public.create_agenda_blocks(uuid, jsonb)', 'execute')
-  and not has_function_privilege('anon', 'public.update_agenda_blocks(uuid, jsonb)', 'execute'),
+  and not has_function_privilege('anon', 'public.update_agenda_blocks(uuid, jsonb, uuid)', 'execute'),
   'anon não executa as funções de bloqueio');
 
 set local role authenticated;
@@ -146,7 +152,7 @@ select throws_ok(
   '42501', null, 'B não cria em A pela função (e não aprende se o profissional é de A)');
 select throws_ok(
   $$ select public.update_agenda_blocks(pg_temp.org('a'), jsonb_build_array(
-       pg_temp.item('02', 1) || jsonb_build_object('id', pg_temp.blk('a2')))) $$,
+       pg_temp.item('02', 1) || jsonb_build_object('id', pg_temp.blk('a2'), 'updated_at', pg_temp.ver('a2')))) $$,
   'P0002', 'block_changed', 'B não edita em A pela função');
 
 -- ---------------------------------------------------------------------------
@@ -215,13 +221,13 @@ select is(pg_temp.total('a'), 5::bigint, 'e nada do lote recusado fica');
 -- ---------------------------------------------------------------------------
 select throws_ok(
   $$ select public.update_agenda_blocks(pg_temp.org('a'), jsonb_build_array(
-       pg_temp.item('02', 1) || jsonb_build_object('id', pg_temp.blk('a2')),
-       pg_temp.item('02', 2) || jsonb_build_object('id', pg_temp.blk('a3')))) $$,
+       pg_temp.item('02', 1) || jsonb_build_object('id', pg_temp.blk('a2'), 'updated_at', pg_temp.ver('a2')),
+       pg_temp.item('02', 2) || jsonb_build_object('id', pg_temp.blk('a3'), 'updated_at', pg_temp.ver('a3')))) $$,
   'P0002', 'block_changed', 'um item que não é seu desfaz a edição inteira');
 select is(pg_temp.reason_of('a2'), 'Almoço', 'o item permitido também não mudou');
 select is(
   public.update_agenda_blocks(pg_temp.org('a'), jsonb_build_array(
-    pg_temp.item('02', 1) || jsonb_build_object('id', pg_temp.blk('a2')))),
+    pg_temp.item('02', 1) || jsonb_build_object('id', pg_temp.blk('a2'), 'updated_at', pg_temp.ver('a2')))),
   1, 'edita o próprio e devolve quantos');
 select is(pg_temp.reason_of('a2'), 'Curso', 'o motivo mudou');
 

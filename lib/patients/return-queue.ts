@@ -200,3 +200,21 @@ export function isValidNextContact(day: string, todayISO: string): boolean {
   }
   return day >= todayISO
 }
+
+/**
+ * O serviço do pacote terminado, para a Nova venda já abrir com ele. A fila traz o nome; o id sai
+ * das vendas de pacote do paciente (nomes de serviço não são únicos na clínica).
+ */
+export function endedServiceId(
+  sales: readonly {
+    patient_id: string
+    service_id: string
+    services: { name: string } | null
+  }[],
+  patientId: string,
+  serviceName: string | null,
+): string | null {
+  if (serviceName === null) return null
+  const found = sales.find((s) => s.patient_id === patientId && s.services?.name === serviceName)
+  return found?.service_id ?? null
+}

@@ -10,11 +10,12 @@ import {
   type ClinicHolidayRow,
   type EffectiveHoliday,
 } from '@/lib/clinic/holidays'
+import { logError } from '@/lib/observability/log-error'
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import type { BlockSpan } from './grid-move'
 import { localParts, viewRange, type AgendaView } from './range'
 import { hideCancelledOfArchived } from './hide-archived'
-import { chunk, sessionMap, type SessionNumber, type SessionRow } from './sessions'
+import { chunk, loadSessionNumbers, type SessionNumber } from './sessions'
 import type { AppointmentStatus } from './slots'
 import {
   addDaysISO,
@@ -58,6 +59,8 @@ export type AgendaBlock = BlockSpan & {
   professionalId: string
   reason: string | null
   seriesId: string | null
+  /** A versão que a tela viu: a edição a manda de volta. */
+  updatedAt: string
 }
 
 export type AgendaDay = {
@@ -111,6 +114,7 @@ type BlockRow = {
   ends_at: string
   reason: string | null
   series_id: string | null
+  updated_at: string
 }
 
 type Label = { id: string; full_name: string; preferred_name: string | null }
@@ -188,7 +192,7 @@ export async function loadAgenda(
       collectPages<BlockRow>(async (from, to) => {
         const { data, error } = await db
           .from('agenda_blocks')
-          .select('id, professional_user_id, starts_at, ends_at, reason, series_id')
+          .select('id, professional_user_id, starts_at, ends_at, reason, series_id, updated_at')
           .eq('organization_id', org.id)
           .gt('ends_at', range.from.toISOString())
           .lt('starts_at', range.to.toISOString())
@@ -234,18 +238,16 @@ export async function loadAgenda(
   const rows = hideCancelledOfArchived(allRows, archivedPatients)
 
   // Números das sessões: só os atendimentos de pacote que a grade carregou.
-  const sessions = new Map<string, SessionNumber>()
   const packageIds = rows.filter((r) => r.charge_kind === 'package').map((r) => r.id)
-  for (const ids of chunk(packageIds)) {
-    const { data, error } = await db.rpc('session_numbers', {
-      p_org: org.id,
-      p_appointment_ids: ids,
-    })
-    if (error) fail('as sessões do pacote', error)
-    for (const [id, session] of sessionMap((data ?? []) as SessionRow[])) {
-      sessions.set(id, session)
-    }
-  }
+  const sessions = await loadSessionNumbers(
+    packageIds,
+    (ids) => db.rpc('session_numbers', { p_org: org.id, p_appointment_ids: ids }),
+    (error) =>
+      logError(new Error(`agenda: sessões do pacote: ${error.message}`), {
+        route: 'agenda',
+        orgId: org.id,
+      }),
+  )
 
   // Nomes de paciente (só os que a pessoa pode ver) e de serviço, em lotes.
   const patientIds = [...new Set(rows.map((r) => r.patient_id))]
@@ -306,6 +308,7 @@ export async function loadAgenda(
       endMin: end.minutes,
       reason: b.reason,
       seriesId: b.series_id,
+      updatedAt: b.updated_at,
     }
   })
 
