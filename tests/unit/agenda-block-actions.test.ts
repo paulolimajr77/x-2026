@@ -174,6 +174,7 @@ const period = (extra: Record<string, string> = {}) =>
     end_date: '2027-03-16',
     end_time: '13:00',
     seen_updated_at: SEEN,
+    seen_series_updated_at: SEEN,
     ...extra,
   })
 const repeat = (extra: Record<string, string | string[]> = {}) =>
@@ -318,6 +319,16 @@ describe('updateBlock', () => {
     }))
     expect((await edit({ scope: 'series' })).error).toBe('seriesPartial')
     known('seriesPartial')
+  })
+
+  it('na série, mudança em outra data depois que a tela leu também recusa', async () => {
+    db.rows.agenda_blocks = [block({ series_id: OTHER })]
+    const state = await edit({
+      scope: 'series',
+      seen_series_updated_at: '2027-02-01T09:00:00.000000+00:00',
+    })
+    expect(state.error).toBe('blockChanged')
+    expect(db.rpc).not.toHaveBeenCalled()
   })
 
   it('na série o dia não muda', async () => {

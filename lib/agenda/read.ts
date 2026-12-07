@@ -61,6 +61,8 @@ export type AgendaBlock = BlockSpan & {
   seriesId: string | null
   /** A versão que a tela viu: a edição a manda de volta. */
   updatedAt: string
+  /** A gravação mais nova da série (nulo = bloqueio avulso). */
+  seriesUpdatedAt: string | null
 }
 
 export type AgendaDay = {
@@ -296,6 +298,22 @@ export async function loadAgenda(
     }
   })
 
+  // A versão de cada série à vista, inclusive de datas fora do período mostrado.
+  const seriesVersions = new Map<string, string>()
+  await Promise.all(
+    [...new Set(blockRows.flatMap((b) => (b.series_id ? [b.series_id] : [])))].map(async (id) => {
+      const { data, error } = await db
+        .from('agenda_blocks')
+        .select('updated_at')
+        .eq('organization_id', org.id)
+        .eq('series_id', id)
+        .order('updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (error) fail('a versão da série de bloqueios', error)
+      if (data) seriesVersions.set(id, (data as { updated_at: string }).updated_at)
+    }),
+  )
   const blocks: AgendaBlock[] = blockRows.map((b) => {
     const start = localParts(new Date(b.starts_at), org.timezone)
     const end = localParts(new Date(b.ends_at), org.timezone)
@@ -309,6 +327,7 @@ export async function loadAgenda(
       reason: b.reason,
       seriesId: b.series_id,
       updatedAt: b.updated_at,
+      seriesUpdatedAt: b.series_id ? (seriesVersions.get(b.series_id) ?? null) : null,
     }
   })
 

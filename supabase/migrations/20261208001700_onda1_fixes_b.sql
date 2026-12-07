@@ -70,6 +70,19 @@ begin
     end if;
   end if;
 
+  -- Antes de gravar (depois, as linhas já teriam a versão nova): todo pedido é de um bloqueio
+  -- que existe, é da série e ainda está na versão que a tela viu.
+  if exists (
+    select 1
+      from jsonb_to_recordset(p_blocks) as b(id uuid, updated_at timestamptz)
+      left join public.agenda_blocks a on a.id = b.id and a.organization_id = p_org
+     where a.id is null
+        or a.updated_at is distinct from b.updated_at
+        or (p_series is not null and a.series_id is distinct from p_series)
+  ) then
+    raise exception using errcode = 'P0002', message = 'block_changed';
+  end if;
+
   update public.agenda_blocks a
      set professional_user_id = b.professional_user_id,
          starts_at = b.starts_at,
@@ -85,14 +98,8 @@ begin
   get diagnostics v_count = row_count;
 
   if v_count <> v_asked then
-    -- Na série, com as versões certas, o que sobrou de fora é o que a pessoa não pode mudar.
-    if p_series is not null and not exists (
-      select 1
-        from jsonb_to_recordset(p_blocks) as b(id uuid, updated_at timestamptz)
-        left join public.agenda_blocks a on a.id = b.id and a.organization_id = p_org
-       where a.id is null or a.series_id is distinct from p_series
-          or a.updated_at is distinct from b.updated_at
-    ) then
+    -- Na série, o que ficou de fora é o que a pessoa vê mas não pode mudar.
+    if p_series is not null then
       raise exception using errcode = '23514', message = 'series_partial';
     end if;
     raise exception using errcode = 'P0002', message = 'block_changed';

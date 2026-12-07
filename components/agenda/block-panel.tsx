@@ -97,7 +97,10 @@ export function BlockPanel({
     for (const [name, value] of Object.entries(values)) data.set(name, value)
     data.set('mode', mode)
     data.set('scope', scope)
-    if (existing) data.set('seen_updated_at', existing.updatedAt)
+    if (existing) {
+      data.set('seen_updated_at', existing.updatedAt)
+      data.set('seen_series_updated_at', existing.seriesUpdatedAt ?? '')
+    }
     for (const day of weekdays) data.append('weekday', String(day))
     startSaving(async () => {
       let next: BlockState

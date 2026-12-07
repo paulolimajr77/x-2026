@@ -2,7 +2,7 @@
 -- a edição confere a versão vista (updated_at). Isolamento A x B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(16);
+select plan(18);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -112,6 +112,16 @@ update public.agenda_blocks set series_id = pg_temp.series('1')
 update public.agenda_blocks set series_id = pg_temp.series('2')
  where id in (pg_temp.blk('c1'), pg_temp.blk('c2'));
 
+-- Série 3: dois do 08 (vê tudo, mexe só no seu) e um do 03.
+select pg_temp.mk('d1', 8, '08'), pg_temp.mk('d2', 9, '08'), pg_temp.mk('d3', 10, '03');
+update public.agenda_blocks set series_id = pg_temp.series('3')
+ where id in (pg_temp.blk('d1'), pg_temp.blk('d2'), pg_temp.blk('d3'));
+-- Na vida real a gravação é anterior à edição: sem isto, dentro de uma transação só, o now() do
+-- gatilho é igual à versão antiga e esconde a diferença.
+alter table public.agenda_blocks disable trigger agenda_blocks_touch;
+update public.agenda_blocks set updated_at = now() - interval '1 day';
+alter table public.agenda_blocks enable trigger agenda_blocks_touch;
+
 -- Pedido de edição com a versão que está gravada (ou uma velha).
 create function pg_temp.change(p_id text, p_stale boolean default false)
 returns jsonb language sql security definer as $$
@@ -138,8 +148,16 @@ select throws_ok(
   $$ select public.update_agenda_blocks(pg_temp.org('a'),
        jsonb_build_array(pg_temp.change('a1'), pg_temp.change('a2')), pg_temp.series('1')) $$,
   '23514', 'series_partial', 'nem edita a série deixando o do colega de fora');
-select is(pg_temp.total('a'), 5::bigint, 'nada foi apagado');
+select is(pg_temp.total('a'), 8::bigint, 'nada foi apagado');
 select is(pg_temp.reason_of('a1'), 'Almoço', 'nada foi alterado');
+
+-- Quem vê a série inteira e manda os três, mas só pode mudar os seus.
+select pg_temp.act_as('08');
+select throws_ok(
+  $$ select public.update_agenda_blocks(pg_temp.org('a'), jsonb_build_array(
+       pg_temp.change('d1'), pg_temp.change('d2'), pg_temp.change('d3')), pg_temp.series('3')) $$,
+  '23514', 'series_partial', 'vê tudo e mexe no seu: o aviso é o da série, não "mudou"');
+select is(pg_temp.reason_of('d1'), 'Almoço', 'e os dele também não mudaram');
 
 -- Versão vista.
 select pg_temp.act_as('01');
@@ -171,13 +189,13 @@ select throws_ok(
 select throws_ok(
   $$ select public.delete_agenda_series(pg_temp.org('b'), pg_temp.series('2')) $$,
   'P0002', 'block_changed', 'nem pela própria clínica com a série de A');
-select is(pg_temp.total('a'), 5::bigint, 'os bloqueios de A seguem lá');
+select is(pg_temp.total('a'), 8::bigint, 'os bloqueios de A seguem lá');
 
 -- Quem pode a série inteira apaga tudo.
 select pg_temp.act_as('02');
 select is(public.delete_agenda_series(pg_temp.org('a'), pg_temp.series('2')), 2,
   'a série só dele é apagada, com a contagem');
-select is(pg_temp.total('a'), 3::bigint, 'sobraram os da primeira série');
+select is(pg_temp.total('a'), 6::bigint, 'sobraram os das outras séries');
 
 select * from finish();
 rollback;

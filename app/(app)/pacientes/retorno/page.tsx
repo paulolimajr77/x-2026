@@ -6,6 +6,7 @@ import { loadScheduleOptions } from '@/lib/agenda/schedule-options'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
 import { waChatLink } from '@/lib/finance/wa-link'
+import { logError } from '@/lib/observability/log-error'
 import { formatPhone } from '@/lib/patients/phone'
 import type { ReturnBucket, ReturnCounts } from '@/lib/patients/return'
 import {
@@ -132,7 +133,13 @@ export default async function ReturnQueuePage({
         .in('patient_id', endedIds)
         .order('sold_on', { ascending: false })
     : null
-  // Sem esta leitura a Nova venda só abre sem o serviço escolhido.
+  // Sem esta leitura a Nova venda só abre sem o serviço escolhido: registra e segue.
+  if (ended?.error) {
+    logError(new Error(`retorno: vendas do pacote terminado: ${ended.error.message}`), {
+      route: 'retorno',
+      orgId: org.id,
+    })
+  }
   const endedSales = (ended?.data ?? []) as unknown as Parameters<typeof endedServiceId>[0]
 
   const rows: ReturnRow[] = queueRows.map((row) => ({

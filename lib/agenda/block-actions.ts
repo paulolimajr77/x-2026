@@ -163,6 +163,18 @@ export async function updateBlock(
       .limit(1000)
     if (all.error) return refuse(dbKey(all.error, org.id))
     rows = all.data as Row[]
+    // A versão da série é a gravação mais nova dela: mudança em outra data também recusa.
+    const newest = await client
+      .from('agenda_blocks')
+      .select('updated_at')
+      .eq('organization_id', org.id)
+      .eq('series_id', current.series_id!)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (newest.error) return refuse(dbKey(newest.error, org.id))
+    const version = (newest.data as { updated_at: string } | null)?.updated_at
+    if (formData.get('seen_series_updated_at') !== version) return refuse('blockChanged')
   }
 
   const blocks = []
