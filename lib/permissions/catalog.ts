@@ -277,6 +277,13 @@ export const PERMISSIONS = {
     hasScope: false,
     levels: null,
   },
+  'sales.change_professional': {
+    area: 'sales',
+    dependsOn: ['sales.view'],
+    restricted: false,
+    hasScope: false,
+    levels: null,
+  },
   'finance.view': {
     area: 'finance',
     dependsOn: [],

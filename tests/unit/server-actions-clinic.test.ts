@@ -197,6 +197,13 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     updateSaleDetails: (o) =>
       salesList.updateSaleDetails(o, ID, { ownerId: null, validUntil: null }),
     getSalePanelData: (o) => salesList.getSalePanelData(o, ID),
+    changeSaleProfessional: (o) =>
+      salesList.changeSaleProfessional(o, ID, {
+        professionalId: ID,
+        totalCents: null,
+        reason: 'Férias do profissional',
+        expectedUpdatedAt: '2027-01-01T00:00:00Z',
+      }),
   },
   'lib/services/actions.ts': {
     saveService: (o) => services.saveService(o, ANY),

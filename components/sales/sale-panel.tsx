@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input'
 import { fullDay, money, type Money } from '@/components/finance/shared'
 import { getSalePanelData, updateSaleDetails, type SalePanelResult } from '@/lib/sales/list-actions'
 import { CancelSaleDialog } from './cancel-sale-dialog'
+import { ChangeProfessionalDialog } from './change-professional-dialog'
 import type { SalesRow } from './sales-table'
 
 const ERROR_KEYS: Record<
@@ -79,6 +80,8 @@ export function SalePanel({
   // Sobe a cada gravação: o painel busca de novo e mostra o que acabou de ser salvo.
   const [reload, setReload] = useState(0)
   const [confirming, setConfirming] = useState(false)
+  const [changing, setChanging] = useState(false)
+  const [changed, setChanged] = useState(false)
   const [editError, setEditError] = useState<string | null>(null)
   const [editSaved, setEditSaved] = useState(false)
   const [pending, startTransition] = useTransition()
@@ -154,6 +157,9 @@ export function SalePanel({
             ) : null}
             <Row label={t('panel.soldOn')} value={fullDay(sale.soldOn, format.locale)} />
             <Row label={t('panel.owner')} value={sale.ownerName ?? t('panel.noOwner')} />
+            {detail?.professional ? (
+              <Row label={t('panel.professional')} value={detail.professional.name} />
+            ) : null}
             {sale.kind === 'package' ? (
               <Row
                 label={t('panel.validity')}
@@ -242,6 +248,57 @@ export function SalePanel({
             ) : null}
           </section>
 
+          {detail && detail.adjustments.length > 0 ? (
+            <section aria-label={t('panel.adjustmentsTitle')} className="flex flex-col gap-2">
+              <h3 className="text-xs font-bold text-muted-foreground uppercase">
+                {t('panel.adjustmentsTitle')}
+              </h3>
+              <ul className="flex flex-col gap-2 text-sm" data-testid="sale-adjustments">
+                {detail.adjustments.map((a) => (
+                  <li key={a.id} className="flex flex-col gap-0.5 rounded-lg border p-2.5">
+                    <span className="text-xs text-muted-foreground">
+                      {when(a.at)} · {a.actorName ?? t('panel.unknownPerson')}
+                    </span>
+                    {a.fromProfessional !== a.toProfessional ? (
+                      <span className="break-words">
+                        {t('panel.adjustmentProfessional', {
+                          from: a.fromProfessional ?? '—',
+                          to: a.toProfessional ?? '—',
+                        })}
+                      </span>
+                    ) : null}
+                    {showMoney &&
+                    a.fromTotalCents !== null &&
+                    a.toTotalCents !== null &&
+                    a.fromTotalCents !== a.toTotalCents ? (
+                      <span>
+                        {t('panel.adjustmentTotal', {
+                          from: money(a.fromTotalCents, format),
+                          to: money(a.toTotalCents, format),
+                        })}
+                      </span>
+                    ) : null}
+                    <span className="break-words text-muted-foreground">{a.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {changed ? (
+            <Alert variant="ok" role="status">
+              {t('panel.professionalChanged')}
+            </Alert>
+          ) : null}
+          {detail?.change &&
+          detail.professional &&
+          !cancelled &&
+          detail.change.professionals.length > 0 ? (
+            <Button type="button" variant="outline" onClick={() => setChanging(true)}>
+              {t('panel.changeProfessional')}
+            </Button>
+          ) : null}
+
           {canEdit && !cancelled && detail ? (
             <section
               aria-label={t('panel.editTitle')}
@@ -302,6 +359,25 @@ export function SalePanel({
           ) : null}
         </div>
       </SidePanel>
+
+      {changing && detail?.change && detail.professional ? (
+        <ChangeProfessionalDialog
+          saleId={sale.saleId}
+          updatedAt={detail.updatedAt}
+          currentName={detail.professional.name}
+          change={detail.change}
+          futureCount={detail.change.futureScheduled}
+          openCents={showMoney ? sale.openCents : null}
+          format={format}
+          onClose={() => setChanging(false)}
+          onChanged={() => {
+            setChanging(false)
+            setChanged(true)
+            setReload((value) => value + 1)
+            onSaved()
+          }}
+        />
+      ) : null}
 
       {confirming ? (
         <CancelSaleDialog

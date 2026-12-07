@@ -285,3 +285,74 @@ describe('salePayloadToRpc', () => {
     })
   })
 })
+
+describe('buildSalePayload: pacote preso ao profissional (1.10d)', () => {
+  const ANA = 'f0000000-0000-4000-8000-0000000000a2'
+  const RUI = 'f0000000-0000-4000-8000-0000000000a3'
+  const BIA = 'f0000000-0000-4000-8000-0000000000a4'
+  const priced = {
+    ...ctx,
+    packs: [{ id: 'p5', sessions: 5, totalCents: 60000, active: true, sort: 0 }],
+    professionalRows: {
+      professionals: [
+        { userId: ANA, singlePriceCents: null },
+        { userId: RUI, singlePriceCents: 20000 },
+      ],
+      packPrices: [{ packId: 'p5', userId: RUI, totalCents: 90000 }],
+    },
+  }
+
+  it('serviço com preço por profissional exige o profissional', () => {
+    expect(() => buildSalePayload(pack({ packId: 'p5' }), priced)).toThrow(
+      'sale_professional_required',
+    )
+  })
+
+  it('profissional fora da lista é recusado', () => {
+    expect(() => buildSalePayload(pack({ packId: 'p5', professionalId: BIA }), priced)).toThrow(
+      'professional_not_in_service',
+    )
+  })
+
+  it('com o Rui: valor cheio pelo avulso dele e o pack dele; a venda fica presa a ele', () => {
+    const { sale } = buildSalePayload(pack({ packId: 'p5', professionalId: RUI }), priced)
+    expect(sale).toMatchObject({
+      fullPriceCents: 100000,
+      discountCents: 10000,
+      totalCents: 90000,
+      professionalUserId: RUI,
+    })
+    expect(
+      salePayloadToRpc(buildSalePayload(pack({ packId: 'p5', professionalId: RUI }), priced)).sale,
+    ).toMatchObject({ professional_user_id: RUI })
+  })
+
+  it('com a Ana (sem preço próprio): o do serviço e o do pack', () => {
+    const { sale } = buildSalePayload(pack({ packId: 'p5', professionalId: ANA }), priced)
+    expect(sale).toMatchObject({
+      fullPriceCents: 75000,
+      totalCents: 60000,
+      professionalUserId: ANA,
+    })
+  })
+
+  it('preço igual para todos: não prende (profissional vazio)', () => {
+    const same = {
+      ...priced,
+      professionalRows: {
+        professionals: [{ userId: ANA, singlePriceCents: null }],
+        packPrices: [],
+      },
+    }
+    expect(buildSalePayload(pack({ professionalId: ANA }), same).sale.professionalUserId).toBeNull()
+  })
+
+  it('plano nunca prende', () => {
+    expect(
+      buildSalePayload(
+        { ...pack(), kind: 'plan', planMonths: 1, paymentMode: 'upfront', professionalId: RUI },
+        priced,
+      ).sale.professionalUserId,
+    ).toBeNull()
+  })
+})

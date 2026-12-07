@@ -132,7 +132,10 @@ export function SchedulePanel({
   const [reload, setReload] = useState(0)
 
   const service = services.find((s) => s.id === serviceId) ?? null
-  const professional = professionals.find((p) => p.id === professionalId) ?? null
+  // Só quem faz o serviço (1.10d; sem lista, todos).
+  const serviceProfessionals = service?.professionalIds
+    ? professionals.filter((p) => service.professionalIds!.includes(p.id))
+    : professionals
   const minutes = Number(duration)
   const validDuration =
     Number.isInteger(minutes) && minutes >= DURATION_MIN && minutes <= DURATION_MAX
@@ -184,9 +187,24 @@ export function SchedulePanel({
     !patientId || !serviceId ? '' : keep ? handPicked! : suggested ? saleValue(suggested) : ''
   const sale = sales.find((s) => saleValue(s.saleId) === charge) ?? null
   const chargeKind = sale ? sale.kind : charge
-  const defaultPrice =
-    service?.singlePriceCents != null ? centsToInput(service.singlePriceCents) : ''
-  const price = priceEdit?.serviceId === serviceId ? priceEdit.text : defaultPrice
+  // Pacote preso a um profissional (1.10d): ele vem fixo.
+  const boundId = sale?.professionalId ?? null
+  const boundProfessional = boundId ? (professionals.find((p) => p.id === boundId) ?? null) : null
+  // Preso a quem não está na lista (saiu da equipe, ou fora do alcance): não fixa; o banco recusa
+  // outro profissional e a dica manda trocar no painel da venda.
+  const boundElsewhere = boundId !== null && boundProfessional === null
+  const effectiveProfessionalId =
+    boundProfessional?.id ??
+    (serviceProfessionals.some((p) => p.id === professionalId) ? professionalId : '')
+  const professional = professionals.find((p) => p.id === effectiveProfessionalId) ?? null
+  // Avulso: o preço do profissional escolhido, senão o do serviço.
+  const singleCents =
+    service?.singlePriceCents != null
+      ? (service.professionalPrices[effectiveProfessionalId] ?? service.singlePriceCents)
+      : null
+  const defaultPrice = singleCents !== null ? centsToInput(singleCents) : ''
+  const priceKey = `${serviceId}|${effectiveProfessionalId}`
+  const price = priceEdit?.serviceId === priceKey ? priceEdit.text : defaultPrice
 
   // ---- Ocupação das salas no horário ---------------------------------------------------------
   const occupancyKey =
@@ -234,7 +252,7 @@ export function SchedulePanel({
     },
     { ...INITIAL_APPOINTMENT_STATE, slot: '' },
   )
-  const slot = [serviceId, professionalId, date, time, duration].join('|')
+  const slot = [serviceId, effectiveProfessionalId, date, time, duration].join('|')
   const issues = state.slot === slot ? state.issues : []
   const errorText = (key: string | undefined | null) =>
     key
@@ -358,8 +376,8 @@ export function SchedulePanel({
             onChange={(value) => setPicked({ key: pickKey, value })}
             serviceName={service?.name ?? ''}
             price={price}
-            onPrice={(text) => setPriceEdit({ serviceId, text })}
-            servicePriceCents={service?.singlePriceCents ?? null}
+            onPrice={(text) => setPriceEdit({ serviceId: priceKey, text })}
+            servicePriceCents={singleCents}
             format={format}
             error={errorText(state.fieldErrors.charge) ?? sellError}
             priceError={errorText(state.fieldErrors.price)}
@@ -385,9 +403,17 @@ export function SchedulePanel({
           />
 
           <WhenSection
-            professionals={professionals}
-            professionalId={professionalId}
+            professionals={boundProfessional ? [boundProfessional] : serviceProfessionals}
+            professionalId={effectiveProfessionalId}
             onProfessional={setProfessionalId}
+            professionalLocked={boundProfessional !== null}
+            professionalHint={
+              boundProfessional
+                ? t('boundProfessional', { name: boundProfessional.name })
+                : boundElsewhere
+                  ? t('errors.saleBoundProfessional')
+                  : undefined
+            }
             date={date}
             onDate={setDate}
             time={time}

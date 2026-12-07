@@ -27,8 +27,10 @@ export function ConfirmDialog({
   error = null,
   testId = 'confirm-dialog',
   returnFocusLabel,
+  children,
 }: {
   title: string
+  /** Só texto: vai dentro de um <p>. Campos vão em `children`. */
   description: React.ReactNode
   /** Texto do botão da ação, por exemplo "Arquivar". */
   confirmLabel: string
@@ -42,6 +44,8 @@ export function ConfirmDialog({
    * um menu "…": o item do menu some e o foco se perderia no corpo da página.
    */
   returnFocusLabel?: string
+  /** Campos da janela (fora da descrição: campo dentro de <p> é HTML inválido). */
+  children?: React.ReactNode
 }) {
   const t = useTranslations('shell')
   const returnFocus = useReturnFocus(true)
@@ -67,6 +71,7 @@ export function ConfirmDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+        {children}
         {error ? <Alert variant="danger">{error}</Alert> : null}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={pending}>

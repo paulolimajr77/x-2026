@@ -39,11 +39,32 @@ const parseArray = (literal: string): string[] =>
 
 // Extrai as linhas do `insert into public.permission_catalog ... values` da migration.
 // Uma linha por permissão: ('chave', 'area', 'label', '{deps}', restricted, has_scope, levels, sort)
+// Blocos `insert into public.permission_catalog` de todas as migrations: o da 0.5 e os das
+// permissões criadas depois (ex.: sales.change_professional, 1.10d).
+function catalogInsertBlocks(): string {
+  const first = readFileSync(MIGRATION, 'utf8')
+  expect(
+    first.indexOf('insert into public.permission_catalog'),
+    'insert do catálogo na migration',
+  ).toBeGreaterThan(-1)
+  return readdirSync(MIGRATIONS)
+    .filter((name) => name.endsWith('.sql'))
+    .sort()
+    .flatMap((name) => {
+      const sql = readFileSync(MIGRATIONS + name, 'utf8')
+      const blocks: string[] = []
+      let at = sql.indexOf('insert into public.permission_catalog')
+      while (at > -1) {
+        blocks.push(sql.slice(at, sql.indexOf(';', at)))
+        at = sql.indexOf('insert into public.permission_catalog', at + 1)
+      }
+      return blocks
+    })
+    .join('\n')
+}
+
 function readCatalogFromMigration(): CatalogRow[] {
-  const sql = readFileSync(MIGRATION, 'utf8')
-  const start = sql.indexOf('insert into public.permission_catalog')
-  expect(start, 'insert do catálogo na migration').toBeGreaterThan(-1)
-  const block = sql.slice(start, sql.indexOf(';', start))
+  const block = catalogInsertBlocks()
   const row =
     /\('([a-z_]+\.[a-z_]+)',\s*'([a-z_]+)',\s*'([a-z_.]+)',\s*'(\{[a-z_.,]*\})',\s*(true|false),\s*(true|false),\s*(null|'\{[a-z_,]*\}'),\s*\d+\)/g
   const later = scopedLater()
@@ -126,5 +147,6 @@ describe('catálogo de permissões', () => {
     expect(PERMISSIONS['agenda.change_status'].levels).toEqual(['none', 'via_record', 'free'])
     expect(PERMISSIONS['patients.finance_edit'].dependsOn).toEqual(['patients.finance_view'])
     expect(PERMISSIONS['patients.view'].hasScope).toBe(true)
+    expect(PERMISSIONS['sales.change_professional'].dependsOn).toEqual(['sales.view'])
   })
 })

@@ -4,6 +4,7 @@ import { localParts } from '@/lib/agenda/range'
 import { buildSalePayload, SalePayloadError, type NewSaleInput, type SaleContext } from './payload'
 import type { SalePayload, SaleService, PlanTerm } from './payload'
 import type { ServicePack } from '@/lib/services/packs'
+import type { ServiceProfessionalRows } from '@/lib/services/professional-price'
 import type { Tier } from '@/lib/services/pricing'
 import { localInstant, weeklySlots, type WeeklyRule } from './schedule'
 
@@ -20,6 +21,8 @@ export type SaleServiceOption = SaleService & {
   terms: PlanTerm[]
   /** Packs prontos ligados, na ordem da clínica (1.10c). */
   packs: ServicePack[]
+  /** Quem faz o serviço e os preços de cada um (1.10d). */
+  professionalRows: ServiceProfessionalRows
 }
 
 /** Um atendimento da lista gerada (horário do relógio da clínica; cada um é editável). */
