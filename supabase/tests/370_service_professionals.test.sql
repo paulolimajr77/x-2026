@@ -5,7 +5,7 @@
 -- acréscimo (public.sale_adjustments). Inclui isolamento A x B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(62);
+select plan(70);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal (Lisboa), B = Brasil

@@ -86,7 +86,8 @@
       "create": "Registrar vendas",
       "edit": "Alterar vendas",
       "cancel": "Cancelar vendas",
-      "finance_view": "Ver totais das vendas"
+      "finance_view": "Ver totais das vendas",
+      "change_professional": "Trocar o profissional de um pacote"
     },
     "finance": {
       "view": "Ver lançamentos financeiros",
