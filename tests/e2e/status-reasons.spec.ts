@@ -189,8 +189,9 @@ test('Configurações › Horários: criar, editar, arquivar e reativar um motiv
 
 test('Editar: trocar para Desmarcado abre a janela e dá para trocar o motivo', async ({ page }) => {
   await login(page)
-  const panel = await openAppointment(page, '2027-03-15')
-  await panel.getByRole('button', { name: a.panel.edit, exact: true }).click()
+  await openAppointment(page, '2027-03-15')
+  // "Editar" fica no rodapé do painel lateral, fora do corpo do atendimento.
+  await page.getByRole('button', { name: a.panel.edit, exact: true }).click()
   const form = page.getByTestId('side-panel').last()
   await form.getByRole('button', { name: a.schedule.more, exact: true }).click()
   await form.getByRole('radio', { name: a.status.cancelled, exact: true }).click()
@@ -206,10 +207,12 @@ test('Editar: trocar para Desmarcado abre a janela e dá para trocar o motivo', 
 })
 
 test('celular (390 px): a janela do motivo cabe e os alvos têm 44 px', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 780 })
   await login(page)
+  // Só depois de entrar: no celular o nome da clínica, que o login espera, fica no menu.
+  await page.setViewportSize({ width: 390, height: 780 })
   const panel = await openAppointment(page, '2027-03-15')
-  await panel.getByRole('radio', { name: a.status.cancelled, exact: true }).click()
+  // O teste do Editar deixou o atendimento Desmarcado: aqui abre a janela da Falta.
+  await panel.getByRole('radio', { name: a.status.no_show, exact: true }).click()
   await expect(option(page, 'Outro')).toBeVisible()
   const box = await confirmModal(page).boundingBox()
   expect(box!.x).toBeGreaterThanOrEqual(0)
