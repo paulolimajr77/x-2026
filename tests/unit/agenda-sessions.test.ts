@@ -1,7 +1,7 @@
 // Números das sessões de um pacote (tarefa 1.14b): os ids vão ao banco em lotes de no máximo 500
 // e o que volta vira um mapa por atendimento. Só funções puras.
 import { describe, expect, it } from 'vitest'
-import { chunk, sessionMap, SESSION_CHUNK } from '@/lib/agenda/sessions'
+import { chunk, sessionMap, SESSION_CHUNK, loadSessionNumbers } from '@/lib/agenda/sessions'
 
 describe('chunk', () => {
   it('lista vazia não gera grupo', () => {
@@ -71,5 +71,42 @@ describe('sessionMap', () => {
       { appointment_id: 'a', session_number: 2, session_total: 5 },
     ])
     expect(map.get('a')).toEqual({ number: 2, total: 5 })
+  })
+})
+
+describe('loadSessionNumbers', () => {
+  const row = { appointment_id: 'a', session_number: 2, session_total: 5 }
+
+  it('junta os lotes', async () => {
+    const map = await loadSessionNumbers(
+      ['a'],
+      async () => ({ data: [row], error: null }),
+      () => {},
+    )
+    expect(map.get('a')).toEqual({ number: 2, total: 5 })
+  })
+
+  it('erro do banco não derruba a tela: sem número, e o erro é registrado', async () => {
+    const failures: string[] = []
+    const map = await loadSessionNumbers(
+      ['a'],
+      async () => ({ data: null, error: { message: 'boom' } }),
+      (error) => failures.push(error.message),
+    )
+    expect(map.size).toBe(0)
+    expect(failures).toEqual(['boom'])
+  })
+
+  it('chamada que estoura também não derruba', async () => {
+    const failures: string[] = []
+    const map = await loadSessionNumbers(
+      ['a'],
+      async () => {
+        throw new Error('rede')
+      },
+      (error) => failures.push(error.message),
+    )
+    expect(map.size).toBe(0)
+    expect(failures).toEqual(['rede'])
   })
 })

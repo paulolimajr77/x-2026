@@ -2248,7 +2248,8 @@
         "pickReason": "Escolha o motivo.",
         "noteTooLong": "A observação passa de 200 caracteres.",
         "reasonRequired": "Escolha o motivo.",
-        "reasonInvalid": "Esse motivo já não é válido. Escolha outro."
+        "reasonInvalid": "Esse motivo já não é válido. Escolha outro.",
+        "roomArchived": "Esta sala está arquivada. Nada foi alterado: largue a marcação numa sala ativa."
       }
     },
     "reminder": {
@@ -2443,8 +2444,11 @@
         "accountChanged": "A conta mudou neste navegador. Recarregue a página.",
         "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
         "forbidden": "Não pode fazer essa alteração.",
-        "generic": "Não foi possível concluir agora. Tente novamente."
-      }
+        "generic": "Não foi possível concluir agora. Tente novamente.",
+        "seriesPartial": "Nada foi alterado: a série tem bloqueios que não pode alterar. Escolha \"Só este\"."
+      },
+      "changedMany": "{count} bloqueios alterados.",
+      "removedMany": "{count} bloqueios eliminados."
     },
     "move": {
       "confirmTitle": "Mover mesmo assim?",
@@ -2792,7 +2796,8 @@
       "status": {
         "open": "Em aberto",
         "paid": "Paga",
-        "cancelled": "Cancelada"
+        "cancelled": "Cancelada",
+        "no_charge": "Sem cobrança"
       },
       "empty": {
         "noSalesTitle": "Nenhuma venda em {month}",

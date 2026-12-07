@@ -28,7 +28,7 @@ export type SalesRow = {
   unscheduled: number
   totalCents: number | null
   openCents: number | null
-  status: 'cancelled' | 'paid' | 'open'
+  status: 'cancelled' | 'paid' | 'open' | 'no_charge'
   soldOn: string
   ownerName: string | null
 }
@@ -37,6 +37,7 @@ const STATUS_VARIANT = {
   open: 'warn',
   paid: 'ok',
   cancelled: 'neutral',
+  no_charge: 'neutral',
 } as const
 
 export function SalesTable({

@@ -15,15 +15,22 @@ import { toUtc } from './time'
 import { clockTime } from './view'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const COLUMNS = 'id, series_id, starts_at, ends_at'
+const COLUMNS = 'id, series_id, starts_at, ends_at, updated_at'
 
 type DbError = { message: string; code?: string }
-type Row = { id: string; series_id: string | null; starts_at: string; ends_at: string }
+type Row = {
+  id: string
+  series_id: string | null
+  starts_at: string
+  ends_at: string
+  updated_at: string
+}
 type Permission = 'agenda.blocks_create' | 'agenda.blocks_edit' | 'agenda.blocks_delete'
 
 function dbKey(error: DbError, orgId: string): string {
   if (error.message.includes('invalid_professional')) return 'invalidProfessional'
   if (error.message.includes('block_changed')) return 'blockChanged'
+  if (error.message.includes('series_partial')) return 'seriesPartial'
   if (error.code === '42501') return 'forbidden'
   logError(new Error(`bloqueios: ${error.code ?? ''} ${error.message}`), { route: 'agenda', orgId })
   return 'generic'
@@ -46,9 +53,9 @@ const refuse = (error: string | null, fieldErrors: BlockState['fieldErrors'] = {
 })
 const invalid = (field: string, key: string) => refuse('review', { [field]: key })
 
-function saved(): BlockState {
+function saved(count?: number): BlockState {
   revalidatePath('/agenda')
-  return { ok: true, error: null, fieldErrors: {} }
+  return { ok: true, error: null, fieldErrors: {}, ...(count === undefined ? {} : { count }) }
 }
 
 export async function createBlocks(
@@ -130,6 +137,8 @@ export async function updateBlock(
   if (found.error) return refuse(dbKey(found.error, org.id))
   const current = found.data as Row | null
   if (!current) return refuse('blockChanged')
+  // Outra pessoa mexeu depois que a tela leu (ou a tela não disse o que viu): nada se grava.
+  if (formData.get('seen_updated_at') !== current.updated_at) return refuse('blockChanged')
 
   const localDay = (iso: string) => localParts(new Date(iso), org.timezone).day
   // Dia e hora iguais: fica o mesmo instante (vale para a hora repetida do horário de verão).
@@ -154,6 +163,18 @@ export async function updateBlock(
       .limit(1000)
     if (all.error) return refuse(dbKey(all.error, org.id))
     rows = all.data as Row[]
+    // A versão da série é a gravação mais nova dela: mudança em outra data também recusa.
+    const newest = await client
+      .from('agenda_blocks')
+      .select('updated_at')
+      .eq('organization_id', org.id)
+      .eq('series_id', current.series_id!)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (newest.error) return refuse(dbKey(newest.error, org.id))
+    const version = (newest.data as { updated_at: string } | null)?.updated_at
+    if (formData.get('seen_series_updated_at') !== version) return refuse('blockChanged')
   }
 
   const blocks = []
@@ -177,18 +198,23 @@ export async function updateBlock(
       starts_at: startsAt.toISOString(),
       ends_at: endsAt.toISOString(),
       reason: input.reason,
+      updated_at: row.updated_at,
     })
   }
 
-  const { error } = await client.rpc('update_agenda_blocks', { p_org: org.id, p_blocks: blocks })
-  return error ? refuse(dbKey(error, org.id)) : saved()
+  const { data, error } = await client.rpc('update_agenda_blocks', {
+    p_org: org.id,
+    p_blocks: blocks,
+    p_series: series ? current.series_id : null,
+  })
+  return error ? refuse(dbKey(error, org.id)) : saved(data as number)
 }
 
 export async function deleteBlock(
   renderedOrgId: string,
   blockId: string,
   scope: 'one' | 'series',
-): Promise<{ ok: boolean; error: string | null }> {
+): Promise<{ ok: boolean; error: string | null; count?: number }> {
   const no = (error: string) => ({ ok: false, error })
   const ctx = await writing(renderedOrgId, 'agenda.blocks_delete')
   if (ctx.refusal !== null) return no(ctx.refusal)
@@ -205,14 +231,26 @@ export async function deleteBlock(
   const current = found.data as Row | null
   if (!current) return no('blockChanged')
 
-  const remove = client.from('agenda_blocks').delete().eq('organization_id', org.id)
-  const { data, error } = await (
-    scope === 'series' && current.series_id
-      ? remove.eq('series_id', current.series_id)
-      : remove.eq('id', blockId)
-  ).select('id')
-  if (error) return no(dbKey(error, org.id))
-  if (!data?.length) return no('blockChanged')
+  let count: number
+  if (scope === 'series' && current.series_id) {
+    // A série sai inteira ou não sai (a função do banco confere).
+    const { data, error } = await client.rpc('delete_agenda_series', {
+      p_org: org.id,
+      p_series: current.series_id,
+    })
+    if (error) return no(dbKey(error, org.id))
+    count = data as number
+  } else {
+    const { data, error } = await client
+      .from('agenda_blocks')
+      .delete()
+      .eq('organization_id', org.id)
+      .eq('id', blockId)
+      .select('id')
+    if (error) return no(dbKey(error, org.id))
+    if (!data?.length) return no('blockChanged')
+    count = data.length
+  }
   revalidatePath('/agenda')
-  return { ok: true, error: null }
+  return { ok: true, error: null, count }
 }

@@ -46,6 +46,8 @@ export type ReturnRow = {
   /** Pacote terminado (só para quem vê as vendas); nulo quando não há. */
   endedPackageService: string | null
   endedPackageLastOn: string | null
+  /** O serviço a vender de novo; nulo = a Nova venda abre sem serviço escolhido. */
+  endedPackageServiceId: string | null
 }
 
 /** Pedido de levar o foco a uma parte do painel (menu da linha); `nonce` repete o pedido. */

@@ -55,6 +55,25 @@ export function moveTarget(
   return { date: slot.day, time: clockTime(startMin), professionalId, roomId }
 }
 
+/** Por que uma coluna não recebe cartões; vira chave de agenda.schedule.errors. */
+export type DropRefusal = 'roomArchived'
+
+/**
+ * O que fazer ao soltar um cartão numa coluna: o destino, o motivo da recusa ou nada. Soltar numa
+ * sala arquivada nunca é ignorado em silêncio; largar o cartão onde ele já estava, sim.
+ */
+export function dropOutcome<S>(
+  column: { key: string; slot?: S; refusal?: DropRefusal } | undefined,
+  card: { roomId: string | null; startMin: number },
+  startMin: number,
+): { slot: S } | { refusal: DropRefusal } | null {
+  if (!column) return null
+  if (column.slot) return { slot: column.slot }
+  if (!column.refusal) return null
+  const stayed = card.roomId === column.key && card.startMin === startMin
+  return stayed ? null : { refusal: column.refusal }
+}
+
 export type GridBlock = { id: string; professionalId: string; startMin: number; endMin: number }
 
 /** Os bloqueios de um dia, só dos profissionais pedidos. */

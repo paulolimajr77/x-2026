@@ -2,7 +2,7 @@
 -- Isolamento A x B, alcance "só os meus", as três chaves que liberam a leitura, Desmarcado fora,
 -- Falta dentro, ordem por data e remarcação. Tudo dentro de begin/rollback; UUIDs fixos.
 begin;
-select plan(28);
+select plan(29);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -239,6 +239,13 @@ select is(
 select is(
   (select count(*) from public.session_numbers(pg_temp.org('a'), array[pg_temp.apt('02')])),
   0::bigint, 'o atendimento do colega não volta');
+-- 1.14b-a: a posição vem pronta; nada do atendimento do colega sai junto.
+select is(
+  (select array_agg(k order by k)
+     from public.session_numbers(pg_temp.org('a'), array[pg_temp.apt('03')]) r,
+          jsonb_object_keys(to_jsonb(r)) as k),
+  array['appointment_id', 'session_number', 'session_total'],
+  'volta só o próprio atendimento, o número e o total: sem data, nome ou id do colega');
 
 -- ---------------------------------------------------------------------------
 -- Agenda toda com vendas (08): os quatro, com os mesmos números
