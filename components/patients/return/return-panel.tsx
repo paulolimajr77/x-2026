@@ -117,7 +117,9 @@ export function ReturnPanelBody({
   useEffect(() => {
     if (!focus) return
     const target = focus.section === 'register' ? outcomeRef.current : dayRef.current
-    target?.focus()
+    // O menu "…" devolve o foco ao botão dele ao fechar; o campo tem de ficar com o foco depois.
+    const timer = window.setTimeout(() => target?.focus(), 60)
+    return () => window.clearTimeout(timer)
   }, [focus])
 
   const errorText = (key: string | undefined | null) =>

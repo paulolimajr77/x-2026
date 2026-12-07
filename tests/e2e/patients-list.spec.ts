@@ -175,7 +175,7 @@ test('admin vê os indicadores, os filtros e a tabela com pacote, visita e depen
   await page.goto('/pacientes')
   await page.getByRole('button', { name: ptPT.shell.moreActions }).click()
   await page.getByRole('menuitem').filter({ hasText: m.headerMenu.needReturn }).click()
-  await expect(page).toHaveURL(/\/pacientes\/retorno$/)
+  await expect(page).toHaveURL(/\/pacientes\/retorno$/, { timeout: 20_000 })
   await expect(page.getByTestId('return-row')).toHaveCount(1)
   await expect(page.getByTestId('return-row')).toContainText('Carla Campos')
 

@@ -285,7 +285,8 @@ test('o painel tem os atalhos de contato e regista o contato feito', async ({ pa
   await panel.getByLabel(m.panel.channel, { exact: true }).selectOption('whatsapp')
   await panel.getByLabel(m.panel.outcome, { exact: true }).fill('Ligou, pediu para marcar')
   await panel.getByTestId('return-register').click()
-  await expect(panel.getByRole('status')).toContainText(m.panel.registered)
+  // A primeira chamada compila a ação no servidor de desenvolvimento: dá folga.
+  await expect(panel.getByRole('status')).toContainText(m.panel.registered, { timeout: 20_000 })
 
   const logs = await db<{ channel: string; outcome: string; created_by: string }>(
     `select channel, outcome, created_by from public.patient_contact_logs
@@ -456,7 +457,8 @@ test('depois de registrar o contato o campo limpa e o botão só volta a valer c
   const outcome = panel.getByLabel(m.panel.outcome, { exact: true })
   await outcome.fill('Primeira tentativa')
   await panel.getByTestId('return-register').click()
-  await expect(panel.getByRole('status')).toContainText(m.panel.registered)
+  // A primeira chamada compila a ação no servidor de desenvolvimento: dá folga.
+  await expect(panel.getByRole('status')).toContainText(m.panel.registered, { timeout: 20_000 })
   await expect(outcome).toHaveValue('')
   await expect(panel.getByTestId('return-register')).toBeDisabled()
 

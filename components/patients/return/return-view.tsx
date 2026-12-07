@@ -16,7 +16,7 @@ import {
 import Form from 'next/form'
 import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { SchedulePanel, type SchedulePrefill } from '@/components/agenda/schedule-panel'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -67,8 +67,8 @@ function Dot({ bucket }: { bucket: ReturnBucket }) {
 type Actions = {
   canSchedule: boolean
   canWrite: boolean
-  onRegister: (row: ReturnRow) => void
-  onMarkNext: (row: ReturnRow) => void
+  onSelect: (row: ReturnRow) => void
+  onFocus: (section: PanelFocus['section']) => void
   onSchedule: (row: ReturnRow) => void
 }
 
@@ -85,12 +85,21 @@ function RowActions({
   actions: Actions
 }) {
   const t = useTranslations('patients.return')
+  // Registrar contato e marcar retorno levam o foco ao painel: o menu não o puxa de volta.
+  const focusPanel = useRef<'register' | 'next' | null>(null)
   return (
     <RowMenu
       label={t('rowMenu', { name: row.name })}
       testId="return-row-menu"
       open={open}
       onOpenChange={onOpenChange}
+      onCloseAutoFocus={(event) => {
+        const section = focusPanel.current
+        if (!section) return
+        focusPanel.current = null
+        event.preventDefault()
+        actions.onFocus(section)
+      }}
     >
       {row.whatsappHref ? (
         <DropdownMenuItem asChild>
@@ -106,10 +115,20 @@ function RowActions({
       ) : null}
       {actions.canWrite ? (
         <>
-          <DropdownMenuItem onSelect={() => actions.onRegister(row)}>
+          <DropdownMenuItem
+            onSelect={() => {
+              focusPanel.current = 'register'
+              actions.onSelect(row)
+            }}
+          >
             {t('menu.register')}
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => actions.onMarkNext(row)}>
+          <DropdownMenuItem
+            onSelect={() => {
+              focusPanel.current = 'next'
+              actions.onSelect(row)
+            }}
+          >
             {t('menu.markNext')}
           </DropdownMenuItem>
         </>
@@ -181,7 +200,9 @@ export function ReturnView({
   // fila depois de gravar, fecha.
   const inline = viewport === 'desktop' && isQueue
   const chosen = visible.find((row) => row.id === selectedId) ?? null
-  const selected = chosen ?? (inline ? (visible[0] ?? null) : null)
+  // A "primeira" é a que aparece primeiro na tela, na ordem dos grupos.
+  const firstShown = groups.scheduled[0] ?? groups.withNext[0] ?? groups.noNext[0] ?? null
+  const selected = chosen ?? (inline ? firstShown : null)
 
   const label = (row: ReturnRow): SchedulePrefill['patient'] => ({
     id: row.id,
@@ -193,14 +214,12 @@ export function ReturnView({
   const actions: Actions = {
     canSchedule: scheduleOptions !== null,
     canWrite,
-    onRegister: (row) => {
+    onSelect: (row) => {
+      setFocus(null)
       setSelectedId(row.id)
-      setFocus((previous) => ({ section: 'register', nonce: (previous?.nonce ?? 0) + 1 }))
     },
-    onMarkNext: (row) => {
-      setSelectedId(row.id)
-      setFocus((previous) => ({ section: 'next', nonce: (previous?.nonce ?? 0) + 1 }))
-    },
+    // Só depois de o menu fechar, senão ele puxa o foco de volta para o botão "…".
+    onFocus: (section) => setFocus((previous) => ({ section, nonce: (previous?.nonce ?? 0) + 1 })),
     onSchedule: (row) => {
       setScheduled(false)
       setScheduling(row)
@@ -258,7 +277,10 @@ export function ReturnView({
         <button
           type="button"
           aria-label={t('openDetails', { name: row.name })}
-          onClick={() => setSelectedId(row.id)}
+          onClick={() => {
+            setFocus(null)
+            setSelectedId(row.id)
+          }}
           className="flex min-h-11 min-w-0 flex-1 flex-col gap-1 px-3.5 py-3 text-left hover:bg-muted"
         >
           <span data-testid="return-row-name" className="font-bold break-words text-ink">
