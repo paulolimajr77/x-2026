@@ -174,6 +174,11 @@ async function login(page: Page, email: string) {
 
 const panel = (page: Page) => page.getByTestId('side-panel')
 const rows = (page: Page) => page.getByTestId('sale-row')
+// Ações do painel da venda que moram no menu "…" (1.29).
+async function panelMenu(page: Page, item: string) {
+  await panel(page).getByRole('button', { name: ptPT.shell.moreActions }).click()
+  await page.getByRole('menuitem').filter({ hasText: item }).click()
+}
 
 test('o mês mostra o Vendido, a venda de pacote e o saldo certo', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -218,7 +223,7 @@ test('cancelar: a janela não grava no primeiro clique e confirmar cancela a ven
     .click()
   await expect(panel(page)).toBeVisible()
 
-  await panel(page).getByRole('button', { name: s.panel.cancelSale }).click()
+  await panelMenu(page, s.panel.cancelSale)
   const dialog = page.getByTestId('cancel-sale-dialog')
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: s.cancel.dismiss, exact: true }).click()
@@ -229,7 +234,7 @@ test('cancelar: a janela não grava no primeiro clique e confirmar cancela a ven
   )
   expect(before[0].cancelled_at).toBeNull()
 
-  await panel(page).getByRole('button', { name: s.panel.cancelSale }).click()
+  await panelMenu(page, s.panel.cancelSale)
   await page
     .getByTestId('cancel-sale-dialog')
     .getByRole('button', { name: s.cancel.confirm })
@@ -271,7 +276,10 @@ test('sem sales.cancel o painel não oferece cancelar', async ({ page }) => {
     .getByRole('button', { name: s.table.openSale.replace('{service}', 'Plano Mensal') })
     .click()
   await expect(panel(page)).toBeVisible()
-  await expect(panel(page).getByRole('button', { name: s.panel.cancelSale })).toHaveCount(0)
+  await panel(page).getByRole('button', { name: ptPT.shell.moreActions }).click()
+  await expect(page.getByRole('menuitem').filter({ hasText: s.panel.menu.print })).toBeVisible()
+  await expect(page.getByRole('menuitem').filter({ hasText: s.panel.cancelSale })).toHaveCount(0)
+  await page.keyboard.press('Escape')
 })
 
 test('"só os meus" vê "Paciente restrito" e a busca pelo nome do colega não acha', async ({
