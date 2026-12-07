@@ -206,6 +206,8 @@ const PROTECTED: Record<string, Record<string, Call>> = {
 /** Arquivos 'use server' que não gravam com base na clínica ativa. */
 const EXEMPT_FILES: Record<string, string> = {
   'lib/admin/actions.ts': '/admin: a clínica vem explícita no endereço, só admin da plataforma',
+  'lib/admin/mfa-actions.ts':
+    '/admin/mfa: segundo fator do administrador da plataforma, sem clínica',
   'lib/email/actions.ts': '/admin/email: configuração da plataforma, sem clínica',
   'lib/auth/accept.ts': 'aceite do link de e-mail: a clínica vem do link e o banco confere',
   'lib/auth/actions.ts': 'entrar e sair: sem clínica',

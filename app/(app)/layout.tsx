@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server'
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { AppShell } from '@/components/layout/AppShell'
 import { RootAppearance } from '@/components/layout/RootAppearance'
@@ -11,6 +11,7 @@ import { loadAppearance } from '@/lib/appearance/read'
 import { THEME_COOKIE, rootAppearance } from '@/lib/appearance/schema'
 import { getActiveOrg, getMyPermissions, getUserOrgs, hasModule } from '@/lib/auth/guards'
 import { displayName } from '@/lib/display-name'
+import { NONCE_HEADER } from '@/lib/security/headers'
 import { NAV, neededModules, neededPermissions, visibleNav } from '@/lib/nav'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
 import { loadClinicCity, loadMyProfileName, loadMyRoleName } from '@/lib/tenancy/shell-data'
@@ -29,7 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // As permissões vêm numa consulta só (my_permissions); o menu não pergunta chave por chave.
   const moduleKeys = neededModules(NAV)
   const db = await createSupabaseServerClient()
-  const [grants, moduleResults, t, roleName, profileName, city, appearance, cookieStore] =
+  const [grants, moduleResults, t, roleName, profileName, city, appearance, cookieStore, h] =
     await Promise.all([
       getMyPermissions(),
       Promise.all(moduleKeys.map((m) => hasModule(m))),
@@ -40,6 +41,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       loadClinicCity(db, org.id),
       loadAppearance(db, org.id),
       cookies(),
+      headers(),
     ])
   // Aparência da clínica ativa; o tema que a pessoa escolheu neste navegador vale por cima.
   const look = rootAppearance(appearance, cookieStore.get(THEME_COOKIE)?.value)
@@ -59,7 +61,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <>
-      <RootAppearance {...look} />
+      <RootAppearance {...look} nonce={h.get(NONCE_HEADER) ?? undefined} />
       <AppShell
         items={items}
         org={{ ...org, city }}

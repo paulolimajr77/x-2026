@@ -2,12 +2,14 @@
 // Ações de servidor da autenticação: entrar (e-mail e senha / Google) e sair.
 // Limite de tentativas: fica com o Supabase Auth ([auth.rate_limit] em supabase/config.toml
 // e GOTRUE_RATE_LIMIT_* na VPS). Quando ele recusa por excesso (HTTP 429), a tela avisa.
+import { createHash } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { authForwardHeaders } from '@/lib/auth/client-ip'
 import { logAuthEvent } from '@/lib/auth/events'
 import { canonicalOrigin } from '@/lib/auth/origin'
 import { safeNextPath } from '@/lib/auth/redirect'
+import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
 import { ACTIVE_ORG_COOKIE } from '@/lib/tenancy/active-org'
 
@@ -31,8 +33,27 @@ async function logQuietly(fn: () => Promise<void>): Promise<void> {
 }
 
 /**
+ * A falha vira linha no registro? Pergunta ao contador do banco (1.32-E): 1ª do e-mail em 15 min e
+ * teto global de 200 por hora. Vai só o sha256 do e-mail. Contador fora do ar: registra (lei 3).
+ */
+async function failureWorthLogging(email: string): Promise<boolean> {
+  try {
+    const hash = createHash('sha256').update(email.trim().toLowerCase()).digest('hex')
+    const { data, error } = await createSupabaseAdminClient().rpc('auth_failure_note', {
+      p_email_sha256: hash,
+    })
+    if (error) throw new Error(error.message)
+    return data !== false
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : 'falha no contador de login')
+    return true
+  }
+}
+
+/**
  * Entrar com e-mail e senha. A mensagem de erro é a mesma para e-mail inexistente e senha
- * errada (não revela se o e-mail existe). Toda falha vira login_failed no registro.
+ * errada (não revela se o e-mail existe). A falha vira login_failed no registro só quando o
+ * contador deixa (failureWorthLogging); a resposta é a mesma com ou sem linha.
  */
 export async function loginWithPassword(
   _prev: LoginState,
@@ -54,7 +75,9 @@ export async function loginWithPassword(
   if (error || !data.user) {
     // Bloqueio por excesso de tentativas (429) também não gera registro.
     if (error?.status === 429) return { error: 'rateLimited' }
-    await logQuietly(() => logAuthEvent('login_failed', { email, provider: 'password' }))
+    if (await failureWorthLogging(email)) {
+      await logQuietly(() => logAuthEvent('login_failed', { email, provider: 'password' }))
+    }
     return { error: 'invalidCredentials' }
   }
 

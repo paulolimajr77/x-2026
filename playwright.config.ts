@@ -54,6 +54,8 @@ export default defineConfig({
       SUPPORT_WHATSAPP: '+351 912 000 000',
       // Chave de cifragem FALSA, só dos testes (32 bytes em base64).
       APP_ENCRYPTION_KEY: 'dGVzdGUtZTJlLWNoYXZlLWZhbHNhLTMyLWJ5dGVzISE=',
+      // Assinatura FALSA do link de troca de senha, só dos testes (1.32-F).
+      AUTH_LINK_SECRET: 'segredo-falso-dos-testes-e2e-nao-usar-em-producao',
     },
   },
 })

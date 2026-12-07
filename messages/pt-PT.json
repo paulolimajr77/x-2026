@@ -29,7 +29,8 @@
     "rateLimited": "Demasiadas tentativas. Aguarde alguns minutos e tente novamente.",
     "unavailable": "Não foi possível entrar agora. Tente novamente dentro de instantes.",
     "oauth": "Não foi possível entrar com o Google. Utilize uma conta já registada na clínica.",
-    "invite": "A ligação é inválida ou expirou. Se era um convite, peça à clínica que o reenvie."
+    "invite": "A ligação é inválida ou expirou. Se era um convite, peça à clínica que o reenvie.",
+    "expired": "A ligação expirou. Peça outra."
   },
   "noClinic": {
     "title": "Ainda sem clínica",

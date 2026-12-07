@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next'
 import createNextIntlPlugin from 'next-intl/plugin'
+import { PERMISSIONS_POLICY } from './lib/security/headers'
 
 const withNextIntl = createNextIntlPlugin('./i18n/request.ts')
 
@@ -12,6 +13,8 @@ const nextConfig: NextConfig = {
   async headers() {
     // O link do e-mail traz o token na URL: a página intermediária não manda a URL como Referer.
     return [
+      // Câmera, localização, pagamento e USB fechados; microfone só para o próprio site (1.32-B).
+      { source: '/:path*', headers: [{ key: 'Permissions-Policy', value: PERMISSIONS_POLICY }] },
       {
         source: '/auth/accept',
         headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],

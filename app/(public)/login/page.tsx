@@ -11,6 +11,7 @@ export default async function LoginPage({ searchParams }: Props) {
   const next = safeNextPath(typeof params.next === 'string' ? params.next : undefined)
   const oauthError = params.error === 'oauth'
   const inviteError = params.error === 'invite'
+  const expiredError = params.error === 'expired'
   const googleEnabled = process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED === 'true'
 
   return (
@@ -20,6 +21,7 @@ export default async function LoginPage({ searchParams }: Props) {
         googleEnabled={googleEnabled}
         oauthError={oauthError}
         inviteError={inviteError}
+        expiredError={expiredError}
       />
     </AuthCard>
   )

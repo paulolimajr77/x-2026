@@ -369,3 +369,55 @@ describe('archivePatient', () => {
     expect(result.error).toBe('notFound')
   })
 })
+
+// 1.32-G: sem o updated_at visto, a gravação é recusada (nunca "pula a trava").
+describe('trava de versão obrigatória (1.32-G)', () => {
+  const ORG2 = 'b0000000-0000-4000-8000-00000000000b'
+  const ID = 'c0000000-0000-4000-8000-00000000000c'
+  const form = (extra: Record<string, string> = {}) => {
+    const d = new FormData()
+    for (const [k, v] of Object.entries({
+      full_name: 'João Silva',
+      phone: '912 345 678',
+      ...extra,
+    }))
+      d.set(k, v)
+    return d
+  }
+
+  beforeEach(() => {
+    db.denied = []
+    db.updateRow = null
+    db.updateRows = [{ id: ID }]
+  })
+
+  it('updatePatient sem updated_at recusa e não grava', async () => {
+    const result = await updatePatient(ORG2, ID, INITIAL_PATIENT_STATE, form())
+    expect(result.error).toBe('patientChanged')
+    expect(db.updateRow).toBeNull()
+  })
+
+  it('updatePatient com updated_at vazio recusa e não grava', async () => {
+    const result = await updatePatient(ORG2, ID, INITIAL_PATIENT_STATE, form({ updated_at: '' }))
+    expect(result.error).toBe('patientChanged')
+    expect(db.updateRow).toBeNull()
+  })
+
+  it('setPatientStatus sem updated_at recusa e não grava', async () => {
+    for (const seen of [undefined, null, '', new FormData(), { updated_at: null }]) {
+      db.updateRow = null
+      const result = await setPatientStatus(ORG2, ID, 'inactive', seen)
+      expect(result.error).toBe('patientChanged')
+      expect(db.updateRow).toBeNull()
+    }
+  })
+
+  it('archivePatient sem updated_at recusa e não grava', async () => {
+    for (const seen of [undefined, null, '', new FormData(), { updated_at: null }]) {
+      db.updateRow = null
+      const result = await archivePatient(ORG2, ID, seen)
+      expect(result.error).toBe('patientChanged')
+      expect(db.updateRow).toBeNull()
+    }
+  })
+})

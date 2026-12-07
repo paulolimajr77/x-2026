@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { NextIntlClientProvider } from 'next-intl'
 import { getLocale, getTranslations } from 'next-intl/server'
 import { Figtree, Sora } from 'next/font/google'
+import { ZodJitless } from '@/components/layout/ZodJitless'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import './globals.css'
 // Liga a clínica ativa às checagens de permissão e módulo (só servidor).
@@ -25,6 +26,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     // (components/layout/RootAppearance); a diferença é esperada.
     <html lang={locale} className={`${figtree.variable} ${sora.variable}`} suppressHydrationWarning>
       <body className="antialiased">
+        <ZodJitless />
         <NextIntlClientProvider>
           <TooltipProvider>{children}</TooltipProvider>
         </NextIntlClientProvider>

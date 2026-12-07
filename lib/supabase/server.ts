@@ -7,6 +7,7 @@ import { cookies, headers } from 'next/headers'
 import { cache } from 'react'
 import { createAuditFetch, type AuditOrigin } from '@/lib/audit/context'
 import { sessionForwardHeaders } from '@/lib/auth/forward-headers'
+import { sessionCookieOptions, withSessionCookieOptions } from './cookie-options'
 import { supabasePublicEnv } from './env'
 
 type ServerClientOptions = {
@@ -28,12 +29,14 @@ export async function createSupabaseServerClient(
   // O aparelho de quem pediu vai junto: é o que "Sessões ativas" mostra.
   const forwarded = { ...sessionForwardHeaders(await headers()), ...options.headers }
   return createServerClient(url, anonKey, {
+    // Cookie de sessão HttpOnly, Secure e de 7 dias (1.32-A).
+    cookieOptions: sessionCookieOptions(),
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (toSet) => {
         try {
           for (const { name, value, options: cookieOptions } of toSet) {
-            cookieStore.set(name, value, cookieOptions)
+            cookieStore.set(name, value, withSessionCookieOptions(cookieOptions))
           }
         } catch {
           // Server Component: só leitura. O proxy renova a sessão.

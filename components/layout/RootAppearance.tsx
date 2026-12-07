@@ -21,9 +21,14 @@ function clear({ attributes, variables }: Payload) {
  * enquanto a área logada está na tela: ao sair para a entrada ou a administração, volta o padrão.
  *
  * Os valores chegam validados do servidor (lib/appearance). No primeiro carregamento o script
- * abaixo aplica tudo antes do primeiro desenho; nas navegações dentro do app, o efeito.
+ * abaixo aplica tudo antes do primeiro desenho; nas navegações dentro do app, o efeito. O script
+ * leva o nonce da CSP, que o layout lê do pedido (x-nonce, posto pelo proxy).
  */
-export function RootAppearance({ attributes, variables }: RootAppearanceValues) {
+export function RootAppearance({
+  attributes,
+  variables,
+  nonce,
+}: RootAppearanceValues & { nonce?: string }) {
   const payload = JSON.stringify({ attributes, variables })
 
   useLayoutEffect(() => {
@@ -37,6 +42,8 @@ export function RootAppearance({ attributes, variables }: RootAppearanceValues) 
   return (
     <script
       data-appearance=""
+      // Nonce do pedido: a CSP (1.32-B) só aceita script inline com ele.
+      nonce={nonce}
       // Só o HTML do servidor executa; no navegador o React não deve tentar rodar o script.
       type={typeof window === 'undefined' ? 'text/javascript' : 'text/plain'}
       suppressHydrationWarning

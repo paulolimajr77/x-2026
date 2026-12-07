@@ -374,14 +374,16 @@ export async function updatePatient(
   const consented = guardian_consent && row.birth_date !== null && isMinor(row.birth_date, today)
   if (consented) updateRow.guardian_consent_at = new Date().toISOString()
 
+  // Trava de versão obrigatória (1.32-G): sem o updated_at que a tela viu, nada é gravado.
   const seen = fields.updated_at ?? ''
-  let query = client
+  if (seen === '') return refuse('patientChanged')
+  const query = client
     .from('patients')
     .update(updateRow)
     .eq('id', patientId)
     .eq('organization_id', org.id)
     .is('archived_at', null)
-  if (seen !== '') query = query.eq('updated_at', seen)
+    .eq('updated_at', seen)
   const { data, error } = await query.select('id')
   if (error) {
     if (error.message.includes('invalid_birth_date')) {
@@ -441,14 +443,16 @@ export async function setPatientStatus(
   else if (seenUpdatedAt instanceof FormData) seen = String(seenUpdatedAt.get('updated_at') ?? '')
   else if (seenUpdatedAt && typeof seenUpdatedAt === 'object')
     seen = String((seenUpdatedAt as { updated_at?: string | null }).updated_at ?? '')
+  // Trava de versão obrigatória (1.32-G): sem o updated_at que a tela viu, nada é gravado.
+  if (seen === '') return refuse('patientChanged')
 
-  let query = client
+  const query = client
     .from('patients')
     .update({ status: normalized })
     .eq('id', id)
     .eq('organization_id', org.id)
     .is('archived_at', null)
-  if (seen !== '') query = query.eq('updated_at', seen)
+    .eq('updated_at', seen)
   const { data, error } = await query.select('id')
   if (error) return refuse(mapDbError(error, org.id))
   if (!data || data.length !== 1) return refuse('notFound')
@@ -475,14 +479,16 @@ export async function archivePatient(
   else if (seenUpdatedAt instanceof FormData) seen = String(seenUpdatedAt.get('updated_at') ?? '')
   else if (seenUpdatedAt && typeof seenUpdatedAt === 'object')
     seen = String((seenUpdatedAt as { updated_at?: string | null }).updated_at ?? '')
+  // Trava de versão obrigatória (1.32-G): sem o updated_at que a tela viu, nada é gravado.
+  if (seen === '') return refuse('patientChanged')
 
-  let query = client
+  const query = client
     .from('patients')
     .update({ archived_at: new Date().toISOString() })
     .eq('id', id)
     .eq('organization_id', org.id)
     .is('archived_at', null)
-  if (seen !== '') query = query.eq('updated_at', seen)
+    .eq('updated_at', seen)
   const { data, error } = await query.select('id')
   if (error) return refuse(mapDbError(error, org.id))
   if (!data || data.length !== 1) return refuse('notFound')

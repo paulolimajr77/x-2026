@@ -132,6 +132,8 @@ services:
       SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
       AUDIT_CONTEXT_SECRET: ${AUDIT_CONTEXT_SECRET}
       AUTH_COOKIE_SECRET: ${AUTH_COOKIE_SECRET}
+      # Assinatura do link de troca de senha (1 hora). Obrigatória: sem ela o app não sobe.
+      AUTH_LINK_SECRET: ${AUTH_LINK_SECRET}
       # Chave mestra da cifragem de segredos (AES-256-GCM, 32 bytes em base64). Vazia = a tela
       # /admin/email não consegue gravar a chave do Resend. Nunca troque depois de gravar.
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}

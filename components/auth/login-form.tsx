@@ -17,11 +17,13 @@ export function LoginForm({
   googleEnabled,
   oauthError,
   inviteError = false,
+  expiredError = false,
 }: {
   next: string
   googleEnabled: boolean
   oauthError: boolean
   inviteError?: boolean
+  expiredError?: boolean
 }) {
   const t = useTranslations('login')
   const tErr = useTranslations('errors')
@@ -32,7 +34,8 @@ export function LoginForm({
   useEffect(() => {
     if (state.error && passwordRef.current) passwordRef.current.value = ''
   }, [state])
-  const errorKey = state.error ?? (oauthError ? 'oauth' : inviteError ? 'invite' : null)
+  const errorKey =
+    state.error ?? (oauthError ? 'oauth' : inviteError ? 'invite' : expiredError ? 'expired' : null)
 
   return (
     <div className="flex flex-col gap-3">

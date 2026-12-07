@@ -2,7 +2,7 @@
 # Cria o .env da produção com segredos aleatórios. NUNCA sobrescreve um .env existente.
 #   uso: ./gen-secrets.sh https://app.exemplo.com.br
 # Gera: POSTGRES_PASSWORD, JWT_SECRET, ANON_KEY e SERVICE_ROLE_KEY (JWT HS256 de 10 anos),
-# AUDIT_CONTEXT_SECRET, AUTH_COOKIE_SECRET e APP_ENCRYPTION_KEY (base64, 32 bytes). Os valores NÃO são impressos.
+# AUDIT_CONTEXT_SECRET, AUTH_COOKIE_SECRET, AUTH_LINK_SECRET e APP_ENCRYPTION_KEY (base64, 32 bytes). Os valores NÃO são impressos.
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")"
@@ -36,6 +36,7 @@ jwt_secret="$(rand 32)"
   echo "SERVICE_ROLE_KEY=$(jwt service_role "$jwt_secret")"
   echo "AUDIT_CONTEXT_SECRET=$(rand 32)"
   echo "AUTH_COOKIE_SECRET=$(rand 32)"
+  echo "AUTH_LINK_SECRET=$(rand 32)"
   echo "APP_ENCRYPTION_KEY=$(openssl rand -base64 32)"
   echo "APP_PORT=3400"
   echo "REST_PORT=3401"
