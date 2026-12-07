@@ -39,7 +39,7 @@ export function ServicesView({
   currency: Currency
   locale: MoneyLocale
   /** Profissionais de saúde ativos (passo "Profissionais" do serviço, 1.10d). */
-  professionals: { id: string; name: string }[]
+  professionals: { id: string; name: string; left: boolean }[]
 }) {
   const t = useTranslations('services')
   const [query, setQuery] = useState('')

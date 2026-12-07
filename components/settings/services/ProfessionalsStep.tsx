@@ -12,7 +12,8 @@ type Props = {
   draft: ServiceDraft
   patch: (changes: Partial<ServiceDraft>) => void
   error: string | null
-  professionals: { id: string; name: string }[]
+  /** Profissionais de saúde ativos; `left` = saiu da equipe mas ainda está na lista do serviço. */
+  professionals: { id: string; name: string; left: boolean }[]
   currency: Currency
   locale: MoneyLocale
 }
@@ -53,7 +54,7 @@ export function ProfessionalsStep({ draft, patch, error, professionals, currency
         <h4 className="font-bold text-ink">{t('title')}</h4>
         <p className="text-xs text-muted-foreground">{t('hint')}</p>
       </div>
-      {professionals.length === 0 ? (
+      {professionals.every((p) => p.left) ? (
         <p className="text-sm text-muted-foreground">{t('noProfessionals')}</p>
       ) : (
         <p role="status" className="text-sm text-ink">
@@ -65,6 +66,8 @@ export function ProfessionalsStep({ draft, patch, error, professionals, currency
       <ul className="flex flex-col gap-3">
         {professionals.map((person) => {
           const row = selected(person.id)
+          // Quem saiu só aparece se ainda estiver marcado (para poder ser tirado).
+          if (person.left && !row) return null
           const ownSingle = row ? parseMoneyInput(row.singlePrice, locale) : null
           return (
             <li
@@ -78,7 +81,9 @@ export function ProfessionalsStep({ draft, patch, error, professionals, currency
                   onCheckedChange={(value) => toggle(person.id, value === true)}
                   aria-label={t('does', { name: person.name })}
                 />
-                <span className="text-sm font-medium text-ink">{person.name}</span>
+                <span className="text-sm font-medium text-ink">
+                  {person.left ? t('left', { name: person.name }) : person.name}
+                </span>
               </label>
               {row && priced ? (
                 <div className="mt-2 grid gap-3 tab:grid-cols-2">

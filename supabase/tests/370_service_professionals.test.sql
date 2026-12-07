@@ -5,7 +5,7 @@
 -- acréscimo (public.sale_adjustments). Inclui isolamento A x B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(71);
+select plan(77);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal (Lisboa), B = Brasil
@@ -473,6 +473,48 @@ select throws_like(
   $$ select public.change_sale_professional(pg_temp.org('a'), pg_temp.k('v3'), pg_temp.u('02'),
        null, 'Depois de cancelada', pg_temp.sale_at(pg_temp.k('v3'))) $$,
   '%sale_cancelled%', 'venda cancelada não troca de profissional');
+
+-- ===========================================================================
+-- Revisão cega: versão vista obrigatória; profissional que saiu; preço próprio retirado
+-- ===========================================================================
+select throws_like(
+  $$ select public.change_sale_professional(pg_temp.org('a'), pg_temp.k('v2'), pg_temp.u('02'),
+       null, 'Sem versão vista', null) $$,
+  '%sale_changed%', 'troca sem a versão vista é recusada');
+
+-- Rui sai da clínica: o serviço continua editável com ele na lista.
+reset role;
+update public.memberships set status = 'inactive'
+ where user_id = pg_temp.u('03') and organization_id = pg_temp.org('a');
+select pg_temp.act_as('01');
+set local role authenticated;
+select lives_ok(
+  $$ select public.save_service(pg_temp.org('a'), pg_temp.fisio_json(), '[]', '[]', null,
+       pg_temp.fisio_profs()) $$,
+  'serviço com profissional que saiu da clínica continua editável');
+select throws_like(
+  $$ insert into public.service_professionals (organization_id, service_id, user_id)
+     values (pg_temp.org('a'), pg_temp.svc('a3'), pg_temp.u('03')) $$,
+  '%not_a_professional%', 'quem saiu da clínica não entra na lista de outro serviço');
+
+-- Sem preço próprio, a venda deixa de prender (agenda e Agendar usam o mesmo critério da troca).
+select lives_ok(
+  $$ select public.save_service(pg_temp.org('a'), pg_temp.fisio_json(), '[]', '[]', null,
+       '[{"user_id":"37000000-0000-4000-8000-000000000002","single_price_cents":null,"packs":[]},
+         {"user_id":"37000000-0000-4000-8000-000000000003","single_price_cents":null,"packs":[]}]') $$,
+  'preços próprios retirados do Fisio');
+select is(
+  (select c.professional_user_id from public.charge_options(pg_temp.org('a'),
+     'f3700000-0000-4000-8000-0000000000a1', pg_temp.svc('a1'), '2027-03-01') c
+    where c.sale_id = pg_temp.k('v4')),
+  null, 'o Agendar não prende mais o pacote');
+reset role;
+update public.memberships set status = 'active'
+ where user_id = pg_temp.u('03') and organization_id = pg_temp.org('a');
+select pg_temp.act_as('01');
+set local role authenticated;
+select lives_ok($$ select pg_temp.mk('11', '03', 'a1', 'package', pg_temp.k('v4')) $$,
+  'sessão do pacote antes preso à Ana pode ser com o Rui');
 
 -- ===========================================================================
 -- Isolamento

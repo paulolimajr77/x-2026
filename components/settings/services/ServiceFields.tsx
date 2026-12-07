@@ -30,7 +30,7 @@ export type FieldContext = {
   currency: Currency
   locale: MoneyLocale
   /** Profissionais de saúde ativos da clínica (passo "Profissionais", 1.10d). */
-  professionals: { id: string; name: string }[]
+  professionals: { id: string; name: string; left: boolean }[]
 }
 
 type SectionProps = {

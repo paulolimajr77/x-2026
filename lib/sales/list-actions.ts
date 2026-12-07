@@ -395,22 +395,24 @@ export async function getSalePanelData(
   // A troca só aparece para quem pode, em pacote preso e venda ativa.
   let change: SaleProfessionalChange | null = null
   if (canChange && row.professional_user_id && row.cancelled_at === null) {
-    const [listed, packPrices, balance] = await Promise.all([
+    const [listed, servicePacks, packPrices, balance] = await Promise.all([
       client
         .from('service_professionals')
-        .select('user_id')
+        .select('user_id, single_price_cents')
         .eq('organization_id', org.id)
         .eq('service_id', row.service_id),
-      row.service_pack_id
-        ? client
-            .from('service_pack_prices')
-            .select('user_id, total_cents')
-            .eq('organization_id', org.id)
-            .eq('pack_id', row.service_pack_id)
-        : Promise.resolve({ data: [], error: null }),
+      client
+        .from('service_packs')
+        .select('id')
+        .eq('organization_id', org.id)
+        .eq('service_id', row.service_id),
+      client
+        .from('service_pack_prices')
+        .select('pack_id, user_id, total_cents')
+        .eq('organization_id', org.id),
       client.rpc('sale_balances', { p_org: org.id, p_sale_ids: [row.id] }),
     ])
-    const readFailure = listed.error ?? packPrices.error ?? balance.error
+    const readFailure = listed.error ?? servicePacks.error ?? packPrices.error ?? balance.error
     if (readFailure) {
       logError(new Error(`sales panel: ${readFailure.message}`), { route: 'sales', orgId: org.id })
       return { ok: false, error: 'generic' }
@@ -420,30 +422,42 @@ export async function getSalePanelData(
         .filter((d) => d.status === 'active')
         .map((d) => [d.user_id, d.display_name]),
     )
+    const listedRows = (listed.data ?? []) as {
+      user_id: string
+      single_price_cents: number | null
+    }[]
+    const packIds = new Set(((servicePacks.data ?? []) as { id: string }[]).map((p) => p.id))
+    const prices = (
+      (packPrices.data ?? []) as { pack_id: string; user_id: string; total_cents: number }[]
+    ).filter((p) => packIds.has(p.pack_id))
+    // Mesmo critério do banco: sem preço próprio no serviço, o pacote não prende mais.
+    const stillBound = listedRows.some((p) => p.single_price_cents !== null) || prices.length > 0
     const packTotals: Record<string, number> = {}
-    for (const p of (packPrices.data ?? []) as { user_id: string; total_cents: number }[]) {
+    for (const p of prices.filter((x) => x.pack_id === row.service_pack_id)) {
       packTotals[p.user_id] = Number(p.total_cents)
     }
     const remaining = ((balance.data ?? []) as { remaining: number }[])[0]?.remaining ?? 0
-    change = {
-      professionals: ((listed.data ?? []) as { user_id: string }[])
-        .filter((p) => p.user_id !== row.professional_user_id && active.has(p.user_id))
-        .map((p) => ({ id: p.user_id, name: active.get(p.user_id) ?? '' })),
-      packTotals,
-      quantity: row.quantity,
-      remaining,
-      totalCents: seesMoney ? Number(row.total_cents) : null,
-      receivedCents: seesMoney
-        ? panelInstallments
-            .filter((i) => i.state === 'paid')
-            .reduce((sum, i) => sum + (i.amountCents ?? 0), 0)
-        : null,
-      canChangeTotal: seesMoney,
-      paymentMode: row.payment_mode,
-      futureScheduled: appts.filter(
-        (a) => a.status === 'scheduled' && new Date(a.starts_at).getTime() > Date.now(),
-      ).length,
-    }
+    change = !stillBound
+      ? null
+      : {
+          professionals: listedRows
+            .filter((p) => p.user_id !== row.professional_user_id && active.has(p.user_id))
+            .map((p) => ({ id: p.user_id, name: active.get(p.user_id) ?? '' })),
+          packTotals,
+          quantity: row.quantity,
+          remaining,
+          totalCents: seesMoney ? Number(row.total_cents) : null,
+          receivedCents: seesMoney
+            ? panelInstallments
+                .filter((i) => i.state === 'paid')
+                .reduce((sum, i) => sum + (i.amountCents ?? 0), 0)
+            : null,
+          canChangeTotal: seesMoney,
+          paymentMode: row.payment_mode,
+          futureScheduled: appts.filter(
+            (a) => a.status === 'scheduled' && new Date(a.starts_at).getTime() > Date.now(),
+          ).length,
+        }
   }
 
   return {

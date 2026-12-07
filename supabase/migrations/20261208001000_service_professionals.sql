@@ -64,6 +64,14 @@ begin
   if tg_op = 'UPDATE' and new.user_id is not distinct from old.user_id then
     return new;
   end if;
+  -- Regravar quem já está na lista (save_service faz upsert): quem saiu da clínica não trava a
+  -- edição do serviço. Entrar de novo é que exige o vínculo ativo.
+  if tg_op = 'INSERT' and exists (select 1 from public.service_professionals sp
+                                   where sp.service_id = new.service_id
+                                     and sp.user_id = new.user_id
+                                     and sp.organization_id = new.organization_id) then
+    return new;
+  end if;
   if not app.is_trusted_db_role()
      and ((new.organization_id in (select app.user_org_ids())) is not true
           or not app.has_permission(new.organization_id, 'clinic_settings.services_edit')) then
@@ -731,7 +739,9 @@ begin
     select s.professional_user_id into v_bound
       from public.sales s
      where s.id = new.sale_id and s.organization_id = new.organization_id;
-    if v_bound is not null and v_bound <> new.professional_user_id then
+    -- Mesmo critério da troca: sem preço por profissional, o pacote deixa de prender.
+    if v_bound is not null and v_bound <> new.professional_user_id
+       and app.service_priced_per_professional(new.organization_id, new.service_id) then
       raise exception using errcode = '23514', message = 'sale_bound_professional';
     end if;
   end if;
@@ -879,7 +889,9 @@ begin
       patient_id, sale_id)
     select p_org, 'income',
            left(coalesce(v_name, ''), 100) || ' · ajuste da venda',
-           v_diff, (now() at time zone o.timezone)::date, v_category, v_sale.payment_method,
+           v_diff, (now() at time zone o.timezone)::date, v_category,
+           case when app.is_org_payment_method(p_org, v_sale.payment_method)
+                then v_sale.payment_method end,
            v_sale.patient_id, p_sale_id
       from public.organizations o where o.id = p_org;
     return;
@@ -967,7 +979,7 @@ begin
   if v_sale.cancelled_at is not null then
     raise exception using errcode = '23514', message = 'sale_cancelled';
   end if;
-  if p_expected_updated_at is not null and v_sale.updated_at <> p_expected_updated_at then
+  if p_expected_updated_at is null or v_sale.updated_at <> p_expected_updated_at then
     raise exception using errcode = '22023', message = 'sale_changed';
   end if;
   if v_sale.kind <> 'package' or not app.service_priced_per_professional(p_org, v_sale.service_id) then
@@ -1003,7 +1015,15 @@ begin
         raise exception using errcode = '23514', message = 'total_below_received';
       end if;
       v_unit := (v_total - v_paid) / (v_sale.quantity - v_paid_count);
+      -- O total é o que de fato será cobrado (o resto da divisão não some).
+      v_total := v_paid + v_unit * (v_sale.quantity - v_paid_count);
+      if v_total <= 0 then
+        raise exception using errcode = '22023', message = 'invalid_total';
+      end if;
     end if;
+  elsif v_total <> v_sale.total_cents then
+    -- Valor de cada sessão que o painel do atendimento mostra (como na venda nova).
+    v_unit := v_total / v_sale.quantity;
   end if;
 
   update public.sales s
@@ -1086,7 +1106,9 @@ begin
     select s.id, s.kind, s.quantity,
            greatest(s.quantity - c.consumed, 0),
            greatest(s.quantity - c.consumed - c.scheduled, 0),
-           s.valid_until, s.period_end, s.sold_on, s.sales_owner_user_id, s.professional_user_id
+           s.valid_until, s.period_end, s.sold_on, s.sales_owner_user_id,
+           case when app.service_priced_per_professional(p_org, s.service_id)
+                then s.professional_user_id end
       from public.sales s
      cross join lateral (
        select (count(*) filter (where a.status in ('done', 'no_show')))::integer as consumed,

@@ -870,14 +870,15 @@
       "professionals": {
         "title": "Profissionais",
         "hint": "Marque quem faz este serviço e, se quiser, o preço de cada um. Sem ninguém marcado, todos os profissionais fazem.",
-        "noProfessionals": "Nenhum profissional de saúde ativo na equipe.",
+        "noProfessionals": "Nenhum profissional de saúde ativo na equipa.",
         "everyone": "Todos os profissionais fazem este serviço.",
         "some": "{count, plural, one {# profissional faz este serviço.} other {# profissionais fazem este serviço.}}",
         "does": "{name} faz este serviço",
         "single": "Preço avulso",
         "pack": "Pack de {sessions} sessões",
         "emptyIs": "Vazio = {price}",
-        "packCap": "O valor de cada pack não pode passar do preço avulso deste profissional vezes as sessões."
+        "packCap": "O valor de cada pack não pode passar do preço avulso deste profissional vezes as sessões.",
+        "left": "{name} (saiu da equipa)"
       }
     },
     "summary": {
@@ -920,7 +921,7 @@
       "pack_invalid_sessions": "Cada pack tem de ter de 2 a 999 sessões.",
       "pack_invalid_total": "Indique o valor de cada pack.",
       "too_many_packs": "No máximo 10 packs ligados por serviço.",
-      "notAProfessional": "Só profissional de saúde ativo da equipe pode fazer o serviço. Atualize a página."
+      "notAProfessional": "Só profissional de saúde ativo da equipa pode fazer o serviço. Atualize a página."
     },
     "rowEdit": "Editar",
     "vatExemptShort": "Isento",
@@ -3017,7 +3018,7 @@
       "keepsTotal": "O valor da venda não muda.",
       "reason": "Justificativa (obrigatória)",
       "reasonPlaceholder": "Ex.: férias do profissional, a pedido do paciente",
-      "effectAppointments": "{count, plural, =0 {Nenhum atendimento futuro muda.} one {# atendimento futuro passa para {name}.} other {# atendimentos futuros passam para {name}.}}",
+      "effectAppointments": "{count, plural, =0 {Nenhuma marcação futura muda.} one {# marcação futura passa para {name}.} other {# marcações futuras passam para {name}.}}",
       "effectOpen": "O que falta pagar passa de {from} para {to}.",
       "confirm": "Trocar profissional"
     }

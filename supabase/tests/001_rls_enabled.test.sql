@@ -80,6 +80,7 @@ select is_empty(
 -- INSERT em import_jobs (registro das importações; a RLS exige system.import) e em
 -- patient_contact_logs (contatos com o paciente; a RLS exige patients.edit).
 -- sale_adjustments fica só com SELECT: quem grava é public.change_sale_professional (1.10d).
+-- app.sale_adjust_tokens (senha da troca, 1.10d) entra no teste de RLS do esquema app, sem grant.
 select is_empty(
   $$ select c.relname::text || ':' || p.priv
        from pg_class c

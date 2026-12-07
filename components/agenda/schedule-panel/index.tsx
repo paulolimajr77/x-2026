@@ -173,10 +173,14 @@ export function SchedulePanel({
   const chargeKind = sale ? sale.kind : charge
   // Pacote preso a um profissional (1.10d): ele vem fixo.
   const boundId = sale?.professionalId ?? null
+  const boundProfessional = boundId ? (professionals.find((p) => p.id === boundId) ?? null) : null
+  // Preso a quem não está na lista (saiu da equipe, ou fora do alcance): não fixa; o banco recusa
+  // outro profissional e a dica manda trocar no painel da venda.
+  const boundElsewhere = boundId !== null && boundProfessional === null
   const effectiveProfessionalId =
-    boundId ?? (serviceProfessionals.some((p) => p.id === professionalId) ? professionalId : '')
+    boundProfessional?.id ??
+    (serviceProfessionals.some((p) => p.id === professionalId) ? professionalId : '')
   const professional = professionals.find((p) => p.id === effectiveProfessionalId) ?? null
-  const boundProfessional = boundId ? professional : null
   // Avulso: o preço do profissional escolhido, senão o do serviço.
   const singleCents =
     service?.singlePriceCents != null
@@ -388,7 +392,9 @@ export function SchedulePanel({
             professionalHint={
               boundProfessional
                 ? t('boundProfessional', { name: boundProfessional.name })
-                : undefined
+                : boundElsewhere
+                  ? t('errors.saleBoundProfessional')
+                  : undefined
             }
             date={date}
             onDate={setDate}

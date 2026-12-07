@@ -877,7 +877,8 @@
         "single": "Preço avulso",
         "pack": "Pack de {sessions} sessões",
         "emptyIs": "Vazio = {price}",
-        "packCap": "O valor de cada pack não pode passar do preço avulso deste profissional vezes as sessões."
+        "packCap": "O valor de cada pack não pode passar do preço avulso deste profissional vezes as sessões.",
+        "left": "{name} (saiu da equipe)"
       }
     },
     "summary": {

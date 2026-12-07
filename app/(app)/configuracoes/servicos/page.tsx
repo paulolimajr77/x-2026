@@ -105,9 +105,21 @@ export default async function ServicesPage() {
       .map((x) => ({ packId: x.pack_id, userId: x.user_id, totalCents: Number(x.total_cents) })),
   }))
   // Profissionais de saúde ativos: quem pode entrar na lista "Faz este serviço" (1.10d).
-  const healthProfessionals = ((directory.data ?? []) as DirectoryRow[])
-    .filter((d) => d.status === 'active' && d.collaborator_type === 'health_professional')
-    .map((d) => ({ id: d.user_id, name: d.display_name }))
+  const people = (directory.data ?? []) as DirectoryRow[]
+  const listedIds = new Set(((professionals.data ?? []) as ProfessionalRow[]).map((x) => x.user_id))
+  const healthProfessionals = [
+    ...people
+      .filter((d) => d.status === 'active' && d.collaborator_type === 'health_professional')
+      .map((d) => ({ id: d.user_id, name: d.display_name, left: false })),
+    // Quem saiu (ou mudou de tipo) mas continua na lista de algum serviço: aparece para ser tirado.
+    ...people
+      .filter(
+        (d) =>
+          listedIds.has(d.user_id) &&
+          !(d.status === 'active' && d.collaborator_type === 'health_professional'),
+      )
+      .map((d) => ({ id: d.user_id, name: d.display_name, left: true })),
+  ]
 
   return (
     <ClinicScope orgId={org.id}>
