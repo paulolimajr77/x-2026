@@ -44,7 +44,7 @@ async function openFullForm(page: Page) {
   await page.getByTestId('patient-form').getByRole('button', { name: m.form.full }).click()
 }
 
-test('canal de origem: arquivar pede confirmação; reativar não', async ({ page }) => {
+test('canal de origem: arquivar e reativar pedem confirmação', async ({ page }) => {
   await db(
     "insert into public.lead_channels (organization_id, name) values ($1, 'Panfleto Confirma')",
     [ADMIN.orgId],
@@ -66,12 +66,27 @@ test('canal de origem: arquivar pede confirmação; reativar não', async ({ pag
   await row.getByRole('button', { name: m.channels.archive, exact: true }).click()
   await accept(page, ptPT.confirmations.channelArchive.yes)
   await expect(row.getByRole('button', { name: m.channels.restore })).toBeVisible()
-  // Reativar não pede confirmação.
-  await row.getByRole('button', { name: m.channels.restore }).click()
+  // Reativar também pede confirmação, com o nome do canal.
+  const restore = row.getByRole('button', { name: m.channels.restore })
+  await restore.click()
+  await expectConfirm(page, 'Panfleto Confirma')
+  await dismiss(page)
+  await expect(restore).toBeFocused()
+  const [stillArchived] = await db<{ archived_at: string | null }>(
+    "select archived_at from public.lead_channels where name = 'Panfleto Confirma'",
+  )
+  expect(stillArchived.archived_at).not.toBeNull()
+  await restore.click()
+  await expectConfirm(page, 'Panfleto Confirma')
+  await accept(page, ptPT.confirmations.channelRestore.yes)
   await expect(row.getByRole('button', { name: m.channels.archive, exact: true })).toBeVisible()
+  const [back] = await db<{ archived_at: string | null }>(
+    "select archived_at from public.lead_channels where name = 'Panfleto Confirma'",
+  )
+  expect(back.archived_at).toBeNull()
 })
 
-test('convénio: desativar pede confirmação; reativar não', async ({ page }) => {
+test('convénio: desativar e reativar pedem confirmação', async ({ page }) => {
   await db("insert into public.insurances (organization_id, name) values ($1, 'Seguro Confirma')", [
     ADMIN.orgId,
   ])
@@ -95,9 +110,28 @@ test('convénio: desativar pede confirmação; reativar não', async ({ page }) 
   await page.getByRole('menuitem', { name: m.insurances.deactivate }).click()
   await accept(page, ptPT.confirmations.insuranceDeactivate.yes)
   await expect(row).toContainText(m.insurances.inactive)
+  // Reativar também pede confirmação, com o nome do convénio.
+  await row.getByTestId('insurance-menu').click()
+  await page.getByRole('menuitem', { name: m.insurances.reactivate }).click()
+  await expectConfirm(page, 'Seguro Confirma')
+  await dismiss(page)
+  await expect(row.getByTestId('insurance-menu')).toBeFocused()
+  const [stillInactive] = await db<{ active: boolean }>(
+    "select active from public.insurances where name = 'Seguro Confirma'",
+  )
+  expect(stillInactive.active).toBe(false)
+  await row.getByTestId('insurance-menu').click()
+  await page.getByRole('menuitem', { name: m.insurances.reactivate }).click()
+  await expectConfirm(page, 'Seguro Confirma')
+  await accept(page, ptPT.confirmations.insuranceRestore.yes)
+  await expect(row).not.toContainText(m.insurances.inactive)
+  const [activeAgain] = await db<{ active: boolean }>(
+    "select active from public.insurances where name = 'Seguro Confirma'",
+  )
+  expect(activeAgain.active).toBe(true)
 })
 
-test('categoria financeira: arquivar pede confirmação', async ({ page }) => {
+test('categoria financeira: arquivar e reativar pedem confirmação', async ({ page }) => {
   await login(page)
   await page.goto('/financeiro/lancamentos')
   await page.getByRole('button', { name: f.newIncome }).first().click()
@@ -124,4 +158,23 @@ test('categoria financeira: arquivar pede confirmação', async ({ page }) => {
   await page.getByRole('menuitem', { name: f.categories.archive }).click()
   await accept(page, ptPT.confirmations.categoryArchive.yes)
   await expect(row).toContainText(f.categories.archived)
+  // Reativar também pede confirmação, com o nome da categoria.
+  await row.getByTestId('category-menu').click()
+  await page.getByRole('menuitem', { name: f.categories.reactivate }).click()
+  await expectConfirm(page, 'Categoria Confirma')
+  await dismiss(page)
+  await expect(row.getByTestId('category-menu')).toBeFocused()
+  const [stillArchived] = await db<{ archived_at: string | null }>(
+    "select archived_at from public.finance_categories where name = 'Categoria Confirma'",
+  )
+  expect(stillArchived.archived_at).not.toBeNull()
+  await row.getByTestId('category-menu').click()
+  await page.getByRole('menuitem', { name: f.categories.reactivate }).click()
+  await expectConfirm(page, 'Categoria Confirma')
+  await accept(page, ptPT.confirmations.categoryRestore.yes)
+  await expect(row).not.toContainText(f.categories.archived)
+  const [restored] = await db<{ archived_at: string | null }>(
+    "select archived_at from public.finance_categories where name = 'Categoria Confirma'",
+  )
+  expect(restored.archived_at).toBeNull()
 })

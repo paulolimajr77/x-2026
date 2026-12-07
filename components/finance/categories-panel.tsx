@@ -95,7 +95,10 @@ export function CategoriesPanel({
   const [menu, setMenu] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
-  const [confirming, setConfirming] = useState<CategoryOption | null>(null)
+  const [confirming, setConfirming] = useState<{
+    category: CategoryOption
+    archived: boolean
+  } | null>(null)
   const tc = useTranslations('confirmations')
 
   const setArchived = (id: string, archived: boolean) =>
@@ -119,14 +122,18 @@ export function CategoriesPanel({
         {confirming ? (
           <ConfirmDialog
             testId="category-confirm"
-            returnFocusLabel={t('categories.menu', { name: categoryLabel(confirming) })}
-            title={tc('categoryArchive.title')}
-            description={tc('categoryArchive.text', { name: categoryLabel(confirming) })}
-            confirmLabel={tc('categoryArchive.yes')}
+            returnFocusLabel={t('categories.menu', { name: categoryLabel(confirming.category) })}
+            title={confirming.archived ? tc('categoryArchive.title') : tc('categoryRestore.title')}
+            description={tc(confirming.archived ? 'categoryArchive.text' : 'categoryRestore.text', {
+              name: categoryLabel(confirming.category),
+            })}
+            confirmLabel={
+              confirming.archived ? tc('categoryArchive.yes') : tc('categoryRestore.yes')
+            }
             pending={pending}
             onClose={() => setConfirming(null)}
             onConfirm={() => {
-              setArchived(confirming.id, true)
+              setArchived(confirming.category.id, confirming.archived)
               setConfirming(null)
             }}
           />
@@ -168,8 +175,8 @@ export function CategoriesPanel({
                         disabled={pending}
                         onSelect={() =>
                           category.archived
-                            ? setArchived(category.id, false)
-                            : setConfirming(category)
+                            ? setConfirming({ category, archived: false })
+                            : setConfirming({ category, archived: true })
                         }
                       >
                         {category.archived ? t('categories.reactivate') : t('categories.archive')}

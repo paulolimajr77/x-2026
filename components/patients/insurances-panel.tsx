@@ -83,7 +83,9 @@ export function InsurancesPanel({
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
-  const [confirming, setConfirming] = useState<Insurance | null>(null)
+  const [confirming, setConfirming] = useState<{ insurance: Insurance; active: boolean } | null>(
+    null,
+  )
   const tc = useTranslations('confirmations')
 
   const setActive = (id: string, active: boolean) =>
@@ -108,14 +110,21 @@ export function InsurancesPanel({
         {confirming ? (
           <ConfirmDialog
             testId="insurance-confirm"
-            returnFocusLabel={t('insurances.menu', { name: confirming.name })}
-            title={tc('insuranceDeactivate.title')}
-            description={tc('insuranceDeactivate.text', { name: confirming.name })}
-            confirmLabel={tc('insuranceDeactivate.yes')}
+            returnFocusLabel={t('insurances.menu', { name: confirming.insurance.name })}
+            title={
+              confirming.active ? tc('insuranceDeactivate.title') : tc('insuranceRestore.title')
+            }
+            description={tc(
+              confirming.active ? 'insuranceDeactivate.text' : 'insuranceRestore.text',
+              { name: confirming.insurance.name },
+            )}
+            confirmLabel={
+              confirming.active ? tc('insuranceDeactivate.yes') : tc('insuranceRestore.yes')
+            }
             pending={pending}
             onClose={() => setConfirming(null)}
             onConfirm={() => {
-              setActive(confirming.id, false)
+              setActive(confirming.insurance.id, !confirming.active)
               setConfirming(null)
             }}
           />
@@ -147,7 +156,9 @@ export function InsurancesPanel({
                       variant={item.active ? 'destructive' : 'default'}
                       disabled={pending}
                       onSelect={() =>
-                        item.active ? setConfirming(item) : setActive(item.id, true)
+                        item.active
+                          ? setConfirming({ insurance: item, active: true })
+                          : setConfirming({ insurance: item, active: false })
                       }
                     >
                       {item.active ? t('insurances.deactivate') : t('insurances.reactivate')}
