@@ -23,7 +23,8 @@ language sql as $$
     'clinic_appearance', (select jsonb_agg(to_jsonb(t)) from public.clinic_appearance t where t.organization_id = p_org),
     'lead_channels', (select jsonb_agg(to_jsonb(t) order by t.id) from public.lead_channels t where t.organization_id = p_org),
     'insurances', (select jsonb_agg(to_jsonb(t) order by t.id) from public.insurances t where t.organization_id = p_org),
-    'finance_categories', (select jsonb_agg(to_jsonb(t) order by t.id) from public.finance_categories t where t.organization_id = p_org)
+    'finance_categories', (select jsonb_agg(to_jsonb(t) order by t.id) from public.finance_categories t where t.organization_id = p_org),
+    'appointment_status_reasons', (select jsonb_agg(to_jsonb(t) order by t.id) from public.appointment_status_reasons t where t.organization_id = p_org)
   )
 $$;
 
@@ -38,12 +39,13 @@ select results_eq(
             (select count(*)::int from public.clinic_appearance t where t.organization_id = o.id),
             (select count(*)::int from public.lead_channels t where t.organization_id = o.id),
             (select count(*)::int from public.insurances t where t.organization_id = o.id),
-            (select count(*)::int from public.finance_categories t where t.organization_id = o.id)
+            (select count(*)::int from public.finance_categories t where t.organization_id = o.id),
+            (select count(*)::int from public.appointment_status_reasons t where t.organization_id = o.id)
        from public.organizations o
       where o.id in ('a1060000-0000-4000-8000-00000000000a', 'b1060000-0000-4000-8000-00000000000b')
       order by o.slug $$,
-  $$ values ('teste-106-a'::text, 1, 7, 1, 1, 8, 16, 10), ('teste-106-b'::text, 1, 7, 1, 1, 8, 8, 10) $$,
-  'clínica nova: 1 cadastro, 7 dias, 1 marco, 1 aparência, 8 canais, 16 convênios (BR) ou 8 (PT), 10 categorias'
+  $$ values ('teste-106-a'::text, 1, 7, 1, 1, 8, 16, 10, 9), ('teste-106-b'::text, 1, 7, 1, 1, 8, 8, 10, 9) $$,
+  'clínica nova: 1 cadastro, 7 dias, 1 marco, 1 aparência, 8 canais, 16 convênios (BR) ou 8 (PT), 10 categorias, 9 motivos'
 );
 select results_eq(
   $$ select organization_id, account_type, legal_name, trade_name, specialties
@@ -148,6 +150,8 @@ update public.insurances set active = false
  where organization_id = 'a1060000-0000-4000-8000-00000000000a' and name = 'Unimed';
 update public.finance_categories set name = 'Aluguel da casa', archived_at = '2027-01-10 12:00+00'
  where organization_id = 'a1060000-0000-4000-8000-00000000000a' and default_key = 'rent';
+update public.appointment_status_reasons set label = 'Esqueci-me', active = false
+ where organization_id = 'a1060000-0000-4000-8000-00000000000a' and label = 'Esqueceu';
 
 create temp table antes as
   select o as organization_id, pg_temp.seeded(o) as retrato
@@ -173,6 +177,7 @@ delete from public.lead_channels where organization_id = 'b1060000-0000-4000-800
 delete from public.insurances where organization_id = 'b1060000-0000-4000-8000-00000000000b';
 delete from public.finance_categories where organization_id = 'b1060000-0000-4000-8000-00000000000b';
 delete from public.clinic_profiles where organization_id = 'b1060000-0000-4000-8000-00000000000b';
+delete from public.appointment_status_reasons where organization_id = 'b1060000-0000-4000-8000-00000000000b';
 update antes set retrato = pg_temp.seeded(organization_id)
  where organization_id = 'b1060000-0000-4000-8000-00000000000b';
 
@@ -190,9 +195,10 @@ select results_eq(
             (select count(*)::int from public.clinic_appearance where organization_id = o),
             (select count(*)::int from public.lead_channels where organization_id = o),
             (select count(*)::int from public.insurances where organization_id = o),
-            (select count(*)::int from public.finance_categories where organization_id = o)
+            (select count(*)::int from public.finance_categories where organization_id = o),
+            (select count(*)::int from public.appointment_status_reasons where organization_id = o)
        from (select 'b1060000-0000-4000-8000-00000000000b'::uuid as o) as x $$,
-  $$ values (1, 7, 1, 1, 8, 8, 10) $$,
+  $$ values (1, 7, 1, 1, 8, 8, 10, 9) $$,
   'semear B repõe o que faltava em B (todos os módulos são chamados)'
 );
 select is(
@@ -223,6 +229,7 @@ select results_eq(
       where p.pronamespace = 'app'::regnamespace and starts_with(p.proname::text, 'seed_org_')
       order by p.proname $$,
   $$ values ('seed_org_appearance(p_org uuid)'::text),
+            ('seed_org_appointment_status_reasons(p_org uuid)'),
             ('seed_org_clinic_profile(p_org uuid)'),
             ('seed_org_finance(p_org uuid)'),
             ('seed_org_hours(p_org uuid)'),

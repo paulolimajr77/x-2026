@@ -5,7 +5,24 @@
 -- acréscimo (public.sale_adjustments). Inclui isolamento A x B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(77);
+select plan(80);
+
+-- 1.27: este teste não é sobre o motivo. Quem muda para Falta ou Desmarcado sem um recebe "Outro";
+-- a regra do motivo é coberta pelo 350.
+create function pg_temp.fill_reason() returns trigger
+language plpgsql security definer as $fill$
+begin
+  if new.status in ('cancelled', 'no_show') and new.status_reason_id is null then
+    if tg_op = 'INSERT' or new.status is distinct from old.status then
+      select r.id into new.status_reason_id from public.appointment_status_reasons r
+       where r.organization_id = new.organization_id and r.label = 'Outro';
+    end if;
+  end if;
+  return new;
+end
+$fill$;
+create trigger appointments_q_test_reason before insert or update on public.appointments
+  for each row execute function pg_temp.fill_reason();
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal (Lisboa), B = Brasil
@@ -448,6 +465,19 @@ select lives_ok(
 select is(
   (select s.unit_price_cents || ':' || pg_temp.entries(s.id) from public.sales s where s.id = pg_temp.k('v4')),
   '6000:6000,pending', 'cada sessão passa a 60 €, inclusive o pendente já lançado');
+
+-- Valor por sessão que zeraria: recusado; o resto da divisão não some do total.
+select throws_like(
+  $$ select public.change_sale_professional(pg_temp.org('a'), pg_temp.k('v4'), pg_temp.u('02'),
+       4, 'Valor pequeno demais', pg_temp.sale_at(pg_temp.k('v4'))) $$,
+  '%pending_too_small%', 'total que zeraria o valor de cada sessão é recusado');
+select lives_ok(
+  $$ select public.change_sale_professional(pg_temp.org('a'), pg_temp.k('v4'), pg_temp.u('02'),
+       30004, 'Arredondamento por sessão', pg_temp.sale_at(pg_temp.k('v4'))) $$,
+  'total que não divide exato pelas sessões');
+select is(
+  (select s.total_cents || ':' || s.unit_price_cents from public.sales s where s.id = pg_temp.k('v4')),
+  '30000:6000', 'o total gravado é o que será cobrado (60 € x 5)');
 
 -- Quem troca sem ver valores: só o profissional, nunca o valor.
 reset role;

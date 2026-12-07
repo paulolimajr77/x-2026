@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { isCivilDay } from '@/lib/finance/schema'
 import { parseMoneyInput, type MoneyLocale } from '@/lib/money'
 import type { SlotIssue } from './slots'
+import { cleanNote, needsReason } from './status-reason'
 
 /** 'pending' = "Cobrança a definir" (1.10c): sem preço nem venda; resolve-se no painel. */
 export const CHARGE_KINDS = ['single', 'courtesy', 'package', 'plan', 'pending'] as const
@@ -33,6 +34,9 @@ export const appointmentSchema = z
     durationMin: z.number().int().min(DURATION_MIN).max(DURATION_MAX),
     roomId: uuid.nullable(),
     initialStatus: z.enum(APPOINTMENT_STATUSES),
+    /** Motivo e observação: só em Falta e Desmarcado (1.27). */
+    statusReasonId: uuid.nullable(),
+    statusNote: z.string().nullable(),
     notes: z.string().max(NOTES_MAX).nullable(),
     salesOwnerId: uuid.nullable(),
     /** "Agendar mesmo assim": os avisos do horário já foram vistos. */
@@ -44,6 +48,9 @@ export const appointmentSchema = z
     }
     if (value.chargeKind === 'single' && value.priceCents === null) {
       ctx.addIssue({ code: 'custom', path: ['priceCents'], message: 'invalidPrice' })
+    }
+    if (needsReason(value.initialStatus) && !value.statusReasonId) {
+      ctx.addIssue({ code: 'custom', path: ['statusReasonId'], message: 'pickReason' })
     }
   })
 
@@ -62,6 +69,8 @@ const FIELD_ERRORS: Record<string, [string, string]> = {
   time: ['time', 'invalidTime'],
   durationMin: ['duration', 'invalidDuration'],
   notes: ['notes', 'notesTooLong'],
+  statusReasonId: ['reason', 'pickReason'],
+  statusNote: ['reason', 'noteTooLong'],
 }
 
 export function readAppointmentForm(
@@ -71,6 +80,8 @@ export function readAppointmentForm(
   const text = (name: string) => String(data.get(name) ?? '').trim()
   const chargeKind = text('charge_kind')
   const duration = text('duration_min')
+  const status = text('status') || 'scheduled'
+  const reason = readReason(status, text)
   const parsed = appointmentSchema.safeParse({
     clientRequestId: text('client_request_id'),
     patientId: text('patient_id'),
@@ -83,13 +94,25 @@ export function readAppointmentForm(
     time: text('time'),
     durationMin: duration === '' ? Number.NaN : Number(duration),
     roomId: text('room_id') || null,
-    initialStatus: text('status') || 'scheduled',
+    initialStatus: status,
+    ...reason,
     notes: text('notes') || null,
     salesOwnerId: text('sales_owner_id') || null,
     confirmIssues: text('confirm_issues') === '1',
   })
   if (parsed.success) return { ok: true, value: parsed.data }
   return { ok: false, fieldErrors: fieldErrorsOf(parsed.error.issues) }
+}
+
+/** Fora de Falta e Desmarcado, o motivo que a tela mandar é ignorado. */
+function readReason(status: string, text: (name: string) => string) {
+  if (!needsReason(status)) return { statusReasonId: null, statusNote: null }
+  const note = cleanNote(text('status_note'))
+  // Grande demais: segue um valor que o esquema recusa (número no lugar de texto).
+  return {
+    statusReasonId: text('status_reason_id') || null,
+    statusNote: note === undefined ? 0 : note,
+  }
 }
 
 function fieldErrorsOf(issues: { path: PropertyKey[] }[]): Record<string, string> {
@@ -118,6 +141,8 @@ const editSchema = z.object({
   durationMin: z.number().int().min(DURATION_MIN).max(DURATION_MAX),
   roomId: uuid.nullable(),
   status: z.enum(APPOINTMENT_STATUSES),
+  statusReasonId: uuid.nullable(),
+  statusNote: z.string().nullable(),
   notes: z.string().max(NOTES_MAX).nullable(),
   salesOwnerId: uuid.nullable(),
   confirmIssues: z.boolean(),
@@ -145,6 +170,7 @@ export function readAppointmentEditForm(
     durationMin: duration === '' ? Number.NaN : Number(duration),
     roomId: text('room_id') || null,
     status: text('status'),
+    ...readReason(text('status'), text),
     notes: text('notes') || null,
     salesOwnerId: text('sales_owner_id') || null,
     confirmIssues: text('confirm_issues') === '1',

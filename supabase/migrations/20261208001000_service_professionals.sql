@@ -1015,6 +1015,10 @@ begin
         raise exception using errcode = '23514', message = 'total_below_received';
       end if;
       v_unit := (v_total - v_paid) / (v_sale.quantity - v_paid_count);
+      -- Valor por sessão zerado deixaria as sessões restantes de graça sem ninguém ver.
+      if v_unit <= 0 then
+        raise exception using errcode = '23514', message = 'pending_too_small';
+      end if;
       -- O total é o que de fato será cobrado (o resto da divisão não some).
       v_total := v_paid + v_unit * (v_sale.quantity - v_paid_count);
       if v_total <= 0 then

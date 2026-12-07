@@ -185,8 +185,34 @@ describe('setAppointmentStatus', () => {
       p_org: ORG,
       p_id: ID,
       p_status: 'done',
-      p_reason: null,
+      p_reason_id: null,
+      p_note: null,
     })
+  })
+
+  it('Falta leva o motivo e a observação aparada', async () => {
+    expect(
+      await setAppointmentStatus(ORG, ID, 'no_show', { reasonId: OTHER, note: '  ligou  ' }),
+    ).toEqual({ ok: true, error: null })
+    expect(db.rpc).toHaveBeenCalledWith('set_appointment_status', {
+      p_org: ORG,
+      p_id: ID,
+      p_status: 'no_show',
+      p_reason_id: OTHER,
+      p_note: 'ligou',
+    })
+  })
+
+  it.each(['no_show', 'cancelled'])('%s sem motivo não chega ao banco', async (status) => {
+    expect((await setAppointmentStatus(ORG, ID, status)).error).toBe('reasonRequired')
+    expect(db.rpc).not.toHaveBeenCalled()
+    known('reasonRequired')
+  })
+
+  it('observação com mais de 200 caracteres é recusada', async () => {
+    const reason = { reasonId: OTHER, note: 'x'.repeat(201) }
+    expect((await setAppointmentStatus(ORG, ID, 'no_show', reason)).error).toBe('invalidValue')
+    expect(db.rpc).not.toHaveBeenCalled()
   })
 
   it('situação inventada não chega ao banco', async () => {
@@ -198,6 +224,7 @@ describe('setAppointmentStatus', () => {
     ['status_via_record', '42501', 'statusViaRecord'],
     ['appointment_not_found', '22023', 'appointmentNotFound'],
     ['sale_exhausted', '23514', 'saleExhausted'],
+    ['status_reason_invalid', '23514', 'reasonInvalid'],
     ['sale_cancelled', '23514', 'saleCancelled'],
     ['room_full', '23514', 'roomFull'],
   ])('erro do banco %s vira texto', async (message, code, key) => {
@@ -208,6 +235,20 @@ describe('setAppointmentStatus', () => {
 })
 
 describe('updateAppointment', () => {
+  it('trocar para Falta pede o motivo e o grava com a observação', async () => {
+    expect((await edit({ status: 'no_show' })).fieldErrors).toEqual({ reason: 'pickReason' })
+    expect(queries('appointments', 'update')).toHaveLength(0)
+    known('pickReason')
+    expect(
+      (await edit({ status: 'no_show', status_reason_id: OTHER, status_note: ' x ' })).ok,
+    ).toBe(true)
+    expect(saved().values).toMatchObject({
+      status: 'no_show',
+      status_reason_id: OTHER,
+      status_reason: 'x',
+    })
+  })
+
   it('sem ver o valor: campo vazio mantém o preço; grava só se ninguém mudou', async () => {
     expect(await edit({ notes: 'Trazer exames' })).toMatchObject({ ok: true })
     expect(saved().values).toMatchObject({
@@ -287,7 +328,11 @@ describe('updateAppointment', () => {
 
   it('situação mudada vai junto', async () => {
     await edit({ status: 'done' })
-    expect(saved().values).toMatchObject({ status: 'done', status_reason: null })
+    expect(saved().values).toMatchObject({
+      status: 'done',
+      status_reason_id: null,
+      status_reason: null,
+    })
   })
 
   it('cobrança paga vira texto', async () => {
