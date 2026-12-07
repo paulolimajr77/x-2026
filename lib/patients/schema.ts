@@ -225,6 +225,11 @@ export function fullPatientSchema(country: CountryCode, todayISO: string) {
       origin_channel_id: reference(),
       referred_by_patient_id: reference(),
       insurance_id: reference(),
+      // Número do beneficiário / da carteirinha (1.10c): o mesmo formato que o banco cobra.
+      insurance_number: raw()
+        .transform((v) => v.trim())
+        .refine((v) => v === '' || /^[A-Za-z0-9 ./-]{1,40}$/.test(v), 'insuranceNumberInvalid')
+        .transform((v) => v || null),
       responsible_patient_id: reference(),
       responsible_relationship: raw()
         .refine((v) => v === '' || (RELATIONSHIPS as readonly string[]).includes(v), 'invalidValue')
@@ -254,6 +259,8 @@ export function fullPatientSchema(country: CountryCode, todayISO: string) {
         billing_birth_date: company ? null : rest.billing_birth_date,
         emergency_phone_e164: emergency_phone,
         referred_by_patient_id: rest.origin_channel_id ? rest.referred_by_patient_id : null,
+        // Sem seguro não há número (o banco também recusa).
+        insurance_number: rest.insurance_id ? rest.insurance_number : null,
         responsible_relationship: rest.responsible_patient_id
           ? rest.responsible_relationship
           : null,

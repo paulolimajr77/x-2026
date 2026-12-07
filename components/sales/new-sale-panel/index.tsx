@@ -9,6 +9,7 @@ import { money, type MethodOption } from '@/components/finance/shared'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { PatientForm } from '@/components/patients/patient-form'
 import { PatientPicker } from '@/components/patients/patient-picker'
+import { PriceBreakdown } from '@/components/sales/price-breakdown'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import {
   Accordion,
@@ -48,12 +49,17 @@ type InstallmentEdit = { key: string; rows: InstallmentRow[] }
 const parseAmount = (text: string, locale: SaleOptions['money']['locale']) =>
   parseMoneyInput(text, locale)
 
+/** O primeiro pack pronto ligado do serviço (vem marcado). */
+const firstPack = (services: SaleOptions['services'], id: string) =>
+  services.find((s) => s.id === id)?.packs[0] ?? null
+
 export function NewSalePanel({
   options,
   patient: initialPatient = null,
   onClose,
   onRegistered,
   link,
+  serviceId: initialServiceId,
 }: {
   options: SaleOptions
   /** Paciente já escolhido (vindo da lista de pacientes). */
@@ -62,6 +68,8 @@ export function NewSalePanel({
   onRegistered: () => void
   /** "Vender um pacote novo": o atendimento já marcado que vira a 1ª sessão. */
   link?: { appointmentId: string; serviceId: string; seenUpdatedAt: string }
+  /** Serviço já escolhido (o "Vender pacote" do Agendar, 1.10c). */
+  serviceId?: string
 }) {
   const t = useTranslations('sales.panel')
   const te = useTranslations('sales.errors')
@@ -75,9 +83,17 @@ export function NewSalePanel({
   const [patient, setPatient] = useState<PatientLabel | null>(initialPatient)
   const [creatingPatient, setCreatingPatient] = useState(false)
   const [createdName, setCreatedName] = useState<string | null>(null)
-  const [serviceId, setServiceId] = useState(link?.serviceId ?? '')
+  const startService = link?.serviceId ?? initialServiceId ?? ''
+  const [serviceId, setServiceId] = useState(startService)
   const [chosenKind, setChosenKind] = useState<SaleKind>('package')
-  const [quantity, setQuantity] = useState(5)
+  // O pack pronto do serviço (1.10c): o primeiro ligado vem marcado; mudar a quantidade à mão
+  // desmarca (o valor volta às faixas).
+  const [quantity, setQuantity] = useState(() => firstPack(services, startService)?.sessions ?? 5)
+  const [packPick, setPackPick] = useState<{ serviceId: string; id: string | null } | null>(() =>
+    startService
+      ? { serviceId: startService, id: firstPack(services, startService)?.id ?? null }
+      : null,
+  )
   const [planMonths, setPlanMonths] = useState(1)
   const [startDate, setStartDate] = useState(today)
   const [when, setWhen] = useState<'later' | 'now'>('later')
@@ -105,6 +121,8 @@ export function NewSalePanel({
   const [checked, setChecked] = useState<{ key: string; issues: SlotIssue[][] } | null>(null)
 
   const service = services.find((s) => s.id === serviceId) ?? null
+  // A escolha vale para o serviço em que foi feita (o servidor confere o pack de novo).
+  const packId = packPick?.serviceId === serviceId ? packPick.id : null
   const kind: SaleKind = link
     ? 'package'
     : service && service.sellsPackage !== service.sellsPlan
@@ -125,7 +143,7 @@ export function NewSalePanel({
             patientId: patient?.id ?? '',
             serviceId: service.id,
             kind,
-            ...(kind === 'package' ? { quantity } : { planMonths, startDate }),
+            ...(kind === 'package' ? { quantity, packId } : { planMonths, startDate }),
             validUntil: kind === 'package' && validUntil ? validUntil : null,
             paymentMode: kind === 'plan' && mode === 'per_session' ? 'upfront' : mode,
             installmentCount: count,
@@ -142,6 +160,7 @@ export function NewSalePanel({
       patient,
       kind,
       quantity,
+      packId,
       planMonths,
       startDate,
       validUntil,
@@ -160,6 +179,7 @@ export function NewSalePanel({
             service,
             tiers: service.tiers,
             terms: service.terms,
+            packs: service.packs,
             tz,
             today,
           }
@@ -315,6 +335,7 @@ export function NewSalePanel({
         term_not_offered: 'termNotOffered',
         per_session_only_package: 'perSessionOnlyPackage',
         appointments_exceed_quantity: 'appointmentsExceedQuantity',
+        pack_mismatch: 'packMismatch',
       } as Record<string, string>
     )[code]
     return key && te.has(key as never) ? te(key as never) : te('invalidValue')
@@ -327,6 +348,9 @@ export function NewSalePanel({
     if (!next) return
     setDiscountText(null)
     setInstallmentEdit(null)
+    const pack = next.packs[0] ?? null
+    setPackPick({ serviceId: id, id: pack?.id ?? null })
+    if (pack) setQuantity(pack.sessions)
     if (next.sellsPackage && !next.sellsPlan) setChosenKind('package')
     if (next.sellsPlan && !next.sellsPackage) {
       setChosenKind('plan')
@@ -356,6 +380,7 @@ export function NewSalePanel({
     })
 
   const plan = service?.terms ?? []
+  const packs = service?.packs ?? []
   const perWeek = service?.planSessionsPerWeek ?? 0
   const defaultDiscountText = centsToInput(standardSale?.discountCents ?? 0)
   const methodLabel = (key: string, list: MethodOption[]) =>
@@ -458,11 +483,59 @@ export function NewSalePanel({
 
               {kind === 'package' ? (
                 <div className="flex flex-col gap-2">
+                  {packs.length > 0 ? (
+                    <Field>
+                      <FieldLabel id={`${formId}-packs`}>{t('packs.label')}</FieldLabel>
+                      <div
+                        role="radiogroup"
+                        aria-labelledby={`${formId}-packs`}
+                        className="flex flex-wrap gap-2"
+                      >
+                        {packs.map((pack) => {
+                          const checked = pack.id === packId
+                          return (
+                            <Button
+                              key={pack.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={checked}
+                              variant={checked ? 'default' : 'outline'}
+                              className="min-h-11"
+                              onClick={() => {
+                                setPackPick({ serviceId, id: pack.id })
+                                setQuantity(pack.sessions)
+                                setDiscountText(null)
+                              }}
+                            >
+                              {t('packs.option', {
+                                sessions: pack.sessions,
+                                total: money(pack.totalCents, format),
+                              })}
+                            </Button>
+                          )
+                        })}
+                        <Button
+                          type="button"
+                          role="radio"
+                          aria-checked={packId === null}
+                          variant={packId === null ? 'default' : 'outline'}
+                          className="min-h-11"
+                          onClick={() => {
+                            setPackPick({ serviceId, id: null })
+                            setDiscountText(null)
+                          }}
+                        >
+                          {t('packs.other')}
+                        </Button>
+                      </div>
+                    </Field>
+                  ) : null}
                   <Counter
                     label={t('quantity')}
                     value={quantity}
                     onChange={(n) => {
                       setQuantity(clampQuantity(n))
+                      setPackPick({ serviceId, id: null })
                       setDiscountText(null)
                     }}
                     min={1}
@@ -488,6 +561,21 @@ export function NewSalePanel({
                         ),
                       })}
                     </p>
+                  ) : null}
+                  {packs.length > 0 && packId === null ? (
+                    <p className="text-xs font-semibold text-warn" role="status">
+                      {t('packs.outsidePack')}
+                    </p>
+                  ) : null}
+                  {sale && service ? (
+                    <PriceBreakdown
+                      singleCents={service.singlePriceCents}
+                      qty={sale.quantity}
+                      totalCents={sale.totalCents}
+                      currency={format.currency}
+                      locale={format.locale}
+                      source={typedDiscount != null ? 'manual' : packId ? 'pack' : 'tier'}
+                    />
                   ) : null}
                 </div>
               ) : (

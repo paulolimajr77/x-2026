@@ -212,6 +212,7 @@ export async function loadAppointmentDetail(
       name: serviceName,
       durationMin: serviceRow?.duration_min ?? row.duration_min,
       singlePriceCents: null,
+      packageOnly: false,
     }),
     professionals: including(options.professionals, {
       id: row.professional_user_id,

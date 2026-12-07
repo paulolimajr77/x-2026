@@ -58,11 +58,13 @@ export function EditPanel({
   // A cópia do que se editava: o painel de baixo pode reler o atendimento, o formulário não troca.
   const [original] = useState(detail)
   const paid = original.chargeStatus === 'paid'
-  const originalCharge = original.saleId
-    ? 'keep'
-    : original.chargeKind === 'courtesy'
-      ? 'courtesy'
-      : 'single'
+  const pendingCharge = original.chargeKind === 'pending'
+  const originalCharge =
+    original.saleId || pendingCharge
+      ? 'keep'
+      : original.chargeKind === 'courtesy'
+        ? 'courtesy'
+        : 'single'
 
   const [serviceId, setServiceId] = useState(original.service.id)
   const [picked, setPicked] = useState<string>(originalCharge)
@@ -189,8 +191,13 @@ export function EditPanel({
             error={fieldError('charge') ?? null}
             priceError={fieldError('price') ?? null}
             keep={
-              original.saleId && sameService ? { title: t('keep'), hint: t('keepHint') } : undefined
+              (original.saleId || pendingCharge) && sameService
+                ? pendingCharge
+                  ? { title: tf('charge.pending'), hint: tf('charge.pendingHint') }
+                  : { title: t('keep'), hint: t('keepHint') }
+                : undefined
             }
+            packageOnly={service?.packageOnly ?? false}
             priceHint={
               [
                 keepsPrice && !original.seeMoney ? t('priceKeep') : null,

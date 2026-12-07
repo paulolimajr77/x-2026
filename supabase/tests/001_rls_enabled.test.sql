@@ -104,7 +104,7 @@ select is_empty(
         and not (c.relname = 'finance_entries' and p.priv in ('INSERT', 'UPDATE', 'DELETE'))
         and not (c.relname = 'sales' and p.priv in ('INSERT', 'UPDATE'))
         and not (c.relname in ('import_jobs', 'patient_contact_logs') and p.priv = 'INSERT') $$,
-  'authenticated só tem SELECT em relação de public (fora a gestão de perfis, os dados da clínica, a aparência, o horário, os feriados, os serviços, as salas, as formas de pagamento, o perfil da própria pessoa e os pacientes com as suas listas, a agenda e o financeiro)'
+  'authenticated só tem SELECT em relação de public (fora a gestão de perfis, os dados da clínica, a aparência, o horário, os feriados, os serviços e os packs, as salas, as formas de pagamento, o perfil da própria pessoa e os pacientes com as suas listas, a agenda e o financeiro)'
 );
 select ok(
   has_table_privilege('authenticated', 'public.roles', 'INSERT, UPDATE, DELETE')

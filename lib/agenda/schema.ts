@@ -6,7 +6,8 @@ import { isCivilDay } from '@/lib/finance/schema'
 import { parseMoneyInput, type MoneyLocale } from '@/lib/money'
 import type { SlotIssue } from './slots'
 
-export const CHARGE_KINDS = ['single', 'courtesy', 'package', 'plan'] as const
+/** 'pending' = "Cobrança a definir" (1.10c): sem preço nem venda; resolve-se no painel. */
+export const CHARGE_KINDS = ['single', 'courtesy', 'package', 'plan', 'pending'] as const
 export const APPOINTMENT_STATUSES = ['scheduled', 'done', 'cancelled', 'no_show'] as const
 
 export const NOTES_MAX = 1000

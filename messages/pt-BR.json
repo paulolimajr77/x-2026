@@ -1607,7 +1607,8 @@
         "emergency": "Pessoa que será avisada em situações críticas.",
         "origin": "Ajude a entender como o paciente chegou até a clínica.",
         "insurance": "Só registro para consulta: não há integração com a operadora.",
-        "responsible": "Para dependentes: quem responde por este paciente."
+        "responsible": "Para dependentes: quem responde por este paciente.",
+        "insuranceNumber": "Até 40 caracteres: letras, números, espaço, - / e ponto. Precisa de uma operadora escolhida."
       },
       "fields": {
         "fullName": "Nome completo",
@@ -1648,7 +1649,8 @@
         "referredBy": "Indicado por (opcional)",
         "insurance": "Operadora",
         "responsible": "Responsável (opcional)",
-        "relationship": "Parentesco"
+        "relationship": "Parentesco",
+        "insuranceNumber": "Número da carteirinha"
       },
       "genders": {
         "undisclosed": "Prefiro não informar",
@@ -1760,7 +1762,9 @@
       "phoneInUse": "Este celular já é de um paciente que não pode ser responsável.",
       "patientHasOpenAppointments": "Este paciente tem atendimento em aberto. Realize ou desmarque antes de excluir.",
       "openChanged": "Os atendimentos deste paciente mudaram nesse meio tempo. Confira e confirme de novo.",
-      "patientChanged": "O cadastro mudou nesse meio tempo. Confira e tente de novo."
+      "patientChanged": "O cadastro mudou nesse meio tempo. Confira e tente de novo.",
+      "insuranceNumberInvalid": "Número da carteirinha inválido: até 40 caracteres (letras, números, espaço, - / e ponto).",
+      "insuranceNumberNeedsInsurance": "Escolha a operadora antes de indicar o número."
     },
     "newSale": "Nova venda",
     "rowMenu": "Ações de {name}",
@@ -1873,7 +1877,8 @@
       "count_appointments": "{count, plural, =0 {Nenhum atendimento} one {# atendimento} other {# atendimentos}}",
       "count_finance": "{count, plural, =0 {Nenhum lançamento} one {# lançamento} other {# lançamentos}}",
       "count_sales": "{count, plural, =0 {Nenhuma venda} one {# venda} other {# vendas}}",
-      "cancelReason": "Paciente excluído"
+      "cancelReason": "Paciente excluído",
+      "insuranceWithNumber": "{insurance} · Nº {number}"
     },
     "return": {
       "breadcrumb": "Atendimento / Pacientes / Precisam de retorno",
@@ -2054,7 +2059,8 @@
       "courtesy": "Cortesia",
       "package": "Pacote",
       "packageSession": "Pacote {number} de {total}",
-      "plan": "Plano"
+      "plan": "Plano",
+      "pending": "Cobrança a definir"
     },
     "status": {
       "scheduled": "Agendado",
@@ -2120,7 +2126,12 @@
         "servicePrice": "Preço do serviço: {amount}",
         "courtesy": "Cortesia",
         "courtesyHint": "Não cobra e não consome pacote.",
-        "noOwner": "Comissão: a venda do pacote não tem responsável (ninguém recebe a comissão de venda)."
+        "noOwner": "Comissão: a venda do pacote não tem responsável (ninguém recebe a comissão de venda).",
+        "pending": "Cobrança a definir",
+        "pendingHint": "Você liga depois a um pacote pelo painel do atendimento.",
+        "noPackage": "Este paciente ainda não tem o pacote «{service}».",
+        "sellPackage": "Vender pacote",
+        "howTo": "Avulso: cobra-se à parte. Pacote: venda antes, ou agende agora e ligue depois em «Usar em um pacote»."
       },
       "when": {
         "title": "Quando e onde",
@@ -2182,7 +2193,8 @@
         "appointmentChanged": "O atendimento mudou enquanto a tela estava aberta. Feche e abra de novo.",
         "appointmentNotFound": "Atendimento não encontrado. Recarregue a página.",
         "patientNotVisible": "Este profissional não tem acesso a este paciente.",
-        "patientArchived": "Este paciente foi excluído (arquivado). Não é possível marcar nem reabrir atendimentos para ele."
+        "patientArchived": "Este paciente foi excluído (arquivado). Não é possível marcar nem reabrir atendimentos para ele.",
+        "singleNotSold": "Este serviço não é vendido avulso: use um pacote ou cortesia."
       }
     },
     "reminder": {
@@ -2627,7 +2639,9 @@
       "dateOnly": "{date}",
       "signature": "Assinatura · {clinic}",
       "clinicTaxId": "Documento: {taxId}",
-      "print": "Imprimir ou salvar em PDF"
+      "print": "Imprimir ou salvar em PDF",
+      "insurance": "Operadora: {insurance}",
+      "insuranceNumber": "Operadora: {insurance} · Carteirinha nº {number}"
     },
     "authorship": {
       "history": "Histórico",
@@ -2879,7 +2893,13 @@
       "patientCreated": "{name} cadastrado. Busque pelo nome para escolher.",
       "linkTitle": "Vender um pacote novo",
       "linkHint": "Este atendimento vira a 1ª sessão do pacote; a cobrança avulsa pendente dele sai.",
-      "linkNotSold": "Este serviço não é vendido em pacote."
+      "linkNotSold": "Este serviço não é vendido em pacote.",
+      "packs": {
+        "label": "Packs prontos",
+        "option": "{sessions} sessões · {total}",
+        "other": "Outra quantidade",
+        "outsidePack": "Valor pela tabela de faixas (fora do pack)"
+      }
     },
     "errors": {
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
@@ -2912,7 +2932,8 @@
       "appointmentCancelled": "O atendimento está desmarcado: não pode virar a 1ª sessão.",
       "appointmentNotFound": "Atendimento não encontrado ou sem permissão para alterá-lo.",
       "appointmentChanged": "O atendimento mudou enquanto a tela estava aberta. Feche e abra de novo.",
-      "patientArchived": "Este paciente foi excluído e não recebe novos atendimentos."
+      "patientArchived": "Este paciente foi excluído e não recebe novos atendimentos.",
+      "packMismatch": "O pack escolhido já não está disponível. Escolha outro ou outra quantidade."
     }
   },
   "patientImport": {

@@ -3,7 +3,7 @@
 -- "Cobrança a definir" (appointments.charge_kind = 'pending'). Inclui isolamento A x B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(47);
+select plan(49);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal (Lisboa), B = Brasil
@@ -169,6 +169,28 @@ select lives_ok(
 select throws_ok(
   $$ update public.patients set insurance_id = null where id = 'f3600000-0000-4000-8000-0000000000a1' $$,
   '23514', null, 'tirar o seguro sem tirar o número é recusado');
+
+-- O recibo leva o seguro e o número (para faturar a consulta).
+reset role;
+insert into public.finance_entries (id, organization_id, kind, description, amount_cents, due_date,
+    category_id, status, paid_at, paid_method, patient_id)
+select 'fe360000-0000-4000-8000-0000000000a1', pg_temp.org('a'), 'income', 'Consulta', 6000,
+       '2027-01-04', c.id, 'paid', now(), 'cash', 'f3600000-0000-4000-8000-0000000000a1'
+  from public.finance_categories c
+ where c.organization_id = pg_temp.org('a') and c.kind = 'income' and c.default_key = 'sales';
+select pg_temp.act_as('01');
+set local role authenticated;
+select is(
+  public.finance_receipt(pg_temp.org('a'), 'fe360000-0000-4000-8000-0000000000a1') -> 'payer' -> 'insurance',
+  '{"name": "Seguro Teste 360", "number": "AB 123.456/7-8"}'::jsonb,
+  'o recibo traz o seguro e o número do paciente');
+reset role;
+update public.patients set insurance_number = null where id = 'f3600000-0000-4000-8000-0000000000a1';
+select pg_temp.act_as('01');
+set local role authenticated;
+select is(
+  public.finance_receipt(pg_temp.org('a'), 'fe360000-0000-4000-8000-0000000000a1') -> 'payer' -> 'insurance' ->> 'number',
+  null, 'sem número, o recibo traz só o seguro');
 
 -- ===========================================================================
 -- (C) Packs prontos

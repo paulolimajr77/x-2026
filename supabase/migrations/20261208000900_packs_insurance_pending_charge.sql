@@ -476,3 +476,74 @@ create trigger appointments_resolve_pending
   for each row
   when (old.charge_kind = 'pending' and new.charge_kind = 'single')
   execute function app.appointments_resolve_pending();
+
+-- ---------------------------------------------------------------------------
+-- (A) O recibo do lançamento leva o seguro e o número do paciente (payer.insurance), para quem
+-- fatura a consulta. Mesma função da 1.21c; só o JSON cresce.
+-- ---------------------------------------------------------------------------
+create or replace function public.finance_receipt(p_org uuid, p_entry_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_patient uuid;
+  v_result jsonb;
+begin
+  if p_org is null or p_entry_id is null
+     or (p_org in (select app.user_org_ids())) is not true
+     or not (app.has_permission(p_org, 'finance.view')
+             or app.has_permission(p_org, 'patients.finance_view')) then
+    raise exception using errcode = '22023', message = 'receipt_unavailable';
+  end if;
+
+  select p.id,
+         jsonb_build_object(
+           'clinic', jsonb_build_object(
+             'name', coalesce(nullif(btrim(cp.trade_name), ''), nullif(btrim(cp.legal_name), ''), o.name),
+             'tax_id', cp.tax_id,
+             'email', cp.email,
+             'city', cp.city,
+             'address', nullif(concat_ws(', ',
+               nullif(btrim(cp.street), ''), nullif(btrim(cp.street_number), ''),
+               nullif(btrim(cp.complement), ''), nullif(btrim(cp.district), ''),
+               nullif(btrim(cp.city), ''), nullif(btrim(cp.state), ''),
+               nullif(btrim(cp.postal_code), '')), '')),
+           'payer', case
+             when nullif(btrim(p.billing_name), '') is not null
+               then jsonb_build_object('name', p.billing_name, 'tax_id', p.billing_tax_id)
+             else jsonb_build_object('name', p.full_name, 'tax_id', p.tax_id)
+           end || jsonb_build_object('insurance', case when i.id is not null
+             then jsonb_build_object('name', i.name, 'number', p.insurance_number) end),
+           'description', e.description,
+           'amount_cents', e.amount_cents,
+           'currency', o.currency,
+           'timezone', o.timezone,
+           'paid_at', e.paid_at,
+           'paid_method', e.paid_method,
+           'method_name', m.name)
+    into v_patient, v_result
+    from public.finance_entries e
+    join public.organizations o on o.id = e.organization_id
+    join public.patients p
+      on p.id = e.patient_id and p.organization_id = e.organization_id
+    left join public.insurances i
+      on i.id = p.insurance_id and i.organization_id = p.organization_id
+    left join public.clinic_profiles cp on cp.organization_id = e.organization_id
+    left join public.org_payment_methods m
+      on m.organization_id = e.organization_id and m.method_key = e.paid_method
+   where e.id = p_entry_id and e.organization_id = p_org
+     and e.kind = 'income' and e.status = 'paid';
+  if not found then
+    raise exception using errcode = '22023', message = 'receipt_unavailable';
+  end if;
+
+  perform public.log_event(p_org, 'print', 'public.finance_entries', p_entry_id::text, v_patient,
+                           jsonb_build_object('event', 'finance.receipt_print'));
+  return v_result;
+end;
+$$;
+
+revoke all on function public.finance_receipt(uuid, uuid) from public, anon, authenticated, service_role;
+grant execute on function public.finance_receipt(uuid, uuid) to authenticated;

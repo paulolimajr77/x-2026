@@ -114,3 +114,17 @@ describe('readAppointmentForm', () => {
     })
   })
 })
+
+describe('readAppointmentForm: cobrança a definir (1.10c)', () => {
+  it('vai sem preço e sem venda, mesmo que a tela mande', () => {
+    const result = readAppointmentForm(
+      form({ charge_kind: 'pending', price: '70,00', sale_id: SALE }),
+      'pt-PT',
+    )
+    expect(result.ok && result.value).toMatchObject({
+      chargeKind: 'pending',
+      priceCents: null,
+      saleId: null,
+    })
+  })
+})

@@ -17,7 +17,12 @@ export const receiptSchema = z.object({
     city: text,
     address: text,
   }),
-  payer: z.object({ name: z.string(), tax_id: text }),
+  payer: z.object({
+    name: z.string(),
+    tax_id: text,
+    // Seguro do paciente e o número (1.10c); nulo = sem seguro.
+    insurance: z.object({ name: z.string(), number: text }).nullable().optional(),
+  }),
   description: z.string(),
   amount_cents: z.number().int().positive(),
   currency: z.string(),

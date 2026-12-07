@@ -87,6 +87,7 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['invalid_sales_owner', 'invalidOwner'],
   ['status_via_record', 'statusViaRecord'],
   ['charge_already_paid', 'chargeAlreadyPaid'],
+  ['single_not_sold', 'singleNotSold'],
   ['appointment_changed', 'appointmentChanged'],
   ['patient_not_visible', 'patientNotVisible'],
   ['patient_archived', 'patientArchived'],
@@ -440,7 +441,8 @@ export async function updateAppointment(
   const sameService = input.serviceId === current.service_id
   let charge: { charge_kind: string; price_cents: number | null; sale_id: string | null }
   if (input.charge === 'keep') {
-    if (!current.sale_id || !sameService) {
+    // Continua na venda, ou continua "a definir" (1.10c).
+    if ((!current.sale_id && current.charge_kind !== 'pending') || !sameService) {
       return refuse('review', { fieldErrors: { charge: 'pickCharge' } })
     }
     charge = { charge_kind: current.charge_kind, price_cents: null, sale_id: current.sale_id }

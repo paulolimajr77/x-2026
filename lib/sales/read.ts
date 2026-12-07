@@ -11,6 +11,7 @@ import type { CountryCode } from '@/lib/country'
 import type { Insurance, LeadChannel } from '@/lib/patients/schema'
 import { sortChannels } from '@/lib/patients/schema'
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
+import type { ServicePack } from '@/lib/services/packs'
 import type { SaleServiceOption } from './draft'
 
 export type SalePerson = { id: string; name: string }
@@ -52,6 +53,23 @@ type ServiceRow = {
   plan_sessions_per_week: number | null
 }
 
+export type PackRow = {
+  id: string
+  service_id?: string
+  sessions: number
+  total_cents: number
+  active: boolean
+  sort: number
+}
+
+export const toPack = (p: PackRow): ServicePack => ({
+  id: p.id,
+  sessions: p.sessions,
+  totalCents: Number(p.total_cents),
+  active: p.active,
+  sort: p.sort,
+})
+
 function fail(what: string, error: { message: string }): never {
   throw new Error(`Vendas: falha ao ler ${what}: ${error.message}`)
 }
@@ -62,7 +80,7 @@ export async function loadSaleOptions(
   can: { schedule: boolean; createPatient: boolean; manageLists: boolean },
 ): Promise<SaleOptions> {
   const today = todayIn(org.timezone)
-  const [services, tiers, terms, methods, directory, rooms, channels, insurances, tm] =
+  const [services, tiers, terms, methods, directory, rooms, channels, insurances, tm, packs] =
     await Promise.all([
       db
         .from('services')
@@ -106,10 +124,16 @@ export async function loadSaleOptions(
             .order('name')
         : null,
       getTranslations('paymentMethods'),
+      db
+        .from('service_packs')
+        .select('id, service_id, sessions, total_cents, active, sort')
+        .eq('organization_id', org.id)
+        .eq('active', true),
     ])
   if (services.error) fail('os serviços', services.error)
   if (tiers.error) fail('as faixas', tiers.error)
   if (terms.error) fail('as vigências', terms.error)
+  if (packs.error) fail('os packs', packs.error)
   if (methods.error) fail('as formas de pagamento', methods.error)
   if (directory.error) fail('a equipe', directory.error)
   if (rooms.error) fail('as salas', rooms.error)
@@ -153,6 +177,10 @@ export async function loadSaleOptions(
         .filter((x) => x.service_id === s.id)
         .map((x) => ({ months: x.months, monthlyPriceCents: Number(x.monthly_price_cents) }))
         .sort((a, b) => a.months - b.months),
+      packs: ((packs.data ?? []) as PackRow[])
+        .filter((x) => x.service_id === s.id)
+        .map(toPack)
+        .sort((a, b) => a.sort - b.sort || a.sessions - b.sessions),
     })),
     methods: clinicPaymentMethods(org.country, methods.data ?? [])
       .filter((m) => m.accepted)
