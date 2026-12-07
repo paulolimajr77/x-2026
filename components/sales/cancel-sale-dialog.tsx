@@ -1,14 +1,11 @@
 'use client'
-// Cancelar venda: janela de confirmação com o que será afetado e motivo opcional. Nunca grava no
-// primeiro clique; o botão de confirmar fica desabilitado enquanto envia, e o motivo continua
-// digitado se o banco recusar.
+// Cancelar venda: a janela de confirmação do projeto (ConfirmDialog) com o que será afetado e
+// motivo opcional. Nunca grava no primeiro clique; o botão fica desabilitado enquanto envia e o
+// motivo continua digitado se o banco recusar.
 import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
-import { keepValues } from '@/components/forms/keep-values'
-import { CenterDialog } from '@/components/layout/CenterDialog'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
-import { Alert } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cancelSale } from '@/lib/sales/actions'
 
@@ -46,6 +43,7 @@ export function CancelSaleDialog({
 }) {
   const t = useTranslations('sales')
   const clinic = useRenderedClinic()
+  const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const message = (code: string) => {
@@ -53,55 +51,42 @@ export function CancelSaleDialog({
     return key ? t(key) : t('errors.generic')
   }
 
-  const dispatch = (data: FormData) => {
-    const reason = String(data.get('reason') ?? '').trim()
+  const confirm = () => {
+    const trimmed = reason.trim()
     setError(null)
     startTransition(async () => {
-      const result = await cancelSale(clinic, saleId, reason === '' ? undefined : reason)
+      const result = await cancelSale(clinic, saleId, trimmed === '' ? undefined : trimmed)
       if (result.ok) onCancelled()
       else setError(result.error)
     })
   }
 
   return (
-    <CenterDialog
+    <ConfirmDialog
       testId="cancel-sale-dialog"
       title={t('list.cancel.title')}
+      confirmLabel={t('list.cancel.confirm')}
+      pending={pending}
+      error={error ? message(error) : null}
+      onConfirm={confirm}
       onClose={onClose}
-      footer={
-        <>
-          <Button type="button" variant="outline" onClick={onClose}>
-            {t('list.cancel.dismiss')}
-          </Button>
-          <Button type="submit" form="cancel-sale-form" variant="destructive" disabled={pending}>
-            {t('list.cancel.confirm')}
-          </Button>
-        </>
+      description={
+        <span className="flex flex-col gap-3 text-left">
+          <span className="break-words">{t('list.cancel.text')}</span>
+          <span className="text-xs break-words text-muted-foreground">{serviceName}</span>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            {t('list.cancel.reasonLabel')}
+            <Textarea
+              name="reason"
+              maxLength={200}
+              rows={3}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder={t('list.cancel.reasonPlaceholder')}
+            />
+          </label>
+        </span>
       }
-    >
-      <form
-        id="cancel-sale-form"
-        action={dispatch}
-        onSubmit={keepValues(dispatch)}
-        className="flex flex-col gap-3"
-      >
-        {error ? (
-          <Alert variant="danger" role="alert">
-            {message(error)}
-          </Alert>
-        ) : null}
-        <p className="break-words">{t('list.cancel.text')}</p>
-        <p className="text-xs break-words text-muted-foreground">{serviceName}</p>
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          {t('list.cancel.reasonLabel')}
-          <Textarea
-            name="reason"
-            maxLength={200}
-            rows={3}
-            placeholder={t('list.cancel.reasonPlaceholder')}
-          />
-        </label>
-      </form>
-    </CenterDialog>
+    />
   )
 }

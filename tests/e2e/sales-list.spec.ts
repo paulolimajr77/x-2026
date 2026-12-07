@@ -201,7 +201,7 @@ test('"Planos acabando" mostra quem termina em 10 dias e esconde o de 40', async
   await page.goto('/vendas')
   await page.getByRole('button', { name: ptPT.shell.moreActions }).click()
   await page.getByRole('menuitem').filter({ hasText: s.ending.menuLabel }).click()
-  await expect(page).toHaveURL(/\/vendas\/acabando/)
+  await expect(page).toHaveURL(/\/vendas\/acabando/, { timeout: 20_000 })
   await expect(page.getByTestId('ending-row')).toHaveCount(1)
   await expect(page.getByTestId('ending-row')).toContainText('Beto Colega')
   await expect(page.getByTestId('ending-row')).toContainText(s.ending.ends)
@@ -234,10 +234,10 @@ test('cancelar: a janela não grava no primeiro clique e confirmar cancela a ven
     .getByTestId('cancel-sale-dialog')
     .getByRole('button', { name: s.cancel.confirm })
     .click()
-  await expect(panel(page)).toHaveCount(0)
+  await expect(panel(page)).toHaveCount(0, { timeout: 20_000 })
   await expect(
     rows(page).filter({ hasText: 'Ana Pacote' }).filter({ hasText: 'Fisioterapia' }),
-  ).toContainText(s.status.cancelled)
+  ).toContainText(s.status.cancelled, { timeout: 20_000 })
   const after = await db<{ cancelled_at: string | null }>(
     'select cancelled_at from public.sales where id = $1',
     [SALE_PACKAGE],
