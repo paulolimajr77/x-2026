@@ -86,6 +86,7 @@ function MemberRow({
         {confirm ? (
           <ConfirmDialog
             testId="team-confirm"
+            returnFocusLabel={t('actions.open', { name })}
             title={tc(confirm === 'cancel' ? 'inviteCancel.title' : 'memberInactivate.title')}
             description={
               confirm === 'cancel'

@@ -169,6 +169,7 @@ test('reenviar convite gera link novo que funciona; cancelar libera a vaga', asy
   await row.getByTestId('team-cancel-invite').click()
   await expectConfirm(page, 'reenvio@teste.local')
   await dismiss(page)
+  await expect(row.getByTestId('team-menu')).toBeFocused()
   await expect(row).toHaveCount(1)
   await row.getByTestId('team-menu').click()
   await row.getByTestId('team-cancel-invite').click()

@@ -108,6 +108,7 @@ export function InsurancesPanel({
         {confirming ? (
           <ConfirmDialog
             testId="insurance-confirm"
+            returnFocusLabel={t('insurances.menu', { name: confirming.name })}
             title={tc('insuranceDeactivate.title')}
             description={tc('insuranceDeactivate.text', { name: confirming.name })}
             confirmLabel={tc('insuranceDeactivate.yes')}
