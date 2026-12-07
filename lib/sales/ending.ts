@@ -5,10 +5,14 @@ export type EndingInput = {
   periodEnd: string | null // 'AAAA-MM-DD', só plano
   validUntil: string | null // 'AAAA-MM-DD', só pacote
   remaining: number // sessões restantes
+  /** 'AAAA-MM-DD' da última sessão usada (Realizado ou Falta); só pacote. */
+  lastUsedOn: string | null
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const WINDOW_DAYS = 14
+/** Pacote todo usado sai da lista de "acabando" depois deste tempo sem sessão. */
+const FULLY_USED_EXIT_DAYS = 60
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/
 
@@ -43,6 +47,12 @@ export function isEnding(sale: EndingInput, todayISO: string, hasNewerSale: bool
   const to = today + WINDOW_DAYS
   if (sale.kind === 'plan') {
     return inWindow(sale.periodEnd === null ? null : civilDay(sale.periodEnd), from, to)
+  }
+  // Pacote todo usado: 60 dias depois da última sessão (Realizado ou Falta) sai da lista. A
+  // validade não o segura; uma venda nova do mesmo serviço já o tirou acima (hasNewerSale).
+  if (sale.remaining === 0 && sale.lastUsedOn !== null) {
+    const lastUsed = civilDay(sale.lastUsedOn)
+    if (lastUsed !== null && today - lastUsed >= FULLY_USED_EXIT_DAYS) return false
   }
   if (inWindow(sale.validUntil === null ? null : civilDay(sale.validUntil), from, to)) return true
   return Number.isInteger(sale.remaining) && sale.remaining >= 0 && sale.remaining <= 1
