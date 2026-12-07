@@ -3,6 +3,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
+import { accept, dismiss, expectConfirm } from './helpers/confirm'
 
 // Os testes alteram os horários e feriados da clínica PT: um de cada vez.
 test.describe.configure({ mode: 'serial' })
@@ -100,6 +101,14 @@ test('admin.pt acrescenta "Feriado municipal" 13/06 e tira "Corpo de Deus"', asy
     .getByTestId('holiday-2027-05-27')
     .getByRole('button', { name: h.holidays.remove })
     .click()
+  await expectConfirm(page, ptPT.holidays.corpus_christi)
+  await dismiss(page)
+  await expect(page.getByTestId('holiday-2027-05-27')).toBeVisible()
+  await page
+    .getByTestId('holiday-2027-05-27')
+    .getByRole('button', { name: h.holidays.remove })
+    .click()
+  await accept(page, ptPT.confirmations.holidayRemove.yes)
   await expect(page.getByTestId('holiday-2027-05-27')).toHaveCount(0)
   await expect(page.getByTestId('holidays-removed')).toContainText(ptPT.holidays.corpus_christi)
 

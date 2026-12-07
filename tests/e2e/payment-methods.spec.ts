@@ -4,6 +4,7 @@ import ptBR from '../../messages/pt-BR.json' with { type: 'json' }
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
 import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
+import { accept, dismiss, expectConfirm } from './helpers/confirm'
 
 // Os testes alteram as linhas de formas de pagamento: um de cada vez.
 test.describe.configure({ mode: 'serial' })
@@ -60,6 +61,11 @@ test('admin.br desliga e religa o Boleto: a linha não muda de lugar', async ({ 
   const before = await keys(page)
 
   await toggle(page, 'boleto').click()
+  await expectConfirm(page, ptPT.paymentMethods.boleto)
+  await dismiss(page)
+  await expect(page.getByTestId('counter-accepted')).toContainText('10 de 10')
+  await toggle(page, 'boleto').click()
+  await accept(page, ptPT.confirmations.paymentOff.yes)
   await expect(page.getByTestId('counter-accepted')).toContainText('9 de 10')
   await expect(toggle(page, 'boleto')).not.toBeChecked()
   expect(await keys(page)).toEqual(before)
@@ -89,6 +95,7 @@ test('admin.pt cria "Cheque", desliga Numerário, renomeia MB WAY e repõe o pad
 
   const before = await keys(page)
   await toggle(page, 'cash').click()
+  await accept(page, ptPT.confirmations.paymentOff.yes)
   await expect(page.getByTestId('counter-accepted')).toContainText('8 de 9')
   expect(await keys(page)).toEqual(before)
 
@@ -113,6 +120,7 @@ test('admin.pt cria "Cheque", desliga Numerário, renomeia MB WAY e repõe o pad
   // A forma própria também liga e desliga, e muda de nome.
   const own = (await rowsOf(ORG_PT)).find((r) => r.name === 'Cheque')!.method_key
   await toggle(page, own).click()
+  await accept(page, ptPT.confirmations.paymentOff.yes)
   await expect(page.getByTestId('counter-accepted')).toContainText('7 de 9')
   await pencil(page, own).click()
   await expect(panel.getByRole('button', { name: PT.panel.reset })).toHaveCount(0)
