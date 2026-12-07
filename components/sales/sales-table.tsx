@@ -105,7 +105,23 @@ export function SalesTable({
         </TableHeader>
         <TableBody>
           {rows.map((sale) => (
-            <TableRow key={sale.saleId} data-testid="sale-row">
+            <TableRow
+              key={sale.saleId}
+              data-testid="sale-row"
+              tabIndex={0}
+              className="cursor-pointer"
+              // A linha inteira abre o painel; links e botões internos seguem com a ação deles.
+              onClick={(event) => {
+                if ((event.target as HTMLElement).closest('a, button')) return
+                onOpen(sale)
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return
+                if ((event.target as HTMLElement).closest('a, button')) return
+                event.preventDefault()
+                onOpen(sale)
+              }}
+            >
               <TableCell data-label={t('table.patient')} className="whitespace-normal">
                 {sale.patientId && sale.patientName ? (
                   <Link
