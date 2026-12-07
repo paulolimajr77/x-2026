@@ -25,6 +25,7 @@ import * as returns from '@/lib/patients/return-actions'
 import * as roles from '@/lib/roles/actions'
 import * as rooms from '@/lib/rooms-actions'
 import * as sales from '@/lib/sales/actions'
+import * as salesList from '@/lib/sales/list-actions'
 import * as services from '@/lib/services/actions'
 import * as team from '@/lib/team/actions'
 
@@ -182,6 +183,11 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     cancelSale: (o) => sales.cancelSale(o, ID, 'Desistiu'),
     checkSaleSlots: (o) => sales.checkSaleSlots(o, ANY),
     getSaleOptionsForAppointment: (o) => sales.getSaleOptionsForAppointment(o),
+  },
+  'lib/sales/list-actions.ts': {
+    updateSaleDetails: (o) =>
+      salesList.updateSaleDetails(o, ID, { ownerId: null, validUntil: null }),
+    getSalePanelData: (o) => salesList.getSalePanelData(o, ID),
   },
   'lib/services/actions.ts': {
     saveService: (o) => services.saveService(o, ANY),

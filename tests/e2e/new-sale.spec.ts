@@ -94,7 +94,8 @@ test('vender Fisioterapia x 5 parcelado em 3, marcando às segundas, grava venda
   await login(page, ADMIN.email)
   await page.goto('/vendas')
   await expect(page.getByRole('heading', { name: s.title, exact: true })).toBeVisible()
-  await expect(page.getByText(s.empty.title)).toBeVisible()
+  // Sem vendas no mês, a lista mostra o estado vazio do mês (1.20).
+  await expect(page.getByText(s.list.empty.noSalesTitle.split('{month}')[0].trim())).toBeVisible()
   await page.getByRole('button', { name: s.new, exact: true }).first().click()
   await expect(panel(page)).toBeVisible()
 
