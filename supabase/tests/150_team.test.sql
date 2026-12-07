@@ -119,13 +119,13 @@ select is(
   (select deactivated_at is not null from public.memberships where id = 'd1500000-0000-4000-8000-000000000002'),
   true, 'inativar anota deactivated_at');
 
--- Convites: tipos de resposta
+-- Convites: a resposta não revela se o e-mail tem conta (1.32-D; o tipo é coberto pelo 390)
 select is(public.team_check_invite('a1500000-0000-4000-8000-00000000000a', '  Novo.A@Teste150.local '),
-  'existing_user', 'e-mail de quem já tem conta confirmada = existing_user (sem diferenciar caixa)');
+  'ok', 'e-mail de quem já tem conta confirmada = ok');
 select is(public.team_check_invite('a1500000-0000-4000-8000-00000000000a', 'ninguem@teste150.local'),
-  'new_user', 'e-mail sem conta = new_user');
+  'ok', 'e-mail sem conta = o mesmo ok');
 select is(public.team_check_invite('a1500000-0000-4000-8000-00000000000a', 'pendente@teste150.local'),
-  'new_user', 'conta que nunca aceitou convite = new_user (novo link de convite)');
+  'ok', 'conta que nunca aceitou convite = o mesmo ok');
 select throws_ok(
   $$ select public.team_check_invite('a1500000-0000-4000-8000-00000000000a', 'prof.a@teste150.local') $$,
   '23505', 'already_member', 'quem já é da equipe (mesmo inativo) = already_member');
@@ -171,10 +171,10 @@ select throws_ok(
 
 -- Reenvio: só para vínculo 'invited'
 select results_eq(
-  $$ select email, kind, message from public.team_invite_target('a1500000-0000-4000-8000-00000000000a',
+  $$ select email, message from public.team_invite_target('a1500000-0000-4000-8000-00000000000a',
        (select id from public.memberships where user_id = '15000000-0000-4000-8000-000000000006')) $$,
-  $$ values ('novo.a@teste150.local', 'existing_user', 'Bem-vinda!') $$,
-  'team_invite_target devolve e-mail, tipo de link e mensagem do convite');
+  $$ values ('novo.a@teste150.local', 'Bem-vinda!') $$,
+  'team_invite_target devolve e-mail e mensagem do convite (o tipo, o servidor calcula)');
 select throws_ok(
   $$ select * from public.team_invite_target('a1500000-0000-4000-8000-00000000000a', 'd1500000-0000-4000-8000-000000000001') $$,
   '22023', 'not_invited', 'reenviar convite de quem já é ativo = not_invited');

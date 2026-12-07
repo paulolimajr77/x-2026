@@ -13,6 +13,7 @@ import { addedToClinicEmail, inviteEmail } from '@/lib/email/templates'
 import { logError } from '@/lib/observability/log-error'
 import { isClinicAdmin } from '@/lib/roles/admin'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
+import { readInviteKind } from '@/lib/team/invite-kind'
 import { createAuditedServerClient } from '@/lib/supabase/server'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import {
@@ -135,7 +136,8 @@ export async function inviteMember(
   const { org, client } = ctx
   const v = parsed.data
 
-  // 1. O banco diz se dá (limite, já é da equipe) e se a conta é nova.
+  // 1. O banco diz se dá (limite, já é da equipe). Se a conta existe, só o servidor descobre
+  // (1.32-D: a API não revela mais).
   const check = await client.rpc('team_check_invite', { p_org: org.id, p_email: v.email })
   if (check.error)
     return dbFailure(
@@ -143,7 +145,8 @@ export async function inviteMember(
       org.id,
       check.error.message === 'already_member' ? 'email' : undefined,
     )
-  const kind = check.data === 'existing_user' ? 'existing_user' : 'new_user'
+  const kind = await readInviteKind(createSupabaseAdminClient(), org.id, v.email)
+  if (!kind) return fail('inviteFailed')
 
   // 2. Link do Auth (cria a conta nova, se for o caso).
   const link = await issueLink(v.email, kind, org.id)
@@ -185,9 +188,10 @@ export async function resendInvite(
     p_membership_id: membershipId,
   })
   if (target.error) return dbFailure(target.error, org.id)
-  const row = (target.data as { email: string; kind: string; message: string | null }[])?.[0]
+  const row = (target.data as { email: string; message: string | null }[])?.[0]
   if (!row) return fail('notInvited')
-  const kind = row.kind === 'existing_user' ? 'existing_user' : 'new_user'
+  const kind = await readInviteKind(createSupabaseAdminClient(), org.id, row.email)
+  if (!kind) return fail('inviteFailed')
 
   const link = await issueLink(row.email, kind, org.id)
   if (!link.ok) return fail(link.error)
