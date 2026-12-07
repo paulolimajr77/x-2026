@@ -1,7 +1,7 @@
 -- 1.26b: quem trocou a situação do atendimento, quando e de que origem. Só o banco escreve as três
 -- colunas. Inclui o alcance "só a situação", o isolamento entre clínicas e o nome de ex-membro.
 begin;
-select plan(14);
+select plan(16);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a3400000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-340-a', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon', 10),
@@ -118,6 +118,19 @@ select is(
 reset role;
 select is((select status::text from public.appointments where id = 'd3400000-0000-4000-8000-0000000000a1'),
   'no_show', 'a situação final é a do admin');
+
+-- Sem pessoa logada: o agente grava sem autor; o assistente, em nome de quem confirmou.
+select set_config('request.jwt.claims', '', true);
+select app.set_audit_context('ai_agent', null, null);
+update public.appointments set status = 'cancelled' where id = 'd3400000-0000-4000-8000-0000000000a1';
+select results_eq($$ select * from pg_temp.change() $$,
+  $$ values (null::uuid, 'ai_agent'::text, true) $$, 'agente: sem autor, com a origem');
+select app.set_audit_context('assistant', null, null,
+  '34000000-0000-4000-8000-000000000001', '34000000-0000-4000-8000-000000000001');
+update public.appointments set status = 'no_show' where id = 'd3400000-0000-4000-8000-0000000000a1';
+select results_eq($$ select * from pg_temp.change() $$,
+  $$ values ('34000000-0000-4000-8000-000000000001'::uuid, 'assistant'::text, true) $$,
+  'assistente: o autor é quem confirmou');
 
 select * from finish();
 rollback;

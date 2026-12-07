@@ -3109,7 +3109,7 @@
     },
     "serviceRestore": {
       "title": "Reativar serviço",
-      "text": "O serviço «{name}» volta a aparecer para novos marcações e vendas.",
+      "text": "O serviço «{name}» volta a aparecer para novas marcações e vendas.",
       "yes": "Reativar"
     },
     "memberRestore": {
@@ -3144,7 +3144,7 @@
     },
     "appointmentStatus": {
       "title": "Mudar a situação",
-      "text": "Marcar a marcação de «{patient}» em {date} às {time} como {status}?",
+      "text": "Alterar a marcação de «{patient}» em {date} às {time} para {status}?",
       "yes": "Confirmar"
     }
   }
