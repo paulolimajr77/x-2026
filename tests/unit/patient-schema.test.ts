@@ -157,3 +157,30 @@ describe('ordem dos canais', () => {
     expect(sorted.map((c) => c.id)).toEqual(['whatsapp', 'google', 'Feira', 'Panfleto'])
   })
 })
+
+describe('número do seguro (1.10c)', () => {
+  const pt = () => fullPatientSchema('PT', TODAY)
+  const INS = 'c0000000-0000-4000-8000-0000000000aa'
+
+  it('com seguro escolhido, o número é guardado aparado', () => {
+    expect(
+      pt().parse({ ...quick, insurance_id: INS, insurance_number: '  AB 123.456/7-8 ' })
+        .insurance_number,
+    ).toBe('AB 123.456/7-8')
+  })
+
+  it('sem seguro o número é descartado (o banco recusaria)', () => {
+    expect(pt().parse({ ...quick, insurance_number: '123' }).insurance_number).toBeNull()
+  })
+
+  it('caractere fora da lista ou mais de 40 é recusado', () => {
+    expect(
+      errorsOf(pt().safeParse({ ...quick, insurance_id: INS, insurance_number: 'abc$%' }))
+        .insurance_number,
+    ).toBe('insuranceNumberInvalid')
+    expect(
+      errorsOf(pt().safeParse({ ...quick, insurance_id: INS, insurance_number: '1'.repeat(41) }))
+        .insurance_number,
+    ).toBe('insuranceNumberInvalid')
+  })
+})

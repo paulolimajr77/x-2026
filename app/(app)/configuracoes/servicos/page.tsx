@@ -8,6 +8,14 @@ import { visibleSettingsGroups } from '@/lib/settings-nav'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 type TierRow = { service_id: string; min_qty: number; unit_price_cents: number }
+type PackRow = {
+  id: string
+  service_id: string
+  sessions: number
+  total_cents: number
+  active: boolean
+  sort: number
+}
 type TermRow = { service_id: string; months: number; monthly_price_cents: number }
 
 // Serviços (doc 12 §31, §53, §63). Confere a clínica ativa e clinic_settings.services_view no
@@ -25,7 +33,7 @@ export default async function ServicesPage() {
   }
 
   const db = await createSupabaseServerClient()
-  const [services, tiers, terms] = await Promise.all([
+  const [services, tiers, terms, packs] = await Promise.all([
     db.from('services').select('*').eq('organization_id', org.id).order('name'),
     db
       .from('service_package_tiers')
@@ -35,8 +43,12 @@ export default async function ServicesPage() {
       .from('service_plan_terms')
       .select('service_id, months, monthly_price_cents')
       .eq('organization_id', org.id),
+    db
+      .from('service_packs')
+      .select('id, service_id, sessions, total_cents, active, sort')
+      .eq('organization_id', org.id),
   ])
-  const failure = services.error ?? tiers.error ?? terms.error
+  const failure = services.error ?? tiers.error ?? terms.error ?? packs.error
   if (failure) throw new Error(`Serviços: falha ao ler: ${failure.message}`)
 
   const list: ServiceWithPrices[] = ((services.data ?? []) as ServiceRow[]).map((s) => ({
@@ -47,6 +59,15 @@ export default async function ServicesPage() {
     terms: ((terms.data ?? []) as TermRow[])
       .filter((x) => x.service_id === s.id)
       .map((x) => ({ months: x.months, monthlyCents: Number(x.monthly_price_cents) })),
+    packs: ((packs.data ?? []) as PackRow[])
+      .filter((x) => x.service_id === s.id)
+      .map((x) => ({
+        id: x.id,
+        sessions: x.sessions,
+        totalCents: Number(x.total_cents),
+        active: x.active,
+        sort: x.sort,
+      })),
   }))
 
   return (

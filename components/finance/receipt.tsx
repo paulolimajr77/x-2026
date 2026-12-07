@@ -48,6 +48,16 @@ export function Receipt({ receipt, money: format }: { receipt: ReceiptData; mone
             method: out.method,
           })}
         </p>
+        {payer.insurance ? (
+          <p className="text-sm" data-testid="receipt-insurance">
+            {payer.insurance.number
+              ? t('receipt.insuranceNumber', {
+                  insurance: payer.insurance.name,
+                  number: payer.insurance.number,
+                })
+              : t('receipt.insurance', { insurance: payer.insurance.name })}
+          </p>
+        ) : null}
         <p>
           {out.place
             ? t('receipt.placeDate', { place: out.place, date: out.paidOn })
