@@ -420,8 +420,13 @@ export function ReturnView({
     </li>
   )
 
+  // A fila vem em páginas: sem busca, o número da coluna é o do banco inteiro (não o da página).
+  const bucketCount = (bucket: ReturnBucket, onPage: number) =>
+    params.q === '' ? counts[bucket] : onPage
+
   const boardColumn = (bucket: ReturnBucket) => {
     const cards = visible.filter((row) => row.bucket === bucket)
+    const count = bucketCount(bucket, cards.length)
     return (
       <section
         key={bucket}
@@ -432,21 +437,27 @@ export function ReturnView({
         <h2 className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
           <Dot bucket={bucket} />
           {t(`bucket.${bucket}` as never)}
-          <span className="text-xs font-semibold text-muted-foreground">{cards.length}</span>
+          <span className="text-xs font-semibold text-muted-foreground">{count}</span>
         </h2>
-        {cards.length === 0 ? (
+        {count === 0 ? (
           <p className="text-xs text-muted-foreground">{t('board.empty')}</p>
-        ) : (
+        ) : cards.length > 0 ? (
           <ul className="flex flex-col gap-2">{cards.map(boardCard)}</ul>
-        )}
+        ) : null}
       </section>
     )
   }
 
-  const inactiveCount = visible.filter((row) => row.bucket === 'inactive').length
+  const inactiveCount = bucketCount(
+    'inactive',
+    visible.filter((row) => row.bucket === 'inactive').length,
+  )
+  // Ninguém na fila inteira (todas as faixas), e não só no chip escolhido.
+  const nobodyAtAll =
+    counts['0_30'] + counts['30_60'] + counts['60_90'] + counts['90_plus'] + counts.inactive === 0
 
   const emptyState =
-    total === 0 && params.q === '' && params.chip === 'queue' && params.professional === null ? (
+    nobodyAtAll && params.q === '' && params.professional === null ? (
       <EmptyState title={t('empty.title')} description={t('empty.description')} />
     ) : visible.length === 0 ? (
       params.q !== '' ? (
