@@ -2806,7 +2806,14 @@
         "save": "Salvar",
         "saved": "Alterações salvas.",
         "cancelSale": "Cancelar venda",
-        "close": "Fechar"
+        "close": "Fechar",
+        "professional": "Profissional",
+        "changeProfessional": "Trocar profissional",
+        "professionalChanged": "Profissional trocado.",
+        "adjustmentsTitle": "Ajustes da venda",
+        "adjustmentProfessional": "Profissional: {from} → {to}",
+        "adjustmentTotal": "Total: {from} → {to}",
+        "unknownPerson": "Pessoa não identificada"
       },
       "cancel": {
         "title": "Cancelar venda",
@@ -3000,6 +3007,19 @@
       "saleChanged": "Esta venda foi alterada por outra pessoa. Feche e abra de novo.",
       "saleNotBound": "Esta venda não está presa a um profissional.",
       "invalidTotal": "Informe um total maior que zero."
+    },
+    "changeProfessional": {
+      "title": "Trocar o profissional do pacote",
+      "text": "O pacote está com {name}. As sessões já usadas ficam como estão.",
+      "to": "Novo profissional",
+      "total": "Novo total da venda",
+      "totalHint": "Sugerido: o que já foi usado no preço de agora e o resto pelo pack do novo profissional. Vale só para o que falta pagar.",
+      "keepsTotal": "O valor da venda não muda.",
+      "reason": "Justificativa (obrigatória)",
+      "reasonPlaceholder": "Ex.: férias do profissional, a pedido do paciente",
+      "effectAppointments": "{count, plural, =0 {Nenhum atendimento futuro muda.} one {# atendimento futuro passa para {name}.} other {# atendimentos futuros passam para {name}.}}",
+      "effectOpen": "O que falta pagar passa de {from} para {to}.",
+      "confirm": "Trocar profissional"
     }
   },
   "patientImport": {
