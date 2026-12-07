@@ -51,7 +51,8 @@
       "change_status": "Mudar a situação do atendimento",
       "blocks_create": "Criar bloqueios de horário",
       "blocks_edit": "Alterar bloqueios de horário",
-      "blocks_delete": "Excluir bloqueios de horário"
+      "blocks_delete": "Excluir bloqueios de horário",
+      "price_override": "Alterar o preço do atendimento"
     },
     "patients": {
       "view": "Ver pacientes",
@@ -87,7 +88,8 @@
       "edit": "Alterar vendas",
       "cancel": "Cancelar vendas",
       "finance_view": "Ver totais das vendas",
-      "change_professional": "Trocar o profissional de um pacote"
+      "change_professional": "Trocar o profissional de um pacote",
+      "first_paid": "Registrar a 1ª parcela como já paga na venda"
     },
     "finance": {
       "view": "Ver lançamentos financeiros",

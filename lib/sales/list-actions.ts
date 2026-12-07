@@ -387,12 +387,8 @@ export async function getSalePanelData(
       .order('starts_at'),
     client.rpc('sale_installments', { p_org: org.id, p_sale_id: saleId }),
     canEdit || canChange ? client.rpc('org_directory', { p_org: org.id }) : Promise.resolve(null),
-    client
-      .from('sale_adjustments')
-      .select('id, created_at, kind, actor_user_id, before, after, reason')
-      .eq('organization_id', org.id)
-      .eq('sale_id', saleId)
-      .order('created_at'),
+    // Pela função: valores antes/depois só com sales.finance_view (1.32-J3).
+    client.rpc('sale_adjustment_list', { p_org: org.id, p_sale_id: saleId }),
   ])
   const failure =
     sale.error ?? appointments.error ?? installments.error ?? directory?.error ?? adjustments.error

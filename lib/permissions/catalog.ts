@@ -284,6 +284,21 @@ export const PERMISSIONS = {
     hasScope: false,
     levels: null,
   },
+  // 1.32: mudar o preço do atendimento avulso (com justificativa) e lançar a 1ª parcela já paga.
+  'agenda.price_override': {
+    area: 'agenda',
+    dependsOn: ['agenda.view'],
+    restricted: false,
+    hasScope: false,
+    levels: null,
+  },
+  'sales.first_paid': {
+    area: 'sales',
+    dependsOn: ['sales.create'],
+    restricted: false,
+    hasScope: false,
+    levels: null,
+  },
   'finance.view': {
     area: 'finance',
     dependsOn: [],

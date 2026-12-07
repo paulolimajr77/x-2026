@@ -38,12 +38,14 @@ export const INSTALLMENT_STATES = ['paid', 'overdue', 'upcoming'] as const
 export const saleSummarySchema = z.object({
   sale_id: z.string(),
   patient_id: z.string(),
-  patient_name: z.string(),
+  // Nulo fora do alcance de quem pede (1.32-J3).
+  patient_name: z.string().nullable(),
   service_id: z.string(),
   service_name: z.string(),
   kind: z.enum(['package', 'plan']),
   quantity: z.number().int(),
-  total_cents: z.number().int(),
+  // Nulo sem permissão de valores (1.32-J3).
+  total_cents: z.number().int().nullable(),
   payment_mode: z.enum(['upfront', 'installments', 'per_session']),
   sold_on: z.string(),
   cancelled_at: text,
