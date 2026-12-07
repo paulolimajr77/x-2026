@@ -100,7 +100,8 @@ jobs:
         run: |
           docker run -d --name app -p 3000:3000 \
             -e NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321 \
-            -e NEXT_PUBLIC_SUPABASE_ANON_KEY=chave-falsa-so-para-o-teste             -e AUTH_LINK_SECRET=segredo-falso-so-para-o-teste-da-imagem-123 \
+            -e NEXT_PUBLIC_SUPABASE_ANON_KEY=chave-falsa-so-para-o-teste \
+            -e AUTH_LINK_SECRET=segredo-falso-so-para-o-teste-da-imagem-123 \
             clinic-ai-app:ci
           for i in $(seq 1 30); do
             if curl -fsS --max-time 5 http://localhost:3000/api/health -o health.json; then break; fi

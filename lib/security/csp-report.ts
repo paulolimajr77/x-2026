@@ -86,11 +86,36 @@ function violations(body: unknown): Violation[] {
   return []
 }
 
+/** Lê o corpo até 8 KB e para cedo (corpo em partes não traz content-length). */
+async function readCapped(request: Request): Promise<string | null> {
+  if (!request.body) return ''
+  const reader = request.body.getReader()
+  const parts: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > MAX_BODY) {
+      await reader.cancel().catch(() => {})
+      return null
+    }
+    parts.push(value)
+  }
+  const all = new Uint8Array(size)
+  let at = 0
+  for (const p of parts) {
+    all.set(p, at)
+    at += p.byteLength
+  }
+  return new TextDecoder().decode(all)
+}
+
 export async function handleCspReport(request: Request): Promise<Response> {
   const declared = Number(request.headers.get('content-length') ?? '0')
   if (declared > MAX_BODY) return new Response(null, { status: 413 })
-  const text = await request.text()
-  if (text.length > MAX_BODY) return new Response(null, { status: 413 })
+  const text = await readCapped(request)
+  if (text === null) return new Response(null, { status: 413 })
 
   let body: unknown
   try {

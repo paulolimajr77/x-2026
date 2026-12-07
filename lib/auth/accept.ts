@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation'
 import { authForwardHeaders } from '@/lib/auth/client-ip'
 import { parseAcceptParams } from '@/lib/auth/accept-params'
 import { logAuthEvent } from '@/lib/auth/events'
-import { emailLinkUsable } from '@/lib/auth/signed-link'
+import { emailLinkUsable, refusedLinkPath } from '@/lib/auth/signed-link'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export async function acceptEmailLink(formData: FormData): Promise<void> {
@@ -18,7 +18,7 @@ export async function acceptEmailLink(formData: FormData): Promise<void> {
   if (!parsed) redirect('/login?error=invite')
   // Troca de senha vencida ou com prazo adulterado: volta SEM gastar o token (1.32-F).
   if (!emailLinkUsable(parsed.tokenHash, parsed.type, formData.get('exp'), formData.get('sig'))) {
-    redirect('/login?error=expired')
+    redirect(refusedLinkPath(parsed.type))
   }
 
   const supabase = await createSupabaseServerClient({ headers: await authForwardHeaders() })

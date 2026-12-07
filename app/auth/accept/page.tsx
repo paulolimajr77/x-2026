@@ -6,7 +6,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { acceptEmailLink } from '@/lib/auth/accept'
 import { parseAcceptParams } from '@/lib/auth/accept-params'
-import { emailLinkUsable } from '@/lib/auth/signed-link'
+import { emailLinkUsable, refusedLinkPath } from '@/lib/auth/signed-link'
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
 
@@ -31,10 +31,12 @@ export default async function AcceptPage({ searchParams }: Props) {
     )
   }
 
-  // Troca de senha com mais de 1 hora (ou prazo adulterado): "O link expirou". Abrir a página
-  // não gasta o token; a ação confere de novo antes do clique gastar (1.32-F).
-  if (!emailLinkUsable(parsed.tokenHash, parsed.type, sp.exp, sp.sig))
-    redirect('/login?error=expired')
+  // Troca de senha com mais de 1 hora (ou prazo adulterado): "O link expirou"; link de entrada
+  // vencido: pedir à clínica. Abrir a página não gasta o token; a ação confere de novo antes do
+  // clique gastar (1.32-F).
+  if (!emailLinkUsable(parsed.tokenHash, parsed.type, sp.exp, sp.sig)) {
+    redirect(refusedLinkPath(parsed.type))
+  }
 
   const description = {
     invite: t('descriptionInvite'),

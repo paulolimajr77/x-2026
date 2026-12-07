@@ -91,6 +91,29 @@ describe('rota do relatório da CSP', () => {
     expect(h.logged).toHaveLength(0)
   })
 
+  it('corpo em partes (sem content-length) acima de 8 KB é recusado sem ler tudo', async () => {
+    const chunk = new TextEncoder().encode('a'.repeat(4096))
+    let pulled = 0
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1
+        if (pulled > 1000) controller.close()
+        else controller.enqueue(chunk)
+      },
+    })
+    const res = await POST(
+      new Request('http://localhost/api/csp-report', {
+        method: 'POST',
+        body: stream,
+        // @ts-expect-error -- exigido pelo Node para corpo em stream
+        duplex: 'half',
+      }),
+    )
+    expect(res.status).toBe(413)
+    expect(pulled).toBeLessThan(10)
+    expect(h.logged).toHaveLength(0)
+  })
+
   it('corpo que não é JSON: 204 e nada gravado', async () => {
     const res = await POST(
       new Request('http://localhost/api/csp-report', { method: 'POST', body: 'lixo{' }),

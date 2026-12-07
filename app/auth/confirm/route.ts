@@ -12,5 +12,10 @@ export function GET(request: NextRequest) {
   if (type) target.searchParams.set('type', type)
   const org = searchParams.get('org')
   if (org) target.searchParams.set('org', org.slice(0, 36))
+  // Prazo e assinatura do link de troca de senha e de entrada (1.32-F).
+  const exp = searchParams.get('exp')
+  if (exp) target.searchParams.set('exp', exp.slice(0, 12))
+  const sig = searchParams.get('sig')
+  if (sig) target.searchParams.set('sig', sig.slice(0, 64))
   return NextResponse.redirect(target)
 }

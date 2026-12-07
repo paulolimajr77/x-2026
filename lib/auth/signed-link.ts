@@ -89,3 +89,8 @@ export function signedAcceptUrl(
   }
   return url.toString()
 }
+
+/** Para onde vai o link recusado: troca de senha "expirou, peça outro"; entrada, pedir à clínica. */
+export function refusedLinkPath(type: string): string {
+  return type === 'recovery' ? '/login?error=expired' : '/login?error=invite'
+}

@@ -90,8 +90,8 @@ describe('aceite do link de troca de senha (1.32-F)', () => {
     expect(h.verifyOtp).toHaveBeenCalledWith({ type: 'invite', token_hash: 'abc' })
   })
 
-  it('magiclink sem assinatura: expirado e o token não é gasto', async () => {
-    expect(await destination({ token_hash: 'abc', type: 'magiclink' })).toBe('/login?error=expired')
+  it('magiclink sem assinatura: aviso de convite (pedir à clínica) e o token não é gasto', async () => {
+    expect(await destination({ token_hash: 'abc', type: 'magiclink' })).toBe('/login?error=invite')
     expect(h.verifyOtp).not.toHaveBeenCalled()
   })
 
@@ -99,7 +99,7 @@ describe('aceite do link de troca de senha (1.32-F)', () => {
     const past = Math.floor(Date.now() / 1000) - 7200
     const p = signedLinkParams('abc', 'recovery', SECRET, past)
     expect(await destination({ token_hash: 'abc', type: 'magiclink', ...p })).toBe(
-      '/login?error=expired',
+      '/login?error=invite',
     )
     expect(h.verifyOtp).not.toHaveBeenCalled()
   })
