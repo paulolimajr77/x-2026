@@ -79,6 +79,8 @@ export function ChargeSection({
   keep,
   priceHint,
   packageOnly = false,
+  allowPending = packageOnly,
+  showNoPackage = true,
   onSellPackage,
   selling = false,
 }: {
@@ -103,6 +105,10 @@ export function ChargeSection({
   priceHint?: string
   /** Serviço vendido só em pacote (1.10c): sem avulsa; aviso, "Vender pacote" e "a definir". */
   packageOnly?: boolean
+  /** Mostra a opção "Cobrança a definir" (padrão: no serviço só de pacote). */
+  allowPending?: boolean
+  /** Mostra o aviso "ainda não tem o pacote" (na edição as vendas não são listadas). */
+  showNoPackage?: boolean
   /** Abre a Nova venda com o paciente e o serviço; ausente = quem agenda não vende. */
   onSellPackage?: () => void
   selling?: boolean
@@ -125,7 +131,7 @@ export function ChargeSection({
       ) : (
         <>
           {failed ? <Alert variant="danger">{failed}</Alert> : null}
-          {packageOnly && sales.length === 0 && !keep ? (
+          {packageOnly && showNoPackage && sales.length === 0 && !keep ? (
             <Alert variant="warn" data-testid="charge-no-package">
               <p>{t('noPackage', { service: serviceName })}</p>
               {onSellPackage ? (
@@ -192,7 +198,7 @@ export function ChargeSection({
             <Option value="courtesy" selected={value === 'courtesy'} title={t('courtesy')}>
               <span>{t('courtesyHint')}</span>
             </Option>
-            {packageOnly ? (
+            {allowPending ? (
               <Option value="pending" selected={value === 'pending'} title={t('pending')}>
                 <span>{t('pendingHint')}</span>
               </Option>

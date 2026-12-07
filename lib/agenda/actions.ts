@@ -448,6 +448,8 @@ export async function updateAppointment(
     charge = { charge_kind: current.charge_kind, price_cents: null, sale_id: current.sale_id }
   } else if (input.charge === 'courtesy') {
     charge = { charge_kind: 'courtesy', price_cents: null, sale_id: null }
+  } else if (input.charge === 'pending') {
+    charge = { charge_kind: 'pending', price_cents: null, sale_id: null }
   } else {
     // Campo vazio: quem não vê o valor mantém o que está, se continua o mesmo avulso.
     const price =

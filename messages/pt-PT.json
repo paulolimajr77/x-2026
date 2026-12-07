@@ -1878,7 +1878,8 @@
       "count_finance": "{count, plural, =0 {Nenhum lançamento} one {# lançamento} other {# lançamentos}}",
       "count_sales": "{count, plural, =0 {Nenhuma venda} one {# venda} other {# vendas}}",
       "cancelReason": "Paciente excluído",
-      "insuranceWithNumber": "{insurance} · N.º {number}"
+      "insuranceWithNumber": "{insurance} · N.º {number}",
+      "charge_pending": "Cobrança a definir"
     },
     "return": {
       "breadcrumb": "Atendimento / Pacientes / Precisam de retorno",

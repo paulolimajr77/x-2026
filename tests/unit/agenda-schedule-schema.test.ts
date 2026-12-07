@@ -128,3 +128,13 @@ describe('readAppointmentForm: cobrança a definir (1.10c)', () => {
     })
   })
 })
+
+describe('readAppointmentEditForm: cobrança a definir (1.10c)', () => {
+  it('aceita "pending" e não leva preço', async () => {
+    const { readAppointmentEditForm } = await import('@/lib/agenda/schema')
+    const data = form({ charge: 'pending', price: '70,00', updated_at: '2027-03-01T10:00:00Z' })
+    data.set('professional_id', ID)
+    const result = readAppointmentEditForm(data, 'pt-PT')
+    expect(result.ok && result.value).toMatchObject({ charge: 'pending', priceCents: null })
+  })
+})

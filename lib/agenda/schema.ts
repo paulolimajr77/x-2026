@@ -109,7 +109,7 @@ const editSchema = z.object({
   /** O updated_at que a tela viu: se o atendimento mudou, nada é gravado. */
   seenUpdatedAt: z.string().max(40),
   serviceId: uuid,
-  charge: z.enum(['keep', 'single', 'courtesy']),
+  charge: z.enum(['keep', 'single', 'courtesy', 'pending']),
   /** Centavos digitados; nulo = campo vazio. */
   priceCents: z.number().int().positive().max(100_000_000_000).nullable(),
   professionalId: uuid,

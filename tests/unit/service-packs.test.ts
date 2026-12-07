@@ -56,6 +56,17 @@ describe('packIssues', () => {
     expect(packIssues(7000, many)).toEqual([{ index: 10, code: 'too_many_packs' }])
   })
 
+  it('a lista inteira (ligados e desligados) não passa de 10 itens, como no banco', () => {
+    const list = Array.from({ length: 11 }, (_, i) => ({
+      id: String(i),
+      sessions: i + 2,
+      totalCents: 1000,
+      active: i !== 0,
+      sort: i,
+    }))
+    expect(packIssues(7000, list)).toEqual([{ index: 10, code: 'too_many_packs' }])
+  })
+
   it('pack desligado não conta no teto nem no preço', () => {
     expect(packIssues(7000, [{ ...OFF, totalCents: 999999 }])).toEqual([])
   })

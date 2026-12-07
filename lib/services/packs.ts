@@ -65,7 +65,9 @@ export function packIssues(
       code = 'pack_invalid_total'
     else if (p.active && p.totalCents > singlePriceCents * p.sessions)
       code = 'pack_above_full_price'
-    else if (p.active && activeCount >= MAX_ACTIVE_PACKS) code = 'too_many_packs'
+    // O banco recebe a lista inteira (ligados e desligados) e recusa mais de 10 itens.
+    else if (index >= MAX_ACTIVE_PACKS || (p.active && activeCount >= MAX_ACTIVE_PACKS))
+      code = 'too_many_packs'
     if (validSessions) seen.add(p.sessions)
     if (p.active && !code) activeCount += 1
     if (code) issues.push({ index, code })

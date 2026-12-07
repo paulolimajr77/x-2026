@@ -38,7 +38,6 @@ export function PacksEditor({
     next.splice(index + delta, 0, item)
     onChange(next)
   }
-  const activeCount = packs.filter((p) => p.active).length
 
   return (
     <section className="flex flex-col gap-3" aria-label={t('title')} data-testid="packs-editor">
@@ -136,7 +135,7 @@ export function PacksEditor({
         <Button
           type="button"
           variant="outline"
-          disabled={activeCount >= MAX_ACTIVE_PACKS}
+          disabled={packs.length >= MAX_ACTIVE_PACKS}
           onClick={() => onChange([...packs, { sessions: '', total: '', active: true }])}
         >
           <Plus aria-hidden="true" />

@@ -197,7 +197,12 @@ export function EditPanel({
                   : { title: t('keep'), hint: t('keepHint') }
                 : undefined
             }
-            packageOnly={service?.packageOnly ?? false}
+            // Avulso antigo de serviço só de pacote continua visível para não ficar sem escolha.
+            packageOnly={
+              (service?.packageOnly ?? false) && !(sameService && original.chargeKind === 'single')
+            }
+            allowPending={(service?.packageOnly ?? false) && !(pendingCharge && sameService)}
+            showNoPackage={false}
             priceHint={
               [
                 keepsPrice && !original.seeMoney ? t('priceKeep') : null,
