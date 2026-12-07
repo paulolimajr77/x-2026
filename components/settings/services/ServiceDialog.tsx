@@ -1,6 +1,7 @@
 'use client'
 import { useTranslations } from 'next-intl'
 import { useId, useMemo, useState, useTransition } from 'react'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { CenterDialog } from '@/components/layout/CenterDialog'
 import { MoreMenu } from '@/components/layout/MoreMenu'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
@@ -32,11 +33,13 @@ type Props = {
  */
 export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClose }: Props) {
   const t = useTranslations('services')
+  const tc = useTranslations('confirmations')
   const clinic = useRenderedClinic()
   const formId = useId()
   const [draft, setDraft] = useState(initial)
   const [step, setStep] = useState<Step>(1)
   const [view, setView] = useState<'form' | 'discard' | 'delete'>('form')
+  const [confirmInactivate, setConfirmInactivate] = useState(false)
   const [showErrors, setShowErrors] = useState(false)
   const [generalError, setGeneralError] = useState<string | null>(null)
   const [serverFieldErrors, setServerFieldErrors] = useState<Record<string, string>>({})
@@ -113,7 +116,10 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
     startTransition(async () => {
       const result = await setServiceStatus(clinic, draft.id ?? '', next)
       if (result.ok) onClose()
-      else setGeneralError(result.error)
+      else {
+        setConfirmInactivate(false)
+        setGeneralError(result.error)
+      }
     })
   }
 
@@ -202,7 +208,7 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
                     key: 'inactivate',
                     label: t('edit.inactivate'),
                     description: t('edit.inactivateHint'),
-                    onSelect: () => changeStatus('inactive'),
+                    onSelect: () => setConfirmInactivate(true),
                   },
               {
                 key: 'delete',
@@ -277,45 +283,58 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
   )
 
   return (
-    <CenterDialog
-      key="form"
-      title={mode === 'create' ? t('wizard.title') : draft.name || t('edit.title')}
-      onClose={requestClose}
-      header={header}
-      footer={footer}
-      testId="service-dialog"
-    >
-      <form
-        id={formId}
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault()
-          primary()
-        }}
+    <>
+      <CenterDialog
+        key="form"
+        title={mode === 'create' ? t('wizard.title') : draft.name || t('edit.title')}
+        onClose={requestClose}
+        header={header}
+        footer={footer}
+        testId="service-dialog"
       >
-        {mode === 'create' ? (
-          <>
-            {progress}
-            {section}
-          </>
-        ) : (
-          <Tabs value={String(step)} onValueChange={(v) => setStep(Number(v) as Step)}>
-            <TabsList aria-label={t('edit.tabsLabel')} className="mb-1">
-              {STEP_KEYS.map((key, i) => (
-                <TabsTrigger key={key} value={String(i + 1)}>
-                  {t(`edit.tabs.${key}`)}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-            <TabsContent value={String(step)}>{section}</TabsContent>
-          </Tabs>
-        )}
-        {generalError ? (
-          <Alert variant="danger" className="mt-4">
-            {errorText(generalError)}
-          </Alert>
-        ) : null}
-      </form>
-    </CenterDialog>
+        <form
+          id={formId}
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault()
+            primary()
+          }}
+        >
+          {mode === 'create' ? (
+            <>
+              {progress}
+              {section}
+            </>
+          ) : (
+            <Tabs value={String(step)} onValueChange={(v) => setStep(Number(v) as Step)}>
+              <TabsList aria-label={t('edit.tabsLabel')} className="mb-1">
+                {STEP_KEYS.map((key, i) => (
+                  <TabsTrigger key={key} value={String(i + 1)}>
+                    {t(`edit.tabs.${key}`)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              <TabsContent value={String(step)}>{section}</TabsContent>
+            </Tabs>
+          )}
+          {generalError ? (
+            <Alert variant="danger" className="mt-4">
+              {errorText(generalError)}
+            </Alert>
+          ) : null}
+        </form>
+      </CenterDialog>
+      {confirmInactivate ? (
+        <ConfirmDialog
+          testId="inactivate-confirm"
+          title={tc('serviceInactivate.title')}
+          description={tc('serviceInactivate.text', { name: draft.name })}
+          confirmLabel={tc('serviceInactivate.yes')}
+          pending={pending}
+          onClose={() => setConfirmInactivate(false)}
+          onConfirm={() => changeStatus('inactive')}
+        />
+      ) : null}
+    </>
   )
 }

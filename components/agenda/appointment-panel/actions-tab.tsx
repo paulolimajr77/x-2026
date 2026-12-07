@@ -1,5 +1,6 @@
 'use client'
 // Aba "Ações": receber, usar em um pacote, situação e lembrete.
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { PackageIcon, WalletIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
@@ -37,6 +38,8 @@ export function ActionsTab({
     null,
   )
   const [pending, startSaving] = useTransition()
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const tc = useTranslations('confirmations')
   const { entry } = detail
   const paid = detail.chargeStatus === 'paid'
   const free = detail.can.status === 'free'
@@ -85,6 +88,20 @@ export function ActionsTab({
         </Button>
       ) : null}
 
+      {confirmCancel ? (
+        <ConfirmDialog
+          testId="appointment-cancel-confirm"
+          title={tc('appointmentCancel.title')}
+          description={tc('appointmentCancel.text', { patient: detail.patient.name })}
+          confirmLabel={tc('appointmentCancel.yes')}
+          pending={pending}
+          onClose={() => setConfirmCancel(false)}
+          onConfirm={() => {
+            setConfirmCancel(false)
+            change('cancelled')
+          }}
+        />
+      ) : null}
       <section className="flex min-w-0 flex-col gap-2" aria-label={t('statusTitle')}>
         <h3 className="font-bold text-ink">{t('statusTitle')}</h3>
         <ToggleGroup
@@ -92,7 +109,11 @@ export function ActionsTab({
           spacing={0.5}
           value={detail.status}
           disabled={!free || pending}
-          onValueChange={(next) => (next ? change(next as AppointmentStatus) : undefined)}
+          onValueChange={(next) => {
+            if (!next) return
+            if (next === 'cancelled') setConfirmCancel(true)
+            else change(next as AppointmentStatus)
+          }}
           aria-label={t('statusTitle')}
           className="grid w-full grid-cols-4 bg-muted p-[3px] max-tab:grid-cols-2"
         >

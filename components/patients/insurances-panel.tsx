@@ -6,6 +6,7 @@ import { keepValues } from '@/components/forms/keep-values'
 import { RowMenu } from '@/components/layout/RowMenu'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -82,6 +83,9 @@ export function InsurancesPanel({
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
+  const [confirming, setConfirming] = useState<Insurance | null>(null)
+  const tc = useTranslations('confirmations')
+
   const setActive = (id: string, active: boolean) =>
     startTransition(async () => {
       const result = await setInsuranceActive(clinic, id, active)
@@ -101,6 +105,20 @@ export function InsurancesPanel({
       <div className="flex flex-col gap-3" data-testid="insurances-panel">
         {error ? <Alert variant="danger">{t(`errors.${error}` as never)}</Alert> : null}
         {editing === 'new' ? <NameForm item={null} onClose={() => setEditing(null)} /> : null}
+        {confirming ? (
+          <ConfirmDialog
+            testId="insurance-confirm"
+            title={tc('insuranceDeactivate.title')}
+            description={tc('insuranceDeactivate.text', { name: confirming.name })}
+            confirmLabel={tc('insuranceDeactivate.yes')}
+            pending={pending}
+            onClose={() => setConfirming(null)}
+            onConfirm={() => {
+              setActive(confirming.id, false)
+              setConfirming(null)
+            }}
+          />
+        ) : null}
         <ul aria-label={t('insurances.list')} className="flex flex-col gap-2">
           {insurances.map((item) =>
             editing === item.id ? (
@@ -127,7 +145,9 @@ export function InsurancesPanel({
                     <DropdownMenuItem
                       variant={item.active ? 'destructive' : 'default'}
                       disabled={pending}
-                      onSelect={() => setActive(item.id, !item.active)}
+                      onSelect={() =>
+                        item.active ? setConfirming(item) : setActive(item.id, true)
+                      }
                     >
                       {item.active ? t('insurances.deactivate') : t('insurances.reactivate')}
                     </DropdownMenuItem>

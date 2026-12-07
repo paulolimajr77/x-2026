@@ -2801,5 +2801,68 @@
       "empty_file": "O arquivo não tem nenhuma linha preenchida.",
       "nothing_to_import": "Nenhuma linha pode ser importada."
     }
+  },
+  "confirmations": {
+    "holidayDelete": {
+      "title": "Excluir feriado",
+      "text": "O feriado «{name}» será excluído do calendário da clínica.",
+      "yes": "Excluir"
+    },
+    "holidayRemove": {
+      "title": "Remover feriado",
+      "text": "O feriado «{name}» deixará de contar nos horários e na agenda da clínica. Dá para restaurá-lo depois.",
+      "yes": "Remover"
+    },
+    "categoryArchive": {
+      "title": "Arquivar categoria",
+      "text": "A categoria «{name}» deixa de aparecer nas escolhas dos novos lançamentos. Os lançamentos que já a usam continuam como estão.",
+      "yes": "Arquivar"
+    },
+    "channelArchive": {
+      "title": "Arquivar canal de origem",
+      "text": "O canal «{name}» deixa de aparecer nas escolhas dos novos cadastros. Os pacientes que já o usam continuam como estão.",
+      "yes": "Arquivar"
+    },
+    "insuranceDeactivate": {
+      "title": "Desativar convênio",
+      "text": "O convênio «{name}» deixa de aparecer nas escolhas dos novos cadastros. Os pacientes que já o usam continuam como estão.",
+      "yes": "Desativar"
+    },
+    "paymentOff": {
+      "title": "Desativar forma de pagamento",
+      "text": "«{name}» deixa de ser aceita nas novas cobranças. As cobranças e os recebimentos que já existem não mudam.",
+      "yes": "Desativar"
+    },
+    "serviceInactivate": {
+      "title": "Inativar serviço",
+      "text": "O serviço «{name}» deixa de aparecer para novos agendamentos e vendas. O que já foi marcado ou vendido continua como está.",
+      "yes": "Inativar"
+    },
+    "appointmentCancel": {
+      "title": "Desmarcar atendimento",
+      "text": "O atendimento de {patient} será desmarcado. Se houver cobrança pendente, ela continua no financeiro até você excluí-la.",
+      "yes": "Desmarcar"
+    },
+    "blockDelete": {
+      "title": "Excluir bloqueio",
+      "text": "O bloqueio será excluído e o horário volta a ficar livre na agenda.",
+      "textSeries": "Toda a série de bloqueios será excluída e os horários voltam a ficar livres na agenda.",
+      "yes": "Excluir"
+    },
+    "roomArchive": {
+      "title": "Arquivar sala",
+      "text": "A sala «{name}» deixa de aparecer nas escolhas dos novos agendamentos. O que já foi marcado nela continua como está.",
+      "yes": "Arquivar"
+    },
+    "memberInactivate": {
+      "title": "Inativar pessoa",
+      "text": "{name} perde o acesso à clínica. O histórico dela continua guardado e dá para reativá-la depois.",
+      "yes": "Inativar"
+    },
+    "inviteCancel": {
+      "title": "Cancelar convite",
+      "text": "O convite enviado para {email} deixa de valer.",
+      "yes": "Anular convite"
+    }
   }
 }

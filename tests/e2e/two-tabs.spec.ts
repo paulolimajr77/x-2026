@@ -6,7 +6,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
 import { createTempMember, removeTempMember, type TempMember } from './helpers/temp-member'
-import { accept, dismiss, expectConfirm } from './helpers/confirm'
+import { accept } from './helpers/confirm'
 
 // Os testes mexem nas mesmas clínicas: um de cada vez.
 test.describe.configure({ mode: 'serial' })

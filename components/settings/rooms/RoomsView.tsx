@@ -1,4 +1,5 @@
 'use client'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { DoorOpen, Infinity as InfinityIcon, Plus, Users } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
@@ -19,6 +20,7 @@ type Panel = { mode: 'new' } | { mode: 'edit'; room: Room } | null
 
 function RoomCard({ room, canEdit, onEdit }: { room: Room; canEdit: boolean; onEdit: () => void }) {
   const t = useTranslations('rooms')
+  const tc = useTranslations('confirmations')
   const clinic = useRenderedClinic()
   const [menu, setMenu] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -31,11 +33,35 @@ function RoomCard({ room, canEdit, onEdit }: { room: Room; canEdit: boolean; onE
     startTransition(async () => {
       const result: RoomFormState = await archiveRoom(clinic, room.id)
       if (!result.ok) setError(result.error ?? 'generic')
-      else setMenu(false)
+      else {
+        setConfirming(false)
+        setMenu(false)
+      }
     })
 
   return (
     <li data-testid="room-card" className="min-w-0">
+      {confirming ? (
+        <ConfirmDialog
+          testId="room-archive-confirm"
+          title={tc('roomArchive.title')}
+          description={tc('roomArchive.text', { name: room.name })}
+          confirmLabel={tc('roomArchive.yes')}
+          pending={pending}
+          error={
+            error
+              ? t.has(`errors.${error}` as never)
+                ? t(`errors.${error}` as never)
+                : t('errors.generic')
+              : null
+          }
+          onClose={() => {
+            setConfirming(false)
+            setError(null)
+          }}
+          onConfirm={archive}
+        />
+      ) : null}
       <Card className="h-full">
         <CardContent className="flex h-full flex-col items-start gap-3">
           <div className="flex w-full flex-wrap items-start justify-between gap-2">
@@ -77,53 +103,17 @@ function RoomCard({ room, canEdit, onEdit }: { room: Room; canEdit: boolean; onE
                   setError(null)
                 }}
               >
-                {confirming ? (
-                  <>
-                    <p className="px-3 py-2 text-sm">
-                      {t('menu.archiveConfirm', { name: room.name })}
-                    </p>
-                    <DropdownMenuItem
-                      variant="destructive"
-                      disabled={pending}
-                      data-testid="room-archive-confirm"
-                      className="font-bold"
-                      onSelect={(event) => {
-                        event.preventDefault()
-                        archive()
-                      }}
-                    >
-                      {t('menu.archiveYes')}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onSelect={(event) => {
-                        event.preventDefault()
-                        setConfirming(false)
-                      }}
-                    >
-                      {t('menu.archiveNo')}
-                    </DropdownMenuItem>
-                    {error ? (
-                      <p role="alert" className="px-3 py-2 text-xs text-destructive">
-                        {t.has(`errors.${error}` as never)
-                          ? t(`errors.${error}` as never)
-                          : t('errors.generic')}
-                      </p>
-                    ) : null}
-                  </>
-                ) : (
-                  <>
-                    <DropdownMenuItem onSelect={onEdit}>{t('menu.edit')}</DropdownMenuItem>
-                    <DropdownMenuItem
-                      data-testid="room-archive"
-                      onSelect={(event) => {
-                        event.preventDefault()
-                        setConfirming(true)
-                      }}
-                    >
-                      {t('menu.archive')}
-                    </DropdownMenuItem>
-                  </>
-                )}
+                <DropdownMenuItem onSelect={onEdit}>{t('menu.edit')}</DropdownMenuItem>
+                <DropdownMenuItem
+                  data-testid="room-archive"
+                  onSelect={(event) => {
+                    event.preventDefault()
+                    setMenu(false)
+                    setConfirming(true)
+                  }}
+                >
+                  {t('menu.archive')}
+                </DropdownMenuItem>
               </RowMenu>
             </div>
           ) : null}

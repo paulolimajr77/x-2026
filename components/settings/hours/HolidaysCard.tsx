@@ -5,6 +5,7 @@ import { useActionState, useRef, useState, useTransition } from 'react'
 import { keepValues } from '@/components/forms/keep-values'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -59,6 +60,8 @@ export function HolidaysCard({
   const [pending, start] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
+  const [confirming, setConfirming] = useState<HolidayItem | null>(null)
+  const tc = useTranslations('confirmations')
 
   const run = (action: () => Promise<HoursFormState>) =>
     start(async () => {
@@ -122,6 +125,32 @@ export function HolidaysCard({
         <p className="text-xs text-muted-foreground">{t('holidays.subtitle')}</p>
 
         {error ? <Alert variant="danger">{message(error)}</Alert> : null}
+        {confirming ? (
+          <ConfirmDialog
+            testId="holiday-confirm"
+            title={tc(confirming.kind === 'custom' ? 'holidayDelete.title' : 'holidayRemove.title')}
+            description={tc(
+              confirming.kind === 'custom' ? 'holidayDelete.text' : 'holidayRemove.text',
+              { name: confirming.label },
+            )}
+            confirmLabel={tc(
+              confirming.kind === 'custom' ? 'holidayDelete.yes' : 'holidayRemove.yes',
+            )}
+            pending={pending}
+            onClose={() => setConfirming(null)}
+            onConfirm={() => {
+              const h = confirming
+              setConfirming(null)
+              run(() =>
+                h.kind === 'custom'
+                  ? deleteCustomHoliday(clinic, h.id ?? '')
+                  : h.kind === 'national'
+                    ? setNationalHolidayOff(clinic, h.key ?? '', true)
+                    : setSuggestedHolidayOn(clinic, h.key ?? '', false),
+              )
+            }}
+          />
+        ) : null}
 
         {items.length === 0 ? (
           <p className="border-t pt-3 text-muted-foreground">{t('holidays.empty')}</p>
@@ -144,15 +173,7 @@ export function HolidaysCard({
                     variant="ghost"
                     size="sm"
                     disabled={pending}
-                    onClick={() =>
-                      run(() =>
-                        h.kind === 'custom'
-                          ? deleteCustomHoliday(clinic, h.id ?? '')
-                          : h.kind === 'national'
-                            ? setNationalHolidayOff(clinic, h.key ?? '', true)
-                            : setSuggestedHolidayOn(clinic, h.key ?? '', false),
-                      )
-                    }
+                    onClick={() => setConfirming(h)}
                   >
                     {h.kind === 'custom' ? t('holidays.delete') : t('holidays.remove')}
                   </Button>
