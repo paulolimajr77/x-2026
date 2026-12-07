@@ -8,6 +8,8 @@ import { db } from './helpers/db'
 import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
+// Servidor de desenvolvimento frio compila cada tela na primeira visita (lição de 07/12).
+test.setTimeout(120_000)
 
 const DEV_PASSWORD = 'senha-dev-local-123'
 const s = ptPT.sales.panel
@@ -85,7 +87,8 @@ async function login(page: Page) {
   await page.locator('input[type="email"]').fill(ADMIN.email)
   await page.locator('input[type="password"]').fill(DEV_PASSWORD)
   await page.locator('button[type="submit"]').first().click()
-  await expect(page.getByTestId('active-clinic-name')).toBeVisible()
+  // No celular o nome da clínica fica no menu recolhido: basta ter saído do login.
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 })
 }
 
 const top = (page: Page) => page.getByTestId('side-panel').last()
@@ -148,8 +151,9 @@ test('Nova venda: packs prontos com o primeiro marcado, desconto explicado e avi
   expect(rows).toEqual([{ quantity: 10, total_cents: '55000', sessions: 10 }])
 })
 
-test('ⓘ do desconto abre ao toque no celular (390 px)', async ({ browser }) => {
+test('ⓘ do desconto abre ao toque no celular (390 px)', async ({ browser, baseURL }) => {
   const context = await browser.newContext({
+    baseURL,
     viewport: { width: 390, height: 844 },
     hasTouch: true,
   })
@@ -274,7 +278,19 @@ test('número do seguro gravado na edição aparece na ficha', async ({ page }) 
   await form.getByLabel(f.insurance, { exact: true }).selectOption({ label: 'Seguro E2E' })
   await form.getByLabel(f.insuranceNumber, { exact: true }).fill('123456789')
   await page.getByRole('button', { name: ptPT.patients.record.save, exact: true }).click()
-  await expect(page.getByTestId('patient-form')).toHaveCount(0)
+  // Gravou quando o banco tem o número (a página com ?editar=1 pode reabrir o formulário).
+  await expect
+    .poll(
+      async () =>
+        (
+          await db<{ n: string | null }>(
+            'select insurance_number as n from public.patients where id = $1',
+            [PATIENT],
+          )
+        )[0]?.n,
+      { timeout: 20_000 },
+    )
+    .toBe('123456789')
   await page.goto(`/pacientes/${PATIENT}`)
   await expect(page.getByText('Seguro E2E · N.º 123456789')).toBeVisible()
   expect(
