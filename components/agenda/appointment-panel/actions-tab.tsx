@@ -13,6 +13,7 @@ import { setAppointmentStatus } from '@/lib/agenda/actions'
 import type { AppointmentDetail } from '@/lib/agenda/detail'
 import { APPOINTMENT_STATUSES } from '@/lib/agenda/schema'
 import type { AppointmentStatus } from '@/lib/agenda/slots'
+import { statusAuthorLine } from '@/lib/agenda/status-author'
 import { useDueText } from './finance-tab'
 import type { Open } from '.'
 import { Reminder } from './reminder'
@@ -38,11 +39,20 @@ export function ActionsTab({
     null,
   )
   const [pending, startSaving] = useTransition()
-  const [confirmCancel, setConfirmCancel] = useState(false)
+  // Toda troca de situação passa por uma janela de confirmação (1.26b).
+  const [asking, setAsking] = useState<AppointmentStatus | null>(null)
+  const ta = useTranslations('agenda')
   const tc = useTranslations('confirmations')
   const { entry } = detail
   const paid = detail.chargeStatus === 'paid'
   const free = detail.can.status === 'free'
+  const author = statusAuthorLine(
+    detail.statusChange,
+    detail.status,
+    detail.timezone,
+    detail.money.locale,
+    ta,
+  )
 
   const change = (status: AppointmentStatus) => {
     setResult(null)
@@ -88,17 +98,28 @@ export function ActionsTab({
         </Button>
       ) : null}
 
-      {confirmCancel ? (
+      {asking ? (
         <ConfirmDialog
-          testId="appointment-cancel-confirm"
-          title={tc('appointmentCancel.title')}
-          description={tc('appointmentCancel.text', { patient: detail.patient.name })}
-          confirmLabel={tc('appointmentCancel.yes')}
+          testId="appointment-status-confirm"
+          title={tc(asking === 'cancelled' ? 'appointmentCancel.title' : 'appointmentStatus.title')}
+          description={
+            asking === 'cancelled'
+              ? tc('appointmentCancel.text', { patient: detail.patient.name })
+              : tc('appointmentStatus.text', {
+                  patient: detail.patient.name,
+                  date: `${detail.date.slice(8, 10)}/${detail.date.slice(5, 7)}`,
+                  time: detail.time,
+                  status: ts(asking),
+                })
+          }
+          confirmLabel={tc(
+            asking === 'cancelled' ? 'appointmentCancel.yes' : 'appointmentStatus.yes',
+          )}
           pending={pending}
-          onClose={() => setConfirmCancel(false)}
+          onClose={() => setAsking(null)}
           onConfirm={() => {
-            setConfirmCancel(false)
-            change('cancelled')
+            setAsking(null)
+            change(asking)
           }}
         />
       ) : null}
@@ -110,9 +131,7 @@ export function ActionsTab({
           value={detail.status}
           disabled={!free || pending}
           onValueChange={(next) => {
-            if (!next) return
-            if (next === 'cancelled') setConfirmCancel(true)
-            else change(next as AppointmentStatus)
+            if (next) setAsking(next as AppointmentStatus)
           }}
           aria-label={t('statusTitle')}
           className="grid w-full grid-cols-4 bg-muted p-[3px] max-tab:grid-cols-2"
@@ -128,6 +147,11 @@ export function ActionsTab({
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
+        {author ? (
+          <p className="text-xs text-muted-foreground" data-testid="appointment-status-author">
+            {author}
+          </p>
+        ) : null}
         {free ? null : (
           <p className="text-xs text-muted-foreground">
             {t(detail.can.status === 'via_record' ? 'statusViaRecord' : 'statusNone')}

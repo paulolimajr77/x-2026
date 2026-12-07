@@ -151,6 +151,13 @@ test('reenviar convite gera link novo que funciona; cancelar libera a vaga', asy
 
   await row.getByTestId('team-menu').click()
   await row.getByTestId('team-resend').click()
+  // Reenviar manda e-mail: pede confirmação (1.26b); Cancelar não manda nada.
+  await expectConfirm(page, 'reenvio@teste.local')
+  await dismiss(page)
+  expect(sentCount('reenvio@teste.local')).toBe(before + 1)
+  await row.getByTestId('team-menu').click()
+  await row.getByTestId('team-resend').click()
+  await accept(page, ptPT.confirmations.inviteResend.yes)
   await expect(page.getByTestId('team-message')).toHaveText(T.actions.resent)
   const mails = await newMails('reenvio@teste.local', before, 2)
   expect(mails).toHaveLength(2)

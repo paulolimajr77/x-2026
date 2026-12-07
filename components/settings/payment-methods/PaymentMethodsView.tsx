@@ -22,7 +22,7 @@ import { PaymentMethodPanel } from './PaymentMethodPanel'
 type Panel = { method: ClinicPaymentMethod | null } | null
 
 /**
- * Uma lista só: a chave da linha liga/desliga a forma (que não muda de lugar) e grava na hora;
+ * Uma lista só: a chave da linha liga/desliga a forma (que não muda de lugar), depois de confirmar;
  * o lápis abre o painel com o nome. Quem não edita vê só o estado de cada forma.
  */
 export function PaymentMethodsView({
@@ -35,7 +35,10 @@ export function PaymentMethodsView({
   const t = useTranslations('paymentSettings')
   const tm = useTranslations('paymentMethods')
   const tc = useTranslations('confirmations')
-  const [turningOff, setTurningOff] = useState<{ key: string; name: string } | null>(null)
+  // Ligar e desligar pedem confirmação.
+  const [switching, setSwitching] = useState<{ key: string; name: string; on: boolean } | null>(
+    null,
+  )
   const clinic = useRenderedClinic()
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -101,9 +104,7 @@ export function PaymentMethodsView({
               checked={m.accepted}
               aria-busy={pending}
               aria-label={t('toggle', { name })}
-              onCheckedChange={(value) =>
-                value ? change(m.key, true) : setTurningOff({ key: m.key, name })
-              }
+              onCheckedChange={(value) => setSwitching({ key: m.key, name, on: value })}
             />
           </>
         ) : null}
@@ -113,17 +114,19 @@ export function PaymentMethodsView({
 
   return (
     <>
-      {turningOff ? (
+      {switching ? (
         <ConfirmDialog
           testId="method-confirm"
-          title={tc('paymentOff.title')}
-          description={tc('paymentOff.text', { name: turningOff.name })}
-          confirmLabel={tc('paymentOff.yes')}
+          title={tc(switching.on ? 'paymentEnable.title' : 'paymentOff.title')}
+          description={tc(switching.on ? 'paymentEnable.text' : 'paymentOff.text', {
+            name: switching.name,
+          })}
+          confirmLabel={tc(switching.on ? 'paymentEnable.yes' : 'paymentOff.yes')}
           pending={pending}
-          onClose={() => setTurningOff(null)}
+          onClose={() => setSwitching(null)}
           onConfirm={() => {
-            change(turningOff.key, false)
-            setTurningOff(null)
+            change(switching.key, switching.on)
+            setSwitching(null)
           }}
         />
       ) : null}

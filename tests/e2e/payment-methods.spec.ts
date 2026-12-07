@@ -71,7 +71,13 @@ test('admin.br desliga e religa o Boleto: a linha não muda de lugar', async ({ 
   expect(await keys(page)).toEqual(before)
   expect(await rowsOf(ORG_BR)).toEqual([{ method_key: 'boleto', accepted: false, name: null }])
 
+  // Ligar também pede confirmação (1.26b).
   await toggle(page, 'boleto').click()
+  await expectConfirm(page, ptPT.paymentMethods.boleto)
+  await dismiss(page)
+  await expect(toggle(page, 'boleto')).not.toBeChecked()
+  await toggle(page, 'boleto').click()
+  await accept(page, ptBR.confirmations.paymentEnable.yes)
   await expect(page.getByTestId('counter-accepted')).toContainText('10 de 10')
 })
 

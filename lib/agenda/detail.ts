@@ -19,6 +19,7 @@ import { localParts } from './range'
 import type { ChargeKind } from './read'
 import { loadScheduleOptions, type ScheduleOptions } from './schedule-options'
 import type { AppointmentStatus } from './slots'
+import type { StatusChange } from './status-author'
 import { clockTime } from './view'
 
 export type AppointmentDetail = {
@@ -26,6 +27,9 @@ export type AppointmentDetail = {
   /** Como o banco devolve: editar, vincular e excluir o mandam de volta. */
   updatedAt: string
   status: AppointmentStatus
+  /** Quem trocou a situação por último; nulo = nasceu Agendado e nunca mudou. */
+  statusChange: StatusChange | null
+  timezone: string
   /** Dia e hora no fuso da clínica. */
   date: string
   time: string
@@ -84,12 +88,15 @@ type Row = {
   sales_owner_user_id: string | null
   notes: string | null
   updated_at: string
+  status_changed_at: string | null
+  status_changed_by: string | null
+  status_changed_origin: string | null
 }
 
 type Person = { user_id: string; display_name: string; status: string }
 
 const COLUMNS =
-  'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, sales_owner_user_id, notes, updated_at'
+  'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, sales_owner_user_id, notes, updated_at, status_changed_at, status_changed_by, status_changed_origin'
 
 function fail(what: string, error: { message: string }): never {
   throw new Error(`Atendimento: falha ao ler ${what}: ${error.message}`)
@@ -195,6 +202,11 @@ export async function loadAppointmentDetail(
       })
     : null
 
+  // Nome de quem trocou a situação, inclusive de quem já saiu da equipe.
+  const author = row.status_changed_by
+    ? (await readMemberNames(db, org.id, [row.status_changed_by])).get(row.status_changed_by)
+    : undefined
+
   const receive = grants.has('finance.edit')
   const reopen = receive || grants.has('patients.finance_edit')
   const finance =
@@ -225,6 +237,14 @@ export async function loadAppointmentDetail(
     id: row.id,
     updatedAt: row.updated_at,
     status: row.status,
+    statusChange: row.status_changed_at
+      ? {
+          at: row.status_changed_at,
+          byName: author?.name ?? null,
+          origin: row.status_changed_origin,
+        }
+      : null,
+    timezone: org.timezone,
     date: day,
     time: clockTime(minutes),
     durationMin: row.duration_min,
