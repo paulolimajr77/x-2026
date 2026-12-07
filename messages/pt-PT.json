@@ -2599,7 +2599,8 @@
       "notes": "Observações",
       "counter": "{count}/{max}",
       "saveIncome": "Guardar receita",
-      "saveExpense": "Guardar despesa"
+      "saveExpense": "Guardar despesa",
+      "forSale": "Lançamento da venda de {patient}."
     },
     "markPaid": {
       "method": "Forma de pagamento"
@@ -2731,6 +2732,16 @@
       "support": "Suporte da plataforma",
       "fromSale": "pela venda",
       "fromAppointment": "pela marcação"
+    },
+    "entry": {
+      "title": "Lançamento",
+      "close": "Fechar",
+      "loading": "A carregar o lançamento…",
+      "amount": "Valor",
+      "due": "Vencimento",
+      "status": "Situação",
+      "paidOn": "Recebido em {date}",
+      "pending": "Pendente"
     }
   },
   "sales": {
@@ -2836,7 +2847,41 @@
         "adjustmentsTitle": "Ajustes da venda",
         "adjustmentProfessional": "Profissional: {from} → {to}",
         "adjustmentTotal": "Total: {from} → {to}",
-        "unknownPerson": "Pessoa não identificada"
+        "unknownPerson": "Pessoa não identificada",
+        "numbers": {
+          "open": "Falta receber",
+          "received": "Recebido",
+          "total": "Total",
+          "remaining": "Atendimentos restantes",
+          "editTotal": "Editar o total da venda",
+          "editRemaining": "Editar as sessões da venda"
+        },
+        "tabs": {
+          "appointments": "Atendimentos",
+          "payments": "Pagamentos",
+          "summary": "Resumo",
+          "history": "Histórico"
+        },
+        "menu": {
+          "print": "Imprimir",
+          "printHint": "Abre a venda numa página para imprimir.",
+          "viewPatient": "Ver paciente",
+          "viewPatientHint": "Abre a ficha do paciente.",
+          "changeProfessionalHint": "Passa o pacote para outro profissional, com justificativa.",
+          "cancelSaleHint": "Cancela a venda; os pendentes deixam de ser cobrados."
+        },
+        "schedule": "Agendar",
+        "register": "Registar {amount}",
+        "newAppointment": "Novo atendimento",
+        "newEntry": "Novo lançamento",
+        "paymentsEmpty": "Nenhum lançamento nesta venda.",
+        "historyEmpty": "Nenhum ajuste nesta venda.",
+        "adjusted": "Venda ajustada.",
+        "adjustmentQuantity": "Sessões: {from} → {to}",
+        "fullPrice": "Valor cheio",
+        "discount": "Desconto",
+        "paymentMode": "Cobrança",
+        "paymentMethod": "Forma de pagamento"
       },
       "cancel": {
         "title": "Cancelar venda",
@@ -3029,7 +3074,10 @@
       "pendingTooSmall": "Com esse total, alguma parcela em aberto ficaria zerada. Ajuste o valor.",
       "saleChanged": "Esta venda foi alterada por outra pessoa. Feche e abra de novo.",
       "saleNotBound": "Esta venda não está presa a um profissional.",
-      "invalidTotal": "Informe um total maior que zero."
+      "invalidTotal": "Informe um total maior que zero.",
+      "quantityBelowUsed": "As sessões não podem ficar abaixo das já usadas ou agendadas.",
+      "planQuantityLocked": "No plano só o total pode mudar.",
+      "nothingToChange": "Nada mudou: altere o valor antes de confirmar."
     },
     "changeProfessional": {
       "title": "Trocar o profissional do pacote",
@@ -3043,6 +3091,20 @@
       "effectAppointments": "{count, plural, =0 {Nenhuma marcação futura muda.} one {# marcação futura passa para {name}.} other {# marcações futuras passam para {name}.}}",
       "effectOpen": "O que falta pagar passa de {from} para {to}.",
       "confirm": "Trocar profissional"
+    },
+    "adjust": {
+      "titleTotal": "Editar o total da venda",
+      "titleQuantity": "Editar as sessões da venda",
+      "textTotal": "O novo total vale só para o que falta pagar. O que já foi recebido não muda.",
+      "textQuantity": "As sessões não podem ficar abaixo das já usadas ou agendadas.",
+      "total": "Novo total",
+      "quantity": "Sessões da venda",
+      "minQuantity": "Mínimo: {count} (já usadas ou agendadas).",
+      "reason": "Justificativa (obrigatória)",
+      "reasonPlaceholder": "Ex.: sessão extra combinada, desconto concedido",
+      "effectOpen": "O que falta pagar passa de {from} para {to}.",
+      "effectQuantity": "As sessões passam de {from} para {to}.",
+      "confirm": "Guardar ajuste"
     }
   },
   "patientImport": {

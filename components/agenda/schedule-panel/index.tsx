@@ -61,6 +61,9 @@ export type SchedulePrefill = {
   /** 'HH:MM'. */
   time?: string
   roomId?: string
+  /** "Agendar" do painel da venda (1.29): o serviço e a venda já escolhidos. */
+  serviceId?: string
+  saleId?: string
 }
 
 /** Os campos de que dependem os avisos do horário: mudou um, a confirmação anterior não vale. */
@@ -94,7 +97,9 @@ export function SchedulePanel({
   const [patient, setPatient] = useState<PatientLabel | null>(prefill.patient ?? null)
   const [creatingPatient, setCreatingPatient] = useState(false)
   const [createdName, setCreatedName] = useState<string | null>(null)
-  const [serviceId, setServiceId] = useState('')
+  const [serviceId, setServiceId] = useState(() =>
+    services.some((s) => s.id === prefill.serviceId) ? prefill.serviceId! : '',
+  )
   const [professionalId, setProfessionalId] = useState(() => {
     const wanted = professionals.find((p) => p.id === prefill.professionalId)
     return wanted?.id ?? (professionals.length === 1 ? professionals[0].id : '')
@@ -117,7 +122,11 @@ export function SchedulePanel({
   const [notes, setNotes] = useState('')
   const [section, setSection] = useState('')
   // A cobrança escolhida à mão vale para o paciente e o serviço em que foi escolhida.
-  const [picked, setPicked] = useState<{ key: string; value: string } | null>(null)
+  const [picked, setPicked] = useState<{ key: string; value: string } | null>(() =>
+    prefill.saleId && prefill.patient && prefill.serviceId
+      ? { key: `${prefill.patient.id}|${prefill.serviceId}`, value: saleValue(prefill.saleId) }
+      : null,
+  )
   const [priceEdit, setPriceEdit] = useState<{ serviceId: string; text: string } | null>(null)
   const [loaded, setLoaded] = useState<{
     key: string

@@ -143,6 +143,7 @@ const PROTECTED: Record<string, Record<string, Call>> = {
   },
   'lib/finance/entry-panel-actions.ts': {
     getEntryPanelData: (o) => entryPanel.getEntryPanelData(o, ID),
+    getNewEntryOptions: (o) => entryPanel.getNewEntryOptions(o),
   },
   'lib/finance/actions.ts': {
     createEntry: (o) => finance.createEntry(o, 'expense', ANY, form()),

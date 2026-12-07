@@ -30,6 +30,7 @@ export function SidePanel({
   actionDisabled,
   actionFormId,
   cancelLabel,
+  footerActions,
 }: {
   open: boolean
   onClose: () => void
@@ -43,6 +44,8 @@ export function SidePanel({
   actionFormId?: string
   /** Em painel que só mostra, "Fechar" no lugar de "Cancelar". */
   cancelLabel?: string
+  /** Botões a mais no rodapé, depois de "Cancelar"/"Fechar" (ex.: "Agendar" no painel da venda). */
+  footerActions?: React.ReactNode
 }) {
   const t = useTranslations('shell')
   const returnFocus = useReturnFocus(open)
@@ -78,6 +81,7 @@ export function SidePanel({
           <Button type="button" variant="outline" onClick={onClose}>
             {cancelLabel ?? t('cancel')}
           </Button>
+          {footerActions}
           {actionLabel ? (
             <Button
               type={actionFormId ? 'submit' : 'button'}

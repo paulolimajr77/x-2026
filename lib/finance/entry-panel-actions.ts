@@ -86,3 +86,39 @@ export async function getEntryPanelData(
     return { ok: false, error: 'generic' }
   }
 }
+
+export type NewEntryOptions = {
+  categories: CategoryOption[]
+  methods: MethodOption[]
+  today: string
+  money: { currency: string; locale: string }
+}
+
+/** Opções do "Novo lançamento" do painel da venda (exige finance.create; o banco confere a venda). */
+export async function getNewEntryOptions(
+  renderedOrgId: string,
+): Promise<{ ok: true; data: NewEntryOptions } | { ok: false; error: string }> {
+  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+  if (!org) return { ok: false, error: refusal }
+  if (!(await checkPermission('finance.create')).allowed) return { ok: false, error: 'forbidden' }
+  const db = await createSupabaseServerClient()
+  if (!db) return { ok: false, error: 'forbidden' }
+  try {
+    const [categories, methods] = await Promise.all([
+      loadCategoryOptions(db, org.id),
+      loadMethodOptions(db, org),
+    ])
+    return {
+      ok: true,
+      data: {
+        categories,
+        methods,
+        today: todayIn(org.timezone),
+        money: { currency: org.currency, locale: org.locale },
+      },
+    }
+  } catch (error) {
+    logError(error, { route: 'getNewEntryOptions', orgId: org.id })
+    return { ok: false, error: 'generic' }
+  }
+}
