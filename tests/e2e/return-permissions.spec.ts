@@ -46,6 +46,16 @@ const NO_VIEW = {
   role: 'Sem pacientes' as const,
   fullName: 'Nuno Sem Pacientes',
 }
+// Atende a Ana: o banco só aceita profissional de saúde ativo como profissional do atendimento.
+const PROF = {
+  userId: '19f13100-0000-4000-8000-000000000005',
+  orgId: ORG,
+  email: 'retorno-permissoes-prof.e2e@teste.local',
+  password: PASSWORD,
+  role: 'Profissional' as const,
+  fullName: 'Dr. Paulo',
+  collaboratorType: 'health_professional' as const,
+}
 const SERVICE = '19f13100-0000-4000-8000-0000000000e1'
 const ANA = '19f13100-0000-4000-8000-0000000000f1'
 const BRUNO = '19f13100-0000-4000-8000-0000000000f2'
@@ -60,7 +70,15 @@ async function login(page: Page, email: string) {
   await expect(page.getByTestId('active-clinic-name')).toBeVisible({ timeout: 30_000 })
 }
 
+async function cleanup() {
+  await db('delete from auth.users where id = any ($1::uuid[])', [
+    [VIEWER.userId, SOLO.userId, NO_VIEW.userId, PROF.userId],
+  ])
+  await removeTempMember(ADMIN)
+}
+
 test.beforeAll(async () => {
+  await cleanup()
   await createTempMember(ADMIN)
   await db('update public.organizations set max_users = 10 where id = $1', [ORG])
   await db(
@@ -81,6 +99,7 @@ test.beforeAll(async () => {
   await addTempPerson(VIEWER)
   await addTempPerson(SOLO)
   await addTempPerson(NO_VIEW)
+  await addTempPerson(PROF)
   await db(
     `insert into public.services (id, organization_id, name, duration_min, sells_single,
        single_price_cents)
@@ -93,23 +112,18 @@ test.beforeAll(async () => {
        ($3, $1, 'Bruno Sumido')`,
     [ORG, ANA, BRUNO],
   )
-  // Ana é da equipe toda (visita do admin); Bruno é do profissional "só os meus".
+  // Ana é de outro profissional da equipe; Bruno é do profissional "só os meus".
   await db(
     `insert into public.appointments (organization_id, patient_id, service_id,
        professional_user_id, starts_at, duration_min, charge_kind, status)
      values
        ($1, $2, $4, $5, now() - interval '70 days', 30, 'courtesy', 'done'),
        ($1, $3, $4, $6, now() - interval '75 days', 30, 'courtesy', 'done')`,
-    [ORG, ANA, BRUNO, SERVICE, ADMIN.userId, SOLO.userId],
+    [ORG, ANA, BRUNO, SERVICE, PROF.userId, SOLO.userId],
   )
 })
 
-test.afterAll(async () => {
-  await db('delete from auth.users where id = $1', [VIEWER.userId])
-  await db('delete from auth.users where id = $1', [SOLO.userId])
-  await db('delete from auth.users where id = $1', [NO_VIEW.userId])
-  await removeTempMember(ADMIN)
-})
+test.afterAll(cleanup)
 
 const rows = (page: Page) => page.getByTestId('return-row')
 const row = (page: Page, name: string) => rows(page).filter({ hasText: name })

@@ -21,7 +21,7 @@ select app.seed_default_roles('b3120000-0000-4000-8000-00000000000b');
 
 insert into auth.users (id, email)
 select ('31200000-0000-4000-8000-00000000000' || n)::uuid, 'u' || n || '@teste312.local'
-  from unnest(array['1', '2']) as n;
+  from unnest(array['1', '2', '3']) as n;
 
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
 select v.org, ('31200000-0000-4000-8000-00000000000' || v.n)::uuid, 'administrative', 'active',
@@ -30,6 +30,13 @@ select v.org, ('31200000-0000-4000-8000-00000000000' || v.n)::uuid, 'administrat
     ('a3120000-0000-4000-8000-00000000000a'::uuid, '1'),
     ('b3120000-0000-4000-8000-00000000000b'::uuid, '2')
   ) as v(org, n);
+
+-- O atendimento exige profissional de saúde ativo da clínica.
+insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
+select 'a3120000-0000-4000-8000-00000000000a', '31200000-0000-4000-8000-000000000003',
+       'health_professional', 'active', r.id
+  from public.roles r
+ where r.organization_id = 'a3120000-0000-4000-8000-00000000000a' and r.name = 'Profissional';
 
 create function pg_temp.act_as(p_user text)
 returns void language sql as $$
@@ -47,7 +54,7 @@ create function pg_temp.pid(p text) returns uuid language sql immutable as $$
   select ('f3120000-0000-4000-8000-0000000000' || p)::uuid
 $$;
 create function pg_temp.sid(p text) returns uuid language sql immutable as $$
-  select ('d3120000-0000-4000-8000-0000000000' || p)::uuid
+  select ('d3120000-0000-4000-8000-' || lpad(p, 12, '0'))::uuid
 $$;
 create function pg_temp.today() returns date language sql stable as $$
   select (now() at time zone 'Europe/Lisbon')::date
@@ -101,7 +108,7 @@ values
    pg_temp.today() - 90, gen_random_uuid()),
   -- Uma sessão por usar: continua (restante 1).
   (pg_temp.sid('0104'), pg_temp.a(), pg_temp.pid('04'),
-   'e3120000-0000-4000-8000-0000000000a1', 'package', 3, 15000, 0, 15000, 5000, 'upfront',
+   'e3120000-0000-4000-8000-0000000000a1', 'package', 2, 10000, 0, 10000, 5000, 'upfront',
    pg_temp.today() - 90, gen_random_uuid()),
   -- Todo usado há 61 dias, mas venda nova do mesmo serviço: fora de qualquer forma.
   (pg_temp.sid('0105'), pg_temp.a(), pg_temp.pid('05'),
@@ -122,77 +129,79 @@ values
   (pg_temp.sid('0109'), pg_temp.a(), pg_temp.pid('08'),
    'e3120000-0000-4000-8000-0000000000a1', 'package', 2, 10000, 0, 10000, 5000, 'upfront',
    pg_temp.today() - 20, gen_random_uuid()),
-  -- Planos: um acaba em 10 dias, outro em 40.
-  (pg_temp.sid('0110'), pg_temp.a(), pg_temp.pid('09'),
-   'e3120000-0000-4000-8000-0000000000a2', 'plan', 4,
-   8000, 0, 8000, 2000, 'upfront', pg_temp.today() - 30, gen_random_uuid()),
-  (pg_temp.sid('0111'), pg_temp.a(), pg_temp.pid('10'),
-   'e3120000-0000-4000-8000-0000000000a2', 'plan', 4,
-   8000, 0, 8000, 2000, 'upfront', pg_temp.today() - 30, gen_random_uuid()),
   -- Clínica B: não pode entrar em nada de A.
   (pg_temp.sid('0301'), pg_temp.b(), pg_temp.pid('b1'),
    'e3120000-0000-4000-8000-0000000000b1', 'package', 1, 4000, 0, 4000, 4000, 'upfront',
    pg_temp.today() - 90, gen_random_uuid());
 
-update public.sales set period_start = pg_temp.today() - 30,
-                       period_end = pg_temp.today() + 10
- where id = pg_temp.sid('0110');
-update public.sales set period_start = pg_temp.today() - 30,
-                       period_end = pg_temp.today() + 40
- where id = pg_temp.sid('0111');
+-- Planos (com meses e período já no insert): um acaba em 10 dias, outro em 40.
+insert into public.sales (id, organization_id, patient_id, service_id, kind, quantity,
+    plan_months, period_start, period_end, full_price_cents, discount_cents, total_cents,
+    unit_price_cents, payment_mode, sold_on, client_request_id)
+values
+  (pg_temp.sid('0110'), pg_temp.a(), pg_temp.pid('09'),
+   'e3120000-0000-4000-8000-0000000000a2', 'plan', 4, 1, pg_temp.today() - 30,
+   pg_temp.today() + 10, 8000, 0, 8000, 2000, 'upfront', pg_temp.today() - 30,
+   gen_random_uuid()),
+  (pg_temp.sid('0111'), pg_temp.a(), pg_temp.pid('10'),
+   'e3120000-0000-4000-8000-0000000000a2', 'plan', 4, 1, pg_temp.today() - 30,
+   pg_temp.today() + 40, 8000, 0, 8000, 2000, 'upfront', pg_temp.today() - 30,
+   gen_random_uuid());
 update public.sales set valid_until = pg_temp.today() + 5
  where id = pg_temp.sid('0103');
-update public.sales set cancelled_at = now(), cancel_reason = 'teste'
- where id = pg_temp.sid('0109');
 
 insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
     starts_at, duration_min, charge_kind, status, sale_id)
 values
   (pg_temp.a(), pg_temp.pid('01'), 'e3120000-0000-4000-8000-0000000000a1',
-   '31200000-0000-4000-8000-000000000001', pg_temp.lisbon_at(-70, time '09:00'), 30,
+   '31200000-0000-4000-8000-000000000003', pg_temp.lisbon_at(-70, time '09:00'), 30,
    'package', 'done', pg_temp.sid('0101')),
   (pg_temp.a(), pg_temp.pid('01'), 'e3120000-0000-4000-8000-0000000000a1',
-   '31200000-0000-4000-8000-000000000001', pg_temp.lisbon_at(-59, time '09:00'), 30,
+   '31200000-0000-4000-8000-000000000003', pg_temp.lisbon_at(-59, time '09:00'), 30,
    'package', 'done', pg_temp.sid('0101')),
   (pg_temp.a(), pg_temp.pid('02'), 'e3120000-0000-4000-8000-0000000000a1',
-   '31200000-0000-4000-8000-000000000001', pg_temp.lisbon_at(-70, time '09:00'), 30,
+   '31200000-0000-4000-8000-000000000003', pg_temp.lisbon_at(-70, time '09:00'), 30,
    'package', 'done', pg_temp.sid('0102')),
   (pg_temp.a(), pg_temp.pid('02'), 'e3120000-0000-4000-8000-0000000000a1',
-   '31200000-0000-4000-8000-000000000001', pg_temp.lisbon_at(-60, time '09:00'), 30,
+   '31200000-0000-4000-8000-000000000003', pg_temp.lisbon_at(-60, time '09:00'), 30,
    'package', 'done', pg_temp.sid('0102')),
   (pg_temp.a(), pg_temp.pid('03'), 'e3120000-0000-4000-8000-0000000000a1',
-   '31200000-0000-4000-8000-000000000001', pg_temp.lisbon_at(-80, time '09:00'), 30,
+   '31200000-0000-4000-8000-000000000003', pg_temp.lisbon_at(-80, time '09:00'), 30,
    'package', 'done', pg_temp.sid('0103')),
   (pg_temp.a(), pg_temp.pid('03'), 'e3120000-0000-4000-8000-0000000000a1',
-   '31200000-0000-4000-8000-000000000001', pg_temp.lisbon_at(-61, time '09:00'), 30,
+   '31200000-0000-4000-8000-000000000003', pg_temp.lisbon_at(-61, time '09:00'), 30,
    'package', 'done', pg_temp.sid('0103')),
   (pg_temp.a(), pg_temp.pid('04'), 'e3120000-0000-4000-8000-0000000000a1',
-   '31200000-0000-4000-8000-000000000001', pg_temp.lisbon_at(-90, time '09:00'), 30,
+   '31200000-0000-4000-8000-000000000003', pg_temp.lisbon_at(-90, time '09:00'), 30,
    'package', 'done', pg_temp.sid('0104')),
   (pg_temp.a(), pg_temp.pid('05'), 'e3120000-0000-4000-8000-0000000000a1',
-   '31200000-0000-4000-8000-000000000001', pg_temp.lisbon_at(-80, time '09:00'), 30,
+   '31200000-0000-4000-8000-000000000003', pg_temp.lisbon_at(-80, time '09:00'), 30,
    'package', 'done', pg_temp.sid('0105')),
   (pg_temp.a(), pg_temp.pid('05'), 'e3120000-0000-4000-8000-0000000000a1',
-   '31200000-0000-4000-8000-000000000001', pg_temp.lisbon_at(-61, time '09:00'), 30,
+   '31200000-0000-4000-8000-000000000003', pg_temp.lisbon_at(-61, time '09:00'), 30,
    'package', 'done', pg_temp.sid('0105')),
   (pg_temp.a(), pg_temp.pid('06'), 'e3120000-0000-4000-8000-0000000000a1',
-   '31200000-0000-4000-8000-000000000001', pg_temp.lisbon_at(-40, time '09:00'), 30,
+   '31200000-0000-4000-8000-000000000003', pg_temp.lisbon_at(-40, time '09:00'), 30,
    'package', 'done', pg_temp.sid('0107')),
   (pg_temp.a(), pg_temp.pid('06'), 'e3120000-0000-4000-8000-0000000000a1',
-   '31200000-0000-4000-8000-000000000001', pg_temp.lisbon_at(-30, time '09:00'), 30,
+   '31200000-0000-4000-8000-000000000003', pg_temp.lisbon_at(-30, time '09:00'), 30,
    'package', 'done', pg_temp.sid('0107')),
   (pg_temp.a(), pg_temp.pid('07'), 'e3120000-0000-4000-8000-0000000000a1',
-   '31200000-0000-4000-8000-000000000001', pg_temp.lisbon_at(-80, time '09:00'), 30,
+   '31200000-0000-4000-8000-000000000003', pg_temp.lisbon_at(-80, time '09:00'), 30,
    'package', 'done', pg_temp.sid('0108')),
   (pg_temp.a(), pg_temp.pid('07'), 'e3120000-0000-4000-8000-0000000000a1',
-   '31200000-0000-4000-8000-000000000001', pg_temp.lisbon_at(-60, time '09:00'), 30,
+   '31200000-0000-4000-8000-000000000003', pg_temp.lisbon_at(-60, time '09:00'), 30,
    'package', 'no_show', pg_temp.sid('0108')),
   (pg_temp.a(), pg_temp.pid('08'), 'e3120000-0000-4000-8000-0000000000a1',
-   '31200000-0000-4000-8000-000000000001', pg_temp.lisbon_at(-15, time '09:00'), 30,
+   '31200000-0000-4000-8000-000000000003', pg_temp.lisbon_at(-15, time '09:00'), 30,
    'package', 'done', pg_temp.sid('0109')),
   (pg_temp.a(), pg_temp.pid('08'), 'e3120000-0000-4000-8000-0000000000a1',
-   '31200000-0000-4000-8000-000000000001', pg_temp.lisbon_at(-10, time '09:00'), 30,
+   '31200000-0000-4000-8000-000000000003', pg_temp.lisbon_at(-10, time '09:00'), 30,
    'package', 'done', pg_temp.sid('0109'));
+
+-- A venda cancelada não aceita uso novo: cancela depois de gravar os atendimentos.
+update public.sales set cancelled_at = now(), cancel_reason = 'teste'
+ where id = pg_temp.sid('0109');
 
 set local role authenticated;
 

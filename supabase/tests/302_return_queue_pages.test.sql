@@ -6,7 +6,7 @@
 -- permissão, membro inativo, outra clínica, anon) e isolamento A x B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(34);
+select plan(35);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -21,7 +21,7 @@ select app.seed_default_roles(id) from public.organizations where slug like 'tes
 
 insert into auth.users (id, email)
 select ('30200000-0000-4000-8000-0000000000' || n)::uuid, 'u' || n || '@teste302.local'
-  from unnest(array['01','02','03','04','05','06']) as n;
+  from unnest(array['01','02','03','04','05','06','07','08']) as n;
 
 insert into public.roles (id, organization_id, name) values
   ('c3020000-0000-4000-8000-000000000001', 'a3020000-0000-4000-8000-00000000000a',
@@ -40,7 +40,8 @@ insert into public.role_permissions (role_id, organization_id, permission_key, s
    'agenda.view', 'team');
 
 -- 01 admin A · 02 vê pacientes sem ver vendas · 03 \"só os meus\" (profissional) ·
--- 04 admin de B · 05 sem patients.view · 06 membro inativo.
+-- 04 admin de B · 05 sem patients.view · 06 membro inativo ·
+-- 07 profissional de saúde de A (atende a fila) · 08 profissional de saúde de B.
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
 select v.org, ('30200000-0000-4000-8000-0000000000' || v.n)::uuid, v.kind, v.status,
        (select r.id from public.roles r where r.organization_id = v.org and r.name = v.role_name)
@@ -56,6 +57,10 @@ select v.org, ('30200000-0000-4000-8000-0000000000' || v.n)::uuid, v.kind, v.sta
     ('a3020000-0000-4000-8000-00000000000a'::uuid, '05', 'administrative', 'active',
      'Sem pacientes'),
     ('a3020000-0000-4000-8000-00000000000a'::uuid, '06', 'health_professional', 'inactive',
+     'Profissional'),
+    ('a3020000-0000-4000-8000-00000000000a'::uuid, '07', 'health_professional', 'active',
+     'Profissional'),
+    ('b3020000-0000-4000-8000-00000000000b'::uuid, '08', 'health_professional', 'active',
      'Profissional')
   ) as v(org, n, kind, status, role_name);
 
@@ -108,13 +113,13 @@ values (pg_temp.pid('b1'), pg_temp.b(), 'Bruno Outra Clínica');
 insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
     starts_at, duration_min, charge_kind, status)
 select pg_temp.a(), pg_temp.pid(lpad(n::text, 4, '0')),
-       'e3020000-0000-4000-8000-0000000000a1', pg_temp.usr('01'),
+       'e3020000-0000-4000-8000-0000000000a1', pg_temp.usr('07'),
        pg_temp.lisbon_at(-70, time '12:00'), 30, 'courtesy', 'done'
   from generate_series(1, 55) as n;
 insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
     starts_at, duration_min, charge_kind, status)
 values
-  (pg_temp.a(), pg_temp.pid('b1'), 'e3020000-0000-4000-8000-0000000000b1', pg_temp.usr('04'),
+  (pg_temp.b(), pg_temp.pid('b1'), 'e3020000-0000-4000-8000-0000000000b1', pg_temp.usr('08'),
    now() - interval '70 days', 30, 'courtesy', 'done'),
   (pg_temp.a(), pg_temp.pid('0001'), 'e3020000-0000-4000-8000-0000000000a1',
    pg_temp.usr('03'), pg_temp.lisbon_at(-70, time '15:00'), 30, 'courtesy', 'done');
@@ -151,10 +156,10 @@ values (('d3020000-0000-4000-8000-000000000002')::uuid, pg_temp.a(), pg_temp.pid
 insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
     starts_at, duration_min, charge_kind, status, sale_id)
 values
-  (pg_temp.a(), pg_temp.pid('0002'), 'e3020000-0000-4000-8000-0000000000a1', pg_temp.usr('01'),
+  (pg_temp.a(), pg_temp.pid('0002'), 'e3020000-0000-4000-8000-0000000000a1', pg_temp.usr('07'),
    pg_temp.lisbon_at(-59, time '09:00'), 30, 'package', 'done',
    'd3020000-0000-4000-8000-000000000002'),
-  (pg_temp.a(), pg_temp.pid('0002'), 'e3020000-0000-4000-8000-0000000000a1', pg_temp.usr('01'),
+  (pg_temp.a(), pg_temp.pid('0002'), 'e3020000-0000-4000-8000-0000000000a1', pg_temp.usr('07'),
    pg_temp.lisbon_at(-59, time '10:00'), 30, 'package', 'done',
    'd3020000-0000-4000-8000-000000000002');
 
@@ -173,10 +178,10 @@ values
 insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
     starts_at, duration_min, charge_kind, status, sale_id)
 values
-  (pg_temp.a(), pg_temp.pid('0003'), 'e3020000-0000-4000-8000-0000000000a1', pg_temp.usr('01'),
+  (pg_temp.a(), pg_temp.pid('0003'), 'e3020000-0000-4000-8000-0000000000a1', pg_temp.usr('07'),
    pg_temp.lisbon_at(-61, time '09:00'), 30, 'package', 'done',
    'd3020000-0000-4000-8000-000000000003'),
-  (pg_temp.a(), pg_temp.pid('0003'), 'e3020000-0000-4000-8000-0000000000a1', pg_temp.usr('01'),
+  (pg_temp.a(), pg_temp.pid('0003'), 'e3020000-0000-4000-8000-0000000000a1', pg_temp.usr('07'),
    pg_temp.lisbon_at(-61, time '10:00'), 30, 'package', 'done',
    'd3020000-0000-4000-8000-000000000003');
 
@@ -334,9 +339,9 @@ select is(
 -- ===========================================================================
 select ok(
   not has_function_privilege('anon',
-    'public.return_queue(uuid, uuid, integer, integer)', 'EXECUTE')
+    'public.return_queue(uuid, uuid, integer, integer, text, text)', 'EXECUTE')
   and has_function_privilege('authenticated',
-    'public.return_queue(uuid, uuid, integer, integer)', 'EXECUTE'),
+    'public.return_queue(uuid, uuid, integer, integer, text, text)', 'EXECUTE'),
   'return_queue paginada: anon não executa, authenticated sim');
 select ok(
   not has_function_privilege('anon',
