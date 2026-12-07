@@ -26,6 +26,7 @@ export function ConfirmDialog({
   pending = false,
   error = null,
   testId = 'confirm-dialog',
+  returnFocusLabel,
 }: {
   title: string
   description: React.ReactNode
@@ -36,6 +37,11 @@ export function ConfirmDialog({
   pending?: boolean
   error?: string | null
   testId?: string
+  /**
+   * Rótulo (aria-label) do botão que deve receber o foco ao fechar. Para quem abre pela lista de
+   * um menu "…": o item do menu some e o foco se perderia no corpo da página.
+   */
+  returnFocusLabel?: string
 }) {
   const t = useTranslations('shell')
   const returnFocus = useReturnFocus(true)
@@ -44,7 +50,17 @@ export function ConfirmDialog({
       <DialogContent
         data-testid={testId}
         data-confirm=""
-        onCloseAutoFocus={returnFocus}
+        onCloseAutoFocus={(event) => {
+          const target = returnFocusLabel
+            ? [...document.querySelectorAll<HTMLElement>('[aria-label]')].find(
+                (el) => el.getAttribute('aria-label') === returnFocusLabel,
+              )
+            : null
+          if (target) {
+            event.preventDefault()
+            target.focus()
+          } else returnFocus(event)
+        }}
         onInteractOutside={(event) => event.preventDefault()}
       >
         <DialogHeader>

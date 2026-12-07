@@ -95,6 +95,8 @@ test('arquivar tira a sala da lista e libera o nome', async ({ page }) => {
   await card.getByTestId('room-archive').click()
   await expectConfirm(page, 'Sala Velha')
   await dismiss(page)
+  // O foco volta ao botão "…" que abriu o menu, não se perde no corpo da página.
+  await expect(card.getByTestId('room-menu')).toBeFocused()
   await expect(card).toBeVisible()
   const [kept] = await db<{ archived_at: string | null }>(
     "select archived_at from public.rooms where name = 'Sala Velha'",
