@@ -9,6 +9,7 @@
 --    na versão que a tela viu, e grava public.sale_adjustments (1.10d). O recebido nunca muda.
 --  - app.sales_before_update: a senha de ajuste (1.10d) passa a deixar mudar a quantidade.
 --  - public.record_print: registra cada impressão da ficha e do painel da venda (§15b).
+--  - public.sale_installments devolve também o id do lançamento.
 -- Nenhuma tabela nova.
 
 -- ---------------------------------------------------------------------------
@@ -598,3 +599,64 @@ comment on function public.record_print(uuid, text, uuid) is
 
 revoke all on function public.record_print(uuid, text, uuid) from public, anon, authenticated, service_role;
 grant execute on function public.record_print(uuid, text, uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Parcelas da venda: a mesma da 1.20, mais o id do lançamento (tocar no pagamento abre o
+-- lançamento; "Registrar" recebe a próxima parcela). Muda o tipo devolvido: apagada e recriada.
+-- ---------------------------------------------------------------------------
+drop function public.sale_installments(uuid, uuid);
+
+create or replace function public.sale_installments(p_org uuid, p_sale_id uuid)
+returns table (
+  n integer,
+  count integer,
+  state text,
+  amount_cents bigint,
+  due_date date,
+  entry_id uuid
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+declare
+  v_money boolean;
+  v_today date;
+begin
+  if p_org is null
+     or (p_org in (select app.user_org_ids())) is not true
+     or not app.has_permission(p_org, 'sales.view') then
+    raise exception using errcode = '42501', message = 'forbidden';
+  end if;
+
+  v_money := app.has_permission(p_org, 'sales.finance_view');
+  select (now() at time zone o.timezone)::date into v_today
+    from public.organizations o where o.id = p_org;
+
+  return query
+  select coalesce(e.installment_number, 1)::integer,
+         coalesce(e.installment_count, 1)::integer,
+         case
+           when e.status = 'paid' then 'paid'
+           when e.due_date < v_today then 'overdue'
+           else 'upcoming'
+         end,
+         case when v_money then e.amount_cents end,
+         case when v_money then e.due_date end,
+         e.id
+    from public.finance_entries e
+    join public.sales s on s.id = e.sale_id and s.organization_id = e.organization_id
+   where e.organization_id = p_org
+     and e.sale_id = p_sale_id
+   order by coalesce(e.installment_number, 1), e.due_date, e.id;
+end;
+$$;
+
+comment on function public.sale_installments(uuid, uuid) is
+  'Parcelas de uma venda para o painel da lista de vendas: sem nome do paciente nem total; valor e vencimento só com sales.finance_view.';
+
+revoke all on function public.sale_installments(uuid, uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function public.sale_installments(uuid, uuid) to authenticated;

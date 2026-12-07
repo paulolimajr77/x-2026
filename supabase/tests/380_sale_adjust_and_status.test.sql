@@ -4,7 +4,7 @@
 -- (public.record_print). Inclui isolamento A x B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(47);
+select plan(48);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -318,6 +318,16 @@ select is((select row(quantity, unit_price_cents, total_cents)::text from public
 select throws_like(
   $$update public.sale_adjustments set reason = 'outra coisa' where sale_id = pg_temp.sid('02')$$,
   '%append_only%', 'histórico não se altera');
+
+-- As parcelas trazem o id do lançamento (o painel abre o lançamento e recebe a próxima).
+select pg_temp.act_as('1');
+set local role authenticated;
+select is(
+  (select array_agg(i.entry_id order by i.entry_id)
+     from public.sale_installments(pg_temp.a(), pg_temp.sid('02')) i),
+  (select array_agg(e.id order by e.id) from public.finance_entries e where e.sale_id = pg_temp.sid('02')),
+  'parcelas da venda com o id de cada lançamento');
+reset role;
 
 -- ---------------------------------------------------------------------------
 -- 4. Impressão registrada
