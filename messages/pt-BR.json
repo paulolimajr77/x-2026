@@ -2636,6 +2636,116 @@
       "title": "Ainda não há vendas",
       "description": "Registre a primeira venda de pacote ou plano para acompanhar atendimentos e pagamentos."
     },
+    "list": {
+      "month": {
+        "previous": "Mês anterior",
+        "next": "Próximo mês",
+        "current": "Mês atual"
+      },
+      "cards": {
+        "label": "Resumo do mês",
+        "sold": "Vendido",
+        "open": "Em aberto",
+        "paid": "Pagas",
+        "unscheduled": "Sem agendar",
+        "salesCount": "{count, plural, one {# venda} other {# vendas}}",
+        "paidCount": "{count, plural, one {# venda paga} other {# vendas pagas}}",
+        "unscheduledCount": "{count, plural, one {# atendimento para marcar} other {# atendimentos para marcar}}",
+        "moneyHidden": "Sem acesso aos valores",
+        "hidden": "—"
+      },
+      "search": {
+        "label": "Buscar venda",
+        "placeholder": "Paciente pelo nome",
+        "submit": "Buscar",
+        "clear": "Limpar busca"
+      },
+      "tabs": {
+        "label": "Tipo de venda",
+        "all": "Todos",
+        "packages": "Pacotes {count}",
+        "plans": "Planos {count}"
+      },
+      "remaining": "{remaining} restantes de {total}",
+      "restrictedPatient": "Paciente restrito",
+      "truncated": "A lista mostra as 1000 vendas mais recentes do mês. Use a busca para achar as outras.",
+      "table": {
+        "label": "Vendas do mês",
+        "patient": "Paciente",
+        "service": "Serviço",
+        "kind": "Tipo",
+        "remaining": "Sessões",
+        "total": "Total",
+        "soldOn": "Venda",
+        "open": "A receber",
+        "status": "Situação",
+        "actions": "Ações",
+        "openSale": "Abrir a venda de {service}"
+      },
+      "status": {
+        "open": "Em aberto",
+        "paid": "Paga",
+        "cancelled": "Cancelada"
+      },
+      "empty": {
+        "noSalesTitle": "Nenhuma venda em {month}",
+        "noSalesDescription": "Use as setas do resumo para ver outros meses.",
+        "filteredTitle": "Nenhuma venda neste filtro",
+        "filteredDescription": "Troque o cartão ou o tipo para ver as outras vendas do mês.",
+        "noResultsTitle": "Nenhuma venda com esse paciente",
+        "noResultsDescription": "Confira o nome ou limpe a busca.",
+        "seeAll": "Ver todas as vendas"
+      },
+      "panel": {
+        "title": "Venda",
+        "patient": "Paciente",
+        "service": "Serviço",
+        "kind": "Tipo",
+        "quantity": "Atendimentos",
+        "remaining": "Restantes",
+        "total": "Total",
+        "open": "A receber",
+        "soldOn": "Vendida em",
+        "owner": "Responsável",
+        "noOwner": "Sem responsável",
+        "validity": "Usar até",
+        "planEnd": "Fim do plano",
+        "noValidity": "Sem prazo",
+        "installmentsTitle": "Cobranças",
+        "installmentsLoading": "Carregando as cobranças…",
+        "appointmentsTitle": "Atendimentos da venda",
+        "appointmentsEmpty": "Nenhum atendimento marcado.",
+        "editTitle": "Editar responsável e validade",
+        "ownerField": "Responsável pela venda",
+        "validityField": "Usar os atendimentos até",
+        "save": "Salvar",
+        "saved": "Alterações salvas.",
+        "cancelSale": "Cancelar venda",
+        "close": "Fechar"
+      },
+      "cancel": {
+        "title": "Cancelar venda",
+        "text": "Os lançamentos ainda pendentes desta venda serão apagados. Os já pagos ficam. A venda continua registrada como cancelada e não é possível desfazer.",
+        "reasonLabel": "Motivo (opcional)",
+        "reasonPlaceholder": "Até 200 caracteres",
+        "dismiss": "Cancelar",
+        "confirm": "Cancelar venda"
+      },
+      "ending": {
+        "breadcrumb": "Vendas",
+        "title": "Planos e pacotes acabando",
+        "subtitle": "Planos e pacotes que terminam em até 14 dias ou que terminaram há pouco e ainda não foram renovados.",
+        "emptyTitle": "Nada acabando agora",
+        "emptyDescription": "Quando um plano ou pacote estiver perto do fim, o paciente aparece aqui com tempo para renovar.",
+        "back": "Ver vendas",
+        "ends": "Termina",
+        "endsOn": "Termina em {date}",
+        "noDate": "Sem data de fim",
+        "menuLabel": "Ver planos e pacotes acabando",
+        "menuDescription": "Quem está perto do fim ou terminou e ainda não renovou.",
+        "tableLabel": "Planos e pacotes acabando"
+      }
+    },
     "panel": {
       "title": "Nova venda",
       "subtitle": "Pacote de atendimentos ou plano mensal",
