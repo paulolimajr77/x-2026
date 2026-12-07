@@ -262,7 +262,10 @@ test('janela da troca cabe no celular (390 px)', async ({ browser, baseURL }) =>
   const box = await dialog.boundingBox()
   expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true)
   const confirm = dialog.getByRole('button', { name: cp.confirm, exact: true })
-  expect((await confirm.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  // A janela abre com zoom (95% → 100%): mede depois que a animação assenta.
+  await expect
+    .poll(async () => (await confirm.boundingBox())?.height ?? 0)
+    .toBeGreaterThanOrEqual(44)
   await dialog.getByRole('button', { name: ptPT.shell.cancel, exact: true }).click()
   await context.close()
 })
