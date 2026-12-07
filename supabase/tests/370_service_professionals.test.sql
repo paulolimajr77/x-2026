@@ -5,7 +5,7 @@
 -- acréscimo (public.sale_adjustments). Inclui isolamento A x B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(80);
+select plan(82);
 
 -- 1.27: este teste não é sobre o motivo. Quem muda para Falta ou Desmarcado sem um recebe "Outro";
 -- a regra do motivo é coberta pelo 350.
@@ -493,6 +493,22 @@ select lives_ok(
   'troca só o profissional (valor nulo = mantém)');
 select is(pg_temp.entries(pg_temp.k('v2')), '12000,pending;12000,pending;12001,pending',
   'valor nulo não mexe nos lançamentos');
+-- A função roda com privilégio do banco, mas mover atendimento continua exigindo agenda.edit de
+-- quem chama (a guarda da agenda olha o papel da sessão): sem ele, nada muda.
+reset role;
+select pg_temp.mk('12', '03', 'a1', 'package', pg_temp.k('v2'));
+select pg_temp.act_as('06');
+set local role authenticated;
+select throws_like(
+  $$ select public.change_sale_professional(pg_temp.org('a'), pg_temp.k('v2'), pg_temp.u('02'),
+       null, 'Sem editar a agenda', pg_temp.sale_at(pg_temp.k('v2'))) $$,
+  '%forbidden%', 'sem agenda.edit não move os atendimentos (a troca inteira é desfeita)');
+reset role;
+select is(
+  (select s.professional_user_id from public.sales s where s.id = pg_temp.k('v2')),
+  pg_temp.u('03'), 'a venda continua com o Rui');
+select pg_temp.act_as('06');
+set local role authenticated;
 
 -- Venda cancelada não troca.
 reset role;
