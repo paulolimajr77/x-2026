@@ -76,7 +76,9 @@ test('telas principais sem nenhum relatório da CSP', async ({ page }) => {
   await expect(page.getByTestId('active-clinic-name')).toBeVisible()
   for (const path of ['/', '/agenda', '/pacientes', '/vendas', '/financeiro']) {
     await page.goto(path)
-    await page.waitForLoadState('networkidle')
+    await page.waitForLoadState('load')
+    // Algumas telas continuam buscando dado (rede nunca para): dá tempo aos scripts rodarem.
+    await page.waitForTimeout(1500)
   }
   expect(seen).toEqual([])
 })
@@ -85,7 +87,8 @@ test('/admin (com MFA feito no servidor) sem nenhum relatório da CSP', async ({
   await ensurePlatformAdmin(ADMIN_ID, ADMIN_EMAIL)
   const seen = await watchCsp(page)
   await platformLoginWithMfa(page, ADMIN_ID, ADMIN_EMAIL)
-  await page.waitForLoadState('networkidle')
+  await page.waitForLoadState('load')
+  await page.waitForTimeout(1500)
   expect(seen).toEqual([])
 })
 
