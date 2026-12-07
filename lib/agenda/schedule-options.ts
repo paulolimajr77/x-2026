@@ -17,6 +17,8 @@ export type ScheduleService = {
   durationMin: number
   /** Preço avulso do serviço; nulo = o serviço não tem. */
   singlePriceCents: number | null
+  /** Vende-se só em pacote (sem avulso): sem venda, o Agendar avisa e oferece vender (1.10c). */
+  packageOnly: boolean
 }
 
 export type ScheduleOptions = {
@@ -28,6 +30,8 @@ export type ScheduleOptions = {
   money: Money
   /** Pode lançar já como Realizado, Desmarcado ou Falta. */
   canSetStatus: boolean
+  /** Pode vender pacote a partir do Agendar ("Vender pacote"). */
+  canSell: boolean
   patientForm: SalePatientForm | null
 }
 
@@ -53,7 +57,7 @@ export async function loadScheduleOptions(
   const [services, directory, rooms, channels, insurances] = await Promise.all([
     db
       .from('services')
-      .select('id, name, duration_min, sells_single, single_price_cents')
+      .select('id, name, duration_min, sells_single, sells_package, single_price_cents')
       .eq('organization_id', org.id)
       .eq('status', 'active')
       .order('name'),
@@ -101,6 +105,7 @@ export async function loadScheduleOptions(
         name: string
         duration_min: number
         sells_single: boolean
+        sells_package: boolean
         single_price_cents: number | null
       }[]
     ).map((s) => ({
@@ -109,12 +114,14 @@ export async function loadScheduleOptions(
       durationMin: s.duration_min,
       singlePriceCents:
         s.sells_single && s.single_price_cents !== null ? Number(s.single_price_cents) : null,
+      packageOnly: s.sells_package && !s.sells_single,
     })),
     professionals,
     rooms: (rooms.data ?? []) as SalePerson[],
     today,
     money: { currency: org.currency, locale: org.locale },
     canSetStatus: status?.level === 'free',
+    canSell: grants.has('sales.create'),
     patientForm: createPatient
       ? {
           country: org.country,

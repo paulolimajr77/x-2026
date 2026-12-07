@@ -2,7 +2,9 @@
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { Alert } from '@/components/ui/alert'
+import { dayOpenRange } from '@/lib/agenda/grid-hover'
 import type { AgendaAppointment, AgendaDay, AgendaRoom } from '@/lib/agenda/read'
+import type { BusinessHours } from '@/lib/clinic/holidays'
 import type { DateNames, Professional } from '@/lib/agenda/view'
 import { TimeGrid, type Bounds, type FreeSlot, type GridActions } from './time-grid'
 import { countActive, dayLabel } from './week-grid'
@@ -18,9 +20,12 @@ export function RoomsView({
   onSlot,
   onOpen,
   canManage,
+  hours,
   ...actions
 }: {
   day: AgendaDay
+  /** Horário de funcionamento da clínica: o quadro avisa o que está fora dele. */
+  hours: BusinessHours[]
   /** Só os do dia, já filtrados. */
   appointments: AgendaAppointment[]
   rooms: AgendaRoom[]
@@ -83,6 +88,8 @@ export function RoomsView({
               title: r.name,
               subtitle: r.archived ? `${t('rooms.archived')} · ${capacity}` : capacity,
               items: appointments.filter((a) => a.roomId === r.id),
+              holiday: Boolean(day.holiday),
+              open: dayOpenRange(day.date, hours),
               slot: r.archived ? undefined : { day: day.date, roomId: r.id },
             }
           })}

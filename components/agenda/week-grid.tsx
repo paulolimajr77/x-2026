@@ -2,7 +2,9 @@
 import { useTranslations } from 'next-intl'
 import type { AgendaAppointment, AgendaBlock, AgendaDay } from '@/lib/agenda/read'
 import { weekdayIndex, type DateNames, type Professional } from '@/lib/agenda/view'
+import { dayOpenRange } from '@/lib/agenda/grid-hover'
 import { blocksOn } from '@/lib/agenda/grid-move'
+import type { BusinessHours } from '@/lib/clinic/holidays'
 import { TimeGrid, type Bounds, type FreeSlot, type GridActions } from './time-grid'
 
 /** Quantos atendimentos contam (Desmarcado não). */
@@ -26,9 +28,12 @@ export function WeekGrid({
   wide,
   capMax,
   onlyProfessional,
+  hours,
   ...actions
 }: {
   days: AgendaDay[]
+  /** Horário de funcionamento da clínica: o quadro avisa o que está fora dele. */
+  hours: BusinessHours[]
   appointments: AgendaAppointment[]
   bounds: Bounds
   professionals: ReadonlyMap<string, Professional>
@@ -65,6 +70,8 @@ export function WeekGrid({
           warning: d.holiday ? t('holidayNamed', { name: d.holiday }) : null,
           items,
           blocks: blocksOn(blocks, d.date, shownProfessionals),
+          holiday: Boolean(d.holiday),
+          open: dayOpenRange(d.date, hours),
           // Com um profissional só à vista, o horário já é dele.
           slot: { day: d.date, professionalId: onlyProfessional },
           capDay: d.date,

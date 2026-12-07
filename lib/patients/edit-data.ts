@@ -4,7 +4,7 @@ import type { Insurance, LeadChannel, PatientLabel } from './schema'
 
 // Colunas do formulário de edição. O documento do paciente e o da faturação ficam DE FORA.
 const COLUMNS =
-  'full_name, preferred_name, phone_e164, chief_complaint, uses_social_name, birth_date, gender, occupation, email, postal_code, state, city, district, street, street_number, complement, billing_kind, billing_name, billing_email, billing_phone_e164, billing_birth_date, emergency_name, emergency_phone_e164, origin_channel_id, referred_by_patient_id, insurance_id, responsible_patient_id, responsible_relationship, guardian_consent_at, updated_at'
+  'full_name, preferred_name, phone_e164, chief_complaint, uses_social_name, birth_date, gender, occupation, email, postal_code, state, city, district, street, street_number, complement, billing_kind, billing_name, billing_email, billing_phone_e164, billing_birth_date, emergency_name, emergency_phone_e164, origin_channel_id, referred_by_patient_id, insurance_id, insurance_number, responsible_patient_id, responsible_relationship, guardian_consent_at, updated_at'
 
 export async function readPatientEdit(
   db: SupabaseClient,

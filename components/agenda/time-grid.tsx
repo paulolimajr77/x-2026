@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
 import { coversBlock, droppedStart, type GridBlock } from '@/lib/agenda/grid-move'
+import { PX_PER_MIN, SLOT, slotMinuteAt, slotWarning } from '@/lib/agenda/grid-hover'
 import {
   agendaKeyReducer,
   cardAt,
@@ -17,10 +18,8 @@ import { agendaHref, clockTime, type Professional } from '@/lib/agenda/view'
 import { cn } from '@/lib/utils'
 import { AppointmentCard } from './appointment-card'
 import { DndLayer, useDropColumn, type Dropped } from './dnd-layer'
+import { useNowIso } from './use-now'
 
-/** Medidas do desenho: 64 px por hora, linhas de 30 em 30 minutos. */
-const PX_PER_MIN = 64 / 60
-const SLOT = 30
 /** O que sobra à direita de um cartão que tapa um bloqueio, em pixels. */
 const BLOCK_STRIP = 24
 
@@ -41,6 +40,10 @@ export type GridColumn = {
   capMax?: number
   /** O que esta coluna já diz sobre um horário livre clicado nela. */
   slot?: { day: string; professionalId?: string; roomId?: string }
+  /** Feriado do dia desta coluna: o quadro "+ Agendar" avisa em cinza. */
+  holiday?: boolean
+  /** Expediente do dia em minutos; nulo = dia sem horário de funcionamento. */
+  open?: { startMin: number; endMin: number } | null
 }
 
 /** Horário livre clicado: o dia, a hora e, conforme a coluna, o profissional ou a sala. */
@@ -103,6 +106,7 @@ function BlockItem({
   return (
     <li
       data-testid="agenda-block"
+      data-agenda-card=""
       title={label}
       className={cn(
         'absolute inset-x-0 overflow-hidden border-y border-dashed text-muted-foreground',
@@ -155,6 +159,7 @@ function Column({
   onBlock,
   cursor,
   movable,
+  nowIso,
 }: {
   column: GridColumn
   bounds: Bounds
@@ -165,6 +170,8 @@ function Column({
   /** O horário em foco pelo teclado (ou para onde a peça está indo). */
   cursor: { startMin: number; endMin: number; moving: boolean } | null
   movable: (appointment: AgendaAppointment) => boolean
+  /** Nulo antes de o navegador saber a hora: os cartões ficam sem selo. */
+  nowIso: string | null
 }) {
   const t = useTranslations('agenda')
   const items = column.items.map((a) => ({
@@ -190,14 +197,32 @@ function Column({
       ? (event: React.MouseEvent<HTMLUListElement>) => {
           if (event.target !== event.currentTarget) return
           const offset = event.clientY - event.currentTarget.getBoundingClientRect().top
-          const minutes = Math.floor((bounds.startMin + offset / PX_PER_MIN) / SLOT) * SLOT
-          onSlot({ ...slot, time: clockTime(Math.max(0, minutes)) })
+          onSlot({ ...slot, time: clockTime(slotMinuteAt(bounds, offset)) })
         }
       : undefined
+  // O quadro "+ Agendar" só segue o mouse, e só fora de um cartão; no toque nada muda.
+  const canPick = Boolean(onSlot && slot)
+  const [hoverMin, setHoverMin] = useState<number | null>(null)
+  const trackHover = (event: React.PointerEvent<HTMLUListElement>) => {
+    if (event.pointerType !== 'mouse' || !canPick) {
+      setHoverMin(null)
+      return
+    }
+    if ((event.target as HTMLElement).closest('[data-agenda-card]')) {
+      setHoverMin(null)
+      return
+    }
+    const offset = event.clientY - event.currentTarget.getBoundingClientRect().top
+    setHoverMin(slotMinuteAt(bounds, offset))
+  }
+  const hoverAt = canPick && !dragging ? hoverMin : null
+  const warn = hoverAt === null ? null : slotWarning(column, hoverAt)
   return (
     <ul
       ref={setNode}
       onClick={pick}
+      onPointerMove={trackHover}
+      onPointerLeave={() => setHoverMin(null)}
       // Clicar no fundo não leva o foco à grade: sem o quadro do teclado nem rolagem ao fechar.
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) event.preventDefault()
@@ -229,6 +254,28 @@ function Column({
           onBlock={onBlock}
         />
       ))}
+      {/* Antes dos cartões: um horário ocupado continua com o cartão por cima. */}
+      {hoverAt !== null ? (
+        <div
+          aria-hidden="true"
+          data-testid="agenda-hover-slot"
+          data-warning={warn ?? undefined}
+          className={cn(
+            'pointer-events-none absolute inset-x-1 overflow-hidden rounded-lg border border-dashed px-1 pt-0.5 text-[0.8em] font-bold',
+            warn
+              ? 'border-muted-foreground bg-card/85 text-muted-foreground'
+              : 'border-brand bg-card/85 text-primary-ink',
+          )}
+          style={down(bounds, hoverAt, hoverAt + SLOT)}
+        >
+          {warn
+            ? t('grid.hoverWarning', {
+                time: clockTime(hoverAt),
+                reason: t(warn === 'holiday' ? 'grid.holiday' : 'grid.outsideHours'),
+              })
+            : t('grid.hover', { time: clockTime(hoverAt) })}
+        </div>
+      ) : null}
       {column.items
         .filter((a) => shown.has(a.id))
         .map((a) => {
@@ -242,6 +289,7 @@ function Column({
               narrow={width >= 3}
               onOpen={onOpen}
               movable={movable(a)}
+              nowIso={nowIso}
               style={{
                 ...down(bounds, a.startMin, a.startMin + a.durationMin),
                 ...across(col, width, coversBlock(a, column.blocks ?? []) ? BLOCK_STRIP : 0),
@@ -264,6 +312,7 @@ function Column({
             href={agendaHref('day', column.capDay!)}
             data-testid="agenda-overflow"
             aria-label={t('moreLabel', { count: o.ids.length, time: clockTime(o.startMin) })}
+            data-agenda-card=""
             className="flex size-full min-h-[inherit] items-start justify-center rounded-lg border border-dashed border-brand bg-card pt-1.5 text-sm font-bold text-primary-ink hover:bg-primary-soft"
           >
             {t('more', { count: o.ids.length })}
@@ -311,6 +360,8 @@ export function TimeGrid({
   onOpen: (id: string) => void
 } & GridActions) {
   const t = useTranslations('agenda.keyboard')
+  // Um relógio só para a grade: os selos dos cartões não podem divergir entre eles.
+  const nowIso = useNowIso()
   const grid: KeyGrid = {
     columns: Math.max(columns.length, 1),
     startMin: bounds.startMin,
@@ -522,6 +573,7 @@ export function TimeGrid({
               onSlot={onSlot}
               onOpen={onOpen}
               movable={movable}
+              nowIso={nowIso}
             />
           ))}
         </div>

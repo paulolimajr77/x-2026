@@ -26,6 +26,10 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['terms_require_plan', 'generic'],
   ['service_not_found', 'notFound'],
   ['vat_not_applicable', 'generic'],
+  ['pack_above_full_price', 'pack_above_full_price'],
+  ['pack_requires_package', 'generic'],
+  ['too_many_packs', 'too_many_packs'],
+  ['invalid_packs', 'pack_duplicate_sessions'],
 ]
 
 function mapDbError(error: { message: string; code?: string }, orgId: string): string {
@@ -62,12 +66,13 @@ export async function saveService(
   const parsed = parseServiceDraft(draft, org.locale, org.country)
   if (!parsed.ok) return fail('invalidValue', parsed.fieldErrors)
 
-  const { service, tiers, terms } = parsed.value
+  const { service, tiers, terms, packs } = parsed.value
   const { error } = await client.rpc('save_service', {
     p_org: org.id,
     p_service: service,
     p_tiers: tiers,
     p_terms: terms,
+    p_packs: packs,
   })
   if (error) return fail(mapDbError(error, org.id))
 

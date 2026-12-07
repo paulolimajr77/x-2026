@@ -9,6 +9,7 @@ import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { PatientForm } from '@/components/patients/patient-form'
 import { PatientPicker } from '@/components/patients/patient-picker'
+import { NewSalePanel } from '@/components/sales/new-sale-panel'
 import { Choice } from '@/components/sales/new-sale-panel/shared'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import {
@@ -42,6 +43,8 @@ import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
 import { clockTime } from '@/lib/agenda/view'
 import { centsToInput } from '@/lib/money'
 import type { PatientLabel } from '@/lib/patients/schema'
+import { getSaleOptionsForAppointment } from '@/lib/sales/actions'
+import type { SaleOptions } from '@/lib/sales/read'
 import { ChargeSection, saleValue } from './charge-section'
 import { WhenSection } from './when-section'
 
@@ -106,6 +109,11 @@ export function SchedulePanel({
     error: string | null
   } | null>(null)
   const [occupied, setOccupied] = useState<{ key: string; rooms: RoomUse[] } | null>(null)
+  // "Vender pacote" (1.10c): a Nova venda abre por cima; ao registrar, as cobranças são relidas.
+  const [selling, setSelling] = useState<SaleOptions | null>(null)
+  const [openingSale, setOpeningSale] = useState(false)
+  const [sellError, setSellError] = useState<string | null>(null)
+  const [reload, setReload] = useState(0)
 
   const service = services.find((s) => s.id === serviceId) ?? null
   const professional = professionals.find((p) => p.id === professionalId) ?? null
@@ -120,7 +128,7 @@ export function SchedulePanel({
   // ---- Cobrança ------------------------------------------------------------------------------
   const patientId = patient?.id ?? ''
   const pickKey = `${patientId}|${serviceId}`
-  const chargeKey = patientId && serviceId && DAY.test(date) ? `${pickKey}|${date}` : null
+  const chargeKey = patientId && serviceId && DAY.test(date) ? `${pickKey}|${date}|${reload}` : null
 
   useEffect(() => {
     if (!chargeKey) return
@@ -152,8 +160,9 @@ export function SchedulePanel({
   const suggested = suggestedCharge(sales)?.saleId ?? null
   const handPicked = picked?.key === pickKey ? picked.value : null
   const keep =
-    handPicked === 'single' ||
+    (handPicked === 'single' && !service?.packageOnly) ||
     handPicked === 'courtesy' ||
+    (handPicked === 'pending' && service?.packageOnly) ||
     sales.some((s) => saleValue(s.saleId) === handPicked)
   const charge =
     !patientId || !serviceId ? '' : keep ? handPicked! : suggested ? saleValue(suggested) : ''
@@ -334,8 +343,27 @@ export function SchedulePanel({
             onPrice={(text) => setPriceEdit({ serviceId, text })}
             servicePriceCents={service?.singlePriceCents ?? null}
             format={format}
-            error={errorText(state.fieldErrors.charge)}
+            error={errorText(state.fieldErrors.charge) ?? sellError}
             priceError={errorText(state.fieldErrors.price)}
+            packageOnly={service?.packageOnly ?? false}
+            selling={openingSale}
+            onSellPackage={
+              options.canSell && patient && service
+                ? async () => {
+                    setSellError(null)
+                    setOpeningSale(true)
+                    try {
+                      const result = await getSaleOptionsForAppointment(clinic)
+                      if (result.ok && result.options) setSelling(result.options)
+                      else setSellError(errorText(result.error))
+                    } catch {
+                      setSellError(errorText('generic'))
+                    } finally {
+                      setOpeningSale(false)
+                    }
+                  }
+                : undefined
+            }
           />
 
           <WhenSection
@@ -405,6 +433,19 @@ export function SchedulePanel({
           {...options.patientForm}
           onCreated={(name) => setCreatedName(name)}
           onClose={() => setCreatingPatient(false)}
+        />
+      ) : null}
+      {selling && patient && service ? (
+        <NewSalePanel
+          options={selling}
+          patient={patient}
+          serviceId={service.id}
+          onClose={() => setSelling(null)}
+          onRegistered={() => {
+            // A venda nova passa a ser a sugerida: some a escolha feita à mão antes dela.
+            setPicked(null)
+            setReload((n) => n + 1)
+          }}
         />
       ) : null}
     </>

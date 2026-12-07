@@ -60,7 +60,7 @@ export default async function PatientRecordPage({
   const { data: patient, error } = await db
     .from('patients')
     .select(
-      'id, full_name, preferred_name, phone_e164, email, status, birth_date, tax_id, created_at, updated_at, origin_channel_id, insurance_id, responsible_patient_id, responsible_relationship',
+      'id, full_name, preferred_name, phone_e164, email, status, birth_date, tax_id, created_at, updated_at, origin_channel_id, insurance_id, insurance_number, responsible_patient_id, responsible_relationship',
     )
     .eq('organization_id', org.id)
     .eq('id', id)
@@ -271,7 +271,17 @@ export default async function PatientRecordPage({
         ? t(`channels.keys.${links.origin.key}` as 'channels.keys.referral')
         : links.origin.name,
     })
-  if (links.insurance) details.push({ label: t('form.fields.insurance'), value: links.insurance })
+  if (links.insurance)
+    details.push({
+      label: t('form.fields.insurance'),
+      // Com o número (1.10c): "SNS · N.º 123456789", para quem fatura a consulta.
+      value: patient.insurance_number
+        ? t('record.insuranceWithNumber', {
+            insurance: links.insurance,
+            number: patient.insurance_number,
+          })
+        : links.insurance,
+    })
   if (links.responsible)
     details.push({
       label: t('form.fields.responsible'),

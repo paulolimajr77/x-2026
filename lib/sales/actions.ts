@@ -16,7 +16,7 @@ import { createAuditedServerClient, createSupabaseServerClient } from '@/lib/sup
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import { todayIn } from '@/lib/dates'
 import { buildSalePayload, SalePayloadError, salePayloadToRpc } from './payload'
-import { loadSaleOptions, type SaleOptions } from './read'
+import { loadSaleOptions, toPack, type PackRow, type SaleOptions } from './read'
 
 export type SaleState = {
   ok: boolean
@@ -47,6 +47,8 @@ const SaleDraft = z.object({
   // A pessoa escolheu "Agendar agora": sem atendimentos a venda não é gravada (não vende "sem marcar").
   scheduleNow: z.boolean().optional(),
   quantity: z.number().int().optional(),
+  // Pack pronto escolhido (1.10c): o servidor confere com o que o banco tem.
+  packId: uuid.nullable().optional(),
   planMonths: z.number().int().optional(),
   startDate: day.optional(),
   validUntil: day.nullable().optional(),
@@ -114,6 +116,7 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['appointment_cancelled', 'appointmentCancelled'],
   ['appointment_changed', 'appointmentChanged'],
   ['appointment_not_found', 'appointmentNotFound'],
+  ['pack_mismatch', 'packMismatch'],
 ]
 
 const PAYLOAD_ERRORS: Record<string, string> = {
@@ -124,6 +127,7 @@ const PAYLOAD_ERRORS: Record<string, string> = {
   term_not_offered: 'termNotOffered',
   per_session_only_package: 'perSessionOnlyPackage',
   appointments_exceed_quantity: 'appointmentsExceedQuantity',
+  pack_mismatch: 'packMismatch',
 }
 
 function dbFailure(error: DbError, orgId: string): SaleState {
@@ -159,7 +163,7 @@ export async function registerSale(renderedOrgId: string, draft: unknown): Promi
   const seenAt = input.linkSeenUpdatedAt
   if (input.linkAppointmentId && !seenAt) return refuse('invalidValue')
 
-  const [service, tiers, terms] = await Promise.all([
+  const [service, tiers, terms, packs] = await Promise.all([
     client
       .from('services')
       .select(
@@ -178,8 +182,14 @@ export async function registerSale(renderedOrgId: string, draft: unknown): Promi
       .select('months, monthly_price_cents')
       .eq('service_id', input.serviceId)
       .eq('organization_id', org.id),
+    client
+      .from('service_packs')
+      .select('id, sessions, total_cents, active, sort')
+      .eq('service_id', input.serviceId)
+      .eq('organization_id', org.id),
   ])
-  for (const read of [service, tiers, terms]) if (read.error) return dbFailure(read.error, org.id)
+  for (const read of [service, tiers, terms, packs])
+    if (read.error) return dbFailure(read.error, org.id)
   if (!service.data) return refuse('notFound')
   const svc = service.data
 
@@ -212,6 +222,7 @@ export async function registerSale(renderedOrgId: string, draft: unknown): Promi
             months: t.months,
             monthlyPriceCents: Number(t.monthly_price_cents),
           })),
+          packs: ((packs.data ?? []) as PackRow[]).map(toPack),
           tz: org.timezone,
           today: todayIn(org.timezone),
         },
