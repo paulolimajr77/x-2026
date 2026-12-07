@@ -106,6 +106,8 @@ test.afterAll(async () => {
 test('admin vê os indicadores, os filtros e a tabela com pacote, visita e dependente', async ({
   page,
 }) => {
+  // Passa por várias telas na primeira vez que o servidor de desenvolvimento as compila.
+  test.setTimeout(90_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await login(page, ADMIN.email)
   await page.goto('/pacientes')

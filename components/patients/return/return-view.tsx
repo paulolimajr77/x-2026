@@ -517,6 +517,7 @@ export function ReturnView({
               </label>
               <NativeSelect
                 id="return-professional"
+                key={params.professional ?? ''}
                 name="professional"
                 defaultValue={params.professional ?? ''}
               >

@@ -267,6 +267,12 @@ test('o filtro por profissional deixa só a última visita dele', async ({ page 
   await page.getByRole('button', { name: m.search.submit }).click()
   await expect(rows(page)).toHaveCount(1)
   await expect(row(page, 'Bruno Sumido')).toBeVisible()
+
+  // Limpar filtros também volta o campo do profissional para "Todos".
+  await page.getByRole('link', { name: m.clearFilters }).click()
+  await expect(page).toHaveURL(/\/pacientes\/retorno$/)
+  await expect(rows(page)).toHaveCount(3)
+  await expect(page.getByLabel(m.professional.label, { exact: true })).toHaveValue('')
 })
 
 test('o painel tem os atalhos de contato e regista o contato feito', async ({ page }) => {
@@ -331,6 +337,10 @@ test('marca e limpa o próximo contato', async ({ page }) => {
       return cleared[0]?.next_contact_on
     })
     .toBeNull()
+  // O campo de data acompanha: não sobra a data antiga para regravar sem querer.
+  await expect(
+    page.getByTestId('return-panel').getByLabel(m.panel.nextTitle, { exact: true }),
+  ).toHaveValue('')
 })
 
 test('agendar pelo painel cria a marcação do paciente', async ({ page }) => {

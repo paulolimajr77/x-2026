@@ -198,6 +198,7 @@ export function ReturnPanelBody({
                 <FieldLabel htmlFor={dayId}>{t('panel.nextTitle')}</FieldLabel>
                 <Input
                   id={dayId}
+                  key={row.nextContactOn ?? 'none'}
                   ref={dayRef}
                   type="date"
                   name="day"
