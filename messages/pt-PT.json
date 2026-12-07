@@ -2945,6 +2945,21 @@
       "title": "Anular convite",
       "text": "O convite enviado para {email} deixa de valer.",
       "yes": "Anular convite"
+    },
+    "categoryRestore": {
+      "title": "Reativar categoria",
+      "text": "A categoria «{name}» volta a aparecer nos lançamentos.",
+      "yes": "Reativar"
+    },
+    "channelRestore": {
+      "title": "Reativar canal de origem",
+      "text": "O canal «{name}» volta a aparecer nas escolhas dos novos registos.",
+      "yes": "Reativar"
+    },
+    "insuranceRestore": {
+      "title": "Reativar subsistema ou seguro",
+      "text": "«{name}» volta a aparecer nas escolhas dos novos registos.",
+      "yes": "Reativar"
     }
   }
 }

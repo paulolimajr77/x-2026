@@ -65,7 +65,9 @@ export function OriginChannelsPanel({
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
-  const [confirming, setConfirming] = useState<LeadChannel | null>(null)
+  const [confirming, setConfirming] = useState<{ channel: LeadChannel; archived: boolean } | null>(
+    null,
+  )
   const tc = useTranslations('confirmations')
 
   const setArchived = (id: string, archived: boolean) =>
@@ -90,13 +92,15 @@ export function OriginChannelsPanel({
         {confirming ? (
           <ConfirmDialog
             testId="channel-confirm"
-            title={tc('channelArchive.title')}
-            description={tc('channelArchive.text', { name: confirming.name ?? '' })}
-            confirmLabel={tc('channelArchive.yes')}
+            title={confirming.archived ? tc('channelArchive.title') : tc('channelRestore.title')}
+            description={tc(confirming.archived ? 'channelArchive.text' : 'channelRestore.text', {
+              name: confirming.channel.name ?? '',
+            })}
+            confirmLabel={confirming.archived ? tc('channelArchive.yes') : tc('channelRestore.yes')}
             pending={pending}
             onClose={() => setConfirming(null)}
             onConfirm={() => {
-              setArchived(confirming.id, true)
+              setArchived(confirming.channel.id, confirming.archived)
               setConfirming(null)
             }}
           />
@@ -119,7 +123,11 @@ export function OriginChannelsPanel({
                     type="button"
                     variant="outline"
                     disabled={pending}
-                    onClick={() => (c.archived_at ? setArchived(c.id, false) : setConfirming(c))}
+                    onClick={() =>
+                      c.archived_at
+                        ? setConfirming({ channel: c, archived: false })
+                        : setConfirming({ channel: c, archived: true })
+                    }
                   >
                     {c.archived_at ? t('channels.restore') : t('channels.archive')}
                   </Button>
