@@ -7,8 +7,9 @@ import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
 import { waChatLink } from '@/lib/finance/wa-link'
 import { formatPhone } from '@/lib/patients/phone'
-import { returnCounts, type ReturnBucket } from '@/lib/patients/return'
-import { contactLabel, parseReturnParams } from '@/lib/patients/return-queue'
+import type { ReturnBucket, ReturnCounts } from '@/lib/patients/return'
+import { contactLabel, parseReturnParams, RETURN_PAGE_SIZE } from '@/lib/patients/return-queue'
+import { loadSaleOptions } from '@/lib/sales/read'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
 
 type ReturnQueueRpcRow = {
@@ -22,7 +23,12 @@ type ReturnQueueRpcRow = {
   last_professional_id: string | null
   next_contact_on: string | null
   last_contact_at: string | null
+  ended_package_service: string | null
+  ended_package_last_on: string | null
+  total_count: number | string
 }
+
+type ReturnCountsRpcRow = ReturnCounts
 
 type DirectoryRow = {
   user_id: string
@@ -42,8 +48,8 @@ function chatHref(phone: string | null): string | null {
 }
 
 // Quem precisa de retorno (tarefa 1.13). A clínica é sempre a ativa da sessão, nunca a da URL;
-// patients.view é conferida aqui e de novo no banco. A fila vem inteira (todas as faixas): quem
-// recorta a faixa é a tela, para os chips contarem.
+// patients.view é conferida aqui e de novo no banco. A fila vem em páginas de 50; o recorte do
+// chip e da busca é feito no banco, e as contagens dos chips vêm da fila inteira.
 export default async function ReturnQueuePage({
   searchParams,
 }: {
@@ -57,11 +63,22 @@ export default async function ReturnQueuePage({
   const params = parseReturnParams(await searchParams)
 
   const db = await createSupabaseServerClient()
-  const [queue, directory] = await Promise.all([
-    db.rpc('return_queue', { p_org: org.id, p_professional: params.professional }),
+  const [queue, queueCounts, directory] = await Promise.all([
+    db.rpc('return_queue', {
+      p_org: org.id,
+      p_professional: params.professional,
+      p_limit: RETURN_PAGE_SIZE,
+      p_offset: (params.page - 1) * RETURN_PAGE_SIZE,
+      p_chip: params.view === 'queue' ? params.chip : null,
+      p_query: params.q === '' ? null : params.q,
+    }),
+    db.rpc('return_queue_counts', {
+      p_org: org.id,
+      p_professional: params.professional,
+    }),
     db.rpc('org_directory', { p_org: org.id }),
   ])
-  const failure = queue.error ?? directory.error
+  const failure = queue.error ?? queueCounts.error ?? directory.error
   if (failure) throw new Error(`Retorno: falha ao ler: ${failure.message}`)
 
   // A equipe é a mesma lista da agenda; com patients.view "só os meus", só o próprio nome.
@@ -84,8 +101,19 @@ export default async function ReturnQueuePage({
   // Quem agenda recebe o painel "Agendar atendimento".
   const scheduleOptions = user ? await loadScheduleOptions(db, org, user.id, grants) : null
 
+  // Quem registra vendas recebe "Vender novo pacote" no painel do paciente.
+  const saleOptions = grants.has('sales.create')
+    ? await loadSaleOptions(db, org, {
+        schedule: grants.has('agenda.create'),
+        createPatient: grants.has('patients.create'),
+        manageLists: grants.has('clinic_settings.profile_edit'),
+      })
+    : null
+
   const now = new Date()
-  const rows: ReturnRow[] = ((queue.data ?? []) as ReturnQueueRpcRow[]).map((row) => ({
+  const queueRows = (queue.data ?? []) as ReturnQueueRpcRow[]
+  const total = Number(queueRows[0]?.total_count ?? 0)
+  const rows: ReturnRow[] = queueRows.map((row) => ({
     id: row.patient_id,
     name: row.full_name,
     phone: row.phone_e164 ? formatPhone(row.phone_e164) : null,
@@ -101,7 +129,19 @@ export default async function ReturnQueuePage({
     has_future_appointment: row.has_future_appointment,
     nextContactOn: row.next_contact_on,
     contact: contactLabel(row.last_contact_at, now, org.timezone),
+    endedPackageService: row.ended_package_service,
+    endedPackageLastOn: row.ended_package_last_on,
   }))
+
+  const counts: ReturnCounts = ((queueCounts.data ?? []) as ReturnCountsRpcRow[])[0] ?? {
+    queue: 0,
+    '90_plus': 0,
+    '60_90': 0,
+    '30_60': 0,
+    '0_30': 0,
+    inactive: 0,
+    ended_package: 0,
+  }
 
   return (
     <main className="min-w-0 flex-1 px-7 pt-6 pb-12 max-tab:px-3.5 max-tab:pt-4">
@@ -109,10 +149,12 @@ export default async function ReturnQueuePage({
         <ReturnView
           rows={rows}
           params={params}
-          counts={returnCounts(rows.map((row) => row.bucket))}
+          counts={counts}
+          total={total}
           professionals={professionals}
           canWrite={grants.has('patients.edit')}
           scheduleOptions={scheduleOptions}
+          saleOptions={saleOptions}
           today={todayIn(org.timezone)}
         />
       </ClinicScope>

@@ -7,14 +7,18 @@
 import {
   ArrowLeft,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Inbox,
   MessageCircle,
+  Package,
   Pause,
   Search,
 } from 'lucide-react'
 import Form from 'next/form'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { useRef, useState } from 'react'
 import { SchedulePanel, type SchedulePrefill } from '@/components/agenda/schedule-panel'
@@ -29,6 +33,8 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useViewport } from '@/hooks/use-viewport'
 import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
 import type { ReturnBucket, ReturnCounts } from '@/lib/patients/return'
+import type { SaleOptions } from '@/lib/sales/read'
+import { NewSalePanel } from '@/components/sales/new-sale-panel'
 import {
   clearReturnFiltersHref,
   filterReturnRows,
@@ -36,6 +42,7 @@ import {
   hasReturnFilters,
   matchesReturnQuery,
   RETURN_CHIPS,
+  RETURN_PAGE_SIZE,
   returnHref,
   type ReturnChip,
   type ReturnParams,
@@ -149,30 +156,40 @@ export function ReturnView({
   rows,
   params,
   counts,
+  total,
   professionals,
   canWrite,
   scheduleOptions,
+  saleOptions,
   today,
 }: {
   rows: ReturnRow[]
   params: ReturnParams
   counts: ReturnCounts
+  /** Linhas do recorte inteiro (chip e busca), não só da página. */
+  total: number
   professionals: { id: string; name: string }[]
   canWrite: boolean
   /** Nulo = quem vê a fila não agenda. */
   scheduleOptions: ScheduleOptions | null
+  /** Nulo = quem vê a fila não registra vendas. */
+  saleOptions: SaleOptions | null
   /** Hoje no fuso da clínica. */
   today: string
 }) {
   const t = useTranslations('patients.return')
   const ta = useTranslations('agenda.schedule')
+  const ts = useTranslations('sales')
   const locale = useLocale()
+  const router = useRouter()
   const viewport = useViewport()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focus, setFocus] = useState<PanelFocus | null>(null)
   const [menu, setMenu] = useState<string | null>(null)
   const [scheduling, setScheduling] = useState<ReturnRow | null>(null)
   const [scheduled, setScheduled] = useState(false)
+  const [selling, setSelling] = useState<ReturnRow | null>(null)
+  const [sellDone, setSellDone] = useState(false)
   const [inactiveOpen, setInactiveOpen] = useState(false)
 
   const shortDate = (day: string) =>
@@ -244,6 +261,8 @@ export function ReturnView({
       >
         {chip === 'queue' ? (
           <Inbox aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+        ) : chip === 'ended_package' ? (
+          <Package aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         ) : chip === 'inactive' ? (
           <Pause aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         ) : (
@@ -271,7 +290,6 @@ export function ReturnView({
           'flex items-stretch border-b last:border-b-0',
           isSelected && 'bg-primary-soft',
         )}
-        aria-current={isSelected ? 'true' : undefined}
         data-testid="return-row"
       >
         <button
@@ -295,6 +313,17 @@ export function ReturnView({
             {row.has_future_appointment ? (
               <span className="inline-flex min-h-6 items-center rounded-full bg-ok-soft px-2 font-semibold text-ok">
                 {t('scheduledTag')}
+              </span>
+            ) : null}
+            {row.endedPackageService && row.endedPackageLastOn ? (
+              <span
+                data-testid="return-ended-tag"
+                className="inline-flex min-h-6 items-center rounded-full bg-warn-soft px-2 font-semibold text-warn"
+              >
+                {t('endedTag', {
+                  service: row.endedPackageService,
+                  date: shortDate(row.endedPackageLastOn),
+                })}
               </span>
             ) : null}
             {row.professionalName ? (
@@ -370,6 +399,17 @@ export function ReturnView({
             {t('scheduledTag')}
           </p>
         ) : null}
+        {row.endedPackageService && row.endedPackageLastOn ? (
+          <p
+            data-testid="return-ended-tag"
+            className="mt-1 inline-flex min-h-6 items-center rounded-full bg-warn-soft px-2 text-xs font-semibold text-warn"
+          >
+            {t('endedTag', {
+              service: row.endedPackageService,
+              date: shortDate(row.endedPackageLastOn),
+            })}
+          </p>
+        ) : null}
       </div>
       <RowActions
         row={row}
@@ -380,8 +420,13 @@ export function ReturnView({
     </li>
   )
 
+  // A fila vem em páginas: sem busca, o número da coluna é o do banco inteiro (não o da página).
+  const bucketCount = (bucket: ReturnBucket, onPage: number) =>
+    params.q === '' ? counts[bucket] : onPage
+
   const boardColumn = (bucket: ReturnBucket) => {
     const cards = visible.filter((row) => row.bucket === bucket)
+    const count = bucketCount(bucket, cards.length)
     return (
       <section
         key={bucket}
@@ -392,26 +437,35 @@ export function ReturnView({
         <h2 className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
           <Dot bucket={bucket} />
           {t(`bucket.${bucket}` as never)}
-          <span className="text-xs font-semibold text-muted-foreground">{cards.length}</span>
+          <span className="text-xs font-semibold text-muted-foreground">{count}</span>
         </h2>
-        {cards.length === 0 ? (
+        {count === 0 ? (
           <p className="text-xs text-muted-foreground">{t('board.empty')}</p>
-        ) : (
+        ) : cards.length > 0 ? (
           <ul className="flex flex-col gap-2">{cards.map(boardCard)}</ul>
-        )}
+        ) : null}
       </section>
     )
   }
 
-  const inactiveCount = visible.filter((row) => row.bucket === 'inactive').length
+  const inactiveCount = bucketCount(
+    'inactive',
+    visible.filter((row) => row.bucket === 'inactive').length,
+  )
+  // Ninguém na fila inteira (todas as faixas), e não só no chip escolhido.
+  const nobodyAtAll =
+    counts['0_30'] + counts['30_60'] + counts['60_90'] + counts['90_plus'] + counts.inactive === 0
 
   const emptyState =
-    rows.length === 0 ? (
+    nobodyAtAll && params.q === '' && params.professional === null ? (
       <EmptyState title={t('empty.title')} description={t('empty.description')} />
     ) : visible.length === 0 ? (
       params.q !== '' ? (
         <EmptyState title={t('empty.search')} icon={<Search />} />
-      ) : isQueue && params.chip === 'queue' && params.professional === null ? (
+      ) : isQueue &&
+        params.chip === 'queue' &&
+        params.professional === null &&
+        params.page === 1 ? (
         <EmptyState
           title={t('empty.queueTitle')}
           description={t('empty.queueDescription')}
@@ -434,6 +488,36 @@ export function ReturnView({
       {group('noNext', groups.noNext)}
     </div>
   )
+
+  const pages = Math.max(1, Math.ceil(total / RETURN_PAGE_SIZE))
+  const pagination =
+    pages > 1 ? (
+      <nav
+        aria-label={t('pagination.label')}
+        className="flex flex-wrap items-center justify-center gap-2"
+        data-testid="return-pagination"
+      >
+        {params.page > 1 ? (
+          <Button asChild variant="outline">
+            <Link href={returnHref(params, { page: params.page - 1 })} rel="prev">
+              <ChevronLeft aria-hidden="true" />
+              {t('pagination.previous')}
+            </Link>
+          </Button>
+        ) : null}
+        <span className="text-sm font-semibold text-muted-foreground">
+          {t('pagination.page', { page: Math.min(params.page, pages), pages })}
+        </span>
+        {params.page < pages ? (
+          <Button asChild variant="outline">
+            <Link href={returnHref(params, { page: params.page + 1 })} rel="next">
+              {t('pagination.next')}
+              <ChevronRight aria-hidden="true" />
+            </Link>
+          </Button>
+        ) : null}
+      </nav>
+    ) : null
 
   return (
     <>
@@ -472,6 +556,11 @@ export function ReturnView({
       {scheduled ? (
         <Alert variant="ok" role="status" className="mb-4" data-testid="appointment-created">
           {ta('created')}
+        </Alert>
+      ) : null}
+      {sellDone ? (
+        <Alert variant="ok" role="status" className="mb-4" data-testid="sale-registered">
+          {ts('registered')}
         </Alert>
       ) : null}
 
@@ -534,7 +623,7 @@ export function ReturnView({
 
         {isQueue ? (
           <div
-            className="grid grid-cols-2 gap-2.5 tab:grid-cols-3 desk:grid-cols-6"
+            className="grid grid-cols-2 gap-2.5 tab:grid-cols-3 desk:grid-cols-7"
             role="group"
             aria-label={t('chips.label')}
           >
@@ -571,7 +660,7 @@ export function ReturnView({
             >
               {t('summary.text', {
                 label: params.chip === 'queue' ? t('summary.queue') : chipText(params.chip),
-                count: visible.length,
+                count: total,
               })}
             </p>
           </div>
@@ -594,6 +683,11 @@ export function ReturnView({
                       canWrite={canWrite}
                       canSchedule={scheduleOptions !== null}
                       onSchedule={() => actions.onSchedule(selected)}
+                      canSell={saleOptions !== null}
+                      onSell={() => {
+                        setSellDone(false)
+                        setSelling(selected)
+                      }}
                       focus={focus}
                       showHeader
                     />
@@ -638,6 +732,8 @@ export function ReturnView({
               )}
             </div>
           ))}
+
+        {pagination}
       </div>
 
       {!inline && chosen ? (
@@ -647,8 +743,27 @@ export function ReturnView({
           canWrite={canWrite}
           canSchedule={scheduleOptions !== null}
           onSchedule={() => actions.onSchedule(chosen)}
+          canSell={saleOptions !== null}
+          onSell={() => {
+            setSellDone(false)
+            setSelling(chosen)
+          }}
           focus={focus}
           onClose={() => setSelectedId(null)}
+        />
+      ) : null}
+
+      {selling && saleOptions ? (
+        <NewSalePanel
+          options={saleOptions}
+          patient={label(selling)}
+          onClose={() => setSelling(null)}
+          onRegistered={() => {
+            setSelling(null)
+            setSellDone(true)
+            // A venda nova tira o selo de "Pacote terminado" na próxima leitura.
+            router.refresh()
+          }}
         />
       ) : null}
 

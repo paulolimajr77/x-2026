@@ -245,8 +245,8 @@ select throws_ok(
 -- (h) privilégios
 -- ===========================================================================
 select ok(
-  not has_function_privilege('anon', 'public.return_queue(uuid, uuid)', 'EXECUTE')
-  and has_function_privilege('authenticated', 'public.return_queue(uuid, uuid)', 'EXECUTE'),
+  not has_function_privilege('anon', 'public.return_queue(uuid, uuid, integer, integer, text, text)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.return_queue(uuid, uuid, integer, integer, text, text)', 'EXECUTE'),
   'return_queue: anon não executa, authenticated sim');
 
 -- ===========================================================================

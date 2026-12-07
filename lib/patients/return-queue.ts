@@ -10,8 +10,19 @@ export const RETURN_PATH = '/pacientes/retorno'
 export const RETURN_VIEWS = ['queue', 'board'] as const
 export type ReturnView = (typeof RETURN_VIEWS)[number]
 
-/** Ordem dos chips na tela. `queue` = 60_90 + 90_plus; os demais são a própria faixa. */
-export const RETURN_CHIPS = ['queue', '90_plus', '60_90', '30_60', '0_30', 'inactive'] as const
+/**
+ * Ordem dos chips na tela. `queue` = 60_90 + 90_plus; `ended_package` = quem tem pacote
+ * terminado (qualquer faixa); os demais são a própria faixa.
+ */
+export const RETURN_CHIPS = [
+  'queue',
+  'ended_package',
+  '90_plus',
+  '60_90',
+  '30_60',
+  '0_30',
+  'inactive',
+] as const
 export type ReturnChip = (typeof RETURN_CHIPS)[number]
 
 export type ReturnParams = {
@@ -19,7 +30,14 @@ export type ReturnParams = {
   chip: ReturnChip
   q: string
   professional: string | null
+  page: number
 }
+
+/** Tamanho da página da fila (o mesmo limite que o banco aplica por padrão). */
+export const RETURN_PAGE_SIZE = 50
+
+/** Teto da página pedida na URL: evita deslocamento absurdo no banco. */
+export const RETURN_MAX_PAGE = 10000
 
 /** Teto da busca na fila: o nome cabe inteiro e a URL não cresce à toa. */
 export const RETURN_QUERY_MAX = 80
@@ -29,6 +47,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 const single = (value: string | string[] | undefined): string | null =>
   typeof value === 'string' ? value : null
+
+function pageOf(value: string | null): number {
+  if (value === null || !/^[0-9]+$/.test(value)) return 1
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed) || parsed < 1) return 1
+  return Math.min(Math.floor(parsed), RETURN_MAX_PAGE)
+}
 
 function isView(value: string | null): value is ReturnView {
   return value !== null && (RETURN_VIEWS as readonly string[]).includes(value)
@@ -55,6 +80,7 @@ export function parseReturnParams(
     q: q === null ? '' : q.trim().slice(0, RETURN_QUERY_MAX),
     professional:
       professional !== null && UUID.test(professional) ? professional.toLowerCase() : null,
+    page: pageOf(single(raw.pagina)),
   }
 }
 
@@ -101,14 +127,22 @@ export function matchesReturnQuery(
   return fold(row.name).includes(fold(q))
 }
 
-/** Endereço da página só com o que difere do padrão, na ordem view, chip, q, professional. */
+/**
+ * Endereço da página só com o que difere do padrão, na ordem view, chip, q, professional,
+ * pagina. Trocar filtro, busca ou profissional volta à primeira página.
+ */
 export function returnHref(params: ReturnParams, patch: Partial<ReturnParams>): string {
   const next = { ...params, ...patch }
+  const resetsPage =
+    patch.page === undefined &&
+    (patch.chip !== undefined || patch.q !== undefined || patch.professional !== undefined)
+  const page = resetsPage ? 1 : next.page
   const search = new URLSearchParams()
   if (next.view !== 'queue') search.set('view', next.view)
   if (next.chip !== 'queue') search.set('chip', next.chip)
   if (next.q !== '') search.set('q', next.q)
   if (next.professional !== null) search.set('professional', next.professional)
+  if (page > 1) search.set('pagina', String(page))
   const query = search.toString()
   return query === '' ? RETURN_PATH : `${RETURN_PATH}?${query}`
 }
@@ -123,13 +157,18 @@ export function hasReturnFilters(params: ReturnParams): boolean {
   return params.chip !== 'queue' || params.q !== '' || params.professional !== null
 }
 
-/** O recorte do chip: `queue` soma 60_90 e 90_plus; os demais são a própria faixa. */
-export function filterReturnRows<T extends { bucket: ReturnBucket | null }>(
-  rows: readonly T[],
-  chip: ReturnChip,
-): T[] {
+/**
+ * O recorte do chip: `queue` soma 60_90 e 90_plus; `ended_package` é quem tem o serviço do
+ * pacote terminado; os demais são a própria faixa.
+ */
+export function filterReturnRows<
+  T extends { bucket: ReturnBucket | null; endedPackageService: string | null },
+>(rows: readonly T[], chip: ReturnChip): T[] {
   if (chip === 'queue') {
     return rows.filter((row) => row.bucket === '60_90' || row.bucket === '90_plus')
+  }
+  if (chip === 'ended_package') {
+    return rows.filter((row) => row.endedPackageService !== null)
   }
   return rows.filter((row) => row.bucket === chip)
 }

@@ -20,6 +20,8 @@ export type ReturnCounts = {
   '30_60': number
   '0_30': number
   inactive: number
+  /** Quem tem pacote terminado (tarefa 1.20-a). */
+  ended_package: number
 }
 
 export function returnCounts(buckets: readonly (ReturnBucket | null)[]): ReturnCounts {
@@ -30,6 +32,7 @@ export function returnCounts(buckets: readonly (ReturnBucket | null)[]): ReturnC
     '30_60': 0,
     '0_30': 0,
     inactive: 0,
+    ended_package: 0,
   }
   for (const bucket of buckets) {
     if (bucket === null) continue

@@ -158,18 +158,22 @@ export function SalePanel({
               <Row
                 label={t('panel.validity')}
                 value={
-                  detail?.validUntil
-                    ? fullDay(detail.validUntil, format.locale)
-                    : t('panel.noValidity')
+                  data === null
+                    ? t('panel.validityLoading')
+                    : detail?.validUntil
+                      ? fullDay(detail.validUntil, format.locale)
+                      : t('panel.noValidity')
                 }
               />
             ) : (
               <Row
                 label={t('panel.planEnd')}
                 value={
-                  detail?.periodEnd
-                    ? fullDay(detail.periodEnd, format.locale)
-                    : t('panel.noValidity')
+                  data === null
+                    ? t('panel.validityLoading')
+                    : detail?.periodEnd
+                      ? fullDay(detail.periodEnd, format.locale)
+                      : t('panel.noValidity')
                 }
               />
             )}
