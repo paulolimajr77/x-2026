@@ -248,10 +248,10 @@ describe('filterReturnRows', () => {
 
   it('as fronteiras 59/89/90 caem nas faixas certas', () => {
     const fronts = [
-      { id: 'd59', bucket: '30_60' as const },
-      { id: 'd60', bucket: '60_90' as const },
-      { id: 'd89', bucket: '60_90' as const },
-      { id: 'd90', bucket: '90_plus' as const },
+      { id: 'd59', bucket: '30_60' as const, endedPackageService: null },
+      { id: 'd60', bucket: '60_90' as const, endedPackageService: null },
+      { id: 'd89', bucket: '60_90' as const, endedPackageService: null },
+      { id: 'd90', bucket: '90_plus' as const, endedPackageService: null },
     ]
     expect(filterReturnRows(fronts, 'queue').map((r) => r.id)).toEqual(['d60', 'd89', 'd90'])
     expect(filterReturnRows(fronts, '30_60').map((r) => r.id)).toEqual(['d59'])
