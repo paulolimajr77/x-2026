@@ -1,4 +1,5 @@
 'use client'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { Plus, Users } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
@@ -47,6 +48,7 @@ function MemberRow({
   onMessage: (m: Message) => void
 }) {
   const t = useTranslations('team')
+  const tc = useTranslations('confirmations')
   const clinic = useRenderedClinic()
   const [menu, setMenu] = useState(false)
   const [confirm, setConfirm] = useState<'deactivate' | 'cancel' | null>(null)
@@ -81,6 +83,27 @@ function MemberRow({
             {isSelf ? <p className="text-xs text-muted-foreground">{t('you')}</p> : null}
           </div>
         </div>
+        {confirm ? (
+          <ConfirmDialog
+            testId="team-confirm"
+            title={tc(confirm === 'cancel' ? 'inviteCancel.title' : 'memberInactivate.title')}
+            description={
+              confirm === 'cancel'
+                ? tc('inviteCancel.text', { email: member.email })
+                : tc('memberInactivate.text', { name })
+            }
+            confirmLabel={tc(confirm === 'cancel' ? 'inviteCancel.yes' : 'memberInactivate.yes')}
+            pending={pending}
+            onClose={() => setConfirm(null)}
+            onConfirm={() =>
+              run(() =>
+                confirm === 'cancel'
+                  ? cancelInvite(clinic, member.membership_id)
+                  : setMemberStatus(clinic, member.membership_id, 'inactive'),
+              )
+            }
+          />
+        ) : null}
       </TableCell>
       <TableCell data-label={t('table.jobTitle')} className="whitespace-normal">
         <span className="break-words">{member.job_title ?? t('table.noJobTitle')}</span>
@@ -118,48 +141,9 @@ function MemberRow({
                 label={t('actions.open', { name })}
                 testId="team-menu"
                 open={menu}
-                onOpenChange={(next) => {
-                  setMenu(next)
-                  setConfirm(null)
-                }}
+                onOpenChange={setMenu}
               >
-                {confirm ? (
-                  <>
-                    <p className="px-3 py-2 text-sm break-words">
-                      {confirm === 'cancel'
-                        ? t('actions.cancelInviteConfirm', { email: member.email })
-                        : t('actions.deactivateConfirm', { name })}
-                    </p>
-                    <DropdownMenuItem
-                      variant="destructive"
-                      disabled={pending}
-                      data-testid="team-confirm-yes"
-                      className="font-bold"
-                      onSelect={(event) => {
-                        event.preventDefault()
-                        run(() =>
-                          confirm === 'cancel'
-                            ? cancelInvite(clinic, member.membership_id)
-                            : setMemberStatus(clinic, member.membership_id, 'inactive'),
-                        )
-                      }}
-                    >
-                      {confirm === 'cancel'
-                        ? t('actions.cancelInviteYes')
-                        : t('actions.deactivateYes')}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onSelect={(event) => {
-                        event.preventDefault()
-                        setConfirm(null)
-                      }}
-                    >
-                      {confirm === 'cancel'
-                        ? t('actions.cancelInviteNo')
-                        : t('actions.deactivateNo')}
-                    </DropdownMenuItem>
-                  </>
-                ) : invited ? (
+                {invited ? (
                   <>
                     <DropdownMenuItem
                       disabled={pending}
@@ -175,6 +159,7 @@ function MemberRow({
                       data-testid="team-cancel-invite"
                       onSelect={(event) => {
                         event.preventDefault()
+                        setMenu(false)
                         setConfirm('cancel')
                       }}
                     >
@@ -197,6 +182,7 @@ function MemberRow({
                     data-testid="team-deactivate"
                     onSelect={(event) => {
                       event.preventDefault()
+                      setMenu(false)
                       setConfirm('deactivate')
                     }}
                   >

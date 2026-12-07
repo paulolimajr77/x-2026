@@ -6,6 +6,7 @@ import { useActionState, useId, useState, useTransition } from 'react'
 import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -64,6 +65,8 @@ export function OriginChannelsPanel({
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  const [confirming, setConfirming] = useState<LeadChannel | null>(null)
+  const tc = useTranslations('confirmations')
 
   const setArchived = (id: string, archived: boolean) =>
     startTransition(async () => {
@@ -84,6 +87,20 @@ export function OriginChannelsPanel({
       <div className="flex flex-col gap-3" data-testid="channels-panel">
         {error ? <Alert variant="danger">{t(`errors.${error}` as never)}</Alert> : null}
         {adding ? <NewChannel onClose={() => setAdding(false)} /> : null}
+        {confirming ? (
+          <ConfirmDialog
+            testId="channel-confirm"
+            title={tc('channelArchive.title')}
+            description={tc('channelArchive.text', { name: confirming.name ?? '' })}
+            confirmLabel={tc('channelArchive.yes')}
+            pending={pending}
+            onClose={() => setConfirming(null)}
+            onConfirm={() => {
+              setArchived(confirming.id, true)
+              setConfirming(null)
+            }}
+          />
+        ) : null}
         <ul aria-label={t('channels.list')} className="flex flex-col gap-2">
           {channels.map((c) => (
             <li
@@ -102,7 +119,7 @@ export function OriginChannelsPanel({
                     type="button"
                     variant="outline"
                     disabled={pending}
-                    onClick={() => setArchived(c.id, !c.archived_at)}
+                    onClick={() => (c.archived_at ? setArchived(c.id, false) : setConfirming(c))}
                   >
                     {c.archived_at ? t('channels.restore') : t('channels.archive')}
                   </Button>

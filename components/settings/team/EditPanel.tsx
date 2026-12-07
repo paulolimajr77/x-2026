@@ -1,11 +1,12 @@
 'use client'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { useTranslations } from 'next-intl'
-import { useActionState, useEffect, useId, useRef, useState, useTransition } from 'react'
+import { useActionState, useId, useState, useTransition } from 'react'
 import { AgendaColorPicker } from '@/components/account/AgendaColorPicker'
 import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -46,6 +47,7 @@ export function EditPanel({
   onClose: () => void
 }) {
   const t = useTranslations('team')
+  const tc = useTranslations('confirmations')
   const clinic = useRenderedClinic()
   const formId = useId()
   const name = member.full_name ?? member.email
@@ -59,16 +61,6 @@ export function EditPanel({
   const [confirming, setConfirming] = useState(false)
   const [deactivateError, setDeactivateError] = useState<string | null>(null)
   const [deactivating, startTransition] = useTransition()
-  const openerRef = useRef<HTMLButtonElement>(null)
-  const keepRef = useRef<HTMLButtonElement>(null)
-  const wasConfirming = useRef(false)
-
-  // A confirmação abre com o foco no "não"; desistir devolve o foco a "Inativar pessoa".
-  useEffect(() => {
-    if (confirming) keepRef.current?.focus()
-    else if (wasConfirming.current) openerRef.current?.focus()
-    wasConfirming.current = confirming
-  }, [confirming])
   const [state, formAction, pending] = useActionState<TeamFormState, FormData>(async (prev, fd) => {
     const result = await updateMember(clinic, member.membership_id, prev, fd)
     if (result.status === 'saved') onClose()
@@ -177,44 +169,30 @@ export function EditPanel({
       {canDeactivate ? (
         <div className="mt-5 flex flex-col items-start gap-3">
           {confirming ? (
-            <Alert variant="danger" role="group" aria-label={t('edit.deactivate')}>
-              <AlertDescription>
-                <p>{t('actions.deactivateConfirm', { name })}</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    disabled={deactivating}
-                    data-testid="team-edit-deactivate-yes"
-                    onClick={deactivate}
-                  >
-                    {t('actions.deactivateYes')}
-                  </Button>
-                  <Button
-                    ref={keepRef}
-                    type="button"
-                    variant="outline"
-                    onClick={() => setConfirming(false)}
-                  >
-                    {t('actions.deactivateNo')}
-                  </Button>
-                </div>
-              </AlertDescription>
-            </Alert>
-          ) : (
-            <Button
-              ref={openerRef}
-              type="button"
-              variant="destructive"
-              data-testid="team-edit-deactivate"
-              onClick={() => {
-                setDeactivateError(null)
-                setConfirming(true)
+            <ConfirmDialog
+              testId="team-edit-deactivate-confirm"
+              title={tc('memberInactivate.title')}
+              description={tc('memberInactivate.text', { name })}
+              confirmLabel={tc('memberInactivate.yes')}
+              pending={deactivating}
+              onClose={() => setConfirming(false)}
+              onConfirm={() => {
+                setConfirming(false)
+                deactivate()
               }}
-            >
-              {t('edit.deactivate')}
-            </Button>
-          )}
+            />
+          ) : null}
+          <Button
+            type="button"
+            variant="destructive"
+            data-testid="team-edit-deactivate"
+            onClick={() => {
+              setDeactivateError(null)
+              setConfirming(true)
+            }}
+          >
+            {t('edit.deactivate')}
+          </Button>
           {deactivateError ? <Alert variant="danger">{text(deactivateError)}</Alert> : null}
         </div>
       ) : null}

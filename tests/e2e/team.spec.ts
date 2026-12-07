@@ -9,6 +9,7 @@ import { DB_URL, db } from './helpers/db'
 import { acceptLink, readOutbox, waitForOutbox } from './helpers/outbox'
 import { ensurePlatformAdmin, platformLoginWithMfa } from './helpers/platform-admin'
 import { createTempMember, removeTempMember, type TempMember } from './helpers/temp-member'
+import { accept, dismiss, expectConfirm } from './helpers/confirm'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -166,7 +167,12 @@ test('reenviar convite gera link novo que funciona; cancelar libera a vaga', asy
   await expect(page.getByTestId('team-usage-count')).toHaveText('4 de 5 em uso')
   await row.getByTestId('team-menu').click()
   await row.getByTestId('team-cancel-invite').click()
-  await row.getByTestId('team-confirm-yes').click()
+  await expectConfirm(page, 'reenvio@teste.local')
+  await dismiss(page)
+  await expect(row).toHaveCount(1)
+  await row.getByTestId('team-menu').click()
+  await row.getByTestId('team-cancel-invite').click()
+  await accept(page, ptPT.confirmations.inviteCancel.yes)
   await expect(row).toHaveCount(0)
   await expect(page.getByTestId('team-usage-count')).toHaveText('3 de 5 em uso')
 })
