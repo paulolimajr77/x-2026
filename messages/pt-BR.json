@@ -2069,6 +2069,25 @@
       "cancelled": "Desmarcado",
       "no_show": "Falta"
     },
+    "grid": {
+      "hover": "+ Agendar {time}",
+      "hoverWarning": "+ Agendar {time} · {reason}",
+      "outsideHours": "fora do horário",
+      "holiday": "feriado"
+    },
+    "badges": {
+      "legend": "Legenda dos selos",
+      "legendHint": "O que cada símbolo do cartão quer dizer.",
+      "unrecorded": "Sem registro",
+      "doneHint": "O atendimento já foi realizado.",
+      "noShowHint": "O paciente não compareceu.",
+      "cancelledHint": "O atendimento foi desmarcado.",
+      "unrecordedHint": "Já terminou e continua como Agendado: falta registrar.",
+      "countDone": "{count, plural, one {# realizado} other {# realizados}}",
+      "countNoShow": "{count, plural, one {# falta} other {# faltas}}",
+      "countCancelled": "{count, plural, one {# desmarcado} other {# desmarcados}}",
+      "countUnrecorded": "{count, plural, one {# sem registro} other {# sem registros}}"
+    },
     "professionals": {
       "title": "Profissionais",
       "empty": "Nenhum profissional de saúde ativo.",
