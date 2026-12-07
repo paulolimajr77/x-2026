@@ -6,7 +6,7 @@
 -- A x B e o registro de auditoria.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(50);
+select plan(51);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -406,6 +406,13 @@ select throws_ok(
   $$ select public.set_patient_next_contact(pg_temp.a(), pg_temp.pid('60'),
        pg_temp.lisbon_day(2200)) $$,
   '22023', 'invalid_day', 'data a mais de cinco anos é recusada');
+
+select pg_temp.act_as('02');
+select is(
+  (select need_return from public.patient_indicators(pg_temp.a())),
+  (select count(*)::integer from public.return_queue(pg_temp.a())
+    where bucket in ('60_90', '90_plus')),
+  'o cartão Precisam de retorno da lista é a fila de 60 dias ou mais inteira');
 
 -- ===========================================================================
 -- (m) registro de auditoria
