@@ -251,15 +251,22 @@ test('no celular o quadro não aparece e o Mês mostra só bolinhas', async ({ p
   await expect(day.getByTestId('month-dots')).toBeVisible()
 
   // Na grade estreita, um toque (pointerType touch) não acende o quadro do mouse.
+  // No celular o Dia junta a equipa numa coluna só, com a chave da data (não do profissional).
   await page.goto(`/agenda?v=day&d=${HOVER_DAY}`)
-  const paulo = column(page, PAULO.userId)
-  const box = await paulo.boundingBox()
+  const dayColumn = column(page, HOVER_DAY)
+  await expect(dayColumn).toBeVisible()
+  const box = await dayColumn.boundingBox()
   expect(box).not.toBeNull()
-  await paulo.dispatchEvent('pointermove', {
-    pointerType: 'touch',
-    clientX: (box?.x ?? 0) + 30,
-    clientY: (box?.y ?? 0) + y(11 * 60 + 40),
-    bubbles: true,
-  })
+  const move = (pointerType: 'mouse' | 'touch') =>
+    dayColumn.dispatchEvent('pointermove', {
+      pointerType,
+      clientX: (box?.x ?? 0) + 30,
+      clientY: (box?.y ?? 0) + y(11 * 60 + 40),
+      bubbles: true,
+    })
+  // Controle: o mesmo movimento com o mouse acende o quadro nesta coluna.
+  await move('mouse')
+  await expect(hoverSlot(page)).toBeVisible()
+  await move('touch')
   await expect(hoverSlot(page)).toHaveCount(0)
 })
