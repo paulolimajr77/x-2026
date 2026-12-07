@@ -79,6 +79,7 @@ select is_empty(
 -- INSERT/UPDATE em sales (a RLS exige sales.create / sales.edit / sales.cancel; venda não se apaga) e
 -- INSERT em import_jobs (registro das importações; a RLS exige system.import) e em
 -- patient_contact_logs (contatos com o paciente; a RLS exige patients.edit).
+-- sale_adjustments fica só com SELECT: quem grava é public.change_sale_professional (1.10d).
 select is_empty(
   $$ select c.relname::text || ':' || p.priv
        from pg_class c

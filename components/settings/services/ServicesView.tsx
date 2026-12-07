@@ -31,19 +31,22 @@ export function ServicesView({
   country,
   currency,
   locale,
+  professionals,
 }: {
   services: ServiceWithPrices[]
   canEdit: boolean
   country: CountryCode
   currency: Currency
   locale: MoneyLocale
+  /** Profissionais de saúde ativos (passo "Profissionais" do serviço, 1.10d). */
+  professionals: { id: string; name: string }[]
 }) {
   const t = useTranslations('services')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [creating, setCreating] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
-  const ctx = { country, currency, locale }
+  const ctx = { country, currency, locale, professionals }
   const money = (cents: number) => formatMoney(cents, currency, locale)
 
   const counts = useMemo(

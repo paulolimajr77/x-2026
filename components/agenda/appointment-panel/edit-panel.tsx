@@ -89,7 +89,7 @@ export function EditPanel({
       ? centsToInput(original.ownPriceCents)
       : ''
     : service?.singlePriceCents != null
-      ? centsToInput(service.singlePriceCents)
+      ? centsToInput(service.professionalPrices[professionalId] ?? service.singlePriceCents)
       : ''
   const price = priceEdit?.serviceId === serviceId ? priceEdit.text : defaultPrice
 
@@ -232,7 +232,15 @@ export function EditPanel({
         </Field>
 
         <WhenSection
-          professionals={options.professionals}
+          professionals={
+            // Só quem faz o serviço (1.10d); quem já atende continua na lista.
+            service?.professionalIds
+              ? options.professionals.filter(
+                  (p) =>
+                    service.professionalIds!.includes(p.id) || p.id === original.professional.id,
+                )
+              : options.professionals
+          }
           professionalId={professionalId}
           onProfessional={setProfessionalId}
           date={date}

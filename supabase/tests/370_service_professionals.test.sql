@@ -5,7 +5,7 @@
 -- acréscimo (public.sale_adjustments). Inclui isolamento A x B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(70);
+select plan(71);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal (Lisboa), B = Brasil
@@ -286,6 +286,11 @@ select lives_ok(
 select is((select s.professional_user_id from public.sales s where s.id = pg_temp.k('v1')),
   pg_temp.u('03'), 'a venda fica com o Rui');
 
+select is(
+  (select c.professional_user_id from public.charge_options(pg_temp.org('a'),
+     'f3700000-0000-4000-8000-0000000000a1', pg_temp.svc('a1'), '2027-03-01') c
+    where c.sale_id = pg_temp.k('v1')),
+  pg_temp.u('03'), 'o Agendar sabe que o pacote está preso ao Rui');
 select throws_like($$ select pg_temp.mk('04', '02', 'a1', 'package', pg_temp.k('v1')) $$,
   '%sale_bound_professional%', 'sessão do pacote do Rui com a Ana é recusada');
 select lives_ok($$ select pg_temp.mk('05', '03', 'a1', 'package', pg_temp.k('v1')) $$,

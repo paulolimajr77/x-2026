@@ -17,6 +17,14 @@ type PackRow = {
   sort: number
 }
 type TermRow = { service_id: string; months: number; monthly_price_cents: number }
+type ProfessionalRow = { service_id: string; user_id: string; single_price_cents: number | null }
+type PackPriceRow = { pack_id: string; user_id: string; total_cents: number }
+type DirectoryRow = {
+  user_id: string
+  display_name: string
+  collaborator_type: string
+  status: string
+}
 
 // Serviços (doc 12 §31, §53, §63). Confere a clínica ativa e clinic_settings.services_view no
 // servidor; o banco confere de novo (RLS). Quem só vê, não edita (services_edit).
@@ -33,7 +41,7 @@ export default async function ServicesPage() {
   }
 
   const db = await createSupabaseServerClient()
-  const [services, tiers, terms, packs] = await Promise.all([
+  const [services, tiers, terms, packs, professionals, packPrices, directory] = await Promise.all([
     db.from('services').select('*').eq('organization_id', org.id).order('name'),
     db
       .from('service_package_tiers')
@@ -47,8 +55,24 @@ export default async function ServicesPage() {
       .from('service_packs')
       .select('id, service_id, sessions, total_cents, active, sort')
       .eq('organization_id', org.id),
+    db
+      .from('service_professionals')
+      .select('service_id, user_id, single_price_cents')
+      .eq('organization_id', org.id),
+    db
+      .from('service_pack_prices')
+      .select('pack_id, user_id, total_cents')
+      .eq('organization_id', org.id),
+    db.rpc('org_directory', { p_org: org.id }),
   ])
-  const failure = services.error ?? tiers.error ?? terms.error ?? packs.error
+  const failure =
+    services.error ??
+    tiers.error ??
+    terms.error ??
+    packs.error ??
+    professionals.error ??
+    packPrices.error ??
+    directory.error
   if (failure) throw new Error(`Serviços: falha ao ler: ${failure.message}`)
 
   const list: ServiceWithPrices[] = ((services.data ?? []) as ServiceRow[]).map((s) => ({
@@ -68,7 +92,22 @@ export default async function ServicesPage() {
         active: x.active,
         sort: x.sort,
       })),
+    professionals: ((professionals.data ?? []) as ProfessionalRow[])
+      .filter((x) => x.service_id === s.id)
+      .map((x) => ({
+        userId: x.user_id,
+        singlePriceCents: x.single_price_cents === null ? null : Number(x.single_price_cents),
+      })),
+    packPrices: ((packPrices.data ?? []) as PackPriceRow[])
+      .filter((x) =>
+        ((packs.data ?? []) as PackRow[]).some((p) => p.id === x.pack_id && p.service_id === s.id),
+      )
+      .map((x) => ({ packId: x.pack_id, userId: x.user_id, totalCents: Number(x.total_cents) })),
   }))
+  // Profissionais de saúde ativos: quem pode entrar na lista "Faz este serviço" (1.10d).
+  const healthProfessionals = ((directory.data ?? []) as DirectoryRow[])
+    .filter((d) => d.status === 'active' && d.collaborator_type === 'health_professional')
+    .map((d) => ({ id: d.user_id, name: d.display_name }))
 
   return (
     <ClinicScope orgId={org.id}>
@@ -78,6 +117,7 @@ export default async function ServicesPage() {
           single_price_cents: s.single_price_cents === null ? null : Number(s.single_price_cents),
         }))}
         canEdit={grants.has('clinic_settings.services_edit')}
+        professionals={healthProfessionals}
         country={org.country}
         currency={org.currency}
         locale={org.locale}

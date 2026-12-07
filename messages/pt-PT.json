@@ -755,7 +755,8 @@
       "steps": {
         "basics": "O básico",
         "sell": "Como vender",
-        "values": "Valores"
+        "values": "Valores",
+        "professionals": "Profissionais"
       },
       "back": "Voltar",
       "next": "Continuar",
@@ -772,7 +773,8 @@
       "tabs": {
         "basics": "O básico",
         "sell": "Como vender",
-        "values": "Valores"
+        "values": "Valores",
+        "professionals": "Profissionais"
       },
       "save": "Guardar serviço",
       "saving": "A guardar...",
@@ -864,6 +866,18 @@
         "remove": "Remover",
         "moveUp": "Subir o pack {n}",
         "moveDown": "Descer o pack {n}"
+      },
+      "professionals": {
+        "title": "Profissionais",
+        "hint": "Marque quem faz este serviço e, se quiser, o preço de cada um. Sem ninguém marcado, todos os profissionais fazem.",
+        "noProfessionals": "Nenhum profissional de saúde ativo na equipe.",
+        "everyone": "Todos os profissionais fazem este serviço.",
+        "some": "{count, plural, one {# profissional faz este serviço.} other {# profissionais fazem este serviço.}}",
+        "does": "{name} faz este serviço",
+        "single": "Preço avulso",
+        "pack": "Pack de {sessions} sessões",
+        "emptyIs": "Vazio = {price}",
+        "packCap": "O valor de cada pack não pode passar do preço avulso deste profissional vezes as sessões."
       }
     },
     "summary": {
@@ -905,7 +919,8 @@
       "pack_duplicate_sessions": "Há dois packs com o mesmo número de sessões.",
       "pack_invalid_sessions": "Cada pack tem de ter de 2 a 999 sessões.",
       "pack_invalid_total": "Indique o valor de cada pack.",
-      "too_many_packs": "No máximo 10 packs ligados por serviço."
+      "too_many_packs": "No máximo 10 packs ligados por serviço.",
+      "notAProfessional": "Só profissional de saúde ativo da equipe pode fazer o serviço. Atualize a página."
     },
     "rowEdit": "Editar",
     "vatExemptShort": "Isento",
@@ -2139,6 +2154,7 @@
       "service": "Serviço",
       "chooseService": "Escolha o serviço",
       "noServices": "Nenhum serviço ativo. Registe em Configurações › Serviços.",
+      "boundProfessional": "Pacote com {name}: as sessões são com esse profissional.",
       "created": "Marcação agendada.",
       "charge": {
         "title": "Cobrança",
@@ -2218,6 +2234,8 @@
         "saleCancelled": "Essa venda está cancelada.",
         "saleUnavailable": "Este pacote ou plano já não cobre esta marcação. Escolha de novo a cobrança.",
         "invalidProfessional": "O profissional escolhido não atende nesta clínica.",
+        "professionalNotInService": "Esse profissional não faz este serviço. Escolha outro ou ajuste o serviço em Configurações › Serviços.",
+        "saleBoundProfessional": "Este pacote está associado a outro profissional. Para mudar, troque o profissional no painel da venda.",
         "invalidOwner": "O responsável pela venda não é da equipa.",
         "statusViaRecord": "Só pode marcar como Agendado: o estado muda pelo processo clínico.",
         "chargeAlreadyPaid": "A cobrança desta marcação já foi paga: não muda e a marcação não se elimina. Para alterar, volte o movimento a pendente.",
@@ -2934,7 +2952,10 @@
         "option": "{sessions} sessões · {total}",
         "other": "Outra quantidade",
         "outsidePack": "Valor pela tabela de faixas (fora do pack)"
-      }
+      },
+      "saleProfessional": "Profissional do pacote",
+      "saleProfessionalHint": "Este serviço tem preço por profissional: o valor é o dele e as sessões ficam com ele.",
+      "summaryProfessional": "Pacote com {name}"
     },
     "errors": {
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
@@ -2960,6 +2981,8 @@
       "invalidMethod": "Essa forma de pagamento não vale para a clínica.",
       "invalidOwner": "O responsável pela venda não é da equipa.",
       "invalidProfessional": "O profissional escolhido não atende nesta clínica.",
+      "professionalNotInService": "Esse profissional não faz este serviço. Escolha outro ou ajuste o serviço em Configurações › Serviços.",
+      "saleBoundProfessional": "Este pacote está associado a outro profissional. Para mudar, troque o profissional no painel da venda.",
       "roomFull": "A sala está cheia nesse horário.",
       "patientLocked": "Este paciente está bloqueado e não pode receber vendas ou marcações.",
       "categoryArchived": "A categoria de receitas de vendas está arquivada. Reative-a no financeiro.",
@@ -2968,7 +2991,15 @@
       "appointmentNotFound": "Marcação não encontrada ou sem permissão para a alterar.",
       "appointmentChanged": "A marcação mudou enquanto o ecrã estava aberto. Feche e abra de novo.",
       "patientArchived": "Este paciente foi excluído e não recebe novas marcações.",
-      "packMismatch": "O pack escolhido já não está disponível. Escolha outro ou outra quantidade."
+      "packMismatch": "O pack escolhido já não está disponível. Escolha outro ou outra quantidade.",
+      "saleProfessionalRequired": "Escolha o profissional: este serviço tem preço por profissional.",
+      "priceMismatch": "O valor não é o deste profissional. Feche e abra a venda de novo.",
+      "reasonRequired": "Escreva a justificativa (de 5 a 200 caracteres).",
+      "totalBelowReceived": "O novo total não pode ser menor do que o já recebido.",
+      "pendingTooSmall": "Com esse total, alguma parcela em aberto ficaria zerada. Ajuste o valor.",
+      "saleChanged": "Esta venda foi alterada por outra pessoa. Feche e abra de novo.",
+      "saleNotBound": "Esta venda não está presa a um profissional.",
+      "invalidTotal": "Informe um total maior que zero."
     }
   },
   "patientImport": {

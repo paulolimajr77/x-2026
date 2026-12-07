@@ -69,11 +69,14 @@ test('admin.pt cria Fisioterapia com avulso e pacote por faixas, isenta de IVA, 
   await expect(dialog.getByTestId('tier-0')).toContainText(/100,00\s€/)
   await expect(dialog.getByTestId('summary')).toContainText(/1100,00\s€|1\s?100,00\s€/)
 
-  // Em Portugal o IVA é obrigatório: sem escolher, não cria.
-  await dialog.getByRole('button', { name: m.wizard.create }).click()
+  // Em Portugal o IVA é obrigatório: sem escolher, não avança.
+  await dialog.getByRole('button', { name: m.wizard.next }).click()
   await expect(dialog.getByText(ptPT.services.errors.vatRequired)).toBeVisible()
   await dialog.getByRole('radio', { name: m.fields.vatExempt }).check()
   await dialog.getByLabel(m.fields.vatReason).fill('Isento de IVA (saúde)')
+  // Passo 4 (1.10d): ninguém marcado = todos os profissionais fazem.
+  await dialog.getByRole('button', { name: m.wizard.next }).click()
+  await expect(dialog.getByText(m.fields.professionals.everyone)).toBeVisible()
   await dialog.getByRole('button', { name: m.wizard.create }).click()
   await expect(dialog).toHaveCount(0)
 
@@ -128,7 +131,7 @@ test('faixa com valor igual ou maior que o avulso é recusada na tela, sem grava
   await dialog.getByTestId('tier-0').getByLabel(m.fields.tierPrice).fill('150')
   await dialog.getByRole('radio', { name: m.fields.vatExempt }).check()
   await dialog.getByLabel(m.fields.vatReason).fill('Isento')
-  await dialog.getByRole('button', { name: m.wizard.create }).click()
+  await dialog.getByRole('button', { name: m.wizard.next }).click()
   await expect(dialog.getByText(m.errors.tierNotLower)).toBeVisible()
   const [{ n }] = await db<{ n: string }>(
     'select count(*)::text as n from public.services where organization_id = $1',
@@ -169,6 +172,7 @@ test('admin.br cria plano mensal em reais, sem campo de IVA, e a lista mostra o 
   await dialog.getByLabel(m.fields.singlePrice, { exact: true }).fill('100')
   await dialog.getByLabel(m.fields.monthly, { exact: true }).fill('480')
   await dialog.getByRole('button', { name: m.fields.termsSuggest }).click()
+  await dialog.getByRole('button', { name: m.wizard.next }).click()
   await dialog.getByRole('button', { name: m.wizard.create }).click()
   await expect(dialog).toHaveCount(0)
 

@@ -1055,3 +1055,55 @@ revoke all on function public.change_sale_professional(uuid, uuid, uuid, bigint,
   from public, anon, authenticated, service_role;
 grant execute on function public.change_sale_professional(uuid, uuid, uuid, bigint, text, timestamptz)
   to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- O Agendar sabe a que profissional o pacote está preso (para fixá-lo na tela). Mesma função da
+-- 1.15; só a última coluna é nova (apagada e recriada: muda o tipo devolvido).
+-- ---------------------------------------------------------------------------
+drop function public.charge_options(uuid, uuid, uuid, date);
+
+create function public.charge_options(
+  p_org uuid, p_patient_id uuid, p_service_id uuid, p_day date
+)
+returns table (
+  sale_id uuid, kind text, quantity integer, remaining integer, unscheduled integer,
+  valid_until date, period_end date, sold_on date, sales_owner_user_id uuid,
+  professional_user_id uuid
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+begin
+  if p_org is null or (p_org in (select app.user_org_ids())) is not true
+     or not app.has_permission(p_org, 'agenda.create') then
+    raise exception using errcode = '42501', message = 'forbidden';
+  end if;
+
+  return query
+    select s.id, s.kind, s.quantity,
+           greatest(s.quantity - c.consumed, 0),
+           greatest(s.quantity - c.consumed - c.scheduled, 0),
+           s.valid_until, s.period_end, s.sold_on, s.sales_owner_user_id, s.professional_user_id
+      from public.sales s
+     cross join lateral (
+       select (count(*) filter (where a.status in ('done', 'no_show')))::integer as consumed,
+              (count(*) filter (where a.status = 'scheduled'))::integer as scheduled
+         from public.appointments a
+        where a.organization_id = p_org and a.sale_id = s.id) c
+     where s.organization_id = p_org
+       and s.patient_id = p_patient_id
+       and s.service_id = p_service_id
+       and s.cancelled_at is null
+       and s.quantity - c.consumed - c.scheduled > 0
+       and (s.kind <> 'package' or s.valid_until is null or p_day <= s.valid_until)
+       and (s.kind <> 'plan' or p_day between s.period_start and s.period_end)
+     order by s.sold_on, s.id;
+end;
+$$;
+
+revoke all on function public.charge_options(uuid, uuid, uuid, date)
+  from public, anon, authenticated, service_role;
+grant execute on function public.charge_options(uuid, uuid, uuid, date) to authenticated;
