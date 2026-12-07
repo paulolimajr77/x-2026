@@ -262,6 +262,7 @@ export async function cancelSale(
   if (error) return dbFailure(error, org.id)
 
   revalidatePath('/vendas')
+  revalidatePath('/vendas/acabando')
   revalidatePath('/financeiro/lancamentos')
   return { ok: true, error: null, fieldErrors: {} }
 }
