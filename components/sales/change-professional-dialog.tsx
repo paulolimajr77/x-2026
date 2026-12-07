@@ -100,66 +100,71 @@ export function ChangeProfessionalDialog({
       error={error}
       onConfirm={confirm}
       onClose={onClose}
-      description={
-        <span className="flex flex-col gap-3 text-left">
-          <span className="break-words">{t('text', { name: currentName })}</span>
-          <label className="flex flex-col gap-1.5 text-sm font-semibold" htmlFor={`${id}-to`}>
-            {t('to')}
-            <NativeSelect
-              id={`${id}-to`}
-              value={professionalId}
-              onChange={(e) => setProfessionalId(e.target.value)}
-            >
-              {change.professionals.map((p) => (
-                <NativeSelectOption key={p.id} value={p.id}>
-                  {p.name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </label>
-          {change.canChangeTotal ? (
+      description={<span className="break-words">{t('text', { name: currentName })}</span>}
+    >
+      <div className="flex flex-col gap-3 text-left">
+        <label className="flex flex-col gap-1.5 text-sm font-semibold" htmlFor={`${id}-to`}>
+          {t('to')}
+          <NativeSelect
+            id={`${id}-to`}
+            value={professionalId}
+            onChange={(e) => setProfessionalId(e.target.value)}
+          >
+            {change.professionals.map((p) => (
+              <NativeSelectOption key={p.id} value={p.id}>
+                {p.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </label>
+        {change.canChangeTotal ? (
+          <div className="flex flex-col gap-1.5">
             <label className="flex flex-col gap-1.5 text-sm font-semibold" htmlFor={`${id}-total`}>
               {t('total')}
               <Input
                 id={`${id}-total`}
                 inputMode="decimal"
+                aria-describedby={`${id}-total-hint`}
                 value={totalText}
                 onChange={(e) => setTotalEdit({ for: professionalId, text: e.target.value })}
               />
-              <span className="text-xs font-normal text-muted-foreground">{t('totalHint')}</span>
             </label>
-          ) : (
-            <span className="text-xs text-muted-foreground">{t('keepsTotal')}</span>
-          )}
-          <label className="flex flex-col gap-1.5 text-sm font-semibold" htmlFor={`${id}-reason`}>
-            {t('reason')}
-            <Textarea
-              id={`${id}-reason`}
-              name="reason"
-              maxLength={200}
-              rows={3}
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              placeholder={t('reasonPlaceholder')}
-            />
-          </label>
-          <span className="flex flex-col gap-1 rounded-lg border bg-muted p-2.5 text-xs">
-            <span data-testid="change-effect-appointments">
-              {professional
-                ? t('effectAppointments', { count: futureCount, name: professional.name })
-                : null}
+            {/* A dica fica fora do rótulo: dentro dele viraria parte do nome do campo. */}
+            <span id={`${id}-total-hint`} className="text-xs text-muted-foreground">
+              {t('totalHint')}
             </span>
-            {openCents !== null && newOpen !== null && newOpen !== openCents ? (
-              <span data-testid="change-effect-open">
-                {t('effectOpen', {
-                  from: money(openCents, format),
-                  to: money(Math.max(newOpen, 0), format),
-                })}
-              </span>
-            ) : null}
+          </div>
+        ) : (
+          <span className="text-xs text-muted-foreground">{t('keepsTotal')}</span>
+        )}
+        <label className="flex flex-col gap-1.5 text-sm font-semibold" htmlFor={`${id}-reason`}>
+          {t('reason')}
+          <Textarea
+            id={`${id}-reason`}
+            name="reason"
+            maxLength={200}
+            rows={3}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            placeholder={t('reasonPlaceholder')}
+          />
+        </label>
+        <span className="flex flex-col gap-1 rounded-lg border bg-muted p-2.5 text-xs">
+          <span data-testid="change-effect-appointments">
+            {professional
+              ? t('effectAppointments', { count: futureCount, name: professional.name })
+              : null}
           </span>
+          {openCents !== null && newOpen !== null && newOpen !== openCents ? (
+            <span data-testid="change-effect-open">
+              {t('effectOpen', {
+                from: money(openCents, format),
+                to: money(Math.max(newOpen, 0), format),
+              })}
+            </span>
+          ) : null}
         </span>
-      }
-    />
+      </div>
+    </ConfirmDialog>
   )
 }
