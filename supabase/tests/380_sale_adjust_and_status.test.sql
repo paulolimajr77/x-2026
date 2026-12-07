@@ -4,7 +4,7 @@
 -- (public.record_print). Inclui isolamento A x B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(51);
+select plan(53);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -358,6 +358,19 @@ select throws_like(
         and c.kind = 'income' and c.default_key = 'sales'),
       'f3800000-0000-4000-8000-0000000000a1', pg_temp.sid('04'))$$,
   '%sale_cancelled%', 'venda cancelada não recebe lançamento novo');
+select lives_ok(
+  $$select public.create_finance_entries(pg_temp.a(),
+     jsonb_build_array(jsonb_build_object('kind', 'income', 'description', 'Pela tela',
+       'amount_cents', 900, 'due_date', '2030-07-11',
+       'category_id', (select c.id from public.finance_categories c where c.organization_id = pg_temp.a()
+          and c.kind = 'income' and c.default_key = 'sales'),
+       'patient_id', 'f3800000-0000-4000-8000-0000000000a1', 'sale_id', pg_temp.sid('01'))),
+     'ce380000-0000-4000-8000-000000000001')$$,
+  'create_finance_entries aceita a venda ligada');
+select is(
+  (select e.sale_id from public.finance_entries e
+    where e.client_request_id = 'ce380000-0000-4000-8000-000000000001'),
+  pg_temp.sid('01'), 'e grava a venda no lançamento');
 reset role;
 
 -- ---------------------------------------------------------------------------
