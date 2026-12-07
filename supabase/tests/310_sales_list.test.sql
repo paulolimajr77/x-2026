@@ -5,7 +5,7 @@
 -- de "acabando" com a renovação mais nova.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(54);
+select plan(57);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -307,6 +307,19 @@ select is(
   (select status from public.sales_month(pg_temp.a(), '2030-06-15')
     where sale_id = pg_temp.sid('0105')),
   'paid', 'por atendimento sem pendente fica paga');
+
+-- 1.20-d: venda que não é por atendimento e ficou sem lançamento (excluído no Financeiro).
+select is(
+  (select status from public.sales_month(pg_temp.a(), '2030-06-15')
+    where sale_id = pg_temp.sid('0115')),
+  'no_charge', 'sem lançamento nenhum a venda fica "Sem cobrança", não "Em aberto"');
+select is(
+  (select open_cents from public.sales_month(pg_temp.a(), '2030-06-15')
+    where sale_id = pg_temp.sid('0115')),
+  0::bigint, 'e não há nada a receber');
+select ok(
+  not has_function_privilege('authenticated', 'app.sale_payment_status(uuid, uuid)', 'execute'),
+  'a conta da situação não é chamável pela sessão');
 
 select is(
   (select status from public.sales_month(pg_temp.a(), '2030-06-15')

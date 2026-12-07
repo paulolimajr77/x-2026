@@ -9,6 +9,7 @@ import { todayIn } from '@/lib/dates'
 import { authorIds, ENTRY_COLUMNS, toFinanceEntry, type EntryRow } from '@/lib/finance/entry-row'
 import { loadCategoryOptions, loadMethodOptions } from '@/lib/finance/options'
 import { readMemberNames } from '@/lib/finance/read'
+import { logError } from '@/lib/observability/log-error'
 import type { EntryStatus } from '@/lib/finance/status'
 import type { FinanceEntry } from '@/lib/finance/view'
 import type { PermissionKey } from '@/lib/permissions/catalog'
@@ -177,7 +178,13 @@ export async function loadAppointmentDetail(
   if (directory.error) fail('a equipe', directory.error)
   if (chargeStatus.error) fail('a situação da cobrança', chargeStatus.error)
   if (entryRead?.error) fail('o lançamento', entryRead.error)
-  if (sessionRead?.error) fail('a sessão do pacote', sessionRead.error)
+  // A conta da sessão não derruba o painel: sem ela o atendimento aparece só como "Pacote".
+  if (sessionRead?.error) {
+    logError(new Error(`agenda: sessão do pacote: ${sessionRead.error.message}`), {
+      route: 'agenda',
+      orgId: org.id,
+    })
+  }
 
   const label = (
     labels.data as { full_name: string; preferred_name: string | null; phone_e164: string | null }[]

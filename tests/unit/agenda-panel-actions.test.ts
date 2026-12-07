@@ -227,6 +227,8 @@ describe('setAppointmentStatus', () => {
     ['status_reason_invalid', '23514', 'reasonInvalid'],
     ['sale_cancelled', '23514', 'saleCancelled'],
     ['room_full', '23514', 'roomFull'],
+    // 1.11-a: reabrir o desmarcado de um paciente excluído diz o motivo.
+    ['patient_archived', '23514', 'patientArchived'],
   ])('erro do banco %s vira texto', async (message, code, key) => {
     db.rpc.mockResolvedValue({ data: null, error: { message, code } })
     expect((await setAppointmentStatus(ORG, ID, 'scheduled')).error).toBe(key)
@@ -458,6 +460,18 @@ describe('getAppointmentDetail', () => {
     for (const q of db.queries as Query[]) {
       expect(q.filters).toContainEqual(['eq', 'organization_id', ORG])
     }
+  })
+
+  it('erro na conta da sessão do pacote não derruba o painel: fica sem número', async () => {
+    grant('agenda.view')
+    db.rows.appointments = [{ ...db.rows.appointments[0], charge_kind: 'package', sale_id: SALE }]
+    db.rpc.mockImplementation(async (name: string) => {
+      if (name === 'session_numbers') return { data: null, error: { message: 'boom' } }
+      if (name === 'appointment_charge_status') return { data: 'pending', error: null }
+      return { data: [], error: null }
+    })
+    const result = await getAppointmentDetail(ORG, ID)
+    expect(result.detail).toMatchObject({ chargeKind: 'package', session: null })
   })
 
   it('atendimento que não se vê: não achado', async () => {

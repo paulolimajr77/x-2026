@@ -757,6 +757,7 @@ export function ReturnView({
         <NewSalePanel
           options={saleOptions}
           patient={label(selling)}
+          serviceId={selling.endedPackageServiceId ?? undefined}
           onClose={() => setSelling(null)}
           onRegistered={() => {
             setSelling(null)

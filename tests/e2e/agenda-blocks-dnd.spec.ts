@@ -201,6 +201,29 @@ test('mover para dentro de um bloqueio pede confirmação', async ({ page }) => 
   expect(await startOf(appt(17))).toBe('2027-03-17T12:00:00.000Z')
 })
 
+test('editar "só este" e depois a série inteira diz quantos mudaram', async ({ page }) => {
+  await login(page)
+  const openBlock = async () => {
+    await page.goto('/agenda?v=day&d=2027-03-23')
+    await expect(async () => {
+      await page.getByTestId('agenda-block').getByRole('button').click({ timeout: 2000 })
+      await expect(side(page)).toBeVisible({ timeout: 2000 })
+    }).toPass()
+    return side(page)
+  }
+  let panel = await openBlock()
+  await panel.getByLabel(b.endTime, { exact: true }).fill('13:30')
+  await panel.getByRole('button', { name: b.save, exact: true }).click()
+  await expect(page.getByTestId('agenda-notice')).toHaveText(b.changed)
+
+  // A versão da série é a da última gravação: depois do "só este", a série ainda salva.
+  panel = await openBlock()
+  await panel.getByLabel(b.scope.label, { exact: true }).selectOption('series')
+  await panel.getByLabel(b.endTime, { exact: true }).fill('13:00')
+  await panel.getByRole('button', { name: b.save, exact: true }).click()
+  await expect(page.getByTestId('agenda-notice')).toHaveText(b.changedMany.replace('{count}', '5'))
+})
+
 test('excluir a série tira os cinco bloqueios', async ({ page }) => {
   await login(page)
   await page.goto('/agenda?v=day&d=2027-03-23')
@@ -218,7 +241,7 @@ test('excluir a série tira os cinco bloqueios', async ({ page }) => {
   await panel.getByRole('button', { name: b.remove, exact: true }).click()
   await expectConfirm(page, ptPT.confirmations.blockDelete.textSeries)
   await accept(page, ptPT.confirmations.blockDelete.yes)
-  await expect(page.getByTestId('agenda-notice')).toHaveText(b.removed)
+  await expect(page.getByTestId('agenda-notice')).toHaveText(b.removedMany.replace('{count}', '5'))
   // Fica só o bloqueio avulso do dia 17.
   expect(await blocks()).toBe(1)
 })

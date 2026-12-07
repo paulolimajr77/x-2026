@@ -72,7 +72,8 @@ export function BlockPanel({
   canEdit: boolean
   canDelete: boolean
   onClose: () => void
-  onDone: (done: 'created' | 'changed' | 'removed') => void
+  /** `count`: quantos bloqueios a ação atingiu (série). */
+  onDone: (done: 'created' | 'changed' | 'removed', count?: number) => void
 }) {
   const t = useTranslations('agenda.blocks')
   const tw = useTranslations('agenda.weekdaysShort')
@@ -96,6 +97,10 @@ export function BlockPanel({
     for (const [name, value] of Object.entries(values)) data.set(name, value)
     data.set('mode', mode)
     data.set('scope', scope)
+    if (existing) {
+      data.set('seen_updated_at', existing.updatedAt)
+      data.set('seen_series_updated_at', existing.seriesUpdatedAt ?? '')
+    }
     for (const day of weekdays) data.append('weekday', String(day))
     startSaving(async () => {
       let next: BlockState
@@ -106,19 +111,19 @@ export function BlockPanel({
       } catch {
         next = { ok: false, error: 'generic', fieldErrors: {} }
       }
-      if (next.ok) onDone(existing ? 'changed' : 'created')
+      if (next.ok) onDone(existing ? 'changed' : 'created', next.count)
       else setResult(next)
     })
   }
   const remove = () =>
     startSaving(async () => {
-      let next: { ok: boolean; error: string | null }
+      let next: { ok: boolean; error: string | null; count?: number }
       try {
         next = await deleteBlock(clinic, existing!.id, scope)
       } catch {
         next = { ok: false, error: 'generic' }
       }
-      if (next.ok) onDone('removed')
+      if (next.ok) onDone('removed', next.count)
       else setResult({ ok: false, error: next.error, fieldErrors: {} })
     })
 

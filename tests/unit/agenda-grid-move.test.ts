@@ -1,6 +1,12 @@
 // Contas da grade: o pedaço de um bloqueio em cada dia, onde um cartão arrastado cai e o que muda.
 import { describe, expect, it } from 'vitest'
-import { coversBlock, droppedStart, moveTarget, segmentOn } from '@/lib/agenda/grid-move'
+import {
+  coversBlock,
+  droppedStart,
+  moveTarget,
+  segmentOn,
+  dropOutcome,
+} from '@/lib/agenda/grid-move'
 
 const block = { startDay: '2027-03-15', startMin: 720, endDay: '2027-03-17', endMin: 600 }
 
@@ -72,5 +78,31 @@ describe('coversBlock', () => {
     expect(coversBlock(card, at(660, 720))).toBe(false)
     expect(coversBlock(card, at(720, 780, 'p2'))).toBe(false)
     expect(coversBlock(card, [])).toBe(false)
+  })
+})
+
+describe('dropOutcome — soltar numa coluna', () => {
+  const open = { key: 'r1', slot: { day: '2027-03-16', roomId: 'r1' } }
+  const archived = { key: 'r2', slot: undefined, refusal: 'roomArchived' as const }
+  const card = { roomId: 'r1', startMin: 600 }
+
+  it('coluna que recebe devolve o destino', () => {
+    expect(dropOutcome(open, card, 630)).toEqual({ slot: open.slot })
+  })
+
+  it('sala arquivada devolve o aviso, nunca silêncio', () => {
+    expect(dropOutcome(archived, card, 600)).toEqual({ refusal: 'roomArchived' })
+  })
+
+  it('quem já está na sala arquivada e não saiu do lugar não ganha aviso', () => {
+    expect(dropOutcome(archived, { roomId: 'r2', startMin: 600 }, 600)).toBeNull()
+    expect(dropOutcome(archived, { roomId: 'r2', startMin: 600 }, 630)).toEqual({
+      refusal: 'roomArchived',
+    })
+  })
+
+  it('coluna sem destino e sem motivo não faz nada', () => {
+    expect(dropOutcome({ key: 'x' }, card, 600)).toBeNull()
+    expect(dropOutcome(undefined, card, 600)).toBeNull()
   })
 })

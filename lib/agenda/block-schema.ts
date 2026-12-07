@@ -11,6 +11,8 @@ export type BlockState = {
   error: string | null
   /** Campo da tela -> chave do erro. */
   fieldErrors: Record<string, string>
+  /** Quantos bloqueios foram gravados na edição. */
+  count?: number
 }
 
 export const INITIAL_BLOCK_STATE: BlockState = { ok: false, error: null, fieldErrors: {} }

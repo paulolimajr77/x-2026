@@ -20,7 +20,7 @@ type SalesMonthRpcRow = {
   unscheduled: number
   total_cents: number | null
   open_cents: number | null
-  status: 'cancelled' | 'paid' | 'open'
+  status: 'cancelled' | 'paid' | 'open' | 'no_charge'
   sold_on: string
   owner_name: string | null
 }

@@ -25,6 +25,13 @@ export function dayOpenRange(
   return { startMin: minutesOf(row.opens_at), endMin: minutesOf(row.closes_at) }
 }
 
+/** Cores do quadro: com aviso fica cinza (fundo, borda e texto); sem aviso, a cor da clínica. */
+export function hoverTone(warning: 'holiday' | 'outside' | null): string {
+  return warning
+    ? 'border-muted-foreground bg-muted text-muted-foreground'
+    : 'border-brand bg-card/85 text-primary-ink'
+}
+
 /** Por que o quadro sai em cinza: feriado, fora do horário de funcionamento ou nada. */
 export function slotWarning(
   column: { holiday?: boolean; open?: { startMin: number; endMin: number } | null },

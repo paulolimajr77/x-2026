@@ -84,7 +84,7 @@ export function shiftMonth(month: string, delta: number): string {
  * ficam nela, com o próprio selo); as demais nunca mostram canceladas.
  */
 export function filterSales<
-  T extends { status: 'cancelled' | 'paid' | 'open'; unscheduled: number },
+  T extends { status: 'cancelled' | 'paid' | 'open' | 'no_charge'; unscheduled: number },
 >(rows: readonly T[], card: SalesCard): T[] {
   switch (card) {
     case 'open':

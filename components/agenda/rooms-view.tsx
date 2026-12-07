@@ -91,6 +91,7 @@ export function RoomsView({
               holiday: Boolean(day.holiday),
               open: dayOpenRange(day.date, hours),
               slot: r.archived ? undefined : { day: day.date, roomId: r.id },
+              refusal: r.archived ? ('roomArchived' as const) : undefined,
             }
           })}
         />

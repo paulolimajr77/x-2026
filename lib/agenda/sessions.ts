@@ -32,3 +32,32 @@ export function sessionMap(rows: readonly SessionRow[]): Map<string, SessionNumb
   }
   return sessions
 }
+
+type SessionRead = { data: unknown; error: { message: string } | null }
+
+/**
+ * Lê os números em lotes. Um erro aqui não derruba a tela: o atendimento fica só como "Pacote" e o
+ * erro vai para `onError`.
+ */
+export async function loadSessionNumbers(
+  ids: readonly string[],
+  read: (ids: string[]) => PromiseLike<SessionRead>,
+  onError: (error: { message: string }) => void,
+): Promise<Map<string, SessionNumber>> {
+  const sessions = new Map<string, SessionNumber>()
+  for (const group of chunk(ids)) {
+    try {
+      const { data, error } = await read(group)
+      if (error) {
+        onError(error)
+        continue
+      }
+      for (const [id, session] of sessionMap((data ?? []) as SessionRow[])) {
+        sessions.set(id, session)
+      }
+    } catch (error) {
+      onError(error as Error)
+    }
+  }
+  return sessions
+}

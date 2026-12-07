@@ -10,6 +10,7 @@ import {
   parseReturnParams,
   returnHref,
   RETURN_CHIPS,
+  endedServiceId,
 } from '@/lib/patients/return-queue'
 
 const UUID_V4 = 'a0000000-0000-4000-8000-00000000000a'
@@ -351,5 +352,23 @@ describe('isValidNextContact', () => {
     expect(isValidNextContact('10/03/2027', HOJE)).toBe(false)
     expect(isValidNextContact('2027-3-10', HOJE)).toBe(false)
     expect(isValidNextContact('2027-03-10T00:00:00Z', HOJE)).toBe(false)
+  })
+})
+
+describe('endedServiceId — o serviço do pacote terminado, para a Nova venda', () => {
+  const sales = [
+    { patient_id: 'p1', service_id: 's-pilates', services: { name: 'Pilates' } },
+    { patient_id: 'p1', service_id: 's-fisio', services: { name: 'Fisioterapia' } },
+    { patient_id: 'p2', service_id: 's-outro', services: { name: 'Fisioterapia' } },
+  ]
+
+  it('acha pelo paciente e pelo nome do serviço', () => {
+    expect(endedServiceId(sales, 'p1', 'Fisioterapia')).toBe('s-fisio')
+    expect(endedServiceId(sales, 'p2', 'Fisioterapia')).toBe('s-outro')
+  })
+
+  it('sem venda correspondente fica sem serviço escolhido', () => {
+    expect(endedServiceId(sales, 'p3', 'Fisioterapia')).toBeNull()
+    expect(endedServiceId(sales, 'p1', null)).toBeNull()
   })
 })

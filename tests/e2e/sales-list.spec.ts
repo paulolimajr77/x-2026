@@ -197,8 +197,31 @@ test('o cartão "Em aberto" filtra e deixa as pagas de fora', async ({ page }) =
   await page.goto('/vendas')
   await page.getByTestId('sale-card-open').click()
   await expect(page).toHaveURL(/cartao=open/)
-  await expect(rows(page)).toHaveCount(3)
+  // Só a que tem lançamento pendente; as duas sem lançamento são "Sem cobrança".
+  await expect(rows(page)).toHaveCount(1)
   await expect(rows(page).getByText(s.status.paid)).toHaveCount(0)
+})
+
+test('venda sem lançamento mostra "Sem cobrança"', async ({ page }) => {
+  await login(page, ADMIN.email)
+  await page.goto('/vendas')
+  await expect(rows(page).filter({ hasText: 'Beto Colega' }).first()).toContainText(
+    s.status.no_charge,
+  )
+})
+
+test('a linha inteira abre o painel, no clique e no Enter', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await login(page, ADMIN.email)
+  await page.goto('/vendas')
+  const ana = rows(page).filter({ hasText: 'Ana Pacote' }).filter({ hasText: 'Fisioterapia' })
+  await ana.getByText('4 restantes de 5').click()
+  await expect(panel(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(panel(page)).toHaveCount(0)
+  await ana.focus()
+  await page.keyboard.press('Enter')
+  await expect(panel(page)).toBeVisible()
 })
 
 test('"Planos acabando" mostra quem termina em 10 dias e esconde o de 40', async ({ page }) => {
