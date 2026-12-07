@@ -40,6 +40,10 @@ export async function proxy(request: NextRequest) {
     return res
   }
 
+  // Link do paciente (1.12): página sem login. A sessão de quem estiver no navegador não é lida
+  // nem renovada ali; o que vale é o token do endereço.
+  if (request.nextUrl.pathname.startsWith('/c/')) return withCsp(next())
+
   let response = next()
   const { url, anonKey } = supabasePublicEnv()
 
