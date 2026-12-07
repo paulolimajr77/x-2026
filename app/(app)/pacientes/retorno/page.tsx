@@ -74,6 +74,13 @@ export default async function ReturnQueuePage({
     .filter((member) => scope === 'team' || member.user_id === user?.id)
     .map((member) => ({ id: member.user_id, name: member.display_name }))
 
+  // Nome de quem fez a última visita (qualquer membro ativo da equipe, como na agenda).
+  const memberNames = new Map(
+    ((directory.data ?? []) as DirectoryRow[])
+      .filter((member) => member.status === 'active')
+      .map((member) => [member.user_id, member.display_name] as const),
+  )
+
   // Quem agenda recebe o painel "Agendar atendimento".
   const scheduleOptions = user ? await loadScheduleOptions(db, org, user.id, grants) : null
 
@@ -82,6 +89,11 @@ export default async function ReturnQueuePage({
     id: row.patient_id,
     name: row.full_name,
     phone: row.phone_e164 ? formatPhone(row.phone_e164) : null,
+    phoneDigits: row.phone_e164 ? row.phone_e164.replace(/\D/g, '') : null,
+    professionalName:
+      row.last_professional_id !== null
+        ? (memberNames.get(row.last_professional_id) ?? null)
+        : null,
     phoneHref: row.phone_e164 ? `tel:${row.phone_e164}` : null,
     whatsappHref: chatHref(row.phone_e164),
     days: row.days_since,

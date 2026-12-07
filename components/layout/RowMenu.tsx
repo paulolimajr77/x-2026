@@ -17,12 +17,15 @@ export function RowMenu({
   testId,
   open,
   onOpenChange,
+  onCloseAutoFocus,
   children,
 }: {
   label: string
   testId: string
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Ao fechar, o foco volta ao botão "…"; quem leva o foco a outro lugar impede isso aqui. */
+  onCloseAutoFocus?: (event: Event) => void
   children: React.ReactNode
 }) {
   const [container, setContainer] = useState<HTMLSpanElement | null>(null)
@@ -38,6 +41,7 @@ export function RowMenu({
           align="end"
           collisionPadding={14}
           container={container}
+          onCloseAutoFocus={onCloseAutoFocus}
           className="w-64 max-w-[calc(100vw-28px)] text-left max-desk:**:data-[slot=dropdown-menu-item]:min-h-[44px]"
         >
           {children}

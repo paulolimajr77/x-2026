@@ -4,7 +4,7 @@
 -- indicadores e o total_count de cada filtro.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(39);
+select plan(40);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -143,6 +143,9 @@ values
    '27000000-0000-4000-8000-000000000003', now() - interval '61 days', 30, 'courtesy', 'done'),
   (pg_temp.a(), pg_temp.pid('a3'), 'e2700000-0000-4000-8000-0000000000a1',
    '27000000-0000-4000-8000-000000000003', now() + interval '5 days', 30, 'courtesy', 'scheduled'),
+  -- Carla: "Realizado" com data no futuro (lançamento errado) não pode virar a última visita.
+  (pg_temp.a(), pg_temp.pid('a3'), 'e2700000-0000-4000-8000-0000000000a1',
+   '27000000-0000-4000-8000-000000000003', now() + interval '2 days', 30, 'courtesy', 'done'),
   -- Clínica B: visita há 61 dias (não pode entrar nos números de A).
   (pg_temp.b(), pg_temp.pid('b1'), 'e2700000-0000-4000-8000-0000000000b1',
    '27000000-0000-4000-8000-000000000004', now() - interval '61 days', 30, 'courtesy', 'done');
@@ -167,7 +170,7 @@ select results_eq(
   'Ativos: os quatro pacientes ativos e não arquivados, sem os de outra clínica');
 select results_eq(
   $$ select * from public.patient_indicators(pg_temp.a()) $$,
-  $$ values (4, 1, 3, 5) $$,
+  $$ values (4, 2, 3, 5) $$,
   'indicadores do admin: ativos, retorno, com atendimentos e novos no mês');
 select is_empty(
   $$ select 1 from public.patient_list(pg_temp.a(), 'active', null, 100, 0)
@@ -185,10 +188,13 @@ select is_empty(
   $$ select 1 from public.patient_list(pg_temp.a(), 'need_return', null, 100, 0)
       where full_name = 'Beto Recente' $$,
   'Beto (59 dias) não precisa de retorno');
-select is_empty(
-  $$ select 1 from public.patient_list(pg_temp.a(), 'need_return', null, 100, 0)
-      where full_name = 'Carla Futuro' $$,
-  'Carla (61 dias, com futura marcada) não precisa de retorno');
+select is((select count(*)::int from public.patient_list(pg_temp.a(), 'need_return', null, 100, 0)
+            where full_name = 'Carla Futuro'), 1,
+  'Carla (61 dias, com futura marcada) também conta: a fila de retorno inclui quem já marcou');
+select ok(
+  (select last_visit_at < now() - interval '60 days'
+     from public.patient_list(pg_temp.a(), 'active', 'Carla', 100, 0)),
+  'Realizado com data no futuro não vira a última visita: Carla segue com a de 61 dias atrás');
 select throws_ok(
   $$ select * from public.patient_list(pg_temp.a(), 'todos', null, 50, 0) $$,
   '22023', 'invalid_filter', 'filtro desconhecido é recusado');

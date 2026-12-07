@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { PatientsView, type PatientListRow } from '@/components/patients/patients-view'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { loadScheduleOptions } from '@/lib/agenda/schedule-options'
@@ -8,6 +8,7 @@ import { waChatLink } from '@/lib/finance/wa-link'
 import { daysSince } from '@/lib/patients/last-visit'
 import { parseListParams, PATIENT_PAGE_SIZE } from '@/lib/patients/list'
 import { formatPhone } from '@/lib/patients/phone'
+import { RETURN_PATH } from '@/lib/patients/return-queue'
 import { sortChannels, type Insurance, type LeadChannel } from '@/lib/patients/schema'
 import { loadSaleOptions } from '@/lib/sales/read'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
@@ -49,6 +50,8 @@ export default async function PatientsPage({
   if (!grants.has('patients.view')) notFound()
 
   const { q, filter, page } = parseListParams(await searchParams)
+  // O endereço antigo do filtro de retorno leva à tela da fila.
+  if (filter === 'need_return') redirect(RETURN_PATH)
   const offset = (page - 1) * PATIENT_PAGE_SIZE
 
   const db = await createSupabaseServerClient()

@@ -146,10 +146,16 @@ test('a fila mostra quem passou 60 dias e deixa de fora quem nunca veio e quem s
   await expect(page.getByRole('heading', { name: m.title, exact: true })).toBeVisible()
   // Chip padrão: 60 dias ou mais, com a marcação futura separada.
   await expect(rows(page)).toHaveCount(3)
-  const needContact = page.getByTestId('return-need-contact')
-  await expect(needContact).toContainText('Ana Retorno')
-  await expect(needContact).toContainText('Bruno Sumido')
-  await expect(page.getByRole('region', { name: m.groups.scheduled })).toContainText('Célia Marca')
+  const noNext = page.getByTestId('return-group-noNext')
+  await expect(noNext).toContainText('Ana Retorno')
+  await expect(noNext).toContainText('Bruno Sumido')
+  await expect(noNext).toContainText(m.groups.noNextHint)
+  await expect(page.getByTestId('return-group-scheduled')).toContainText('Célia Marca')
+  await expect(page.getByTestId('return-group-scheduled')).toContainText(m.groups.scheduledHint)
+  // Quem já tem atendimento marcado mostra o selo; o profissional da última visita aparece.
+  await expect(row(page, 'Célia Marca')).toContainText(m.scheduledTag)
+  await expect(row(page, 'Ana Retorno')).toContainText('Dra. Rita')
+  await expect(row(page, 'Bruno Sumido')).toContainText('Dr. Tiago')
   for (const name of ['Fábio Nunca', 'Gabi Arquiva']) {
     await expect(page.getByText(name)).toHaveCount(0)
   }
@@ -204,9 +210,17 @@ test('a busca acha sem acento, ignora a contagem e limpa', async ({ page }) => {
   await search.fill('zzz')
   await page.getByRole('button', { name: m.search.submit }).click()
   await expect(page.getByTestId('empty-state')).toContainText(m.empty.search)
+
+  // Telefone, com ou sem máscara.
+  await search.fill('912 130 002')
+  await page.getByRole('button', { name: m.search.submit }).click()
+  await expect(rows(page)).toHaveCount(1)
+  await expect(row(page, 'Bruno Sumido')).toBeVisible()
 })
 
-test('o quadro mostra as cinco colunas, também no celular', async ({ page }) => {
+test('o quadro mostra as colunas, com profissional e telefone, e os inativos recolhidos', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await login(page)
   await page.goto('/pacientes/retorno?view=board')
@@ -215,11 +229,21 @@ test('o quadro mostra as cinco colunas, também no celular', async ({ page }) =>
     'aria-current',
     'page',
   )
+  // No quadro as colunas são as faixas: não há os cartões de faixa.
+  await expect(chips(page)).toHaveCount(0)
   const board = (key: string) => page.getByTestId(`return-board-${key}`)
   await expect(board('90_plus')).toContainText('Bruno Sumido')
   await expect(board('90_plus')).toContainText('Célia Marca')
+  await expect(board('90_plus')).toContainText('Dr. Tiago')
+  await expect(board('90_plus')).toContainText(/912\s?130\s?002/)
   await expect(board('60_90')).toContainText('Ana Retorno')
-  await expect(board('0_30').getByRole('listitem')).toHaveCount(0)
+  await expect(board('30_60')).toContainText('Elisa Meio')
+  await expect(board('0_30')).toContainText('Duarte Recente')
+  await expect(board('0_30')).toContainText(/10 dias/)
+  // Inativos começa recolhido e abre pelo botão.
+  await expect(board('inactive')).toHaveCount(0)
+  await page.getByTestId('return-board-inactive-toggle').click()
+  await expect(board('inactive')).toContainText('Helena Inativa')
 
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/pacientes/retorno')
@@ -243,6 +267,12 @@ test('o filtro por profissional deixa só a última visita dele', async ({ page 
   await page.getByRole('button', { name: m.search.submit }).click()
   await expect(rows(page)).toHaveCount(1)
   await expect(row(page, 'Bruno Sumido')).toBeVisible()
+
+  // Limpar filtros também volta o campo do profissional para "Todos".
+  await page.getByRole('link', { name: m.clearFilters }).click()
+  await expect(page).toHaveURL(/\/pacientes\/retorno$/)
+  await expect(rows(page)).toHaveCount(3)
+  await expect(page.getByLabel(m.professional.label, { exact: true })).toHaveValue('')
 })
 
 test('o painel tem os atalhos de contato e regista o contato feito', async ({ page }) => {
@@ -261,7 +291,8 @@ test('o painel tem os atalhos de contato e regista o contato feito', async ({ pa
   await panel.getByLabel(m.panel.channel, { exact: true }).selectOption('whatsapp')
   await panel.getByLabel(m.panel.outcome, { exact: true }).fill('Ligou, pediu para marcar')
   await panel.getByTestId('return-register').click()
-  await expect(panel.getByRole('status')).toContainText(m.panel.registered)
+  // A primeira chamada compila a ação no servidor de desenvolvimento: dá folga.
+  await expect(panel.getByRole('status')).toContainText(m.panel.registered, { timeout: 20_000 })
 
   const logs = await db<{ channel: string; outcome: string; created_by: string }>(
     `select channel, outcome, created_by from public.patient_contact_logs
@@ -306,6 +337,10 @@ test('marca e limpa o próximo contato', async ({ page }) => {
       return cleared[0]?.next_contact_on
     })
     .toBeNull()
+  // O campo de data acompanha: não sobra a data antiga para regravar sem querer.
+  await expect(
+    page.getByTestId('return-panel').getByLabel(m.panel.nextTitle, { exact: true }),
+  ).toHaveValue('')
 })
 
 test('agendar pelo painel cria a marcação do paciente', async ({ page }) => {
@@ -332,4 +367,122 @@ test('agendar pelo painel cria a marcação do paciente', async ({ page }) => {
     [ORG, ANA],
   )
   expect(created).toEqual([{ hhmm: '10:00' }])
+})
+
+test('o cartão da lista leva à fila, com trilha e voltar, e o endereço antigo redireciona', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await login(page)
+  await page.goto('/pacientes')
+
+  // O cartão conta a fila de 60+ inteira (inclui a Célia, que já marcou).
+  const card = page.getByTestId('patient-indicator-needReturn')
+  await expect(card).toContainText('3')
+  await card.click()
+  await expect(page).toHaveURL(/\/pacientes\/retorno$/)
+  await expect(page.getByText(m.breadcrumb, { exact: true })).toBeVisible()
+  await expect(chip(page, 'queue')).toContainText(countLabel(3))
+
+  await page.getByTestId('return-back').click()
+  await expect(page).toHaveURL(/\/pacientes$/)
+  // O filtro do cartão deixou de existir na lista: não há chip "Precisam de retorno" nela.
+  await page.goto('/pacientes?filtro=need_return')
+  await expect(page).toHaveURL(/\/pacientes\/retorno$/)
+})
+
+test('o selo da janela e Limpar filtros', async ({ page }) => {
+  await login(page)
+  await page.goto('/pacientes/retorno')
+  await expect(page.getByTestId('return-window-tag')).toHaveCount(0)
+
+  await chip(page, '0_30').click()
+  const tag = page.getByTestId('return-window-tag')
+  await expect(tag).toContainText(m.chips['0_30'])
+  await expect(page.getByTestId('return-summary')).toContainText(countLabel(1))
+  await page.getByRole('link', { name: m.clearFilters }).click()
+  await expect(page).toHaveURL(/\/pacientes\/retorno$/)
+  await expect(rows(page)).toHaveCount(3)
+  await expect(tag).toHaveCount(0)
+})
+
+test('no computador o painel fica ao lado, com a primeira linha escolhida; no celular abre por cima', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await login(page)
+  await page.goto('/pacientes/retorno')
+
+  const panel = page.getByTestId('return-panel')
+  await expect(panel).toBeVisible()
+  const firstName = (await rows(page).first().getByTestId('return-row-name').innerText()).trim()
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText(firstName)
+  await expect(page.getByTestId('side-panel')).toHaveCount(0)
+  await expect(panel.getByTestId('return-data')).toContainText(/\d{3}\s?\d{3}\s?\d{3}/)
+
+  // Escolher outra linha troca o painel, sem janela por cima.
+  await openPanel(page, 'Ana Retorno')
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Ana Retorno')
+  await expect(page.getByTestId('side-panel')).toHaveCount(0)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/pacientes/retorno')
+  await expect(page.getByTestId('return-panel')).toHaveCount(0)
+  await openPanel(page, 'Ana Retorno')
+  await expect(page.getByTestId('side-panel')).toBeVisible()
+})
+
+test('o menu da linha tem as ações do paciente e leva ao campo certo', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await login(page)
+  await page.goto('/pacientes/retorno')
+
+  const menuOf = (name: string) =>
+    row(page, name).getByRole('button', { name: m.rowMenu.replace('{name}', name) })
+  await menuOf('Bruno Sumido').click()
+  await expect(page.getByRole('menuitem', { name: m.panel.whatsapp })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: m.panel.call })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: m.menu.record })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: m.menu.schedule })).toBeVisible()
+  await page.getByRole('menuitem', { name: m.menu.register }).click()
+  const panel = page.getByTestId('return-panel')
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Bruno Sumido')
+  await expect(panel.getByLabel(m.panel.outcome, { exact: true })).toBeFocused()
+
+  await menuOf('Ana Retorno').click()
+  await page.getByRole('menuitem', { name: m.menu.markNext }).click()
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Ana Retorno')
+  await expect(panel.getByLabel(m.panel.nextTitle, { exact: true })).toBeFocused()
+})
+
+test('depois de registrar o contato o campo limpa e o botão só volta a valer com texto novo', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await login(page)
+  await page.goto('/pacientes/retorno')
+  await openPanel(page, 'Bruno Sumido')
+
+  const panel = page.getByTestId('return-panel')
+  const outcome = panel.getByLabel(m.panel.outcome, { exact: true })
+  await outcome.fill('Primeira tentativa')
+  await panel.getByTestId('return-register').click()
+  // A primeira chamada compila a ação no servidor de desenvolvimento: dá folga.
+  await expect(panel.getByRole('status')).toContainText(m.panel.registered, { timeout: 20_000 })
+  await expect(outcome).toHaveValue('')
+  await expect(panel.getByTestId('return-register')).toBeDisabled()
+
+  // Um segundo registro idêntico não é gravado por engano.
+  const count = async () =>
+    (
+      await db<{ n: string }>(
+        `select count(*)::text as n from public.patient_contact_logs
+          where organization_id = $1 and patient_id = $2`,
+        [ORG, BRUNO],
+      )
+    )[0].n
+  expect(await count()).toBe('1')
+
+  await outcome.fill('Segunda tentativa')
+  await expect(panel.getByTestId('return-register')).toBeEnabled()
 })
