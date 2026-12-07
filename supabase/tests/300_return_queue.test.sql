@@ -89,10 +89,10 @@ grant execute on function pg_temp.act_as(text), pg_temp.a(), pg_temp.b(), pg_tem
   pg_temp.usr(text), pg_temp.lisbon_day(integer), pg_temp.lisbon_at(integer, time)
   to authenticated;
 
-insert into public.services (id, organization_id, name, duration_min, sells_single)
+insert into public.services (id, organization_id, name, duration_min, sells_single, single_price_cents)
 values
-  ('e3000000-0000-4000-8000-0000000000a1', pg_temp.a(), 'Consulta A', 30, true),
-  ('e3000000-0000-4000-8000-0000000000b1', pg_temp.b(), 'Consulta B', 30, true);
+  ('e3000000-0000-4000-8000-0000000000a1', pg_temp.a(), 'Consulta A', 30, true, 5000),
+  ('e3000000-0000-4000-8000-0000000000b1', pg_temp.b(), 'Consulta B', 30, true, 5000);
 
 -- A: pacientes ativos com visita em 70, 59, 60, 89 e 90 dias; inativa e ativa há 10 dias; sem
 -- visita; arquivado com visita; só desmarcado/falta; "só os meus" (70 dias); Lisboa às 23:30.
@@ -103,12 +103,12 @@ insert into public.patients (id, organization_id, full_name, status, archived_at
   (pg_temp.pid('60'), pg_temp.a(), 'Carla Sessenta', 'active', null),
   (pg_temp.pid('89'), pg_temp.a(), 'Davi Oitenta', 'active', null),
   (pg_temp.pid('90'), pg_temp.a(), 'Eva Noventa', 'active', null),
-  (pg_temp.pid('in'), pg_temp.a(), 'Fabia Inativa', 'inactive', null),
-  (pg_temp.pid('nv'), pg_temp.a(), 'Gabi Nuncaveio', 'active', null),
-  (pg_temp.pid('ar'), pg_temp.a(), 'Hugo Arquivado', 'active', now()),
-  (pg_temp.pid('cx'), pg_temp.a(), 'Iris Cancelada', 'active', null),
-  (pg_temp.pid('ow'), pg_temp.a(), 'Joao So Meu', 'active', null),
-  (pg_temp.pid('li'), pg_temp.a(), 'Lia Lisboa', 'active', null),
+  (pg_temp.pid('a0'), pg_temp.a(), 'Fabia Inativa', 'inactive', null),
+  (pg_temp.pid('a1'), pg_temp.a(), 'Gabi Nuncaveio', 'active', null),
+  (pg_temp.pid('a2'), pg_temp.a(), 'Hugo Arquivado', 'active', now()),
+  (pg_temp.pid('a3'), pg_temp.a(), 'Iris Cancelada', 'active', null),
+  (pg_temp.pid('a4'), pg_temp.a(), 'Joao So Meu', 'active', null),
+  (pg_temp.pid('a5'), pg_temp.a(), 'Lia Lisboa', 'active', null),
   (pg_temp.pid('b1'), pg_temp.b(), 'Bruno Outra Clinica', 'active', null);
 
 insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
@@ -124,18 +124,18 @@ values
    pg_temp.lisbon_at(-89, time '12:00'), 30, 'courtesy', 'done'),
   (pg_temp.a(), pg_temp.pid('90'), 'e3000000-0000-4000-8000-0000000000a1', pg_temp.usr('02'),
    pg_temp.lisbon_at(-90, time '12:00'), 30, 'courtesy', 'done'),
-  (pg_temp.a(), pg_temp.pid('in'), 'e3000000-0000-4000-8000-0000000000a1', pg_temp.usr('02'),
+  (pg_temp.a(), pg_temp.pid('a0'), 'e3000000-0000-4000-8000-0000000000a1', pg_temp.usr('02'),
    pg_temp.lisbon_at(-10, time '12:00'), 30, 'courtesy', 'done'),
-  (pg_temp.a(), pg_temp.pid('ar'), 'e3000000-0000-4000-8000-0000000000a1', pg_temp.usr('02'),
+  (pg_temp.a(), pg_temp.pid('a2'), 'e3000000-0000-4000-8000-0000000000a1', pg_temp.usr('02'),
    pg_temp.lisbon_at(-70, time '12:00'), 30, 'courtesy', 'done'),
-  (pg_temp.a(), pg_temp.pid('cx'), 'e3000000-0000-4000-8000-0000000000a1', pg_temp.usr('02'),
+  (pg_temp.a(), pg_temp.pid('a3'), 'e3000000-0000-4000-8000-0000000000a1', pg_temp.usr('02'),
    pg_temp.lisbon_at(-70, time '12:00'), 30, 'courtesy', 'cancelled'),
-  (pg_temp.a(), pg_temp.pid('cx'), 'e3000000-0000-4000-8000-0000000000a1', pg_temp.usr('02'),
+  (pg_temp.a(), pg_temp.pid('a3'), 'e3000000-0000-4000-8000-0000000000a1', pg_temp.usr('02'),
    pg_temp.lisbon_at(-50, time '12:00'), 30, 'courtesy', 'no_show'),
-  (pg_temp.a(), pg_temp.pid('ow'), 'e3000000-0000-4000-8000-0000000000a1', pg_temp.usr('04'),
+  (pg_temp.a(), pg_temp.pid('a4'), 'e3000000-0000-4000-8000-0000000000a1', pg_temp.usr('04'),
    pg_temp.lisbon_at(-70, time '12:00'), 30, 'courtesy', 'done'),
   -- Lisboa, 23:30 do dia civil de lá: conta no dia de Lisboa, 61 dias atrás.
-  (pg_temp.a(), pg_temp.pid('li'), 'e3000000-0000-4000-8000-0000000000a1', pg_temp.usr('02'),
+  (pg_temp.a(), pg_temp.pid('a5'), 'e3000000-0000-4000-8000-0000000000a1', pg_temp.usr('02'),
    pg_temp.lisbon_at(-61, time '23:30'), 30, 'courtesy', 'done'),
   (pg_temp.b(), pg_temp.pid('b1'), 'e3000000-0000-4000-8000-0000000000b1', pg_temp.usr('07'),
    now() - interval '70 days', 30, 'courtesy', 'done');
@@ -187,23 +187,23 @@ select is(
 -- (c) inativo, sem visita, arquivado e desmarcado/falta
 -- ===========================================================================
 select is(
-  (select bucket from public.return_queue(pg_temp.a()) where patient_id = pg_temp.pid('in')),
+  (select bucket from public.return_queue(pg_temp.a()) where patient_id = pg_temp.pid('a0')),
   'inactive', 'paciente inativo cai na faixa inactive');
 select is_empty(
-  $$ select 1 from public.return_queue(pg_temp.a()) where patient_id = pg_temp.pid('nv') $$,
+  $$ select 1 from public.return_queue(pg_temp.a()) where patient_id = pg_temp.pid('a1') $$,
   'paciente que nunca teve atendimento realizado fica fora');
 select is_empty(
-  $$ select 1 from public.return_queue(pg_temp.a()) where patient_id = pg_temp.pid('ar') $$,
+  $$ select 1 from public.return_queue(pg_temp.a()) where patient_id = pg_temp.pid('a2') $$,
   'paciente arquivado fica fora');
 select is_empty(
-  $$ select 1 from public.return_queue(pg_temp.a()) where patient_id = pg_temp.pid('cx') $$,
+  $$ select 1 from public.return_queue(pg_temp.a()) where patient_id = pg_temp.pid('a3') $$,
   'desmarcado e falta não contam como visita');
 
 -- ===========================================================================
 -- (d) fuso da clínica
 -- ===========================================================================
 select is(
-  (select days_since from public.return_queue(pg_temp.a()) where patient_id = pg_temp.pid('li')),
+  (select days_since from public.return_queue(pg_temp.a()) where patient_id = pg_temp.pid('a5')),
   61, 'visita às 23:30 de Lisboa conta no dia civil de Lisboa');
 
 -- ===========================================================================
