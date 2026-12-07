@@ -57,6 +57,10 @@
   --was: #fdf1da;
   --er: #9b2318;
   --ers: #fce7e4;
+  /* Selos de situação da agenda: fundo próprio, legível sobre a cor do profissional. */
+  --status-ok: var(--ok);
+  --status-danger: var(--er);
+  --status-warn: var(--wa);
   --r: 14px;
   --rs: 10px;
   --bw: 1px;
@@ -87,6 +91,10 @@
   --was: #2e2613;
   --er: #ffa79c;
   --ers: #38201e;
+  /* Selos de situação da agenda: fundo próprio, legível sobre a cor do profissional. */
+  --status-ok: var(--ok);
+  --status-danger: var(--er);
+  --status-warn: var(--wa);
   --r: 14px;
   --rs: 10px;
   --bw: 1px;

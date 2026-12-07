@@ -1,6 +1,8 @@
 'use client'
 import { useTranslations } from 'next-intl'
+import { dayOpenRange } from '@/lib/agenda/grid-hover'
 import { blocksOn } from '@/lib/agenda/grid-move'
+import type { BusinessHours } from '@/lib/clinic/holidays'
 import type { AgendaAppointment, AgendaBlock, AgendaDay } from '@/lib/agenda/read'
 import type { DateNames, Professional } from '@/lib/agenda/view'
 import { TimeGrid, type Bounds, type FreeSlot, type GridActions } from './time-grid'
@@ -21,9 +23,12 @@ export function DayGrid({
   onOpen,
   single,
   blocks,
+  hours,
   ...actions
 }: {
   day: AgendaDay
+  /** Horário de funcionamento da clínica: o quadro avisa o que está fora dele. */
+  hours: BusinessHours[]
   /** Só os do dia, já filtrados. */
   appointments: AgendaAppointment[]
   bounds: Bounds
@@ -63,6 +68,8 @@ export function DayGrid({
                 warning,
                 items: appointments,
                 blocks: blocksOn(blocks, day.date, new Set(columns.map((p) => p.id))),
+                holiday: Boolean(day.holiday),
+                open: dayOpenRange(day.date, hours),
                 slot: {
                   day: day.date,
                   professionalId:
@@ -79,6 +86,8 @@ export function DayGrid({
                 warning,
                 items,
                 blocks: blocksOn(blocks, day.date, new Set([p.id])),
+                holiday: Boolean(day.holiday),
+                open: dayOpenRange(day.date, hours),
                 slot: { day: day.date, professionalId: p.id },
               }
             })

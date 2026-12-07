@@ -1,9 +1,11 @@
 'use client'
 import { useTranslations } from 'next-intl'
+import { cardBadge } from '@/lib/agenda/badges'
 import type { AgendaAppointment } from '@/lib/agenda/read'
 import { clockTime, shortName, type Professional } from '@/lib/agenda/view'
 import { cn } from '@/lib/utils'
 import { useDragCard } from './dnd-layer'
+import { StatusBadge } from './status-badge'
 
 /** Marca do profissional: a gota na cor dele. */
 export function ColorDrop({ color, className }: { color: string; className?: string }) {
@@ -29,6 +31,7 @@ export function AppointmentCard({
   style,
   onOpen,
   movable,
+  nowIso,
 }: {
   appointment: AgendaAppointment
   professional: Professional
@@ -38,8 +41,11 @@ export function AppointmentCard({
   onOpen: (id: string) => void
   /** Pode ser arrastado para remarcar. */
   movable: boolean
+  /** Nulo antes de o navegador saber a hora: nenhum selo é desenhado. */
+  nowIso: string | null
 }) {
   const t = useTranslations('agenda')
+  const badge = nowIso ? cardBadge(a.status, a.endsAt, nowIso) : null
   const time = clockTime(a.startMin)
   const faded = a.status === 'cancelled' || a.status === 'no_show'
   const status = faded ? t(`status.${a.status}`) : null
@@ -57,11 +63,12 @@ export function AppointmentCard({
       ref={setNode}
       {...handlers}
       data-testid="appointment-card"
+      data-agenda-card=""
       data-appointment-id={a.id}
       data-status={a.status}
       title={full}
       className={cn(
-        'absolute flex min-w-0 flex-col overflow-hidden rounded-lg border leading-[1.28]',
+        '@container absolute flex min-w-0 flex-col overflow-hidden rounded-lg border leading-[1.28]',
         narrow ? 'text-[0.75em]' : 'text-[0.9em]',
         faded && 'border-dashed text-muted-foreground',
         movable && 'touch-manipulation select-none',
@@ -118,6 +125,7 @@ export function AppointmentCard({
           </>
         )}
       </button>
+      {badge ? <StatusBadge badge={badge} className="absolute top-0.5 right-0.5 z-[1]" /> : null}
     </li>
   )
 }

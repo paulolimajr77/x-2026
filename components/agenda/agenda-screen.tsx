@@ -28,6 +28,7 @@ import {
   type DateNames,
 } from '@/lib/agenda/view'
 import { AppointmentPanel } from './appointment-panel'
+import { BadgeLegend } from './badge-legend'
 import { BlockPanel, type BlockPanelState } from './block-panel'
 import { DayGrid } from './day-grid'
 import { MiniCalendar } from './mini-calendar'
@@ -120,6 +121,8 @@ export function AgendaScreen({
   const [created, setCreated] = useState(false)
   // O painel do atendimento: o id do cartão clicado.
   const [opened, setOpened] = useState<string | null>(null)
+  // A legenda dos selos, aberta pelo menu "…".
+  const [legend, setLegend] = useState(false)
   // Bloqueio: painel aberto e o aviso do que foi feito.
   const [blocking, setBlocking] = useState<BlockPanelState | null>(null)
   const [notice, setNotice] = useState<'created' | 'changed' | 'removed' | 'moved' | null>(null)
@@ -231,6 +234,12 @@ export function AgendaScreen({
                     },
                   ]
                 : []),
+              {
+                key: 'badge-legend',
+                label: t('badges.legend'),
+                description: t('badges.legendHint'),
+                onSelect: () => setLegend(true),
+              },
             ]}
           />
         </>
@@ -288,6 +297,7 @@ export function AgendaScreen({
         day={days[0]}
         appointments={filtered}
         rooms={data.rooms}
+        hours={data.hours}
         bounds={bounds}
         professionals={byId}
         names={names}
@@ -303,6 +313,7 @@ export function AgendaScreen({
         blocks={data.blocks}
         day={days[0]}
         appointments={filtered}
+        hours={data.hours}
         bounds={bounds}
         columns={chosen}
         professionals={byId}
@@ -320,6 +331,7 @@ export function AgendaScreen({
         shownProfessionals={new Set(chosen.map((p) => p.id))}
         days={days}
         appointments={filtered}
+        hours={data.hours}
         bounds={bounds}
         professionals={byId}
         names={names}
@@ -404,6 +416,7 @@ export function AgendaScreen({
       {opened ? (
         <AppointmentPanel key={opened} appointmentId={opened} onClose={() => setOpened(null)} />
       ) : null}
+      {legend ? <BadgeLegend onClose={() => setLegend(false)} /> : null}
       {confirming ? (
         <CenterDialog
           title={t('move.confirmTitle')}

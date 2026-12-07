@@ -38,6 +38,8 @@ export type AgendaAppointment = {
   charge: ChargeKind
   professionalId: string
   roomId: string | null
+  /** Fim do atendimento em UTC: o selo "Sem registro" compara com o agora. */
+  endsAt: string
   /** O que a tela viu: a remarcação só grava se continuar igual. */
   updatedAt: string
   patient: string
@@ -274,6 +276,7 @@ export async function loadAgenda(
       day,
       startMin: minutes,
       durationMin: r.duration_min,
+      endsAt: new Date(new Date(r.starts_at).getTime() + r.duration_min * 60_000).toISOString(),
       status: r.status,
       charge: r.charge_kind,
       updatedAt: r.updated_at,
