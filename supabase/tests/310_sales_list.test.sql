@@ -5,7 +5,7 @@
 -- de "acabando" com a renovação mais nova.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(48);
+select plan(54);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -574,6 +574,48 @@ select ok(
   and has_function_privilege('authenticated', 'public.sales_month_summary(uuid, date)', 'EXECUTE')
   and has_function_privilege('authenticated', 'public.ending_sales(uuid, date)', 'EXECUTE'),
   'sales_month, sales_month_summary e ending_sales: só authenticated');
+
+-- ===========================================================================
+-- sale_installments: as parcelas do painel, sem nome do paciente nem total da venda
+-- ===========================================================================
+select pg_temp.act_as('1');
+
+select results_eq(
+  $$ select n, count, state, amount_cents, due_date
+       from public.sale_installments(pg_temp.a(), pg_temp.sid('0101')) $$,
+  $$ values (1, 1, 'upcoming'::text, 5000::bigint, '2030-07-01'::date) $$,
+  'com sales.finance_view a parcela traz valor e vencimento');
+
+select results_eq(
+  $$ select to_jsonb(i) ? 'patient_name' or to_jsonb(i) ? 'total_cents'
+       from public.sale_installments(pg_temp.a(), pg_temp.sid('0101')) i $$,
+  $$ values (false) $$,
+  'a função nunca devolve nome do paciente nem total da venda');
+
+select pg_temp.act_as('2');
+
+select results_eq(
+  $$ select n, count, state, amount_cents, due_date
+       from public.sale_installments(pg_temp.a(), pg_temp.sid('0101')) $$,
+  $$ values (1, 1, 'upcoming'::text, null::bigint, null::date) $$,
+  'sem sales.finance_view a parcela vem sem valor e sem vencimento');
+
+select pg_temp.act_as('5');
+
+select throws_ok(
+  $$ select * from public.sale_installments(pg_temp.a(), pg_temp.sid('0101')) $$,
+  '42501', 'forbidden', 'sem sales.view não lê as parcelas');
+
+select pg_temp.act_as('8');
+
+select throws_ok(
+  $$ select * from public.sale_installments(pg_temp.a(), pg_temp.sid('0101')) $$,
+  '42501', 'forbidden', 'usuário da clínica B não lê as parcelas de A');
+
+select ok(
+  not has_function_privilege('anon', 'public.sale_installments(uuid, uuid)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.sale_installments(uuid, uuid)', 'EXECUTE'),
+  'sale_installments: só authenticated');
 
 select * from finish();
 rollback;

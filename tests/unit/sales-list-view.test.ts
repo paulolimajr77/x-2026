@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canShiftMonth,
   filterSales,
   isSalesMonth,
   monthBounds,
@@ -172,5 +173,30 @@ describe('salesHref', () => {
     expect(salesHref({ month: '2026-12', kind: 'package', card: 'open', q: 'Ana Maria' })).toBe(
       '/vendas?mes=2026-12&cartao=open&tipo=package&q=Ana%20Maria',
     )
+  })
+})
+
+describe('busca limpa', () => {
+  it('tira caractere de controle e byte nulo, que o banco recusaria', () => {
+    expect(
+      parseSalesParams({ q: `a${String.fromCharCode(0)}b${String.fromCharCode(7)}c` }, TODAY).q,
+    ).toBe('abc')
+  })
+
+  it('corta em 80 caracteres sem partir um par substituto nem deixar metade solta', () => {
+    const q = parseSalesParams({ q: String.fromCodePoint(0x1f600).repeat(100) }, TODAY).q
+    expect(Array.from(q)).toHaveLength(80)
+    expect(q.isWellFormed()).toBe(true)
+    expect(parseSalesParams({ q: `${String.fromCharCode(0xd800)}x` }, TODAY).q).toBe('x')
+  })
+})
+
+describe('canShiftMonth', () => {
+  it('não deixa a seta sair do intervalo de 2000 a 2100', () => {
+    expect(canShiftMonth('2100-12', 1)).toBe(false)
+    expect(canShiftMonth('2000-01', -1)).toBe(false)
+    expect(canShiftMonth('2100-12', -1)).toBe(true)
+    expect(canShiftMonth('2000-01', 1)).toBe(true)
+    expect(canShiftMonth('2027-03', 1)).toBe(true)
   })
 })
