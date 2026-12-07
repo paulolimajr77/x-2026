@@ -401,3 +401,62 @@ comment on function public.ending_sales(uuid, date) is
 revoke all on function public.ending_sales(uuid, date)
   from public, anon, authenticated, service_role;
 grant execute on function public.ending_sales(uuid, date) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Parcelas da venda para o painel da lista. Existe porque public.sale_summary (do Financeiro)
+-- devolve também o nome do paciente e o total da venda, que quem só vê "Paciente restrito" ou
+-- não tem sales.finance_view não pode receber. Aqui só saem as parcelas; valor e vencimento só
+-- com sales.finance_view. Venda de outra clínica ou que não existe: nenhuma linha.
+-- ---------------------------------------------------------------------------
+create or replace function public.sale_installments(p_org uuid, p_sale_id uuid)
+returns table (
+  n integer,
+  count integer,
+  state text,
+  amount_cents bigint,
+  due_date date
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+declare
+  v_money boolean;
+  v_today date;
+begin
+  if p_org is null
+     or (p_org in (select app.user_org_ids())) is not true
+     or not app.has_permission(p_org, 'sales.view') then
+    raise exception using errcode = '42501', message = 'forbidden';
+  end if;
+
+  v_money := app.has_permission(p_org, 'sales.finance_view');
+  select (now() at time zone o.timezone)::date into v_today
+    from public.organizations o where o.id = p_org;
+
+  return query
+  select coalesce(e.installment_number, 1)::integer,
+         coalesce(e.installment_count, 1)::integer,
+         case
+           when e.status = 'paid' then 'paid'
+           when e.due_date < v_today then 'overdue'
+           else 'upcoming'
+         end,
+         case when v_money then e.amount_cents end,
+         case when v_money then e.due_date end
+    from public.finance_entries e
+    join public.sales s on s.id = e.sale_id and s.organization_id = e.organization_id
+   where e.organization_id = p_org
+     and e.sale_id = p_sale_id
+   order by coalesce(e.installment_number, 1), e.due_date, e.id;
+end;
+$$;
+
+comment on function public.sale_installments(uuid, uuid) is
+  'Parcelas de uma venda para o painel da lista de vendas: sem nome do paciente nem total; valor e vencimento só com sales.finance_view.';
+
+revoke all on function public.sale_installments(uuid, uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function public.sale_installments(uuid, uuid) to authenticated;

@@ -15,6 +15,9 @@ export type SalesParams = { month: string; kind: SalesKind; card: SalesCard; q: 
 /** Teto da busca pedida na URL (o banco recebe no máximo isto). */
 export const SALES_MAX_QUERY = 80
 
+/** Teto de linhas que o banco devolve por mês (o mesmo número de sales_month). */
+export const SALES_LIST_LIMIT = 1000
+
 const MONTH = /^(\d{4})-(\d{2})$/
 
 /** 'AAAA-MM' de verdade: mês 01–12 e ano 2000–2100. */
@@ -40,8 +43,25 @@ export function parseSalesParams(
     typeof raw.cartao === 'string' && (SALES_CARDS as readonly string[]).includes(raw.cartao)
       ? (raw.cartao as SalesCard)
       : 'sold'
-  const q = typeof raw.q === 'string' ? raw.q.trim().slice(0, SALES_MAX_QUERY) : ''
+  const q = typeof raw.q === 'string' ? cleanQuery(raw.q) : ''
   return { month, kind, card, q }
+}
+
+// Busca que o banco aceita: sem caractere de controle (o byte nulo derruba a consulta), sem metade
+// de par substituto (UTF-16 mal formado) e cortada em SALES_MAX_QUERY caracteres inteiros.
+function cleanQuery(value: string): string {
+  const kept = Array.from(value).filter((char) => {
+    const code = char.codePointAt(0) ?? 0
+    const control = code <= 0x1f || code === 0x7f
+    const loneSurrogate = code >= 0xd800 && code <= 0xdfff
+    return !control && !loneSurrogate
+  })
+  return Array.from(kept.join('').trim()).slice(0, SALES_MAX_QUERY).join('').trim()
+}
+
+/** A seta do mês só vale se o mês de destino ainda está no intervalo de 2000 a 2100. */
+export function canShiftMonth(month: string, delta: number): boolean {
+  return isSalesMonth(shiftMonth(month, delta))
 }
 
 /** Primeiro dia do mês e primeiro dia do mês seguinte, 'AAAA-MM-DD'. */

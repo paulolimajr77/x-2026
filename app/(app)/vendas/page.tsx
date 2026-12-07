@@ -5,7 +5,7 @@ import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
 import { loadSaleOptions } from '@/lib/sales/read'
-import { monthBounds, parseSalesParams } from '@/lib/sales/list-view'
+import { monthBounds, parseSalesParams, SALES_LIST_LIMIT } from '@/lib/sales/list-view'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 type SalesMonthRpcRow = {
@@ -103,6 +103,7 @@ export default async function SalesPage({
       <ClinicScope orgId={org.id}>
         <SalesView
           sales={sales}
+          truncated={sales.length >= SALES_LIST_LIMIT}
           summary={summary}
           state={state}
           today={today}

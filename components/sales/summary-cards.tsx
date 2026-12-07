@@ -5,7 +5,13 @@ import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { money, type Money } from '@/components/finance/shared'
-import { salesHref, shiftMonth, type SalesCard, type SalesParams } from '@/lib/sales/list-view'
+import {
+  canShiftMonth,
+  salesHref,
+  shiftMonth,
+  type SalesCard,
+  type SalesParams,
+} from '@/lib/sales/list-view'
 
 export type SalesSummary = {
   soldCents: number | null
@@ -59,13 +65,22 @@ export function SummaryCards({
   return (
     <div className="mb-[18px] flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2.5">
-        <Link
-          href={salesHref({ ...state, month: shiftMonth(state.month, -1) })}
-          aria-label={t('month.previous')}
-          className="inline-flex size-11 items-center justify-center rounded-lg border bg-card hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
-        >
-          <ChevronLeftIcon aria-hidden="true" />
-        </Link>
+        {canShiftMonth(state.month, -1) ? (
+          <Link
+            href={salesHref({ ...state, month: shiftMonth(state.month, -1) })}
+            aria-label={t('month.previous')}
+            className="inline-flex size-11 items-center justify-center rounded-lg border bg-card hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+          >
+            <ChevronLeftIcon aria-hidden="true" />
+          </Link>
+        ) : (
+          <span
+            aria-hidden="true"
+            className="inline-flex size-11 items-center justify-center rounded-lg border bg-card opacity-40"
+          >
+            <ChevronLeftIcon aria-hidden="true" />
+          </span>
+        )}
         <h2
           className="min-w-40 text-center text-[1.1em] font-semibold first-letter:uppercase"
           data-testid="sales-month"
@@ -73,13 +88,22 @@ export function SummaryCards({
         >
           {monthTitle(state.month, format.locale)}
         </h2>
-        <Link
-          href={salesHref({ ...state, month: shiftMonth(state.month, 1) })}
-          aria-label={t('month.next')}
-          className="inline-flex size-11 items-center justify-center rounded-lg border bg-card hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
-        >
-          <ChevronRightIcon aria-hidden="true" />
-        </Link>
+        {canShiftMonth(state.month, 1) ? (
+          <Link
+            href={salesHref({ ...state, month: shiftMonth(state.month, 1) })}
+            aria-label={t('month.next')}
+            className="inline-flex size-11 items-center justify-center rounded-lg border bg-card hover:bg-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+          >
+            <ChevronRightIcon aria-hidden="true" />
+          </Link>
+        ) : (
+          <span
+            aria-hidden="true"
+            className="inline-flex size-11 items-center justify-center rounded-lg border bg-card opacity-40"
+          >
+            <ChevronRightIcon aria-hidden="true" />
+          </span>
+        )}
         {state.month === today.slice(0, 7) ? null : (
           <Link
             href={salesHref({ ...state, month: today.slice(0, 7) })}

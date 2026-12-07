@@ -27,6 +27,7 @@ export type { SalesRow } from './sales-table'
 
 export function SalesView({
   sales,
+  truncated,
   summary,
   state,
   today,
@@ -38,6 +39,8 @@ export function SalesView({
   money: format,
 }: {
   sales: SalesRow[]
+  /** O banco devolveu o teto de linhas: o mês tem mais vendas do que a lista mostra. */
+  truncated: boolean
   summary: SalesSummary
   state: SalesParams
   today: string
@@ -54,7 +57,9 @@ export function SalesView({
   const router = useRouter()
   const [creating, setCreating] = useState(false)
   const [registered, setRegistered] = useState(false)
-  const [openSale, setOpenSale] = useState<SalesRow | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
+  // A linha aberta vem sempre da lista atual: depois de salvar e atualizar, o painel mostra o novo.
+  const openSale = sales.find((row) => row.saleId === openId) ?? null
 
   const { packages, plans } = splitByKind(sales)
   const ofKind = state.kind === 'package' ? packages : state.kind === 'plan' ? plans : sales
@@ -95,6 +100,12 @@ export function SalesView({
       {registered ? (
         <Alert variant="ok" className="mb-4" data-testid="sale-registered">
           {ts('registered')}
+        </Alert>
+      ) : null}
+
+      {truncated ? (
+        <Alert variant="warn" className="mb-4" data-testid="sales-truncated">
+          {t('truncated')}
         </Alert>
       ) : null}
 
@@ -187,7 +198,7 @@ export function SalesView({
             state={state}
             showMoney={showMoney}
             format={format}
-            onOpen={setOpenSale}
+            onOpen={(row) => setOpenId(row.saleId)}
           />
         )}
       </Card>
@@ -212,10 +223,10 @@ export function SalesView({
           format={format}
           canEdit={canEdit}
           canCancel={canCancel}
-          onClose={() => setOpenSale(null)}
+          onClose={() => setOpenId(null)}
           onSaved={() => router.refresh()}
           onCancelled={() => {
-            setOpenSale(null)
+            setOpenId(null)
             router.refresh()
           }}
         />

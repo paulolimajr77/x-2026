@@ -107,8 +107,26 @@ export type SalePanelData = {
   cancelled: boolean
   /** Atendimentos que a pessoa pode ver (a RLS da agenda decide). */
   appointments: SalePanelAppointment[]
-  /** A equipe ativa, para escolher o responsável. */
+  /** A equipe ativa (mais o responsável de agora), só para quem edita; senão vazia. */
   members: { id: string; name: string }[]
+  /** As parcelas; valor e vencimento nulos sem `sales.finance_view`. */
+  installments: SalePanelInstallment[]
+}
+
+export type SalePanelInstallment = {
+  n: number
+  count: number
+  state: 'paid' | 'overdue' | 'upcoming'
+  amountCents: number | null
+  dueDate: string | null
+}
+
+type InstallmentRow = {
+  n: number
+  count: number
+  state: SalePanelInstallment['state']
+  amount_cents: number | null
+  due_date: string | null
 }
 
 export type SalePanelResult = { ok: true; data: SalePanelData } | { ok: false; error: string }
@@ -148,7 +166,10 @@ export async function getSalePanelData(
   const client = await createSupabaseServerClient()
   if (!client) return { ok: false, error: 'forbidden' }
 
-  const [sale, appointments, directory] = await Promise.all([
+  // A equipe só é pedida a quem pode editar o responsável: quem só vê não a recebe.
+  const canEdit = (await checkPermission('sales.edit')).allowed
+
+  const [sale, appointments, installments, directory] = await Promise.all([
     client
       .from('sales')
       .select('id, kind, sold_on, valid_until, period_end, sales_owner_user_id, cancelled_at')
@@ -161,9 +182,10 @@ export async function getSalePanelData(
       .eq('organization_id', org.id)
       .eq('sale_id', saleId)
       .order('starts_at'),
-    client.rpc('org_directory', { p_org: org.id }),
+    client.rpc('sale_installments', { p_org: org.id, p_sale_id: saleId }),
+    canEdit ? client.rpc('org_directory', { p_org: org.id }) : Promise.resolve(null),
   ])
-  const failure = sale.error ?? appointments.error ?? directory.error
+  const failure = sale.error ?? appointments.error ?? installments.error ?? directory?.error
   if (failure) {
     logError(new Error(`sales panel: ${failure.code ?? ''} ${failure.message}`), {
       route: 'sales',
@@ -193,8 +215,10 @@ export async function getSalePanelData(
     names = new Map((services.data ?? []).map((s) => [s.id, s.name]))
   }
 
-  const members = ((directory.data ?? []) as DirectoryRow[])
-    .filter((d) => d.status === 'active')
+  // Só membros ativos podem ser escolhidos, mas o responsável de agora fica na lista mesmo que
+  // tenha saído: sem isso, salvar só a validade o apagaria em silêncio.
+  const members = ((directory?.data ?? []) as DirectoryRow[])
+    .filter((d) => d.status === 'active' || d.user_id === row.sales_owner_user_id)
     .map((d) => ({ id: d.user_id, name: d.display_name }))
 
   return {
@@ -214,6 +238,13 @@ export async function getSalePanelData(
         serviceName: names.get(a.service_id) ?? '',
       })),
       members,
+      installments: ((installments.data ?? []) as InstallmentRow[]).map((i) => ({
+        n: i.n,
+        count: i.count,
+        state: i.state,
+        amountCents: i.amount_cents === null ? null : Number(i.amount_cents),
+        dueDate: i.due_date,
+      })),
     },
   }
 }

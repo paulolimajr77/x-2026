@@ -1,6 +1,7 @@
 'use client'
-// Painel lateral da venda (abre pela linha da lista). Mostra os dados, as cobranças (o mesmo
-// resumo do Financeiro), os atendimentos da venda e, para quem pode, a edição de responsável e
+// Painel lateral da venda (abre pela linha da lista). Mostra os dados, as cobranças (de
+// public.sale_installments: sem nome do paciente nem total da venda; valor e vencimento só com
+// sales.finance_view), os atendimentos da venda e, para quem pode, a edição de responsável e
 // validade e o cancelamento com confirmação. O paciente segue o que a lista já escondeu: nome
 // nulo vira "Paciente restrito".
 import { useLocale, useTranslations } from 'next-intl'
@@ -13,7 +14,6 @@ import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Input } from '@/components/ui/input'
 import { fullDay, money, type Money } from '@/components/finance/shared'
-import { getSaleSummary, type SaleSummaryResult } from '@/lib/finance/actions'
 import { getSalePanelData, updateSaleDetails, type SalePanelResult } from '@/lib/sales/list-actions'
 import { CancelSaleDialog } from './cancel-sale-dialog'
 import type { SalesRow } from './sales-table'
@@ -36,21 +36,6 @@ const ERROR_KEYS: Record<
   invalidValue: 'errors.invalidValue',
   saleCancelled: 'errors.saleCancelled',
   invalidOwner: 'errors.invalidOwner',
-  invalidReference: 'errors.invalidReference',
-}
-
-const FINANCE_ERROR_KEYS: Record<
-  string,
-  | 'errors.clinicChanged'
-  | 'errors.forbidden'
-  | 'errors.generic'
-  | 'errors.notFound'
-  | 'errors.invalidReference'
-> = {
-  clinicChanged: 'errors.clinicChanged',
-  forbidden: 'errors.forbidden',
-  generic: 'errors.generic',
-  notFound: 'errors.notFound',
   invalidReference: 'errors.invalidReference',
 }
 
@@ -90,8 +75,9 @@ export function SalePanel({
   const tf = useTranslations('finance')
   const locale = useLocale()
   const clinic = useRenderedClinic()
-  const [summary, setSummary] = useState<SaleSummaryResult | null>(null)
   const [data, setData] = useState<SalePanelResult | null>(null)
+  // Sobe a cada gravação: o painel busca de novo e mostra o que acabou de ser salvo.
+  const [reload, setReload] = useState(0)
   const [confirming, setConfirming] = useState(false)
   const [editError, setEditError] = useState<string | null>(null)
   const [editSaved, setEditSaved] = useState(false)
@@ -99,24 +85,17 @@ export function SalePanel({
 
   useEffect(() => {
     let current = true
-    void getSaleSummary(clinic, sale.saleId).then((next) => {
-      if (current) setSummary(next)
-    })
     void getSalePanelData(clinic, sale.saleId).then((next) => {
       if (current) setData(next)
     })
     return () => {
       current = false
     }
-  }, [clinic, sale.saleId])
+  }, [clinic, sale.saleId, reload])
 
   const message = (code: string) => {
     const key = ERROR_KEYS[code]
     return key ? ts(key) : ts('errors.generic')
-  }
-  const financeMessage = (code: string) => {
-    const key = FINANCE_ERROR_KEYS[code]
-    return key ? tf(key) : tf('errors.generic')
   }
 
   const detail = data?.ok ? data.data : null
@@ -140,6 +119,7 @@ export function SalePanel({
       })
       if (result.ok) {
         setEditSaved(true)
+        setReload((value) => value + 1)
         onSaved()
       } else {
         setEditError(result.error)
@@ -200,15 +180,13 @@ export function SalePanel({
             <h3 className="text-xs font-bold text-muted-foreground uppercase">
               {t('panel.installmentsTitle')}
             </h3>
-            {summary === null ? (
+            {data === null ? (
               <p className="text-sm text-muted-foreground">{t('panel.installmentsLoading')}</p>
             ) : null}
-            {summary && !summary.ok ? (
-              <Alert variant="danger">{financeMessage(summary.error)}</Alert>
-            ) : null}
-            {summary?.ok && summary.sale.installments.length > 0 ? (
+            {data && !data.ok ? <Alert variant="danger">{message(data.error)}</Alert> : null}
+            {detail && detail.installments.length > 0 ? (
               <ul className="flex flex-col gap-2 text-sm">
-                {summary.sale.installments.map((installment, index) => (
+                {detail.installments.map((installment, index) => (
                   <li
                     key={`${installment.n}-${index}`}
                     className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 rounded-lg border p-2.5"
@@ -219,15 +197,15 @@ export function SalePanel({
                         count: installment.count,
                       })}{' '}
                       · {tf(`sale.states.${installment.state}`)}
-                      {installment.due_date
+                      {installment.dueDate
                         ? ` · ${tf('sale.installmentDue', {
-                            date: fullDay(installment.due_date, format.locale),
+                            date: fullDay(installment.dueDate, format.locale),
                           })}`
                         : ''}
                     </span>
-                    {installment.amount_cents !== undefined ? (
+                    {showMoney && installment.amountCents !== null ? (
                       <span className="font-semibold text-ink">
-                        {money(installment.amount_cents, format)}
+                        {money(installment.amountCents, format)}
                       </span>
                     ) : null}
                   </li>
