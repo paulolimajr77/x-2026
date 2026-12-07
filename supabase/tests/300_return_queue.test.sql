@@ -6,7 +6,7 @@
 -- A x B e o registro de auditoria.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(39);
+select plan(50);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -343,6 +343,69 @@ select pg_temp.act_as('07');
 select is(
   (select count(*)::int from public.patient_contact_logs),
   0, 'usuário de B não vê contato de paciente de A');
+
+-- ===========================================================================
+-- (l2) escrita cruzada, alcance "só os meus", privilégios e dados no limite (revisão cega)
+-- ===========================================================================
+select pg_temp.act_as('07');
+select throws_ok(
+  $$ select public.log_patient_contact(pg_temp.a(), pg_temp.pid('01'), 'phone', null) $$,
+  '42501', null, 'usuário de B não registra contato em paciente de A');
+select throws_ok(
+  $$ select public.set_patient_next_contact(pg_temp.a(), pg_temp.pid('01'),
+       pg_temp.lisbon_day(5)) $$,
+  'P0002', 'patient_not_found', 'usuário de B não marca próximo contato em paciente de A');
+
+select pg_temp.act_as('04');
+select throws_ok(
+  $$ select public.log_patient_contact(pg_temp.a(), pg_temp.pid('01'), 'phone', null) $$,
+  '42501', null, '"só os meus" não registra contato em paciente alheio');
+select throws_ok(
+  $$ select public.set_patient_next_contact(pg_temp.a(), pg_temp.pid('01'),
+       pg_temp.lisbon_day(5)) $$,
+  'P0002', 'patient_not_found', '"só os meus" não marca próximo contato em paciente alheio');
+select lives_ok(
+  $$ select public.log_patient_contact(pg_temp.a(), pg_temp.pid('a4'), 'phone', null) $$,
+  '"só os meus" registra contato em paciente dele');
+select lives_ok(
+  $$ select public.set_patient_next_contact(pg_temp.a(), pg_temp.pid('a4'),
+       pg_temp.lisbon_day(5)) $$,
+  '"só os meus" marca próximo contato em paciente dele');
+
+select ok(
+  not has_function_privilege('anon', 'public.log_patient_contact(uuid, uuid, text, text)', 'EXECUTE')
+  and not has_function_privilege('anon',
+        'public.set_patient_next_contact(uuid, uuid, date)', 'EXECUTE'),
+  'anon não executa registrar contato nem marcar próximo contato');
+
+select pg_temp.act_as('02');
+insert into public.patient_contact_logs
+  (organization_id, patient_id, channel, contacted_at, created_by)
+values (pg_temp.a(), pg_temp.pid('01'), 'phone', timestamptz '2000-01-01', pg_temp.usr('03'));
+select ok(
+  (select created_by = pg_temp.usr('02') and contacted_at > now() - interval '2 minutes'
+     from public.patient_contact_logs
+    where organization_id = pg_temp.a() and patient_id = pg_temp.pid('01') and channel = 'phone'),
+  'insert direto não forja autoria nem instante');
+
+-- Atendimento "realizado" com data futura não é visita: o paciente fica fora da fila.
+reset role;
+insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
+    starts_at, duration_min, charge_kind, status)
+values (pg_temp.a(), pg_temp.pid('a1'), 'e3000000-0000-4000-8000-0000000000a1', pg_temp.usr('02'),
+   now() + interval '5 days', 30, 'courtesy', 'done');
+select pg_temp.act_as('02');
+select is_empty(
+  $$ select 1 from public.return_queue(pg_temp.a()) where patient_id = pg_temp.pid('a1') $$,
+  'visita realizada no futuro não entra na fila');
+select throws_ok(
+  $$ select public.set_patient_next_contact(pg_temp.a(), pg_temp.pid('a2'),
+       pg_temp.lisbon_day(5)) $$,
+  'P0002', 'patient_not_found', 'paciente arquivado não recebe próximo contato');
+select throws_ok(
+  $$ select public.set_patient_next_contact(pg_temp.a(), pg_temp.pid('60'),
+       pg_temp.lisbon_day(2200)) $$,
+  '22023', 'invalid_day', 'data a mais de cinco anos é recusada');
 
 -- ===========================================================================
 -- (m) registro de auditoria
