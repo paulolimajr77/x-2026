@@ -14,6 +14,7 @@ import ptPT from '@/messages/pt-PT.json'
 import * as account from '@/lib/account/actions'
 import * as agenda from '@/lib/agenda/actions'
 import * as blocks from '@/lib/agenda/block-actions'
+import * as statusReasons from '@/lib/agenda/status-reasons'
 import { saveAppearance } from '@/lib/appearance/actions'
 import * as clinic from '@/lib/clinic/actions'
 import * as hours from '@/lib/clinic/hours-actions'
@@ -100,6 +101,14 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     getAppointmentSaleOptions: (o) => agenda.getAppointmentSaleOptions(o, ID),
     moveAppointmentToSale: (o) => agenda.moveAppointmentToSale(o, ID, ID, ANY),
     moveAppointment: (o) => agenda.moveAppointment(o, ID, ANY),
+  },
+  'lib/agenda/status-reasons.ts': {
+    listStatusReasons: (o) => statusReasons.listStatusReasons(o),
+    addStatusReason: (o) => statusReasons.addStatusReason(o, ANY),
+    renameStatusReason: (o) => statusReasons.renameStatusReason(o, ID, 'Chuva'),
+    setStatusReasonApplies: (o) => statusReasons.setStatusReasonApplies(o, ID, true, false),
+    setStatusReasonActive: (o) => statusReasons.setStatusReasonActive(o, ID, false),
+    moveStatusReason: (o) => statusReasons.moveStatusReason(o, ID, 'up'),
   },
   'lib/agenda/block-actions.ts': {
     createBlocks: (o) => blocks.createBlocks(o, ANY, form()),

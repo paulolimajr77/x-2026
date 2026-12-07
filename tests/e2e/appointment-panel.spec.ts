@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
 import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
-import { accept, dismiss, expectConfirm } from './helpers/confirm'
+import { accept, dismiss, expectConfirm, confirmModal } from './helpers/confirm'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -176,7 +176,9 @@ test('Desmarcado tira a receita do financeiro; o lembrete não cita o serviço',
   await dismiss(page)
   await expect(page.getByTestId('appointment-status')).not.toHaveText(a.status.cancelled)
   await panel.getByRole('radio', { name: a.status.cancelled, exact: true }).click()
-  await accept(page, ptPT.confirmations.appointmentCancel.yes)
+  // Desmarcar pede o motivo (1.27).
+  await confirmModal(page).getByRole('radio', { name: 'Outro', exact: true }).click()
+  await accept(page, a.reason.save)
   await expect(page.getByTestId('appointment-status-result')).toContainText(a.status.cancelled)
   await expect(page.getByTestId('appointment-status')).toHaveText(a.status.cancelled)
   await expect(page.getByTestId('appointment-charge')).not.toContainText(p.pending)

@@ -3,6 +3,7 @@
 // profissionais por SQL. Março e abril de 2027, datas fixas.
 import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
+import { accept, confirmModal } from './helpers/confirm'
 import { db } from './helpers/db'
 import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
 
@@ -237,6 +238,9 @@ test('o profissional agenda pela lista de pacientes, só para si, no celular', a
   // Mais opções: lançar já como Falta.
   await p.getByRole('button', { name: s.more, exact: true }).click()
   await p.getByRole('radio', { name: ptPT.agenda.status.no_show, exact: true }).click()
+  // A janela do motivo (1.27).
+  await confirmModal(page).getByRole('radio', { name: 'Esqueceu', exact: true }).click()
+  await accept(page, ptPT.agenda.reason.save)
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
   )

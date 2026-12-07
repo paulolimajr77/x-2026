@@ -2224,7 +2224,11 @@
         "appointmentNotFound": "Atendimento não encontrado. Recarregue a página.",
         "patientNotVisible": "Este profissional não tem acesso a este paciente.",
         "patientArchived": "Este paciente foi excluído (arquivado). Não é possível marcar nem reabrir atendimentos para ele.",
-        "singleNotSold": "Este serviço não é vendido avulso: use um pacote ou cortesia."
+        "singleNotSold": "Este serviço não é vendido avulso: use um pacote ou cortesia.",
+        "pickReason": "Escolha o motivo.",
+        "noteTooLong": "A observação passa de 200 caracteres.",
+        "reasonRequired": "Escolha o motivo.",
+        "reasonInvalid": "Esse motivo não vale mais. Escolha outro."
       }
     },
     "reminder": {
@@ -2433,6 +2437,24 @@
       "free": "{time}, {column}: livre",
       "busy": "{time}, {column}: {patient}",
       "moving": "Movendo {patient}: {time}, {column}. Espaço solta, Esc cancela."
+    },
+    "reason": {
+      "none": "Sem motivo registrado",
+      "titleNoShow": "Marcar como Falta",
+      "titleCancelled": "Desmarcar atendimento",
+      "summary": "{patient} · {date} às {time}",
+      "chargeStays": "A cobrança do atendimento continua.",
+      "inReports": "Aparece como Falta nos relatórios.",
+      "label": "Motivo",
+      "required": "obrigatório",
+      "note": "Observação (opcional)",
+      "noteHint": "Não registre diagnóstico ou dado de saúde aqui.",
+      "noteCount": "{count} de {max}",
+      "save": "Salvar",
+      "loading": "Carregando os motivos…",
+      "empty": "Nenhum motivo ativo para esta situação. Cadastre em Configurações › Horários.",
+      "loadError": "Não foi possível carregar os motivos.",
+      "change": "Trocar o motivo"
     }
   },
   "finance": {
@@ -3216,6 +3238,16 @@
       "title": "Mudar a situação",
       "text": "Marcar o atendimento de «{patient}» em {date} às {time} como {status}?",
       "yes": "Confirmar"
+    },
+    "reasonArchive": {
+      "title": "Arquivar motivo",
+      "text": "O motivo «{name}» deixa de aparecer ao marcar Falta ou Desmarcado. Os registros antigos continuam com ele.",
+      "yes": "Arquivar"
+    },
+    "reasonRestore": {
+      "title": "Reativar motivo",
+      "text": "O motivo «{name}» volta a aparecer ao marcar Falta ou Desmarcado.",
+      "yes": "Reativar"
     }
   },
   "priceBreakdown": {
@@ -3231,6 +3263,36 @@
       "pack": "Aqui o total é o valor do pack pronto definido no serviço.",
       "tier": "Aqui o total vem da tabela de faixas de desconto do serviço.",
       "manual": "Aqui o desconto foi alterado à mão na venda."
+    }
+  },
+  "statusReasons": {
+    "title": "Motivos de falta e desmarcação",
+    "hint": "Aparecem ao marcar Falta ou Desmarcado. O motivo é obrigatório.",
+    "add": "Adicionar motivo",
+    "name": "Motivo",
+    "noShow": "Falta",
+    "cancelled": "Desmarcado",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "rename": "Renomear",
+    "renameLabel": "Renomear {name}",
+    "archive": "Arquivar",
+    "archiveLabel": "Arquivar {name}",
+    "restore": "Reativar",
+    "restoreLabel": "Reativar {name}",
+    "up": "Subir {name}",
+    "down": "Descer {name}",
+    "appliesLabel": "{name}: vale para {situation}",
+    "archived": "Arquivados",
+    "errors": {
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+      "forbidden": "Você não tem permissão para esta ação.",
+      "generic": "Não foi possível salvar. Tente de novo.",
+      "invalidValue": "Valor inválido.",
+      "invalidLabel": "Escreva o motivo, com até 60 caracteres.",
+      "noSituation": "O motivo precisa valer para Falta, Desmarcado ou os dois.",
+      "duplicate": "Já existe um motivo ativo com esse texto.",
+      "tooMany": "São no máximo 30 motivos ativos. Arquive um antes."
     }
   }
 }

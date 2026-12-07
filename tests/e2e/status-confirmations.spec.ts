@@ -4,7 +4,7 @@
 // de cada tela.
 import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
-import { accept, dismiss, expectConfirm } from './helpers/confirm'
+import { accept, confirmModal, dismiss, expectConfirm } from './helpers/confirm'
 import { db } from './helpers/db'
 import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
 
@@ -108,7 +108,11 @@ test('situação do atendimento: janela em cada troca e quem executou na tela', 
     expect(await statusOf()).toBe(before)
     await radio.click()
     await expectConfirm(page, a.status[status])
-    await accept(page, c.appointmentStatus.yes)
+    if (status === 'no_show') {
+      // Falta pede o motivo (1.27).
+      await confirmModal(page).getByRole('radio', { name: 'Esqueceu', exact: true }).click()
+      await accept(page, a.reason.save)
+    } else await accept(page, c.appointmentStatus.yes)
     await expect(page.getByTestId('appointment-status-author')).toContainText(
       `${a.status[status]} por Ana Gestora em`,
       { timeout: 20_000 },

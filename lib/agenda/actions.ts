@@ -36,6 +36,7 @@ import {
 } from './schema'
 import { loadSlotContext } from './slot-context'
 import { slotIssues, type SlotIssue } from './slots'
+import { cleanNote, needsReason } from './status-reason'
 import { toUtc } from './time'
 import { clockTime, isAgendaView } from './view'
 
@@ -86,6 +87,8 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['invalid_professional', 'invalidProfessional'],
   ['invalid_sales_owner', 'invalidOwner'],
   ['status_via_record', 'statusViaRecord'],
+  ['status_reason_required', 'reasonRequired'],
+  ['status_reason_invalid', 'reasonInvalid'],
   ['charge_already_paid', 'chargeAlreadyPaid'],
   ['single_not_sold', 'singleNotSold'],
   ['appointment_changed', 'appointmentChanged'],
@@ -217,6 +220,8 @@ export async function createAppointment(
       starts_at: startsAt.toISOString(),
       duration_min: input.durationMin,
       status: input.initialStatus,
+      status_reason_id: input.statusReasonId,
+      status_reason: input.statusNote,
       charge_kind: input.chargeKind,
       price_cents: input.priceCents,
       sale_id: input.saleId,
@@ -377,20 +382,35 @@ export async function getAppointmentDetail(
   }
 }
 
-/** Agendado, Realizado, Desmarcado ou Falta. O nível e o alcance são do banco. */
+/**
+ * Agendado, Realizado, Desmarcado ou Falta. Desmarcado e Falta levam o motivo (e a observação
+ * opcional). O nível, o alcance e a validade do motivo são do banco.
+ */
 export async function setAppointmentStatus(
   renderedOrgId: string,
   appointmentId: string,
   status: string,
+  reason?: { reasonId: string; note: string },
 ): Promise<PanelResult> {
   const ctx = await writing(renderedOrgId, 'agenda.change_status', appointmentId)
   if (ctx.refusal !== null) return no(ctx.refusal)
   if (!(APPOINTMENT_STATUSES as readonly string[]).includes(status)) return no('invalidValue')
+  let reasonId: string | null = null
+  let note: string | null = null
+  if (needsReason(status)) {
+    if (!reason?.reasonId) return no('reasonRequired')
+    if (!UUID.test(reason.reasonId)) return no('reasonInvalid')
+    const cleaned = cleanNote(String(reason.note ?? ''))
+    if (cleaned === undefined) return no('invalidValue')
+    reasonId = reason.reasonId
+    note = cleaned
+  }
   const { error } = await ctx.client.rpc('set_appointment_status', {
     p_org: ctx.org.id,
     p_id: appointmentId,
     p_status: status,
-    p_reason: null,
+    p_reason_id: reasonId,
+    p_note: note,
   })
   return error ? no(dbKey(error, ctx.org.id)) : done()
 }
@@ -459,6 +479,12 @@ export async function updateAppointment(
     charge = { charge_kind: 'single', price_cents: price, sale_id: null }
   }
 
+  // Trocar para Falta ou Desmarcado pede o motivo; sem trocar, o que está gravado fica.
+  const statusChanged = input.status !== current.status
+  if (statusChanged && needsReason(input.status) && !input.statusReasonId) {
+    return refuse('review', { fieldErrors: { reason: 'pickReason' } })
+  }
+
   // Dia e hora iguais: fica o mesmo instante (na hora repetida do horário de verão, recalcular
   // poderia mover o atendimento sem ninguém pedir).
   const local = localParts(new Date(current.starts_at), org.timezone)
@@ -510,7 +536,13 @@ export async function updateAppointment(
       ...charge,
       sales_owner_user_id: input.salesOwnerId,
       notes: input.notes,
-      ...(input.status === current.status ? {} : { status: input.status, status_reason: null }),
+      ...(statusChanged
+        ? {
+            status: input.status,
+            status_reason_id: input.statusReasonId,
+            status_reason: input.statusNote,
+          }
+        : {}),
     })
     .eq('id', appointmentId)
     .eq('organization_id', org.id)

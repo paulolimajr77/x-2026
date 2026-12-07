@@ -132,6 +132,8 @@ describe('createAppointment', () => {
         starts_at: '2027-03-15T10:00:00.000Z',
         duration_min: 60,
         status: 'scheduled',
+        status_reason_id: null,
+        status_reason: null,
         charge_kind: 'single',
         price_cents: 15000,
         sale_id: null,

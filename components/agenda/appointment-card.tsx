@@ -4,6 +4,7 @@ import { cardBadge } from '@/lib/agenda/badges'
 import type { AgendaAppointment } from '@/lib/agenda/read'
 import { clockTime, shortName, type Professional } from '@/lib/agenda/view'
 import { cn } from '@/lib/utils'
+import { reasonLine } from '@/lib/agenda/status-reason'
 import { useDragCard } from './dnd-layer'
 import { StatusBadge, useBadgeName } from './status-badge'
 
@@ -49,10 +50,11 @@ export function AppointmentCard({
   const time = clockTime(a.startMin)
   const faded = a.status === 'cancelled' || a.status === 'no_show'
   const status = faded ? t(`status.${a.status}`) : null
+  const reason = reasonLine(a.status, a.reason, t)
   const charge = a.session
     ? t('charge.packageSession', { number: a.session.number, total: a.session.total })
     : t(`charge.${a.charge}`)
-  const full = [status, `${time} ${a.patient}`, a.service, professional.name, charge]
+  const full = [reason ?? status, `${time} ${a.patient}`, a.service, professional.name, charge]
     .filter(Boolean)
     .join(' · ')
   // O selo não recebe o mouse: o nome dele vai na dica do cartão (falta e desmarcado já estão).

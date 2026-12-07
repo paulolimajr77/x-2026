@@ -51,6 +51,8 @@ describe('readAppointmentForm', () => {
         durationMin: 60,
         roomId: null,
         initialStatus: 'scheduled',
+        statusReasonId: null,
+        statusNote: null,
         notes: null,
         salesOwnerId: null,
         confirmIssues: false,
@@ -104,14 +106,40 @@ describe('readAppointmentForm', () => {
     expect(errors({ status: 'confirmed' })).toEqual({ form: 'invalidValue' })
     expect(errors({ notes: 'x'.repeat(1001) })).toEqual({ notes: 'notesTooLong' })
     const result = readAppointmentForm(
-      form({ status: 'no_show', notes: '  veio atrasada ', confirm_issues: '1' }),
+      form({
+        status: 'no_show',
+        status_reason_id: SALE,
+        status_note: ' sem aviso ',
+        notes: '  veio atrasada ',
+        confirm_issues: '1',
+      }),
       'pt-PT',
     )
     expect(result.ok && result.value).toMatchObject({
       initialStatus: 'no_show',
+      statusReasonId: SALE,
+      statusNote: 'sem aviso',
       notes: 'veio atrasada',
       confirmIssues: true,
     })
+  })
+})
+
+describe('readAppointmentForm: motivo da situação (1.27)', () => {
+  it('Falta e Desmarcado pedem motivo; as outras situações o ignoram', () => {
+    expect(errors({ status: 'no_show' })).toEqual({ reason: 'pickReason' })
+    expect(errors({ status: 'cancelled' })).toEqual({ reason: 'pickReason' })
+    const result = readAppointmentForm(
+      form({ status: 'done', status_reason_id: SALE, status_note: 'x' }),
+      'pt-PT',
+    )
+    expect(result.ok && result.value).toMatchObject({ statusReasonId: null, statusNote: null })
+  })
+
+  it('observação do motivo até 200 caracteres', () => {
+    expect(
+      errors({ status: 'no_show', status_reason_id: SALE, status_note: 'x'.repeat(201) }),
+    ).toEqual({ reason: 'noteTooLong' })
   })
 })
 
