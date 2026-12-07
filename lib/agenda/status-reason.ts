@@ -29,7 +29,8 @@ export function reasonsFor(list: StatusReason[], status: ReasonStatus): StatusRe
 
 /** Observação aparada; só espaços = nula. `undefined` = grande demais. */
 export function cleanNote(raw: string): string | null | undefined {
-  const note = raw.trim()
+  // O formulário envia a quebra de linha como CR+LF: conta como um caractere, como na tela.
+  const note = raw.replace(/\r\n/g, '\n').trim()
   if (note.length > NOTE_MAX) return undefined
   return note || null
 }

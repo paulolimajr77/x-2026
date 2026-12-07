@@ -49,6 +49,13 @@ describe('cleanNote', () => {
     expect(cleanNote('   ')).toBeNull()
   })
 
+  it('quebra de linha do formulário conta uma vez só', () => {
+    const crlf = String.fromCharCode(13, 10)
+    const lf = String.fromCharCode(10)
+    const typed = ['x'.repeat(100), 'y'.repeat(99)]
+    expect(cleanNote(typed.join(crlf))).toBe(typed.join(lf))
+  })
+
   it('até 200 caracteres', () => {
     expect(cleanNote('x'.repeat(200))).toBe('x'.repeat(200))
     expect(cleanNote('x'.repeat(201))).toBeUndefined()

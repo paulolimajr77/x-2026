@@ -64,6 +64,10 @@ export function StatusReasonsCard({
   const save = (reason: StatusReason, value: ReasonInput) =>
     run(
       async () => {
+        // Confere tudo antes de gravar a primeira parte, para não salvar pela metade.
+        if (!value.appliesNoShow && !value.appliesCancelled) {
+          return { ok: false, error: 'noSituation' }
+        }
         if (value.label.trim() !== reason.label) {
           const renamed = await renameStatusReason(clinic, reason.id, value.label)
           if (!renamed.ok) return renamed

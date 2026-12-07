@@ -35,6 +35,7 @@ export function StatusReasonDialog({
   date,
   time,
   pending = false,
+  creating = false,
   onClose,
   onConfirm,
 }: {
@@ -45,6 +46,8 @@ export function StatusReasonDialog({
   date: string
   time: string
   pending?: boolean
+  /** No Agendar ainda não há atendimento nem cobrança de que falar. */
+  creating?: boolean
   onClose: () => void
   onConfirm: (choice: ReasonChoice) => void
 }) {
@@ -96,7 +99,7 @@ export function StatusReasonDialog({
           <DialogDescription asChild>
             <div className="flex flex-col gap-1">
               {summary ? <p className="font-bold text-ink">{summary}</p> : null}
-              {status === 'no_show' ? (
+              {creating ? null : status === 'no_show' ? (
                 <>
                   <p>{t('chargeStays')}</p>
                   <p>{t('inReports')}</p>

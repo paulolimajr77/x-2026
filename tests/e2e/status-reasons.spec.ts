@@ -187,6 +187,24 @@ test('Configurações › Horários: criar, editar, arquivar e reativar um motiv
   await dismiss(page)
 })
 
+test('Editar: trocar para Desmarcado abre a janela e dá para trocar o motivo', async ({ page }) => {
+  await login(page)
+  const panel = await openAppointment(page, '2027-03-15')
+  await panel.getByRole('button', { name: a.panel.edit, exact: true }).click()
+  const form = page.getByTestId('side-panel').last()
+  await form.getByRole('button', { name: a.schedule.more, exact: true }).click()
+  await form.getByRole('radio', { name: a.status.cancelled, exact: true }).click()
+  await option(page, 'Outro').click()
+  await accept(page, r.save)
+  await form.getByRole('button', { name: r.change, exact: true }).click()
+  await option(page, 'Problema de saúde').click()
+  await accept(page, r.save)
+  await form.getByRole('button', { name: a.panel.editForm.save, exact: true }).click()
+  await expect
+    .poll(async () => (await rowOf()).label, { timeout: 20_000 })
+    .toBe('Problema de saúde')
+})
+
 test('celular (390 px): a janela do motivo cabe e os alvos têm 44 px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 })
   await login(page)

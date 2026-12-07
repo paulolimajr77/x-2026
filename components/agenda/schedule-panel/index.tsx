@@ -420,6 +420,16 @@ export function SchedulePanel({
                     hint={reason ? `${tr('label')}: ${reason.label}` : undefined}
                   />
                 ) : null}
+                {reason && needsReason(status) ? (
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="self-start max-desk:min-h-11"
+                    onClick={() => setAsking(status)}
+                  >
+                    {tr('change')}
+                  </Button>
+                ) : null}
                 {state.fieldErrors.reason ? (
                   <FieldError>{errorText(state.fieldErrors.reason)}</FieldError>
                 ) : null}
@@ -453,6 +463,7 @@ export function SchedulePanel({
       {asking ? (
         <StatusReasonDialog
           status={asking}
+          creating
           patient={patient?.full_name ?? null}
           date={date}
           time={time}

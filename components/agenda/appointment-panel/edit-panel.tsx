@@ -14,6 +14,7 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion'
 import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
@@ -282,6 +283,16 @@ export function EditPanel({
                   options={APPOINTMENT_STATUSES.map((value) => ({ value, label: ts(value) }))}
                   hint={reason ? `${tr('label')}: ${reason.label}` : undefined}
                 />
+              ) : null}
+              {reason && needsReason(status) ? (
+                <Button
+                  type="button"
+                  variant="link"
+                  className="self-start max-desk:min-h-11"
+                  onClick={() => setAsking(status)}
+                >
+                  {tr('change')}
+                </Button>
               ) : null}
               {fieldError('reason') ? <FieldError>{fieldError('reason')}</FieldError> : null}
               <Field>
