@@ -164,14 +164,20 @@ select is(app.sale_payment_status(pg_temp.b(), pg_temp.sid('01')), null::text,
 select pg_temp.act_as('1');
 set local role authenticated;
 
+-- A função não é chamável pela sessão: o que a lista e a ficha devolvem é comparado como dono.
+create temp table listed as select m.sale_id, m.status from public.sales_month(pg_temp.a(), '2030-06-01') m;
+create temp table charted as
+  select p.sale_id, p.status from public.patient_sales(pg_temp.a(), 'f3800000-0000-4000-8000-0000000000a1') p;
+reset role;
 select is(
-  (select count(*)::integer from public.sales_month(pg_temp.a(), '2030-06-01') m
+  (select count(*)::integer from listed m
     where m.status is distinct from app.sale_payment_status(pg_temp.a(), m.sale_id)),
   0, 'a lista de vendas usa a mesma situação');
 select is(
-  (select count(*)::integer from public.patient_sales(pg_temp.a(), 'f3800000-0000-4000-8000-0000000000a1') p
+  (select count(*)::integer from charted p
     where p.status is distinct from app.sale_payment_status(pg_temp.a(), p.sale_id)),
   0, 'a ficha usa a mesma situação');
+set local role authenticated;
 select is(
   (select array_agg(p.status order by p.sold_on)
      from public.patient_sales(pg_temp.a(), 'f3800000-0000-4000-8000-0000000000a1') p),

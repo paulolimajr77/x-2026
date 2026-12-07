@@ -1907,7 +1907,8 @@
       "status_sale_open": "Em aberto",
       "status_sale_cancelled": "Cancelada",
       "printNow": "Imprimir",
-      "printedAt": "Impresso em {when}"
+      "printedAt": "Impresso em {when}",
+      "status_sale_no_charge": "Sem cobrança"
     },
     "return": {
       "breadcrumb": "Atendimento / Pacientes / Precisam de retorno",

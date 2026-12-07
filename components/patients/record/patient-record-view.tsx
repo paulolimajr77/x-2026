@@ -117,6 +117,7 @@ const STATUS_VARIANT: Record<string, 'brand' | 'ok' | 'warn' | 'danger' | 'neutr
   sale_paid: 'ok',
   sale_open: 'warn',
   sale_cancelled: 'neutral',
+  sale_no_charge: 'neutral',
   pending: 'warn',
   no_show: 'warn',
   overdue: 'danger',

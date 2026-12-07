@@ -31,7 +31,7 @@ type PatientSaleRow = {
   remaining: number
   total_cents: number | string | null
   open_cents: number | string | null
-  status: 'paid' | 'open' | 'cancelled'
+  status: 'paid' | 'open' | 'cancelled' | 'no_charge'
   owner_name: string | null
 }
 
