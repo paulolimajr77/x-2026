@@ -1,0 +1,108 @@
+// Parâmetros, agrupamentos e rótulos da tela "Precisam de retorno" (tarefa 1.13). Módulo puro:
+// serve à página, ao painel e aos testes. As faixas vêm de returnBucket; a conta dos dias é a
+// mesma da lista de pacientes (dias civis no fuso da clínica).
+import { daysSince } from './last-visit'
+import type { ReturnBucket } from './return'
+
+export const RETURN_VIEWS = ['queue', 'board'] as const
+export type ReturnView = (typeof RETURN_VIEWS)[number]
+
+/** Ordem dos chips na tela. `queue` = 60_90 + 90_plus; os demais são a própria faixa. */
+export const RETURN_CHIPS = ['queue', '90_plus', '60_90', '30_60', '0_30', 'inactive'] as const
+export type ReturnChip = (typeof RETURN_CHIPS)[number]
+
+export type ReturnParams = {
+  view: ReturnView
+  chip: ReturnChip
+  q: string
+  professional: string | null
+}
+
+/** Teto da busca na fila: o nome cabe inteiro e a URL não cresce à toa. */
+export const RETURN_QUERY_MAX = 80
+
+// UUID v1–v5, em qualquer caixa (o retorno é sempre em minúsculas).
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+const single = (value: string | string[] | undefined): string | null =>
+  typeof value === 'string' ? value : null
+
+function isView(value: string | null): value is ReturnView {
+  return value !== null && (RETURN_VIEWS as readonly string[]).includes(value)
+}
+
+function isChip(value: string | null): value is ReturnChip {
+  return value !== null && (RETURN_CHIPS as readonly string[]).includes(value)
+}
+
+/**
+ * O que vem da URL. Qualquer valor inválido, repetido (array) ou vazio cai no padrão de cada
+ * campo; a busca é aparada e cortada em RETURN_QUERY_MAX; o profissional só vale como UUID.
+ */
+export function parseReturnParams(
+  raw: Record<string, string | string[] | undefined>,
+): ReturnParams {
+  const view = single(raw.view)
+  const chip = single(raw.chip)
+  const q = single(raw.q)
+  const professional = single(raw.professional)
+  return {
+    view: isView(view) ? view : 'queue',
+    chip: isChip(chip) ? chip : 'queue',
+    q: q === null ? '' : q.trim().slice(0, RETURN_QUERY_MAX),
+    professional:
+      professional !== null && UUID.test(professional) ? professional.toLowerCase() : null,
+  }
+}
+
+/** Separa a fila em "Já têm atendimento marcado" e "Precisam de contato", mantendo a ordem. */
+export function groupReturnRows<T extends { has_future_appointment: boolean }>(
+  rows: readonly T[],
+): { scheduled: T[]; needContact: T[] } {
+  const scheduled: T[] = []
+  const needContact: T[] = []
+  for (const row of rows) {
+    if (row.has_future_appointment) scheduled.push(row)
+    else needContact.push(row)
+  }
+  return { scheduled, needContact }
+}
+
+/** O recorte do chip: `queue` soma 60_90 e 90_plus; os demais são a própria faixa. */
+export function filterReturnRows<T extends { bucket: ReturnBucket | null }>(
+  rows: readonly T[],
+  chip: ReturnChip,
+): T[] {
+  if (chip === 'queue') {
+    return rows.filter((row) => row.bucket === '60_90' || row.bucket === '90_plus')
+  }
+  return rows.filter((row) => row.bucket === chip)
+}
+
+export type ContactLabel = { kind: 'none' } | { kind: 'today' } | { kind: 'days'; days: number }
+
+/** "Sem contato", "Último contato hoje" ou "Último contato há N dias" (dias civis da clínica). */
+export function contactLabel(lastContactAt: string | null, now: Date, tz: string): ContactLabel {
+  if (lastContactAt === null) return { kind: 'none' }
+  const days = daysSince(new Date(lastContactAt), now, tz)
+  if (days === null) return { kind: 'none' }
+  return days === 0 ? { kind: 'today' } : { kind: 'days', days }
+}
+
+/**
+ * Próximo contato: AAAA-MM-DD, data que existe no calendário e nunca antes de hoje (hoje vale).
+ * A comparação é de texto porque o formato é fixo e ordenável.
+ */
+export function isValidNextContact(day: string, todayISO: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false
+  const [year, month, date] = day.split('-').map(Number)
+  const parsed = new Date(Date.UTC(year, month - 1, date))
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== date
+  ) {
+    return false
+  }
+  return day >= todayISO
+}
