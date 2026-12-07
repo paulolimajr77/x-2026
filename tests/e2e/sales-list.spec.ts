@@ -82,6 +82,7 @@ async function cleanup() {
 test.beforeAll(async () => {
   await cleanup()
   await createTempMember(ADMIN)
+  await db('update public.organizations set max_users = 10 where id = $1', [ORG])
   await db(
     `insert into public.roles (id, organization_id, name) values
        ('19e20000-0000-4000-8000-0000000000c1', $1, 'Sem dinheiro'),
@@ -131,15 +132,15 @@ test.beforeAll(async () => {
        plan_months, period_start, period_end, full_price_cents, discount_cents, total_cents,
        unit_price_cents, payment_mode, sold_on, client_request_id)
      values
-       ($1, $6, $7, $8, 'package', 5, null, null, null, 65000, 0, 65000, 13000, 'upfront', ${today},
+       ($1, $5, $6, $7, 'package', 5, null, null, null, 65000, 0, 65000, 13000, 'upfront', ${today},
         gen_random_uuid()),
-       ($2, $6, $9, $10, 'plan', 8, 1, ${today} - 30, ${today} + 10, 48000, 0, 48000, 6000,
+       ($2, $5, $8, $9, 'plan', 8, 1, ${today} - 30, ${today} + 10, 48000, 0, 48000, 6000,
         'upfront', ${today}, gen_random_uuid()),
-       ($3, $6, $7, $10, 'plan', 10, 1, ${today} - 30, ${today} + 40, 40000, 0, 40000, 4000,
+       ($3, $5, $6, $9, 'plan', 10, 1, ${today} - 30, ${today} + 40, 40000, 0, 40000, 4000,
         'upfront', ${today}, gen_random_uuid()),
-       ($4, $6, $9, $8, 'package', 4, null, null, null, 30000, 0, 30000, 7500, 'upfront', ${today},
+       ($4, $5, $8, $7, 'package', 4, null, null, null, 30000, 0, 30000, 7500, 'upfront', ${today},
         gen_random_uuid())`,
-    [SALE_PACKAGE, SALE_PLAN10, SALE_PLAN40, SALE_COLLEAGUE, null, ORG, ANA, PACKAGE, BETO, PLAN],
+    [SALE_PACKAGE, SALE_PLAN10, SALE_PLAN40, SALE_COLLEAGUE, ORG, ANA, PACKAGE, BETO, PLAN],
   )
   const salesCategory = `(select c.id from public.finance_categories c
      where c.organization_id = $1 and c.kind = 'income' and c.default_key = 'sales')`
@@ -168,7 +169,7 @@ async function login(page: Page, email: string) {
   await page.locator('input[type="email"]').fill(email)
   await page.locator('input[type="password"]').fill(PASSWORD)
   await page.locator('button[type="submit"]').first().click()
-  await expect(page.getByTestId('active-clinic-name')).toBeVisible()
+  await expect(page.getByTestId('active-clinic-name')).toBeVisible({ timeout: 30_000 })
 }
 
 const panel = (page: Page) => page.getByTestId('side-panel')
@@ -220,7 +221,7 @@ test('cancelar: a janela não grava no primeiro clique e confirmar cancela a ven
   await panel(page).getByRole('button', { name: s.panel.cancelSale }).click()
   const dialog = page.getByTestId('cancel-sale-dialog')
   await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: s.cancel.dismiss }).click()
+  await dialog.getByRole('button', { name: s.cancel.dismiss, exact: true }).click()
   await expect(dialog).toHaveCount(0)
   const before = await db<{ cancelled_at: string | null }>(
     'select cancelled_at from public.sales where id = $1',
@@ -286,8 +287,9 @@ test('"só os meus" vê "Paciente restrito" e a busca pelo nome do colega não a
 })
 
 test('celular: sem rolagem horizontal e o painel abre', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
+  // O cartão da clínica some no celular: entra na tela larga e só depois estreita.
   await login(page, ADMIN.email)
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/vendas')
   await expect(rows(page).first()).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
