@@ -1897,7 +1897,15 @@
       "count_sales": "{count, plural, =0 {Nenhuma venda} one {# venda} other {# vendas}}",
       "cancelReason": "Paciente excluído",
       "insuranceWithNumber": "{insurance} · Nº {number}",
-      "charge_pending": "Cobrança a definir"
+      "charge_pending": "Cobrança a definir",
+      "openRow": "Abrir: {what}",
+      "print_appointments": "Imprimir atendimentos",
+      "print_finance": "Imprimir extrato financeiro",
+      "print_sales": "Imprimir relatório de vendas",
+      "printHint": "Abre uma página para imprimir. A impressão fica registrada.",
+      "status_sale_paid": "Paga",
+      "status_sale_open": "Em aberto",
+      "status_sale_cancelled": "Cancelada"
     },
     "return": {
       "breadcrumb": "Atendimento / Pacientes / Precisam de retorno",

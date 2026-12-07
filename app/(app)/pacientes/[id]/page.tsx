@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server'
 import { PatientEditPanel } from '@/components/patients/record/patient-edit'
 import { RecordQuickActions } from '@/components/patients/record/quick-actions'
 import { PatientRecordView } from '@/components/patients/record/patient-record-view'
+import type { SalesRow } from '@/components/sales/sales-table'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { needsReason } from '@/lib/agenda/status-reason'
 import { loadScheduleOptions } from '@/lib/agenda/schedule-options'
@@ -20,6 +21,19 @@ import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/serve
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const LIMIT = 200
+
+type PatientSaleRow = {
+  sale_id: string
+  sold_on: string
+  service_name: string
+  kind: 'package' | 'plan'
+  quantity: number
+  remaining: number
+  total_cents: number | string | null
+  open_cents: number | string | null
+  status: 'paid' | 'open' | 'cancelled'
+  owner_name: string | null
+}
 
 type Summary = {
   next_appointment?: {
@@ -140,9 +154,10 @@ export default async function PatientRecordPage({
   // Contagem mostrada no topo da aba; nula quando a lista é parcial.
   let total: number | null = null
   // Totais e contagens dos grupos vêm do banco inteiro, não das linhas mostradas.
-  const totals: { overdueTitle?: string; upcomingTitle?: string } = {}
+  const totals: { overdueTitle?: string; upcomingTitle?: string; settledTitle?: string } = {}
   const counts: { overdueTitle?: number; upcomingTitle?: number; settledTitle?: number } = {}
   let truncated = false
+  const saleRows: Record<string, SalesRow> = {}
   if (tab === 'appointments') {
     const [list, names] = await Promise.all([
       db
@@ -204,6 +219,14 @@ export default async function PatientRecordPage({
     counts.overdueTitle = summary.finance_overdue_count ?? 0
     counts.upcomingTitle = (open.count ?? 0) - counts.overdueTitle
     counts.settledTitle = others.count ?? 0
+    // Total das recebidas só quando todas vieram (nunca a soma de uma lista cortada).
+    if ((others.count ?? 0) <= LIMIT) {
+      totals.settledTitle = money(
+        (others.data ?? [])
+          .filter((f) => f.status === 'paid')
+          .reduce((sum, f) => sum + Number(f.amount_cents), 0),
+      )
+    }
     truncated = (open.count ?? 0) > LIMIT || (others.count ?? 0) > LIMIT
     const pendingEntries = open.data ?? []
     rows = [...pendingEntries, ...(others.data ?? [])].map((f) => ({
@@ -213,32 +236,40 @@ export default async function PatientRecordPage({
         f.status === 'pending' && (f.due_date as string) < today ? 'overdue' : (f.status as string),
     }))
   } else if (tab === 'sales') {
-    const [list, names] = await Promise.all([
-      db
-        .from('sales')
-        .select(
-          'id, sold_on, total_cents, cancelled_at, sales_owner_user_id, service:services(name)',
-          { count: 'exact' },
-        )
-        .eq('organization_id', org.id)
-        .eq('patient_id', id)
-        .order('sold_on', { ascending: false })
-        .limit(LIMIT),
-      teamNames(),
-    ])
+    // A situação vem do banco (app.sale_payment_status), a mesma da lista de vendas (1.29).
+    const list = await db.rpc('patient_sales', { p_org: org.id, p_patient_id: id })
     if (list.error) fail('as vendas', list.error.message)
-    total = list.count ?? 0
+    const all = (list.data ?? []) as PatientSaleRow[]
+    total = all.length
     truncated = total > LIMIT
-    rows = (list.data ?? []).map((s) => ({
-      id: s.id as string,
+    const shown = all.slice(0, LIMIT)
+    rows = shown.map((s) => ({
+      id: s.sale_id,
       cells: [
-        day(s.sold_on as string),
-        (s.service as unknown as Named)?.name ?? '—',
-        names.get(s.sales_owner_user_id as string) ?? '—',
-        money(s.total_cents as number),
+        day(s.sold_on),
+        s.service_name,
+        s.owner_name ?? '—',
+        s.total_cents === null ? '—' : money(Number(s.total_cents)),
       ],
-      status: s.cancelled_at ? 'cancelled' : 'active',
+      status: `sale_${s.status}`,
     }))
+    for (const s of shown) {
+      saleRows[s.sale_id] = {
+        saleId: s.sale_id,
+        patientId: patient.id as string,
+        patientName: patient.full_name as string,
+        serviceName: s.service_name,
+        kind: s.kind,
+        quantity: s.quantity,
+        remaining: s.remaining,
+        unscheduled: 0,
+        totalCents: s.total_cents === null ? null : Number(s.total_cents),
+        openCents: s.open_cents === null ? null : Number(s.open_cents),
+        status: s.status,
+        soldOn: s.sold_on,
+        ownerName: s.owner_name,
+      }
+    }
   }
 
   if (truncated)
@@ -430,6 +461,22 @@ export default async function PatientRecordPage({
               saleOptions={saleOptions}
             />
           }
+          opening={{
+            appointments: grants.has('agenda.view'),
+            finance: grants.has('finance.view') || grants.has('patients.finance_view'),
+            sales:
+              tab === 'sales'
+                ? {
+                    rows: saleRows,
+                    timezone: org.timezone,
+                    showMoney: grants.has('sales.finance_view'),
+                    format: { currency: org.currency, locale: org.locale } as never,
+                    canEdit: grants.has('sales.edit'),
+                    canCancel: grants.has('sales.cancel'),
+                    scheduleOptions,
+                  }
+                : null,
+          }}
           canEdit={grants.has('patients.edit')}
           canArchive={grants.has('patients.edit') && grants.has('patients.archive')}
         />

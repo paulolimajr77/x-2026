@@ -6,7 +6,8 @@ import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
 import { loadSaleOptions } from '@/lib/sales/read'
 import { monthBounds, parseSalesParams, SALES_LIST_LIMIT } from '@/lib/sales/list-view'
-import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { loadScheduleOptions } from '@/lib/agenda/schedule-options'
+import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
 
 type SalesMonthRpcRow = {
   sale_id: string
@@ -90,6 +91,9 @@ export default async function SalesPage({
     unscheduledSessions: totals?.unscheduled_sessions ?? 0,
   }
 
+  // "Agendar" no painel da venda (1.29): só para quem marca atendimento.
+  const user = grants.has('agenda.create') ? await getSessionUser() : null
+  const scheduleOptions = user ? await loadScheduleOptions(db, org, user.id, grants) : null
   const options = grants.has('sales.create')
     ? await loadSaleOptions(db, org, {
         schedule: grants.has('agenda.create'),
@@ -112,6 +116,7 @@ export default async function SalesPage({
           canEdit={grants.has('sales.edit')}
           canCancel={grants.has('sales.cancel')}
           options={options}
+          scheduleOptions={scheduleOptions}
           money={{ currency: org.currency, locale: org.locale }}
         />
       </ClinicScope>

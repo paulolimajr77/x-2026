@@ -1,4 +1,11 @@
 'use client'
+import { AppointmentPanel } from '@/components/agenda/appointment-panel'
+import { EntryLauncher } from '@/components/finance/entry-launcher'
+import type { Money } from '@/components/finance/shared'
+import { MoreMenu } from '@/components/layout/MoreMenu'
+import { SalePanel } from '@/components/sales/sale-panel'
+import type { SalesRow } from '@/components/sales/sales-table'
+import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
 
 import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { Eye, EyeOff } from 'lucide-react'
@@ -73,7 +80,7 @@ type Props = {
     finance?: { open: string; overdue: string; overdueCount: number }
   }
   total: number | null
-  totals: { overdueTitle?: string; upcomingTitle?: string }
+  totals: { overdueTitle?: string; upcomingTitle?: string; settledTitle?: string }
   counts: { overdueTitle?: number; upcomingTitle?: number; settledTitle?: number }
   tabs: PatientRecordTab[]
   tab: PatientRecordTab | null
@@ -84,6 +91,20 @@ type Props = {
   notice: string | null
   details: { label: string; value: string; href?: string }[]
   actions: React.ReactNode
+  /** O que cada aba abre ao tocar na linha (1.29); sem permissão, a linha não abre. */
+  opening: {
+    appointments: boolean
+    finance: boolean
+    sales: {
+      rows: Record<string, SalesRow>
+      timezone: string
+      showMoney: boolean
+      format: Money
+      canEdit: boolean
+      canCancel: boolean
+      scheduleOptions: ScheduleOptions | null
+    } | null
+  }
   canEdit: boolean
   canArchive: boolean
 }
@@ -93,6 +114,9 @@ const STATUS_VARIANT: Record<string, 'brand' | 'ok' | 'warn' | 'danger' | 'neutr
   done: 'ok',
   paid: 'ok',
   active: 'ok',
+  sale_paid: 'ok',
+  sale_open: 'warn',
+  sale_cancelled: 'neutral',
   pending: 'warn',
   no_show: 'warn',
   overdue: 'danger',
@@ -114,6 +138,7 @@ export function PatientRecordView({
   notice,
   details,
   actions,
+  opening,
   canEdit,
   canArchive,
 }: Props) {
@@ -127,6 +152,8 @@ export function PatientRecordView({
   const [pending, startTransition] = useTransition()
   // Com atendimento em aberto a exclusão pede uma segunda confirmação.
   const [second, setSecond] = useState(false)
+  // Linha aberta: o painel do atendimento, do lançamento ou da venda, por cima da ficha.
+  const [opened, setOpened] = useState<string | null>(null)
   // A janela abre pelo menu "…", que já fechou: ao sair dela o foco volta ao botão.
   const moreButton = useRef<HTMLButtonElement>(null)
 
@@ -194,6 +221,19 @@ export function PatientRecordView({
     })
   }
 
+  const canOpen =
+    tab === 'appointments'
+      ? opening.appointments
+      : tab === 'finance'
+        ? opening.finance
+        : tab === 'sales'
+          ? opening.sales !== null
+          : false
+  const closeOpened = () => {
+    setOpened(null)
+    router.refresh()
+  }
+
   function table(name: string, heads: string[], list: Props['rows']) {
     if (list.length === 0) return <p className="text-sm">{label('empty')}</p>
     return (
@@ -223,7 +263,21 @@ export function PatientRecordView({
         </TableHeader>
         <TableBody>
           {list.map((row) => (
-            <TableRow key={row.id}>
+            <TableRow
+              key={row.id}
+              data-testid="record-row"
+              {...(canOpen
+                ? {
+                    tabIndex: 0,
+                    'aria-label': t('record.openRow', { what: row.cells.join(' · ') }),
+                    className: 'cursor-pointer hover:bg-muted focus-visible:outline-2',
+                    onClick: () => setOpened(row.id),
+                    onKeyDown: (event: React.KeyboardEvent) => {
+                      if (event.key === 'Enter') setOpened(row.id)
+                    },
+                  }
+                : {})}
+            >
               {row.cells.map((cell, i) => (
                 <TableCell
                   key={heads[i]}
@@ -506,7 +560,20 @@ export function PatientRecordView({
               ) : null}
               {notice ? <p className={caption}>{notice}</p> : null}
             </div>
-            <div className="ml-auto flex gap-2">{tabAction}</div>
+            <div className="ml-auto flex gap-2">
+              {tabAction}
+              <MoreMenu
+                items={[
+                  {
+                    key: 'print',
+                    label: label(`print_${tab}`),
+                    description: label('printHint'),
+                    onSelect: () =>
+                      window.open(`/pacientes/${patient.id}/imprimir/${tab}`, '_blank', 'noopener'),
+                  },
+                ]}
+              />
+            </div>
           </div>
           {tab === 'finance'
             ? (
@@ -515,21 +582,54 @@ export function PatientRecordView({
                   ['upcomingTitle', rows.filter((r) => r.status === 'pending')],
                   ['settledTitle', rows.filter((r) => !['overdue', 'pending'].includes(r.status))],
                 ] as const
-              ).map(([title, list]) => (
-                <section key={title} className="flex flex-col gap-2" data-testid={`group-${title}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-sm font-bold text-ink">
-                      {label(title)} · {counts[title] ?? list.length}
-                    </h2>
-                    {title !== 'settledTitle' && totals[title] ? (
-                      <span className="text-sm font-bold text-ink" data-testid="group-total">
-                        {totals[title]}
-                      </span>
-                    ) : null}
-                  </div>
-                  {table(label(title), ['colDue', 'colValue', 'colDescription', 'colStatus'], list)}
-                </section>
-              ))
+              ).map(([title, list]) =>
+                title === 'settledTitle' ? (
+                  // As recebidas ficam recolhidas, com a contagem e o total no título (1.29).
+                  <details
+                    key={title}
+                    className="flex flex-col gap-2"
+                    data-testid={`group-${title}`}
+                  >
+                    <summary className="flex cursor-pointer items-center justify-between gap-2 max-desk:min-h-11">
+                      <h2 className="inline text-sm font-bold text-ink">
+                        {label(title)} · {counts[title] ?? list.length}
+                      </h2>
+                      {totals[title] ? (
+                        <span className="text-sm font-bold text-ink" data-testid="group-total">
+                          {totals[title]}
+                        </span>
+                      ) : null}
+                    </summary>
+                    {table(
+                      label(title),
+                      ['colDue', 'colValue', 'colDescription', 'colStatus'],
+                      list,
+                    )}
+                  </details>
+                ) : (
+                  <section
+                    key={title}
+                    className="flex flex-col gap-2"
+                    data-testid={`group-${title}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-sm font-bold text-ink">
+                        {label(title)} · {counts[title] ?? list.length}
+                      </h2>
+                      {totals[title] ? (
+                        <span className="text-sm font-bold text-ink" data-testid="group-total">
+                          {totals[title]}
+                        </span>
+                      ) : null}
+                    </div>
+                    {table(
+                      label(title),
+                      ['colDue', 'colValue', 'colDescription', 'colStatus'],
+                      list,
+                    )}
+                  </section>
+                ),
+              )
             : tab === 'sales'
               ? table(
                   label('tab_sales'),
@@ -542,6 +642,27 @@ export function PatientRecordView({
                   rows,
                 )}
         </>
+      ) : null}
+
+      {opened && tab === 'appointments' ? (
+        <AppointmentPanel appointmentId={opened} onClose={closeOpened} />
+      ) : null}
+      {opened && tab === 'finance' ? (
+        <EntryLauncher entryId={opened} mode="open" onClose={closeOpened} />
+      ) : null}
+      {opened && tab === 'sales' && opening.sales?.rows[opened] ? (
+        <SalePanel
+          sale={opening.sales.rows[opened]}
+          timezone={opening.sales.timezone}
+          showMoney={opening.sales.showMoney}
+          format={opening.sales.format}
+          canEdit={opening.sales.canEdit}
+          canCancel={opening.sales.canCancel}
+          scheduleOptions={opening.sales.scheduleOptions}
+          onClose={closeOpened}
+          onSaved={() => router.refresh()}
+          onCancelled={closeOpened}
+        />
       ) : null}
     </div>
   )
