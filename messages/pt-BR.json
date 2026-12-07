@@ -1905,7 +1905,9 @@
       "printHint": "Abre uma página para imprimir. A impressão fica registrada.",
       "status_sale_paid": "Paga",
       "status_sale_open": "Em aberto",
-      "status_sale_cancelled": "Cancelada"
+      "status_sale_cancelled": "Cancelada",
+      "printNow": "Imprimir",
+      "printedAt": "Impresso em {when}"
     },
     "return": {
       "breadcrumb": "Atendimento / Pacientes / Precisam de retorno",
