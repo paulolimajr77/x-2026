@@ -7,6 +7,23 @@
 begin;
 select plan(151);
 
+-- 1.27: este teste não é sobre o motivo. Quem muda para Falta ou Desmarcado sem um recebe "Outro";
+-- a regra do motivo é coberta pelo 350.
+create function pg_temp.fill_reason() returns trigger
+language plpgsql security definer as $fill$
+begin
+  if new.status in ('cancelled', 'no_show') and new.status_reason_id is null then
+    if tg_op = 'INSERT' or new.status is distinct from old.status then
+      select r.id into new.status_reason_id from public.appointment_status_reasons r
+       where r.organization_id = new.organization_id and r.label = 'Outro';
+    end if;
+  end if;
+  return new;
+end
+$fill$;
+create trigger appointments_q_test_reason before insert or update on public.appointments
+  for each row execute function pg_temp.fill_reason();
+
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
 -- ---------------------------------------------------------------------------

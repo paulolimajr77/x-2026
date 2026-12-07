@@ -42,7 +42,7 @@ select is_empty(
 -- 4. As tabelas desta tarefa existem (os testes acima não passam "por vazio").
 select tables_are(
   'public',
-  array['organizations', 'memberships', 'org_modules', 'permission_catalog', 'roles', 'role_permissions', 'platform_admins', 'clinic_profiles', 'rooms', 'business_hours', 'org_settings', 'clinic_holidays', 'services', 'service_package_tiers', 'service_plan_terms', 'service_packs', 'org_payment_methods', 'clinic_appearance', 'user_profiles', 'patients', 'lead_channels', 'insurances', 'appointments', 'finance_categories', 'finance_entries', 'sales', 'agenda_blocks', 'import_jobs', 'patient_contact_logs'],
+  array['organizations', 'memberships', 'org_modules', 'permission_catalog', 'roles', 'role_permissions', 'platform_admins', 'clinic_profiles', 'rooms', 'business_hours', 'org_settings', 'clinic_holidays', 'services', 'service_package_tiers', 'service_plan_terms', 'service_packs', 'org_payment_methods', 'clinic_appearance', 'user_profiles', 'patients', 'lead_channels', 'insurances', 'appointments', 'finance_categories', 'finance_entries', 'sales', 'agenda_blocks', 'import_jobs', 'patient_contact_logs', 'appointment_status_reasons'],
   'public tem exatamente as tabelas esperadas'
 );
 
@@ -77,7 +77,8 @@ select is_empty(
 -- INSERT/UPDATE/DELETE em finance_entries (a RLS exige as permissões do financeiro ou da ficha) e
 -- INSERT/UPDATE em sales (a RLS exige sales.create / sales.edit / sales.cancel; venda não se apaga) e
 -- INSERT em import_jobs (registro das importações; a RLS exige system.import) e em
--- patient_contact_logs (contatos com o paciente; a RLS exige patients.edit).
+-- patient_contact_logs (contatos com o paciente; a RLS exige patients.edit) e
+-- INSERT/UPDATE em appointment_status_reasons (motivos; clinic_settings.hours_edit; arquiva-se).
 select is_empty(
   $$ select c.relname::text || ':' || p.priv
        from pg_class c
@@ -94,6 +95,7 @@ select is_empty(
         and not (c.relname in ('services', 'service_package_tiers', 'service_plan_terms')
                  and p.priv in ('INSERT', 'UPDATE', 'DELETE'))
         and not (c.relname = 'service_packs' and p.priv in ('INSERT', 'UPDATE'))
+        and not (c.relname = 'appointment_status_reasons' and p.priv in ('INSERT', 'UPDATE'))
         and not (c.relname = 'rooms' and p.priv in ('INSERT', 'UPDATE'))
         and not (c.relname = 'org_payment_methods' and p.priv in ('INSERT', 'UPDATE'))
         and not (c.relname = 'user_profiles' and p.priv in ('INSERT', 'UPDATE'))

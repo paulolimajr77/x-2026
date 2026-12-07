@@ -3,6 +3,23 @@
 begin;
 select plan(16);
 
+-- 1.27: este teste não é sobre o motivo. Quem muda para Falta ou Desmarcado sem um recebe "Outro";
+-- a regra do motivo é coberta pelo 350.
+create function pg_temp.fill_reason() returns trigger
+language plpgsql security definer as $fill$
+begin
+  if new.status in ('cancelled', 'no_show') and new.status_reason_id is null then
+    if tg_op = 'INSERT' or new.status is distinct from old.status then
+      select r.id into new.status_reason_id from public.appointment_status_reasons r
+       where r.organization_id = new.organization_id and r.label = 'Outro';
+    end if;
+  end if;
+  return new;
+end
+$fill$;
+create trigger appointments_q_test_reason before insert or update on public.appointments
+  for each row execute function pg_temp.fill_reason();
+
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a3400000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-340-a', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon', 10),
   ('b3400000-0000-4000-8000-00000000000b', 'Clínica B', 'teste-340-b', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon', 10);
@@ -56,7 +73,7 @@ select results_eq($$ select * from pg_temp.change() $$,
 set local role authenticated;
 select pg_temp.act_as('1');
 select lives_ok(
-  $$ select public.set_appointment_status('a3400000-0000-4000-8000-00000000000a', 'd3400000-0000-4000-8000-0000000000a1', 'done', null) $$,
+  $$ select public.set_appointment_status('a3400000-0000-4000-8000-00000000000a', 'd3400000-0000-4000-8000-0000000000a1', 'done', null, null) $$,
   'admin marca Realizado');
 select results_eq($$ select * from pg_temp.change() $$,
   $$ values ('34000000-0000-4000-8000-000000000001'::uuid, 'ui'::text, true) $$,
@@ -65,7 +82,7 @@ select results_eq($$ select * from pg_temp.change() $$,
 -- Quem só muda a situação (sem editar) continua conseguindo: a coluna nova acompanha a situação.
 select pg_temp.act_as('3');
 select lives_ok(
-  $$ select public.set_appointment_status('a3400000-0000-4000-8000-00000000000a', 'd3400000-0000-4000-8000-0000000000a1', 'scheduled', null) $$,
+  $$ select public.set_appointment_status('a3400000-0000-4000-8000-00000000000a', 'd3400000-0000-4000-8000-0000000000a1', 'scheduled', null, null) $$,
   'perfil "só situação" volta para Agendado');
 select results_eq($$ select * from pg_temp.change() $$,
   $$ values ('34000000-0000-4000-8000-000000000003'::uuid, 'ui'::text, true) $$,
@@ -97,7 +114,7 @@ select pg_temp.act_as('4');
 select is((select count(*)::int from public.appointments where id = 'd3400000-0000-4000-8000-0000000000a1'),
   0, 'clínica B não lê o atendimento da A');
 select throws_ok(
-  $$ select public.set_appointment_status('a3400000-0000-4000-8000-00000000000a', 'd3400000-0000-4000-8000-0000000000a1', 'done', null) $$,
+  $$ select public.set_appointment_status('a3400000-0000-4000-8000-00000000000a', 'd3400000-0000-4000-8000-0000000000a1', 'done', null, null) $$,
   '22023', 'appointment_not_found', 'clínica B não muda a situação nem descobre o atendimento');
 select is(
   (select count(*)::int from public.member_names('a3400000-0000-4000-8000-00000000000a',
