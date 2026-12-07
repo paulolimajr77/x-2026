@@ -90,6 +90,20 @@ describe('aceite do link de troca de senha (1.32-F)', () => {
     expect(h.verifyOtp).toHaveBeenCalledWith({ type: 'invite', token_hash: 'abc' })
   })
 
+  it('magiclink sem assinatura: expirado e o token não é gasto', async () => {
+    expect(await destination({ token_hash: 'abc', type: 'magiclink' })).toBe('/login?error=expired')
+    expect(h.verifyOtp).not.toHaveBeenCalled()
+  })
+
+  it('troca de senha vencida reapresentada como magiclink: recusada sem gastar o token', async () => {
+    const past = Math.floor(Date.now() / 1000) - 7200
+    const p = signedLinkParams('abc', 'recovery', SECRET, past)
+    expect(await destination({ token_hash: 'abc', type: 'magiclink', ...p })).toBe(
+      '/login?error=expired',
+    )
+    expect(h.verifyOtp).not.toHaveBeenCalled()
+  })
+
   it('texto "O link expirou. Peça outro." nos dois idiomas', () => {
     expect((ptBR.errors as Record<string, string>).expired).toBe('O link expirou. Peça outro.')
     expect((ptPT.errors as Record<string, string>).expired).toBeTruthy()

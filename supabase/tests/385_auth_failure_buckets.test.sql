@@ -1,13 +1,15 @@
 -- Tarefa 1.32-E: falha de login sem encher o registro de atividades.
 -- app.auth_failure_buckets conta as tentativas por e-mail (só o sha256) numa janela de 15 min;
 -- public.auth_failure_note diz se a tentativa vira linha no registro (1ª do e-mail na janela e
--- teto global de 200 por hora). Acima do teto: uma linha login_failed_flood por hora.
+-- teto global de 200 por hora). Acima do teto: uma linha login_failed_flood por hora, mas a 1ª
+-- falha (na janela) contra conta que EXISTE continua virando linha: um ataque com e-mails
+-- inventados não esconde o ataque a uma conta de verdade (achado da revisão de segurança).
 -- Só service_role chama; ninguém do app lê a tabela. Tabela sem organization_id: é de antes do
 -- login (não há clínica), por isso fica fora da lista de isolamento.
 
 begin;
 
-select plan(18);
+select plan(21);
 
 -- ---------------------------------------------------------------------------
 -- Acesso: anon e authenticated não leem a tabela nem chamam a função.
@@ -108,6 +110,32 @@ select is(
   false,
   'a linha de excesso não leva e-mail nem hash'
 );
+
+-- Acima do teto, conta que existe continua registrada (1ª da janela).
+insert into auth.users (id, email) values
+  ('38500000-0000-4000-8000-000000000001', 'Conta.Real@Teste385.local');
+set local role service_role;
+select is(
+  public.auth_failure_note(encode(extensions.digest('conta.real@teste385.local', 'sha256'), 'hex')),
+  true,
+  'acima do teto, a 1ª falha contra conta que existe ainda vira linha'
+);
+select is(
+  public.auth_failure_note(encode(extensions.digest('conta.real@teste385.local', 'sha256'), 'hex')),
+  false,
+  'e as repetidas na janela continuam só no contador'
+);
+reset role;
+update auth.users set deleted_at = now() where id = '38500000-0000-4000-8000-000000000001';
+delete from app.auth_failure_buckets
+ where email_sha256 = encode(extensions.digest('conta.real@teste385.local', 'sha256'), 'hex');
+set local role service_role;
+select is(
+  public.auth_failure_note(encode(extensions.digest('conta.real@teste385.local', 'sha256'), 'hex')),
+  false,
+  'conta apagada conta como e-mail inventado acima do teto'
+);
+reset role;
 
 select * from finish();
 rollback;

@@ -5,7 +5,7 @@
 // ativa; o id da tela só é comparado), nunca do formulário. O e-mail sai pelo app (Resend) com link para /auth/accept; o Auth só gera o link.
 import { createHash } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
-import { acceptPath } from '@/lib/auth/accept-params'
+import { signedAcceptUrl } from '@/lib/auth/signed-link'
 import type { ActiveOrg } from '@/lib/auth/guards'
 import { canonicalOrigin } from '@/lib/auth/origin'
 import { sendEmail } from '@/lib/email/send'
@@ -83,7 +83,8 @@ async function issueLink(
   }
   return {
     ok: true,
-    url: new URL(acceptPath(tokenHash, type, orgId), canonicalOrigin()).toString(),
+    // Entrada (magiclink) assinada com 24 h: divide o token com a troca de senha (1.32-F).
+    url: signedAcceptUrl(canonicalOrigin(), tokenHash, type, orgId),
   }
 }
 

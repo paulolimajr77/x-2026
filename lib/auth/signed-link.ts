@@ -2,9 +2,18 @@
 // convite e recuperação (24 h, o máximo dele); o convite continua com 24 h (existe "Reenviar
 // convite"), e o prazo menor da troca de senha é cobrado pelo app: o link leva `exp` e `sig`,
 // HMAC-SHA256 de token_hash|type|exp com AUTH_LINK_SECRET (só no servidor).
+// No servidor de login, `recovery` e `magiclink` usam o MESMO token: trocar o tipo no link
+// pularia o prazo. Por isso o link de entrada (magiclink, convite de quem já tem conta) também é
+// assinado, com 24 h, e conferido. O convite de conta nova (`invite`) usa outro token e fica livre.
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { acceptPath, type AcceptType } from '@/lib/auth/accept-params'
 
 export const RECOVERY_LINK_TTL_SECONDS = 3600
+export const MAGICLINK_TTL_SECONDS = 86_400
+const SIGNED_TYPES: Record<string, number> = {
+  recovery: RECOVERY_LINK_TTL_SECONDS,
+  magiclink: MAGICLINK_TTL_SECONDS,
+}
 const MIN_SECRET_LENGTH = 32
 
 export type SignedLinkCheck = 'valid' | 'expired' | 'invalid'
@@ -24,14 +33,14 @@ function sign(tokenHash: string, type: string, exp: string, secret: string): str
   return createHmac('sha256', secret).update(`${tokenHash}|${type}|${exp}`).digest('hex')
 }
 
-/** `exp` (agora + 1 h, em segundos) e `sig` para pôr no link. */
+/** `exp` (agora + prazo do tipo: 1 h na troca de senha, 24 h na entrada) e `sig` para o link. */
 export function signedLinkParams(
   tokenHash: string,
   type: string,
   secret: string,
   nowSeconds = Math.floor(Date.now() / 1000),
 ): { exp: string; sig: string } {
-  const exp = String(nowSeconds + RECOVERY_LINK_TTL_SECONDS)
+  const exp = String(nowSeconds + (SIGNED_TYPES[type] ?? RECOVERY_LINK_TTL_SECONDS))
   return { exp, sig: sign(tokenHash, type, exp, secret) }
 }
 
@@ -52,8 +61,8 @@ export function checkSignedLink(
 }
 
 /**
- * O link de e-mail pode seguir? Só a troca de senha (`recovery`) é conferida aqui; convite e
- * entrada (`invite`, `magiclink`) ficam com o prazo do servidor de login.
+ * O link de e-mail pode seguir? Troca de senha e entrada (`recovery`, `magiclink`) só com
+ * assinatura válida e no prazo; o convite de conta nova (`invite`) fica com o servidor de login.
  */
 export function emailLinkUsable(
   tokenHash: string,
@@ -61,6 +70,22 @@ export function emailLinkUsable(
   exp: unknown,
   sig: unknown,
 ): boolean {
-  if (type !== 'recovery') return true
+  if (!(type in SIGNED_TYPES)) return true
   return checkSignedLink(tokenHash, type, exp, sig, authLinkSecret()) === 'valid'
+}
+
+/** Endereço completo do link de e-mail, já assinado quando o tipo pede. */
+export function signedAcceptUrl(
+  origin: string,
+  tokenHash: string,
+  type: AcceptType,
+  org?: string,
+): string {
+  const url = new URL(acceptPath(tokenHash, type, org), origin)
+  if (type in SIGNED_TYPES) {
+    const signed = signedLinkParams(tokenHash, type, authLinkSecret())
+    url.searchParams.set('exp', signed.exp)
+    url.searchParams.set('sig', signed.sig)
+  }
+  return url.toString()
 }

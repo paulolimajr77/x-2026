@@ -6,9 +6,13 @@
 -- Agora o servidor pergunta antes a public.auth_failure_note(sha256 do e-mail):
 --  - 1ª falha do e-mail numa janela de 15 minutos: vira linha (true);
 --  - as outras da janela só somam no contador (false);
---  - teto global: com 200 janelas abertas na última hora, nenhuma vira linha; no lugar, UMA linha
---    login_failed_flood por hora, sem e-mail nem hash.
--- Não consulta se o e-mail existe (não revela conta). O e-mail nunca é gravado: só o sha256.
+--  - teto global: com 200 janelas abertas na última hora, e-mail que não é de conta não vira
+--    linha; no lugar, UMA linha login_failed_flood por hora, sem e-mail nem hash. A 1ª falha da
+--    janela contra conta que EXISTE continua virando linha: um ataque com e-mails inventados não
+--    esconde o ataque a uma conta de verdade (achado da revisão de segurança, 07/12). Essas linhas
+--    são limitadas pelo número de contas (uma por conta a cada 15 min).
+-- A tela não muda com nada disto (mesma resposta): consultar a conta aqui não revela que ela
+-- existe. O e-mail nunca é gravado: só o sha256.
 -- app.auth_failure_buckets não tem organization_id: é de antes do login (não há clínica) e
 -- nenhum membro lê; só service_role, pela função. Contadores com mais de 30 dias saem na própria
 -- função (mesma limpeza de app.email_requests).
@@ -74,6 +78,16 @@ begin
   insert into app.auth_failure_buckets (email_sha256) values (p_email_sha256);
 
   if v_open < 200 then
+    return true;
+  end if;
+
+  -- Acima do teto, conta que existe continua registrada (só aqui a tabela de contas é lida).
+  if exists (
+    select 1 from auth.users u
+     where u.deleted_at is null
+       and u.email is not null
+       and encode(extensions.digest(lower(btrim(u.email)), 'sha256'), 'hex') = p_email_sha256
+  ) then
     return true;
   end if;
 
