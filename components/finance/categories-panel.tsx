@@ -119,6 +119,7 @@ export function CategoriesPanel({
         {confirming ? (
           <ConfirmDialog
             testId="category-confirm"
+            returnFocusLabel={t('categories.menu', { name: categoryLabel(confirming) })}
             title={tc('categoryArchive.title')}
             description={tc('categoryArchive.text', { name: categoryLabel(confirming) })}
             confirmLabel={tc('categoryArchive.yes')}

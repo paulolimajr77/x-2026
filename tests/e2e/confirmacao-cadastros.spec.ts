@@ -86,6 +86,7 @@ test('convénio: desativar pede confirmação; reativar não', async ({ page }) 
   await page.getByRole('menuitem', { name: m.insurances.deactivate }).click()
   await expectConfirm(page, 'Seguro Confirma')
   await dismiss(page)
+  await expect(row.getByTestId('insurance-menu')).toBeFocused()
   const [kept] = await db<{ active: boolean }>(
     "select active from public.insurances where name = 'Seguro Confirma'",
   )
@@ -114,6 +115,7 @@ test('categoria financeira: arquivar pede confirmação', async ({ page }) => {
   await page.getByRole('menuitem', { name: f.categories.archive }).click()
   await expectConfirm(page, 'Categoria Confirma')
   await dismiss(page)
+  await expect(row.getByTestId('category-menu')).toBeFocused()
   const [kept] = await db<{ archived_at: string | null }>(
     "select archived_at from public.finance_categories where name = 'Categoria Confirma'",
   )

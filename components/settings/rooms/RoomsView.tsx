@@ -44,6 +44,7 @@ function RoomCard({ room, canEdit, onEdit }: { room: Room; canEdit: boolean; onE
       {confirming ? (
         <ConfirmDialog
           testId="room-archive-confirm"
+          returnFocusLabel={t('menu.open', { name: room.name })}
           title={tc('roomArchive.title')}
           description={tc('roomArchive.text', { name: room.name })}
           confirmLabel={tc('roomArchive.yes')}
