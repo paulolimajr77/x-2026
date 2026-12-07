@@ -4,7 +4,7 @@
 // profissional, sessão de pacote preso com o profissional fixo, troca de profissional com
 // justificativa e histórico, e quem não tem a permissão não vê a troca. Clínica própria; dados
 // por SQL.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
 import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
@@ -103,6 +103,13 @@ async function login(page: Page, email = ADMIN.email) {
 }
 
 const top = (page: Page) => page.getByTestId('side-panel').last()
+// Valor de uma linha do painel da venda (dt = rótulo, dd = valor). O nome do profissional
+// também pode aparecer em "Responsável pela venda", por isso o teste mira a linha certa.
+const saleRow = (panel: Locator, label: string) =>
+  panel
+    .locator('dl > div')
+    .filter({ has: panel.page().locator('dt').getByText(label, { exact: true }) })
+    .locator('dd')
 
 async function optionLabels(select: ReturnType<Page['getByLabel']>) {
   return (await select.locator('option').allTextContents()).map((t) => t.trim())
@@ -200,7 +207,7 @@ test('Administrador troca o profissional com justificativa e valor novo; o paine
   await page.goto('/vendas')
   await page.getByRole('button', { name: sl.table.openSale.replace('{service}', 'Fisio') }).click()
   const panel = page.getByTestId('sale-panel')
-  await expect(panel.getByText('Rui Lima')).toBeVisible()
+  await expect(saleRow(panel, sl.panel.professional)).toHaveText('Rui Lima')
   await panel.getByRole('button', { name: sl.panel.changeProfessional }).click()
   const dialog = page.getByTestId('change-professional-dialog')
   await expect(dialog).toBeVisible()
@@ -214,7 +221,7 @@ test('Administrador troca o profissional com justificativa e valor novo; o paine
   await dialog.getByRole('button', { name: cp.confirm, exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await expect(panel.getByText(sl.panel.professionalChanged)).toBeVisible()
-  await expect(panel.getByText('Ana Costa').first()).toBeVisible()
+  await expect(saleRow(panel, sl.panel.professional)).toHaveText('Ana Costa')
   const adjustments = panel.getByTestId('sale-adjustments')
   await expect(adjustments).toContainText(
     sl.panel.adjustmentProfessional.replace('{from}', 'Rui Lima').replace('{to}', 'Ana Costa'),
@@ -233,7 +240,7 @@ test('quem não tem a permissão não vê "Trocar profissional"', async ({ page 
   await page.goto('/vendas')
   await page.getByRole('button', { name: sl.table.openSale.replace('{service}', 'Fisio') }).click()
   const panel = page.getByTestId('sale-panel')
-  await expect(panel.getByText('Ana Costa').first()).toBeVisible()
+  await expect(saleRow(panel, sl.panel.professional)).toHaveText('Ana Costa')
   await expect(panel.getByRole('button', { name: sl.panel.changeProfessional })).toHaveCount(0)
 })
 
