@@ -130,13 +130,13 @@ values (('d3020000-0000-4000-8000-000000000001')::uuid, pg_temp.a(), pg_temp.pid
 insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
     starts_at, duration_min, charge_kind, status, sale_id)
 values
-  (pg_temp.a(), pg_temp.pid('0001'), 'e3020000-0000-4000-8000-0000000000a1', pg_temp.usr('01'),
+  (pg_temp.a(), pg_temp.pid('0001'), 'e3020000-0000-4000-8000-0000000000a1', pg_temp.usr('03'),
    pg_temp.lisbon_at(-61, time '09:00'), 30, 'package', 'done',
    'd3020000-0000-4000-8000-000000000001'),
-  (pg_temp.a(), pg_temp.pid('0001'), 'e3020000-0000-4000-8000-0000000000a1', pg_temp.usr('01'),
+  (pg_temp.a(), pg_temp.pid('0001'), 'e3020000-0000-4000-8000-0000000000a1', pg_temp.usr('03'),
    pg_temp.lisbon_at(-61, time '10:00'), 30, 'package', 'done',
    'd3020000-0000-4000-8000-000000000001'),
-  (pg_temp.a(), pg_temp.pid('0001'), 'e3020000-0000-4000-8000-0000000000a1', pg_temp.usr('01'),
+  (pg_temp.a(), pg_temp.pid('0001'), 'e3020000-0000-4000-8000-0000000000a1', pg_temp.usr('03'),
    pg_temp.lisbon_at(-61, time '11:00'), 30, 'package', 'done',
    'd3020000-0000-4000-8000-000000000001');
 
@@ -346,7 +346,7 @@ select ok(
   'return_queue_counts: anon não executa, authenticated sim');
 select ok(
   not has_function_privilege('authenticated',
-    'app.return_queue_rows(uuid, uuid)', 'EXECUTE'),
+    'app.return_queue_rows(uuid, uuid, text, text)', 'EXECUTE'),
   'a função interna da fila não é chamável pelo app');
 
 select * from finish();
