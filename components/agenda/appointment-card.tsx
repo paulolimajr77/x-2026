@@ -5,7 +5,7 @@ import type { AgendaAppointment } from '@/lib/agenda/read'
 import { clockTime, shortName, type Professional } from '@/lib/agenda/view'
 import { cn } from '@/lib/utils'
 import { useDragCard } from './dnd-layer'
-import { StatusBadge } from './status-badge'
+import { StatusBadge, useBadgeName } from './status-badge'
 
 /** Marca do profissional: a gota na cor dele. */
 export function ColorDrop({ color, className }: { color: string; className?: string }) {
@@ -55,6 +55,9 @@ export function AppointmentCard({
   const full = [status, `${time} ${a.patient}`, a.service, professional.name, charge]
     .filter(Boolean)
     .join(' · ')
+  // O selo não recebe o mouse: o nome dele vai na dica do cartão (falta e desmarcado já estão).
+  const badgeName = useBadgeName()
+  const hint = badge && !faded ? `${badgeName(badge)} · ${full}` : full
   const { color } = professional
   const { setNode, handlers, dragging, style: dragStyle } = useDragCard(a.id, movable)
 
@@ -66,7 +69,7 @@ export function AppointmentCard({
       data-agenda-card=""
       data-appointment-id={a.id}
       data-status={a.status}
-      title={full}
+      title={hint}
       className={cn(
         '@container absolute flex min-w-0 flex-col overflow-hidden rounded-lg border leading-[1.28]',
         narrow ? 'text-[0.75em]' : 'text-[0.9em]',
@@ -111,7 +114,13 @@ export function AppointmentCard({
           </>
         ) : (
           <>
-            <span className="flex min-w-0 items-center gap-[5px] font-bold">
+            {/* Espaço do selo: o nome corta antes dele (só ícone abaixo de 220 px). */}
+            <span
+              className={cn(
+                'flex min-w-0 items-center gap-[5px] font-bold',
+                badge && 'pr-4 @min-[220px]:pr-24',
+              )}
+            >
               <ColorDrop color={color} />
               <span className="truncate">
                 {status ? `${status} · ` : null}
@@ -125,7 +134,13 @@ export function AppointmentCard({
           </>
         )}
       </button>
-      {badge ? <StatusBadge badge={badge} className="absolute top-0.5 right-0.5 z-[1]" /> : null}
+      {/* Cartão apertado: o selo vai embaixo, longe da hora e do nome. */}
+      {badge ? (
+        <StatusBadge
+          badge={badge}
+          className={cn('absolute right-0.5 z-[1]', narrow ? 'bottom-0.5' : 'top-0.5')}
+        />
+      ) : null}
     </li>
   )
 }

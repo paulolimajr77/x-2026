@@ -29,7 +29,7 @@ export function useBadgeName() {
 /**
  * Selo de situação. Cor nunca sozinha: o ícone é decorativo e o nome vai no texto acessível e no
  * title. O fundo é próprio (bg-card), para o selo ler bem sobre qualquer cor de profissional.
- * Num cartão estreito (menos de 96 px), só o ícone aparece.
+ * Num cartão com menos de 220 px, só o ícone aparece.
  */
 export function StatusBadge({ badge, className }: { badge: ShownBadge; className?: string }) {
   const name = useBadgeName()(badge)
@@ -45,7 +45,7 @@ export function StatusBadge({ badge, className }: { badge: ShownBadge; className
       )}
     >
       <span aria-hidden="true">{ICON[badge]}</span>
-      <span className="@max-[96px]:sr-only">{name}</span>
+      <span className="@max-[220px]:sr-only">{name}</span>
     </span>
   )
 }

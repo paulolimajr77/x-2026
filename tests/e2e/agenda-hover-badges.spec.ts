@@ -106,6 +106,13 @@ test.beforeAll(async () => {
     'cancelled',
   )
   await appointment(await patient('Dora Pendente', 6), PAULO.userId, `${BADGES_DAY}T12:00:00Z`)
+  // Um dia só com desmarcado.
+  await appointment(
+    await patient('Elza Desistiu', 7),
+    PAULO.userId,
+    '2024-03-14T09:00:00Z',
+    'cancelled',
+  )
 })
 test.afterAll(cleanup)
 
@@ -193,6 +200,10 @@ test('cada situação tem o seu selo, com o nome acessível', async ({ page }) =
   await expect(badge('Dora Pendente')).toHaveAttribute('data-badge', 'unrecorded')
   await expect(badge('Dora Pendente')).toHaveAttribute('title', m.badges.unrecorded)
   await expect(badge('Dora Pendente')).toContainText(m.badges.unrecorded)
+  await expect(card(page, 'Dora Pendente')).toHaveAttribute(
+    'title',
+    new RegExp(`^${m.badges.unrecorded} · `),
+  )
 })
 
 test('o menu "…" abre a legenda dos quatro selos', async ({ page }) => {
@@ -222,6 +233,9 @@ test('o Mês conta as situações e o dia diz as contagens por extenso', async (
     /1 realizada, 1 falta, 1 desmarcada, 1 sem registo/,
   )
   await expect(day).toHaveAttribute('title', /1 realizada, 1 falta, 1 desmarcada, 1 sem registo/)
+  // Dia só com desmarcado: continua "livre", mas o contador aparece.
+  const only = page.locator('[data-testid="month-day"][data-date="2024-03-14"]')
+  await expect(only.getByTestId('month-counts')).toHaveText('⊘ 1')
   // Clicar no dia continua abrindo a visão Dia.
   await day.click()
   await expect(page).toHaveURL(new RegExp(`v=day&d=${BADGES_DAY}`))

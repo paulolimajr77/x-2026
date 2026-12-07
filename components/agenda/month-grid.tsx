@@ -99,6 +99,32 @@ export function MonthGrid({
         ]
           .filter(Boolean)
           .join(', ')
+        const marks =
+          counts && rows.length > 0 ? (
+            <>
+              <span
+                aria-hidden="true"
+                data-testid="month-counts"
+                className="flex max-w-full flex-wrap items-center gap-x-0.5 leading-tight font-bold max-tab:hidden"
+              >
+                {rows.map((r, i) => (
+                  <span key={r.badge} className={cn('whitespace-nowrap', r.tone)}>
+                    {i > 0 ? <span className="text-muted-foreground"> · </span> : null}
+                    {r.icon} {counts[r.count]}
+                  </span>
+                ))}
+              </span>
+              <span
+                aria-hidden="true"
+                data-testid="month-dots"
+                className="hidden flex-wrap items-center gap-1 max-tab:flex"
+              >
+                {rows.map((r) => (
+                  <span key={r.badge} className={cn('size-1.5 rounded-full bg-current', r.tone)} />
+                ))}
+              </span>
+            </>
+          ) : null
         return (
           <Link
             key={d.date}
@@ -127,34 +153,7 @@ export function MonthGrid({
                     <span className={cn(PILL, 'bg-primary-soft text-primary-ink')}>
                       {t('countShort', { count })}
                     </span>
-                    {counts && rows.length > 0 ? (
-                      <>
-                        <span
-                          aria-hidden="true"
-                          data-testid="month-counts"
-                          className="flex max-w-full flex-wrap items-center gap-x-0.5 leading-tight font-bold max-tab:hidden"
-                        >
-                          {rows.map((r, i) => (
-                            <span key={r.badge} className={cn('whitespace-nowrap', r.tone)}>
-                              {i > 0 ? <span className="text-muted-foreground"> · </span> : null}
-                              {r.icon} {counts[r.count]}
-                            </span>
-                          ))}
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          data-testid="month-dots"
-                          className="hidden flex-wrap items-center gap-1 max-tab:flex"
-                        >
-                          {rows.map((r) => (
-                            <span
-                              key={r.badge}
-                              className={cn('size-1.5 rounded-full bg-current', r.tone)}
-                            />
-                          ))}
-                        </span>
-                      </>
-                    ) : null}
+                    {marks}
                     <span
                       aria-hidden="true"
                       title={t('occupancy', { percent })}
@@ -166,10 +165,16 @@ export function MonthGrid({
                       />
                     </span>
                   </>
-                ) : d.holiday ? null : (
-                  <span className="max-w-full truncate text-muted-foreground">
-                    {d.closed ? t('closed') : t('free')}
-                  </span>
+                ) : (
+                  <>
+                    {d.holiday ? null : (
+                      <span className="max-w-full truncate text-muted-foreground">
+                        {d.closed ? t('closed') : t('free')}
+                      </span>
+                    )}
+                    {/* Dia só com desmarcados: não conta como ocupado, mas o contador aparece. */}
+                    {marks}
+                  </>
                 )}
               </>
             ) : null}
