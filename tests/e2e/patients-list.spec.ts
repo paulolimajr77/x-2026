@@ -171,13 +171,13 @@ test('admin vê os indicadores, os filtros e a tabela com pacote, visita e depen
   await page.getByRole('link', { name: m.filters.withoutAppointments, exact: true }).click()
   await expect(page.getByTestId('patient-row')).toHaveCount(3)
 
-  // "Ver quem precisa de retorno" pelo menu do cabeçalho: só a Carla.
+  // "Ver quem precisa de retorno" pelo menu do cabeçalho leva à tela da fila: só a Carla.
   await page.goto('/pacientes')
   await page.getByRole('button', { name: ptPT.shell.moreActions }).click()
   await page.getByRole('menuitem').filter({ hasText: m.headerMenu.needReturn }).click()
-  await expect(page).toHaveURL(/filtro=need_return/)
-  await expect(page.getByTestId('patient-row')).toHaveCount(1)
-  await expect(page.getByTestId('patients-count')).toHaveText(countText(1, 1, 1))
+  await expect(page).toHaveURL(/\/pacientes\/retorno$/)
+  await expect(page.getByTestId('return-row')).toHaveCount(1)
+  await expect(page.getByTestId('return-row')).toContainText('Carla Campos')
 
   // O cartão leva ao filtro; o número é do filtro inteiro, então o link não leva a busca.
   await page.goto('/pacientes')
