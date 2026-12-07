@@ -48,6 +48,7 @@ describe('returnCounts', () => {
       '30_60': 0,
       '0_30': 0,
       inactive: 0,
+      ended_package: 0,
     })
   })
 
@@ -71,6 +72,7 @@ describe('returnCounts', () => {
       '30_60': 1,
       '0_30': 2,
       inactive: 1,
+      ended_package: 0,
     })
   })
 

@@ -9,6 +9,7 @@ import {
   matchesReturnQuery,
   parseReturnParams,
   returnHref,
+  RETURN_CHIPS,
 } from '@/lib/patients/return-queue'
 
 const UUID_V4 = 'a0000000-0000-4000-8000-00000000000a'
@@ -21,13 +22,14 @@ describe('parseReturnParams', () => {
       chip: 'queue',
       q: '',
       professional: null,
+      page: 1,
     })
   })
 
   it('aceita os valores válidos', () => {
     expect(
       parseReturnParams({ view: 'board', chip: '90_plus', q: '  Ana  ', professional: UUID_V4 }),
-    ).toEqual({ view: 'board', chip: '90_plus', q: 'Ana', professional: UUID_V4 })
+    ).toEqual({ view: 'board', chip: '90_plus', q: 'Ana', professional: UUID_V4, page: 1 })
   })
 
   it('valor repetido (array) cai no padrão de cada campo', () => {
@@ -38,7 +40,7 @@ describe('parseReturnParams', () => {
         q: ['ana', 'beto'],
         professional: [UUID_V4, UUID_V4],
       }),
-    ).toEqual({ view: 'queue', chip: 'queue', q: '', professional: null })
+    ).toEqual({ view: 'queue', chip: 'queue', q: '', professional: null, page: 1 })
   })
 
   it('valor vazio ou desconhecido cai no padrão', () => {
@@ -47,6 +49,7 @@ describe('parseReturnParams', () => {
       chip: 'queue',
       q: '',
       professional: null,
+      page: 1,
     })
     expect(parseReturnParams({ view: 'tabela', chip: 'todos' })).toMatchObject({
       view: 'queue',
@@ -73,6 +76,21 @@ describe('parseReturnParams', () => {
     expect(
       parseReturnParams({ professional: 'a0000000-0000-4000-7000-00000000000a' }).professional,
     ).toBeNull()
+  })
+
+  it('a página vem da URL e só vale como inteiro positivo', () => {
+    expect(parseReturnParams({ pagina: '3' }).page).toBe(3)
+    for (const pagina of ['0', '-1', '1.5', 'abc', '', ['2', '3']]) {
+      expect(parseReturnParams({ pagina }).page, String(pagina)).toBe(1)
+    }
+  })
+
+  it('a página absurda é limitada ao teto', () => {
+    expect(parseReturnParams({ pagina: '999999999999999999999' }).page).toBe(10000)
+  })
+
+  it('o chip de pacote terminado é um valor válido', () => {
+    expect(parseReturnParams({ chip: 'ended_package' }).chip).toBe('ended_package')
   })
 })
 
@@ -132,14 +150,15 @@ describe('matchesReturnQuery', () => {
 })
 
 describe('returnHref', () => {
-  const base = { view: 'queue', chip: 'queue', q: '', professional: null } as const
+  const base = { view: 'queue', chip: 'queue', q: '', professional: null, page: 1 } as const
   it('sem nada além do padrão é só o caminho da página', () => {
     expect(returnHref(base, {})).toBe('/pacientes/retorno')
   })
-  it('leva só o que difere do padrão, na ordem view, chip, q, professional', () => {
+  it('leva só o que difere do padrão, na ordem view, chip, q, professional, pagina', () => {
     expect(returnHref(base, { view: 'board', chip: '0_30', q: 'ana', professional: UUID_V4 })).toBe(
       `/pacientes/retorno?view=board&chip=0_30&q=ana&professional=${UUID_V4}`,
     )
+    expect(returnHref({ ...base, page: 3 }, {})).toBe('/pacientes/retorno?pagina=3')
   })
   it('a busca com acento e espaço é codificada', () => {
     expect(returnHref(base, { q: 'joão silva' })).toBe('/pacientes/retorno?q=jo%C3%A3o+silva')
@@ -149,46 +168,78 @@ describe('returnHref', () => {
       '/pacientes/retorno?view=board&chip=60_90&q=ana',
     )
   })
+  it('trocar filtro, busca ou profissional volta à primeira página', () => {
+    expect(returnHref({ ...base, page: 4 }, { chip: '0_30' })).toBe('/pacientes/retorno?chip=0_30')
+    expect(returnHref({ ...base, page: 4 }, { q: 'ana' })).toBe('/pacientes/retorno?q=ana')
+    expect(returnHref({ ...base, page: 4 }, { professional: UUID_V4 })).toBe(
+      `/pacientes/retorno?professional=${UUID_V4}`,
+    )
+  })
 })
 
 describe('clearReturnFiltersHref', () => {
   it('limpa faixa, busca e profissional e mantém a vista', () => {
     expect(
-      clearReturnFiltersHref({ view: 'board', chip: '0_30', q: 'ana', professional: UUID_V4 }),
+      clearReturnFiltersHref({
+        view: 'board',
+        chip: '0_30',
+        q: 'ana',
+        professional: UUID_V4,
+        page: 4,
+      }),
     ).toBe('/pacientes/retorno?view=board')
   })
   it('na vista Fila volta ao caminho puro', () => {
     expect(
-      clearReturnFiltersHref({ view: 'queue', chip: '90_plus', q: '', professional: null }),
+      clearReturnFiltersHref({
+        view: 'queue',
+        chip: '90_plus',
+        q: '',
+        professional: null,
+        page: 1,
+      }),
     ).toBe('/pacientes/retorno')
   })
 })
 
 describe('hasReturnFilters', () => {
   it('só o padrão não conta como filtro', () => {
-    expect(hasReturnFilters({ view: 'board', chip: 'queue', q: '', professional: null })).toBe(
-      false,
-    )
+    expect(
+      hasReturnFilters({
+        view: 'board',
+        chip: 'queue',
+        q: '',
+        professional: null,
+        page: 1,
+      }),
+    ).toBe(false)
   })
   it('faixa, busca ou profissional contam', () => {
-    expect(hasReturnFilters({ view: 'queue', chip: '0_30', q: '', professional: null })).toBe(true)
-    expect(hasReturnFilters({ view: 'queue', chip: 'queue', q: 'a', professional: null })).toBe(
-      true,
-    )
-    expect(hasReturnFilters({ view: 'queue', chip: 'queue', q: '', professional: UUID_V4 })).toBe(
-      true,
-    )
+    expect(
+      hasReturnFilters({ view: 'queue', chip: '0_30', q: '', professional: null, page: 1 }),
+    ).toBe(true)
+    expect(
+      hasReturnFilters({ view: 'queue', chip: 'queue', q: 'a', professional: null, page: 1 }),
+    ).toBe(true)
+    expect(
+      hasReturnFilters({ view: 'queue', chip: 'queue', q: '', professional: UUID_V4, page: 1 }),
+    ).toBe(true)
+  })
+  it('a página sozinha não conta como filtro', () => {
+    expect(
+      hasReturnFilters({ view: 'queue', chip: 'queue', q: '', professional: null, page: 3 }),
+    ).toBe(false)
   })
 })
 
 describe('filterReturnRows', () => {
   const rows = [
-    { id: 'a', bucket: '90_plus' as const },
-    { id: 'b', bucket: '60_90' as const },
-    { id: 'c', bucket: '30_60' as const },
-    { id: 'd', bucket: '0_30' as const },
-    { id: 'e', bucket: 'inactive' as const },
-    { id: 'f', bucket: null },
+    { id: 'a', bucket: '90_plus' as const, endedPackageService: null },
+    { id: 'b', bucket: '60_90' as const, endedPackageService: null },
+    { id: 'c', bucket: '30_60' as const, endedPackageService: null },
+    { id: 'd', bucket: '0_30' as const, endedPackageService: null },
+    { id: 'e', bucket: 'inactive' as const, endedPackageService: null },
+    { id: 'f', bucket: null, endedPackageService: null },
   ]
 
   it('queue é 60_90 mais 90_plus, na ordem recebida', () => {
@@ -197,10 +248,10 @@ describe('filterReturnRows', () => {
 
   it('as fronteiras 59/89/90 caem nas faixas certas', () => {
     const fronts = [
-      { id: 'd59', bucket: '30_60' as const },
-      { id: 'd60', bucket: '60_90' as const },
-      { id: 'd89', bucket: '60_90' as const },
-      { id: 'd90', bucket: '90_plus' as const },
+      { id: 'd59', bucket: '30_60' as const, endedPackageService: null },
+      { id: 'd60', bucket: '60_90' as const, endedPackageService: null },
+      { id: 'd89', bucket: '60_90' as const, endedPackageService: null },
+      { id: 'd90', bucket: '90_plus' as const, endedPackageService: null },
     ]
     expect(filterReturnRows(fronts, 'queue').map((r) => r.id)).toEqual(['d60', 'd89', 'd90'])
     expect(filterReturnRows(fronts, '30_60').map((r) => r.id)).toEqual(['d59'])
@@ -216,7 +267,31 @@ describe('filterReturnRows', () => {
 
   it('sem faixa nunca entra, nem na fila', () => {
     expect(filterReturnRows(rows, 'queue').some((r) => r.id === 'f')).toBe(false)
-    expect(filterReturnRows([{ bucket: null }], 'queue')).toEqual([])
+    expect(filterReturnRows([{ bucket: null, endedPackageService: null }], 'queue')).toEqual([])
+  })
+
+  it('o chip de pacote terminado é quem tem serviço de pacote encerrado', () => {
+    const withPackages = [
+      { id: 'a', bucket: '90_plus' as const, endedPackageService: 'Fisioterapia' },
+      { id: 'b', bucket: '60_90' as const, endedPackageService: null },
+      { id: 'c', bucket: '0_30' as const, endedPackageService: 'Pilates' },
+      { id: 'd', bucket: 'inactive' as const, endedPackageService: null },
+    ]
+    expect(filterReturnRows(withPackages, 'ended_package').map((r) => r.id)).toEqual(['a', 'c'])
+  })
+})
+
+describe('RETURN_CHIPS', () => {
+  it('traz o chip do pacote terminado e mantém a ordem da tela', () => {
+    expect(RETURN_CHIPS).toEqual([
+      'queue',
+      'ended_package',
+      '90_plus',
+      '60_90',
+      '30_60',
+      '0_30',
+      'inactive',
+    ])
   })
 })
 

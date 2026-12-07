@@ -43,6 +43,9 @@ export type ReturnRow = {
   has_future_appointment: boolean
   nextContactOn: string | null
   contact: ContactLabel
+  /** Pacote terminado (só para quem vê as vendas); nulo quando não há. */
+  endedPackageService: string | null
+  endedPackageLastOn: string | null
 }
 
 /** Pedido de levar o foco a uma parte do painel (menu da linha); `nonce` repete o pedido. */
@@ -60,6 +63,9 @@ type BodyProps = {
   canWrite: boolean
   canSchedule: boolean
   onSchedule: () => void
+  /** Quem registra vendas recebe "Vender novo pacote". */
+  canSell: boolean
+  onSell: () => void
   focus: PanelFocus | null
   /** Painel ao lado: mostra o nome e a faixa no alto (no painel por cima, vêm do cabeçalho). */
   showHeader: boolean
@@ -72,6 +78,8 @@ export function ReturnPanelBody({
   canWrite,
   canSchedule,
   onSchedule,
+  canSell,
+  onSell,
   focus,
   showHeader,
 }: BodyProps) {
@@ -149,6 +157,18 @@ export function ReturnPanelBody({
       ) : null}
       <p className="text-muted-foreground">{contactText}</p>
 
+      {row.endedPackageService && row.endedPackageLastOn ? (
+        <p
+          data-testid="return-panel-ended"
+          className="inline-flex min-h-8 items-center self-start rounded-full bg-warn-soft px-3 text-sm font-semibold text-warn"
+        >
+          {t('endedTag', {
+            service: row.endedPackageService,
+            date: shortDate(row.endedPackageLastOn, locale),
+          })}
+        </p>
+      ) : null}
+
       <div className="flex flex-wrap gap-2">
         {row.whatsappHref ? (
           <Button asChild variant="outline">
@@ -174,6 +194,16 @@ export function ReturnPanelBody({
         {canSchedule ? (
           <Button type="button" variant="outline" onClick={onSchedule}>
             {t('panel.schedule')}
+          </Button>
+        ) : null}
+        {canSell && row.endedPackageService ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onSell}
+            data-testid="return-sell-package"
+          >
+            {t('panel.sellPackage')}
           </Button>
         ) : null}
       </div>

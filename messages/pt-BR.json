@@ -1895,6 +1895,7 @@
         "label": "Filtrar por tempo sem visita",
         "countLabel": "{count, plural, one {# paciente} other {# pacientes}}",
         "queue": "60 dias ou mais",
+        "ended_package": "Pacote terminado",
         "90_plus": "90 dias ou mais",
         "60_90": "60 a 89 dias",
         "30_60": "30 a 59 dias",
@@ -1938,7 +1939,14 @@
       "visitedToday": "Última visita hoje",
       "daysAgo": "{days, plural, one {Última visita há # dia} other {Última visita há # dias}}",
       "nextContact": "Próximo contato em {date}",
+      "endedTag": "Pacote terminado · {service} · última sessão {date}",
       "openDetails": "Abrir detalhes de {name}",
+      "pagination": {
+        "label": "Páginas da fila",
+        "previous": "Anterior",
+        "next": "Próxima",
+        "page": "Página {page} de {pages}"
+      },
       "contact": {
         "none": "Sem contato registrado",
         "today": "Último contato hoje",
@@ -1950,6 +1958,7 @@
         "call": "Ligar",
         "data": "Ver ficha",
         "schedule": "Agendar atendimento",
+        "sellPackage": "Vender novo pacote",
         "noPhone": "Este paciente não tem telefone.",
         "nextTitle": "Próximo contato",
         "nextEmpty": "Nenhuma data marcada.",
@@ -2766,6 +2775,7 @@
         "noOwner": "Sem responsável",
         "validity": "Usar até",
         "planEnd": "Fim do plano",
+        "validityLoading": "Carregando…",
         "noValidity": "Sem prazo",
         "installmentsTitle": "Cobranças",
         "installmentsLoading": "Carregando as cobranças…",
