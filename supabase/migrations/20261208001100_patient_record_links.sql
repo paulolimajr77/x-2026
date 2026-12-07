@@ -701,3 +701,60 @@ revoke all on function app.finance_entries_sale_match() from public, anon, authe
 create trigger finance_entries_sale_match
   before insert or update of patient_id, sale_id on public.finance_entries
   for each row execute function app.finance_entries_sale_match();
+
+-- ---------------------------------------------------------------------------
+-- Lançamentos novos: a mesma da 1.21, mais a venda ligada ("Novo lançamento" do painel da venda;
+-- o gatilho acima confere paciente e venda ativa).
+-- ---------------------------------------------------------------------------
+create or replace function public.create_finance_entries(
+  p_org uuid, p_entries jsonb, p_request_id uuid
+)
+returns setof uuid
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  if p_request_id is null or p_entries is null or jsonb_typeof(p_entries) <> 'array'
+     or jsonb_array_length(p_entries) not between 1 and 60 then
+    raise exception using errcode = '22023', message = 'invalid_entries';
+  end if;
+
+  -- Um envio por vez de cada pedido: quem esperou já enxerga o que o outro gravou.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+    'finance_request:' || p_org::text || ':' || p_request_id::text, 0));
+
+  if exists (select 1 from public.finance_entries f
+              where f.organization_id = p_org and f.client_request_id = p_request_id) then
+    return query
+      select f.id from public.finance_entries f
+       where f.organization_id = p_org and f.client_request_id = p_request_id
+       order by f.request_seq;
+    return;
+  end if;
+
+  return query
+    insert into public.finance_entries as f (
+      organization_id, kind, description, amount_cents, due_date, category_id, planned_method,
+      status, paid_at, paid_method, patient_id, supplier_name, installment_number,
+      installment_count, recurrence_group_id, recurrence_kind, recurrence_interval, notes,
+      client_request_id, request_seq, sale_id)
+    select p_org, e.kind, e.description, e.amount_cents, e.due_date, e.category_id,
+           e.planned_method, coalesce(e.status, 'pending'), e.paid_at, e.paid_method, e.patient_id,
+           e.supplier_name, e.installment_number, e.installment_count, e.recurrence_group_id,
+           coalesce(e.recurrence_kind, 'single'), e.recurrence_interval, e.notes,
+           p_request_id, item.seq::smallint, e.sale_id
+      from jsonb_array_elements(p_entries) with ordinality as item (value, seq)
+     cross join lateral jsonb_to_record(item.value) as e (
+        kind text, description text, amount_cents bigint, due_date date, category_id uuid,
+        planned_method text, status text, paid_at timestamptz, paid_method text, patient_id uuid,
+        supplier_name text, installment_number smallint, installment_count smallint,
+        recurrence_group_id uuid, recurrence_kind text, recurrence_interval text, notes text,
+        sale_id uuid)
+     order by item.seq
+    returning f.id;
+end;
+$$;
+
+revoke all on function public.create_finance_entries(uuid, jsonb, uuid) from public, anon, authenticated, service_role;
+grant execute on function public.create_finance_entries(uuid, jsonb, uuid) to authenticated;
