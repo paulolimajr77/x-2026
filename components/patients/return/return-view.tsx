@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import Form from 'next/form'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { useRef, useState } from 'react'
 import { SchedulePanel, type SchedulePrefill } from '@/components/agenda/schedule-panel'
@@ -180,6 +181,7 @@ export function ReturnView({
   const ta = useTranslations('agenda.schedule')
   const ts = useTranslations('sales')
   const locale = useLocale()
+  const router = useRouter()
   const viewport = useViewport()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focus, setFocus] = useState<PanelFocus | null>(null)
@@ -748,6 +750,8 @@ export function ReturnView({
           onRegistered={() => {
             setSelling(null)
             setSellDone(true)
+            // A venda nova tira o selo de "Pacote terminado" na próxima leitura.
+            router.refresh()
           }}
         />
       ) : null}
