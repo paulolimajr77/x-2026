@@ -3,6 +3,7 @@
 // centavos inteiros; datas são dias civis. Erros são códigos em Error.message.
 import { TZDate } from '@date-fns/tz'
 import { addDaysTo, expandInstallments } from '@/lib/finance/recurrence'
+import { packQuote, type ServicePack } from '@/lib/services/packs'
 import { packageQuote, type Tier } from '@/lib/services/pricing'
 import { planPeriod, planSessionCount } from './plan'
 import { weeklySlots, type WeeklyRule } from './schedule'
@@ -22,6 +23,7 @@ export type SaleErrorCode =
   | 'term_not_offered'
   | 'per_session_only_package'
   | 'appointments_exceed_quantity'
+  | 'pack_mismatch'
 
 export class SalePayloadError extends Error {
   constructor(readonly code: SaleErrorCode) {
@@ -51,6 +53,8 @@ export type NewSaleInput = {
   kind: SaleKind
   /** Pacote: quantas sessões. No plano a quantidade vem do período. */
   quantity?: number
+  /** Pacote: o pack pronto escolhido (1.10c); a quantidade tem de ser a dele. */
+  packId?: string | null
   /** Plano: a vigência, em meses. */
   planMonths?: number
   /** Plano: início do período (padrão: hoje). */
@@ -80,6 +84,8 @@ export type SaleContext = {
   service: SaleService
   tiers: readonly Tier[]
   terms: readonly PlanTerm[]
+  /** Packs prontos do serviço (1.10c). */
+  packs?: readonly ServicePack[]
   tz: string
   /** Hoje, no fuso da clínica. */
   today: string
@@ -104,6 +110,7 @@ export type SalePayload = {
     paymentMethod: string | null
     salesOwnerUserId: string | null
     firstPaid: boolean
+    servicePackId: string | null
   }
   installments: InstallmentInput[]
   appointments: { startsAt: string; professionalId: string; roomId: string | null }[]
@@ -120,6 +127,7 @@ type Priced = {
   periodEnd: string | null
   fullCents: number
   defaultDiscountCents: number
+  packId: string | null
 }
 
 function priceSale(input: NewSaleInput, ctx: SaleContext): Priced {
@@ -130,8 +138,16 @@ function priceSale(input: NewSaleInput, ctx: SaleContext): Priced {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_SALE_QUANTITY) {
       return fail('invalid_quantity')
     }
-    const quote = packageQuote(service, ctx.tiers, quantity)
+    let packId: string | null = null
+    let quote = packageQuote(service, ctx.tiers, quantity)
+    if (input.packId) {
+      const pack = (ctx.packs ?? []).find((p) => p.id === input.packId && p.active)
+      if (!pack || pack.sessions !== quantity) return fail('pack_mismatch')
+      packId = pack.id
+      quote = packQuote(service, pack)
+    }
     return {
+      packId,
       quantity,
       planMonths: null,
       periodStart: null,
@@ -156,6 +172,7 @@ function priceSale(input: NewSaleInput, ctx: SaleContext): Priced {
     periodEnd: period.end,
     fullCents,
     defaultDiscountCents: fullCents - term.monthlyPriceCents * months,
+    packId: null,
   }
 }
 
@@ -252,6 +269,7 @@ export function buildSalePayload(input: NewSaleInput, ctx: SaleContext): SalePay
       paymentMethod: input.paymentMethod ?? null,
       salesOwnerUserId: input.salesOwnerUserId ?? null,
       firstPaid: input.firstPaid === true && input.paymentMode !== 'per_session',
+      servicePackId: priced.packId,
     },
     installments: buildInstallments(input, totalCents, ctx.today),
     appointments: buildAppointments(input, ctx, priced),
@@ -280,6 +298,7 @@ export function salePayloadToRpc(payload: SalePayload) {
       payment_method: sale.paymentMethod,
       sales_owner_user_id: sale.salesOwnerUserId,
       first_paid: sale.firstPaid,
+      service_pack_id: sale.servicePackId,
     },
     installments: payload.installments.map((i) => ({
       amount_cents: i.amountCents,

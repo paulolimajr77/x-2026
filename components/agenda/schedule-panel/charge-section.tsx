@@ -7,6 +7,7 @@ import { useId } from 'react'
 import { money, type Money } from '@/components/finance/shared'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
@@ -77,6 +78,11 @@ export function ChargeSection({
   priceError,
   keep,
   priceHint,
+  packageOnly = false,
+  allowPending = packageOnly,
+  showNoPackage = true,
+  onSellPackage,
+  selling = false,
 }: {
   /** Paciente e serviço escolhidos. */
   ready: boolean
@@ -97,6 +103,15 @@ export function ChargeSection({
   keep?: { title: string; hint: string }
   /** Mais uma explicação sob o campo do valor. */
   priceHint?: string
+  /** Serviço vendido só em pacote (1.10c): sem avulsa; aviso, "Vender pacote" e "a definir". */
+  packageOnly?: boolean
+  /** Mostra a opção "Cobrança a definir" (padrão: no serviço só de pacote). */
+  allowPending?: boolean
+  /** Mostra o aviso "ainda não tem o pacote" (na edição as vendas não são listadas). */
+  showNoPackage?: boolean
+  /** Abre a Nova venda com o paciente e o serviço; ausente = quem agenda não vende. */
+  onSellPackage?: () => void
+  selling?: boolean
 }) {
   const t = useTranslations('agenda.schedule.charge')
   const labelId = useId()
@@ -116,6 +131,22 @@ export function ChargeSection({
       ) : (
         <>
           {failed ? <Alert variant="danger">{failed}</Alert> : null}
+          {packageOnly && showNoPackage && sales.length === 0 && !keep ? (
+            <Alert variant="warn" data-testid="charge-no-package">
+              <p>{t('noPackage', { service: serviceName })}</p>
+              {onSellPackage ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-2"
+                  disabled={selling}
+                  onClick={onSellPackage}
+                >
+                  {t('sellPackage')}
+                </Button>
+              ) : null}
+            </Alert>
+          ) : null}
           <RadioGroup value={value} onValueChange={onChange} aria-labelledby={labelId}>
             {keep ? (
               <Option value="keep" selected={value === 'keep'} title={keep.title}>
@@ -159,13 +190,21 @@ export function ChargeSection({
                 ) : null}
               </Option>
             ))}
-            <Option value="single" selected={value === 'single'} title={t('single')}>
-              <span>{t('singleHint')}</span>
-            </Option>
+            {packageOnly ? null : (
+              <Option value="single" selected={value === 'single'} title={t('single')}>
+                <span>{t('singleHint')}</span>
+              </Option>
+            )}
             <Option value="courtesy" selected={value === 'courtesy'} title={t('courtesy')}>
               <span>{t('courtesyHint')}</span>
             </Option>
+            {allowPending ? (
+              <Option value="pending" selected={value === 'pending'} title={t('pending')}>
+                <span>{t('pendingHint')}</span>
+              </Option>
+            ) : null}
           </RadioGroup>
+          {packageOnly ? <FieldDescription>{t('howTo')}</FieldDescription> : null}
           {value === 'single' ? (
             <Field>
               <FieldLabel htmlFor={priceId}>{t('price', { symbol })}</FieldLabel>

@@ -42,7 +42,7 @@ select is_empty(
 -- 4. As tabelas desta tarefa existem (os testes acima não passam "por vazio").
 select tables_are(
   'public',
-  array['organizations', 'memberships', 'org_modules', 'permission_catalog', 'roles', 'role_permissions', 'platform_admins', 'clinic_profiles', 'rooms', 'business_hours', 'org_settings', 'clinic_holidays', 'services', 'service_package_tiers', 'service_plan_terms', 'org_payment_methods', 'clinic_appearance', 'user_profiles', 'patients', 'lead_channels', 'insurances', 'appointments', 'finance_categories', 'finance_entries', 'sales', 'agenda_blocks', 'import_jobs', 'patient_contact_logs'],
+  array['organizations', 'memberships', 'org_modules', 'permission_catalog', 'roles', 'role_permissions', 'platform_admins', 'clinic_profiles', 'rooms', 'business_hours', 'org_settings', 'clinic_holidays', 'services', 'service_package_tiers', 'service_plan_terms', 'service_packs', 'org_payment_methods', 'clinic_appearance', 'user_profiles', 'patients', 'lead_channels', 'insurances', 'appointments', 'finance_categories', 'finance_entries', 'sales', 'agenda_blocks', 'import_jobs', 'patient_contact_logs'],
   'public tem exatamente as tabelas esperadas'
 );
 
@@ -65,7 +65,8 @@ select is_empty(
 -- UPDATE em clinic_appearance (aparência; a RLS exige clinic_settings.profile_edit),
 -- UPDATE em business_hours (horário; hours_edit), INSERT/DELETE em clinic_holidays
 -- (feriados; holidays_create / holidays_delete conforme o tipo),
--- INSERT/UPDATE/DELETE nas tabelas de serviços (a RLS exige clinic_settings.services_edit) e
+-- INSERT/UPDATE/DELETE nas tabelas de serviços e INSERT/UPDATE em service_packs (pack se
+-- desliga, não se apaga; a RLS exige clinic_settings.services_edit) e
 -- INSERT/UPDATE em org_payment_methods (formas de pagamento; payment_methods_edit) e
 -- INSERT/UPDATE em rooms (salas; rooms_edit; sala se arquiva, não se apaga) e
 -- INSERT/UPDATE em user_profiles (dados da pessoa; a RLS só deixa o próprio) e
@@ -92,6 +93,7 @@ select is_empty(
         and not (c.relname = 'clinic_holidays' and p.priv in ('INSERT', 'DELETE'))
         and not (c.relname in ('services', 'service_package_tiers', 'service_plan_terms')
                  and p.priv in ('INSERT', 'UPDATE', 'DELETE'))
+        and not (c.relname = 'service_packs' and p.priv in ('INSERT', 'UPDATE'))
         and not (c.relname = 'rooms' and p.priv in ('INSERT', 'UPDATE'))
         and not (c.relname = 'org_payment_methods' and p.priv in ('INSERT', 'UPDATE'))
         and not (c.relname = 'user_profiles' and p.priv in ('INSERT', 'UPDATE'))
@@ -102,7 +104,7 @@ select is_empty(
         and not (c.relname = 'finance_entries' and p.priv in ('INSERT', 'UPDATE', 'DELETE'))
         and not (c.relname = 'sales' and p.priv in ('INSERT', 'UPDATE'))
         and not (c.relname in ('import_jobs', 'patient_contact_logs') and p.priv = 'INSERT') $$,
-  'authenticated só tem SELECT em relação de public (fora a gestão de perfis, os dados da clínica, a aparência, o horário, os feriados, os serviços, as salas, as formas de pagamento, o perfil da própria pessoa e os pacientes com as suas listas, a agenda e o financeiro)'
+  'authenticated só tem SELECT em relação de public (fora a gestão de perfis, os dados da clínica, a aparência, o horário, os feriados, os serviços e os packs, as salas, as formas de pagamento, o perfil da própria pessoa e os pacientes com as suas listas, a agenda e o financeiro)'
 );
 select ok(
   has_table_privilege('authenticated', 'public.roles', 'INSERT, UPDATE, DELETE')

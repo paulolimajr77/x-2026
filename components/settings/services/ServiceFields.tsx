@@ -22,6 +22,8 @@ import {
 } from '@/lib/services/pricing'
 import type { ServiceDraft } from '@/lib/services/schema'
 import { Switch, TextArea, TextInput } from './Inputs'
+import { PacksEditor } from './PacksEditor'
+import { PriceBreakdown } from '@/components/sales/price-breakdown'
 
 export type FieldContext = {
   country: CountryCode
@@ -292,6 +294,18 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
                         inputMode="decimal"
                       />
                     </div>
+                    {quote && priced ? (
+                      <PriceBreakdown
+                        className="mt-2"
+                        singleCents={priced.singlePriceCents}
+                        qty={qty}
+                        totalCents={quote.totalCents}
+                        currency={currency}
+                        locale={locale}
+                        source="tier"
+                        testId={`tier-breakdown-${index}`}
+                      />
+                    ) : null}
                     {quote ? (
                       <p className="mt-2 text-xs text-muted-foreground">
                         {next
@@ -335,8 +349,18 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
                   {t('fields.tierSuggest')}
                 </Button>
               </div>
+              <p className="text-xs text-muted-foreground">{t('fields.tierSuggestHint')}</p>
             </div>
           ) : null}
+          <PacksEditor
+            packs={draft.packs}
+            onChange={(packs) => patch({ packs })}
+            singleCents={singleCents}
+            currency={currency}
+            locale={locale}
+            symbol={symbol}
+            error={error('packs')}
+          />
         </section>
       ) : null}
 

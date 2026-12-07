@@ -505,6 +505,17 @@ export function PatientForm({
                     {manageButton('insurances', t('form.manageInsurances'))}
                   </div>
                 ))}
+                {input(
+                  'insurance_number',
+                  t('form.fields.insuranceNumber'),
+                  {
+                    maxLength: 40,
+                    autoComplete: 'off',
+                    // Sem seguro não há número: o campo fica desligado (e não é enviado).
+                    disabled: insuranceId === '',
+                  },
+                  t('form.hints.insuranceNumber'),
+                )}
               </Block>
 
               <Block title={t('form.sections.responsible')} hint={t('form.hints.responsible')}>

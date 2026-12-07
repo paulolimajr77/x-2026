@@ -154,3 +154,20 @@ describe('registerSale: vender um pacote a partir de um atendimento', () => {
     for (const messages of [ptBR, ptPT]) expect(messages.sales.errors).toHaveProperty(key)
   })
 })
+
+describe('registerSale: pack pronto (1.10c)', () => {
+  it('pack que o banco não tem para o serviço é recusado sem gravar', async () => {
+    spies.rpc.mockClear()
+    const result = await sales.registerSale(ORG, {
+      clientRequestId: 'c0000000-0000-4000-8000-0000000000aa',
+      patientId: SALE,
+      serviceId: SALE,
+      kind: 'package',
+      quantity: 5,
+      packId: 'c0000000-0000-4000-8000-0000000000dd',
+      paymentMode: 'upfront',
+    })
+    expect(result).toMatchObject({ ok: false, error: 'packMismatch' })
+    expect(spies.rpc).not.toHaveBeenCalled()
+  })
+})

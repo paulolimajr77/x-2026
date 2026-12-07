@@ -27,7 +27,8 @@ import {
   type Professional,
 } from './view'
 
-export type ChargeKind = 'single' | 'courtesy' | 'package' | 'plan'
+/** 'pending' = "Cobrança a definir" (1.10c). */
+export type ChargeKind = 'single' | 'courtesy' | 'package' | 'plan' | 'pending'
 
 export type AgendaAppointment = {
   id: string

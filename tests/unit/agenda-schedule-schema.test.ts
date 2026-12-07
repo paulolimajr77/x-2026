@@ -114,3 +114,27 @@ describe('readAppointmentForm', () => {
     })
   })
 })
+
+describe('readAppointmentForm: cobrança a definir (1.10c)', () => {
+  it('vai sem preço e sem venda, mesmo que a tela mande', () => {
+    const result = readAppointmentForm(
+      form({ charge_kind: 'pending', price: '70,00', sale_id: SALE }),
+      'pt-PT',
+    )
+    expect(result.ok && result.value).toMatchObject({
+      chargeKind: 'pending',
+      priceCents: null,
+      saleId: null,
+    })
+  })
+})
+
+describe('readAppointmentEditForm: cobrança a definir (1.10c)', () => {
+  it('aceita "pending" e não leva preço', async () => {
+    const { readAppointmentEditForm } = await import('@/lib/agenda/schema')
+    const data = form({ charge: 'pending', price: '70,00', updated_at: '2027-03-01T10:00:00Z' })
+    data.set('professional_id', ID)
+    const result = readAppointmentEditForm(data, 'pt-PT')
+    expect(result.ok && result.value).toMatchObject({ charge: 'pending', priceCents: null })
+  })
+})

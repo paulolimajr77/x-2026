@@ -164,9 +164,12 @@ export function AppointmentPanel({
             <Row label={t('room')}>{detail.room?.name ?? t('noRoom')}</Row>
             <Row label={t('charge')}>
               <span data-testid="appointment-charge" className="flex flex-wrap items-center gap-2">
+                {detail.chargeKind === 'pending' ? (
+                  <Badge variant="warn">{chargeText}</Badge>
+                ) : null}
                 <span>
                   {[
-                    chargeText,
+                    detail.chargeKind === 'pending' ? null : chargeText,
                     detail.priceCents !== null ? money(detail.priceCents, detail.money) : null,
                   ]
                     .filter(Boolean)
