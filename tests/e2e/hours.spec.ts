@@ -121,6 +121,15 @@ test('admin.pt acrescenta "Feriado municipal" 13/06 e tira "Corpo de Deus"', asy
     .getByTestId('holidays-removed')
     .getByRole('button', { name: h.holidays.restore })
     .click()
+  // Devolver também pede confirmação (1.26b).
+  await expectConfirm(page, ptPT.holidays.corpus_christi)
+  await dismiss(page)
+  await expect(page.getByTestId('holiday-2027-05-27')).toHaveCount(0)
+  await page
+    .getByTestId('holidays-removed')
+    .getByRole('button', { name: h.holidays.restore })
+    .click()
+  await accept(page, ptPT.confirmations.holidayRestore.yes)
   await expect(page.getByTestId('holiday-2027-05-27')).toBeVisible()
 })
 

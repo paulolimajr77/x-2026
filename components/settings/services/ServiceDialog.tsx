@@ -40,6 +40,7 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
   const [step, setStep] = useState<Step>(1)
   const [view, setView] = useState<'form' | 'discard' | 'delete'>('form')
   const [confirmInactivate, setConfirmInactivate] = useState(false)
+  const [confirmActivate, setConfirmActivate] = useState(false)
   const [showErrors, setShowErrors] = useState(false)
   const [generalError, setGeneralError] = useState<string | null>(null)
   const [serverFieldErrors, setServerFieldErrors] = useState<Record<string, string>>({})
@@ -118,6 +119,7 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
       if (result.ok) onClose()
       else {
         setConfirmInactivate(false)
+        setConfirmActivate(false)
         setGeneralError(result.error)
       }
     })
@@ -202,7 +204,7 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
                     key: 'activate',
                     label: t('edit.activate'),
                     description: t('edit.activateHint'),
-                    onSelect: () => changeStatus('active'),
+                    onSelect: () => setConfirmActivate(true),
                   }
                 : {
                     key: 'inactivate',
@@ -324,6 +326,17 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
           ) : null}
         </form>
       </CenterDialog>
+      {confirmActivate ? (
+        <ConfirmDialog
+          testId="activate-confirm"
+          title={tc('serviceRestore.title')}
+          description={tc('serviceRestore.text', { name: draft.name })}
+          confirmLabel={tc('serviceRestore.yes')}
+          pending={pending}
+          onClose={() => setConfirmActivate(false)}
+          onConfirm={() => changeStatus('active')}
+        />
+      ) : null}
       {confirmInactivate ? (
         <ConfirmDialog
           testId="inactivate-confirm"
