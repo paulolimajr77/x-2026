@@ -619,8 +619,10 @@ select results_eq(
             (3, 3, 'upcoming'::text, false, false) $$,
   'sem finance.view: parcelas sem valor nem data'
 );
+-- Vê a venda; o nome do paciente só sai no alcance de patients.view (1.32-J3, coberto no 390).
 select is(
-  public.sale_summary(pg_temp.org('a'), '5a215000-0000-4000-8000-0000000000a1') ->> 'patient_name', 'Ana Alves',
+  public.sale_summary(pg_temp.org('a'), '5a215000-0000-4000-8000-0000000000a1') ->> 'sale_id',
+  '5a215000-0000-4000-8000-0000000000a1',
   'sales.view enxerga a venda'
 );
 select pg_temp.act_as('08');

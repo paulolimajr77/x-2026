@@ -5,7 +5,7 @@
 -- acréscimo (public.sale_adjustments). Inclui isolamento A x B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(82);
+select plan(83);
 
 -- 1.27: este teste não é sobre o motivo. Quem muda para Falta ou Desmarcado sem um recebe "Outro";
 -- a regra do motivo é coberta pelo 350.
@@ -197,11 +197,12 @@ select is(
   '{sales.view}'::text[], 'permissão nova "Trocar o profissional de um pacote" depende de ver vendas');
 select ok(
   not has_table_privilege('anon', 'public.sale_adjustments', 'SELECT')
-  and has_table_privilege('authenticated', 'public.sale_adjustments', 'SELECT')
+  -- 1.32-J3: a sessão lê pela public.sale_adjustment_list (valores só com sales.finance_view).
+  and not has_table_privilege('authenticated', 'public.sale_adjustments', 'SELECT')
   and not has_table_privilege('authenticated', 'public.sale_adjustments', 'INSERT')
   and not has_table_privilege('authenticated', 'public.sale_adjustments', 'UPDATE')
   and not has_table_privilege('authenticated', 'public.sale_adjustments', 'DELETE'),
-  'ajuste da venda: a sessão só lê; grava só a função');
+  'ajuste da venda: a sessão não lê nem grava a tabela; grava só a função');
 
 -- ===========================================================================
 -- Serviço: quem faz e quanto custa
@@ -394,6 +395,8 @@ select is(
   (select string_agg(right(a.id::text, 2) || ':' || right(a.professional_user_id::text, 2), ',' order by a.id)
      from public.appointments a where a.sale_id = pg_temp.k('v1')),
   '05:02,08:03,09:03', 'só a sessão futura ainda Agendada passa para a Ana');
+-- Lida como dono: a origem não sai pela função da tela.
+reset role;
 select is(
   (select a.kind || ':' || (a.before ->> 'professional_user_id') || '>' || (a.after ->> 'professional_user_id')
           || ':' || (a.before ->> 'total_cents') || '>' || (a.after ->> 'total_cents') || ':' || a.reason
@@ -402,6 +405,7 @@ select is(
   'professional:' || pg_temp.u('03') || '>' || pg_temp.u('02') || ':50000>40000:Férias do Rui:'
     || pg_temp.u('01') || ':ui',
   'o ajuste guarda antes, depois, justificativa, o autor real e a origem');
+set local role authenticated;
 select throws_ok(
   $$ insert into public.sale_adjustments (organization_id, sale_id, kind, before, after, reason, actor_user_id)
      values (pg_temp.org('a'), pg_temp.k('v1'), 'price', '{}', '{}', 'forjado', pg_temp.u('04')) $$,
@@ -570,9 +574,11 @@ select pg_temp.act_as('07');
 set local role authenticated;
 select is(
   (select count(*)::int from public.service_professionals where organization_id = pg_temp.org('a'))
-  + (select count(*)::int from public.service_pack_prices where organization_id = pg_temp.org('a'))
-  + (select count(*)::int from public.sale_adjustments where organization_id = pg_temp.org('a')),
-  0, 'clínica B não lê lista, preços nem ajustes de A');
+  + (select count(*)::int from public.service_pack_prices where organization_id = pg_temp.org('a')),
+  0, 'clínica B não lê lista nem preços de A');
+select throws_like(
+  $$ select * from public.sale_adjustment_list(pg_temp.org('a'), pg_temp.k('v1')) $$,
+  '%forbidden%', 'clínica B não lê os ajustes de A');
 select throws_like(
   $$ select public.change_sale_professional(pg_temp.org('a'), pg_temp.k('v2'), pg_temp.u('07'),
        null, 'Invasão', pg_temp.sale_at(pg_temp.k('v2'))) $$,

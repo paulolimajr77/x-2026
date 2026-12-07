@@ -182,7 +182,8 @@ select set_config('request.jwt.claims', '{"sub":"17000000-0000-4000-8000-0000000
 select throws_ok(
   $$ select * from public.org_directory('a1700000-0000-4000-8000-00000000000a') $$,
   '42501', 'not_member', 'convidado que não aceitou ainda não é membro ativo');
-select set_config('request.jwt.claims', '{"sub":"17000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
+-- Quem tem "Ver equipe" (o Administrador) vê todos, inclusive o convite.
+select set_config('request.jwt.claims', '{"sub":"17000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 select results_eq(
   $$ select user_id::text, display_name from public.org_directory('a1700000-0000-4000-8000-00000000000a') order by 1 $$,
   $$ values
@@ -192,6 +193,16 @@ select results_eq(
     ('17000000-0000-4000-8000-000000000005', 'Gestora Completa'),
     ('17000000-0000-4000-8000-000000000006', 'convidado') $$,
   'nome: preferido, completo, metadado, e-mail; de convidado, só a parte do e-mail');
+-- Sem "Ver equipe" (1.32-J2): nada de parte do e-mail nem convite pendente.
+select set_config('request.jwt.claims', '{"sub":"17000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
+select results_eq(
+  $$ select user_id::text, display_name from public.org_directory('a1700000-0000-4000-8000-00000000000a') order by 1 $$,
+  $$ values
+    ('17000000-0000-4000-8000-000000000001', null::text),
+    ('17000000-0000-4000-8000-000000000002', 'Jô'),
+    ('17000000-0000-4000-8000-000000000003', 'Meta Nome'),
+    ('17000000-0000-4000-8000-000000000005', 'Gestora Completa') $$,
+  'sem Ver equipe: colega sem nome fica sem nome (não sai o e-mail) e o convite não aparece');
 select is(
   (select agenda_color from public.org_directory('a1700000-0000-4000-8000-00000000000a')
     where user_id = '17000000-0000-4000-8000-000000000002'),

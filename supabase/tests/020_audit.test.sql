@@ -4,6 +4,11 @@
 begin;
 select plan(73);
 
+-- 1.32-C: public.log_event não é mais chamável pela API (provado no 390). Este teste usa o
+-- wrapper como uma função do banco o usaria, para conferir o que ele grava; a permissão vale
+-- só dentro desta transação (rollback no fim).
+grant execute on function public.log_event(uuid, text, text, text, uuid, jsonb) to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
 -- ---------------------------------------------------------------------------
@@ -297,6 +302,9 @@ reset role;
 -- ===========================================================================
 -- public.log_event (leitura sensível pelo app): vínculo exigido, ator = auth.uid()
 -- ===========================================================================
+-- 1.32-C: o paciente do registro tem de existir na clínica do registro.
+insert into public.patients (id, organization_id, full_name)
+values ('20900000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-00000000000a', 'Paciente do registro');
 set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub":"20000000-0000-4000-8000-000000000001","role":"authenticated"}', true);

@@ -124,12 +124,15 @@ create function pg_temp.mk(p_id text, p_starts text, p_kind text default 'single
     p_service text default 'a1', p_status text default 'scheduled', p_room text default null)
 returns void language sql as $$
   insert into public.appointments (id, organization_id, patient_id, service_id, room_id,
-      professional_user_id, starts_at, duration_min, charge_kind, price_cents, sale_id, status)
+      professional_user_id, starts_at, duration_min, charge_kind, price_cents, sale_id, status,
+      price_note)
   values (pg_temp.appt(p_id), pg_temp.org('a'), 'f2300000-0000-4000-8000-0000000000a1',
       ('e2300000-0000-4000-8000-0000000000' || p_service)::uuid,
       ('d2300000-0000-4000-8000-0000000000' || p_room)::uuid,
       ('23000000-0000-4000-8000-0000000000' || p_pro)::uuid, p_starts::timestamptz, 60, p_kind,
-      p_price, case when p_sale is not null then pg_temp.sale(p_sale) end, p_status)
+      p_price, case when p_sale is not null then pg_temp.sale(p_sale) end, p_status,
+      -- 1.32-I: preço fora da tabela leva justificativa (no de tabela o banco a limpa).
+      case when p_kind = 'single' then 'Teste de preço' end)
 $$;
 grant execute on function pg_temp.mk(text, text, text, bigint, text, text, text, text, text) to authenticated;
 
@@ -180,7 +183,8 @@ select results_eq(
              '23000000-0000-4000-8000-000000000001'::uuid) $$,
   'receita de vendas, do paciente, descrita e assinada por quem agendou');
 
-update public.appointments set price_cents = 30000 where id = pg_temp.appt('01');
+-- Preço fora da tabela leva justificativa (1.32-I).
+update public.appointments set price_cents = 30000, price_note = 'Teste de preço' where id = pg_temp.appt('01');
 select is(pg_temp.charge('01'), '30000,2027-07-11,pending', 'o preço atualiza o lançamento pendente');
 
 update public.appointments set starts_at = '2027-07-13T10:00:00Z' where id = pg_temp.appt('01');
@@ -193,7 +197,7 @@ select is(
 
 update public.appointments set charge_kind = 'courtesy', price_cents = null where id = pg_temp.appt('01');
 select is(pg_temp.charge('01'), '', 'cortesia apaga o pendente');
-update public.appointments set charge_kind = 'single', price_cents = 25000 where id = pg_temp.appt('01');
+update public.appointments set charge_kind = 'single', price_cents = 25000, price_note = 'Teste de preço' where id = pg_temp.appt('01');
 select is(pg_temp.charge('01'), '25000,2027-07-13,pending', 'voltar a avulso cria de novo');
 
 update public.appointments set status = 'cancelled' where id = pg_temp.appt('01');

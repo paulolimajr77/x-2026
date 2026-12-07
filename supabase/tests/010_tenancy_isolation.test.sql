@@ -57,10 +57,11 @@ select is_empty(
   $$ select 1 from public.memberships where organization_id <> 'a0000000-0000-4000-8000-00000000000a' $$,
   'uA não vê nenhum vínculo de B'
 );
+-- Sem "Ver equipe" (1.32-J2) cada um lê só o próprio vínculo; nunca os de outra clínica.
 select is(
   (select count(*)::int from public.memberships),
-  5,
-  'uA vê os 5 vínculos de A (inclusive inativo e convidado)'
+  1,
+  'uA (sem Ver equipe) vê só o próprio vínculo de A'
 );
 select is_empty(
   $$ select 1 from public.organizations where id = 'b0000000-0000-4000-8000-00000000000b'
@@ -121,8 +122,8 @@ select results_eq(
 );
 select is(
   (select count(*)::int from public.memberships),
-  8,
-  'uAB vê os vínculos de A e de B'
+  2,
+  'uAB (sem Ver equipe) vê o próprio vínculo em A e em B'
 );
 reset role;
 
