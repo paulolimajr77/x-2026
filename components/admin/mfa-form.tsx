@@ -1,12 +1,12 @@
 'use client'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { createSupabaseBrowserClient } from '@/lib/supabase/browser'
+import { startMfa, verifyMfa } from '@/lib/admin/mfa-actions'
 
 type Mode =
   | { kind: 'loading' }
@@ -17,7 +17,8 @@ type Mode =
 /**
  * Segundo fator (TOTP) do administrador. Sem fator confirmado: cadastra (mostra QR e chave) e
  * confirma o primeiro código. Com fator: só pede o código. Ao confirmar, a sessão sobe para
- * aal2 e a área /admin abre.
+ * aal2 e a área /admin abre. Tudo pelo servidor (lib/admin/mfa-actions): o cookie de sessão é
+ * HttpOnly e o navegador não fala com o servidor de login (1.32-A).
  */
 export function MfaForm() {
   const t = useTranslations('admin.mfa')
@@ -27,32 +28,16 @@ export function MfaForm() {
   const [code, setCode] = useState('')
   const [invalid, setInvalid] = useState(false)
   const [pending, setPending] = useState(false)
-  const supabase = useRef(createSupabaseBrowserClient())
 
   useEffect(() => {
     let cancelled = false
-    async function start() {
-      const auth = supabase.current.auth
-      const { data, error } = await auth.mfa.listFactors()
-      if (cancelled) return
-      if (error) return setMode({ kind: 'failed' })
-      const verified = data.totp[0]
-      if (verified) return setMode({ kind: 'verify', factorId: verified.id })
-      // Cadastro abandonado antes: apaga os fatores não confirmados e começa de novo.
-      for (const f of data.all.filter((x) => x.status === 'unverified')) {
-        await auth.mfa.unenroll({ factorId: f.id })
-      }
-      const enrolled = await auth.mfa.enroll({ factorType: 'totp' })
-      if (cancelled) return
-      if (enrolled.error || !enrolled.data) return setMode({ kind: 'failed' })
-      setMode({
-        kind: 'enroll',
-        factorId: enrolled.data.id,
-        qr: enrolled.data.totp.qr_code,
-        secret: enrolled.data.totp.secret,
+    startMfa()
+      .then((result) => {
+        if (!cancelled) setMode(result)
       })
-    }
-    void start()
+      .catch(() => {
+        if (!cancelled) setMode({ kind: 'failed' })
+      })
     return () => {
       cancelled = true
     }
@@ -63,12 +48,9 @@ export function MfaForm() {
     if (mode.kind !== 'verify' && mode.kind !== 'enroll') return
     setPending(true)
     setInvalid(false)
-    const { error } = await supabase.current.auth.mfa.challengeAndVerify({
-      factorId: mode.factorId,
-      code: code.trim(),
-    })
+    const result = await verifyMfa(mode.factorId, code.trim()).catch(() => null)
     setPending(false)
-    if (error) {
+    if (!result?.ok) {
       setInvalid(true)
       return
     }

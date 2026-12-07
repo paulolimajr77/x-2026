@@ -9,7 +9,8 @@ vi.mock('@/lib/observability/log-error', () => ({
     h.logged.push({ message: err instanceof Error ? err.message : String(err), route: ctx.route }),
 }))
 
-import { GET, POST, resetCspReportLimit } from '@/app/api/csp-report/route'
+import { GET, POST } from '@/app/api/csp-report/route'
+import { resetCspReportLimit } from '@/lib/security/csp-report'
 
 const SECRET_URL = 'https://evil.example.com/x.js?token=SEGREDO123&email=maria@clinica.pt'
 

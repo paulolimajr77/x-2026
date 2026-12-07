@@ -1,7 +1,11 @@
 // 1.32-A: cookie de sessão com HttpOnly, Secure (fora de http://localhost), SameSite=Lax,
 // caminho / e 7 dias (o mesmo prazo de "sessão expira após 7 dias sem uso", desenho §44).
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { SESSION_COOKIE_MAX_AGE, sessionCookieOptions } from '@/lib/supabase/cookie-options'
+import {
+  SESSION_COOKIE_MAX_AGE,
+  sessionCookieOptions,
+  withSessionCookieOptions,
+} from '@/lib/supabase/cookie-options'
 
 describe('opções do cookie de sessão', () => {
   afterEach(() => vi.unstubAllEnvs())
@@ -40,5 +44,27 @@ describe('opções do cookie de sessão', () => {
     for (const url of ['http://localhost:3000', 'https://x.com', undefined]) {
       expect(sessionCookieOptions(url).httpOnly).toBe(true)
     }
+  })
+
+  // O @supabase/ssr 0.12 põe maxAge de 400 dias por cima do cookieOptions: quem grava o cookie
+  // (setAll) regrava as opções.
+  it('na gravação, troca os 400 dias da biblioteca por 7 e liga o HttpOnly', () => {
+    const out = withSessionCookieOptions(
+      { maxAge: 400 * 24 * 60 * 60, httpOnly: false, sameSite: 'lax', path: '/' },
+      'https://x.com',
+    )
+    expect(out).toEqual(sessionCookieOptions('https://x.com'))
+  })
+
+  it('na gravação, apagar o cookie (maxAge 0) continua apagando', () => {
+    const out = withSessionCookieOptions({ maxAge: 0 }, 'https://x.com')
+    expect(out.maxAge).toBe(0)
+    expect(out.httpOnly).toBe(true)
+  })
+
+  it('sem opções da biblioteca, vale o padrão seguro', () => {
+    expect(withSessionCookieOptions(undefined, 'https://x.com')).toEqual(
+      sessionCookieOptions('https://x.com'),
+    )
   })
 })

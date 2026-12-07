@@ -3,17 +3,41 @@
 import { describe, expect, it, vi } from 'vitest'
 import { sessionCookieOptions } from '@/lib/supabase/cookie-options'
 
-const h = vi.hoisted(() => ({ calls: [] as { cookieOptions?: unknown }[] }))
+type Opts = {
+  cookieOptions?: unknown
+  cookies: {
+    setAll: (c: { name: string; value: string; options: Record<string, unknown> }[]) => void
+  }
+}
+const LIB_OPTIONS = { maxAge: 400 * 24 * 60 * 60, httpOnly: false, sameSite: 'lax', path: '/' }
+const h = vi.hoisted(() => ({
+  calls: [] as Opts[],
+  renew: false,
+  stored: [] as { name: string; options: Record<string, unknown> }[],
+}))
 
 vi.mock('server-only', () => ({}))
 vi.mock('@supabase/ssr', () => ({
-  createServerClient: (_url: string, _key: string, opts: { cookieOptions?: unknown }) => {
+  createServerClient: (_url: string, _key: string, opts: Opts) => {
     h.calls.push(opts)
-    return { auth: { getUser: async () => ({ data: { user: null } }) } }
+    return {
+      auth: {
+        getUser: async () => {
+          // Simula a renovação da sessão: a biblioteca grava com 400 dias e sem HttpOnly.
+          if (h.renew)
+            opts.cookies.setAll([{ name: 'sb-x-auth-token', value: 'v', options: LIB_OPTIONS }])
+          return { data: { user: null } }
+        },
+      },
+    }
   },
 }))
 vi.mock('next/headers', () => ({
-  cookies: async () => ({ getAll: () => [], set: () => {} }),
+  cookies: async () => ({
+    getAll: () => [],
+    set: (name: string, _v: string, options: Record<string, unknown>) =>
+      h.stored.push({ name, options }),
+  }),
   headers: async () => new Headers(),
 }))
 vi.mock('@/lib/supabase/env', () => ({
@@ -26,6 +50,9 @@ describe('cookie de sessão nos dois clientes', () => {
     h.calls.length = 0
     await createSupabaseServerClient()
     expect(h.calls[0]?.cookieOptions).toEqual(sessionCookieOptions())
+    h.stored.length = 0
+    h.calls[0].cookies.setAll([{ name: 'sb-x-auth-token', value: 'v', options: LIB_OPTIONS }])
+    expect(h.stored[0]?.options).toEqual(sessionCookieOptions())
   })
 
   it('proxy usa as opções seguras', async () => {
@@ -34,6 +61,21 @@ describe('cookie de sessão nos dois clientes', () => {
     h.calls.length = 0
     await proxy(new NextRequest('http://localhost:3000/login'))
     expect(h.calls[0]?.cookieOptions).toEqual(sessionCookieOptions())
+  })
+
+  it('proxy regrava o cookie renovado com HttpOnly e 7 dias', async () => {
+    const { proxy } = await import('@/proxy')
+    const { NextRequest } = await import('next/server')
+    h.renew = true
+    try {
+      const res = await proxy(new NextRequest('http://localhost:3000/login'))
+      const header = res.headers.get('set-cookie') ?? ''
+      expect(header).toMatch(/sb-x-auth-token=v/)
+      expect(header).toMatch(/HttpOnly/i)
+      expect(header).toMatch(/Max-Age=604800/)
+    } finally {
+      h.renew = false
+    }
   })
 })
 

@@ -1,14 +1,23 @@
 // Proxy do Next 16 (antigo middleware). Só EXPERIÊNCIA DE USO, não autorização:
 //  - renova a sessão do Supabase (grava os cookies novos na resposta);
 //  - manda para /login quem abre página protegida sem sessão;
-//  - manda para / quem já está logado e abre /login.
+//  - manda para / quem já está logado e abre /login;
+//  - põe a CSP (só relatório) com um nonce novo a cada pedido (1.32-B).
 // Quem decide o que cada um vê é o banco (RLS) e o servidor (getActiveOrg, requirePermission).
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { sessionForwardHeaders } from '@/lib/auth/forward-headers'
+import {
+  buildCsp,
+  CSP_HEADER,
+  CSP_REPORT_PATH,
+  newNonce,
+  NONCE_HEADER,
+} from '@/lib/security/headers'
+import { sessionCookieOptions, withSessionCookieOptions } from '@/lib/supabase/cookie-options'
 import { supabasePublicEnv } from '@/lib/supabase/env'
 
-const PUBLIC_EXACT = new Set(['/login', '/login/recuperar', '/api/health'])
+const PUBLIC_EXACT = new Set(['/login', '/login/recuperar', '/api/health', CSP_REPORT_PATH])
 const PUBLIC_PREFIXES = ['/auth/']
 
 function isPublic(pathname: string): boolean {
@@ -16,10 +25,27 @@ function isPublic(pathname: string): boolean {
 }
 
 export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request })
+  const nonce = newNonce()
+  const csp = buildCsp(nonce, { dev: process.env.NODE_ENV === 'development' })
+  // O Next lê o nonce do cabeçalho do PEDIDO (Content-Security-Policy ou o Report-Only) e o põe
+  // nos scripts dele; x-nonce serve aos nossos scripts (RootAppearance).
+  const next = () => {
+    const requestHeaders = new Headers(request.headers)
+    requestHeaders.set(NONCE_HEADER, nonce)
+    requestHeaders.set(CSP_HEADER, csp)
+    return NextResponse.next({ request: { headers: requestHeaders } })
+  }
+  const withCsp = (res: NextResponse) => {
+    res.headers.set(CSP_HEADER, csp)
+    return res
+  }
+
+  let response = next()
   const { url, anonKey } = supabasePublicEnv()
 
   const supabase = createServerClient(url, anonKey, {
+    // Cookie de sessão HttpOnly, Secure e de 7 dias (1.32-A).
+    cookieOptions: sessionCookieOptions(),
     // A renovação da sessão regrava o aparelho dela: vai o do navegador, não o do servidor.
     global: {
       headers: sessionForwardHeaders(request.headers, process.env.TRUSTED_CLIENT_IP_HEADER),
@@ -28,8 +54,9 @@ export async function proxy(request: NextRequest) {
       getAll: () => request.cookies.getAll(),
       setAll: (toSet, headers) => {
         for (const { name, value } of toSet) request.cookies.set(name, value)
-        response = NextResponse.next({ request })
-        for (const { name, value, options } of toSet) response.cookies.set(name, value, options)
+        response = next()
+        for (const { name, value, options } of toSet)
+          response.cookies.set(name, value, withSessionCookieOptions(options))
         for (const [key, value] of Object.entries(headers ?? {})) response.headers.set(key, value)
       },
     },
@@ -46,7 +73,7 @@ export async function proxy(request: NextRequest) {
     const redirect = NextResponse.redirect(target)
     // Leva junto os cookies renovados da sessão.
     for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie)
-    return redirect
+    return withCsp(redirect)
   }
 
   if (!user && !isPublic(pathname)) {
@@ -64,7 +91,7 @@ export async function proxy(request: NextRequest) {
     return redirectTo(target)
   }
 
-  return response
+  return withCsp(response)
 }
 
 export const config = {
