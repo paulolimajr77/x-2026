@@ -5,7 +5,8 @@
 --    faixas antigas e grava package_discount_enabled = false;
 --  - venda de pacote nova: pack_required, pack_mismatch, pack_price_mismatch (só no insert);
 --  - app.sale_session_amount: a última sessão da venda por atendimento leva os centavos;
---  - troca de profissional e ajuste da venda mantêm o total exato, o último pendente leva a sobra;
+--  - o ajuste da venda mantém o total exato, o último pendente leva a sobra;
+--  - 1.33 parte 2: o valor do pack é só o do serviço (preço por profissional não vale);
 --  - venda de pack ajustada para baixo fica com desconto; venda antiga (sem pack) segue ajustável;
 --  - isolamento A x B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste. O teste usa o gatilho
@@ -78,7 +79,7 @@ insert into public.service_packs (id, organization_id, service_id, sessions, tot
 insert into public.service_professionals (organization_id, service_id, user_id) values
   ('a3920000-0000-4000-8000-00000000000a', 'e3920000-0000-4000-8000-0000000000a1', '39200000-0000-4000-8000-000000000002'),
   ('a3920000-0000-4000-8000-00000000000a', 'e3920000-0000-4000-8000-0000000000a1', '39200000-0000-4000-8000-000000000003');
--- Rui tem pack de 5 próprio (280 €); a Ana usa o do serviço (300 €).
+-- Linha antiga de preço próprio (Rui, 280 €): desde a 1.33 parte 2 tem de ser ignorada.
 insert into public.service_pack_prices (organization_id, pack_id, user_id, total_cents) values
   ('a3920000-0000-4000-8000-00000000000a', 'b3920000-0000-4000-8000-0000000000a1', '39200000-0000-4000-8000-000000000003', 28000);
 
@@ -315,23 +316,23 @@ select is(
 select is(pg_temp.amounts(pg_temp.k('S1')), row(50000::bigint, 0::bigint, 50000::bigint, 8333::bigint)::text,
   'valor cheio = total = valor do pack, sem desconto, sessão de 83,33');
 
--- Preço do pack do profissional da venda (service_pack_prices): Rui 280 €, Ana usa o do serviço (300 €).
-select lives_ok(
+-- O valor é o do pack do serviço (300 €), seja qual for o profissional.
+select throws_like(
   $$ select pg_temp.reg('06', 'a1', 5, 28000, jsonb_build_object('service_pack_id', pg_temp.pack('a1', 5),
        'professional_user_id', pg_temp.u('03'))) $$,
-  'com o preço do pack do profissional da venda (Rui, 280 €) a venda passa');
-select throws_like(
+  '%pack_price_mismatch%', 'o antigo preço próprio do Rui (280 €) não vale mais');
+select lives_ok(
   $$ select pg_temp.reg('07', 'a1', 5, 30000, jsonb_build_object('service_pack_id', pg_temp.pack('a1', 5),
        'professional_user_id', pg_temp.u('03'))) $$,
-  '%price_mismatch%', 'Rui com o valor do pack do serviço (300 €) é recusado');
+  'Rui vende pelo valor do pack do serviço (300 €)');
 select lives_ok(
   $$ insert into keep select 'S2', pg_temp.reg('08', 'a1', 5, 30000, jsonb_build_object(
        'service_pack_id', pg_temp.pack('a1', 5), 'professional_user_id', pg_temp.u('02'))) $$,
-  'Ana, sem preço próprio, vende pelo valor do pack do serviço (300 €)');
+  'Ana vende pelo mesmo valor do pack do serviço (300 €)');
 select throws_like(
   $$ select pg_temp.reg('09', 'a1', 5, 28000, jsonb_build_object('service_pack_id', pg_temp.pack('a1', 5),
        'professional_user_id', pg_temp.u('02'))) $$,
-  '%price_mismatch%', 'Ana com o valor do pack do Rui é recusada');
+  '%pack_price_mismatch%', 'Ana com outro valor é recusada');
 
 -- ===========================================================================
 -- Venda antiga (sem pack): continua legível e ajustável
@@ -404,7 +405,7 @@ select pg_temp.act_as('01');
 set local role authenticated;
 
 -- ===========================================================================
--- Troca de profissional com 1 sessão paga: total exato, o último pendente leva a sobra
+-- Ajuste para cima com 1 sessão paga: total exato, o último pendente leva a sobra
 -- ===========================================================================
 select lives_ok($$ select pg_temp.mk_range(11, 15, 'a1', '02', pg_temp.k('S2')) $$,
   'cinco atendimentos do pacote de 300 € com a Ana');
@@ -414,9 +415,9 @@ select pg_temp.pay_first(pg_temp.k('S2'));
 select pg_temp.act_as('01');
 set local role authenticated;
 select lives_ok(
-  $$ select public.change_sale_professional(pg_temp.org('a'), pg_temp.k('S2'), pg_temp.u('03'),
-       30003, 'Ana saiu de férias', pg_temp.ver(pg_temp.k('S2'))) $$,
-  'troca para o Rui com total de 300,03 e uma sessão paga');
+  $$ select public.adjust_sale(pg_temp.org('a'), pg_temp.k('S2'), 30003, null,
+       'Ajuste de centavos', pg_temp.ver(pg_temp.k('S2'))) $$,
+  'ajuste do total para 300,03 com uma sessão paga');
 select is(pg_temp.amounts(pg_temp.k('S2')),
   row(30003::bigint, 0::bigint, 30003::bigint, 6000::bigint)::text,
   'o total fica exato em 300,03 (não é cortado para pago + unidade x sessões)');
@@ -483,11 +484,11 @@ select lives_ok(
            'packs', jsonb_build_array(jsonb_build_object('sessions', 5, 'total_cents', 31000))),
          jsonb_build_object('user_id', pg_temp.u('03'), 'single_price_cents', null,
            'packs', jsonb_build_array(jsonb_build_object('sessions', 5, 'total_cents', 40000))))) $$,
-  'pack por profissional acima de avulso x sessões é aceito');
+  'guardar com preços de pack por profissional não dá erro');
 select is(
-  (select pp.total_cents from public.service_pack_prices pp
-    where pp.pack_id = pg_temp.pack('a1', 5) and pp.user_id = pg_temp.u('03')),
-  40000::bigint, 'o preço do pack do Rui guardou 400 €');
+  (select count(*)::int from public.service_pack_prices pp
+    where pp.pack_id = pg_temp.pack('a1', 5) and pp.total_cents in (31000, 40000)),
+  0, 'os preços por profissional mandados não são gravados');
 
 reset role;
 update public.services set package_discount_enabled = true

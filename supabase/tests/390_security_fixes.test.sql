@@ -468,7 +468,8 @@ select is(has_function_privilege('anon', 'app.table_single_price(uuid, uuid, uui
   false, 'H: nem sem login');
 
 -- F (caracterização do gatilho): trocar o profissional de um avulso sem agenda.price_override.
--- 4 entra em A com preço próprio de 60 € no Fisio; 2 fica sem preço próprio (vale o do serviço, 50 €).
+-- 4 entra em A na lista do Fisio com uma linha antiga de preço próprio (60 €), que desde a 1.33
+-- parte 2 não vale: o preço de tabela é o do serviço (50 €) para qualquer profissional.
 -- 5 = Recepção: edita a agenda da equipe, sem agenda.price_override.
 insert into auth.users (id, email, email_confirmed_at) values
   ('39000000-0000-4000-8000-000000000005', 'u5@teste390.local', now());
@@ -501,19 +502,19 @@ values
 select pg_temp.act_as('5');
 set local role authenticated;
 select throws_like(
-  $$update public.appointments set professional_user_id = '39000000-0000-4000-8000-000000000004'
-     where id = 'aa390000-0000-4000-8000-0000000000f1'$$,
-  '%price_not_allowed%', 'F: troca de profissional mantendo o preço antigo (fora da tabela do novo): recusa');
-select lives_ok(
   $$update public.appointments set professional_user_id = '39000000-0000-4000-8000-000000000004',
        price_cents = 6000, price_note = null
+     where id = 'aa390000-0000-4000-8000-0000000000f1'$$,
+  '%price_not_allowed%', 'F: troca de profissional com preço fora da tabela do serviço: recusa');
+select lives_ok(
+  $$update public.appointments set professional_user_id = '39000000-0000-4000-8000-000000000004'
      where id = 'aa390000-0000-4000-8000-0000000000f2'$$,
-  'F: troca de profissional com o preço de tabela do novo: aceita sem a permissão');
+  'F: troca de profissional mantendo o preço do serviço: aceita sem a permissão');
 reset role;
 select is(
   (select row(professional_user_id, price_cents, price_note, price_changed_by, price_changed_at)::text
      from public.appointments where id = 'aa390000-0000-4000-8000-0000000000f2'),
-  row('39000000-0000-4000-8000-000000000004'::uuid, 6000::bigint, null::text, null::uuid,
+  row('39000000-0000-4000-8000-000000000004'::uuid, 5000::bigint, null::text, null::uuid,
       null::timestamptz)::text,
   'F: preço de tabela: sem justificativa nem autor da alteração');
 
@@ -662,11 +663,9 @@ select is(
   'I1: sobram só as cobranças pendentes do realizado e da falta');
 
 -- ---------------------------------------------------------------------------
--- I2: trocar o profissional com total novo mantém o valor cheio (mesma regra do G1).
+-- I2 (1.33 parte 2): a troca de profissional não existe mais (a regra do valor cheio fica no G1).
 -- ---------------------------------------------------------------------------
 select set_config('request.jwt.claims', '', true);
--- O Fisio (preço por profissional desde o F) passa a vender pacote; com o 2 vale o do serviço
--- (50 €), 2 sessões = cheio 100 €.
 update public.services set sells_package = true where id = 'e3900000-0000-4000-8000-0000000000a1';
 insert into public.sales (id, organization_id, patient_id, service_id, kind, quantity,
     full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode, client_request_id,
@@ -677,25 +676,17 @@ values ('5a390000-0000-4000-8000-0000000000c2', 'a3900000-0000-4000-8000-0000000
     '39000000-0000-4000-8000-000000000002');
 select pg_temp.act_as('1');
 set local role authenticated;
-select public.change_sale_professional(pg_temp.a(), '5a390000-0000-4000-8000-0000000000c2',
-  '39000000-0000-4000-8000-000000000004', 8000, 'Troca de profissional',
-  (select s.updated_at from public.sales s where s.id = '5a390000-0000-4000-8000-0000000000c2'));
+select throws_like(
+  $$select public.change_sale_professional(pg_temp.a(), '5a390000-0000-4000-8000-0000000000c2',
+      '39000000-0000-4000-8000-000000000004', 8000, 'Troca de profissional',
+      (select s.updated_at from public.sales s where s.id = '5a390000-0000-4000-8000-0000000000c2'))$$,
+  '%sale_not_bound%', 'I2: a troca de profissional é recusada (sale_not_bound)');
 reset role;
 select is(
   (select row(full_price_cents, discount_cents, total_cents)::text from public.sales
     where id = '5a390000-0000-4000-8000-0000000000c2'),
-  row(10000::bigint, 2000::bigint, 8000::bigint)::text,
-  'I2: total abaixo do cheio: o cheio fica e a diferença vira desconto');
-set local role authenticated;
-select public.change_sale_professional(pg_temp.a(), '5a390000-0000-4000-8000-0000000000c2',
-  '39000000-0000-4000-8000-000000000002', 11000, 'Volta ao profissional',
-  (select s.updated_at from public.sales s where s.id = '5a390000-0000-4000-8000-0000000000c2'));
-reset role;
-select is(
-  (select row(full_price_cents, discount_cents, total_cents)::text from public.sales
-    where id = '5a390000-0000-4000-8000-0000000000c2'),
-  row(11000::bigint, 0::bigint, 11000::bigint)::text,
-  'I2: total acima do cheio: o cheio passa a ser o total e o desconto zera');
+  row(10000::bigint, 1000::bigint, 9000::bigint)::text,
+  'I2: os valores da venda ficam como estavam');
 
 -- ---------------------------------------------------------------------------
 -- I4 (coordenador): mudar as sessões leva o cheio na mesma proporção; o desconto é o que sobra.
