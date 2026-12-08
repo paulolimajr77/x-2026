@@ -60,10 +60,11 @@ test.beforeAll(async () => {
   await createTempMember(ADMIN)
   await db('update public.organizations set max_users = 10 where id = $1', [ORG])
   for (const p of [ANA, RUI, BIA]) await addTempPerson(p)
+  // Clínica de Portugal: o editor só guarda com o IVA preenchido.
   await db(
     `insert into public.services (id, organization_id, name, duration_min, sells_single,
-       sells_package, single_price_cents)
-     values ($1, $2, 'Fisio', 30, true, true, 6000)`,
+       sells_package, single_price_cents, vat_mode, vat_rate_bp)
+     values ($1, $2, 'Fisio', 30, true, true, 6000, 'rate', 2300)`,
     [FISIO, ORG],
   )
   await db(

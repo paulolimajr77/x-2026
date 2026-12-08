@@ -10,7 +10,7 @@
 -- "Linha antiga" = preço por profissional gravado direto nas tabelas: mesmo que sobre, não vale.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(41);
+select plan(43);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal (Lisboa), B = Brasil
@@ -281,6 +281,22 @@ select is(
 select is(
   (select count(*)::int from public.service_pack_prices pp where pp.pack_id = pg_temp.pack('a1')),
   0, 'nenhum preço de pack por profissional é gravado');
+-- Sobra de preço gravada antes da regra (ou direto no banco): guardar de novo a apaga.
+reset role;
+update public.service_professionals set single_price_cents = 9000
+  where service_id = pg_temp.svc('a1') and user_id = pg_temp.u('02');
+select pg_temp.act_as('01');
+set local role authenticated;
+select lives_ok(
+  $$ select public.save_service(pg_temp.org('a'),
+       jsonb_build_object('id', pg_temp.svc('a1'), 'name', 'Fisio', 'duration_min', 30,
+         'sells_single', true, 'sells_package', true, 'sells_plan', false, 'single_price_cents', 6000),
+       '[]', '[]', null, jsonb_build_array(jsonb_build_object('user_id', pg_temp.u('02')))) $$,
+  'guardar de novo com a sobra de preço passa');
+select is(
+  (select count(*)::int from public.service_professionals sp
+    where sp.service_id = pg_temp.svc('a1') and sp.single_price_cents is not null),
+  0, 'guardar de novo apaga a sobra de preço por profissional');
 
 -- ===========================================================================
 -- Isolamento A x B

@@ -258,10 +258,12 @@ begin
     delete from public.service_professionals sp
      where sp.service_id = v_id and sp.organization_id = p_org
        and sp.user_id not in (select x.user_id from jsonb_to_recordset(v_profs) as x (user_id uuid));
+    -- Guardar também apaga qualquer sobra de preço por profissional (só vale o do serviço).
     insert into public.service_professionals (organization_id, service_id, user_id)
     select p_org, v_id, x.user_id
       from jsonb_to_recordset(v_profs) as x (user_id uuid)
-    on conflict (service_id, user_id) do nothing;
+    on conflict (service_id, user_id) do update set single_price_cents = null
+      where public.service_professionals.single_price_cents is not null;
   end if;
 
   return v_id;

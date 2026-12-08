@@ -71,8 +71,9 @@ test.beforeAll(async () => {
   await db('update public.organizations set max_users = 10 where id = $1', [ORG])
   await db(
     `with r as (insert into public.roles (organization_id, name) values ($1, 'Vende sem serviços') returning id)
-     insert into public.role_permissions (role_id, organization_id, permission_key)
-     select r.id, $1, k from r, unnest(array['sales.view', 'sales.create', 'patients.view']) k`,
+     insert into public.role_permissions (role_id, organization_id, permission_key, scope)
+     select r.id, $1, k, case when k = 'patients.view' then 'team' end
+       from r, unnest(array['sales.view', 'sales.create', 'patients.view']) k`,
     [ORG],
   )
   await addTempPerson(VERA)
