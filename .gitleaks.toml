@@ -7,6 +7,9 @@ useDefault = true
 
 [[allowlists]]
 description = "Valores falsos de teste (nenhum serve em produção)"
+# Só nos arquivos de teste: o mesmo valor num .env ou no deploy/ continua acusado.
+condition = "AND"
+paths = ['''^playwright\.config\.ts$''', '''^tests/unit/[^/]+\.test\.ts$''']
 regexTarget = "secret"
 regexes = [
   # playwright.config.ts: AUTH_LINK_SECRET do E2E
