@@ -27,6 +27,16 @@ describe('readPatientNames', () => {
     expect(rpc.mock.calls.flatMap(([, a]) => a.p_ids)).toHaveLength(2450)
   })
 
+  it('nome nulo (paciente fora do alcance de quem pede) fica fora do mapa', async () => {
+    const rpc = vi.fn(async (_: string, args: Args) => ({
+      data: args.p_ids.map((id) => ({ id, full_name: id === 'p1' ? null : `Nome ${id}` })),
+      error: null,
+    }))
+    const names = await readPatientNames({ rpc }, ORG, ['p0', 'p1'])
+    expect(names.get('p0')).toBe('Nome p0')
+    expect(names.has('p1')).toBe(false)
+  })
+
   it('sem paciente nenhum não pergunta nada', async () => {
     const rpc = vi.fn(answer)
     expect((await readPatientNames({ rpc }, ORG, [])).size).toBe(0)

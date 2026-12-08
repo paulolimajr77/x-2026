@@ -10,6 +10,7 @@ import type { PermissionGrant } from '@/lib/permissions/check'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 import type { SalePatientForm, SalePerson } from '@/lib/sales/read'
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
+import { withMemberNames } from '@/lib/team/member-name'
 
 export type ScheduleService = {
   id: string
@@ -124,13 +125,16 @@ export async function loadScheduleOptions(
     single_price_cents: number | null
   }[]
 
+  // Colega sem nome: texto de reserva (o banco não manda parte do e-mail sem "Ver equipe").
   const professionals = (
-    directory.data as {
-      user_id: string
-      display_name: string
-      collaborator_type: string
-      status: string
-    }[]
+    await withMemberNames(
+      directory.data as {
+        user_id: string
+        display_name: string | null
+        collaborator_type: string
+        status: string
+      }[],
+    )
   )
     .filter((d) => d.status === 'active' && d.collaborator_type === 'health_professional')
     .filter((d) => grant.scope === 'team' || d.user_id === userId)

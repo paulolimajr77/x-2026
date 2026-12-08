@@ -8,6 +8,7 @@ import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { formatMoney } from '@/lib/money'
 import { readPrintClinic } from '@/lib/print/clinic'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { withMemberNames } from '@/lib/team/member-name'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const KINDS = {
@@ -84,10 +85,11 @@ export default async function PrintPatientTab({
     ])
     if (list.error) fail(list.error.message)
     const names = new Map(
-      ((directory.data ?? []) as { user_id: string; display_name: string }[]).map((m) => [
-        m.user_id,
-        m.display_name,
-      ]),
+      (
+        await withMemberNames(
+          (directory.data ?? []) as { user_id: string; display_name: string | null }[],
+        )
+      ).map((m) => [m.user_id, m.display_name]),
     )
     heads = ['colDate', 'colProfessional', 'colService', 'colRoom', 'colStatus'].map((k) =>
       t(`record.${k}` as never),

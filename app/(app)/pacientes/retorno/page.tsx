@@ -17,6 +17,7 @@ import {
 } from '@/lib/patients/return-queue'
 import { loadSaleOptions } from '@/lib/sales/read'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
+import { withMemberNames } from '@/lib/team/member-name'
 
 type ReturnQueueRpcRow = {
   patient_id: string
@@ -38,7 +39,7 @@ type ReturnCountsRpcRow = ReturnCounts
 
 type DirectoryRow = {
   user_id: string
-  display_name: string
+  display_name: string | null
   collaborator_type: string
   status: string
 }
@@ -90,7 +91,9 @@ export default async function ReturnQueuePage({
   // A equipe é a mesma lista da agenda; com patients.view "só os meus", só o próprio nome.
   const user = await getSessionUser()
   const scope = grants.get('patients.view')?.scope ?? 'team'
-  const professionals = ((directory.data ?? []) as DirectoryRow[])
+  // Colega sem nome (sem "Ver equipe" o banco não manda parte do e-mail): texto de reserva.
+  const team = await withMemberNames((directory.data ?? []) as DirectoryRow[])
+  const professionals = team
     .filter(
       (member) => member.status === 'active' && member.collaborator_type === 'health_professional',
     )
@@ -99,7 +102,7 @@ export default async function ReturnQueuePage({
 
   // Nome de quem fez a última visita (qualquer membro ativo da equipe, como na agenda).
   const memberNames = new Map(
-    ((directory.data ?? []) as DirectoryRow[])
+    team
       .filter((member) => member.status === 'active')
       .map((member) => [member.user_id, member.display_name] as const),
   )

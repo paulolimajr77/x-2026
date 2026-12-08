@@ -104,7 +104,7 @@ type Row = {
   reason: { label: string } | null
 }
 
-type Person = { user_id: string; display_name: string; status: string }
+type Person = { user_id: string; display_name: string | null; status: string }
 
 const COLUMNS =
   'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, sales_owner_user_id, notes, updated_at, status_changed_at, status_changed_by, status_changed_origin, status_reason, reason:appointment_status_reasons(label)'
@@ -309,7 +309,7 @@ export async function loadAppointmentDetail(
     members: canEdit
       ? people
           .filter((p) => p.status === 'active')
-          .map((p) => ({ id: p.user_id, name: p.display_name }))
+          .map((p) => ({ id: p.user_id, name: p.display_name ?? unknown.professional }))
       : [],
     today: todayIn(org.timezone),
     money: { currency: org.currency, locale: org.locale },

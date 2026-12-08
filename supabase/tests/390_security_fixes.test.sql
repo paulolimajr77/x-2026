@@ -6,7 +6,7 @@
 --     ajuste da venda só com sales.finance_view.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(39);
+select plan(71);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -280,6 +280,235 @@ select is(
     where a.after ? 'total_cents'),
   1, 'com sales.finance_view os valores saem');
 reset role;
+
+-- ---------------------------------------------------------------------------
+-- 1.32 PR 2 (J3 da auditoria): A, C, D, E, H
+-- ---------------------------------------------------------------------------
+-- A. Valores da venda não saem da tabela pela API, nem para quem pode vê-los (só pela função).
+select pg_temp.act_as('2');
+set local role authenticated;
+select throws_ok($$select total_cents from public.sales$$, '42501', null,
+  'A: sem valores da venda, total_cents da tabela é recusado');
+select throws_ok($$select full_price_cents, discount_cents from public.sales$$, '42501', null,
+  'A: preço cheio e desconto também');
+select throws_ok($$select unit_price_cents from public.sales$$, '42501', null,
+  'A: valor por sessão também');
+select lives_ok($$select id, quantity, kind, payment_mode, sold_on from public.sales$$,
+  'A: as colunas sem valor continuam legíveis');
+select is_empty(
+  $$select * from public.sale_amounts(pg_temp.a(),
+      (select s.id from public.sales s where s.client_request_id = 'ce390000-0000-4000-8000-000000000002'))$$,
+  'A: sale_amounts sem sales.finance_view não devolve nada');
+select pg_temp.act_as('1');
+select throws_ok($$select total_cents from public.sales$$, '42501', null,
+  'A: nem o Administrador lê a coluna direto (só pela função)');
+select is(
+  (select row(a.full_price_cents, a.discount_cents, a.total_cents, a.unit_price_cents)::text
+     from public.sale_amounts(pg_temp.a(),
+       (select s.id from public.sales s where s.client_request_id = 'ce390000-0000-4000-8000-000000000002')) a),
+  row(4000::bigint, 0::bigint, 4000::bigint, 2000::bigint)::text,
+  'A: com sales.finance_view, sale_amounts devolve os valores');
+reset role;
+
+-- D. sale_summary sem o id do paciente fora do alcance.
+select pg_temp.act_as('2');
+set local role authenticated;
+select is(
+  (public.sale_summary(pg_temp.a(),
+     (select s.id from public.sales s where s.client_request_id = 'ce390000-0000-4000-8000-000000000004'))
+   ->> 'patient_id'),
+  null, 'D: "só os meus": sale_summary sem o id do paciente alheio');
+select is(
+  (public.sale_summary(pg_temp.a(),
+     (select s.id from public.sales s where s.client_request_id = 'ce390000-0000-4000-8000-000000000002'))
+   ->> 'patient_id'),
+  'f3900000-0000-4000-8000-0000000000a1', 'D: paciente do próprio profissional: o id sai');
+reset role;
+
+-- C. Financeiro com "só os meus": 3 vê o financeiro, e só os próprios pacientes.
+insert into public.roles (id, organization_id, name) values
+  ('a3900000-0000-4000-8000-0000000000f1', 'a3900000-0000-4000-8000-00000000000a', 'Financeiro só os meus');
+insert into public.role_permissions (role_id, organization_id, permission_key, scope) values
+  ('a3900000-0000-4000-8000-0000000000f1', 'a3900000-0000-4000-8000-00000000000a', 'finance.view', null),
+  ('a3900000-0000-4000-8000-0000000000f1', 'a3900000-0000-4000-8000-00000000000a', 'patients.view', 'own');
+insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id) values
+  ('a3900000-0000-4000-8000-00000000000a', '39000000-0000-4000-8000-000000000003', 'administrative',
+   'active', 'a3900000-0000-4000-8000-0000000000f1');
+-- Paciente do próprio 3 (criado por ele: o gatilho grava a sessão como autora) e o recebimento
+-- pago do paciente alheio.
+select pg_temp.act_as('3');
+insert into public.patients (id, organization_id, full_name, created_by) values
+  ('f3900000-0000-4000-8000-0000000000a3', 'a3900000-0000-4000-8000-00000000000a', 'Paciente do 3',
+   '39000000-0000-4000-8000-000000000003');
+update public.finance_entries set status = 'paid', paid_at = now(), paid_method = planned_method
+ where sale_id = (select s.id from public.sales s where s.client_request_id = 'ce390000-0000-4000-8000-000000000004');
+-- O id fica guardado aqui (quem só vê o financeiro não lê a venda para achá-lo).
+create temp table t390_entry on commit drop as
+  select e.id from public.finance_entries e
+   where e.sale_id = (select s.id from public.sales s
+                       where s.client_request_id = 'ce390000-0000-4000-8000-000000000004')
+   limit 1;
+grant select on t390_entry to authenticated;
+create function pg_temp.alheio_entry() returns uuid language sql stable as $$
+  select id from t390_entry
+$$;
+grant execute on function pg_temp.alheio_entry() to authenticated;
+insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date,
+    category_id, patient_id)
+select 'a3900000-0000-4000-8000-00000000000a', 'income', 'Avulso do 3', 1000, '2030-03-04', c.id,
+       'f3900000-0000-4000-8000-0000000000a3'
+  from public.finance_categories c
+ where c.organization_id = 'a3900000-0000-4000-8000-00000000000a' and c.kind = 'income'
+   and c.default_key = 'sales';
+
+select pg_temp.act_as('3');
+set local role authenticated;
+select is(
+  (select l.full_name from public.finance_patient_labels(pg_temp.a(),
+     array['f3900000-0000-4000-8000-0000000000a2'::uuid]) l),
+  null, 'C: "só os meus" no financeiro: nome do paciente alheio nulo');
+select is(
+  (select l.full_name from public.finance_patient_labels(pg_temp.a(),
+     array['f3900000-0000-4000-8000-0000000000a3'::uuid]) l),
+  'Paciente do 3', 'C: paciente do próprio: o nome sai');
+select is(public.finance_receipt(pg_temp.a(), pg_temp.alheio_entry()) -> 'payer' ->> 'name', null,
+  'C: recibo do paciente alheio sem o nome de quem pagou');
+select is(public.finance_receipt(pg_temp.a(), pg_temp.alheio_entry()) -> 'payer' ->> 'tax_id', null,
+  'C: nem o número fiscal');
+select pg_temp.act_as('1');
+select is(public.finance_receipt(pg_temp.a(), pg_temp.alheio_entry()) -> 'payer' ->> 'name',
+  'Paciente Alheio', 'C: com alcance de equipe (Administrador) o nome sai');
+reset role;
+
+-- C (decisão do controlador): só o financeiro, sem "Ver pacientes" nenhum, continua vendo o nome
+-- no financeiro e no recibo (o recibo precisa de quem pagou). Só "só os meus" esconde o alheio.
+insert into auth.users (id, email, email_confirmed_at) values
+  ('39000000-0000-4000-8000-000000000006', 'u6@teste390.local', now());
+insert into public.roles (id, organization_id, name) values
+  ('a3900000-0000-4000-8000-0000000000f6', 'a3900000-0000-4000-8000-00000000000a', 'Só financeiro');
+insert into public.role_permissions (role_id, organization_id, permission_key) values
+  ('a3900000-0000-4000-8000-0000000000f6', 'a3900000-0000-4000-8000-00000000000a', 'finance.view');
+insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id) values
+  ('a3900000-0000-4000-8000-00000000000a', '39000000-0000-4000-8000-000000000006', 'administrative',
+   'active', 'a3900000-0000-4000-8000-0000000000f6');
+select pg_temp.act_as('6');
+set local role authenticated;
+select is(
+  (select l.full_name from public.finance_patient_labels(pg_temp.a(),
+     array['f3900000-0000-4000-8000-0000000000a2'::uuid]) l),
+  'Paciente Alheio', 'C: só o financeiro (sem "Ver pacientes"): o nome sai no financeiro');
+select is(public.finance_receipt(pg_temp.a(), pg_temp.alheio_entry()) -> 'payer' ->> 'name',
+  'Paciente Alheio', 'C: só o financeiro: o recibo sai com quem pagou');
+reset role;
+
+-- E. Isolamento entre clínicas das funções alteradas: venda e convite em B.
+create function pg_temp.sale_b() returns uuid language sql stable as $$
+  select s.id from public.sales s where s.client_request_id = 'ce390000-0000-4000-8000-0000000000b1'
+$$;
+grant execute on function pg_temp.sale_b() to authenticated;
+insert into public.services (id, organization_id, name, duration_min, sells_single, sells_package,
+    sells_plan, single_price_cents) values
+  ('e3900000-0000-4000-8000-0000000000b1', 'b3900000-0000-4000-8000-00000000000b', 'Fisio B', 30, true, true, false, 7000);
+insert into public.sales (organization_id, patient_id, service_id, kind, quantity, full_price_cents,
+    discount_cents, total_cents, unit_price_cents, payment_mode, client_request_id)
+values ('b3900000-0000-4000-8000-00000000000b', 'f3900000-0000-4000-8000-0000000000b1',
+    'e3900000-0000-4000-8000-0000000000b1', 'package', 2, 9000, 0, 9000, 4500, 'per_session',
+    'ce390000-0000-4000-8000-0000000000b1');
+insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id, invited_at)
+select 'b3900000-0000-4000-8000-00000000000b', '39000000-0000-4000-8000-0000000000c1', 'health_professional',
+       'invited', r.id, now()
+  from public.roles r where r.organization_id = 'b3900000-0000-4000-8000-00000000000b' and r.name = 'Profissional';
+
+-- 1 é Administrador de A (tem tudo em A) e nada em B.
+select pg_temp.act_as('1');
+set local role authenticated;
+select is(public.sale_summary(pg_temp.b(), pg_temp.sale_b()), null,
+  'E: sale_summary com a clínica B: nulo');
+select is(public.sale_summary(pg_temp.a(), pg_temp.sale_b()), null,
+  'E: venda de B pedida com a clínica A: nulo');
+select throws_like($$select * from public.sale_adjustment_list(pg_temp.b(), pg_temp.sale_b())$$,
+  '%forbidden%', 'E: sale_adjustment_list com a clínica B: recusa');
+select is_empty($$select * from public.sale_adjustment_list(pg_temp.a(), pg_temp.sale_b())$$,
+  'E: ajustes da venda de B pedidos com a clínica A: vazio');
+select is_empty($$select * from public.sale_amounts(pg_temp.b(), pg_temp.sale_b())$$,
+  'E: sale_amounts com a clínica B: vazio');
+select is_empty($$select * from public.sale_amounts(pg_temp.a(), pg_temp.sale_b())$$,
+  'E: valores da venda de B pedidos com a clínica A: vazio');
+select throws_like($$select * from public.org_directory(pg_temp.b())$$, '%not_member%',
+  'E: org_directory com a clínica B: recusa');
+select is_empty(
+  $$select * from public.member_names(pg_temp.b(), array['39000000-0000-4000-8000-000000000008'::uuid])$$,
+  'E: member_names com a clínica B: vazio');
+select is_empty(
+  $$select * from public.member_names(pg_temp.a(), array['39000000-0000-4000-8000-000000000008'::uuid])$$,
+  'E: membro de B pedido com a clínica A: vazio');
+select throws_like(
+  $$select * from public.team_invite_target(pg_temp.b(),
+      (select m.id from public.memberships m where m.organization_id = pg_temp.b() and m.status = 'invited'))$$,
+  '%forbidden%', 'E: team_invite_target com a clínica B: recusa');
+select throws_ok(
+  $$insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
+      starts_at, duration_min, charge_kind, price_cents, price_note)
+    values (pg_temp.b(), 'f3900000-0000-4000-8000-0000000000b1', 'e3900000-0000-4000-8000-0000000000b1',
+      '39000000-0000-4000-8000-000000000008', '2030-03-04 10:00+00', 30, 'single', 100, 'Desconto')$$,
+  '42501', null, 'E: gatilho de preço: alterar preço em B com a permissão só em A é recusado');
+reset role;
+
+-- H. app.table_single_price só pelo gatilho (dono), não pela sessão.
+select is(has_function_privilege('authenticated', 'app.table_single_price(uuid, uuid, uuid)', 'execute'),
+  false, 'H: a sessão não executa app.table_single_price');
+select is(has_function_privilege('anon', 'app.table_single_price(uuid, uuid, uuid)', 'execute'),
+  false, 'H: nem sem login');
+
+-- F (caracterização do gatilho): trocar o profissional de um avulso sem agenda.price_override.
+-- 4 entra em A com preço próprio de 60 € no Fisio; 2 fica sem preço próprio (vale o do serviço, 50 €).
+-- 5 = Recepção: edita a agenda da equipe, sem agenda.price_override.
+insert into auth.users (id, email, email_confirmed_at) values
+  ('39000000-0000-4000-8000-000000000005', 'u5@teste390.local', now());
+insert into public.roles (id, organization_id, name) values
+  ('a3900000-0000-4000-8000-0000000000f5', 'a3900000-0000-4000-8000-00000000000a', 'Recepção');
+insert into public.role_permissions (role_id, organization_id, permission_key, scope) values
+  ('a3900000-0000-4000-8000-0000000000f5', 'a3900000-0000-4000-8000-00000000000a', 'agenda.view', 'team'),
+  ('a3900000-0000-4000-8000-0000000000f5', 'a3900000-0000-4000-8000-00000000000a', 'agenda.edit', 'team');
+insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id) values
+  ('a3900000-0000-4000-8000-00000000000a', '39000000-0000-4000-8000-000000000005', 'administrative',
+   'active', 'a3900000-0000-4000-8000-0000000000f5');
+insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
+select 'a3900000-0000-4000-8000-00000000000a', '39000000-0000-4000-8000-000000000004',
+       'health_professional', 'active', r.id
+  from public.roles r where r.organization_id = 'a3900000-0000-4000-8000-00000000000a' and r.name = 'Profissional';
+insert into public.service_professionals (organization_id, service_id, user_id, single_price_cents) values
+  ('a3900000-0000-4000-8000-00000000000a', 'e3900000-0000-4000-8000-0000000000a1',
+   '39000000-0000-4000-8000-000000000002', null),
+  ('a3900000-0000-4000-8000-00000000000a', 'e3900000-0000-4000-8000-0000000000a1',
+   '39000000-0000-4000-8000-000000000004', 6000);
+insert into public.appointments (id, organization_id, patient_id, service_id, professional_user_id,
+    starts_at, duration_min, charge_kind, price_cents)
+values
+  ('aa390000-0000-4000-8000-0000000000f1', 'a3900000-0000-4000-8000-00000000000a',
+   'f3900000-0000-4000-8000-0000000000a1', 'e3900000-0000-4000-8000-0000000000a1',
+   '39000000-0000-4000-8000-000000000002', '2030-03-05 10:00+00', 30, 'single', 5000),
+  ('aa390000-0000-4000-8000-0000000000f2', 'a3900000-0000-4000-8000-00000000000a',
+   'f3900000-0000-4000-8000-0000000000a1', 'e3900000-0000-4000-8000-0000000000a1',
+   '39000000-0000-4000-8000-000000000002', '2030-03-05 11:00+00', 30, 'single', 5000);
+select pg_temp.act_as('5');
+set local role authenticated;
+select throws_like(
+  $$update public.appointments set professional_user_id = '39000000-0000-4000-8000-000000000004'
+     where id = 'aa390000-0000-4000-8000-0000000000f1'$$,
+  '%price_not_allowed%', 'F: troca de profissional mantendo o preço antigo (fora da tabela do novo): recusa');
+select lives_ok(
+  $$update public.appointments set professional_user_id = '39000000-0000-4000-8000-000000000004',
+       price_cents = 6000, price_note = null
+     where id = 'aa390000-0000-4000-8000-0000000000f2'$$,
+  'F: troca de profissional com o preço de tabela do novo: aceita sem a permissão');
+reset role;
+select is(
+  (select row(professional_user_id, price_cents, price_note, price_changed_by, price_changed_at)::text
+     from public.appointments where id = 'aa390000-0000-4000-8000-0000000000f2'),
+  row('39000000-0000-4000-8000-000000000004'::uuid, 6000::bigint, null::text, null::uuid,
+      null::timestamptz)::text,
+  'F: preço de tabela: sem justificativa nem autor da alteração');
 
 select * from finish();
 rollback;

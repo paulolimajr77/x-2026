@@ -23,7 +23,7 @@ export default async function PrintSale({ params }: { params: Promise<{ id: stri
 
   const sale = await db
     .from('sales')
-    .select('id, patient_id, kind, quantity, total_cents, sold_on, service:services(name)')
+    .select('id, patient_id, kind, quantity, sold_on, service:services(name)')
     .eq('id', id)
     .eq('organization_id', org.id)
     .maybeSingle()
@@ -33,7 +33,7 @@ export default async function PrintSale({ params }: { params: Promise<{ id: stri
   if (logged.error) notFound()
 
   const seesMoney = grants.has('sales.finance_view')
-  const [labels, installments, appointments, status] = await Promise.all([
+  const [labels, installments, appointments, status, amounts] = await Promise.all([
     db.rpc('patient_labels', { p_org: org.id, p_ids: [sale.data.patient_id] }),
     db.rpc('sale_installments', { p_org: org.id, p_sale_id: id }),
     db
@@ -43,8 +43,10 @@ export default async function PrintSale({ params }: { params: Promise<{ id: stri
       .eq('sale_id', id)
       .order('starts_at'),
     db.rpc('sales_month', { p_org: org.id, p_month: sale.data.sold_on }),
+    // O total não sai da tabela para a sessão: só pela função, com sales.finance_view (1.32-J3).
+    seesMoney ? db.rpc('sale_amounts', { p_org: org.id, p_sale_id: id }) : Promise.resolve(null),
   ])
-  const failure = installments.error ?? appointments.error ?? status.error
+  const failure = installments.error ?? appointments.error ?? status.error ?? amounts?.error
   if (failure) throw new Error(`Impressão da venda: ${failure.message}`)
 
   const t = await getTranslations('sales')
@@ -79,7 +81,8 @@ export default async function PrintSale({ params }: { params: Promise<{ id: stri
     ])
     facts.push([t('list.table.status'), t(`list.status.${listed.status}` as never)])
   }
-  if (seesMoney) facts.push([t('list.panel.total'), money(Number(sale.data.total_cents))])
+  const total = ((amounts?.data ?? []) as { total_cents: number }[])[0]?.total_cents
+  if (total !== undefined) facts.push([t('list.panel.total'), money(Number(total))])
 
   return (
     <main className="min-w-0 flex-1 px-7 pt-6 pb-12 max-tab:px-3.5 max-tab:pt-4 print:p-0">

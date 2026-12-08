@@ -1130,6 +1130,7 @@
     "lastTest": "Último teste"
   },
   "team": {
+    "unnamedMember": "Colega sem nome",
     "title": "Equipe e acessos",
     "subtitle": "Quem trabalha na clínica e o que cada pessoa pode fazer.",
     "tabsLabel": "Seções",

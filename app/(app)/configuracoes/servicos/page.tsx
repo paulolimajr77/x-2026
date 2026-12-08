@@ -6,6 +6,7 @@ import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import type { ServiceRow, ServiceWithPrices } from '@/lib/services/schema'
 import { visibleSettingsGroups } from '@/lib/settings-nav'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { withMemberNames } from '@/lib/team/member-name'
 
 type TierRow = { service_id: string; min_qty: number; unit_price_cents: number }
 type PackRow = {
@@ -21,7 +22,7 @@ type ProfessionalRow = { service_id: string; user_id: string; single_price_cents
 type PackPriceRow = { pack_id: string; user_id: string; total_cents: number }
 type DirectoryRow = {
   user_id: string
-  display_name: string
+  display_name: string | null
   collaborator_type: string
   status: string
 }
@@ -105,7 +106,8 @@ export default async function ServicesPage() {
       .map((x) => ({ packId: x.pack_id, userId: x.user_id, totalCents: Number(x.total_cents) })),
   }))
   // Profissionais de saúde ativos: quem pode entrar na lista "Faz este serviço" (1.10d).
-  const people = (directory.data ?? []) as DirectoryRow[]
+  // Colega sem nome (sem "Ver equipe" o banco não manda parte do e-mail): texto de reserva.
+  const people = await withMemberNames((directory.data ?? []) as DirectoryRow[])
   const listedIds = new Set(((professionals.data ?? []) as ProfessionalRow[]).map((x) => x.user_id))
   const healthProfessionals = [
     ...people

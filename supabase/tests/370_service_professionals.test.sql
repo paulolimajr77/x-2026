@@ -387,7 +387,8 @@ select lives_ok(
   'Administrador troca para a Ana com novo total de 400 € e justificativa');
 select is((select s.professional_user_id from public.sales s where s.id = pg_temp.k('v1')),
   pg_temp.u('02'), 'a venda passa para a Ana');
-select is((select s.total_cents from public.sales s where s.id = pg_temp.k('v1')),
+-- Valores pela função (a sessão não lê as colunas de valor da tabela, 1.32-J3).
+select is((select a.total_cents from public.sale_amounts(pg_temp.org('a'), pg_temp.k('v1')) a),
   40000::bigint, 'o total da venda passa a 400 €');
 select is(pg_temp.entries(pg_temp.k('v1')), '25000,paid;15000,pending',
   'o pago fica; o pendente leva a diferença (250 → 150)');
@@ -467,7 +468,8 @@ select lives_ok(
        30000, 'Férias do Rui', pg_temp.sale_at(pg_temp.k('v4'))) $$,
   'troca para a Ana com total de 300 €');
 select is(
-  (select s.unit_price_cents || ':' || pg_temp.entries(s.id) from public.sales s where s.id = pg_temp.k('v4')),
+  (select a.unit_price_cents || ':' || pg_temp.entries(pg_temp.k('v4'))
+     from public.sale_amounts(pg_temp.org('a'), pg_temp.k('v4')) a),
   '6000:6000,pending', 'cada sessão passa a 60 €, inclusive o pendente já lançado');
 
 -- Valor por sessão que zeraria: recusado; o resto da divisão não some do total.
@@ -480,7 +482,8 @@ select lives_ok(
        30004, 'Arredondamento por sessão', pg_temp.sale_at(pg_temp.k('v4'))) $$,
   'total que não divide exato pelas sessões');
 select is(
-  (select s.total_cents || ':' || s.unit_price_cents from public.sales s where s.id = pg_temp.k('v4')),
+  (select a.total_cents || ':' || a.unit_price_cents
+     from public.sale_amounts(pg_temp.org('a'), pg_temp.k('v4')) a),
   '30000:6000', 'o total gravado é o que será cobrado (60 € x 5)');
 
 -- Quem troca sem ver valores: só o profissional, nunca o valor.

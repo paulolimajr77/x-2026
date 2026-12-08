@@ -25,8 +25,9 @@ export async function readPatientNames(
       p_ids: unique.slice(i, i + BATCH),
     })
     if (error) throw new Error(`Financeiro: falha ao ler os nomes dos pacientes: ${error.message}`)
-    for (const p of (data ?? []) as { id: string; full_name: string }[])
-      names.set(p.id, p.full_name)
+    // Nome nulo = paciente fora do alcance de quem pede (1.32-J3): fica sem nome na tela.
+    for (const p of (data ?? []) as { id: string; full_name: string | null }[])
+      if (p.full_name !== null) names.set(p.id, p.full_name)
   }
   return names
 }

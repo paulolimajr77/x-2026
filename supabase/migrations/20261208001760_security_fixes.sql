@@ -611,3 +611,369 @@ grant execute on function public.sale_adjustment_list(uuid, uuid) to authenticat
 
 -- A sessão não lê mais a tabela direto (os valores saíam pela API a quem só vê a venda).
 revoke select on table public.sale_adjustments from authenticated;
+
+-- ---------------------------------------------------------------------------
+-- J3 (auditoria do PR 2): valores da venda fora da API, nome e id do paciente no alcance,
+-- e app.table_single_price só pelo gatilho.
+-- O /rest/v1 é público: tudo o que authenticated pode ler numa tabela sai pela API para quem a
+-- política de linha deixa. Os valores da venda passam a sair só por funções com a regra.
+-- ---------------------------------------------------------------------------
+
+-- Paciente no alcance de "Ver pacientes" de quem pede (a mesma regra do sale_summary):
+-- equipe vê todos; "só os meus" vê os que criou ou atende; sem a permissão, nenhum.
+create or replace function app.patient_in_scope(p_org uuid, p_patient_id uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_scope text;
+begin
+  if p_org is null or p_patient_id is null then
+    return false;
+  end if;
+  v_scope := app.permission_scope(p_org, 'patients.view');
+  return case v_scope
+           when 'team' then true
+           when 'own' then coalesce(app.is_my_patient(p_org, p_patient_id), false)
+           else false
+         end;
+end;
+$$;
+
+revoke all on function app.patient_in_scope(uuid, uuid) from public, anon, authenticated, service_role;
+grant execute on function app.patient_in_scope(uuid, uuid) to authenticated;
+
+-- D. sale_summary: o id do paciente segue o nome (nulo fora do alcance).
+create or replace function public.sale_summary(p_org uuid, p_sale_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_money boolean;
+  v_total boolean;
+  v_today date;
+  v_sale jsonb;
+  v_balance jsonb;
+  v_installments jsonb;
+begin
+  if p_org is null or p_sale_id is null
+     or (p_org in (select app.user_org_ids())) is not true
+     or not (app.has_permission(p_org, 'sales.view')
+             or app.has_permission(p_org, 'patients.packages_view')) then
+    return null;
+  end if;
+
+  v_money := app.has_permission(p_org, 'finance.view');
+  v_total := v_money or app.has_permission(p_org, 'sales.finance_view')
+             or app.has_permission(p_org, 'patients.finance_view');
+
+  select jsonb_build_object(
+           'sale_id', s.id,
+           -- Id e nome do paciente só no alcance de quem pede (1.32-J3).
+           'patient_id', case when app.patient_in_scope(p_org, p.id) then s.patient_id end,
+           'patient_name', case when app.patient_in_scope(p_org, p.id) then p.full_name end,
+           'service_id', s.service_id,
+           'service_name', sv.name,
+           'kind', s.kind,
+           'quantity', s.quantity,
+           'total_cents', case when v_total then s.total_cents end,
+           'payment_mode', s.payment_mode,
+           'sold_on', s.sold_on,
+           'cancelled_at', s.cancelled_at)
+    into v_sale
+    from public.sales s
+    join public.patients p on p.id = s.patient_id and p.organization_id = s.organization_id
+    join public.services sv on sv.id = s.service_id and sv.organization_id = s.organization_id
+   where s.id = p_sale_id and s.organization_id = p_org;
+  if not found then
+    return null;
+  end if;
+
+  select (now() at time zone o.timezone)::date into v_today
+    from public.organizations o where o.id = p_org;
+
+  select jsonb_build_object(
+           'quantity', b.quantity, 'consumed', b.consumed, 'scheduled', b.scheduled,
+           'remaining', b.remaining, 'unscheduled', b.unscheduled)
+    into v_balance
+    from public.sale_balances(p_org, array[p_sale_id]) b;
+
+  select coalesce(jsonb_agg(
+           jsonb_build_object(
+             'n', coalesce(e.installment_number, 1),
+             'count', coalesce(e.installment_count, 1),
+             'state', case
+               when e.status = 'paid' then 'paid'
+               when e.due_date < v_today then 'overdue'
+               else 'upcoming'
+             end)
+           || case when v_money
+                then jsonb_build_object('amount_cents', e.amount_cents, 'due_date', e.due_date)
+                else '{}'::jsonb end
+           order by coalesce(e.installment_number, 1), e.due_date, e.id), '[]'::jsonb)
+    into v_installments
+    from public.finance_entries e
+   where e.organization_id = p_org and e.sale_id = p_sale_id;
+
+  return v_sale || jsonb_build_object('balance', v_balance, 'installments', v_installments);
+end;
+$$;
+
+-- A. Valores da venda (preço cheio, desconto, total, valor por sessão) pela função: só com
+-- sales.finance_view, só da clínica da sessão. Sem a permissão (ou sem a venda), nenhuma linha.
+create or replace function public.sale_amounts(p_org uuid, p_sale_id uuid)
+returns table (full_price_cents bigint, discount_cents bigint, total_cents bigint, unit_price_cents bigint)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+begin
+  if p_org is null or p_sale_id is null
+     or (p_org in (select app.user_org_ids())) is not true
+     or not app.has_permission(p_org, 'sales.view')
+     or not app.has_permission(p_org, 'sales.finance_view') then
+    return;
+  end if;
+  return query
+    select s.full_price_cents, s.discount_cents, s.total_cents, s.unit_price_cents
+      from public.sales s
+     where s.id = p_sale_id and s.organization_id = p_org;
+end;
+$$;
+
+revoke all on function public.sale_amounts(uuid, uuid) from public, anon, authenticated, service_role;
+grant execute on function public.sale_amounts(uuid, uuid) to authenticated;
+
+-- register_sale roda como quem chama: lê só as colunas sem valor (antes lia s.*).
+create or replace function public.register_sale(
+  p_org uuid, p_sale jsonb, p_installments jsonb, p_appointments jsonb,
+  p_link_appointment_id uuid default null, p_link_seen_updated_at timestamptz default null
+)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_inst jsonb := coalesce(nullif(p_installments, 'null'::jsonb), '[]'::jsonb);
+  v_appts jsonb := coalesce(nullif(p_appointments, 'null'::jsonb), '[]'::jsonb);
+  v_request uuid;
+  v_sale_id uuid;
+  v_mode text;
+  v_patient uuid;
+  v_service uuid;
+  v_kind text;
+  v_owner uuid;
+begin
+  if p_org is null or p_sale is null or jsonb_typeof(p_sale) <> 'object'
+     or jsonb_typeof(v_inst) <> 'array' or jsonb_typeof(v_appts) <> 'array' then
+    raise exception using errcode = '22023', message = 'invalid_sale';
+  end if;
+  v_request := nullif(p_sale ->> 'client_request_id', '')::uuid;
+  if v_request is null then
+    raise exception using errcode = '22023', message = 'invalid_sale';
+  end if;
+
+  -- Um envio por vez de cada pedido: quem esperou já enxerga o que o outro gravou.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+    'sale_request:' || p_org::text || ':' || v_request::text, 0));
+  select s.id into v_sale_id
+    from public.sales s
+   where s.organization_id = p_org and s.client_request_id = v_request;
+  if found then
+    return v_sale_id;
+  end if;
+
+  v_mode := p_sale ->> 'payment_mode';
+  if v_mode = 'per_session' and jsonb_array_length(v_inst) > 0 then
+    raise exception using errcode = '22023', message = 'installments_mismatch';
+  end if;
+
+  insert into public.sales (
+    organization_id, patient_id, service_id, kind, quantity, plan_months, period_start,
+    period_end, valid_until, full_price_cents, discount_cents, total_cents, unit_price_cents,
+    payment_mode, payment_method, sales_owner_user_id, client_request_id, service_pack_id,
+    professional_user_id)
+  select p_org, s.patient_id, s.service_id, s.kind, s.quantity, s.plan_months, s.period_start,
+         s.period_end, s.valid_until, s.full_price_cents, coalesce(s.discount_cents, 0),
+         s.total_cents, s.unit_price_cents, s.payment_mode, s.payment_method,
+         s.sales_owner_user_id, s.client_request_id, s.service_pack_id, s.professional_user_id
+    from jsonb_to_record(p_sale) as s (
+      patient_id uuid, service_id uuid, kind text, quantity integer, plan_months smallint,
+      period_start date, period_end date, valid_until date, full_price_cents bigint,
+      discount_cents bigint, total_cents bigint, unit_price_cents bigint, payment_mode text,
+      payment_method text, sales_owner_user_id uuid, client_request_id uuid, service_pack_id uuid,
+      professional_user_id uuid)
+  returning id into v_sale_id;
+
+  if v_mode in ('upfront', 'installments') then
+    perform app.create_sale_entries(
+      p_org, v_sale_id, v_inst, coalesce((p_sale ->> 'first_paid')::boolean, false));
+  end if;
+
+  -- Antes dos novos horários: o atendimento ligado já ocupa uma sessão quando eles são contados.
+  if p_link_appointment_id is not null then
+    if exists (select 1 from public.appointments a
+                where a.id = p_link_appointment_id and a.organization_id = p_org
+                  and a.status = 'cancelled') then
+      raise exception using errcode = '22023', message = 'appointment_cancelled';
+    end if;
+    -- Com o instante que a tela viu: se outra pessoa já mexeu, nada é vendido.
+    perform public.move_appointment_to_sale(
+      p_org, p_link_appointment_id, v_sale_id, p_link_seen_updated_at);
+  end if;
+
+  if jsonb_array_length(v_appts) > 0 then
+    select s.patient_id, s.service_id, s.kind, s.sales_owner_user_id
+      into v_patient, v_service, v_kind, v_owner
+      from public.sales s where s.id = v_sale_id and s.organization_id = p_org;
+    insert into public.appointments (
+      organization_id, patient_id, service_id, room_id, professional_user_id, starts_at,
+      duration_min, charge_kind, sale_id, sales_owner_user_id)
+    select p_org, v_patient, v_service, a.room_id, a.professional_user_id,
+           a.starts_at, sv.duration_min, v_kind, v_sale_id, v_owner
+      from jsonb_to_recordset(v_appts) as a (
+        room_id uuid, professional_user_id uuid, starts_at timestamptz)
+      join public.services sv
+        on sv.id = v_service and sv.organization_id = p_org;
+  end if;
+
+  return v_sale_id;
+end;
+$$;
+
+-- A sessão lê da tabela só as colunas sem valor (a escrita continua como antes).
+revoke select on table public.sales from authenticated;
+grant select (
+  id, organization_id, patient_id, service_id, kind, quantity, plan_months, period_start,
+  period_end, valid_until, payment_mode, payment_method, sales_owner_user_id, sold_on,
+  cancelled_at, cancel_reason, client_request_id, created_by, created_at, service_pack_id,
+  professional_user_id, updated_at
+) on public.sales to authenticated;
+
+-- C. Financeiro: o nome do paciente some só para quem tem "Ver pacientes" com alcance "só os meus"
+-- e o paciente não é dele. Quem tem o financeiro sem "Ver pacientes" nenhum continua vendo o nome
+-- (o financeiro e o recibo precisam de quem pagou). Nas vendas vale app.patient_in_scope.
+create or replace function app.finance_patient_visible(p_org uuid, p_patient_id uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if p_org is null or p_patient_id is null then
+    return false;
+  end if;
+  if app.permission_scope(p_org, 'patients.view') = 'own' then
+    return coalesce(app.is_my_patient(p_org, p_patient_id), false);
+  end if;
+  return true;
+end;
+$$;
+
+revoke all on function app.finance_patient_visible(uuid, uuid) from public, anon, authenticated, service_role;
+grant execute on function app.finance_patient_visible(uuid, uuid) to authenticated;
+
+create or replace function public.finance_patient_labels(p_org uuid, p_ids uuid[])
+returns table (id uuid, full_name text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+begin
+  if p_org is null or (p_org in (select app.user_org_ids())) is not true
+     or not app.has_permission(p_org, 'finance.view') then
+    raise exception using errcode = '42501', message = 'forbidden';
+  end if;
+
+  return query
+    select p.id, case when app.finance_patient_visible(p_org, p.id) then p.full_name end
+      from public.patients p
+     where p.organization_id = p_org
+       and p.id = any (p_ids)
+       and exists (select 1 from public.finance_entries e
+                    where e.organization_id = p_org and e.patient_id = p.id);
+end;
+$$;
+
+-- Recibo: quem pagou (nome, número fiscal e seguro) some só no caso "só os meus" com paciente alheio.
+create or replace function public.finance_receipt(p_org uuid, p_entry_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_patient uuid;
+  v_result jsonb;
+begin
+  if p_org is null or p_entry_id is null
+     or (p_org in (select app.user_org_ids())) is not true
+     or not (app.has_permission(p_org, 'finance.view')
+             or app.has_permission(p_org, 'patients.finance_view')) then
+    raise exception using errcode = '22023', message = 'receipt_unavailable';
+  end if;
+
+  select p.id,
+         jsonb_build_object(
+           'clinic', jsonb_build_object(
+             'name', coalesce(nullif(btrim(cp.trade_name), ''), nullif(btrim(cp.legal_name), ''), o.name),
+             'tax_id', cp.tax_id,
+             'email', cp.email,
+             'city', cp.city,
+             'address', nullif(concat_ws(', ',
+               nullif(btrim(cp.street), ''), nullif(btrim(cp.street_number), ''),
+               nullif(btrim(cp.complement), ''), nullif(btrim(cp.district), ''),
+               nullif(btrim(cp.city), ''), nullif(btrim(cp.state), ''),
+               nullif(btrim(cp.postal_code), '')), '')),
+           'payer', case
+             when not app.finance_patient_visible(p_org, p.id)
+               then jsonb_build_object('name', null, 'tax_id', null, 'insurance', null)
+             when nullif(btrim(p.billing_name), '') is not null
+               then jsonb_build_object('name', p.billing_name, 'tax_id', p.billing_tax_id)
+                    || jsonb_build_object('insurance', case when i.id is not null
+                         then jsonb_build_object('name', i.name, 'number', p.insurance_number) end)
+             else jsonb_build_object('name', p.full_name, 'tax_id', p.tax_id)
+                    || jsonb_build_object('insurance', case when i.id is not null
+                         then jsonb_build_object('name', i.name, 'number', p.insurance_number) end)
+           end,
+           'description', e.description,
+           'amount_cents', e.amount_cents,
+           'currency', o.currency,
+           'timezone', o.timezone,
+           'paid_at', e.paid_at,
+           'paid_method', e.paid_method,
+           'method_name', m.name)
+    into v_patient, v_result
+    from public.finance_entries e
+    join public.organizations o on o.id = e.organization_id
+    join public.patients p
+      on p.id = e.patient_id and p.organization_id = e.organization_id
+    left join public.insurances i
+      on i.id = p.insurance_id and i.organization_id = p.organization_id
+    left join public.clinic_profiles cp on cp.organization_id = e.organization_id
+    left join public.org_payment_methods m
+      on m.organization_id = e.organization_id and m.method_key = e.paid_method
+   where e.id = p_entry_id and e.organization_id = p_org
+     and e.kind = 'income' and e.status = 'paid';
+  if not found then
+    raise exception using errcode = '22023', message = 'receipt_unavailable';
+  end if;
+
+  perform public.log_event(p_org, 'print', 'public.finance_entries', p_entry_id::text, v_patient,
+                           jsonb_build_object('event', 'finance.receipt_print'));
+  return v_result;
+end;
+$$;
+
+-- H. Preço de tabela: só o gatilho (security definer, roda como dono) chama.
+revoke all on function app.table_single_price(uuid, uuid, uuid) from public, anon, authenticated, service_role;

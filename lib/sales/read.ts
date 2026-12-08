@@ -13,6 +13,7 @@ import type { Insurance, LeadChannel } from '@/lib/patients/schema'
 import { sortChannels } from '@/lib/patients/schema'
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import type { ServicePack } from '@/lib/services/packs'
+import { withMemberNames } from '@/lib/team/member-name'
 import type { SaleServiceOption } from './draft'
 
 export type SalePerson = { id: string; name: string }
@@ -182,13 +183,16 @@ export async function loadSaleOptions(
     months: number
     monthly_price_cents: number
   }[]
+  // Colega sem nome: texto de reserva (o banco não manda parte do e-mail sem "Ver equipe").
   const people = (
-    directory.data as {
-      user_id: string
-      display_name: string
-      collaborator_type: string
-      status: string
-    }[]
+    await withMemberNames(
+      directory.data as {
+        user_id: string
+        display_name: string | null
+        collaborator_type: string
+        status: string
+      }[],
+    )
   ).filter((d) => d.status === 'active')
 
   return {
