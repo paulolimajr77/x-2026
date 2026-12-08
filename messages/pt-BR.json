@@ -1069,6 +1069,12 @@
       "subject": "Teste de envio de e-mail",
       "heading": "Teste de envio",
       "body": "Se você recebeu esta mensagem, o envio de e-mail da plataforma está funcionando."
+    },
+    "intake": {
+      "subject": "{clinicName}: complete o seu cadastro",
+      "heading": "Complete o seu cadastro",
+      "body": "{clinicName} pede que você complete o seu cadastro.",
+      "button": "Completar cadastro"
     }
   },
   "recover": {
@@ -2045,6 +2051,60 @@
         "inactiveShow": "Mostrar inativos ({count})",
         "inactiveHide": "Esconder inativos"
       }
+    },
+    "intake": {
+      "requestData": "Solicitar dados",
+      "referrals": "Pacientes indicados",
+      "title": "Solicitar dados ao paciente",
+      "loading": "Carregando…",
+      "message": "Mensagem",
+      "variables": "Inserir na mensagem",
+      "varPatient": "Paciente",
+      "varClinic": "Clínica",
+      "varLink": "Link",
+      "preview": "Prévia",
+      "previewLink": "(o link é criado ao enviar)",
+      "defaultMessage": "Olá, {paciente}! Boas-vindas à {clinica}. Complete o seu cadastro neste link: {link}. Leva menos de 2 minutos.",
+      "note": "O link só é criado ao enviar ou copiar. Vale por 7 dias e pode ser usado uma vez; um link novo cancela o anterior.",
+      "how": "Como enviar",
+      "whatsapp": "WhatsApp Web (recomendado)",
+      "whatsappHint": "Abre o seu WhatsApp e você confirma o envio lá.",
+      "noPhone": "Este paciente não tem telefone.",
+      "copy": "Copiar link",
+      "copyHint": "Cria o link para você colar onde quiser.",
+      "email": "E-mail",
+      "emailHint": "Envia para {email}.",
+      "noEmail": "Este paciente não tem e-mail.",
+      "emailOff": "O envio de e-mail da plataforma não está configurado.",
+      "auto": "Envio automático",
+      "autoHint": "Ainda não está ativo.",
+      "sendWhatsapp": "Abrir WhatsApp",
+      "sendCopy": "Copiar link",
+      "sendEmail": "Enviar e-mail",
+      "working": "Criando o link…",
+      "linkLabel": "Link criado",
+      "copied": "Link copiado.",
+      "copyManually": "Selecione o link acima e copie.",
+      "emailSent": "E-mail enviado.",
+      "openWhatsapp": "Abrir a conversa no WhatsApp",
+      "registered": "Paciente cadastrado.",
+      "requestNow": "Solicitar dados agora",
+      "referralsTitle": "Pacientes indicados",
+      "referralsIntro": "Quem chegou por indicação de {name}",
+      "referralsEmpty": "Este paciente ainda não indicou ninguém. Quando um paciente novo chegar por indicação dele, aparece aqui.",
+      "referralsSince": "Cadastrado em {date}",
+      "errors": {
+        "patientNotFound": "Paciente não encontrado. Recarregue a página.",
+        "invalidMessage": "Escreva uma mensagem de até 1000 caracteres.",
+        "emailUnavailable": "Não é possível enviar por e-mail para este paciente.",
+        "emailFailed": "O e-mail não foi enviado. Copie o link ou tente de novo.",
+        "forbidden": "Você não tem permissão para fazer isto.",
+        "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+        "generic": "Não foi possível concluir. Tente novamente."
+      },
+      "replaceTitle": "Criar um link novo?",
+      "replaceText": "Já há um link válido para {name}. Ao criar outro, o anterior deixa de funcionar.",
+      "replaceYes": "Criar link novo"
     }
   },
   "agenda": {
@@ -3439,6 +3499,43 @@
       "noSituation": "O motivo precisa valer para Falta, Desmarcado ou os dois.",
       "duplicate": "Já existe um motivo ativo com esse texto.",
       "tooMany": "São no máximo 30 motivos ativos. Arquive um antes."
+    }
+  },
+  "intake": {
+    "title": "Complete o seu cadastro",
+    "intro": "{clinic} pede que você complete o seu cadastro.",
+    "consentTitle": "Antes de começar",
+    "consent": {
+      "BR": "Os dados que você preencher serão usados por {clinic} para o seu cadastro, o atendimento e a cobrança, conforme a Lei Geral de Proteção de Dados (LGPD). Você pode pedir a correção ou a exclusão deles à própria clínica.",
+      "PT": "Os dados que preencher serão usados por {clinic} para o seu registo, o atendimento e a faturação, nos termos do Regulamento Geral sobre a Proteção de Dados (RGPD). Pode pedir a retificação ou o apagamento à própria clínica."
+    },
+    "provisional": "Texto provisório, ainda em revisão jurídica.",
+    "emergency": {
+      "BR": "Este formulário não é canal de urgência. Em emergência, ligue 192.",
+      "PT": "Este formulário não é um canal de urgência. Em emergência, ligue 112."
+    },
+    "accept": "Li e concordo",
+    "continue": "Continuar",
+    "formHint": "Preencha o que souber. O que ficar em branco continua como está.",
+    "send": "Enviar",
+    "sending": "Enviando…",
+    "doneTitle": "Dados enviados",
+    "done": "Obrigado. {clinic} já recebeu os seus dados. Você pode fechar esta página.",
+    "closedTitle": "Este link não está disponível",
+    "closed": {
+      "link_used": "Este link já foi utilizado.",
+      "link_expired": "Este link venceu.",
+      "link_revoked": "Este link não vale mais.",
+      "link_invalid": "Este link não é válido. Confira se copiou o endereço inteiro."
+    },
+    "askAgain": "Se precisar, peça um link novo a {clinic}.",
+    "errors": {
+      "review": "Confira os campos marcados.",
+      "empty": "Preencha ao menos um campo antes de enviar.",
+      "consent": "Marque que leu e concorda para enviar.",
+      "rate_limited": "Muitos envios seguidos deste lugar. Tente de novo daqui a uma hora.",
+      "invalid_data": "Não foi possível gravar esses dados. Confira o que preencheu ou fale com a clínica.",
+      "generic": "Não foi possível enviar agora. Tente de novo."
     }
   }
 }

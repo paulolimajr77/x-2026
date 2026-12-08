@@ -19,6 +19,15 @@ const nextConfig: NextConfig = {
         source: '/auth/accept',
         headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
       },
+      // Página pública do cadastro pelo paciente (1.12): o token está no endereço.
+      {
+        source: '/c/:path*',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          { key: 'Cache-Control', value: 'no-store' },
+        ],
+      },
     ]
   },
   // A imagem do Docker liga a saída standalone (NEXT_OUTPUT=standalone). Fora dela, o build

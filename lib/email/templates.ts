@@ -30,7 +30,7 @@ const fill = (tpl: string, vars: Record<string, string>, esc: (v: string) => str
   tpl.replace(/\{(\w+)\}/g, (_, k: string) => esc(vars[k] ?? ''))
 
 function render(
-  kind: 'invite' | 'addedToClinic' | 'resetPassword' | 'test',
+  kind: 'invite' | 'addedToClinic' | 'resetPassword' | 'test' | 'intake',
   input: TemplateInput,
 ): Rendered {
   const cat = CATALOG[input.locale] ?? CATALOG['pt-BR']
@@ -72,3 +72,5 @@ export const inviteEmail = (i: TemplateInput) => render('invite', i)
 export const addedToClinicEmail = (i: TemplateInput) => render('addedToClinic', i)
 export const resetPasswordEmail = (i: TemplateInput) => render('resetPassword', i)
 export const testEmail = (i: TemplateInput) => render('test', i)
+/** Convite para o paciente completar o cadastro (1.12). Sem dado de saúde. */
+export const intakeEmail = (i: TemplateInput) => render('intake', i)

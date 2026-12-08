@@ -50,6 +50,18 @@ describe('CSP (só relatório)', () => {
   })
 })
 
+describe('página pública do link (/c)', () => {
+  it('sem referrer, fora dos buscadores e sem cache', async () => {
+    const rules = await nextConfig.headers!()
+    const intake = rules.find((r) => r.source === '/c/:path*')
+    expect(intake?.headers).toEqual([
+      { key: 'Referrer-Policy', value: 'no-referrer' },
+      { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+      { key: 'Cache-Control', value: 'no-store' },
+    ])
+  })
+})
+
 describe('Permissions-Policy', () => {
   it('microfone só para o próprio site; câmera, localização, pagamento e USB fechados', () => {
     expect(PERMISSIONS_POLICY).toBe(

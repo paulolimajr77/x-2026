@@ -40,6 +40,8 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Progress } from '@/components/ui/progress'
 import { Alert } from '@/components/ui/alert'
+import { ReferralsDialog } from '@/components/patients/referrals-dialog'
+import { RequestDataPanel } from '@/components/patients/request-data-panel'
 import { Button } from '@/components/ui/button'
 import {
   archivePatient,
@@ -149,6 +151,7 @@ export function PatientRecordView({
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<'archive' | 'inactivate' | null>(null)
   const [activating, setActivating] = useState(false)
+  const [extra, setExtra] = useState<'request' | 'referrals' | null>(null)
   const tc = useTranslations('confirmations')
   const [pending, startTransition] = useTransition()
   // Com atendimento em aberto a exclusão pede uma segunda confirmação.
@@ -331,6 +334,11 @@ export function PatientRecordView({
         </div>
         <div className="flex flex-wrap gap-2 max-tab:grid max-tab:w-full max-tab:grid-cols-2">
           {actions}
+          {canEdit ? (
+            <Button type="button" variant="outline" onClick={() => setExtra('request')}>
+              {t('intake.requestData')}
+            </Button>
+          ) : null}
           {patient.phone ? (
             <Button asChild variant="outline">
               <a
@@ -342,45 +350,59 @@ export function PatientRecordView({
               </a>
             </Button>
           ) : null}
-          {canEdit || canArchive ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  ref={moreButton}
-                  variant="outline"
-                  aria-label={label('more')}
-                  disabled={pending}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                ref={moreButton}
+                variant="outline"
+                aria-label={label('more')}
+                disabled={pending}
+              >
+                …
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {canEdit ? (
+                <DropdownMenuItem asChild>
+                  <Link href={`/pacientes/${patient.id}?editar=1`}>{label('edit')}</Link>
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuItem onSelect={() => setExtra('referrals')}>
+                {t('intake.referrals')}
+              </DropdownMenuItem>
+              {canEdit ? (
+                <DropdownMenuItem
+                  onSelect={() =>
+                    patient.status === 'active' ? setConfirming('inactivate') : setActivating(true)
+                  }
                 >
-                  …
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {canEdit ? (
-                  <DropdownMenuItem asChild>
-                    <Link href={`/pacientes/${patient.id}?editar=1`}>{label('edit')}</Link>
-                  </DropdownMenuItem>
-                ) : null}
-                {canEdit ? (
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      patient.status === 'active'
-                        ? setConfirming('inactivate')
-                        : setActivating(true)
-                    }
-                  >
-                    {patient.status === 'active' ? label('inactivate') : label('activate')}
-                  </DropdownMenuItem>
-                ) : null}
-                {canArchive ? (
-                  <DropdownMenuItem onSelect={() => setConfirming('archive')}>
-                    {label('archive')}
-                  </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
+                  {patient.status === 'active' ? label('inactivate') : label('activate')}
+                </DropdownMenuItem>
+              ) : null}
+              {canArchive ? (
+                <DropdownMenuItem onSelect={() => setConfirming('archive')}>
+                  {label('archive')}
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
+
+      {extra === 'request' ? (
+        <RequestDataPanel
+          patientId={patient.id}
+          patientName={patient.name}
+          onClose={() => setExtra(null)}
+        />
+      ) : null}
+      {extra === 'referrals' ? (
+        <ReferralsDialog
+          patientId={patient.id}
+          patientName={patient.name}
+          onClose={() => setExtra(null)}
+        />
+      ) : null}
 
       {error ? <Alert variant="danger">{error}</Alert> : null}
 

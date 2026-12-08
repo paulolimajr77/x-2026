@@ -168,8 +168,11 @@ export async function createPatient(
   }
 
   const consented = guardian_consent && row.birth_date !== null && isMinor(row.birth_date, today)
+  // O id nasce aqui para voltar à tela sem exigir que quem cadastra também possa ler a linha.
+  const id = crypto.randomUUID()
   const { error } = await client.from('patients').insert({
     ...row,
+    id,
     organization_id: org.id,
     guardian_consent_at: consented ? new Date().toISOString() : null,
   })
@@ -181,7 +184,7 @@ export async function createPatient(
   }
 
   revalidatePath('/pacientes')
-  return { ok: true, error: null, fieldErrors: {} }
+  return { ok: true, error: null, fieldErrors: {}, createdId: id }
 }
 
 /**
