@@ -276,11 +276,12 @@ describe('salePayloadToRpc', () => {
   })
 })
 
-describe('buildSalePayload: pacote preso ao profissional (1.10d)', () => {
+describe('buildSalePayload: sem preço por profissional (1.33 parte 2)', () => {
   const ANA = 'f0000000-0000-4000-8000-0000000000a2'
   const RUI = 'f0000000-0000-4000-8000-0000000000a3'
-  const BIA = 'f0000000-0000-4000-8000-0000000000a4'
-  const priced = {
+  // Sobras da 1.10d (preço próprio do Rui) que não podem mais mudar a venda. Vão em variáveis, não
+  // em literais, para o teste valer com ou sem os campos antigos nos tipos.
+  const stale = {
     ...ctx,
     packs: [{ id: 'p5', sessions: 5, totalCents: 60000, active: true, sort: 0 }],
     professionalRows: {
@@ -291,59 +292,32 @@ describe('buildSalePayload: pacote preso ao profissional (1.10d)', () => {
       packPrices: [{ packId: 'p5', userId: RUI, totalCents: 90000 }],
     },
   }
+  const sentBy = (professionalId: string | null) => ({ ...pack(), professionalId })
+  const rpcSale = (input: NewSaleInput): Record<string, unknown> =>
+    salePayloadToRpc(buildSalePayload(input, stale)).sale
 
-  it('serviço com preço por profissional exige o profissional', () => {
-    expect(() => buildSalePayload(pack({ packId: 'p5' }), priced)).toThrow(
-      'sale_professional_required',
-    )
-  })
-
-  it('profissional fora da lista é recusado', () => {
-    expect(() => buildSalePayload(pack({ packId: 'p5', professionalId: BIA }), priced)).toThrow(
-      'professional_not_in_service',
-    )
-  })
-
-  it('com o Rui: valor do pack dele (cheio = total, sem desconto); a venda fica presa a ele', () => {
-    const { sale } = buildSalePayload(pack({ packId: 'p5', professionalId: RUI }), priced)
+  it.each([
+    ['sem profissional', null],
+    ['com a Ana', ANA],
+    ['com o Rui', RUI],
+  ])('%s: vale o pack do serviço e a venda não fica presa a ninguém', (_name, who) => {
+    const sale = rpcSale(sentBy(who))
     expect(sale).toMatchObject({
-      fullPriceCents: 90000,
-      discountCents: 0,
-      totalCents: 90000,
-      professionalUserId: RUI,
+      full_price_cents: 60000,
+      discount_cents: 0,
+      total_cents: 60000,
+      unit_price_cents: 12000,
     })
-    expect(
-      salePayloadToRpc(buildSalePayload(pack({ packId: 'p5', professionalId: RUI }), priced)).sale,
-    ).toMatchObject({ professional_user_id: RUI })
-  })
-
-  it('com a Ana (sem preço próprio): o do serviço e o do pack', () => {
-    const { sale } = buildSalePayload(pack({ packId: 'p5', professionalId: ANA }), priced)
-    expect(sale).toMatchObject({
-      fullPriceCents: 60000,
-      discountCents: 0,
-      totalCents: 60000,
-      professionalUserId: ANA,
-    })
-  })
-
-  it('preço igual para todos: não prende (profissional vazio)', () => {
-    const same = {
-      ...priced,
-      professionalRows: {
-        professionals: [{ userId: ANA, singlePriceCents: null }],
-        packPrices: [],
-      },
-    }
-    expect(buildSalePayload(pack({ professionalId: ANA }), same).sale.professionalUserId).toBeNull()
+    expect(sale.professional_user_id ?? null).toBeNull()
   })
 
   it('plano nunca prende', () => {
-    expect(
-      buildSalePayload(
-        { ...pack(), kind: 'plan', planMonths: 1, paymentMode: 'upfront', professionalId: RUI },
-        priced,
-      ).sale.professionalUserId,
-    ).toBeNull()
+    const plan: NewSaleInput = {
+      ...sentBy(RUI),
+      kind: 'plan',
+      planMonths: 1,
+      paymentMode: 'upfront',
+    }
+    expect(rpcSale(plan).professional_user_id ?? null).toBeNull()
   })
 })

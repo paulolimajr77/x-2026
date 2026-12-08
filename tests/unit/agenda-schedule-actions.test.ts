@@ -150,6 +150,27 @@ describe('createAppointment', () => {
     }
   })
 
+  describe('1.33 parte 2: o preço é o do serviço para qualquer profissional', () => {
+    // Sobra da 1.10d: preço próprio de 70 € do profissional, que não vale mais.
+    beforeEach(() => {
+      db.rows.service_professionals = [{ user_id: ID, single_price_cents: 7000 }]
+      db.denied = new Set(['agenda.price_override'])
+    })
+
+    it('grava os 150 € do serviço, sem pedir permissão de mudar preço', async () => {
+      expect(await create(form())).toMatchObject({ ok: true })
+      expect(rpcCalls('create_appointment')[0][1].p_appointment).toMatchObject({
+        price_cents: 15000,
+        price_note: null,
+      })
+    })
+
+    it('o preço antigo do profissional agora é preço alterado: sem permissão não grava', async () => {
+      expect(await create(form({ price: '70' }))).toMatchObject({ ok: false })
+      expect(rpcCalls('create_appointment')).toHaveLength(0)
+    })
+  })
+
   it('com aviso e sem "Agendar mesmo assim" devolve os avisos e não grava', async () => {
     // Domingo: clínica fechada.
     const result = await create(form({ date: '2027-03-14' }))

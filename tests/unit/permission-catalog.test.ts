@@ -63,20 +63,37 @@ function catalogInsertBlocks(): string {
     .join('\n')
 }
 
+// Chaves que uma migration posterior tirou do catálogo (1.33 parte 2):
+// `delete from public.permission_catalog where key = '...'` ou `where key in ('...', '...')`.
+const removedLater = (): Set<string> =>
+  new Set(
+    readdirSync(MIGRATIONS)
+      .filter((name) => name.endsWith('.sql'))
+      .flatMap((name) => [
+        ...readFileSync(MIGRATIONS + name, 'utf8').matchAll(
+          /^delete\s+from\s+public\.permission_catalog\s+where\s+key\s*(?:=\s*|in\s*\()([^;]*);/gm,
+        ),
+      ])
+      .flatMap((m) => [...m[1].matchAll(/'([a-z_.]+)'/g)].map((k) => k[1])),
+  )
+
 function readCatalogFromMigration(): CatalogRow[] {
   const block = catalogInsertBlocks()
+  const removed = removedLater()
   const row =
     /\('([a-z_]+\.[a-z_]+)',\s*'([a-z_]+)',\s*'([a-z_.]+)',\s*'(\{[a-z_.,]*\})',\s*(true|false),\s*(true|false),\s*(null|'\{[a-z_,]*\}'),\s*\d+\)/g
   const later = scopedLater()
-  return [...block.matchAll(row)].map((m) => ({
-    key: m[1],
-    area: m[2],
-    labelKey: m[3],
-    dependsOn: parseArray(m[4]),
-    restricted: m[5] === 'true',
-    hasScope: m[6] === 'true' || later.has(m[1]),
-    levels: m[7] === 'null' ? null : parseArray(m[7].slice(1, -1)),
-  }))
+  return [...block.matchAll(row)]
+    .filter((m) => !removed.has(m[1]))
+    .map((m) => ({
+      key: m[1],
+      area: m[2],
+      labelKey: m[3],
+      dependsOn: parseArray(m[4]),
+      restricted: m[5] === 'true',
+      hasScope: m[6] === 'true' || later.has(m[1]),
+      levels: m[7] === 'null' ? null : parseArray(m[7].slice(1, -1)),
+    }))
 }
 
 const lookup = (messages: object, path: string): unknown =>
@@ -147,6 +164,12 @@ describe('catálogo de permissões', () => {
     expect(PERMISSIONS['agenda.change_status'].levels).toEqual(['none', 'via_record', 'free'])
     expect(PERMISSIONS['patients.finance_edit'].dependsOn).toEqual(['patients.finance_view'])
     expect(PERMISSIONS['patients.view'].hasScope).toBe(true)
-    expect(PERMISSIONS['sales.change_professional'].dependsOn).toEqual(['sales.view'])
+  })
+
+  it('1.33 parte 2: "Trocar o profissional de um pacote" não existe mais', () => {
+    expect(Object.keys(PERMISSIONS)).not.toContain('sales.change_professional')
+    for (const messages of [ptBR, ptPT]) {
+      expect(lookup(messages, 'permissions.sales.change_professional')).toBeUndefined()
+    }
   })
 })

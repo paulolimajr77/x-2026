@@ -43,17 +43,16 @@ describe('editPriceDefault (1.32-I)', () => {
     chargeKind: 'single' as const,
     ownPriceCents: 9000,
     servicePriceCents: 5000,
-    professionalPriceCents: null,
   }
 
   it('mesmo avulso, serviço e profissional: mantém o preço gravado', () => {
     expect(editPriceDefault(base)).toEqual({ keeps: true, cents: 9000 })
   })
 
-  it('outro profissional: vale a tabela, não o valor velho', () => {
-    expect(
-      editPriceDefault({ ...base, sameProfessional: false, professionalPriceCents: 6000 }),
-    ).toEqual({ keeps: false, cents: 6000 })
+  it('outro profissional: vale o preço do serviço, não o valor velho nem um da pessoa', () => {
+    // 1.33 parte 2: em variável (não literal) para o teste valer sem o campo antigo no tipo.
+    const stale = { ...base, sameProfessional: false, professionalPriceCents: 6000 }
+    expect(editPriceDefault(stale)).toEqual({ keeps: false, cents: 5000 })
   })
 
   it('outro serviço: vale a tabela do serviço', () => {

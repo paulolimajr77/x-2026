@@ -1,17 +1,17 @@
-// 1.32-I: o preço do atendimento avulso vem da tabela (o do profissional no serviço, 1.10d, ou o
-// do serviço); mudar exige a permissão agenda.price_override e uma justificativa.
+// 1.32-I: o preço do atendimento avulso vem da tabela, que desde a 1.33 parte 2 é só o preço do
+// serviço (nenhum preço por profissional); mudar exige agenda.price_override e uma justificativa.
 import { describe, expect, it } from 'vitest'
 import { priceDecision, tablePrice } from '@/lib/agenda/price'
 
 describe('tablePrice', () => {
-  it('sem preço do profissional: o do serviço', () => {
-    expect(tablePrice({ servicePriceCents: 5000, professionalPriceCents: null })).toBe(5000)
+  it('é o preço do serviço, mesmo que ainda chegue um preço de profissional', () => {
+    // Em variável (não literal) para o teste valer sem o campo antigo no tipo.
+    const stale = { servicePriceCents: 5000, professionalPriceCents: 12000 }
+    expect(tablePrice(stale)).toBe(5000)
   })
-  it('com preço do profissional: o dele', () => {
-    expect(tablePrice({ servicePriceCents: 5000, professionalPriceCents: 12000 })).toBe(12000)
-  })
-  it('serviço sem preço e sem o do profissional: nulo', () => {
-    expect(tablePrice({ servicePriceCents: null, professionalPriceCents: null })).toBeNull()
+  it('serviço sem preço avulso: nulo, o preço antigo do profissional não serve', () => {
+    const stale = { servicePriceCents: null, professionalPriceCents: 12000 }
+    expect(tablePrice(stale)).toBeNull()
   })
 })
 

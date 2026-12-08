@@ -1,7 +1,6 @@
 // Tarefa 1.33: pacote fechado (só pack cadastrado, valor do pack ao centavo).
 import { describe, expect, it } from 'vitest'
 import { packIssues, packQuote } from '@/lib/services/packs'
-import { packTotalsFor, suggestedChangeTotal } from '@/lib/sales/adjust'
 import { buildSalePayload, type NewSaleInput } from '@/lib/sales/payload'
 
 const P6 = { id: 'p6', sessions: 6, totalCents: 50000, active: true, sort: 0 }
@@ -106,69 +105,5 @@ describe('buildSalePayload: pacote fechado', () => {
       ctx,
     )
     expect(installments.reduce((a, i) => a + i.amountCents, 0)).toBe(50000)
-  })
-})
-
-describe('suggestedChangeTotal (1.33)', () => {
-  const base = {
-    currentTotalCents: 20000,
-    quantity: 5,
-    remaining: 3,
-    newPackTotalCents: 24000,
-    receivedCents: 0,
-  }
-
-  it('2 usadas pelo valor antigo, 3 restantes pelo pack do novo: 80 + 144 = 224 €', () => {
-    expect(suggestedChangeTotal(base)).toBe(22400)
-  })
-
-  it('nenhuma sessão usada: o valor do pack do novo', () => {
-    expect(suggestedChangeTotal({ ...base, remaining: 5 })).toBe(24000)
-  })
-
-  it('sem referência (nulo): devolve nulo, não o total atual', () => {
-    expect(suggestedChangeTotal({ ...base, newPackTotalCents: null })).toBeNull()
-  })
-
-  it('nunca abaixo do já recebido', () => {
-    expect(suggestedChangeTotal({ ...base, receivedCents: 30000 })).toBe(30000)
-  })
-})
-
-describe('packTotalsFor (valor do pack por profissional na troca)', () => {
-  it('quem tem preço próprio usa o dele; quem não tem usa o valor do pack do serviço', () => {
-    expect(
-      packTotalsFor({
-        servicePackTotalCents: 24000,
-        professionalIds: ['ana', 'rui'],
-        ownPrices: [{ userId: 'rui', totalCents: 30000 }],
-      }),
-    ).toEqual({ ana: 24000, rui: 30000 })
-  })
-
-  it('venda sem pack: só quem tem preço próprio', () => {
-    expect(
-      packTotalsFor({
-        servicePackTotalCents: null,
-        professionalIds: ['ana', 'rui'],
-        ownPrices: [{ userId: 'rui', totalCents: 30000 }],
-      }),
-    ).toEqual({ rui: 30000 })
-  })
-
-  it('venda sem pack e ninguém com preço próprio: vazio', () => {
-    expect(
-      packTotalsFor({ servicePackTotalCents: null, professionalIds: ['ana'], ownPrices: [] }),
-    ).toEqual({})
-  })
-
-  it('preço próprio de quem não está na lista de candidatos não entra', () => {
-    expect(
-      packTotalsFor({
-        servicePackTotalCents: 24000,
-        professionalIds: ['ana'],
-        ownPrices: [{ userId: 'zed', totalCents: 1 }],
-      }),
-    ).toEqual({ ana: 24000 })
   })
 })

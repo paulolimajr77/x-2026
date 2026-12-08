@@ -449,30 +449,22 @@ describe('moveAppointment', () => {
       db.rows.service_professionals = [{ single_price_cents: 7000 }]
     }
 
-    it('avulso: o preço vira o de tabela do novo profissional, sem justificativa', async () => {
-      single()
+    it('avulso: o preço vira o do serviço, mesmo que sobre preço do novo profissional', async () => {
+      single() // service_professionals ainda traz 7000 (sobra da 1.10d): não vale mais
       expect((await move({ professionalId: OTHER, confirmIssues: true })).ok).toBe(true)
       expect(saved().values).toMatchObject({
         professional_user_id: OTHER,
-        price_cents: 7000,
+        price_cents: 5000,
         price_note: null,
       })
-      const own = queries('service_professionals')[0]
-      expect(own.filters).toContainEqual(['eq', 'user_id', OTHER])
-      expect(own.filters).toContainEqual(['eq', 'organization_id', ORG])
+      for (const q of queries('services')) {
+        expect(q.filters).toContainEqual(['eq', 'organization_id', ORG])
+      }
     })
 
-    it('avulso sem preço do profissional: vale o do serviço', async () => {
-      single()
-      db.rows.service_professionals = []
-      expect((await move({ professionalId: OTHER, confirmIssues: true })).ok).toBe(true)
-      expect(saved().values).toMatchObject({ price_cents: 5000, price_note: null })
-    })
-
-    it('avulso sem preço de tabela nenhum: não grava', async () => {
+    it('serviço sem preço avulso: não grava, o preço do profissional não substitui', async () => {
       single()
       db.rows.services = [{ ...db.rows.services[0], single_price_cents: null }]
-      db.rows.service_professionals = []
       expect((await move({ professionalId: OTHER, confirmIssues: true })).error).toBe(
         'invalidPrice',
       )

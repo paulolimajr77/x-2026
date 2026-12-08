@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { centsToInput } from '@/lib/money'
 import { packageListing } from '@/lib/services/pricing'
-import { emptyDraft, parseServiceDraft, type ServiceDraft } from '@/lib/services/schema'
+import {
+  draftFromService,
+  emptyDraft,
+  parseServiceDraft,
+  type ServiceDraft,
+} from '@/lib/services/schema'
 
 const base = (over: Partial<ServiceDraft> = {}): ServiceDraft => ({
   ...emptyDraft('PT'),
@@ -226,7 +231,13 @@ describe('parseServiceDraft: packs prontos (1.10c)', () => {
   })
 })
 
-describe('parseServiceDraft: profissionais (1.10d)', () => {
+describe('parseServiceDraft: profissionais (só quem faz, 1.33 parte 2)', () => {
+  // Rascunho com sobras de preço por profissional, em variável (não literal) para o teste valer com
+  // ou sem esses campos no tipo.
+  const stale = [
+    { userId: 'ana', singlePrice: '', packs: { '5': '300' } },
+    { userId: 'rui', singlePrice: '120', packs: { '5': '500' } },
+  ]
   const fisio = (professionals: ServiceDraft['professionals']) =>
     base({
       sellsPackage: true,
@@ -239,50 +250,49 @@ describe('parseServiceDraft: profissionais (1.10d)', () => {
     expect(emptyDraft('PT').professionals).toEqual([])
   })
 
-  it('quem faz, com avulso próprio (vazio = o do serviço) e valor de pack', () => {
-    const r = parseServiceDraft(
-      fisio([
-        { userId: 'ana', singlePrice: '', packs: { '5': '300' } },
-        { userId: 'rui', singlePrice: '120', packs: { '5': '500' } },
-      ]),
-      'pt-PT',
-      'PT',
-    )
-    expect(r.ok && r.value.professionals).toEqual([
-      { user_id: 'ana', single_price_cents: null, packs: [{ sessions: 5, total_cents: 30000 }] },
-      { user_id: 'rui', single_price_cents: 12000, packs: [{ sessions: 5, total_cents: 50000 }] },
-    ])
+  it('vai ao banco quem faz, sem preço nenhum', () => {
+    const r = parseServiceDraft(fisio(stale), 'pt-PT', 'PT')
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.value.professionals).toMatchObject([{ user_id: 'ana' }, { user_id: 'rui' }])
+    const sent = JSON.stringify(r.value.professionals)
+    expect(sent).not.toContain('12000')
+    expect(sent).not.toContain('50000')
+    expect(sent).not.toContain('30000')
   })
 
-  it('valor de pack vazio fica fora (vale o do pack)', () => {
-    const r = parseServiceDraft(
-      fisio([{ userId: 'ana', singlePrice: '', packs: { '5': '' } }]),
-      'pt-PT',
-      'PT',
-    )
-    expect(r.ok && r.value.professionals).toEqual([
-      { user_id: 'ana', single_price_cents: null, packs: [] },
-    ])
+  it('sobra de preço inválido não vira erro de tela (não há mais o campo)', () => {
+    const invalid = [{ userId: 'ana', singlePrice: '0', packs: { '5': 'abc' } }]
+    expect(errorsOf(fisio(invalid))).toEqual({})
   })
 
-  it('1.33: pack do profissional acima de avulso dele x sessões é aceito (sem teto)', () => {
-    expect(errorsOf(fisio([{ userId: 'ana', singlePrice: '', packs: { '5': '301' } }]))).toEqual({})
-  })
-
-  it('avulso próprio inválido é erro', () => {
-    expect(errorsOf(fisio([{ userId: 'ana', singlePrice: '0', packs: {} }]))).toEqual({
-      professionals: 'moneyPositive',
-    })
-  })
-
-  it('sem pacote, os valores de pack não vão', () => {
-    const r = parseServiceDraft(
-      base({ professionals: [{ userId: 'ana', singlePrice: '', packs: { '5': '300' } }] }),
-      'pt-PT',
-      'PT',
-    )
-    expect(r.ok && r.value.professionals).toEqual([
-      { user_id: 'ana', single_price_cents: null, packs: [] },
-    ])
+  it('o rascunho de um serviço gravado não carrega preço por profissional', () => {
+    const saved = {
+      id: 's1',
+      name: 'Fisio',
+      duration_min: 60,
+      description: null,
+      is_group_class: false,
+      sells_single: true,
+      sells_package: true,
+      sells_plan: false,
+      single_price_cents: 6000,
+      package_discount_enabled: false,
+      plan_sessions_per_week: null,
+      vat_mode: null,
+      vat_rate_bp: null,
+      vat_exemption_reason: null,
+      status: 'active' as const,
+      tiers: [],
+      terms: [],
+      packs: [{ id: 'p5', sessions: 5, totalCents: 30000, active: true, sort: 0 }],
+      professionals: [{ userId: 'rui', singlePriceCents: 12000 }],
+      packPrices: [{ packId: 'p5', userId: 'rui', totalCents: 50000 }],
+    }
+    const draft = draftFromService(saved)
+    expect(draft.professionals).toMatchObject([{ userId: 'rui' }])
+    const text = JSON.stringify(draft.professionals)
+    expect(text).not.toContain('120,00')
+    expect(text).not.toContain('500,00')
   })
 })

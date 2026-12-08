@@ -1,8 +1,8 @@
 // Tarefa 1.33 contra o Supabase LOCAL com o seed (ver login.spec.ts): pacote fechado. Serviço só
 // de pacote sem campo avulso nem "Desconto por quantidade", bloco Packs visível, guardar sem pack
 // bloqueado, Nova venda só com os packs (sem desconto, total ao centavo e divisão por atendimento),
-// serviço sem pack com aviso e "Cadastrar pack", janela ao desligar um pack, celular 390 px e a
-// troca de profissional que abre com o valor do pack do serviço. Clínica própria; dados por SQL.
+// serviço sem pack com aviso e "Cadastrar pack", janela ao desligar um pack e celular 390 px.
+// Clínica própria; dados por SQL.
 // Escrito ANTES do código (vermelho esperado); roda no CI.
 import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
@@ -28,15 +28,12 @@ const T = {
   askSomeone: 'Peça a quem gere os serviços para registar o pack',
   singleOnlyHint:
     'Serviços marcados «só avulso» não se vendem aqui. Para vender pacote ou plano, ative em Configurações › Serviços.',
-  noPackReference: 'Esta venda não tem pack de referência: indique o novo total',
   perSessionSplit: /5\s×\s83,33\s€\s\+\s1\s×\s83,35\s€\s\(a última sessão leva os cêntimos\)/,
   discountToggle: ptPT.services.fields.discountToggle, // "Desconto por quantidade" (sai da tela)
 }
 
 const DEV_PASSWORD = 'senha-dev-local-123'
 const s = ptPT.sales.panel
-const sl = ptPT.sales.list
-const cp = ptPT.sales.changeProfessional
 const sv = ptPT.services
 const ORG = '1a133000-0000-4000-8000-00000000000a'
 const ADMIN = {
@@ -57,27 +54,21 @@ const person = (n: string, fullName: string, role = 'Profissional') => ({
   role,
   fullName,
 })
-const ANA = { ...person('2', 'Ana Costa'), collaboratorType: 'health_professional' as const }
-const RUI = { ...person('3', 'Rui Lima'), collaboratorType: 'health_professional' as const }
 const VERA = person('4', 'Vera Vendedora', 'Vende sem serviços')
 const PILATES = '1a133000-0000-4000-8000-0000000000e1' // só pacote, sem avulso, 6 x 500 e 10 x 800
 const SEM_PACK = '1a133000-0000-4000-8000-0000000000e2' // vende pacote e não tem pack
 const SO_AVULSO = '1a133000-0000-4000-8000-0000000000e3'
-const FISIO = '1a133000-0000-4000-8000-0000000000e4' // só pacote; Rui tem pack próprio
-const PACK_FISIO = '1a133000-0000-4000-8000-0000000000d5'
-const LEGADO = '1a133000-0000-4000-8000-0000000000e5' // serviço da venda antiga, sem pack
 const PATIENT = '1a133000-0000-4000-8000-0000000000f1'
 
 async function cleanup() {
   await removeTempMember(ADMIN)
-  for (const p of [ANA, RUI, VERA]) await db('delete from auth.users where id = $1', [p.userId])
+  await db('delete from auth.users where id = $1', [VERA.userId])
 }
 
 test.beforeAll(async () => {
   await cleanup()
   await createTempMember(ADMIN)
   await db('update public.organizations set max_users = 10 where id = $1', [ORG])
-  for (const p of [ANA, RUI]) await addTempPerson(p)
   await db(
     `with r as (insert into public.roles (organization_id, name) values ($1, 'Vende sem serviços') returning id)
      insert into public.role_permissions (role_id, organization_id, permission_key)
@@ -89,11 +80,9 @@ test.beforeAll(async () => {
   await db(
     `insert into public.services (id, organization_id, name, duration_min, sells_single,
        sells_package, single_price_cents)
-     values ($1, $5, 'Pilates 6', 60, false, true, null),
-            ($2, $5, 'Reabilitação', 60, false, true, null),
-            ($3, $5, 'Fisio fechada', 30, false, true, null),
-            ($4, $5, 'Fisio legada', 30, false, true, null)`,
-    [PILATES, SEM_PACK, FISIO, LEGADO, ORG],
+     values ($1, $3, 'Pilates 6', 60, false, true, null),
+            ($2, $3, 'Reabilitação', 60, false, true, null)`,
+    [PILATES, SEM_PACK, ORG],
   )
   await db(
     `insert into public.services (id, organization_id, name, duration_min, sells_single,
@@ -106,34 +95,9 @@ test.beforeAll(async () => {
     [ORG, PILATES],
   )
   await db(
-    `insert into public.service_packs (id, organization_id, service_id, sessions, total_cents)
-     values ($1, $2, $3, 5, 24000)`,
-    [PACK_FISIO, ORG, FISIO],
-  )
-  // Fisio fechada: Ana sem preço próprio (usa 240,00 do pack); Rui com pack próprio de 200,00.
-  await db(
-    `insert into public.service_professionals (organization_id, service_id, user_id, single_price_cents)
-     values ($1, $2, $3, null), ($1, $2, $4, null), ($1, $5, $3, null), ($1, $5, $4, null)`,
-    [ORG, FISIO, ANA.userId, RUI.userId, LEGADO],
-  )
-  await db(
-    `insert into public.service_pack_prices (organization_id, pack_id, user_id, total_cents)
-     values ($1, $2, $3, 20000)`,
-    [ORG, PACK_FISIO, RUI.userId],
-  )
-  await db(
     `insert into public.patients (id, organization_id, full_name, phone_e164)
      values ($1, $2, 'Maria Pack Fechado', '+351912133001')`,
     [PATIENT, ORG],
-  )
-  // Venda antiga, sem pack de referência (service_pack_id nulo), com o Rui.
-  await db(
-    `insert into public.sales (organization_id, patient_id, service_id, kind, quantity,
-       full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode, sold_on,
-       client_request_id, professional_user_id)
-     values ($1, $2, $3, 'package', 5, 20000, 0, 20000, 4000, 'per_session', '2027-03-01',
-       gen_random_uuid(), $4)`,
-    [ORG, PATIENT, LEGADO, RUI.userId],
   )
 })
 test.afterAll(cleanup)
@@ -357,65 +321,4 @@ test('celular 390 px: Nova venda de pacote cabe na tela, com os chips e o total'
   )
   expect(overflow).toBe(false)
   await context.close()
-})
-
-test('troca de profissional para quem não tem preço próprio: abre com o valor do pack do serviço e já avisa', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await login(page)
-  // Venda de 200,00 € com o Rui (pack próprio), pela tela.
-  const p = await openNewSale(page)
-  await p.getByLabel(s.service, { exact: true }).selectOption({ label: 'Fisio fechada' })
-  await p.getByLabel(s.saleProfessional, { exact: true }).selectOption({ label: 'Rui Lima' })
-  await expect(p.getByRole('radio', { name: packLabel(5, '200,00 €') })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  )
-  await p.getByRole('button', { name: /^Registar 200,00\s€$/ }).click()
-  await expect(page.getByTestId('side-panel')).toHaveCount(0)
-
-  await page.goto('/vendas')
-  await page
-    .getByRole('button', { name: sl.table.openSale.replace('{service}', 'Fisio fechada') })
-    .click()
-  const panel = page.getByTestId('sale-panel')
-  await panel.getByRole('button', { name: ptPT.shell.moreActions }).click()
-  await page.getByRole('menuitem').filter({ hasText: sl.panel.changeProfessional }).click()
-  const dialog = page.getByTestId('change-professional-dialog')
-  await expect(dialog).toBeVisible()
-  // A Ana não tem preço próprio: o campo abre com 240,00 (valor do pack do serviço), não 200,00.
-  await expect(dialog.getByLabel(cp.to)).toHaveValue(ANA.userId)
-  await expect(dialog.getByLabel(cp.total)).toHaveValue('240,00')
-  // O aviso do que falta pagar aparece sem digitar nada.
-  await expect(dialog.getByTestId('change-effect-open')).toContainText(/200,00\s€/)
-  await expect(dialog.getByTestId('change-effect-open')).toContainText(/240,00\s€/)
-  // Voltar ao Rui (preço próprio 200,00) muda o campo.
-  await dialog.getByLabel(cp.to).selectOption({ label: 'Rui Lima' })
-  await expect(dialog.getByLabel(cp.total)).toHaveValue('200,00')
-  await dialog.getByLabel(cp.to).selectOption({ label: 'Ana Costa' })
-  await expect(dialog.getByLabel(cp.total)).toHaveValue('240,00')
-  await dialog.getByRole('button', { name: ptPT.shell.cancel, exact: true }).click()
-})
-
-test('troca de profissional em venda sem pack: campo vazio, aviso de referência e Confirmar desligado', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await login(page)
-  await page.goto('/vendas')
-  await page
-    .getByRole('button', { name: sl.table.openSale.replace('{service}', 'Fisio legada') })
-    .click()
-  const panel = page.getByTestId('sale-panel')
-  await panel.getByRole('button', { name: ptPT.shell.moreActions }).click()
-  await page.getByRole('menuitem').filter({ hasText: sl.panel.changeProfessional }).click()
-  const dialog = page.getByTestId('change-professional-dialog')
-  await expect(dialog).toBeVisible()
-  await expect(dialog.getByLabel(cp.total)).toHaveValue('')
-  await expect(dialog.getByText(T.noPackReference)).toBeVisible()
-  await expect(dialog.getByRole('button', { name: cp.confirm, exact: true })).toBeDisabled()
-  await dialog.getByLabel(cp.total).fill('250')
-  await expect(dialog.getByRole('button', { name: cp.confirm, exact: true })).toBeEnabled()
-  await dialog.getByRole('button', { name: ptPT.shell.cancel, exact: true }).click()
 })

@@ -24,7 +24,7 @@ const service: SaleServiceOption = {
   terms: [],
   // 1.33: pacote só por pack cadastrado.
   packs: [{ id: 'p5', sessions: 5, totalCents: 65000, active: true, sort: 0 }],
-  professionalRows: { professionals: [], packPrices: [] },
+  professionalRows: { professionals: [] },
 }
 const ctx = {
   service,

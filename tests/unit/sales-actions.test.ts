@@ -11,6 +11,8 @@ const PACK = 'c0000000-0000-4000-8000-0000000000d1'
 const spies = vi.hoisted(() => ({
   // Permissões negadas neste teste (o resto é permitido).
   denied: new Set<string>(),
+  // Linhas extras por tabela (sobras de preço por profissional, 1.33 parte 2).
+  extra: {} as Record<string, unknown[]>,
   rpc: vi.fn<
     (
       name: string,
@@ -51,7 +53,7 @@ vi.mock('@/lib/supabase/server', () => ({
             data:
               table === 'service_packs'
                 ? [{ id: PACK, sessions: 5, total_cents: 65000, active: true, sort: 0 }]
-                : [],
+                : (spies.extra[table] ?? []),
             error: null,
           }),
       }
@@ -68,6 +70,30 @@ vi.mock('next/headers', () => ({ cookies: vi.fn(), headers: vi.fn() }))
 beforeEach(() => {
   spies.rpc.mockClear()
   spies.denied.clear()
+  spies.extra = {}
+})
+
+describe('registerSale: sem preço por profissional (1.33 parte 2)', () => {
+  it('grava o valor do pack do serviço, sem exigir profissional nem prender a venda', async () => {
+    // Sobras da 1.10d no banco: avulso e pack próprios de um profissional.
+    spies.extra = {
+      service_professionals: [{ user_id: SALE, single_price_cents: 20000 }],
+      service_pack_prices: [{ pack_id: PACK, user_id: SALE, total_cents: 90000 }],
+    }
+    const result = await sales.registerSale(ORG, {
+      clientRequestId: 'c0000000-0000-4000-8000-0000000000ac',
+      patientId: SALE,
+      serviceId: SALE,
+      kind: 'package',
+      quantity: 5,
+      packId: PACK,
+      paymentMode: 'upfront',
+    })
+    expect(result).toMatchObject({ ok: true })
+    const sent = spies.rpc.mock.lastCall?.[1] as { p_sale: Record<string, unknown> }
+    expect(sent.p_sale).toMatchObject({ full_price_cents: 65000, total_cents: 65000 })
+    expect(sent.p_sale.professional_user_id ?? null).toBeNull()
+  })
 })
 
 describe('registerSale: 1ª parcela já paga (1.32-J1)', () => {
