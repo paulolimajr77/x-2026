@@ -77,6 +77,22 @@ export default defineConfig([
     files: ['lib/supabase/**/*.{ts,tsx}'],
     rules: { 'no-restricted-syntax': ['error', ...localeFormat] },
   },
+  {
+    // Arquivo grande se divide por responsabilidade. Isentos: shadcn, tipos gerados e dado.
+    files: appCode,
+    ignores: ['components/ui/**', 'lib/supabase/database.types.ts', 'lib/permissions/catalog.ts'],
+    rules: { 'max-lines': ['error', { max: 500, skipBlankLines: true, skipComments: true }] },
+  },
+  {
+    // exceções de 08/12: a lista só diminui
+    files: [
+      'components/agenda/time-grid.tsx',
+      'components/patients/patient-form.tsx',
+      'components/sales/sale-panel.tsx',
+      'lib/patients/actions.ts',
+    ],
+    rules: { 'max-lines': 'off' },
+  },
   globalIgnores([
     '.next/**',
     'out/**',
