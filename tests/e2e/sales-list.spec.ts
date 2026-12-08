@@ -4,6 +4,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
+import { addPack } from './helpers/pack'
 import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
@@ -130,17 +131,29 @@ test.beforeAll(async () => {
   await db(
     `insert into public.sales (id, organization_id, patient_id, service_id, kind, quantity,
        plan_months, period_start, period_end, full_price_cents, discount_cents, total_cents,
-       unit_price_cents, payment_mode, sold_on, client_request_id)
+       unit_price_cents, payment_mode, sold_on, client_request_id, service_pack_id)
      values
        ($1, $5, $6, $7, 'package', 5, null, null, null, 65000, 0, 65000, 13000, 'upfront', ${today},
-        gen_random_uuid()),
+        gen_random_uuid(), $10),
        ($2, $5, $8, $9, 'plan', 8, 1, ${today} - 30, ${today} + 10, 48000, 0, 48000, 6000,
-        'upfront', ${today}, gen_random_uuid()),
+        'upfront', ${today}, gen_random_uuid(), null),
        ($3, $5, $6, $9, 'plan', 10, 1, ${today} - 30, ${today} + 40, 40000, 0, 40000, 4000,
-        'upfront', ${today}, gen_random_uuid()),
+        'upfront', ${today}, gen_random_uuid(), null),
        ($4, $5, $8, $7, 'package', 4, null, null, null, 30000, 0, 30000, 7500, 'upfront', ${today},
-        gen_random_uuid())`,
-    [SALE_PACKAGE, SALE_PLAN10, SALE_PLAN40, SALE_COLLEAGUE, ORG, ANA, PACKAGE, BETO, PLAN],
+        gen_random_uuid(), $11)`,
+    [
+      SALE_PACKAGE,
+      SALE_PLAN10,
+      SALE_PLAN40,
+      SALE_COLLEAGUE,
+      ORG,
+      ANA,
+      PACKAGE,
+      BETO,
+      PLAN,
+      await addPack(ORG, PACKAGE, 5, 65000),
+      await addPack(ORG, PACKAGE, 4, 30000),
+    ],
   )
   const salesCategory = `(select c.id from public.finance_categories c
      where c.organization_id = $1 and c.kind = 'income' and c.default_key = 'sales')`

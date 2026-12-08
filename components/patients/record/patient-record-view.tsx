@@ -48,6 +48,9 @@ import { Progress } from '@/components/ui/progress'
 import { Alert } from '@/components/ui/alert'
 import { ActionsMenu, type ActionItem } from '@/components/patients/record/record-actions'
 import { RecordPanels, type RecordPanel } from '@/components/patients/record/quick-actions'
+import { FinanceGroups } from '@/components/patients/record/finance-groups'
+import { RecordTabCard } from '@/components/patients/record/tab-card'
+import type { FinanceEntryRow, FinanceGroupKey } from '@/lib/patients/finance-groups'
 import { ReferralsDialog } from '@/components/patients/referrals-dialog'
 import { RequestDataPanel } from '@/components/patients/request-data-panel'
 import { Button } from '@/components/ui/button'
@@ -90,11 +93,15 @@ type Props = {
     finance?: { open: string; overdueCount: number }
   }
   total: number | null
-  totals: { overdueTitle?: string; upcomingTitle?: string; settledTitle?: string }
-  counts: { overdueTitle?: number; upcomingTitle?: number; settledTitle?: number }
+  totals: Partial<Record<FinanceGroupKey, string>>
+  counts: Partial<Record<FinanceGroupKey, number>>
   tabs: PatientRecordTab[]
   tab: PatientRecordTab | null
   rows: { id: string; cells: string[]; status: string; hint?: string; reason?: string }[]
+  /** As linhas do Financeiro, com a descrição, o recebimento e o valor (1.37b). */
+  financeRows: FinanceEntryRow[]
+  /** Dia civil da clínica, para contar o atraso de cada lançamento. */
+  today: string
   order: 'asc' | 'desc'
   openAppointments: number
   tabAction: React.ReactNode
@@ -149,6 +156,8 @@ export function PatientRecordView({
   tabs,
   tab,
   rows,
+  financeRows,
+  today,
   order,
   openAppointments,
   tabAction,
@@ -264,32 +273,34 @@ export function PatientRecordView({
     'max-tab:grid-cols-[auto_minmax(0,1fr)]! max-tab:text-right! max-tab:before:font-normal! max-tab:*:justify-self-end!'
 
   function table(name: string, heads: string[], list: Props['rows']) {
-    const appointments = heads[0] === 'colDate'
+    // No celular, a primeira coluna é o título do cartão (a data, em Atendimentos e em Vendas).
+    const titleFirst = heads[0] === 'colDate' || heads[0] === 'colSold'
     if (list.length === 0)
-      return <p className={appointments ? 'border-t p-4 text-sm' : 'text-sm'}>{label('empty')}</p>
+      return <p className={titleFirst ? 'border-t p-4 text-sm' : 'text-sm'}>{label('empty')}</p>
     return (
       <Table className="table-cards" aria-label={name}>
         <TableHeader>
           <TableRow>
-            {heads.map((head) => (
-              <TableHead
-                key={head}
-                aria-sort={
-                  head === 'colDate' ? (order === 'asc' ? 'ascending' : 'descending') : undefined
-                }
-              >
-                {head === 'colDate' ? (
-                  <Link
-                    href={`/pacientes/${patient.id}?aba=appointments&ordem=${order === 'asc' ? 'desc' : 'asc'}`}
-                    className="underline"
-                  >
-                    {label(head)} <span aria-hidden="true">{order === 'asc' ? '↑' : '↓'}</span>
-                  </Link>
-                ) : (
-                  label(head)
-                )}
-              </TableHead>
-            ))}
+            {heads.map((head) => {
+              const sortable = head === 'colDate' || head === 'colSold'
+              return (
+                <TableHead
+                  key={head}
+                  aria-sort={sortable ? (order === 'asc' ? 'ascending' : 'descending') : undefined}
+                >
+                  {sortable ? (
+                    <Link
+                      href={`/pacientes/${patient.id}?aba=${head === 'colSold' ? 'sales' : 'appointments'}&ordem=${order === 'asc' ? 'desc' : 'asc'}`}
+                      className="underline"
+                    >
+                      {label(head)} <span aria-hidden="true">{order === 'asc' ? '↑' : '↓'}</span>
+                    </Link>
+                  ) : (
+                    label(head)
+                  )}
+                </TableHead>
+              )
+            })}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -315,12 +326,12 @@ export function PatientRecordView({
                 : {})}
             >
               {row.cells.map((cell, i) => {
-                const title = appointments && i === 0
+                const title = titleFirst && i === 0
                 return (
                   <TableCell
                     key={heads[i]}
                     data-label={title ? undefined : label(heads[i])}
-                    className={`whitespace-normal ${title ? titleCell : appointments ? valueCell : ''}`}
+                    className={`whitespace-normal ${title ? titleCell : titleFirst ? valueCell : ''}`}
                   >
                     <div className="min-w-0">
                       {cell}
@@ -333,7 +344,7 @@ export function PatientRecordView({
               })}
               <TableCell
                 data-label={label('colStatus')}
-                className={appointments ? valueCell : undefined}
+                className={titleFirst ? valueCell : undefined}
               >
                 <div className="min-w-0">
                   <Badge variant={STATUS_VARIANT[row.status] ?? 'neutral'}>
@@ -698,13 +709,13 @@ export function PatientRecordView({
 
       {tab ? (
         <>
-          <nav className="flex gap-1 overflow-x-auto border-b" aria-label={label('tabs')}>
+          <nav className="flex overflow-x-auto border-b" aria-label={label('tabs')}>
             {tabs.map((item) => (
               <Link
                 key={item}
                 href={`/pacientes/${patient.id}?aba=${item}`}
                 aria-current={tab === item ? 'page' : undefined}
-                className={`inline-flex min-h-11 flex-none items-center border-b-2 px-3 text-sm whitespace-nowrap focus-visible:-outline-offset-3 ${
+                className={`inline-flex min-h-11 min-w-28 flex-1 items-center justify-center border-b-2 px-3 text-center text-sm whitespace-nowrap focus-visible:-outline-offset-3 ${
                   tab === item
                     ? 'border-primary font-semibold text-primary-ink'
                     : 'border-transparent text-muted-foreground'
@@ -714,10 +725,11 @@ export function PatientRecordView({
               </Link>
             ))}
           </nav>
+
           {tab === 'appointments' ? (
-            <section className="overflow-hidden rounded-xl border bg-card">
-              <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-                <div className="min-w-0">
+            <RecordTabCard
+              title={
+                <>
                   {total !== null ? (
                     <p
                       className="font-heading text-base font-bold text-ink"
@@ -727,96 +739,67 @@ export function PatientRecordView({
                     </p>
                   ) : null}
                   {notice ? <p className={caption}>{notice}</p> : null}
-                </div>
-                <div className="ml-auto flex gap-2.5 max-tab:ml-0 max-tab:w-full">
-                  {tabAction}
-                  {tabMenu}
-                </div>
-              </div>
+                </>
+              }
+              actions={tabAction}
+              menu={tabMenu}
+            >
               {table(
                 label('tab_appointments'),
                 ['colDate', 'colNumber', 'colProfessional', 'colService', 'colRoom', 'colStatus'],
                 rows,
               )}
-            </section>
+            </RecordTabCard>
+          ) : tab === 'finance' ? (
+            <RecordTabCard
+              title={
+                <>
+                  {total !== null && total > 0 ? (
+                    <p
+                      className="font-heading text-base font-bold text-ink"
+                      data-testid="tab-count"
+                    >
+                      {t('record.count_finance', { count: total })}
+                    </p>
+                  ) : null}
+                  {notice ? <p className={caption}>{notice}</p> : null}
+                </>
+              }
+              menu={tabMenu}
+            >
+              <FinanceGroups
+                rows={financeRows}
+                today={today}
+                totals={totals}
+                counts={counts}
+                openRow={opening.finance ? setOpened : null}
+              />
+            </RecordTabCard>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                {total !== null ? (
-                  <p className="text-sm font-medium" data-testid="tab-count">
-                    {t(`record.count_${tab}`, { count: total })}
-                  </p>
-                ) : null}
-                {notice ? <p className={caption}>{notice}</p> : null}
-              </div>
-              <div className="ml-auto flex gap-2">
-                {tabAction}
-                {tabMenu}
-              </div>
-            </div>
+            <RecordTabCard
+              title={
+                <>
+                  {total !== null ? (
+                    <p
+                      className="font-heading text-base font-bold text-ink"
+                      data-testid="tab-count"
+                    >
+                      {t('record.count_sales', { count: total })}
+                    </p>
+                  ) : null}
+                  {notice ? <p className={caption}>{notice}</p> : null}
+                </>
+              }
+              actions={tabAction}
+              menu={tabMenu}
+            >
+              {table(
+                label('tab_sales'),
+                ['colSold', 'colService', 'colSeller', 'colValue', 'colStatus'],
+                rows,
+              )}
+            </RecordTabCard>
           )}
-          {tab === 'finance'
-            ? (
-                [
-                  ['overdueTitle', rows.filter((r) => r.status === 'overdue')],
-                  ['upcomingTitle', rows.filter((r) => r.status === 'pending')],
-                  ['settledTitle', rows.filter((r) => !['overdue', 'pending'].includes(r.status))],
-                ] as const
-              ).map(([title, list]) =>
-                title === 'settledTitle' ? (
-                  // As recebidas ficam recolhidas, com a contagem e o total no título (1.29).
-                  <details
-                    key={title}
-                    className="flex flex-col gap-2"
-                    data-testid={`group-${title}`}
-                  >
-                    <summary className="flex cursor-pointer items-center justify-between gap-2 max-desk:min-h-11">
-                      <h2 className="inline text-sm font-bold text-ink">
-                        {label(title)} · {counts[title] ?? list.length}
-                      </h2>
-                      {totals[title] ? (
-                        <span className="text-sm font-bold text-ink" data-testid="group-total">
-                          {totals[title]}
-                        </span>
-                      ) : null}
-                    </summary>
-                    {table(
-                      label(title),
-                      ['colDue', 'colValue', 'colDescription', 'colStatus'],
-                      list,
-                    )}
-                  </details>
-                ) : (
-                  <section
-                    key={title}
-                    className="flex flex-col gap-2"
-                    data-testid={`group-${title}`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <h2 className="text-sm font-bold text-ink">
-                        {label(title)} · {counts[title] ?? list.length}
-                      </h2>
-                      {totals[title] ? (
-                        <span className="text-sm font-bold text-ink" data-testid="group-total">
-                          {totals[title]}
-                        </span>
-                      ) : null}
-                    </div>
-                    {table(
-                      label(title),
-                      ['colDue', 'colValue', 'colDescription', 'colStatus'],
-                      list,
-                    )}
-                  </section>
-                ),
-              )
-            : tab === 'sales'
-              ? table(
-                  label('tab_sales'),
-                  ['colSold', 'colService', 'colOwner', 'colValue', 'colStatus'],
-                  rows,
-                )
-              : null}
         </>
       ) : null}
 

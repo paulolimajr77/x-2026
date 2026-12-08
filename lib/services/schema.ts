@@ -10,16 +10,15 @@ export type VatMode = '' | 'rate' | 'exempt'
 
 export type DraftTier = { minQty: string; unitPrice: string }
 /** Pack pronto (1.10c): sessões e valor do pack, em texto como se digita. */
-export type DraftPack = { sessions: string; total: string; active: boolean }
-/**
- * Profissional que faz o serviço (1.10d): avulso próprio (vazio = o do serviço) e valor de cada
- * pack, pela quantidade de sessões (vazio = o do pack). Estar na lista = faz o serviço.
- */
-export type DraftProfessional = {
-  userId: string
-  singlePrice: string
-  packs: Record<string, string>
+export type DraftPack = {
+  /** Só nos packs já guardados (o banco deu o id); pack novo não tem. */
+  id?: string
+  sessions: string
+  total: string
+  active: boolean
 }
+/** Profissional que faz o serviço (1.10d). Estar na lista = faz o serviço. */
+export type DraftProfessional = { userId: string }
 /** Vigência de 2 a 12 meses (a de 1 mês é a mensalidade, sempre incluída). */
 export type DraftTerm = { months: number; price: string }
 
@@ -93,12 +92,8 @@ export type ServicePayload = {
   terms: { months: number; monthly_price_cents: number }[]
   /** Os packs que valem; o que não vier é desligado pelo banco. */
   packs: { sessions: number; total_cents: number; active: boolean; sort: number }[]
-  /** Quem faz o serviço e os preços (p_professionals); vazio = todos, sem preço próprio. */
-  professionals: {
-    user_id: string
-    single_price_cents: number | null
-    packs: { sessions: number; total_cents: number }[]
-  }[]
+  /** Quem faz o serviço (p_professionals); vazio = todos. */
+  professionals: { user_id: string }[]
 }
 
 export type ServiceParseResult =
@@ -109,7 +104,7 @@ const INTEGER = /^\d{1,6}$/
 /**
  * Valida o rascunho pelas regras do banco (e dá mensagem de tela). Campos de forma de venda
  * desligada são descartados (faixas sem pacote com desconto, vigências sem plano, IVA no Brasil).
- * Chaves de erro por campo: name, durationMin, description, sell, singlePrice, tiers, plan,
+ * Chaves de erro por campo: name, durationMin, description, sell, singlePrice, packs, plan,
  * monthlyPrice, terms, vat.
  */
 export function parseServiceDraft(
@@ -135,35 +130,19 @@ export function parseServiceDraft(
 
   if (!d.sellsSingle && !d.sellsPackage && !d.sellsPlan) fail('sell', 'sellRequired')
 
-  // Valor avulso (também é o valor cheio do pacote).
+  // Valor avulso: só quando o serviço vende avulso (1.33: pacote não depende dele).
   let singleCents: number | null = null
-  if (d.sellsSingle || d.sellsPackage) {
+  if (d.sellsSingle) {
     const cents = parseMoneyInput(d.singlePrice, locale)
     if (cents === null) fail('singlePrice', 'invalidMoney')
     else if (cents <= 0) fail('singlePrice', 'moneyPositive')
     else singleCents = cents
   }
 
-  // Faixas do pacote.
+  // 1.33: as faixas antigas (desconto por quantidade) saem de cena: nada é validado nem enviado.
   const tiers: ServicePayload['tiers'] = []
-  if (d.sellsPackage && d.packageDiscountEnabled) {
-    for (const t of d.tiers) {
-      const qtyText = t.minQty.trim()
-      const qty = INTEGER.test(qtyText) ? Number(qtyText) : NaN
-      const cents = parseMoneyInput(t.unitPrice, locale)
-      if (!(qty >= 2 && qty <= 999)) fail('tiers', 'invalidQty')
-      else if (cents === null || cents <= 0) fail('tiers', 'invalidMoney')
-      else tiers.push({ min_qty: qty, unit_price_cents: cents })
-    }
-    tiers.sort((a, b) => a.min_qty - b.min_qty)
-    tiers.forEach((t, i) => {
-      if (i > 0 && t.min_qty === tiers[i - 1].min_qty) fail('tiers', 'duplicateTier')
-      const previous = i > 0 ? tiers[i - 1].unit_price_cents : singleCents
-      if (previous !== null && t.unit_price_cents >= previous) fail('tiers', 'tierNotLower')
-    })
-  }
 
-  // Packs prontos (1.10c): mesmas regras do banco; o erro é o primeiro problema da lista.
+  // Packs prontos (1.10c e 1.33): mesmas regras do banco (pelo menos um ativo, sem teto de valor); o erro é o primeiro problema da lista.
   const packs: ServicePayload['packs'] = []
   if (d.sellsPackage) {
     const parsedPacks = d.packs.map((p) => {
@@ -182,35 +161,8 @@ export function parseServiceDraft(
       )
   }
 
-  // Profissionais (1.10d): mesmas regras do banco (valor do pack até avulso dele x sessões).
-  const professionals: ServicePayload['professionals'] = []
-  for (const p of d.professionals) {
-    let own: number | null = null
-    if (p.singlePrice.trim() !== '') {
-      const cents = parseMoneyInput(p.singlePrice, locale)
-      if (cents === null) fail('professionals', 'invalidMoney')
-      else if (cents <= 0) fail('professionals', 'moneyPositive')
-      else own = cents
-    }
-    const ownPacks: { sessions: number; total_cents: number }[] = []
-    if (d.sellsPackage) {
-      for (const pack of packs.filter((x) => x.active)) {
-        const text = (p.packs[String(pack.sessions)] ?? '').trim()
-        if (text === '') continue
-        const cents = parseMoneyInput(text, locale)
-        if (cents === null) fail('professionals', 'invalidMoney')
-        else if (cents <= 0) fail('professionals', 'moneyPositive')
-        else if (cents > (own ?? singleCents ?? 0) * pack.sessions)
-          fail('professionals', 'pack_above_full_price')
-        else ownPacks.push({ sessions: pack.sessions, total_cents: cents })
-      }
-    }
-    professionals.push({
-      user_id: p.userId,
-      single_price_cents: d.sellsSingle || d.sellsPackage ? own : null,
-      packs: ownPacks,
-    })
-  }
+  // Profissionais (1.10d): só quem faz; o preço é o do serviço (1.33 parte 2).
+  const professionals = d.professionals.map((p) => ({ user_id: p.userId }))
 
   // Plano mensal: a mensalidade é a vigência de 1 mês (sempre incluída).
   const terms: ServicePayload['terms'] = []
@@ -277,7 +229,7 @@ export function parseServiceDraft(
         sells_package: d.sellsPackage,
         sells_plan: d.sellsPlan,
         single_price_cents: singleCents,
-        package_discount_enabled: d.sellsPackage && d.packageDiscountEnabled,
+        package_discount_enabled: false,
         plan_sessions_per_week: sessionsPerWeek,
         vat_mode: vatMode,
         vat_rate_bp: vatRateBp,
@@ -301,7 +253,6 @@ export const FIELD_STEP: Record<string, 1 | 2 | 3 | 4> = {
   description: 1,
   sell: 2,
   singlePrice: 3,
-  tiers: 3,
   packs: 3,
   plan: 3,
   monthlyPrice: 3,
@@ -338,9 +289,7 @@ export type ServiceWithPrices = ServiceRow & {
   terms: { months: number; monthlyCents: number }[]
   packs: { id: string; sessions: number; totalCents: number; active: boolean; sort: number }[]
   /** Quem faz o serviço (1.10d). */
-  professionals: { userId: string; singlePriceCents: number | null }[]
-  /** Valor de pack por profissional (1.10d). */
-  packPrices: { packId: string; userId: string; totalCents: number }[]
+  professionals: { userId: string }[]
 }
 
 /** Serviço gravado -> rascunho para o editor (valores em texto, com vírgula). */
@@ -364,6 +313,7 @@ export function draftFromService(s: ServiceWithPrices): ServiceDraft {
       .filter((p) => p.active)
       .sort((a, b) => a.sort - b.sort || a.sessions - b.sessions)
       .map((p) => ({
+        id: p.id,
         sessions: String(p.sessions),
         total: centsToInput(p.totalCents),
         active: true,
@@ -377,14 +327,7 @@ export function draftFromService(s: ServiceWithPrices): ServiceDraft {
     vatMode: s.vat_mode ?? '',
     vatRate: s.vat_rate_bp === null ? '' : centsToInput(s.vat_rate_bp).replace(/,00$/, ''),
     vatReason: s.vat_exemption_reason ?? '',
-    professionals: s.professionals.map((p) => {
-      const packs: Record<string, string> = {}
-      for (const price of s.packPrices.filter((x) => x.userId === p.userId)) {
-        const pack = s.packs.find((x) => x.id === price.packId && x.active)
-        if (pack) packs[String(pack.sessions)] = centsToInput(price.totalCents)
-      }
-      return { userId: p.userId, singlePrice: money(p.singlePriceCents), packs }
-    }),
+    professionals: s.professionals.map((p) => ({ userId: p.userId })),
   }
 }
 

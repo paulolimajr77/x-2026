@@ -49,8 +49,6 @@ const SaleDraft = z.object({
   quantity: z.number().int().optional(),
   // Pack pronto escolhido (1.10c): o servidor confere com o que o banco tem.
   packId: uuid.nullable().optional(),
-  // Profissional do pacote preso (1.10d): o servidor confere com a lista do serviço.
-  professionalId: uuid.nullable().optional(),
   planMonths: z.number().int().optional(),
   startDate: day.optional(),
   validUntil: day.nullable().optional(),
@@ -120,11 +118,10 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['appointment_changed', 'appointmentChanged'],
   ['appointment_not_found', 'appointmentNotFound'],
   ['pack_mismatch', 'packMismatch'],
-  ['sale_professional_required', 'saleProfessionalRequired'],
+  ['pack_required', 'packRequired'],
+  ['pack_price_mismatch', 'packPriceMismatch'],
   ['professional_not_in_service', 'professionalNotInService'],
   ['not_a_professional', 'invalidProfessional'],
-  ['price_mismatch', 'priceMismatch'],
-  ['sale_bound_professional', 'saleBoundProfessional'],
 ]
 
 const PAYLOAD_ERRORS: Record<string, string> = {
@@ -136,8 +133,8 @@ const PAYLOAD_ERRORS: Record<string, string> = {
   per_session_only_package: 'perSessionOnlyPackage',
   appointments_exceed_quantity: 'appointmentsExceedQuantity',
   pack_mismatch: 'packMismatch',
-  sale_professional_required: 'saleProfessionalRequired',
-  professional_not_in_service: 'professionalNotInService',
+  pack_required: 'packRequired',
+  discount_not_allowed: 'discountNotAllowed',
 }
 
 function dbFailure(error: DbError, orgId: string): SaleState {
@@ -177,7 +174,7 @@ export async function registerSale(renderedOrgId: string, draft: unknown): Promi
   const seenAt = input.linkSeenUpdatedAt
   if (input.linkAppointmentId && !seenAt) return refuse('invalidValue')
 
-  const [service, tiers, terms, packs, professionals, packPrices] = await Promise.all([
+  const [service, tiers, terms, packs] = await Promise.all([
     client
       .from('services')
       .select(
@@ -201,17 +198,8 @@ export async function registerSale(renderedOrgId: string, draft: unknown): Promi
       .select('id, sessions, total_cents, active, sort')
       .eq('service_id', input.serviceId)
       .eq('organization_id', org.id),
-    client
-      .from('service_professionals')
-      .select('user_id, single_price_cents')
-      .eq('service_id', input.serviceId)
-      .eq('organization_id', org.id),
-    client
-      .from('service_pack_prices')
-      .select('pack_id, user_id, total_cents')
-      .eq('organization_id', org.id),
   ])
-  for (const read of [service, tiers, terms, packs, professionals, packPrices])
+  for (const read of [service, tiers, terms, packs])
     if (read.error) return dbFailure(read.error, org.id)
   if (!service.data) return refuse('notFound')
   const svc = service.data
@@ -246,20 +234,6 @@ export async function registerSale(renderedOrgId: string, draft: unknown): Promi
             monthlyPriceCents: Number(t.monthly_price_cents),
           })),
           packs: ((packs.data ?? []) as PackRow[]).map(toPack),
-          professionalRows: {
-            professionals: (professionals.data ?? []).map((p) => ({
-              userId: p.user_id,
-              singlePriceCents: p.single_price_cents === null ? null : Number(p.single_price_cents),
-            })),
-            // Só os packs deste serviço.
-            packPrices: (packPrices.data ?? [])
-              .filter((p) => (packs.data ?? []).some((k) => k.id === p.pack_id))
-              .map((p) => ({
-                packId: p.pack_id,
-                userId: p.user_id,
-                totalCents: Number(p.total_cents),
-              })),
-          },
           tz: org.timezone,
           today: todayIn(org.timezone),
         },

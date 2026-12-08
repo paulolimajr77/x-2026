@@ -258,7 +258,6 @@ export async function loadAppointmentDetail(
       singlePriceCents: null,
       packageOnly: false,
       professionalIds: null,
-      professionalPrices: {},
     }),
     professionals: including(options.professionals, {
       id: row.professional_user_id,

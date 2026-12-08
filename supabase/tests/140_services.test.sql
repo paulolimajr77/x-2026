@@ -80,9 +80,9 @@ select throws_ok(
   '23514', null, 'serviço sem nenhuma forma de venda viola'
 );
 select throws_ok(
-  $$ insert into public.services (organization_id, name, duration_min, sells_package)
-     values ('b1400000-0000-4000-8000-00000000000b', 'Pacote sem preço', 60, true) $$,
-  '23514', null, 'pacote sem o valor avulso (valor cheio) viola'
+  $$ insert into public.services (organization_id, name, duration_min, sells_single)
+     values ('b1400000-0000-4000-8000-00000000000b', 'Avulso sem preço', 60, true) $$,
+  '23514', null, 'avulso sem o valor avulso viola (1.33: só pacote não exige o avulso)'
 );
 select throws_ok(
   $$ insert into public.services (organization_id, name, duration_min, sells_plan)
@@ -233,7 +233,7 @@ select is(
 );
 
 -- ===========================================================================
--- save_service como Administrador de B
+-- save_service como Administrador de B (1.33: as faixas antigas não são lidas nem apagadas)
 -- ===========================================================================
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"14000000-0000-4000-8000-000000000003","role":"authenticated"}';
@@ -247,12 +247,18 @@ select 'fisio', public.save_service(
   '{"name":"Fisioterapia","duration_min":60,"sells_single":true,"sells_package":true,"single_price_cents":15000,
     "package_discount_enabled":true,"vat_mode":"exempt","vat_exemption_reason":"Isento de IVA (saúde)"}'::jsonb,
   '[{"min_qty":5,"unit_price_cents":13000},{"min_qty":10,"unit_price_cents":11000},{"min_qty":20,"unit_price_cents":9000}]'::jsonb,
-  '[]'::jsonb
+  '[]'::jsonb,
+  '[{"sessions":5,"total_cents":60000,"sort":0}]'::jsonb
 );
 select is(
   (select count(*)::int from public.service_package_tiers where service_id = (select id from _ids where k = 'fisio')),
-  3, 'save_service grava o serviço com 3 faixas'
+  0, 'save_service não grava as faixas da lista (1.33: o pack substitui as faixas)'
 );
+-- Faixas antigas (guardadas, sem uso): entram direto, para provar que o save_service não as apaga.
+insert into public.service_package_tiers (organization_id, service_id, min_qty, unit_price_cents)
+select 'b1400000-0000-4000-8000-00000000000b', (select id from _ids where k = 'fisio'), v.q, v.p
+  from (values (5, 13000), (10, 11000), (20, 9000)) as v(q, p)
+on conflict do nothing;
 select is(
   (select status from public.services where id = (select id from _ids where k = 'fisio')),
   'active', 'o serviço novo nasce ativo'
@@ -264,28 +270,30 @@ select lives_ok(
        jsonb_build_object('id', (select id from _ids where k = 'fisio'), 'name', 'Fisioterapia', 'duration_min', 60,
          'sells_single', true, 'sells_package', true, 'single_price_cents', 15000,
          'package_discount_enabled', true, 'vat_mode', 'exempt', 'vat_exemption_reason', 'Isento de IVA (saúde)'),
-       '[{"min_qty":5,"unit_price_cents":13000}]'::jsonb, '[]'::jsonb) $$,
-  'save_service de novo, com 1 faixa'
+       '[{"min_qty":5,"unit_price_cents":13000}]'::jsonb, '[]'::jsonb,
+       '[{"sessions":5,"total_cents":60000,"sort":0}]'::jsonb) $$,
+  'save_service de novo, com 1 faixa na lista (ignorada)'
 );
 select is(
   (select array_agg(min_qty order by min_qty) from public.service_package_tiers
     where service_id = (select id from _ids where k = 'fisio')),
-  array[5], 'as faixas foram substituídas: ficou só 1'
+  array[5, 10, 20], 'as faixas antigas continuam como estavam: não são substituídas nem apagadas'
 );
 
 -- Erros de regra (cada um não muda nada)
-select throws_ok(
+select lives_ok(
   $$ select public.save_service(
        'b1400000-0000-4000-8000-00000000000b',
        jsonb_build_object('id', (select id from _ids where k = 'fisio'), 'name', 'Fisioterapia', 'duration_min', 60,
          'sells_single', true, 'sells_package', true, 'single_price_cents', 15000,
-         'package_discount_enabled', false),
-       '[{"min_qty":5,"unit_price_cents":13000}]'::jsonb, '[]'::jsonb) $$,
-  '23514', 'tiers_require_discount', 'faixas com o desconto desligado são recusadas'
+         'package_discount_enabled', true),
+       '[{"min_qty":5,"unit_price_cents":13000}]'::jsonb, '[]'::jsonb,
+       '[{"sessions":5,"total_cents":60000,"sort":0}]'::jsonb) $$,
+  'faixas na lista não dão mais erro (tiers_require_discount saiu; a lista é ignorada)'
 );
 select is(
   (select package_discount_enabled from public.services where id = (select id from _ids where k = 'fisio')),
-  true, 'a recusa não alterou o serviço'
+  false, 'package_discount_enabled é gravado como false, mesmo pedindo true'
 );
 select throws_ok(
   $$ select public.save_service(

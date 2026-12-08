@@ -277,13 +277,6 @@ export const PERMISSIONS = {
     hasScope: false,
     levels: null,
   },
-  'sales.change_professional': {
-    area: 'sales',
-    dependsOn: ['sales.view'],
-    restricted: false,
-    hasScope: false,
-    levels: null,
-  },
   // 1.32: mudar o preço do atendimento avulso (com justificativa) e lançar a 1ª parcela já paga.
   'agenda.price_override': {
     area: 'agenda',

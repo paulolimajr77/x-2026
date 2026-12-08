@@ -45,7 +45,7 @@ async function fillBasicsAndSell(
   await dialog.getByRole('button', { name: m.wizard.next }).click()
 }
 
-test('admin.pt cria Fisioterapia com avulso e pacote por faixas, isenta de IVA, e a lista mostra os valores', async ({
+test('admin.pt cria Fisioterapia com avulso e pacote por pack, isenta de IVA, e a lista mostra os valores', async ({
   page,
 }) => {
   const m = ptPT.services
@@ -56,18 +56,12 @@ test('admin.pt cria Fisioterapia com avulso e pacote por faixas, isenta de IVA, 
   await fillBasicsAndSell(page, m, { name: 'Fisioterapia', minutes: '60', package: true })
   const dialog = page.getByTestId('service-dialog')
 
-  // Passo 3: "150" vale 150,00 (não 1,50) e as faixas aparecem com a conta ao vivo.
+  // Passo 3: "150" vale 150,00 (não 1,50). 1.33: o pacote é um pack (sessões + valor), sem faixas.
   await dialog.getByLabel(m.fields.singlePrice, { exact: true }).fill('150')
-  await dialog.getByRole('switch', { name: m.fields.discountToggle }).check()
-  await dialog.getByRole('button', { name: m.fields.tierAdd }).click()
-  await dialog.getByTestId('tier-0').getByLabel(m.fields.tierFrom).fill('5')
-  await dialog.getByTestId('tier-0').getByLabel(m.fields.tierPrice).fill('130')
-  await dialog.getByRole('button', { name: m.fields.tierAdd }).click()
-  await dialog.getByTestId('tier-1').getByLabel(m.fields.tierFrom).fill('10')
-  await dialog.getByTestId('tier-1').getByLabel(m.fields.tierPrice).fill('110')
-  await expect(dialog.getByTestId('tier-0')).toContainText(/650,00\s€/)
-  await expect(dialog.getByTestId('tier-0')).toContainText(/100,00\s€/)
-  await expect(dialog.getByTestId('summary')).toContainText(/1100,00\s€|1\s?100,00\s€/)
+  await expect(dialog.getByText(m.fields.discountToggle)).toHaveCount(0)
+  await dialog.getByRole('button', { name: m.fields.packs.add }).click()
+  await dialog.getByTestId('pack-0').getByLabel(m.fields.packs.sessions).fill('5')
+  await dialog.getByTestId('pack-0').getByLabel(m.fields.packs.total).fill('650')
 
   // Em Portugal o IVA é obrigatório: sem escolher, não avança.
   await dialog.getByRole('button', { name: m.wizard.next }).click()
@@ -83,7 +77,7 @@ test('admin.pt cria Fisioterapia com avulso e pacote por faixas, isenta de IVA, 
   const row = page.getByTestId('service-row-Fisioterapia')
   await expect(row).toContainText('60 min')
   await expect(row).toContainText(/150,00\s€/)
-  await expect(row).toContainText(/130,00\s€\sa partir de 5/)
+  await expect(row).toContainText(/5 sessões · 650,00\s€/)
 
   const [svc] = await db<{
     single_price_cents: string
@@ -103,42 +97,25 @@ test('admin.pt cria Fisioterapia com avulso e pacote por faixas, isenta de IVA, 
     vat_exemption_reason: 'Isento de IVA (saúde)',
     duration_min: 60,
   })
-  const tiers = await db<{ min_qty: number; unit_price_cents: string }>(
-    `select t.min_qty, t.unit_price_cents::text
-       from public.service_package_tiers t
-       join public.services s on s.id = t.service_id
-      where s.organization_id = $1 order by t.min_qty`,
+  const packs = await db<{ sessions: number; total_cents: string; active: boolean }>(
+    `select p.sessions, p.total_cents::text, p.active
+       from public.service_packs p join public.services s on s.id = p.service_id
+      where s.organization_id = $1`,
     [ORG_PT],
   )
-  expect(tiers).toEqual([
-    { min_qty: 5, unit_price_cents: '13000' },
-    { min_qty: 10, unit_price_cents: '11000' },
-  ])
-})
-
-test('faixa com valor igual ou maior que o avulso é recusada na tela, sem gravar', async ({
-  page,
-}) => {
-  const m = ptPT.services
-  await login(page, 'admin.pt@teste.local')
-  await page.goto('/configuracoes/servicos')
-  await fillBasicsAndSell(page, m, { name: 'Pilates', minutes: '50', package: true })
-  const dialog = page.getByTestId('service-dialog')
-  await dialog.getByLabel(m.fields.singlePrice, { exact: true }).fill('150')
-  await dialog.getByRole('switch', { name: m.fields.discountToggle }).check()
-  await dialog.getByRole('button', { name: m.fields.tierAdd }).click()
-  await dialog.getByTestId('tier-0').getByLabel(m.fields.tierFrom).fill('5')
-  await dialog.getByTestId('tier-0').getByLabel(m.fields.tierPrice).fill('150')
-  await dialog.getByRole('radio', { name: m.fields.vatExempt }).check()
-  await dialog.getByLabel(m.fields.vatReason).fill('Isento')
-  await dialog.getByRole('button', { name: m.wizard.next }).click()
-  await expect(dialog.getByText(m.errors.tierNotLower)).toBeVisible()
+  expect(packs).toEqual([{ sessions: 5, total_cents: '65000', active: true }])
+  // As faixas antigas deixam de ser usadas: nenhuma é gravada.
   const [{ n }] = await db<{ n: string }>(
-    'select count(*)::text as n from public.services where organization_id = $1',
+    `select count(*)::text as n from public.service_package_tiers t
+       join public.services s on s.id = t.service_id where s.organization_id = $1`,
     [ORG_PT],
   )
   expect(n).toBe('0')
 })
+
+// Removido na 1.33: "faixa com valor igual ou maior que o avulso é recusada na tela". Não há mais
+// faixas nem "Desconto por quantidade"; o equivalente (pack sem teto, sem pack não avança) está
+// em unit/service-schema.test.ts e em pack-only.spec.ts.
 
 test('fechar o assistente com algo preenchido pergunta se descarta', async ({ page }) => {
   const m = ptPT.services

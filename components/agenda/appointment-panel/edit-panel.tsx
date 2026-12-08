@@ -116,7 +116,6 @@ export function EditPanel({
     chargeKind: original.chargeKind,
     ownPriceCents: original.ownPriceCents,
     servicePriceCents: service?.singlePriceCents ?? null,
-    professionalPriceCents: service?.professionalPrices[professionalId] ?? null,
   })
   const defaultPrice = defaultCents !== null ? centsToInput(defaultCents) : ''
   const priceKey = `${serviceId}|${professionalId}`

@@ -88,7 +88,6 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['sale_charge_mismatch', 'saleUnavailable'],
   ['invalid_professional', 'invalidProfessional'],
   ['professional_not_in_service', 'professionalNotInService'],
-  ['sale_bound_professional', 'saleBoundProfessional'],
   ['price_not_allowed', 'priceNotAllowed'],
   ['price_note_required', 'priceNoteRequired'],
   ['courtesy_not_allowed', 'courtesyNotAllowed'],
@@ -127,12 +126,12 @@ type Db = NonNullable<Awaited<ReturnType<typeof createAuditedServerClient>>>
 async function decidePrice(
   client: Db,
   orgId: string,
-  input: { serviceId: string; professionalId: string; sent: number | null; note: string | null },
+  input: { serviceId: string; sent: number | null; note: string | null },
 ): Promise<
   | { ok: true; value: { price_cents: number; price_note: string | null } }
   | { ok: false; refusal: AppointmentState }
 > {
-  const table = await readTablePrice(client, orgId, input.serviceId, input.professionalId)
+  const table = await readTablePrice(client, orgId, input.serviceId)
   if (!table.ok) return { ok: false, refusal: refuse(dbKey(table.error, orgId)) }
   const canOverride =
     input.sent !== null && input.sent !== table.cents
@@ -174,7 +173,6 @@ type ChargeRow = {
   period_end: string | null
   sold_on: string
   sales_owner_user_id: string | null
-  professional_user_id: string | null
 }
 
 /** Agenda o atendimento com a cobrança escolhida. Com avisos no horário, devolve-os sem gravar. */
@@ -267,7 +265,6 @@ export async function createAppointment(
   if (input.chargeKind === 'single') {
     const decided = await decidePrice(client, org.id, {
       serviceId: input.serviceId,
-      professionalId: input.professionalId,
       sent: input.priceCents,
       note: input.priceNote,
     })
@@ -317,8 +314,6 @@ function revalidateAppointments() {
 export type ChargeChoice = ChargeOption & {
   /** A venda tem responsável (quem recebe a comissão de venda). */
   hasOwner: boolean
-  /** Pacote preso a este profissional (1.10d); nulo = qualquer um que faça o serviço. */
-  professionalId: string | null
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -356,7 +351,6 @@ export async function getChargeOptions(
       periodEnd: row.period_end,
       soldOn: row.sold_on,
       hasOwner: row.sales_owner_user_id !== null,
-      professionalId: row.professional_user_id,
     })),
   }
 }
@@ -571,7 +565,6 @@ export async function updateAppointment(
     } else {
       const decided = await decidePrice(client, org.id, {
         serviceId: input.serviceId,
-        professionalId: input.professionalId,
         sent: input.priceCents,
         note: input.priceNote,
       })
@@ -722,7 +715,7 @@ export async function moveAppointment(
   const swapped = professionalId !== current.professional_user_id
   let price: { price_cents: number; price_note: null } | null = null
   if (swapped && current.charge_kind === 'single') {
-    const table = await readTablePrice(client, org.id, current.service_id, professionalId)
+    const table = await readTablePrice(client, org.id, current.service_id)
     if (!table.ok) return stop(dbKey(table.error, org.id))
     if (table.cents === null || table.cents <= 0) return stop('invalidPrice')
     price = { price_cents: table.cents, price_note: null }

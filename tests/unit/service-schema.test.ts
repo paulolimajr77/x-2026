@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { centsToInput } from '@/lib/money'
 import { packageListing } from '@/lib/services/pricing'
-import { emptyDraft, parseServiceDraft, type ServiceDraft } from '@/lib/services/schema'
+import {
+  draftFromService,
+  emptyDraft,
+  parseServiceDraft,
+  type ServiceDraft,
+} from '@/lib/services/schema'
 
 const base = (over: Partial<ServiceDraft> = {}): ServiceDraft => ({
   ...emptyDraft('PT'),
@@ -20,15 +25,11 @@ const errorsOf = (draft: ServiceDraft, country: 'BR' | 'PT' = 'PT') => {
 }
 
 describe('parseServiceDraft', () => {
-  it('avulso + pacote com faixas vira centavos inteiros', () => {
+  it('avulso + pacote (com pack) vira centavos inteiros; faixas não vão mais', () => {
     const r = parseServiceDraft(
       base({
         sellsPackage: true,
-        packageDiscountEnabled: true,
-        tiers: [
-          { minQty: '5', unitPrice: '130' },
-          { minQty: '10', unitPrice: '110' },
-        ],
+        packs: [{ sessions: '5', total: '650', active: true }],
       }),
       'pt-PT',
       'PT',
@@ -41,14 +42,11 @@ describe('parseServiceDraft', () => {
       sells_single: true,
       sells_package: true,
       single_price_cents: 15000,
-      package_discount_enabled: true,
+      package_discount_enabled: false,
       vat_mode: 'exempt',
       vat_exemption_reason: 'Isento de IVA (saúde)',
     })
-    expect(r.value.tiers).toEqual([
-      { min_qty: 5, unit_price_cents: 13000 },
-      { min_qty: 10, unit_price_cents: 11000 },
-    ])
+    expect(r.value.tiers).toEqual([]) // 1.33: as faixas deixam de ser enviadas
     expect(r.value.terms).toEqual([])
   })
 
@@ -88,52 +86,24 @@ describe('parseServiceDraft', () => {
     expect(errorsOf(base({ singlePrice: '' }))).toHaveProperty('singlePrice')
   })
 
-  it('faixas: quantidade mínima, repetição e valor que não cai', () => {
-    const on = { sellsPackage: true, packageDiscountEnabled: true }
-    expect(errorsOf(base({ ...on, tiers: [{ minQty: '1', unitPrice: '100' }] }))).toHaveProperty(
-      'tiers',
-    )
-    expect(
-      errorsOf(
-        base({
-          ...on,
-          tiers: [
-            { minQty: '5', unitPrice: '100' },
-            { minQty: '5', unitPrice: '90' },
-          ],
-        }),
-      ),
-    ).toHaveProperty('tiers')
-    expect(errorsOf(base({ ...on, tiers: [{ minQty: '5', unitPrice: '150' }] }))).toHaveProperty(
-      'tiers',
-    )
-    expect(errorsOf(base({ ...on, tiers: [{ minQty: '5', unitPrice: '0' }] }))).toHaveProperty(
-      'tiers',
-    )
-    expect(
-      errorsOf(
-        base({
-          ...on,
-          tiers: [
-            { minQty: '5', unitPrice: '100' },
-            { minQty: '10', unitPrice: '120' },
-          ],
-        }),
-      ),
-    ).toHaveProperty('tiers')
-  })
-
-  it('faixas só valem com pacote e desconto ligados (senão são descartadas)', () => {
-    const r = parseServiceDraft(
-      base({
-        sellsPackage: true,
-        packageDiscountEnabled: false,
-        tiers: [{ minQty: '5', unitPrice: '100' }],
-      }),
-      'pt-PT',
-      'PT',
-    )
-    expect(r.ok && r.value.tiers).toEqual([])
+  it('1.33: o schema ignora as faixas (não valida, não devolve erro de faixa nem as envia)', () => {
+    const bad = [
+      { minQty: '1', unitPrice: '100' }, // quantidade inválida
+      { minQty: '5', unitPrice: '150' }, // não cai
+      { minQty: '5', unitPrice: '0' }, // repetida e zerada
+    ]
+    const withPack = {
+      sellsPackage: true,
+      packageDiscountEnabled: true,
+      packs: [{ sessions: '5', total: '650', active: true }],
+      tiers: bad,
+    }
+    const r = parseServiceDraft(base(withPack), 'pt-PT', 'PT')
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.value.tiers).toEqual([])
+    expect(r.value.service.package_discount_enabled).toBe(false)
+    expect(errorsOf(base(withPack))).not.toHaveProperty('tiers')
   })
 
   it('plano: frequência de 1 a 14 e mensalidade positiva', () => {
@@ -218,9 +188,27 @@ describe('parseServiceDraft: packs prontos (1.10c)', () => {
     ])
   })
 
-  it('pack acima de avulso x sessões é erro do campo packs', () => {
-    expect(errorsOf(pkg([{ sessions: '5', total: '360', active: true }]))).toEqual({
-      packs: 'pack_above_full_price',
+  it('1.33: pack acima de avulso x sessões é aceito (sem teto)', () => {
+    expect(errorsOf(pkg([{ sessions: '5', total: '360', active: true }]))).toEqual({})
+  })
+
+  it('1.33: serviço só de pacote não exige valor avulso', () => {
+    expect(
+      errorsOf(
+        base({
+          sellsSingle: false,
+          sellsPackage: true,
+          singlePrice: '',
+          packs: [{ sessions: '6', total: '500', active: true }],
+        }),
+      ),
+    ).toEqual({})
+  })
+
+  it('1.33: serviço que vende pacote sem nenhum pack ativo é erro do campo packs', () => {
+    expect(errorsOf(pkg([]))).toEqual({ packs: 'package_needs_pack' })
+    expect(errorsOf(pkg([{ sessions: '5', total: '300', active: false }]))).toEqual({
+      packs: 'package_needs_pack',
     })
   })
 
@@ -243,7 +231,13 @@ describe('parseServiceDraft: packs prontos (1.10c)', () => {
   })
 })
 
-describe('parseServiceDraft: profissionais (1.10d)', () => {
+describe('parseServiceDraft: profissionais (só quem faz, 1.33 parte 2)', () => {
+  // Rascunho com sobras de preço por profissional, em variável (não literal) para o teste valer com
+  // ou sem esses campos no tipo.
+  const stale = [
+    { userId: 'ana', singlePrice: '', packs: { '5': '300' } },
+    { userId: 'rui', singlePrice: '120', packs: { '5': '500' } },
+  ]
   const fisio = (professionals: ServiceDraft['professionals']) =>
     base({
       sellsPackage: true,
@@ -256,52 +250,49 @@ describe('parseServiceDraft: profissionais (1.10d)', () => {
     expect(emptyDraft('PT').professionals).toEqual([])
   })
 
-  it('quem faz, com avulso próprio (vazio = o do serviço) e valor de pack', () => {
-    const r = parseServiceDraft(
-      fisio([
-        { userId: 'ana', singlePrice: '', packs: { '5': '300' } },
-        { userId: 'rui', singlePrice: '120', packs: { '5': '500' } },
-      ]),
-      'pt-PT',
-      'PT',
-    )
-    expect(r.ok && r.value.professionals).toEqual([
-      { user_id: 'ana', single_price_cents: null, packs: [{ sessions: 5, total_cents: 30000 }] },
-      { user_id: 'rui', single_price_cents: 12000, packs: [{ sessions: 5, total_cents: 50000 }] },
-    ])
+  it('vai ao banco quem faz, sem preço nenhum', () => {
+    const r = parseServiceDraft(fisio(stale), 'pt-PT', 'PT')
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.value.professionals).toMatchObject([{ user_id: 'ana' }, { user_id: 'rui' }])
+    const sent = JSON.stringify(r.value.professionals)
+    expect(sent).not.toContain('12000')
+    expect(sent).not.toContain('50000')
+    expect(sent).not.toContain('30000')
   })
 
-  it('valor de pack vazio fica fora (vale o do pack)', () => {
-    const r = parseServiceDraft(
-      fisio([{ userId: 'ana', singlePrice: '', packs: { '5': '' } }]),
-      'pt-PT',
-      'PT',
-    )
-    expect(r.ok && r.value.professionals).toEqual([
-      { user_id: 'ana', single_price_cents: null, packs: [] },
-    ])
+  it('sobra de preço inválido não vira erro de tela (não há mais o campo)', () => {
+    const invalid = [{ userId: 'ana', singlePrice: '0', packs: { '5': 'abc' } }]
+    expect(errorsOf(fisio(invalid))).toEqual({})
   })
 
-  it('pack do profissional acima de avulso dele x sessões é erro', () => {
-    expect(errorsOf(fisio([{ userId: 'ana', singlePrice: '', packs: { '5': '301' } }]))).toEqual({
-      professionals: 'pack_above_full_price',
-    })
-  })
-
-  it('avulso próprio inválido é erro', () => {
-    expect(errorsOf(fisio([{ userId: 'ana', singlePrice: '0', packs: {} }]))).toEqual({
-      professionals: 'moneyPositive',
-    })
-  })
-
-  it('sem pacote, os valores de pack não vão', () => {
-    const r = parseServiceDraft(
-      base({ professionals: [{ userId: 'ana', singlePrice: '', packs: { '5': '300' } }] }),
-      'pt-PT',
-      'PT',
-    )
-    expect(r.ok && r.value.professionals).toEqual([
-      { user_id: 'ana', single_price_cents: null, packs: [] },
-    ])
+  it('o rascunho de um serviço gravado não carrega preço por profissional', () => {
+    const saved = {
+      id: 's1',
+      name: 'Fisio',
+      duration_min: 60,
+      description: null,
+      is_group_class: false,
+      sells_single: true,
+      sells_package: true,
+      sells_plan: false,
+      single_price_cents: 6000,
+      package_discount_enabled: false,
+      plan_sessions_per_week: null,
+      vat_mode: null,
+      vat_rate_bp: null,
+      vat_exemption_reason: null,
+      status: 'active' as const,
+      tiers: [],
+      terms: [],
+      packs: [{ id: 'p5', sessions: 5, totalCents: 30000, active: true, sort: 0 }],
+      professionals: [{ userId: 'rui', singlePriceCents: 12000 }],
+      packPrices: [{ packId: 'p5', userId: 'rui', totalCents: 50000 }],
+    }
+    const draft = draftFromService(saved)
+    expect(draft.professionals).toMatchObject([{ userId: 'rui' }])
+    const text = JSON.stringify(draft.professionals)
+    expect(text).not.toContain('120,00')
+    expect(text).not.toContain('500,00')
   })
 })

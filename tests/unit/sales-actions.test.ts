@@ -6,10 +6,13 @@ import ptPT from '@/messages/pt-PT.json'
 
 const ORG = 'b0000000-0000-4000-8000-00000000000b'
 const SALE = 'c0000000-0000-4000-8000-00000000000c'
+const PACK = 'c0000000-0000-4000-8000-0000000000d1'
 
 const spies = vi.hoisted(() => ({
   // Permissões negadas neste teste (o resto é permitido).
   denied: new Set<string>(),
+  // Linhas extras por tabela (sobras de preço por profissional, 1.33 parte 2).
+  extra: {} as Record<string, unknown[]>,
   rpc: vi.fn<
     (
       name: string,
@@ -44,7 +47,15 @@ vi.mock('@/lib/supabase/server', () => ({
       }
       const chain: Record<string, unknown> = {
         maybeSingle: async () => ({ data: table === 'services' ? service : null, error: null }),
-        then: (resolve: (value: unknown) => unknown) => resolve({ data: [], error: null }),
+        // 1.33: o serviço vende pacote por um pack ativo de 5 sessões (valor 650,00).
+        then: (resolve: (value: unknown) => unknown) =>
+          resolve({
+            data:
+              table === 'service_packs'
+                ? [{ id: PACK, sessions: 5, total_cents: 65000, active: true, sort: 0 }]
+                : (spies.extra[table] ?? []),
+            error: null,
+          }),
       }
       chain.select = () => chain
       chain.eq = () => chain
@@ -59,6 +70,30 @@ vi.mock('next/headers', () => ({ cookies: vi.fn(), headers: vi.fn() }))
 beforeEach(() => {
   spies.rpc.mockClear()
   spies.denied.clear()
+  spies.extra = {}
+})
+
+describe('registerSale: sem preço por profissional (1.33 parte 2)', () => {
+  it('grava o valor do pack do serviço, sem exigir profissional nem prender a venda', async () => {
+    // Sobras da 1.10d no banco: avulso e pack próprios de um profissional.
+    spies.extra = {
+      service_professionals: [{ user_id: SALE, single_price_cents: 20000 }],
+      service_pack_prices: [{ pack_id: PACK, user_id: SALE, total_cents: 90000 }],
+    }
+    const result = await sales.registerSale(ORG, {
+      clientRequestId: 'c0000000-0000-4000-8000-0000000000ac',
+      patientId: SALE,
+      serviceId: SALE,
+      kind: 'package',
+      quantity: 5,
+      packId: PACK,
+      paymentMode: 'upfront',
+    })
+    expect(result).toMatchObject({ ok: true })
+    const sent = spies.rpc.mock.lastCall?.[1] as { p_sale: Record<string, unknown> }
+    expect(sent.p_sale).toMatchObject({ full_price_cents: 65000, total_cents: 65000 })
+    expect(sent.p_sale.professional_user_id ?? null).toBeNull()
+  })
 })
 
 describe('registerSale: 1ª parcela já paga (1.32-J1)', () => {
@@ -184,6 +219,7 @@ describe('registerSale: vender um pacote a partir de um atendimento', () => {
     serviceId: SALE,
     kind: 'package',
     quantity: 5,
+    packId: PACK,
     paymentMode: 'upfront',
     firstDue: '2027-03-01',
   }

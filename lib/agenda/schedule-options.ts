@@ -22,8 +22,6 @@ export type ScheduleService = {
   packageOnly: boolean
   /** Quem faz o serviço (1.10d); nulo = todos os profissionais. */
   professionalIds: string[] | null
-  /** Preço avulso próprio de cada profissional (1.10d); quem não está aqui usa o do serviço. */
-  professionalPrices: Record<string, number>
 }
 
 export type ScheduleOptions = {
@@ -46,20 +44,13 @@ export type ScheduleOptions = {
   patientForm: SalePatientForm | null
 }
 
-/** Quem faz o serviço e o avulso próprio de cada um (lista vazia = todos, sem preço próprio). */
-function serviceProfessionalsOf(
-  rows: readonly { service_id: string; user_id: string; single_price_cents: number | null }[],
+/** Quem faz o serviço (lista vazia = todos). */
+function professionalIdsOf(
+  rows: readonly { service_id: string; user_id: string }[],
   serviceId: string,
-): Pick<ScheduleService, 'professionalIds' | 'professionalPrices'> {
+): string[] | null {
   const mine = rows.filter((r) => r.service_id === serviceId)
-  const professionalPrices: Record<string, number> = {}
-  for (const r of mine) {
-    if (r.single_price_cents !== null) professionalPrices[r.user_id] = Number(r.single_price_cents)
-  }
-  return {
-    professionalIds: mine.length === 0 ? null : mine.map((r) => r.user_id),
-    professionalPrices,
-  }
+  return mine.length === 0 ? null : mine.map((r) => r.user_id)
 }
 
 function fail(what: string, error: { message: string }): never {
@@ -110,10 +101,7 @@ export async function loadScheduleOptions(
             .eq('organization_id', org.id)
             .order('name')
         : null,
-      db
-        .from('service_professionals')
-        .select('service_id, user_id, single_price_cents')
-        .eq('organization_id', org.id),
+      db.from('service_professionals').select('service_id, user_id').eq('organization_id', org.id),
     ])
   if (services.error) fail('os serviços', services.error)
   if (directory.error) fail('a equipe', directory.error)
@@ -121,11 +109,7 @@ export async function loadScheduleOptions(
   if (channels?.error) fail('os canais', channels.error)
   if (insurances?.error) fail('os convênios', insurances.error)
   if (serviceProfessionals.error) fail('quem faz cada serviço', serviceProfessionals.error)
-  const listed = (serviceProfessionals.data ?? []) as {
-    service_id: string
-    user_id: string
-    single_price_cents: number | null
-  }[]
+  const listed = (serviceProfessionals.data ?? []) as { service_id: string; user_id: string }[]
 
   // Colega sem nome: texto de reserva (o banco não manda parte do e-mail sem "Ver equipe").
   const professionals = (
@@ -160,7 +144,7 @@ export async function loadScheduleOptions(
       singlePriceCents:
         s.sells_single && s.single_price_cents !== null ? Number(s.single_price_cents) : null,
       packageOnly: s.sells_package && !s.sells_single,
-      ...serviceProfessionalsOf(listed, s.id),
+      professionalIds: professionalIdsOf(listed, s.id),
     })),
     professionals,
     rooms: (rooms.data ?? []) as SalePerson[],

@@ -2,9 +2,9 @@
 // Painel lateral da venda (1.20, ampliado na 1.29). Abre pela lista de vendas e pela ficha do
 // paciente. Topo: falta receber, recebido, total (lápis) e atendimentos restantes (lápis). Abas:
 // Atendimentos (abre o atendimento; "Novo atendimento"), Pagamentos (abre o lançamento; "Novo
-// lançamento"), Resumo (os dados, o profissional e a edição de responsável e validade) e
+// lançamento"), Resumo (os dados e a edição de responsável e validade) e
 // Histórico (os ajustes). Rodapé: "Agendar" e "Registrar <valor>". Menu "…": Imprimir, Ver
-// paciente, Trocar profissional e Cancelar venda. As cobranças vêm de public.sale_installments
+// paciente e Cancelar venda. As cobranças vêm de public.sale_installments
 // (sem nome do paciente nem total; valor só com sales.finance_view). O paciente segue o que a
 // lista já escondeu: nome nulo vira "Paciente restrito". Tudo é conferido de novo no servidor.
 import { PencilIcon } from 'lucide-react'
@@ -31,7 +31,6 @@ import { getSalePanelData, updateSaleDetails, type SalePanelResult } from '@/lib
 import { saleNumbers } from '@/lib/sales/sale-numbers'
 import { AdjustSaleDialog } from './adjust-sale-dialog'
 import { CancelSaleDialog } from './cancel-sale-dialog'
-import { ChangeProfessionalDialog } from './change-professional-dialog'
 import type { SalesRow } from './sales-table'
 
 const ERROR_KEYS: Record<
@@ -106,7 +105,6 @@ type Sub =
   | { kind: 'newEntry'; options: NewEntryOptions }
   | { kind: 'appointment'; id: string }
   | { kind: 'schedule' }
-  | { kind: 'change' }
   | { kind: 'cancel' }
 
 export function SalePanel({
@@ -145,7 +143,7 @@ export function SalePanel({
   const [reload, setReload] = useState(0)
   const [sub, setSub] = useState<Sub | null>(null)
   const [tab, setTab] = useState('appointments')
-  const [notice, setNotice] = useState<'changed' | 'adjusted' | null>(null)
+  const [notice, setNotice] = useState<'adjusted' | null>(null)
   const [editError, setEditError] = useState<string | null>(null)
   const [editSaved, setEditSaved] = useState(false)
   const [entryError, setEntryError] = useState<string | null>(null)
@@ -200,12 +198,6 @@ export function SalePanel({
       }
     : null
   const canSchedule = scheduleOptions !== null && patientLabel !== null && !cancelled
-  const canChange =
-    !!detail?.change &&
-    !!detail.professional &&
-    !cancelled &&
-    detail.change.professionals.length > 0
-
   const dispatchEdit = (formData: FormData) => {
     const owner = String(formData.get('ownerId') ?? '')
     const validUntil = String(formData.get('validUntil') ?? '')
@@ -248,14 +240,6 @@ export function SalePanel({
       label: t('panel.menu.viewPatient'),
       description: t('panel.menu.viewPatientHint'),
       onSelect: () => router.push(`/pacientes/${sale.patientId}`),
-    })
-  }
-  if (canChange) {
-    menu.push({
-      key: 'change',
-      label: t('panel.changeProfessional'),
-      description: t('panel.menu.changeProfessionalHint'),
-      onSelect: () => setSub({ kind: 'change' }),
     })
   }
   if (canCancel && !cancelled) {
@@ -347,7 +331,7 @@ export function SalePanel({
           {data && !data.ok ? <Alert variant="danger">{message(data.error)}</Alert> : null}
           {notice ? (
             <Alert variant="ok" role="status">
-              {t(notice === 'changed' ? 'panel.professionalChanged' : 'panel.adjusted')}
+              {t('panel.adjusted')}
             </Alert>
           ) : null}
           {entryError ? (
@@ -502,9 +486,6 @@ export function SalePanel({
                 ) : null}
                 <Row label={t('panel.soldOn')} value={fullDay(sale.soldOn, format.locale)} />
                 <Row label={t('panel.owner')} value={sale.ownerName ?? t('panel.noOwner')} />
-                {detail?.professional ? (
-                  <Row label={t('panel.professional')} value={detail.professional.name} />
-                ) : null}
                 {sale.kind === 'package' ? (
                   <Row
                     label={t('panel.validity')}
@@ -655,24 +636,6 @@ export function SalePanel({
         />
       ) : null}
 
-      {sub?.kind === 'change' && detail?.change && detail.professional ? (
-        <ChangeProfessionalDialog
-          saleId={sale.saleId}
-          updatedAt={detail.updatedAt}
-          currentName={detail.professional.name}
-          change={detail.change}
-          futureCount={detail.change.futureScheduled}
-          openCents={showMoney ? (numbers?.openCents ?? sale.openCents) : null}
-          format={format}
-          onClose={() => setSub(null)}
-          onChanged={() => {
-            setSub(null)
-            setNotice('changed')
-            refresh()
-          }}
-        />
-      ) : null}
-
       {sub?.kind === 'cancel' ? (
         <CancelSaleDialog
           saleId={sale.saleId}
@@ -717,7 +680,6 @@ export function SalePanel({
             patient: patientLabel,
             serviceId: detail.serviceId,
             saleId: sale.saleId,
-            professionalId: detail.professional?.id,
           }}
           onClose={closeSub}
           onCreated={refresh}

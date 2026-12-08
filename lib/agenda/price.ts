@@ -1,14 +1,11 @@
-// Preço do atendimento avulso (1.32-I, decisão do dono de 07/12): vem da tabela (o do
-// profissional no serviço, 1.10d, ou o do serviço). Diferente disso só com a permissão
+// Preço do atendimento avulso (1.32-I, decisão do dono de 07/12): vem da tabela, que
+// desde a 1.33 parte 2 é só o preço do serviço. Diferente disso só com a permissão
 // agenda.price_override e uma justificativa. O banco confere de novo (app.appointments_price_guard).
 
 export const PRICE_NOTE_MAX = 200
 
-export function tablePrice(input: {
-  servicePriceCents: number | null
-  professionalPriceCents: number | null
-}): number | null {
-  return input.professionalPriceCents ?? input.servicePriceCents
+export function tablePrice(input: { servicePriceCents: number | null }): number | null {
+  return input.servicePriceCents
 }
 
 export type PriceDecision =

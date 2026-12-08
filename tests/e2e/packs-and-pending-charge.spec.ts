@@ -15,7 +15,6 @@ const DEV_PASSWORD = 'senha-dev-local-123'
 const s = ptPT.sales.panel
 const sc = ptPT.agenda.schedule
 const ap = ptPT.agenda.panel
-const pb = ptPT.priceBreakdown
 const ORG = '1a10c000-0000-4000-8000-00000000000a'
 const ADMIN = {
   userId: '1a10c000-0000-4000-8000-000000000001',
@@ -51,18 +50,12 @@ test.beforeAll(async () => {
   await createTempMember(ADMIN)
   await db('update public.organizations set max_users = 10 where id = $1', [ORG])
   await addTempPerson(PAULO)
-  // Pilates 10: só pacote, avulso 70,00 € (valor cheio), faixa de 6+ a 65,00 €, packs 5 x 300 e
-  // 10 x 550.
+  // Pilates 10: só pacote (1.33: sem avulso e sem faixas), packs 5 x 300 e 10 x 550.
   await db(
     `insert into public.services (id, organization_id, name, duration_min, sells_single,
-       sells_package, single_price_cents, package_discount_enabled)
-     values ($1, $2, 'Pilates 10', 60, false, true, 7000, true)`,
+       sells_package, single_price_cents)
+     values ($1, $2, 'Pilates 10', 60, false, true, null)`,
     [PILATES, ORG],
-  )
-  await db(
-    `insert into public.service_package_tiers (organization_id, service_id, min_qty, unit_price_cents)
-     values ($1, $2, 6, 6500)`,
-    [ORG, PILATES],
   )
   await db(
     `insert into public.service_packs (organization_id, service_id, sessions, total_cents, sort)
@@ -106,7 +99,7 @@ async function openNewSale(page: Page, patient: string) {
 const packLabel = (sessions: number, total: string) =>
   s.packs.option.replace('{sessions}', String(sessions)).replace('{total}', total)
 
-test('Nova venda: packs prontos com o primeiro marcado, desconto explicado e aviso fora do pack', async ({
+test('Nova venda: só os packs cadastrados, o primeiro marcado, sem desconto nem outra quantidade', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -117,55 +110,35 @@ test('Nova venda: packs prontos com o primeiro marcado, desconto explicado e avi
   const ten = p.getByRole('radio', { name: packLabel(10, '550,00 €') })
   await expect(five).toHaveAttribute('aria-checked', 'true')
   await expect(ten).toHaveAttribute('aria-checked', 'false')
-  await expect(p.getByTestId('quantity-line')).toHaveText(
-    '5 atendimentos por 300,00 € = 60,00 € cada',
-  )
-  await expect(p.getByTestId('discount-line').first()).toHaveText('−50,00 € (14%)')
-
-  // ⓘ abre a explicação ao clicar.
-  await p.getByRole('button', { name: pb.explainLabel }).first().click()
-  await expect(page.getByTestId('price-explain')).toContainText(pb.explain)
-  await page.keyboard.press('Escape')
-
-  // Mudar a quantidade à mão desmarca o pack e cai nas faixas.
-  await p.getByRole('button', { name: s.quantityPlus, exact: true }).click()
-  await expect(five).toHaveAttribute('aria-checked', 'false')
-  await expect(p.getByText(s.packs.outsidePack)).toBeVisible()
-  await expect(p.getByTestId('quantity-line')).toHaveText(
-    '6 atendimentos por 390,00 € = 65,00 € cada',
-  )
+  await expect(p.getByTestId('sale-total')).toHaveText(/300,00\s€/)
+  // 1.33: sem "Outra quantidade", sem quantidade à mão, sem desconto (saiu o ⓘ do desconto do pack).
+  await expect(p.getByText(s.packs.other, { exact: true })).toHaveCount(0)
+  await expect(p.getByRole('button', { name: s.quantityPlus, exact: true })).toHaveCount(0)
+  await expect(p.getByLabel(/^Desconto \(/)).toHaveCount(0)
+  await expect(p.getByTestId('discount-line')).toHaveCount(0)
 
   // Voltar ao pack de 10 e registrar.
   await ten.click()
-  await expect(p.getByTestId('quantity-line')).toHaveText(
-    '10 atendimentos por 550,00 € = 55,00 € cada',
-  )
+  await expect(p.getByTestId('sale-total')).toHaveText(/550,00\s€/)
   await p.getByRole('button', { name: /^Registar 550,00\s€$/ }).click()
   await expect(page.getByTestId('side-panel')).toHaveCount(0)
-  const rows = await db<{ quantity: number; total_cents: string; sessions: number }>(
-    `select s.quantity, s.total_cents, p.sessions
+  const rows = await db<{
+    quantity: number
+    total_cents: string
+    discount_cents: string
+    sessions: number
+  }>(
+    `select s.quantity, s.total_cents, s.discount_cents::text, p.sessions
        from public.sales s join public.service_packs p on p.id = s.service_pack_id
       where s.organization_id = $1`,
     [ORG],
   )
-  expect(rows).toEqual([{ quantity: 10, total_cents: '55000', sessions: 10 }])
+  expect(rows).toEqual([{ quantity: 10, total_cents: '55000', discount_cents: '0', sessions: 10 }])
 })
 
-test('ⓘ do desconto abre ao toque no celular (390 px)', async ({ browser, baseURL }) => {
-  const context = await browser.newContext({
-    baseURL,
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-  })
-  const page = await context.newPage()
-  await login(page)
-  const p = await openNewSale(page, 'Maria Pack Teste')
-  await p.getByRole('button', { name: pb.explainLabel }).first().tap()
-  await expect(page.getByTestId('price-explain')).toBeVisible()
-  const box = await page.getByTestId('price-explain').boundingBox()
-  expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true)
-  await context.close()
-})
+// Removido na 1.33: "ⓘ do desconto abre ao toque no celular". A venda de pack não tem mais
+// desconto nem ⓘ (a peça PriceBreakdown fica só no plano mensal); o celular da Nova venda de
+// pacote é coberto em pack-only.spec.ts.
 
 async function openSchedule(page: Page, patient: string) {
   await page.goto('/agenda?v=day&d=2027-03-15')
@@ -233,10 +206,12 @@ test('Cobrança a definir: grava sem lançamento e resolve-se no painel com "Usa
   await db(
     `insert into public.sales (organization_id, patient_id, service_id, kind, quantity,
        full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode, sold_on,
-       client_request_id)
-     select $1, a.patient_id, $2, 'package', 5, 35000, 5000, 30000, 6000, 'per_session',
-            '2027-03-01', gen_random_uuid()
-       from public.appointments a where a.id = $3`,
+       client_request_id, service_pack_id)
+     select $1, a.patient_id, $2, 'package', 5, 30000, 0, 30000, 6000, 'per_session',
+            '2027-03-01', gen_random_uuid(), p.id
+       from public.appointments a
+       join public.service_packs p on p.service_id = $2 and p.sessions = 5
+      where a.id = $3`,
     [ORG, PILATES, created[0].id],
   )
 

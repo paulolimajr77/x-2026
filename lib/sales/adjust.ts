@@ -1,4 +1,4 @@
-// Ajuste do valor de uma venda (tarefa 1.10d; também a 1.29). Puro, em centavos, com as mesmas
+// Ajuste do valor de uma venda (tarefa 1.29). Puro, em centavos, com as mesmas
 // contas de app.redistribute_sale_pending: o novo total vale só para o que falta pagar.
 
 export type RedistributeResult = {
@@ -30,28 +30,4 @@ export function redistributePending(
   const pending = pendingCents.map((v, i) => v + each + (i === n - 1 ? rest : 0))
   if (pending.some((v) => v <= 0)) throw new Error('pending_too_small')
   return { pending, newEntryCents: null }
-}
-
-export type SuggestedChangeInput = {
-  currentTotalCents: number
-  quantity: number
-  /** Sessões que ainda não foram usadas. */
-  remaining: number
-  /** Valor do pack do novo profissional (nulo = sem pack próprio: mantém o total). */
-  newPackTotalCents: number | null
-  receivedCents: number
-}
-
-/**
- * Valor sugerido na troca: o que já foi usado fica no preço de agora; o que falta vai pelo pack do
- * novo profissional, proporcional às sessões. Nunca abaixo do já recebido.
- */
-export function suggestedChangeTotal(input: SuggestedChangeInput): number {
-  const { currentTotalCents, quantity, remaining, newPackTotalCents, receivedCents } = input
-  if (newPackTotalCents === null || quantity <= 0) return currentTotalCents
-  const used = quantity - remaining
-  const total =
-    Math.round((currentTotalCents * used) / quantity) +
-    Math.round((newPackTotalCents * remaining) / quantity)
-  return Math.max(total, receivedCents)
 }

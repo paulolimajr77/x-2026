@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { confirmModal, accept } from './helpers/confirm'
 import { db } from './helpers/db'
+import { addPack } from './helpers/pack'
 import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
@@ -102,18 +103,20 @@ test.beforeAll(async () => {
   await db('update public.rooms set archived_at = now() where id = $1', [ROOM_OFF])
   await book(3, RUI, '2027-03-12T09:00:00Z', { status: 'cancelled' })
 
-  // Pacote de uma sessão, usada há 200 dias: "Pacote terminado" no topo da fila de retorno.
+  // Pacote de duas sessões (o menor pack), usadas há 200 e 207 dias: "Pacote terminado" no topo da
+  // fila de retorno.
   await db(
     `insert into public.sales (id, organization_id, patient_id, service_id, kind, quantity,
        full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode,
-       client_request_id)
-     values ($1, $2, $3, $4, 'package', 1, 15000, 0, 15000, 15000, 'upfront', gen_random_uuid())`,
-    [SALE, ORG, PACOTE, SERVICE],
+       client_request_id, service_pack_id)
+     values ($1, $2, $3, $4, 'package', 2, 30000, 0, 30000, 15000, 'upfront', gen_random_uuid(), $5)`,
+    [SALE, ORG, PACOTE, SERVICE, await addPack(ORG, SERVICE, 2, 30000)],
   )
   await db(
     `insert into public.appointments (organization_id, patient_id, service_id,
        professional_user_id, starts_at, duration_min, charge_kind, status, sale_id)
-     values ($1, $2, $3, $4, now() - interval '200 days', 60, 'package', 'done', $5)`,
+     values ($1, $2, $3, $4, now() - interval '200 days', 60, 'package', 'done', $5),
+            ($1, $2, $3, $4, now() - interval '207 days', 60, 'package', 'done', $5)`,
     [ORG, PACOTE, SERVICE, PAULO.userId, SALE],
   )
   // Mais 55 pessoas na fila, para haver segunda página.

@@ -13,17 +13,10 @@ import {
   type MoneyLocale,
 } from '@/lib/money'
 import type { CountryCode } from '@/lib/country'
-import {
-  packageQuote,
-  suggestPackageTiers,
-  suggestPlanTerms,
-  tierRanges,
-  type Tier,
-} from '@/lib/services/pricing'
+import { suggestPlanTerms } from '@/lib/services/pricing'
 import type { ServiceDraft } from '@/lib/services/schema'
 import { Switch, TextArea, TextInput } from './Inputs'
 import { PacksEditor } from './PacksEditor'
-import { PriceBreakdown } from '@/components/sales/price-breakdown'
 
 export type FieldContext = {
   country: CountryCode
@@ -156,35 +149,22 @@ export function SellSection({ draft, patch, error }: SectionProps) {
 // Passo 3: Valores
 // ---------------------------------------------------------------------------
 
-/** Faixas digitadas que já são válidas (ordenadas), para as contas ao vivo. */
-function validTiers(draft: ServiceDraft, locale: MoneyLocale): Tier[] {
-  const out: Tier[] = []
-  for (const t of draft.tiers) {
-    const qty = /^\d{1,3}$/.test(t.minQty.trim()) ? Number(t.minQty.trim()) : NaN
-    const cents = parseMoneyInput(t.unitPrice, locale)
-    if (qty >= 2 && cents !== null && cents > 0) out.push({ minQty: qty, unitCents: cents })
-  }
-  return out.sort((a, b) => a.minQty - b.minQty)
-}
-
 export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
   const t = useTranslations('services')
   const { currency, locale, country } = ctx
   const symbol = symbolOf(currency)
   const money = (cents: number) => formatMoney(cents, currency, locale)
   const singleCents = parseMoneyInput(draft.singlePrice, locale)
-  const showSingle = draft.sellsSingle || draft.sellsPackage
-  const tiers = validTiers(draft, locale)
-  const priced =
-    singleCents !== null && singleCents > 0
-      ? {
-          singlePriceCents: singleCents,
-          packageDiscountEnabled: draft.sellsPackage && draft.packageDiscountEnabled,
-        }
-      : null
-
-  const setTier = (index: number, changes: Partial<ServiceDraft['tiers'][number]>) =>
-    patch({ tiers: draft.tiers.map((x, i) => (i === index ? { ...x, ...changes } : x)) })
+  // 1.33: o pacote é só pack (sessões e valor); sem avulso e sem faixas. O avulso só aparece se vende avulso.
+  const packSummary = draft.sellsPackage
+    ? draft.packs
+        .filter((p) => p.active)
+        .map((p) => ({
+          sessions: /^\d{1,3}$/.test(p.sessions.trim()) ? Number(p.sessions.trim()) : NaN,
+          total: parseMoneyInput(p.total, locale),
+        }))
+        .filter((p) => p.sessions >= 2 && p.total !== null && p.total > 0)
+    : []
 
   const toggleTerm = (months: number) => {
     if (months === 1) return
@@ -195,17 +175,6 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
         : [...draft.terms, { months, price: draft.monthlyPrice }].sort(
             (a, b) => a.months - b.months,
           ),
-    })
-  }
-
-  const suggestTiers = () => {
-    if (singleCents === null || singleCents <= 0) return
-    patch({
-      packageDiscountEnabled: true,
-      tiers: suggestPackageTiers(singleCents).map((x) => ({
-        minQty: String(x.minQty),
-        unitPrice: centsToInput(x.unitCents),
-      })),
     })
   }
 
@@ -222,7 +191,6 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
     })
   }
 
-  const ranges = priced ? tierRanges(priced, tiers) : []
   const vatMessage = error('vat')
 
   return (
@@ -232,7 +200,7 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
         <p className="text-xs text-muted-foreground">{t('fields.valuesHint')}</p>
       </div>
 
-      {showSingle ? (
+      {draft.sellsSingle ? (
         <TextInput
           label={t('fields.singlePrice')}
           value={draft.singlePrice}
@@ -251,117 +219,13 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
           aria-label={t('fields.packageTitle')}
         >
           <h4 className="text-sm font-semibold text-ink">{t('fields.packageTitle')}</h4>
-          <Switch
-            label={t('fields.discountToggle')}
-            hint={t('fields.discountHint')}
-            checked={draft.packageDiscountEnabled}
-            onChange={(packageDiscountEnabled) => patch({ packageDiscountEnabled })}
-          />
-          {draft.packageDiscountEnabled ? (
-            <div className="flex flex-col gap-3">
-              {draft.tiers.map((tier, index) => {
-                const qty = Number(tier.minQty)
-                const valid = priced && tiers.find((x) => x.minQty === qty)
-                const next = tiers.find((x) => x.minQty > qty)
-                const quote = valid && priced ? packageQuote(priced, tiers, qty) : null
-                return (
-                  <div key={index} className="rounded-box border p-3" data-testid={`tier-${index}`}>
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium text-ink">
-                        {t('fields.tierN', { n: index + 1 })}
-                      </span>
-                      <Button
-                        type="button"
-                        variant="link"
-                        size="xs"
-                        onClick={() => patch({ tiers: draft.tiers.filter((_, i) => i !== index) })}
-                        className="text-danger"
-                      >
-                        {t('fields.tierRemove')}
-                      </Button>
-                    </div>
-                    <div className="mt-2 grid items-end gap-3 tab:grid-cols-2">
-                      <TextInput
-                        label={t('fields.tierFrom')}
-                        value={tier.minQty}
-                        onChange={(minQty) => setTier(index, { minQty })}
-                        inputMode="numeric"
-                        maxLength={3}
-                      />
-                      <TextInput
-                        label={t('fields.tierPrice')}
-                        value={tier.unitPrice}
-                        onChange={(unitPrice) => setTier(index, { unitPrice })}
-                        prefix={symbol}
-                        inputMode="decimal"
-                      />
-                    </div>
-                    {quote && priced ? (
-                      <PriceBreakdown
-                        className="mt-2"
-                        singleCents={priced.singlePriceCents}
-                        qty={qty}
-                        totalCents={quote.totalCents}
-                        currency={currency}
-                        locale={locale}
-                        source="tier"
-                        testId={`tier-breakdown-${index}`}
-                      />
-                    ) : null}
-                    {quote ? (
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        {next
-                          ? t('fields.tierRangeClosed', {
-                              from: qty,
-                              to: next.minQty - 1,
-                              total: money(quote.totalCents),
-                              saving: money(quote.discountCents),
-                            })
-                          : t('fields.tierRangeOpen', {
-                              from: qty,
-                              total: money(quote.totalCents),
-                              saving: money(quote.discountCents),
-                            })}
-                      </p>
-                    ) : null}
-                  </div>
-                )
-              })}
-              {error('tiers') ? (
-                <p role="alert" className="text-xs text-destructive">
-                  {error('tiers')}
-                </p>
-              ) : null}
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => patch({ tiers: [...draft.tiers, { minQty: '', unitPrice: '' }] })}
-                >
-                  <Plus aria-hidden="true" />
-                  {t('fields.tierAdd')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={suggestTiers}
-                  disabled={singleCents === null || singleCents <= 0}
-                  className="h-auto min-h-10 py-1.5 whitespace-normal max-desk:min-h-11"
-                >
-                  {t('fields.tierSuggest')}
-                </Button>
-              </div>
-              <p className="text-xs text-muted-foreground">{t('fields.tierSuggestHint')}</p>
-            </div>
-          ) : null}
           <PacksEditor
             packs={draft.packs}
             onChange={(packs) => patch({ packs })}
-            singleCents={singleCents}
             currency={currency}
             locale={locale}
             symbol={symbol}
-            error={error('packs')}
+            error={draft.packs.some((p) => p.active) ? error('packs') : null}
           />
         </section>
       ) : null}
@@ -533,7 +397,9 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
         </fieldset>
       ) : null}
 
-      {(priced && draft.sellsPackage) || (draft.sellsPlan && monthlyCents && monthlyCents > 0) ? (
+      {(draft.sellsSingle && singleCents !== null && singleCents > 0) ||
+      packSummary.length > 0 ||
+      (draft.sellsPlan && monthlyCents && monthlyCents > 0) ? (
         <section
           aria-label={t('summary.title')}
           className="rounded-xl bg-ok-soft p-3.5 text-ok"
@@ -541,38 +407,14 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
         >
           <h4 className="text-sm font-bold">{t('summary.title')}</h4>
           <ul className="mt-2 flex flex-col gap-1 text-xs">
-            {priced && draft.sellsPackage ? (
-              <>
-                <li>{t('summary.single', { price: money(priced.singlePriceCents) })}</li>
-                {ranges.map((r, i) => {
-                  const range =
-                    r.to === null
-                      ? t('summary.rangeOpen', { from: r.from })
-                      : t('summary.rangeClosed', { from: r.from, to: r.to })
-                  if (i === 0) {
-                    return (
-                      <li key={r.from}>
-                        {t('summary.tierFull', { range, price: money(r.unitCents) })}
-                      </li>
-                    )
-                  }
-                  const total = r.unitCents * r.from
-                  const full = priced.singlePriceCents * r.from
-                  const pct = Math.round(((full - total) / full) * 100)
-                  return (
-                    <li key={r.from}>
-                      {t('summary.tierRow', {
-                        range,
-                        price: money(r.unitCents),
-                        qty: r.from,
-                        total: money(total),
-                        pct,
-                      })}
-                    </li>
-                  )
-                })}
-              </>
+            {draft.sellsSingle && singleCents !== null && singleCents > 0 ? (
+              <li>{t('summary.single', { price: money(singleCents) })}</li>
             ) : null}
+            {packSummary.map((p) => (
+              <li key={p.sessions}>
+                {t('summary.pack', { sessions: p.sessions, total: money(p.total ?? 0) })}
+              </li>
+            ))}
             {draft.sellsPlan && monthlyCents && monthlyCents > 0 ? (
               <>
                 <li>{t('summary.plan', { sessions: draft.planSessionsPerWeek })}</li>

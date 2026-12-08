@@ -21,7 +21,8 @@ export function PaymentSection({
   fullCents,
   discountCents,
   totalCents,
-  unitCents,
+  sessionAmounts,
+  closedPack,
   canPerSession,
   discountText,
   defaultDiscountText,
@@ -48,7 +49,10 @@ export function PaymentSection({
   fullCents: number | null
   discountCents: number | null
   totalCents: number | null
-  unitCents: number | null
+  /** Venda por atendimento: o valor de cada sessão, a última com os centavos que sobram (1.33). */
+  sessionAmounts: number[] | null
+  /** Pacote fechado (1.33): só o total, sem valor cheio nem desconto. */
+  closedPack: boolean
   canPerSession: boolean
   /** Nulo = o desconto padrão da faixa ou da vigência; texto = a pessoa está alterando. */
   discountText: string | null
@@ -79,36 +83,54 @@ export function PaymentSection({
     ? ['upfront', 'installments', 'per_session']
     : ['upfront', 'installments']
   const sumOk = sumCents !== null && sumCents === totalCents
+  // "5 × 83,33 € + 1 × 83,35 € (a última sessão leva os centavos)"; divisão exata: "5 × 60,00 €".
+  const splitText = (() => {
+    if (!sessionAmounts || sessionAmounts.length === 0) return '—'
+    const last = sessionAmounts[sessionAmounts.length - 1]
+    const first = sessionAmounts[0]
+    if (sessionAmounts.length === 1 || last === first) {
+      return t('perSessionEven', { count: sessionAmounts.length, unit: show(first) })
+    }
+    return t('perSessionSplit', {
+      count: sessionAmounts.length - 1,
+      unit: show(first),
+      last: show(last),
+    })
+  })()
 
   return (
     <div className="flex flex-col gap-4">
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 rounded-lg border bg-card p-3.5 text-sm">
-        <dt className="text-muted-foreground">{t('fullPrice')}</dt>
-        <dd className="text-right" data-testid="sale-full">
-          {show(fullCents)}
-        </dd>
-        <dt className="flex items-center gap-2 text-muted-foreground">
-          {t('discount')}
-          {discountText === null ? (
-            <Button
-              type="button"
-              variant="link"
-              size="xs"
-              onClick={() => onDiscountText(defaultDiscountText)}
-            >
-              {t('changeDiscount')}
-            </Button>
-          ) : null}
-        </dt>
-        <dd className="text-right" data-testid="sale-discount">
-          {show(discountCents)}
-        </dd>
+        {closedPack ? null : (
+          <>
+            <dt className="text-muted-foreground">{t('fullPrice')}</dt>
+            <dd className="text-right" data-testid="sale-full">
+              {show(fullCents)}
+            </dd>
+            <dt className="flex items-center gap-2 text-muted-foreground">
+              {t('discount')}
+              {discountText === null ? (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="xs"
+                  onClick={() => onDiscountText(defaultDiscountText)}
+                >
+                  {t('changeDiscount')}
+                </Button>
+              ) : null}
+            </dt>
+            <dd className="text-right" data-testid="sale-discount">
+              {show(discountCents)}
+            </dd>
+          </>
+        )}
         <dt className="font-bold text-ink">{t('total')}</dt>
         <dd className="text-right font-bold text-ink" data-testid="sale-total">
           {show(totalCents)}
         </dd>
       </dl>
-      {discountText !== null ? (
+      {!closedPack && discountText !== null ? (
         <Field data-invalid={discountError ? true : undefined}>
           <FieldLabel htmlFor="sale-discount-input">
             {t('discountField', { currency: symbol })}
@@ -134,7 +156,7 @@ export function PaymentSection({
 
       {mode === 'per_session' ? (
         <p className="text-sm text-muted-foreground" data-testid="per-session-hint">
-          {t('perSessionHint', { unit: show(unitCents) })}
+          {t('perSessionHint', { split: splitText })}
         </p>
       ) : null}
 

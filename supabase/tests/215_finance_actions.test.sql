@@ -10,6 +10,9 @@
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
 select plan(82);
+-- 1.33: as vendas de pacote semeadas aqui são "vendas antigas" (sem pack); a regra do pack (pack_required, pack_mismatch,
+-- pack_price_mismatch) é provada no 392. O gatilho volta ao normal no rollback.
+alter table public.sales disable trigger sales_check_pack;
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Lisboa, B = São Paulo, C e D = fusos extremos

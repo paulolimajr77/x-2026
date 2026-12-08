@@ -6,6 +6,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { createTranslator } from 'next-intl'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
+import { addPack } from './helpers/pack'
 import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
@@ -116,9 +117,9 @@ test.beforeAll(async () => {
   await db(
     `insert into public.sales (id, organization_id, patient_id, service_id, kind, quantity,
        full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode,
-       client_request_id)
-     values ($1, $2, $3, $4, 'package', 10, 50000, 0, 50000, 5000, 'upfront', gen_random_uuid())`,
-    [SALE, ORG, MARINA, SERVICE],
+       client_request_id, service_pack_id)
+     values ($1, $2, $3, $4, 'package', 10, 50000, 0, 50000, 5000, 'upfront', gen_random_uuid(), $5)`,
+    [SALE, ORG, MARINA, SERVICE, await addPack(ORG, SERVICE, 10, 50000)],
   )
   // A avulsa de Marina é futura: cobrança por vencer, para ela não virar "Vencido".
   await db(

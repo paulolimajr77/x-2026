@@ -251,6 +251,9 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
     </div>
   )
 
+  // Serviço de pacote sem pack ativo não avança nem guarda (1.33); o aviso fica no bloco "Packs".
+  const needsPack = step === 3 && clientErrors.packs === 'package_needs_pack'
+
   const submitLabel =
     mode === 'edit'
       ? pending
@@ -272,7 +275,7 @@ export function ServiceDialog({ mode, initial, status, headerSummary, ctx, onClo
           {t('wizard.back')}
         </Button>
       ) : null}
-      <Button type="submit" form={formId} disabled={pending}>
+      <Button type="submit" form={formId} disabled={pending || needsPack}>
         {submitLabel}
       </Button>
     </>

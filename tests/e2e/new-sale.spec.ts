@@ -52,7 +52,7 @@ test.beforeAll(async () => {
   await db('update public.organizations set max_users = 10 where id = $1', [ORG])
   await addTempPerson(PAULO)
   await addTempPerson(JOANA)
-  // Pacote de 5 com faixa de 130,00 por atendimento: 650,00 no total.
+  // 1.33: pacote fechado. Pack de 5 sessões por 650,00 (as faixas antigas não valem mais).
   await db(
     `insert into public.services (id, organization_id, name, duration_min, sells_single,
        sells_package, single_price_cents, package_discount_enabled)
@@ -60,8 +60,8 @@ test.beforeAll(async () => {
     [SERVICE, ORG],
   )
   await db(
-    `insert into public.service_package_tiers (organization_id, service_id, min_qty, unit_price_cents)
-     values ($1, $2, 5, 13000)`,
+    `insert into public.service_packs (organization_id, service_id, sessions, total_cents, sort)
+     values ($1, $2, 5, 65000, 0)`,
     [ORG, SERVICE],
   )
   await db(
@@ -110,10 +110,13 @@ test('vender Fisioterapia x 5 parcelado em 3, marcando às segundas, grava venda
   ).toBeDisabled()
   await service.selectOption({ label: 'Fisioterapia' })
 
-  await p.getByRole('button', { name: '5', exact: true }).click()
-  await expect(p.getByTestId('quantity-line')).toHaveText(
-    '5 atendimentos por 650,00 € = 130,00 € cada',
-  )
+  // 1.33: só o pack cadastrado, já marcado; o total é o valor do pack e não há "Outra quantidade".
+  await expect(
+    p.getByRole('radio', {
+      name: s.panel.packs.option.replace('{sessions}', '5').replace('{total}', '650,00 €'),
+    }),
+  ).toHaveAttribute('aria-checked', 'true')
+  await expect(p.getByTestId('sale-total')).toHaveText(/650,00\s€/)
 
   // Agendar agora: segundas às 09:00 com o Dr. Paulo.
   await p.getByRole('radio', { name: s.panel.now, exact: true }).click()
@@ -222,14 +225,9 @@ test('"Agendar agora" sem escolher o profissional (2 profissionais) não vende',
   expect(await salesCount()).toBe(before)
 })
 
-test('desconto apagado não é ignorado em silêncio', async ({ page }) => {
-  const before = await salesCount()
+// 1.33: no pacote não existe campo de desconto (substitui "desconto apagado não é ignorado").
+test('venda de pacote não tem campo nem botão de desconto', async ({ page }) => {
   const p = await openWithPackage(page)
-  await p.getByRole('button', { name: s.panel.changeDiscount, exact: true }).click()
-  await p.getByLabel(/^Desconto \(/).fill('')
-  await p.getByRole('button', { name: /^Registar / }).click()
-  await expect(
-    p.getByRole('alert').filter({ hasText: s.errors.invalidValue }).first(),
-  ).toBeVisible()
-  expect(await salesCount()).toBe(before)
+  await expect(p.getByRole('button', { name: s.panel.changeDiscount, exact: true })).toHaveCount(0)
+  await expect(p.getByLabel(/^Desconto \(/)).toHaveCount(0)
 })

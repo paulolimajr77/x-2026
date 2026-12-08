@@ -3,6 +3,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
+import { addPack } from './helpers/pack'
 import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
@@ -156,10 +157,10 @@ test('cabeçalho, telefone formatado, tabelas e botão Guardar', async ({ page }
   await table.getByRole('link', { name: m.colDate }).click()
   await expect(page).toHaveURL(/ordem=asc/)
   await page.goto(`/pacientes/${ID}?aba=finance`)
-  await expect(page.getByRole('table', { name: m.overdueTitle })).toContainText(
-    'Mensalidade antiga',
-  )
-  await expect(page.getByRole('heading', { name: m.upcomingTitle })).toBeVisible()
+  // O Financeiro virou faixas de linhas (1.37b): não há mais tabela nesta aba.
+  await expect(page.getByTestId('group-overdueTitle')).toContainText('Mensalidade antiga')
+  // Faixa vazia some (1.37b): só há uma vencida, então "A vencer" não aparece.
+  await expect(page.getByRole('heading', { name: m.upcomingTitle })).toHaveCount(0)
   await page.goto(`/pacientes/${ID}?editar=1`)
   await expect(page.getByRole('button', { name: m.save, exact: true })).toBeVisible()
   await clearRecord()
@@ -174,9 +175,16 @@ test('quadros com pacotes, contagens das abas, totais e olho no documento', asyn
     await db(
       `insert into public.sales (organization_id, patient_id, service_id, kind, quantity,
          full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode,
-         client_request_id)
-       values ($1, $2, $3, 'package', $4, 50000, 0, 50000, 1000, 'upfront', gen_random_uuid())`,
-      [ORG, ID, SERVICE, quantity],
+         client_request_id, service_pack_id)
+       values ($1, $2, $3, 'package', $4, 50000, 0, 50000, $5, 'upfront', gen_random_uuid(), $6)`,
+      [
+        ORG,
+        ID,
+        SERVICE,
+        quantity,
+        Math.floor(50000 / quantity),
+        await addPack(ORG, SERVICE, quantity, 50000),
+      ],
     )
   }
   await book('2027-02-01T09:00:00Z')

@@ -1,11 +1,13 @@
 'use client'
-// Packs prontos do serviço de pacote (tarefa 1.10c, parte C): sessões e valor de cada pack, com o
-// desconto calculado ao lado. Na Nova venda escolhe-se um e quantidade e valor vêm prontos.
+// Packs do serviço de pacote (tarefas 1.10c e 1.33): número de sessões e valor do pack, e só isso.
+// Ao lado, só como informação, o valor aproximado de cada sessão (a última leva os centavos que
+// sobram). Na Nova venda escolhe-se um pack e sessões e valor vêm prontos. Pelo menos um pack ligado.
 import { ArrowDown, ArrowUp, Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { PriceBreakdown } from '@/components/sales/price-breakdown'
+import { useState } from 'react'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { Button } from '@/components/ui/button'
-import { parseMoneyInput, type Currency, type MoneyLocale } from '@/lib/money'
+import { formatMoney, parseMoneyInput, type Currency, type MoneyLocale } from '@/lib/money'
 import { MAX_ACTIVE_PACKS } from '@/lib/services/packs'
 import type { DraftPack } from '@/lib/services/schema'
 import { Switch, TextInput } from './Inputs'
@@ -13,23 +15,18 @@ import { Switch, TextInput } from './Inputs'
 type Props = {
   packs: DraftPack[]
   onChange: (packs: DraftPack[]) => void
-  singleCents: number | null
   currency: Currency
   locale: MoneyLocale
   symbol: string
   error: string | null
 }
 
-export function PacksEditor({
-  packs,
-  onChange,
-  singleCents,
-  currency,
-  locale,
-  symbol,
-  error,
-}: Props) {
+export function PacksEditor({ packs, onChange, currency, locale, symbol, error }: Props) {
   const t = useTranslations('services.fields.packs')
+  // Desligar um pack pede confirmação (regra do dono, 05/12): guarda qual está sendo desligado.
+  const [turningOff, setTurningOff] = useState<number | null>(null)
+  // Remover um pack já guardado também pede confirmação; pack novo sai sem janela.
+  const [removing, setRemoving] = useState<number | null>(null)
   const set = (index: number, changes: Partial<DraftPack>) =>
     onChange(packs.map((p, i) => (i === index ? { ...p, ...changes } : p)))
   const move = (index: number, delta: -1 | 1) => {
@@ -38,6 +35,7 @@ export function PacksEditor({
     next.splice(index + delta, 0, item)
     onChange(next)
   }
+  const noActivePack = !packs.some((p) => p.active)
 
   return (
     <section className="flex flex-col gap-3" aria-label={t('title')} data-testid="packs-editor">
@@ -45,11 +43,18 @@ export function PacksEditor({
         <h5 className="text-sm font-semibold text-ink">{t('title')}</h5>
         <p className="text-xs text-muted-foreground">{t('hint')}</p>
       </div>
+      {noActivePack ? (
+        <p role="status" className="text-xs font-semibold text-warn">
+          {t('needPack')}
+        </p>
+      ) : null}
       {packs.map((pack, index) => {
         const sessions = /^\d{1,3}$/.test(pack.sessions.trim()) ? Number(pack.sessions) : NaN
         const total = parseMoneyInput(pack.total, locale)
-        const valid =
-          singleCents !== null && singleCents > 0 && sessions >= 2 && total !== null && total > 0
+        const perSession =
+          sessions >= 2 && total !== null && total > 0
+            ? formatMoney(Math.floor(total / sessions), currency, locale)
+            : null
         return (
           <div key={index} className="rounded-box border p-3" data-testid={`pack-${index}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -80,7 +85,9 @@ export function PacksEditor({
                   variant="link"
                   size="xs"
                   className="text-danger"
-                  onClick={() => onChange(packs.filter((_, i) => i !== index))}
+                  onClick={() =>
+                    pack.id ? setRemoving(index) : onChange(packs.filter((_, i) => i !== index))
+                  }
                 >
                   {t('remove')}
                 </Button>
@@ -104,25 +111,21 @@ export function PacksEditor({
                 name={`pack-total-${index}`}
               />
             </div>
+            {perSession ? (
+              <p
+                className="mt-2 text-xs text-muted-foreground"
+                data-testid={`pack-per-session-${index}`}
+              >
+                {t('perSession', { value: perSession })}
+              </p>
+            ) : null}
             <div className="mt-2">
               <Switch
                 label={t('active')}
                 checked={pack.active}
-                onChange={(active) => set(index, { active })}
+                onChange={(active) => (active ? set(index, { active }) : setTurningOff(index))}
               />
             </div>
-            {valid ? (
-              <PriceBreakdown
-                className="mt-2"
-                singleCents={singleCents}
-                qty={sessions}
-                totalCents={total}
-                currency={currency}
-                locale={locale}
-                source="pack"
-                testId={`pack-breakdown-${index}`}
-              />
-            ) : null}
           </div>
         )
       })}
@@ -142,6 +145,32 @@ export function PacksEditor({
           {t('add')}
         </Button>
       </div>
+      {removing !== null ? (
+        <ConfirmDialog
+          testId="pack-remove-confirm"
+          title={t('removeTitle')}
+          description={t('removeText')}
+          confirmLabel={t('removeConfirm')}
+          onClose={() => setRemoving(null)}
+          onConfirm={() => {
+            onChange(packs.filter((_, i) => i !== removing))
+            setRemoving(null)
+          }}
+        />
+      ) : null}
+      {turningOff !== null ? (
+        <ConfirmDialog
+          testId="pack-off-confirm"
+          title={t('offTitle')}
+          description={t('offText')}
+          confirmLabel={t('offConfirm')}
+          onClose={() => setTurningOff(null)}
+          onConfirm={() => {
+            set(turningOff, { active: false })
+            setTurningOff(null)
+          }}
+        />
+      ) : null}
     </section>
   )
 }

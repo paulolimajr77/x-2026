@@ -14,10 +14,9 @@ const ctx = {
     sellsPlan: true,
     planSessionsPerWeek: 2,
   },
-  tiers: [
-    { minQty: 5, unitCents: 13000 },
-    { minQty: 10, unitCents: 11000 },
-  ],
+  tiers: [],
+  // 1.33: pacote só se vende por pack cadastrado (valor cheio = valor do pack).
+  packs: [{ id: 'p5', sessions: 5, totalCents: 65000, active: true, sort: 0 }],
   terms: [
     { months: 1, monthlyPriceCents: 40000 },
     { months: 3, monthlyPriceCents: 38000 },
@@ -31,19 +30,20 @@ const pack = (extra: Partial<NewSaleInput> = {}): NewSaleInput => ({
   serviceId: SRV,
   kind: 'package',
   quantity: 5,
+  packId: 'p5',
   paymentMode: 'installments',
   installmentCount: 3,
   ...extra,
 })
 
 describe('buildSalePayload: pacote', () => {
-  it('pacote de 5 em 3 parcelas mensais: total das faixas e o centavo na última', () => {
+  it('pacote de 5 em 3 parcelas mensais: total do pack e o centavo na última', () => {
     const { sale, installments, appointments } = buildSalePayload(pack(), ctx)
     expect(sale).toMatchObject({
       kind: 'package',
       quantity: 5,
-      fullPriceCents: 75000,
-      discountCents: 10000,
+      fullPriceCents: 65000,
+      discountCents: 0,
       totalCents: 65000,
       unitPriceCents: 13000,
       paymentMode: 'installments',
@@ -96,29 +96,19 @@ describe('buildSalePayload: pacote', () => {
     expect(installments).toEqual([{ amountCents: 65000, dueDate: '2026-12-01' }])
   })
 
-  it('por atendimento: sem parcelas, e o valor de cada atendimento é o da faixa', () => {
+  it('por atendimento: sem parcelas, e o valor de cada atendimento é o do pack dividido', () => {
     const { sale, installments } = buildSalePayload(pack({ paymentMode: 'per_session' }), ctx)
     expect(installments).toEqual([])
     expect(sale.unitPriceCents).toBe(13000)
     expect(sale.paymentMode).toBe('per_session')
   })
 
-  it('desconto maior que o valor cheio: discount_exceeds_total; igual ao cheio zera e também', () => {
-    expect(() => buildSalePayload(pack({ discountCents: 80000 }), ctx)).toThrow(
-      'discount_exceeds_total',
+  it('pacote sem pack: pack_required; desconto em pacote: discount_not_allowed', () => {
+    expect(() => buildSalePayload(pack({ packId: null }), ctx)).toThrow('pack_required')
+    expect(() => buildSalePayload(pack({ discountCents: 1 }), ctx)).toThrow('discount_not_allowed')
+    expect(() => buildSalePayload(pack({ discountCents: 15000 }), ctx)).toThrow(
+      'discount_not_allowed',
     )
-    expect(() => buildSalePayload(pack({ discountCents: 75000 }), ctx)).toThrow(
-      'discount_exceeds_total',
-    )
-  })
-
-  it('desconto alterado muda o total e o valor por atendimento', () => {
-    const { sale, installments } = buildSalePayload(
-      pack({ discountCents: 15000, paymentMode: 'upfront' }),
-      ctx,
-    )
-    expect(sale).toMatchObject({ discountCents: 15000, totalCents: 60000, unitPriceCents: 12000 })
-    expect(installments[0].amountCents).toBe(60000)
   })
 
   it('quantidade fora de 1 a 999, serviço que não vende pacote e parcelas demais: recusa', () => {
@@ -270,8 +260,8 @@ describe('salePayloadToRpc', () => {
       service_id: SRV,
       kind: 'package',
       quantity: 5,
-      full_price_cents: 75000,
-      discount_cents: 10000,
+      full_price_cents: 65000,
+      discount_cents: 0,
       total_cents: 65000,
       unit_price_cents: 13000,
       payment_mode: 'installments',
@@ -286,11 +276,12 @@ describe('salePayloadToRpc', () => {
   })
 })
 
-describe('buildSalePayload: pacote preso ao profissional (1.10d)', () => {
+describe('buildSalePayload: sem preço por profissional (1.33 parte 2)', () => {
   const ANA = 'f0000000-0000-4000-8000-0000000000a2'
   const RUI = 'f0000000-0000-4000-8000-0000000000a3'
-  const BIA = 'f0000000-0000-4000-8000-0000000000a4'
-  const priced = {
+  // Sobras da 1.10d (preço próprio do Rui) que não podem mais mudar a venda. Vão em variáveis, não
+  // em literais, para o teste valer com ou sem os campos antigos nos tipos.
+  const stale = {
     ...ctx,
     packs: [{ id: 'p5', sessions: 5, totalCents: 60000, active: true, sort: 0 }],
     professionalRows: {
@@ -301,58 +292,32 @@ describe('buildSalePayload: pacote preso ao profissional (1.10d)', () => {
       packPrices: [{ packId: 'p5', userId: RUI, totalCents: 90000 }],
     },
   }
+  const sentBy = (professionalId: string | null) => ({ ...pack(), professionalId })
+  const rpcSale = (input: NewSaleInput): Record<string, unknown> =>
+    salePayloadToRpc(buildSalePayload(input, stale)).sale
 
-  it('serviço com preço por profissional exige o profissional', () => {
-    expect(() => buildSalePayload(pack({ packId: 'p5' }), priced)).toThrow(
-      'sale_professional_required',
-    )
-  })
-
-  it('profissional fora da lista é recusado', () => {
-    expect(() => buildSalePayload(pack({ packId: 'p5', professionalId: BIA }), priced)).toThrow(
-      'professional_not_in_service',
-    )
-  })
-
-  it('com o Rui: valor cheio pelo avulso dele e o pack dele; a venda fica presa a ele', () => {
-    const { sale } = buildSalePayload(pack({ packId: 'p5', professionalId: RUI }), priced)
+  it.each([
+    ['sem profissional', null],
+    ['com a Ana', ANA],
+    ['com o Rui', RUI],
+  ])('%s: vale o pack do serviço e a venda não fica presa a ninguém', (_name, who) => {
+    const sale = rpcSale(sentBy(who))
     expect(sale).toMatchObject({
-      fullPriceCents: 100000,
-      discountCents: 10000,
-      totalCents: 90000,
-      professionalUserId: RUI,
+      full_price_cents: 60000,
+      discount_cents: 0,
+      total_cents: 60000,
+      unit_price_cents: 12000,
     })
-    expect(
-      salePayloadToRpc(buildSalePayload(pack({ packId: 'p5', professionalId: RUI }), priced)).sale,
-    ).toMatchObject({ professional_user_id: RUI })
-  })
-
-  it('com a Ana (sem preço próprio): o do serviço e o do pack', () => {
-    const { sale } = buildSalePayload(pack({ packId: 'p5', professionalId: ANA }), priced)
-    expect(sale).toMatchObject({
-      fullPriceCents: 75000,
-      totalCents: 60000,
-      professionalUserId: ANA,
-    })
-  })
-
-  it('preço igual para todos: não prende (profissional vazio)', () => {
-    const same = {
-      ...priced,
-      professionalRows: {
-        professionals: [{ userId: ANA, singlePriceCents: null }],
-        packPrices: [],
-      },
-    }
-    expect(buildSalePayload(pack({ professionalId: ANA }), same).sale.professionalUserId).toBeNull()
+    expect(sale.professional_user_id ?? null).toBeNull()
   })
 
   it('plano nunca prende', () => {
-    expect(
-      buildSalePayload(
-        { ...pack(), kind: 'plan', planMonths: 1, paymentMode: 'upfront', professionalId: RUI },
-        priced,
-      ).sale.professionalUserId,
-    ).toBeNull()
+    const plan: NewSaleInput = {
+      ...sentBy(RUI),
+      kind: 'plan',
+      planMonths: 1,
+      paymentMode: 'upfront',
+    }
+    expect(rpcSale(plan).professional_user_id ?? null).toBeNull()
   })
 })
