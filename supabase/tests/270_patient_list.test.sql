@@ -169,7 +169,8 @@ select results_eq(
   $$ values ('Ana Retorno'::text), ('Beto Recente'), ('Carla Futuro'), ('Davi Sem Visita') $$,
   'Ativos: os quatro pacientes ativos e não arquivados, sem os de outra clínica');
 select results_eq(
-  $$ select * from public.patient_indicators(pg_temp.a()) $$,
+  $$ select active, need_return, with_appointments, new_this_month
+       from public.patient_indicators(pg_temp.a()) $$,
   $$ values (4, 2, 3, 5) $$,
   'indicadores do admin: ativos, retorno, com atendimentos e novos no mês');
 select is_empty(
@@ -257,7 +258,8 @@ select results_eq(
   $$ values ('Ana Retorno'::text), ('Davi Sem Visita') $$,
   'com "só os meus" a lista traz apenas os atendidos por ele ou cadastrados por ele');
 select results_eq(
-  $$ select * from public.patient_indicators(pg_temp.a()) $$,
+  $$ select active, need_return, with_appointments, new_this_month
+       from public.patient_indicators(pg_temp.a()) $$,
   $$ values (2, 1, 1, 2) $$,
   'os indicadores respeitam o mesmo alcance da lista');
 
