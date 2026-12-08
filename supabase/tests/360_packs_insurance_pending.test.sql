@@ -88,7 +88,8 @@ create function pg_temp.pilates_json() returns jsonb language sql immutable as $
 $$;
 grant execute on function pg_temp.pilates_json() to authenticated;
 
--- Venda de pacote do Pilates 10 à vista; p_extra troca ou acrescenta.
+-- Venda de pacote do Pilates 10 à vista; p_extra troca ou acrescenta. 1.33: a venda de pack é
+-- pelo valor do pack, sem desconto (full = total = valor do pack).
 create function pg_temp.sale_json(p_req text, p_extra jsonb default '{}')
 returns jsonb language sql immutable as $$
   select jsonb_build_object(
@@ -96,7 +97,7 @@ returns jsonb language sql immutable as $$
     'patient_id', 'f3600000-0000-4000-8000-0000000000a1',
     'service_id', 'e3600000-0000-4000-8000-0000000000a2',
     'kind', 'package', 'quantity', 5,
-    'full_price_cents', 35000, 'discount_cents', 5000, 'total_cents', 30000,
+    'full_price_cents', 30000, 'discount_cents', 0, 'total_cents', 30000,
     'unit_price_cents', 6000, 'payment_mode', 'upfront') || p_extra
 $$;
 grant execute on function pg_temp.sale_json(text, jsonb) to authenticated;
@@ -203,10 +204,12 @@ select is(
   (select string_agg(p.sessions || ':' || p.total_cents || ':' || p.active, ',' order by p.sort)
      from public.service_packs p where p.service_id = pg_temp.svc('a2')),
   '5:30000:true,10:55000:true', 'os dois packs ficam ativos, na ordem');
-select throws_like(
+-- 1.33: o teto "pack <= avulso x sessões" saiu (o pack é o preço; o avulso pode nem existir). O pack
+-- de 10 sobe para 950 € (acima de 70 € x 10) e é aceito; o "religar" mais abaixo o devolve a 550 €.
+select lives_ok(
   $$ select public.save_service(pg_temp.org('a'), pg_temp.pilates_json(), '[]', '[]',
-       '[{"sessions":5,"total_cents":36000,"sort":0}]') $$,
-  '%pack_above_full_price%', 'pack mais caro que avulso x sessões é recusado');
+       '[{"sessions":5,"total_cents":30000,"sort":0},{"sessions":10,"total_cents":95000,"sort":1}]') $$,
+  'pack mais caro que avulso x sessões é aceito (sem o teto)');
 select throws_like(
   $$ insert into public.service_packs (organization_id, service_id, sessions, total_cents)
      values (pg_temp.org('a'), pg_temp.svc('a3'), 5, 20000) $$,

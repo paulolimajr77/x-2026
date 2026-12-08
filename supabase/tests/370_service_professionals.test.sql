@@ -5,7 +5,7 @@
 -- acréscimo (public.sale_adjustments). Inclui isolamento A x B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(83);
+select plan(84);
 
 -- 1.27: este teste não é sobre o motivo. Quem muda para Falta ou Desmarcado sem um recebe "Outro";
 -- a regra do motivo é coberta pelo 350.
@@ -128,8 +128,8 @@ language sql immutable as $$
 $$;
 grant execute on function pg_temp.fisio_profs(bigint) to authenticated;
 
--- Venda de pacote do Fisio (5 sessões); p_extra troca ou acrescenta. Padrão: Rui, 600 € cheio,
--- 100 € de desconto, 2 parcelas de 250 €.
+-- Venda de pacote do Fisio (5 sessões); p_extra troca ou acrescenta. Padrão: Rui, pack de 500 €
+-- (1.33: valor cheio = total = valor do pack, sem desconto), 2 parcelas de 250 €.
 create function pg_temp.sale_json(p_req text, p_extra jsonb default '{}')
 returns jsonb language sql stable as $$
   select jsonb_build_object(
@@ -137,7 +137,7 @@ returns jsonb language sql stable as $$
     'patient_id', 'f3700000-0000-4000-8000-0000000000a1',
     'service_id', 'e3700000-0000-4000-8000-0000000000a1',
     'kind', 'package', 'quantity', 5,
-    'full_price_cents', 60000, 'discount_cents', 10000, 'total_cents', 50000,
+    'full_price_cents', 50000, 'discount_cents', 0, 'total_cents', 50000,
     'unit_price_cents', 10000, 'payment_mode', 'installments',
     'service_pack_id', pg_temp.pack('a1', 5),
     'professional_user_id', '37000000-0000-4000-8000-000000000003') || p_extra
@@ -225,10 +225,16 @@ select is(
   '30000,50000', 'o pack de 5 custa 300 € com a Ana e 500 € com o Rui');
 select ok(app.service_priced_per_professional(pg_temp.org('a'), pg_temp.svc('a1')),
   'Fisio tem preço por profissional');
-select throws_like(
+-- 1.33: sem o teto "pack <= avulso x sessões" (o pack é o preço); a Ana sobe para 310 € (acima de
+-- 60 € x 5) e é aceita; o preço de 300 € volta em seguida (as vendas abaixo são de 300 €).
+select lives_ok(
   $$ select public.save_service(pg_temp.org('a'), pg_temp.fisio_json(), '[]', '[]', null,
        pg_temp.fisio_profs(31000)) $$,
-  '%pack_above_full_price%', 'preço do pack acima de avulso do profissional x sessões é recusado');
+  'preço do pack acima de avulso do profissional x sessões é aceito (sem o teto)');
+select lives_ok(
+  $$ select public.save_service(pg_temp.org('a'), pg_temp.fisio_json(), '[]', '[]', null,
+       pg_temp.fisio_profs()) $$,
+  'e o preço da Ana volta a 300 €');
 select throws_like(
   $$ select public.save_service(pg_temp.org('a'), pg_temp.fisio_json(), '[]', '[]', null,
        '[{"user_id":"37000000-0000-4000-8000-000000000001","single_price_cents":null,"packs":[]}]') $$,
@@ -289,14 +295,16 @@ select throws_like(
 -- Venda presa ao profissional
 -- ===========================================================================
 select throws_like(
-  $$ select pg_temp.reg('01', '{"professional_user_id": null}') $$,
+  $$ select pg_temp.reg('01', '{"professional_user_id": null, "full_price_cents": 30000, "discount_cents": 0, "total_cents": 30000}',
+       '[{"amount_cents":30000,"due_date":"2027-01-04"}]') $$,
   '%sale_professional_required%', 'pacote de serviço com preço por profissional exige o profissional');
 select throws_like(
   $$ select pg_temp.reg('02', '{"full_price_cents": 30000, "discount_cents": 0, "total_cents": 30000}',
        '[{"amount_cents":30000,"due_date":"2027-01-04"}]') $$,
   '%price_mismatch%', 'venda com o preço de outro profissional é recusada');
 select throws_like(
-  $$ select pg_temp.reg('03', '{"professional_user_id": "37000000-0000-4000-8000-000000000005"}') $$,
+  $$ select pg_temp.reg('03', '{"professional_user_id": "37000000-0000-4000-8000-000000000005", "full_price_cents": 30000, "discount_cents": 0, "total_cents": 30000}',
+       '[{"amount_cents":30000,"due_date":"2027-01-04"}]') $$,
   '%professional_not_in_service%', 'venda com profissional que não faz o serviço é recusada');
 select lives_ok(
   $$ insert into keep select 'v1', pg_temp.reg('04') $$,
@@ -325,8 +333,9 @@ select lives_ok(
   $$ insert into keep select 'vp', public.register_sale(pg_temp.org('a'), jsonb_build_object(
        'client_request_id', 'ce370000-0000-4000-8000-0000000000f1',
        'patient_id', 'f3700000-0000-4000-8000-0000000000a1', 'service_id', pg_temp.svc('a2'),
-       'kind', 'package', 'quantity', 5, 'full_price_cents', 30000, 'discount_cents', 0,
-       'total_cents', 30000, 'unit_price_cents', 6000, 'payment_mode', 'per_session',
+       'kind', 'package', 'quantity', 5, 'full_price_cents', 25000, 'discount_cents', 0,
+       'total_cents', 25000, 'unit_price_cents', 5000, 'payment_mode', 'per_session',
+       'service_pack_id', pg_temp.pack('a2', 5),
        'professional_user_id', pg_temp.u('03')), '[]', '[]') $$,
   'venda de pacote do Pilates é gravada');
 select is((select s.professional_user_id from public.sales s where s.id = pg_temp.k('vp')),
@@ -472,7 +481,7 @@ select is(
      from public.sale_amounts(pg_temp.org('a'), pg_temp.k('v4')) a),
   '6000:6000,pending', 'cada sessão passa a 60 €, inclusive o pendente já lançado');
 
--- Valor por sessão que zeraria: recusado; o resto da divisão não some do total.
+-- Valor por sessão que zeraria: recusado; o resto da divisão fica no total (1.33: não é cortado).
 select throws_like(
   $$ select public.change_sale_professional(pg_temp.org('a'), pg_temp.k('v4'), pg_temp.u('02'),
        4, 'Valor pequeno demais', pg_temp.sale_at(pg_temp.k('v4'))) $$,
@@ -484,7 +493,7 @@ select lives_ok(
 select is(
   (select a.total_cents || ':' || a.unit_price_cents
      from public.sale_amounts(pg_temp.org('a'), pg_temp.k('v4')) a),
-  '30000:6000', 'o total gravado é o que será cobrado (60 € x 5)');
+  '30004:6000', 'o total fica exato (300,04); a sobra vai para a última sessão, não some');
 
 -- Quem troca sem ver valores: só o profissional, nunca o valor.
 reset role;
