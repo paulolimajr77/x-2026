@@ -1903,7 +1903,18 @@
       "count_sales": "{count, plural, =0 {Nenhuma venda} one {# venda} other {# vendas}}",
       "cancelReason": "Paciente excluído",
       "insuranceWithNumber": "{insurance} · Nº {number}",
-      "charge_pending": "Cobrança a definir"
+      "charge_pending": "Cobrança a definir",
+      "openRow": "Abrir: {what}",
+      "print_appointments": "Imprimir atendimentos",
+      "print_finance": "Imprimir extrato financeiro",
+      "print_sales": "Imprimir relatório de vendas",
+      "printHint": "Abre uma página para imprimir. A impressão fica registrada.",
+      "status_sale_paid": "Paga",
+      "status_sale_open": "Em aberto",
+      "status_sale_cancelled": "Cancelada",
+      "printNow": "Imprimir",
+      "printedAt": "Impresso em {when}",
+      "status_sale_no_charge": "Sem cobrança"
     },
     "return": {
       "breadcrumb": "Atendimento / Pacientes / Precisam de retorno",
@@ -2663,7 +2674,8 @@
       "notes": "Observações",
       "counter": "{count}/{max}",
       "saveIncome": "Salvar receita",
-      "saveExpense": "Salvar despesa"
+      "saveExpense": "Salvar despesa",
+      "forSale": "Lançamento da venda de {patient}."
     },
     "markPaid": {
       "method": "Forma de pagamento"
@@ -2727,7 +2739,9 @@
       "entryNotPaid": "Esse lançamento não está pago, então não há o que voltar.",
       "receiptUnavailable": "Não foi possível gerar o recibo deste lançamento.",
       "noContact": "Este paciente não tem telefone cadastrado.",
-      "popupBlocked": "O navegador bloqueou a nova aba. Permita janelas desta página e tente de novo."
+      "popupBlocked": "O navegador bloqueou a nova aba. Permita janelas desta página e tente de novo.",
+      "salePatientMismatch": "O lançamento da venda tem de ser do paciente dela.",
+      "saleCancelled": "A venda foi cancelada: não recebe lançamento novo."
     },
     "reopen": {
       "title": "Voltar para pendente?",
@@ -2795,6 +2809,16 @@
       "support": "Suporte da plataforma",
       "fromSale": "pela venda",
       "fromAppointment": "pelo agendamento"
+    },
+    "entry": {
+      "title": "Lançamento",
+      "close": "Fechar",
+      "loading": "Carregando o lançamento…",
+      "amount": "Valor",
+      "due": "Vencimento",
+      "status": "Situação",
+      "paidOn": "Recebido em {date}",
+      "pending": "Pendente"
     }
   },
   "sales": {
@@ -2901,7 +2925,41 @@
         "adjustmentsTitle": "Ajustes da venda",
         "adjustmentProfessional": "Profissional: {from} → {to}",
         "adjustmentTotal": "Total: {from} → {to}",
-        "unknownPerson": "Pessoa não identificada"
+        "unknownPerson": "Pessoa não identificada",
+        "numbers": {
+          "open": "Falta receber",
+          "received": "Recebido",
+          "total": "Total",
+          "remaining": "Atendimentos restantes",
+          "editTotal": "Editar o total da venda",
+          "editRemaining": "Editar as sessões da venda"
+        },
+        "tabs": {
+          "appointments": "Atendimentos",
+          "payments": "Pagamentos",
+          "summary": "Resumo",
+          "history": "Histórico"
+        },
+        "menu": {
+          "print": "Imprimir",
+          "printHint": "Abre a venda numa página para imprimir.",
+          "viewPatient": "Ver paciente",
+          "viewPatientHint": "Abre a ficha do paciente.",
+          "changeProfessionalHint": "Passa o pacote para outro profissional, com justificativa.",
+          "cancelSaleHint": "Cancela a venda; os pendentes deixam de ser cobrados."
+        },
+        "schedule": "Agendar",
+        "register": "Registrar {amount}",
+        "newAppointment": "Novo atendimento",
+        "newEntry": "Novo lançamento",
+        "paymentsEmpty": "Nenhum lançamento nesta venda.",
+        "historyEmpty": "Nenhum ajuste nesta venda.",
+        "adjusted": "Venda ajustada.",
+        "adjustmentQuantity": "Sessões: {from} → {to}",
+        "fullPrice": "Valor cheio",
+        "discount": "Desconto",
+        "paymentMode": "Cobrança",
+        "paymentMethod": "Forma de pagamento"
       },
       "cancel": {
         "title": "Cancelar venda",
@@ -3094,7 +3152,10 @@
       "pendingTooSmall": "Com esse total, alguma parcela em aberto ficaria zerada. Ajuste o valor.",
       "saleChanged": "Esta venda foi alterada por outra pessoa. Feche e abra de novo.",
       "saleNotBound": "Esta venda não está presa a um profissional.",
-      "invalidTotal": "Informe um total maior que zero."
+      "invalidTotal": "Informe um total maior que zero.",
+      "quantityBelowUsed": "As sessões não podem ficar abaixo das já usadas ou agendadas.",
+      "planQuantityLocked": "No plano só o total pode mudar.",
+      "nothingToChange": "Nada mudou: altere o valor antes de confirmar."
     },
     "changeProfessional": {
       "title": "Trocar o profissional do pacote",
@@ -3108,6 +3169,20 @@
       "effectAppointments": "{count, plural, =0 {Nenhum atendimento futuro muda.} one {# atendimento futuro passa para {name}.} other {# atendimentos futuros passam para {name}.}}",
       "effectOpen": "O que falta pagar passa de {from} para {to}.",
       "confirm": "Trocar profissional"
+    },
+    "adjust": {
+      "titleTotal": "Editar o total da venda",
+      "titleQuantity": "Editar as sessões da venda",
+      "textTotal": "O novo total vale só para o que falta pagar. O que já foi recebido não muda.",
+      "textQuantity": "As sessões não podem ficar abaixo das já usadas ou agendadas.",
+      "total": "Novo total",
+      "quantity": "Sessões da venda",
+      "minQuantity": "Mínimo: {count} (já usadas ou agendadas).",
+      "reason": "Justificativa (obrigatória)",
+      "reasonPlaceholder": "Ex.: sessão extra combinada, desconto concedido",
+      "effectOpen": "O que falta pagar passa de {from} para {to}.",
+      "effectQuantity": "As sessões passam de {from} para {to}.",
+      "confirm": "Salvar ajuste"
     }
   },
   "patientImport": {

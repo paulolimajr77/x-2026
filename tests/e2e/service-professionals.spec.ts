@@ -103,6 +103,11 @@ async function login(page: Page, email = ADMIN.email) {
 }
 
 const top = (page: Page) => page.getByTestId('side-panel').last()
+// Ações do painel da venda no menu "…" (1.29).
+async function openMenu(page: Page, item: string) {
+  await page.getByTestId('sale-panel').getByRole('button', { name: ptPT.shell.moreActions }).click()
+  await page.getByRole('menuitem').filter({ hasText: item }).click()
+}
 // Valor de uma linha do painel da venda (dt = rótulo, dd = valor). O nome do profissional
 // também pode aparecer em "Responsável pela venda", por isso o teste mira a linha certa.
 const saleRow = (panel: Locator, label: string) =>
@@ -207,8 +212,9 @@ test('Administrador troca o profissional com justificativa e valor novo; o paine
   await page.goto('/vendas')
   await page.getByRole('button', { name: sl.table.openSale.replace('{service}', 'Fisio') }).click()
   const panel = page.getByTestId('sale-panel')
+  await panel.getByRole('tab', { name: sl.panel.tabs.summary }).click()
   await expect(saleRow(panel, sl.panel.professional)).toHaveText('Rui Lima')
-  await panel.getByRole('button', { name: sl.panel.changeProfessional }).click()
+  await openMenu(page, sl.panel.changeProfessional)
   const dialog = page.getByTestId('change-professional-dialog')
   await expect(dialog).toBeVisible()
   await expect(dialog.getByLabel(cp.to)).toHaveValue(ANA.userId)
@@ -221,7 +227,9 @@ test('Administrador troca o profissional com justificativa e valor novo; o paine
   await dialog.getByRole('button', { name: cp.confirm, exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await expect(panel.getByText(sl.panel.professionalChanged)).toBeVisible()
+  await panel.getByRole('tab', { name: sl.panel.tabs.summary }).click()
   await expect(saleRow(panel, sl.panel.professional)).toHaveText('Ana Costa')
+  await panel.getByRole('tab', { name: sl.panel.tabs.history }).click()
   const adjustments = panel.getByTestId('sale-adjustments')
   await expect(adjustments).toContainText(
     sl.panel.adjustmentProfessional.replace('{from}', 'Rui Lima').replace('{to}', 'Ana Costa'),
@@ -240,8 +248,13 @@ test('quem não tem a permissão não vê "Trocar profissional"', async ({ page 
   await page.goto('/vendas')
   await page.getByRole('button', { name: sl.table.openSale.replace('{service}', 'Fisio') }).click()
   const panel = page.getByTestId('sale-panel')
+  await panel.getByRole('tab', { name: sl.panel.tabs.summary }).click()
   await expect(saleRow(panel, sl.panel.professional)).toHaveText('Ana Costa')
-  await expect(panel.getByRole('button', { name: sl.panel.changeProfessional })).toHaveCount(0)
+  await panel.getByRole('button', { name: ptPT.shell.moreActions }).click()
+  await expect(page.getByRole('menuitem').filter({ hasText: sl.panel.menu.print })).toBeVisible()
+  await expect(
+    page.getByRole('menuitem').filter({ hasText: sl.panel.changeProfessional }),
+  ).toHaveCount(0)
 })
 
 test('janela da troca cabe no celular (390 px)', async ({ browser, baseURL }) => {
@@ -253,10 +266,7 @@ test('janela da troca cabe no celular (390 px)', async ({ browser, baseURL }) =>
     .getByRole('button', { name: sl.table.openSale.replace('{service}', 'Fisio') })
     .first()
     .click()
-  await page
-    .getByTestId('sale-panel')
-    .getByRole('button', { name: sl.panel.changeProfessional })
-    .click()
+  await openMenu(page, sl.panel.changeProfessional)
   const dialog = page.getByTestId('change-professional-dialog')
   await expect(dialog).toBeVisible()
   const box = await dialog.boundingBox()

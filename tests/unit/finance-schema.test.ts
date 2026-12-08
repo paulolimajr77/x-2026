@@ -62,6 +62,19 @@ describe('readEntryForm', () => {
     expect(parsed({ ...base, patient_id: '' }, 'income').patientId).toBeNull()
   })
 
+  it('venda ligada (Novo lançamento do painel da venda): só em receita, com paciente', () => {
+    const SALE = 'd0000000-0000-4000-8000-00000000000d'
+    const income = parsed({ ...base, patient_id: PATIENT, sale_id: SALE }, 'income')
+    expect(income.saleId).toBe(SALE)
+    expect(rows(income, 'income')[0]).toMatchObject({ patient_id: PATIENT, sale_id: SALE })
+    expect(parsed({ ...base, patient_id: PATIENT, sale_id: SALE })).not.toHaveProperty('saleId')
+    expect(parsed(base, 'income')).not.toHaveProperty('saleId')
+    const bad = read({ ...base, patient_id: PATIENT, sale_id: 'x' }, 'income')
+    expect(bad.ok ? {} : bad.fieldErrors).toMatchObject({ sale_id: 'invalidReference' })
+    const noPatient = read({ ...base, sale_id: SALE }, 'income')
+    expect(noPatient.ok ? {} : noPatient.fieldErrors).toMatchObject({ patient_id: 'required' })
+  })
+
   it('recusa valor zero, negativo ou ilegível, e os campos obrigatórios', () => {
     for (const amount of ['0', '0,00', '-5', 'abc', '']) {
       expect(errors({ ...base, amount }).amount, amount).toBe('invalidAmount')
@@ -119,6 +132,7 @@ describe('newEntryRows', () => {
         paid_at: null,
         paid_method: null,
         patient_id: null,
+        sale_id: null,
         supplier_name: null,
         installment_number: null,
         installment_count: null,

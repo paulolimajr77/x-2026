@@ -1,4 +1,5 @@
 'use client'
+import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
 // Vendas (doc 12 §6/§51). Cabeçalho com "Nova venda" e "Ver planos acabando", cartões-filtro e
 // seletor de mês, busca por paciente, abas de pacotes e planos, tabela e o painel da venda.
 // A clínica vem do desenho do servidor (ClinicScope); nenhum parâmetro escolhe clínica.
@@ -36,6 +37,7 @@ export function SalesView({
   canEdit,
   canCancel,
   options,
+  scheduleOptions = null,
   money: format,
 }: {
   sales: SalesRow[]
@@ -50,6 +52,7 @@ export function SalesView({
   canCancel: boolean
   /** Nulo = quem vê a lista não registra vendas. */
   options: SaleOptions | null
+  scheduleOptions?: ScheduleOptions | null
   money: Money
 }) {
   const t = useTranslations('sales.list')
@@ -223,6 +226,7 @@ export function SalesView({
           format={format}
           canEdit={canEdit}
           canCancel={canCancel}
+          scheduleOptions={scheduleOptions}
           onClose={() => setOpenId(null)}
           onSaved={() => router.refresh()}
           onCancelled={() => {
