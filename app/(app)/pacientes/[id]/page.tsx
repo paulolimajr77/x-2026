@@ -11,6 +11,7 @@ import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
 import { readPatientEdit } from '@/lib/patients/edit-data'
+import type { FinanceEntryRow, FinanceGroupKey } from '@/lib/patients/finance-groups'
 import { maskTaxId } from '@/lib/patients/mask'
 import { activePackages, daysBetween } from '@/lib/patients/packages'
 import { formatPhone } from '@/lib/patients/phone'
@@ -170,9 +171,11 @@ export default async function PatientRecordPage({
   let rows: { id: string; cells: string[]; status: string; hint?: string; reason?: string }[] = []
   // Contagem mostrada no topo da aba; nula quando a lista é parcial.
   let total: number | null = null
-  // Totais e contagens dos grupos vêm do banco inteiro, não das linhas mostradas.
-  const totals: { overdueTitle?: string; upcomingTitle?: string; settledTitle?: string } = {}
-  const counts: { overdueTitle?: number; upcomingTitle?: number; settledTitle?: number } = {}
+  // Totais e contagens das faixas vêm do banco inteiro, não das linhas mostradas.
+  const totals: Partial<Record<FinanceGroupKey, string>> = {}
+  const counts: Partial<Record<FinanceGroupKey, number>> = {}
+  // O Financeiro tem linha própria (descrição, vencimento, recebimento e valor), não colunas.
+  let financeRows: FinanceEntryRow[] = []
   let truncated = false
   const saleRows: Record<string, SalesRow> = {}
   if (tab === 'appointments') {
@@ -229,7 +232,10 @@ export default async function PatientRecordPage({
     const entries = () =>
       db
         .from('finance_entries')
-        .select('id, description, amount_cents, due_date, status', { count: 'exact' })
+        .select(
+          'id, description, amount_cents, due_date, status, paid_at, appointment_id, sale_id',
+          { count: 'exact' },
+        )
         .eq('organization_id', org.id)
         .eq('patient_id', id)
         .eq('kind', 'income')
@@ -242,14 +248,15 @@ export default async function PatientRecordPage({
     if (others.error) fail('o financeiro', others.error.message)
     total = (open.count ?? 0) + (others.count ?? 0)
     const overdueCents = summary.finance_overdue_cents ?? 0
-    totals.overdueTitle = money(overdueCents)
-    totals.upcomingTitle = money((summary.finance_open_cents ?? 0) - overdueCents)
-    counts.overdueTitle = summary.finance_overdue_count ?? 0
-    counts.upcomingTitle = (open.count ?? 0) - counts.overdueTitle
-    counts.settledTitle = others.count ?? 0
-    // Total das recebidas só quando todas vieram (nunca a soma de uma lista cortada).
+    const overdueCount = summary.finance_overdue_count ?? 0
+    totals.overdue = money(overdueCents)
+    totals.upcoming = money((summary.finance_open_cents ?? 0) - overdueCents)
+    counts.overdue = overdueCount
+    counts.upcoming = (open.count ?? 0) - overdueCount
+    counts.paid = others.count ?? 0
+    // Total das pagas só quando todas vieram (nunca a soma de uma lista cortada).
     if ((others.count ?? 0) <= LIMIT) {
-      totals.settledTitle = money(
+      totals.paid = money(
         (others.data ?? [])
           .filter((f) => f.status === 'paid')
           .reduce((sum, f) => sum + Number(f.amount_cents), 0),
@@ -257,20 +264,31 @@ export default async function PatientRecordPage({
     }
     truncated = (open.count ?? 0) > LIMIT || (others.count ?? 0) > LIMIT
     const pendingEntries = open.data ?? []
-    rows = [...pendingEntries, ...(others.data ?? [])].map((f) => ({
+    financeRows = [...pendingEntries, ...(others.data ?? [])].map((f) => ({
       id: f.id as string,
-      cells: [day(f.due_date as string), money(f.amount_cents as number), f.description as string],
-      status:
-        f.status === 'pending' && (f.due_date as string) < today ? 'overdue' : (f.status as string),
+      description: f.description as string,
+      amount: money(f.amount_cents as number),
+      dueDate: f.due_date as string,
+      due: day(f.due_date as string),
+      // O recebimento é hora: mostrado no fuso da clínica.
+      paidOn: f.paid_at ? fullDay.format(new Date(f.paid_at as string)) : null,
+      status: f.status as FinanceEntryRow['status'],
+      single: Boolean(f.appointment_id) && !f.sale_id,
     }))
   } else if (tab === 'sales') {
     // A situação vem do banco (app.sale_payment_status), a mesma da lista de vendas (1.29).
     const list = await db.rpc('patient_sales', { p_org: org.id, p_patient_id: id })
     if (list.error) fail('as vendas', list.error.message)
     const all = (list.data ?? []) as PatientSaleRow[]
-    total = all.length
+    // A coluna Data é ordenável na ficha (1.37b): a ordem vale para a lista da aba.
+    const sorted = [...all].sort((a, b) =>
+      state.order === 'asc'
+        ? a.sold_on.localeCompare(b.sold_on)
+        : b.sold_on.localeCompare(a.sold_on),
+    )
+    total = sorted.length
     truncated = total > LIMIT
-    const shown = all.slice(0, LIMIT)
+    const shown = sorted.slice(0, LIMIT)
     rows = shown.map((s) => ({
       id: s.sale_id,
       cells: [
@@ -466,6 +484,8 @@ export default async function PatientRecordPage({
           tabs={allowedTabs}
           tab={tab}
           rows={rows}
+          financeRows={financeRows}
+          today={today}
           openAppointments={openAppointments}
           order={state.order}
           tabAction={
