@@ -41,11 +41,15 @@ const noSidewaysScroll = (page: Page) =>
     .toBeLessThanOrEqual(0)
 
 async function login(page: Page) {
+  // O nome da clínica some no celular: entra no tamanho de computador e volta ao do teste.
+  const size = page.viewportSize()
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/login')
   await page.locator('input[type="email"]').fill(ADMIN.email)
   await page.locator('input[type="password"]').fill(DEV_PASSWORD)
   await page.locator('button[type="submit"]').first().click()
-  await expect(page.getByTestId('active-clinic-name')).toBeVisible()
+  await expect(page.getByTestId('active-clinic-name')).toBeVisible({ timeout: 30_000 })
+  await page.setViewportSize(size ?? { width: 1440, height: 900 })
 }
 
 async function cleanup() {
