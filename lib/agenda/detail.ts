@@ -1,7 +1,8 @@
 // SÓ SERVIDOR. O que o painel do atendimento mostra (doc 12 §29b), lido com o cliente da sessão e
 // SEMPRE filtrado pela clínica ativa conferida no servidor (a RLS confere de novo). O valor só é
-// lido para quem tem finance.view ou patients.finance_view; para os demais vai só o tipo de
-// cobrança e se está pendente ou paga.
+// lido para quem tem finance.view ou patients.finance_view, pela função appointment_prices (as
+// colunas de preço não são legíveis pela API, 1.32c); para os demais vai só o tipo de cobrança e
+// se está pendente ou paga.
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { CategoryOption, MethodOption, Money } from '@/components/finance/shared'
@@ -89,10 +90,6 @@ type Row = {
   duration_min: number
   status: AppointmentStatus
   charge_kind: ChargeKind
-  price_cents?: number | null
-  price_note?: string | null
-  price_changed_by?: string | null
-  price_changed_at?: string | null
   sale_id: string | null
   sales_owner_user_id: string | null
   notes: string | null
@@ -104,13 +101,19 @@ type Row = {
   reason: { label: string } | null
 }
 
+/** Linha de public.appointment_prices (só volta para quem vê valores). */
+type PriceRow = {
+  id: string
+  price_cents: number | null
+  price_note: string | null
+  price_changed_by: string | null
+  price_changed_at: string | null
+}
+
 type Person = { user_id: string; display_name: string | null; status: string }
 
 const COLUMNS =
   'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, sales_owner_user_id, notes, updated_at, status_changed_at, status_changed_by, status_changed_origin, status_reason, reason:appointment_status_reasons(label)'
-
-/** Só para quem vê valores: o preço e, se saiu da tabela, quem mudou e por quê (1.32-I). */
-const MONEY_COLUMNS = 'price_cents, price_note, price_changed_by, price_changed_at'
 
 function fail(what: string, error: { message: string }): never {
   throw new Error(`Atendimento: falha ao ler ${what}: ${error.message}`)
@@ -132,7 +135,7 @@ export async function loadAppointmentDetail(
   const seeMoney = grants.has('finance.view') || grants.has('patients.finance_view')
   const found = await db
     .from('appointments')
-    .select(seeMoney ? `${COLUMNS}, ${MONEY_COLUMNS}` : COLUMNS)
+    .select(COLUMNS)
     .eq('id', appointmentId)
     .eq('organization_id', org.id)
     .maybeSingle()
@@ -149,7 +152,7 @@ export async function loadAppointmentDetail(
     ? grants.get('agenda.change_status')?.level
     : undefined
 
-  const [labels, service, room, directory, chargeStatus, entryRead, options, sessionRead] =
+  const [labels, service, room, directory, chargeStatus, entryRead, options, sessionRead, prices] =
     await Promise.all([
       db.rpc('patient_labels', { p_org: org.id, p_ids: [row.patient_id] }),
       db
@@ -180,6 +183,8 @@ export async function loadAppointmentDetail(
       row.charge_kind === 'package' && row.sale_id !== null
         ? db.rpc('session_numbers', { p_org: org.id, p_appointment_ids: [row.id] })
         : null,
+      // Só para quem vê valores: o preço e, se saiu da tabela, quem mudou e por quê (1.32-I).
+      seeMoney ? db.rpc('appointment_prices', { p_org: org.id, p_ids: [row.id] }) : null,
     ])
   if (labels.error) fail('o paciente', labels.error)
   if (service.error) fail('o serviço', service.error)
@@ -187,6 +192,10 @@ export async function loadAppointmentDetail(
   if (directory.error) fail('a equipe', directory.error)
   if (chargeStatus.error) fail('a situação da cobrança', chargeStatus.error)
   if (entryRead?.error) fail('o lançamento', entryRead.error)
+  if (prices?.error) fail('o preço', prices.error)
+  const price = seeMoney
+    ? (((prices?.data ?? []) as PriceRow[]).find((p) => p.id === row.id) ?? null)
+    : null
   // A conta da sessão não derruba o painel: sem ela o atendimento aparece só como "Pacote".
   if (sessionRead?.error) {
     logError(new Error(`agenda: sessão do pacote: ${sessionRead.error.message}`), {
@@ -224,7 +233,7 @@ export async function loadAppointmentDetail(
 
   // Nomes de quem trocou a situação e de quem tirou o preço da tabela (1.32-I), inclusive de quem
   // já saiu da equipe; pelo leitor de nomes (memberships só mostra a própria linha).
-  const priceAuthorId = seeMoney && row.price_changed_at ? (row.price_changed_by ?? null) : null
+  const priceAuthorId = price?.price_changed_at ? (price.price_changed_by ?? null) : null
   const nameIds = [row.status_changed_by, priceAuthorId].filter((id): id is string => !!id)
   const names = nameIds.length > 0 ? await readMemberNames(db, org.id, nameIds) : null
   const author = row.status_changed_by ? names?.get(row.status_changed_by) : undefined
@@ -292,16 +301,15 @@ export async function loadAppointmentDetail(
     saleId: row.sale_id,
     chargeStatus: (chargeStatus.data as EntryStatus | null) || null,
     seeMoney,
-    priceCents: seeMoney ? (entry?.amountCents ?? row.price_cents ?? null) : null,
-    ownPriceCents: seeMoney ? (row.price_cents ?? null) : null,
-    priceChange:
-      seeMoney && row.price_changed_at
-        ? {
-            at: row.price_changed_at,
-            byName: priceAuthor?.name ?? unknown.professional,
-            note: row.price_note ?? null,
-          }
-        : null,
+    priceCents: seeMoney ? (entry?.amountCents ?? price?.price_cents ?? null) : null,
+    ownPriceCents: price?.price_cents ?? null,
+    priceChange: price?.price_changed_at
+      ? {
+          at: price.price_changed_at,
+          byName: priceAuthor?.name ?? unknown.professional,
+          note: price.price_note ?? null,
+        }
+      : null,
     entry,
     salesOwner: row.sales_owner_user_id
       ? { id: row.sales_owner_user_id, name: nameOf(row.sales_owner_user_id) }
