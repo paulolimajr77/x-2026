@@ -33,7 +33,7 @@ import {
   getRoomOccupancy,
   type ChargeChoice,
   type RoomUse,
-} from '@/lib/agenda/actions'
+} from '@/lib/agenda/schedule-actions'
 import { courtesyChoice, suggestedCharge } from '@/lib/agenda/charge'
 import {
   priceOverrideStep,

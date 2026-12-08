@@ -9,12 +9,8 @@ import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useViewport } from '@/hooks/use-viewport'
-import {
-  moveAppointment,
-  setDefaultAgendaView,
-  type AgendaActionError,
-  type MoveResult,
-} from '@/lib/agenda/actions'
+import { moveAppointment, type MoveResult } from '@/lib/agenda/edit-actions'
+import { setDefaultAgendaView, type AgendaActionError } from '@/lib/agenda/view-actions'
 import { blocksOn, moveTarget, type MoveTarget } from '@/lib/agenda/grid-move'
 import type { AgendaView } from '@/lib/agenda/range'
 import type { AgendaAppointment, AgendaData } from '@/lib/agenda/read'

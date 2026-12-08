@@ -15,7 +15,7 @@ import {
   getAppointmentSaleOptions,
   moveAppointmentToSale,
   type PackageOption,
-} from '@/lib/agenda/actions'
+} from '@/lib/agenda/sale-link-actions'
 import type { AppointmentDetail } from '@/lib/agenda/detail'
 import { packageImpact } from '@/lib/agenda/package-impact'
 import { getSaleOptionsForAppointment } from '@/lib/sales/actions'

@@ -1,7 +1,11 @@
 // createAppointment: avisos antes de gravar, a clínica ativa, a cobrança conferida no servidor e
 // os erros do banco como texto de tela.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createAppointment, getChargeOptions, getRoomOccupancy } from '@/lib/agenda/actions'
+import {
+  createAppointment,
+  getChargeOptions,
+  getRoomOccupancy,
+} from '@/lib/agenda/schedule-actions'
 import { INITIAL_APPOINTMENT_STATE } from '@/lib/agenda/schema'
 import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
