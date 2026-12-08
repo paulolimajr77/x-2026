@@ -153,7 +153,8 @@ test('clicar no horário livre abre preenchido; o pacote vem sugerido; avulsa ge
   )
 
   await p.getByRole('radio', { name: s.charge.single }).click()
-  await expect(p.getByLabel('Valor (€)', { exact: true })).toHaveValue('150,00')
+  // 1.32-I: o preço de tabela aparece só para leitura.
+  await expect(p.getByTestId('schedule-price-value')).toHaveText('150,00 €')
   await submit(page).click()
   await expect(panel(page)).toBeHidden()
   await expect(page.getByText(s.created)).toBeVisible()
@@ -234,7 +235,9 @@ test('o profissional agenda pela lista de pacientes, só para si, no celular', a
   await p.getByLabel(s.when.date, { exact: true }).fill('2027-03-17')
   await p.getByLabel(s.when.start, { exact: true }).fill('09:00')
   await p.getByRole('radio', { name: s.charge.single }).click()
-  await p.getByLabel('Valor (€)', { exact: true }).fill('80')
+  // 1.32-I: o Profissional não tem agenda.price_override: vale o preço de tabela, só leitura.
+  await expect(p.getByTestId('schedule-price-value')).toHaveText('150,00 €')
+  await expect(p.getByRole('button', { name: s.charge.changePrice, exact: true })).toHaveCount(0)
   // Mais opções: lançar já como Falta.
   await p.getByRole('button', { name: s.more, exact: true }).click()
   await p.getByRole('radio', { name: ptPT.agenda.status.no_show, exact: true }).click()
@@ -252,6 +255,6 @@ test('o profissional agenda pela lista de pacientes, só para si, no celular', a
       where organization_id = $1 and patient_id = $2 and starts_at = '2027-03-17T09:00:00Z'`,
     [ORG, OTHER],
   )
-  expect(rows).toEqual([{ status: 'no_show', price_cents: '8000' }])
-  expect(await entriesOn('2027-03-17')).toEqual([{ amount_cents: '8000', status: 'pending' }])
+  expect(rows).toEqual([{ status: 'no_show', price_cents: '15000' }])
+  expect(await entriesOn('2027-03-17')).toEqual([{ amount_cents: '15000', status: 'pending' }])
 })

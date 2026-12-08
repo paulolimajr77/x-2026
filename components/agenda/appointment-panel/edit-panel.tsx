@@ -1,7 +1,8 @@
 'use client'
 // "Editar atendimento" (doc 12 §29b): o paciente está travado; trocar o serviço ou a cobrança
 // atualiza o lançamento pendente. Com a cobrança paga, serviço e cobrança não mudam. Quem não vê o
-// financeiro não recebe o valor atual: deixar o campo vazio o mantém.
+// financeiro não recebe o valor atual: deixar o campo vazio o mantém. O avulso vem da tabela e fica
+// só para leitura; com "Alterar o preço do atendimento" abre o campo e a justificativa (1.32-I).
 import { useTranslations } from 'next-intl'
 import { useActionState, useCallback, useId, useState } from 'react'
 import { keepValues } from '@/components/forms/keep-values'
@@ -20,6 +21,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { Choice } from '@/components/sales/new-sale-panel/shared'
 import { updateAppointment } from '@/lib/agenda/actions'
+import { editPriceDefault } from '@/lib/agenda/changed-price'
 import type { AppointmentDetail } from '@/lib/agenda/detail'
 import {
   APPOINTMENT_STATUSES,
@@ -72,7 +74,10 @@ export function EditPanel({
 
   const [serviceId, setServiceId] = useState(original.service.id)
   const [picked, setPicked] = useState<string>(originalCharge)
-  const [priceEdit, setPriceEdit] = useState<{ serviceId: string; text: string } | null>(null)
+  // O valor digitado e o "Alterar preço" valem para o serviço e o profissional em que foram
+  // abertos: trocando um deles volta o de tabela e o campo fecha.
+  const [priceEdit, setPriceEdit] = useState<{ key: string; text: string } | null>(null)
+  const [override, setOverride] = useState<{ key: string; note: string } | null>(null)
   const [professionalId, setProfessionalId] = useState(original.professional.id)
   const [date, setDate] = useState(original.date)
   const [time, setTime] = useState(original.time)
@@ -97,15 +102,19 @@ export function EditPanel({
   const service = options.services.find((s) => s.id === serviceId) ?? null
   // "Continuar no pacote" só vale para o serviço em que a venda foi feita.
   const charge = picked === 'keep' && !sameService ? '' : picked
-  const keepsPrice = sameService && original.chargeKind === 'single'
-  const defaultPrice = keepsPrice
-    ? original.ownPriceCents !== null
-      ? centsToInput(original.ownPriceCents)
-      : ''
-    : service?.singlePriceCents != null
-      ? centsToInput(service.professionalPrices[professionalId] ?? service.singlePriceCents)
-      : ''
-  const price = priceEdit?.serviceId === serviceId ? priceEdit.text : defaultPrice
+  // Mesmo avulso (serviço e profissional): o servidor mantém o preço gravado; senão, o de tabela.
+  const { keeps: keepsPrice, cents: defaultCents } = editPriceDefault({
+    sameService,
+    sameProfessional: professionalId === original.professional.id,
+    chargeKind: original.chargeKind,
+    ownPriceCents: original.ownPriceCents,
+    servicePriceCents: service?.singlePriceCents ?? null,
+    professionalPriceCents: service?.professionalPrices[professionalId] ?? null,
+  })
+  const defaultPrice = defaultCents !== null ? centsToInput(defaultCents) : ''
+  const priceKey = `${serviceId}|${professionalId}`
+  const price = priceEdit?.key === priceKey ? priceEdit.text : defaultPrice
+  const overriding = override?.key === priceKey
 
   const minutes = Number(duration)
   const endsAt =
@@ -201,11 +210,20 @@ export function EditPanel({
             onChange={setPicked}
             serviceName={service?.name ?? ''}
             price={price}
-            onPrice={(text) => setPriceEdit({ serviceId, text })}
+            onPrice={(text) => setPriceEdit({ key: priceKey, text })}
             servicePriceCents={service?.singlePriceCents ?? null}
             format={original.money}
             error={fieldError('charge') ?? null}
             priceError={fieldError('price') ?? null}
+            priceOverride={{
+              allowed: options.canOverridePrice,
+              seeMoney: original.seeMoney,
+              open: overriding,
+              onOpen: () => setOverride({ key: priceKey, note: '' }),
+              note: overriding ? override.note : '',
+              onNote: (note) => setOverride({ key: priceKey, note }),
+              noteError: fieldError('price_note') ?? null,
+            }}
             keep={
               (original.saleId || pendingCharge) && sameService
                 ? pendingCharge
@@ -221,7 +239,8 @@ export function EditPanel({
             showNoPackage={false}
             priceHint={
               [
-                keepsPrice && !original.seeMoney ? t('priceKeep') : null,
+                // Sem ver valores o gravado não aparece: fechado ele fica; aberto, vazio o mantém.
+                keepsPrice && !original.seeMoney ? t(overriding ? 'priceKeep' : 'priceKept') : null,
                 original.chargeStatus === 'pending' ? t('willUpdate') : null,
               ]
                 .filter(Boolean)

@@ -129,8 +129,8 @@ export function SchedulePanel({
   )
   const [priceEdit, setPriceEdit] = useState<{ serviceId: string; text: string } | null>(null)
   // 1.32-I: o preço vem da tabela; "Alterar preço" (com a permissão) abre o campo e o motivo.
-  const [overriding, setOverriding] = useState(false)
-  const [priceNote, setPriceNote] = useState('')
+  // Vale para o serviço e o profissional em que foi aberto: trocando, fecha e volta a tabela.
+  const [override, setOverride] = useState<{ key: string; note: string } | null>(null)
   const [loaded, setLoaded] = useState<{
     key: string
     sales: ChargeChoice[]
@@ -217,6 +217,7 @@ export function SchedulePanel({
   const defaultPrice = singleCents !== null ? centsToInput(singleCents) : ''
   const priceKey = `${serviceId}|${effectiveProfessionalId}`
   const price = priceEdit?.serviceId === priceKey ? priceEdit.text : defaultPrice
+  const overriding = override?.key === priceKey
 
   // ---- Ocupação das salas no horário ---------------------------------------------------------
   const occupancyKey =
@@ -395,10 +396,11 @@ export function SchedulePanel({
             priceError={errorText(state.fieldErrors.price)}
             priceOverride={{
               allowed: options.canOverridePrice,
+              seeMoney: options.seeMoney,
               open: overriding,
-              onOpen: () => setOverriding(true),
-              note: priceNote,
-              onNote: setPriceNote,
+              onOpen: () => setOverride({ key: priceKey, note: '' }),
+              note: overriding ? override.note : '',
+              onNote: (note) => setOverride({ key: priceKey, note }),
               noteError: errorText(state.fieldErrors.price_note),
             }}
             packageOnly={service?.packageOnly ?? false}

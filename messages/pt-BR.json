@@ -2382,7 +2382,8 @@
         "save": "Salvar",
         "saveAnyway": "Salvar mesmo assim",
         "issuesTitle": "Confira antes de salvar:",
-        "saved": "Atendimento atualizado."
+        "saved": "Atendimento atualizado.",
+        "priceKept": "O valor atual é mantido."
       },
       "remove": {
         "title": "Excluir atendimento?",
@@ -2393,7 +2394,8 @@
       },
       "statusBy": "{status} por {name} em {date} às {time}",
       "statusByAgent": "{status} pelo agente em {date} às {time}",
-      "statusByAssistant": "{status} pelo assistente (confirmado por {name}) em {date} às {time}"
+      "statusByAssistant": "{status} pelo assistente (confirmado por {name}) em {date} às {time}",
+      "priceChanged": "Preço alterado por {name} em {date} às {time}: {note}"
     },
     "cardHint": "Abrir o atendimento",
     "blocks": {

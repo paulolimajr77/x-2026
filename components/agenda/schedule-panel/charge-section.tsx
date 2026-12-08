@@ -14,6 +14,7 @@ import { Progress } from '@/components/ui/progress'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Textarea } from '@/components/ui/textarea'
 import type { ChargeChoice } from '@/lib/agenda/actions'
+import { readOnlyPrice } from '@/lib/agenda/changed-price'
 import { shortDate } from '@/components/sales/new-sale-panel/schedule-section'
 import { cn } from '@/lib/utils'
 
@@ -120,6 +121,8 @@ export function ChargeSection({
    */
   priceOverride?: {
     allowed: boolean
+    /** Quem não vê valores não recebe o valor só leitura (nem "Sem preço de tabela"). */
+    seeMoney: boolean
     open: boolean
     onOpen: () => void
     note: string
@@ -133,6 +136,14 @@ export function ChargeSection({
   const noteId = useId()
   const symbol = format.currency === 'EUR' ? '€' : 'R$'
   const chosen = sales.find((s) => saleValue(s.saleId) === value)
+  const readOnly = priceOverride
+    ? readOnlyPrice({
+        seeMoney: priceOverride.seeMoney,
+        allowed: priceOverride.allowed,
+        hint: !!priceHint,
+        error: !!priceError,
+      })
+    : null
 
   return (
     <Field data-testid="schedule-charge">
@@ -220,12 +231,16 @@ export function ChargeSection({
             ) : null}
           </RadioGroup>
           {packageOnly ? <FieldDescription>{t('howTo')}</FieldDescription> : null}
-          {value === 'single' && priceOverride && !priceOverride.open ? (
+          {value === 'single' && priceOverride && !priceOverride.open && readOnly?.visible ? (
             <Field data-testid="schedule-price">
-              <FieldLabel>{t('price', { symbol })}</FieldLabel>
-              <p className="text-sm font-semibold text-ink" data-testid="schedule-price-value">
-                {price === '' ? t('noTablePrice') : `${price} ${symbol}`}
-              </p>
+              {readOnly.value ? (
+                <>
+                  <FieldLabel>{t('price', { symbol })}</FieldLabel>
+                  <p className="text-sm font-semibold text-ink" data-testid="schedule-price-value">
+                    {price === '' ? t('noTablePrice') : `${price} ${symbol}`}
+                  </p>
+                </>
+              ) : null}
               {priceHint ? <FieldDescription>{priceHint}</FieldDescription> : null}
               {priceError ? <FieldError>{priceError}</FieldError> : null}
               {priceOverride.allowed ? (

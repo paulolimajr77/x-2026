@@ -38,6 +38,8 @@ export type ScheduleOptions = {
   canSell: boolean
   /** Pode mudar o preço do avulso, com justificativa (1.32-I). */
   canOverridePrice: boolean
+  /** Vê valores (finance.view ou patients.finance_view): sem isso o valor só leitura some (1.32-I). */
+  seeMoney: boolean
   patientForm: SalePatientForm | null
 }
 
@@ -161,6 +163,7 @@ export async function loadScheduleOptions(
     canSetStatus: status?.level === 'free',
     canSell: grants.has('sales.create'),
     canOverridePrice: grants.has('agenda.price_override'),
+    seeMoney: grants.has('finance.view') || grants.has('patients.finance_view'),
     patientForm: createPatient
       ? {
           country: org.country,

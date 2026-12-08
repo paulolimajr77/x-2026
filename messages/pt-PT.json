@@ -2382,7 +2382,8 @@
         "save": "Guardar",
         "saveAnyway": "Guardar mesmo assim",
         "issuesTitle": "Confirme antes de guardar:",
-        "saved": "Marcação atualizada."
+        "saved": "Marcação atualizada.",
+        "priceKept": "O valor atual mantém-se."
       },
       "remove": {
         "title": "Eliminar marcação?",
@@ -2393,7 +2394,8 @@
       },
       "statusBy": "{status} por {name} em {date} às {time}",
       "statusByAgent": "{status} pelo agente em {date} às {time}",
-      "statusByAssistant": "{status} pelo assistente (confirmado por {name}) em {date} às {time}"
+      "statusByAssistant": "{status} pelo assistente (confirmado por {name}) em {date} às {time}",
+      "priceChanged": "Preço alterado por {name} em {date} às {time}: {note}"
     },
     "cardHint": "Abrir a marcação",
     "blocks": {

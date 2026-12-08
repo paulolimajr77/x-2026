@@ -158,9 +158,8 @@ test('Agendar oferece só quem faz o serviço, com o preço avulso de cada um', 
   expect(labels).not.toContain('Bia Souto')
   await professional.selectOption({ label: 'Rui Lima' })
   await p.getByTestId('schedule-charge').getByRole('radio', { name: sc.charge.single }).click()
-  await expect(p.getByLabel(sc.charge.price.replace('{symbol}', '€'), { exact: true })).toHaveValue(
-    '120,00',
-  )
+  // 1.32-I: o preço avulso do profissional aparece só para leitura.
+  await expect(p.getByTestId('schedule-price-value')).toHaveText('120,00 €')
 })
 
 test('Nova venda com o Rui mostra 500 € e a sessão do pacote não deixa escolher a Ana', async ({
