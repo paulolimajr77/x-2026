@@ -27,6 +27,8 @@ type PatientListRpcRow = {
   plan_name: string | null
   plan_sold_on: string | null
   plan_others: number | null
+  plan_kind: 'package' | 'plan' | null
+  plan_quantity: number | null
   needs_return: boolean
   /** null = sem patients.finance_view. */
   has_overdue: boolean | null
@@ -144,6 +146,8 @@ export default async function PatientsPage({
     planName: p.plan_name,
     planSoldOn: p.plan_sold_on,
     planOthers: p.plan_others,
+    planKind: p.plan_kind,
+    planQuantity: p.plan_quantity,
   }))
 
   return (

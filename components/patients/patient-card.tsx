@@ -37,7 +37,7 @@ export function PatientSituation({ badge }: { badge: PatientBadge }) {
   )
 }
 
-/** "telefone · e-mail" ou, no dependente, "telefone · Dependente de X". */
+/** "telefone · e-mail" ou, no dependente, "telefone · dependente de X". */
 export function PatientContact({ patient }: { patient: PatientListRow }) {
   const t = useTranslations('patients')
   return (
@@ -47,7 +47,7 @@ export function PatientContact({ patient }: { patient: PatientListRow }) {
         <>
           {' · '}
           <span data-testid="patient-responsible">
-            {t('dependentOf', { name: patient.responsibleName })}
+            {t('table.dependentOf', { name: patient.responsibleName })}
           </span>
         </>
       ) : patient.email ? (
@@ -68,15 +68,20 @@ export function PatientPlan({ patient }: { patient: PatientListRow }) {
       </>
     )
   }
+  const title =
+    patient.planKind && patient.planQuantity !== null
+      ? t(patient.planKind === 'plan' ? 'table.planPlan' : 'table.planPackage', {
+          name: patient.planName,
+          quantity: patient.planQuantity,
+        })
+      : patient.planName
   const details = [
     patient.planSoldOn ? t('table.soldOn', { date: shortDate(patient.planSoldOn, locale) }) : null,
     patient.planOthers ? t('table.planOthers', { count: patient.planOthers }) : null,
   ].filter(Boolean)
   return (
     <>
-      <p className="text-[0.93em] font-bold [overflow-wrap:anywhere] text-ink">
-        {patient.planName}
-      </p>
+      <p className="text-[0.93em] font-bold [overflow-wrap:anywhere] text-ink">{title}</p>
       <p className="text-xs text-muted-foreground">{details.join(' · ')}</p>
     </>
   )

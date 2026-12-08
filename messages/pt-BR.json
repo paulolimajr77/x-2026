@@ -1590,6 +1590,9 @@
       "daysAgo": "há {days, plural, one {# dia} other {# dias}}",
       "sessionsLeft": "{remaining, plural, one {# restante} other {# restantes}} de {total}",
       "planOthers": "+{count, plural, one {# plano} other {# planos}}",
+      "planPackage": "{name} · pacote de {quantity}",
+      "planPlan": "{name} · plano de {quantity}",
+      "dependentOf": "dependente de {name}",
       "whatsapp": "Abrir WhatsApp de {name}"
     },
     "status": {
@@ -1598,9 +1601,8 @@
       "overdue": "Vencido",
       "return": "Retorno"
     },
-    "dependentOf": "Dependente de {name}",
     "noPhone": "Sem telefone",
-    "count": "Mostrando {from}–{to} de {total} pacientes",
+    "count": "Mostrando {shown} de {total, plural, one {# paciente} other {# pacientes}}",
     "empty": {
       "title": "Nenhum paciente ainda",
       "description": "Cadastre o primeiro paciente com nome e telefone. O resto pode vir depois.",
@@ -1795,7 +1797,6 @@
       "insuranceNumberNeedsInsurance": "Escolha a operadora antes de indicar o número."
     },
     "newSale": "Nova venda",
-    "rowMenu": "Ações de {name}",
     "schedule": "Agendar",
     "filters": {
       "active": "Ativos",

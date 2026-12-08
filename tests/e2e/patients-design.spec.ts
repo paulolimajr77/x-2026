@@ -3,6 +3,7 @@
 // apagadas no fim. Selos: Inativo > Vencido > Retorno > Ativo; "Vencido" só com
 // patients.finance_view (a Recepção deste arquivo lê os mesmos pacientes e não tem a permissão).
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { createTranslator } from 'next-intl'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
 import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
@@ -13,6 +14,7 @@ test.setTimeout(120_000)
 const PASSWORD = 'senha-dev-local-123'
 const m = ptPT.patients
 const r = ptPT.patients.record
+const t = createTranslator({ locale: 'pt-PT', messages: ptPT, namespace: 'patients' })
 const DESKTOP = { width: 1440, height: 900 }
 const PHONE = { width: 440, height: 956 }
 const ORG = '1d370000-0000-4000-8000-00000000000a'
@@ -233,9 +235,13 @@ test('lista no computador: colunas do desenho, sem "…" por linha e um selo por
     'https://wa.me/351912370001',
   )
   await expect(marina.getByTestId('patient-responsible')).toHaveCount(0)
+  // Em minúscula, no meio da linha de contato.
   await expect(
     rowOf(page, 'patient-row', 'Pedro Desenho').getByTestId('patient-responsible'),
-  ).toHaveText(/dependente de Marina/i)
+  ).toHaveText(m.table.dependentOf.replace('{name}', 'Marina Desenho'))
+  await expect(page.getByTestId('patients-count')).toHaveText(t('count', { shown: 4, total: 4 }))
+  // Coluna "Pacote ou plano": serviço e tamanho do pacote.
+  await expect(marina.getByRole('cell').nth(2)).toContainText(/Psicoterapia Desenho · pacote de 10/)
 
   const badge = (name: string) => rowOf(page, 'patient-row', name).getByTestId('patient-badge')
   await expect(badge('Marina Desenho')).toHaveText(m.status.active)
@@ -246,6 +252,7 @@ test('lista no computador: colunas do desenho, sem "…" por linha e um selo por
   // Inativo passa à frente de Vencido.
   await page.goto('/pacientes?filtro=inactive')
   await expect(badge('João Desenho')).toHaveText(m.status.inactive)
+  await expect(page.getByTestId('patients-count')).toHaveText(t('count', { shown: 1, total: 1 }))
 })
 
 test('quadros com a linha de apoio, pílulas e o "…" do topo com importar', async ({ page }) => {
@@ -372,8 +379,13 @@ test('lista no celular: um cartão por paciente que abre a ficha, com o WhatsApp
   expect(tops[2]).toBe(tops[3])
   expect(tops[2]).toBeGreaterThan(tops[0])
 
+  await expect(
+    rowOf(page, 'patient-card', 'Pedro Desenho').getByTestId('patient-responsible'),
+  ).toHaveText(m.table.dependentOf.replace('{name}', 'Marina Desenho'))
+
   const marina = rowOf(page, 'patient-card', 'Marina Desenho')
   await expect(marina.getByTestId('patient-badge')).toHaveText(m.status.active)
+  await expect(marina).toContainText('Psicoterapia Desenho · pacote de 10')
   const whatsapp = marina.getByTestId('patient-whatsapp')
   await expect(whatsapp).toHaveAttribute('href', 'https://wa.me/351912370001')
   const [target] = await boxes(whatsapp)

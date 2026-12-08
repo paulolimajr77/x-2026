@@ -2,10 +2,11 @@
 -- has_overdue em patient_list (permissão patients.finance_view, isolamento entre duas clínicas,
 -- cobrança paga, a vencer e removida pelo cancelamento da venda), o filtro 'upcoming'
 -- (hoje até hoje+30, em dia civil da clínica), registered e with_upcoming em patient_indicators,
--- alcance "só os meus" e privilégios.
+-- alcance "só os meus" e privilégios. Também plan_kind e plan_quantity, da mesma venda de plan_name
+-- (patients.packages_view, venda cancelada e venda de outra clínica).
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(44);
+select plan(54);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -77,7 +78,15 @@ $$;
 create function pg_temp.indicator(p_org uuid, p_col text) returns text language sql as $$
   select pg_temp.val(format('select %I::text from public.patient_indicators(%L)', p_col, p_org))
 $$;
-grant execute on function pg_temp.act_as(text), pg_temp.a(), pg_temp.b(), pg_temp.uid(text),
+-- "nome / tipo / quantidade" da venda mostrada na coluna "Pacote ou plano".
+create function pg_temp.plan_of(p_org uuid, p_name text) returns text language sql as $$
+  select coalesce(pg_temp.val(format(
+    'select coalesce(l.plan_name, ''nulo'') || '' / '' || coalesce(l.plan_kind, ''nulo'') || '' / ''
+            || coalesce(l.plan_quantity::text, ''nulo'')
+       from public.patient_list(%L, ''active'', null, 100, 0) l where l.full_name = %L',
+    p_org, p_name)), 'ausente')
+$$;
+grant execute on function pg_temp.plan_of(uuid, text), pg_temp.act_as(text), pg_temp.a(), pg_temp.b(), pg_temp.uid(text),
   pg_temp.pid(text), pg_temp.val(text), pg_temp.col(uuid, text, text, text),
   pg_temp.names(uuid, text), pg_temp.indicator(uuid, text) to authenticated;
 
@@ -95,6 +104,8 @@ insert into public.role_permissions (role_id, organization_id, permission_key, s
   -- lê a linha do lançamento (finance.view), mas não tem patients.finance_view
   ('c4000000-0000-4000-8000-000000000005', pg_temp.a(), 'patients.view', 'team', null),
   ('c4000000-0000-4000-8000-000000000005', pg_temp.a(), 'finance.view', null, null),
+  -- lê a linha da venda (sales.view), mas não tem patients.packages_view
+  ('c4000000-0000-4000-8000-000000000005', pg_temp.a(), 'sales.view', null, null),
   ('c4000000-0000-4000-8000-000000000006', pg_temp.a(), 'patients.view', 'team', null),
   ('c4000000-0000-4000-8000-000000000006', pg_temp.a(), 'patients.finance_view', null, null),
   ('c4000000-0000-4000-8000-000000000007', pg_temp.a(), 'patients.finance_view', null, null),
@@ -148,7 +159,8 @@ insert into public.services
   (id, organization_id, name, duration_min, sells_single, sells_package, sells_plan, single_price_cents, plan_sessions_per_week)
 values
   ('e4000000-0000-4000-8000-0000000000a1', pg_temp.a(), 'Pacote A', 30, true, true, false, 4000, null),
-  ('e4000000-0000-4000-8000-0000000000b1', pg_temp.b(), 'Serviço B', 30, true, true, false, 4000, null);
+  ('e4000000-0000-4000-8000-0000000000a2', pg_temp.a(), 'Plano A', 30, true, false, true, 4000, 2),
+  ('e4000000-0000-4000-8000-0000000000b1', pg_temp.b(), 'Serviço B', 30, true, false, true, 4000, 2);
 
 insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
     starts_at, duration_min, charge_kind, status)
@@ -186,6 +198,37 @@ values
    'e4000000-0000-4000-8000-0000000000a1', 'package', 5, null, null, null, 5000, 0, 5000, 1000,
    'upfront', pg_temp.today() - 30, pg_temp.uid('1'), 'd4000000-0000-4000-8000-000000000115');
 
+-- F1: um pacote de 8, com uma sessão já feita (a quantidade vendida não é o saldo).
+-- F2: pacote de 10 antigo, plano de 4 mais novo e um pacote de 99 ainda mais novo, cancelado.
+-- B1: plano de 12 na outra clínica.
+insert into public.sales (
+  id, organization_id, patient_id, service_id, kind, quantity, plan_months, period_start,
+  period_end, full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode,
+  sold_on, created_by, client_request_id, cancelled_at, cancel_reason)
+select v.id::uuid, v.org, pg_temp.pid(v.p), v.service::uuid, v.kind, v.qty,
+       case when v.kind = 'plan' then 3 end,
+       case when v.kind = 'plan' then pg_temp.today() - v.ago end,
+       case when v.kind = 'plan' then pg_temp.today() - v.ago + 90 end,
+       v.qty * 1000, 0, v.qty * 1000, 1000, 'upfront', pg_temp.today() - v.ago, pg_temp.uid(v.author),
+       gen_random_uuid(), v.cancelled, case when v.cancelled is not null then 'teste' end
+  from (values
+    ('d4000000-0000-4000-8000-000000000101', pg_temp.a(), '01',
+     'e4000000-0000-4000-8000-0000000000a1', 'package', 8, 40, '1', null::timestamptz),
+    ('d4000000-0000-4000-8000-000000000102', pg_temp.a(), '02',
+     'e4000000-0000-4000-8000-0000000000a1', 'package', 10, 60, '1', null),
+    ('d4000000-0000-4000-8000-000000000103', pg_temp.a(), '02',
+     'e4000000-0000-4000-8000-0000000000a2', 'plan', 4, 20, '1', null),
+    ('d4000000-0000-4000-8000-000000000104', pg_temp.a(), '02',
+     'e4000000-0000-4000-8000-0000000000a1', 'package', 99, 1, '1', now()),
+    ('d4000000-0000-4000-8000-0000000001b1', pg_temp.b(), 'b1',
+     'e4000000-0000-4000-8000-0000000000b1', 'plan', 12, 10, '4', null)
+  ) as v(id, org, p, service, kind, qty, ago, author, cancelled);
+
+insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
+    starts_at, duration_min, charge_kind, status, sale_id)
+values (pg_temp.a(), pg_temp.pid('01'), 'e4000000-0000-4000-8000-0000000000a1', pg_temp.uid('3'),
+        pg_temp.at_day(-10, '12:00'), 30, 'package', 'done', 'd4000000-0000-4000-8000-000000000101');
+
 -- Receitas: situação e vencimento relativos ao dia da clínica.
 insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date,
     status, paid_at, patient_id, sale_id, category_id)
@@ -219,8 +262,8 @@ select throws_ok(
 
 select ok(
   pg_get_function_result('public.patient_list(uuid, text, text, int, int)'::regprocedure)
-    like '%plan_others integer, needs_return boolean, has_overdue boolean, total_count bigint)',
-  'patient_list devolve needs_return e has_overdue antes de total_count');
+    like '%plan_others integer, plan_kind text, plan_quantity integer, needs_return boolean, has_overdue boolean, total_count bigint)',
+  'patient_list devolve plan_kind, plan_quantity, needs_return e has_overdue nesta ordem, antes de total_count');
 
 set local role authenticated;
 
@@ -242,12 +285,26 @@ select is(pg_temp.col(pg_temp.a(), 'inactive', 'has_overdue', 'R3 Inativa'), 'tr
   'paciente inativo com cobrança vencida também vem com has_overdue');
 select is(pg_temp.col(pg_temp.a(), 'active', 'has_overdue', 'F5 Venda Cancelada'), 'true',
   'antes do cancelamento, a parcela vencida da venda acende');
+select is(pg_temp.plan_of(pg_temp.a(), 'F5 Venda Cancelada'), 'Pacote A / package / 5',
+  'antes do cancelamento, a venda aparece com tipo e quantidade');
 -- Não há lançamento "cancelado": cancelar a venda apaga o que está pendente.
 select lives_ok(
   $$ select public.cancel_sale(pg_temp.a(), 'd4000000-0000-4000-8000-000000000105', 'teste 400') $$,
   'administrador cancela a venda');
 select is(pg_temp.col(pg_temp.a(), 'active', 'has_overdue', 'F5 Venda Cancelada'), 'false',
   'depois de cancelada a venda, a cobrança removida não acende');
+select is(pg_temp.plan_of(pg_temp.a(), 'F5 Venda Cancelada'), 'nulo / nulo / nulo',
+  'paciente cuja única venda foi cancelada fica sem tipo nem quantidade');
+
+-- ===========================================================================
+-- plan_kind e plan_quantity (da mesma venda de plan_name)
+-- ===========================================================================
+select is(pg_temp.plan_of(pg_temp.a(), 'F1 Vencida'), 'Pacote A / package / 8',
+  'pacote: tipo e quantidade vendida (não o saldo)');
+select is(pg_temp.plan_of(pg_temp.a(), 'F2 Vence Hoje'), 'Plano A / plan / 4',
+  'vale a venda válida mais recente: nome, tipo e quantidade dela; a cancelada mais nova não conta');
+select is(pg_temp.plan_of(pg_temp.a(), 'F6 Sem Lancamento'), 'nulo / nulo / nulo',
+  'sem venda os três são nulos: a venda da outra clínica não conta');
 
 -- ===========================================================================
 -- needs_return
@@ -277,6 +334,15 @@ select is(
   pg_temp.val($$ select count(*) filter (where has_overdue is not null) || ' de ' || count(*)
                    from public.patient_list(pg_temp.a(), 'active', null, 100, 0) $$),
   '0 de 15', 'sem patients.finance_view has_overdue é nulo em todas as linhas, mesmo com finance.view');
+select is(
+  (select count(*)::int from public.sales
+    where organization_id = pg_temp.a() and patient_id = pg_temp.pid('01')),
+  1, 'o perfil com sales.view lê a linha da venda');
+select is(
+  pg_temp.val($$ select count(*) filter (where plan_kind is not null or plan_quantity is not null)
+                        || ' de ' || count(*)
+                   from public.patient_list(pg_temp.a(), 'active', null, 100, 0) $$),
+  '0 de 15', 'sem patients.packages_view plan_kind e plan_quantity são nulos, mesmo com sales.view');
 
 select pg_temp.act_as('6');
 select is(pg_temp.col(pg_temp.a(), 'active', 'has_overdue', 'F1 Vencida'), 'true',
@@ -287,6 +353,8 @@ select is(pg_temp.col(pg_temp.a(), 'active', 'has_overdue', 'F6 Sem Lancamento')
 select pg_temp.act_as('2');
 select is(pg_temp.col(pg_temp.a(), 'active', 'has_overdue', 'F1 Vencida'), 'nulo',
   'profissional sem patients.finance_view vê o paciente, mas has_overdue vem nulo');
+select is(pg_temp.plan_of(pg_temp.a(), 'F1 Vencida'), 'Pacote A / package / 8',
+  'quem tem patients.packages_view (sem ser administrador) vê tipo e quantidade');
 
 select pg_temp.act_as('7');
 select throws_ok(
@@ -299,6 +367,10 @@ select is(pg_temp.col(pg_temp.a(), 'active', 'has_overdue', 'F1 Vencida'), 'nulo
   'administrador de B sem patients.finance_view em A recebe nulo em A');
 select is(pg_temp.col(pg_temp.b(), 'active', 'has_overdue', 'B1 Outra Clinica'), 'true',
   'a mesma pessoa vê o vencido na clínica em que tem a permissão');
+select is(pg_temp.plan_of(pg_temp.a(), 'F1 Vencida'), 'nulo / nulo / nulo',
+  'administrador de B sem patients.packages_view em A não vê a venda de A');
+select is(pg_temp.plan_of(pg_temp.b(), 'B1 Outra Clinica'), 'Serviço B / plan / 12',
+  'em B, onde tem a permissão, vê a venda de B');
 
 -- ===========================================================================
 -- Isolamento entre as duas clínicas

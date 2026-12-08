@@ -105,8 +105,8 @@ export function PatientsView({
   const noPatients = !beyondEnd && !hasPatients
   // Sem busca e sem ninguém: é o filtro que está vazio, não há o que "limpar".
   const emptyFilter = !noPatients && query === ''
-  const from = (page - 1) * PATIENT_PAGE_SIZE + 1
-  const to = from + patients.length - 1
+  // Posição do último paciente da página dentro do total (para saber se há próxima).
+  const to = (page - 1) * PATIENT_PAGE_SIZE + patients.length
 
   const pageButton = (label: string, rel: 'prev' | 'next', target: number | null) =>
     target === null ? (
@@ -215,7 +215,7 @@ export function PatientsView({
             <PatientListTable patients={patients} canSeePackages={canSeePackages} />
             <div className="flex flex-wrap items-center justify-between gap-2 border-t px-[18px] py-3 max-tab:px-3.5">
               <p className="text-xs text-muted-foreground" data-testid="patients-count">
-                {t('count', { from, to, total })}
+                {t('count', { shown: patients.length, total })}
               </p>
               <div className="flex gap-2.5">
                 {pageButton(t('pagination.previous'), 'prev', page > 1 ? page - 1 : null)}

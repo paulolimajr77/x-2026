@@ -107,7 +107,7 @@ test('admin.pt cadastra Maria Silva e, com o mesmo telemóvel, João Silva como 
   await expect(page.getByTestId('patient-row')).toHaveCount(2)
   const joao = page.getByTestId('patient-row').filter({ hasText: 'João Silva' })
   await expect(joao.getByTestId('patient-responsible')).toHaveText(
-    m.dependentOf.replace('{name}', 'Maria Silva'),
+    m.table.dependentOf.replace('{name}', 'Maria Silva'),
   )
 
   // Busca por nome.

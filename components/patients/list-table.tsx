@@ -39,6 +39,9 @@ export type PatientListRow = {
   planName: string | null
   planSoldOn: string | null
   planOthers: number | null
+  /** Tipo e quantidade vendida, da mesma venda de planName. */
+  planKind: 'package' | 'plan' | null
+  planQuantity: number | null
 }
 
 const HEAD = 'max-desk:px-2 max-desk:whitespace-normal'

@@ -1,5 +1,7 @@
 -- Selos e indicadores da lista de pacientes (tarefa 1.37).
 --
+--  - public.patient_list ganha plan_kind e plan_quantity (tipo e quantidade vendida, da mesma
+--    venda de plan_name; nulos sem patients.packages_view e sem venda válida).
 --  - public.patient_list ganha needs_return (a mesma regra de antes) e has_overdue: existe receita
 --    pendente do paciente, na clínica pedida, vencida antes de hoje no fuso dela. Sem
 --    patients.finance_view naquela clínica, has_overdue é nulo em todas as linhas.
@@ -34,6 +36,8 @@ returns table (
   plan_name text,
   plan_sold_on date,
   plan_others integer,
+  plan_kind text,
+  plan_quantity integer,
   needs_return boolean,
   new_this_month boolean,
   has_overdue boolean,
@@ -117,7 +121,9 @@ begin
       agg.total_qty,
       agg.remaining_qty,
       latest.plan_name,
-      latest.plan_sold_on
+      latest.plan_sold_on,
+      latest.plan_kind,
+      latest.plan_quantity
     from public.patients p
     left join lateral (
       select max(a.starts_at) as last_visit_at
@@ -144,7 +150,8 @@ begin
          and s.cancelled_at is null
     ) agg on true
     left join lateral (
-      select sv.name as plan_name, s.sold_on as plan_sold_on
+      select sv.name as plan_name, s.sold_on as plan_sold_on,
+             s.kind as plan_kind, s.quantity::integer as plan_quantity
         from public.sales s
         join public.services sv
           on sv.id = s.service_id and sv.organization_id = p_org
@@ -181,6 +188,8 @@ begin
     case when v_packages and b.sale_count > 0 then b.plan_name end,
     case when v_packages and b.sale_count > 0 then b.plan_sold_on end,
     case when v_packages and b.sale_count > 0 then b.sale_count - 1 end,
+    case when v_packages and b.sale_count > 0 then b.plan_kind end,
+    case when v_packages and b.sale_count > 0 then b.plan_quantity end,
     b.needs_return,
     b.new_this_month,
     b.has_overdue,
@@ -225,6 +234,8 @@ returns table (
   plan_name text,
   plan_sold_on date,
   plan_others integer,
+  plan_kind text,
+  plan_quantity integer,
   needs_return boolean,
   has_overdue boolean,
   total_count bigint
@@ -269,6 +280,8 @@ begin
       b.plan_name,
       b.plan_sold_on,
       b.plan_others,
+      b.plan_kind,
+      b.plan_quantity,
       b.needs_return,
       b.has_overdue,
       count(*) over ()
