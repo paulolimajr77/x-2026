@@ -8,6 +8,8 @@ const ORG = 'b0000000-0000-4000-8000-00000000000b'
 const SALE = 'c0000000-0000-4000-8000-00000000000c'
 
 const spies = vi.hoisted(() => ({
+  // Permissões negadas neste teste (o resto é permitido).
+  denied: new Set<string>(),
   rpc: vi.fn<(name: string, args: Record<string, unknown>) => Promise<{ error: DbError | null }>>(
     async () => ({ error: null }),
   ),
@@ -22,7 +24,9 @@ vi.mock('@/lib/tenancy/active-org', () => ({
     timezone: 'Europe/Lisbon',
   }),
 }))
-vi.mock('@/lib/auth/guards', () => ({ checkPermission: async () => ({ allowed: true }) }))
+vi.mock('@/lib/auth/guards', () => ({
+  checkPermission: async (key: string) => ({ allowed: !spies.denied.has(key) }),
+}))
 vi.mock('@/lib/supabase/server', () => ({
   createAuditedServerClient: async () => ({
     rpc: spies.rpc,
@@ -49,7 +53,34 @@ vi.mock('@/lib/supabase/server', () => ({
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('next/headers', () => ({ cookies: vi.fn(), headers: vi.fn() }))
 
-beforeEach(() => spies.rpc.mockClear())
+beforeEach(() => {
+  spies.rpc.mockClear()
+  spies.denied.clear()
+})
+
+describe('registerSale: 1ª parcela já paga (1.32-J1)', () => {
+  const draft = {
+    clientRequestId: 'c0000000-0000-4000-8000-0000000000ab',
+    patientId: SALE,
+    serviceId: SALE,
+    kind: 'package',
+    quantity: 5,
+    paymentMode: 'upfront',
+    firstPaid: true,
+  }
+
+  it('sem sales.first_paid recusa antes de gravar', async () => {
+    spies.denied.add('sales.first_paid')
+    expect(await sales.registerSale(ORG, draft)).toMatchObject({ ok: false, error: 'forbidden' })
+    expect(spies.rpc).not.toHaveBeenCalled()
+  })
+
+  it('sem a 1ª paga, a falta da permissão não atrapalha', async () => {
+    spies.denied.add('sales.first_paid')
+    const result = await sales.registerSale(ORG, { ...draft, firstPaid: false })
+    expect(result.error).not.toBe('forbidden')
+  })
+})
 
 describe('cancelSale: motivo', () => {
   it('aceita texto, apara e manda vazio como nulo', async () => {

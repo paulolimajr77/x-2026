@@ -101,7 +101,8 @@ beforeEach(() => {
   db.filters = []
   db.rows = {
     appointments: [],
-    services: [{ duration_min: 60, is_group_class: false }],
+    // Preço avulso de tabela de 150 €: o que a tela manda (1.32-I).
+    services: [{ duration_min: 60, is_group_class: false, single_price_cents: 15000 }],
     business_hours: [1, 2, 3, 4, 5].map((weekday) => ({
       weekday,
       is_open: true,
@@ -136,6 +137,7 @@ describe('createAppointment', () => {
         status_reason: null,
         charge_kind: 'single',
         price_cents: 15000,
+        price_note: null,
         sale_id: null,
         sales_owner_user_id: null,
         notes: null,

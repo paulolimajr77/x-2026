@@ -45,6 +45,7 @@ describe('readAppointmentForm', () => {
         chargeKind: 'single',
         saleId: null,
         priceCents: 15000,
+        priceNote: null,
         professionalId: ID,
         date: '2027-03-15',
         time: '10:00',
@@ -64,10 +65,25 @@ describe('readAppointmentForm', () => {
     expect(errors({ charge_kind: '' })).toEqual({ charge: 'pickCharge' })
   })
 
-  it('avulso exige valor maior que zero', () => {
-    for (const price of ['', '0', '-5', 'abc']) {
+  it('avulso: valor digitado tem de ser maior que zero', () => {
+    for (const price of ['0', '-5', 'abc']) {
       expect(errors({ price }), price).toEqual({ price: 'invalidPrice' })
     }
+  })
+
+  it('avulso sem valor digitado: nulo, o servidor usa o de tabela (1.32-I)', () => {
+    const result = readAppointmentForm(form({ price: '' }), 'pt-PT')
+    expect(result.ok && result.value).toMatchObject({ priceCents: null, priceNote: null })
+  })
+
+  it('avulso leva a justificativa do preço; outras cobranças, não', () => {
+    const single = readAppointmentForm(form({ price_note: ' Da casa ' }), 'pt-PT')
+    expect(single.ok && single.value).toMatchObject({ priceNote: 'Da casa' })
+    const courtesy = readAppointmentForm(
+      form({ charge_kind: 'courtesy', price_note: 'x' }),
+      'pt-PT',
+    )
+    expect(courtesy.ok && courtesy.value).toMatchObject({ priceNote: null })
   })
 
   it('pacote e plano exigem a venda e ignoram o preço', () => {

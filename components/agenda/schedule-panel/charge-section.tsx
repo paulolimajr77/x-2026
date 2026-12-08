@@ -12,6 +12,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Textarea } from '@/components/ui/textarea'
 import type { ChargeChoice } from '@/lib/agenda/actions'
 import { shortDate } from '@/components/sales/new-sale-panel/schedule-section'
 import { cn } from '@/lib/utils'
@@ -83,6 +84,7 @@ export function ChargeSection({
   showNoPackage = true,
   onSellPackage,
   selling = false,
+  priceOverride,
 }: {
   /** Paciente e serviço escolhidos. */
   ready: boolean
@@ -112,10 +114,23 @@ export function ChargeSection({
   /** Abre a Nova venda com o paciente e o serviço; ausente = quem agenda não vende. */
   onSellPackage?: () => void
   selling?: boolean
+  /**
+   * 1.32-I: o valor vem da tabela e aparece só para leitura (o servidor usa o de tabela). Quem tem
+   * "Alterar o preço do atendimento" abre o campo com a justificativa obrigatória.
+   */
+  priceOverride?: {
+    allowed: boolean
+    open: boolean
+    onOpen: () => void
+    note: string
+    onNote: (note: string) => void
+    noteError: string | null
+  }
 }) {
   const t = useTranslations('agenda.schedule.charge')
   const labelId = useId()
   const priceId = useId()
+  const noteId = useId()
   const symbol = format.currency === 'EUR' ? '€' : 'R$'
   const chosen = sales.find((s) => saleValue(s.saleId) === value)
 
@@ -205,7 +220,27 @@ export function ChargeSection({
             ) : null}
           </RadioGroup>
           {packageOnly ? <FieldDescription>{t('howTo')}</FieldDescription> : null}
-          {value === 'single' ? (
+          {value === 'single' && priceOverride && !priceOverride.open ? (
+            <Field data-testid="schedule-price">
+              <FieldLabel>{t('price', { symbol })}</FieldLabel>
+              <p className="text-sm font-semibold text-ink" data-testid="schedule-price-value">
+                {price === '' ? t('noTablePrice') : `${price} ${symbol}`}
+              </p>
+              {priceHint ? <FieldDescription>{priceHint}</FieldDescription> : null}
+              {priceError ? <FieldError>{priceError}</FieldError> : null}
+              {priceOverride.allowed ? (
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto self-start p-0 max-desk:min-h-11"
+                  onClick={priceOverride.onOpen}
+                >
+                  {t('changePrice')}
+                </Button>
+              ) : null}
+            </Field>
+          ) : null}
+          {value === 'single' && (!priceOverride || priceOverride.open) ? (
             <Field>
               <FieldLabel htmlFor={priceId}>{t('price', { symbol })}</FieldLabel>
               <Input
@@ -224,6 +259,22 @@ export function ChargeSection({
               ) : null}
               {priceHint ? <FieldDescription>{priceHint}</FieldDescription> : null}
               {priceError ? <FieldError>{priceError}</FieldError> : null}
+            </Field>
+          ) : null}
+          {value === 'single' && priceOverride?.open ? (
+            <Field data-invalid={priceOverride.noteError ? true : undefined}>
+              <FieldLabel htmlFor={noteId}>{t('priceNote')}</FieldLabel>
+              <Textarea
+                id={noteId}
+                name="price_note"
+                rows={2}
+                maxLength={200}
+                value={priceOverride.note}
+                aria-invalid={priceOverride.noteError ? true : undefined}
+                onChange={(e) => priceOverride.onNote(e.target.value)}
+                placeholder={t('priceNotePlaceholder')}
+              />
+              {priceOverride.noteError ? <FieldError>{priceOverride.noteError}</FieldError> : null}
             </Field>
           ) : null}
           {chosen && !chosen.hasOwner ? (

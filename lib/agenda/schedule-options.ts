@@ -36,6 +36,8 @@ export type ScheduleOptions = {
   canSetStatus: boolean
   /** Pode vender pacote a partir do Agendar ("Vender pacote"). */
   canSell: boolean
+  /** Pode mudar o preço do avulso, com justificativa (1.32-I). */
+  canOverridePrice: boolean
   patientForm: SalePatientForm | null
 }
 
@@ -158,6 +160,7 @@ export async function loadScheduleOptions(
     money: { currency: org.currency, locale: org.locale },
     canSetStatus: status?.level === 'free',
     canSell: grants.has('sales.create'),
+    canOverridePrice: grants.has('agenda.price_override'),
     patientForm: createPatient
       ? {
           country: org.country,

@@ -34,6 +34,8 @@ import {
   readAppointmentForm,
   type AppointmentState,
 } from './schema'
+import { priceDecision } from './price'
+import { readTablePrice } from './price-read'
 import { loadSlotContext } from './slot-context'
 import { slotIssues, type SlotIssue } from './slots'
 import { cleanNote, needsReason } from './status-reason'
@@ -87,6 +89,8 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['invalid_professional', 'invalidProfessional'],
   ['professional_not_in_service', 'professionalNotInService'],
   ['sale_bound_professional', 'saleBoundProfessional'],
+  ['price_not_allowed', 'priceNotAllowed'],
+  ['price_note_required', 'priceNoteRequired'],
   ['invalid_sales_owner', 'invalidOwner'],
   ['status_via_record', 'statusViaRecord'],
   ['status_reason_required', 'reasonRequired'],
@@ -115,6 +119,36 @@ const refuse = (error: string | null, extra: Partial<AppointmentState> = {}): Ap
   issues: [],
   ...extra,
 })
+
+type Db = NonNullable<Awaited<ReturnType<typeof createAuditedServerClient>>>
+
+/** Preço do avulso (1.32-I): o de tabela, ou outro com a permissão e a justificativa. */
+async function decidePrice(
+  client: Db,
+  orgId: string,
+  input: { serviceId: string; professionalId: string; sent: number | null; note: string | null },
+): Promise<
+  | { ok: true; value: { price_cents: number; price_note: string | null } }
+  | { ok: false; refusal: AppointmentState }
+> {
+  const table = await readTablePrice(client, orgId, input.serviceId, input.professionalId)
+  if (!table.ok) return { ok: false, refusal: refuse(dbKey(table.error, orgId)) }
+  const canOverride =
+    input.sent !== null && input.sent !== table.cents
+      ? (await checkPermission('agenda.price_override')).allowed
+      : false
+  const decided = priceDecision({
+    table: table.cents,
+    sent: input.sent,
+    canOverride,
+    note: input.note,
+  })
+  if (decided.ok) {
+    return { ok: true, value: { price_cents: decided.priceCents, price_note: decided.note } }
+  }
+  const field = decided.error === 'priceNoteRequired' ? 'price_note' : 'price'
+  return { ok: false, refusal: refuse('review', { fieldErrors: { [field]: decided.error } }) }
+}
 
 const SAVED: AppointmentState = { ok: true, error: null, fieldErrors: {}, issues: [] }
 
@@ -212,6 +246,22 @@ export async function createAppointment(
     salesOwner = sale.sales_owner_user_id
   }
 
+  // Avulso: o preço é o de tabela; diferente só com a permissão e a justificativa (1.32-I).
+  let price: { price_cents: number | null; price_note: string | null } = {
+    price_cents: null,
+    price_note: null,
+  }
+  if (input.chargeKind === 'single') {
+    const decided = await decidePrice(client, org.id, {
+      serviceId: input.serviceId,
+      professionalId: input.professionalId,
+      sent: input.priceCents,
+      note: input.priceNote,
+    })
+    if (!decided.ok) return decided.refusal
+    price = decided.value
+  }
+
   const { error } = await client.rpc('create_appointment', {
     p_org: org.id,
     p_appointment: {
@@ -226,7 +276,7 @@ export async function createAppointment(
       status_reason_id: input.statusReasonId,
       status_reason: input.statusNote,
       charge_kind: input.chargeKind,
-      price_cents: input.priceCents,
+      ...price,
       sale_id: input.saleId,
       sales_owner_user_id: salesOwner,
       notes: input.notes,
@@ -465,7 +515,12 @@ export async function updateAppointment(
   if (current.updated_at !== input.seenUpdatedAt) return refuse('appointmentChanged')
 
   const sameService = input.serviceId === current.service_id
-  let charge: { charge_kind: string; price_cents: number | null; sale_id: string | null }
+  let charge: {
+    charge_kind: string
+    price_cents: number | null
+    sale_id: string | null
+    price_note?: string | null
+  }
   if (input.charge === 'keep') {
     // Continua na venda, ou continua "a definir" (1.10c).
     if ((!current.sale_id && current.charge_kind !== 'pending') || !sameService) {
@@ -477,12 +532,27 @@ export async function updateAppointment(
   } else if (input.charge === 'pending') {
     charge = { charge_kind: 'pending', price_cents: null, sale_id: null }
   } else {
-    // Campo vazio: quem não vê o valor mantém o que está, se continua o mesmo avulso.
-    const price =
-      input.priceCents ??
-      (sameService && current.charge_kind === 'single' ? current.price_cents : null)
-    if (price === null) return refuse('review', { fieldErrors: { price: 'invalidPrice' } })
-    charge = { charge_kind: 'single', price_cents: price, sale_id: null }
+    // Campo vazio no mesmo avulso (mesmo serviço e profissional): o preço gravado fica (um preço
+    // já justificado não some ao mudar só a hora). Senão vale o de tabela; diferente dele, só
+    // com a permissão e a justificativa (1.32-I).
+    const keeps =
+      input.priceCents === null &&
+      sameService &&
+      input.professionalId === current.professional_user_id &&
+      current.charge_kind === 'single' &&
+      current.price_cents !== null
+    if (keeps) {
+      charge = { charge_kind: 'single', price_cents: current.price_cents, sale_id: null }
+    } else {
+      const decided = await decidePrice(client, org.id, {
+        serviceId: input.serviceId,
+        professionalId: input.professionalId,
+        sent: input.priceCents,
+        note: input.priceNote,
+      })
+      if (!decided.ok) return decided.refusal
+      charge = { charge_kind: 'single', sale_id: null, ...decided.value }
+    }
   }
 
   // Trocar para Falta ou Desmarcado pede o motivo; sem trocar, o que está gravado fica.

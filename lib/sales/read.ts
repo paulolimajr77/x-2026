@@ -5,6 +5,7 @@ import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getTranslations } from 'next-intl/server'
 import type { MethodOption, Money } from '@/components/finance/shared'
+import { getMyPermissions } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
 import { clinicPaymentMethods } from '@/lib/payment-methods'
 import type { CountryCode } from '@/lib/country'
@@ -38,6 +39,8 @@ export type SaleOptions = {
   money: Money
   /** Quem não pode agendar não vê "Agendar agora" (o banco recusaria). */
   canSchedule: boolean
+  /** "1ª parcela já paga" só com sales.first_paid (1.32-J1; o banco recusaria). */
+  canFirstPaid: boolean
   patientForm: SalePatientForm | null
 }
 
@@ -245,6 +248,7 @@ export async function loadSaleOptions(
     tz: org.timezone,
     money: { currency: org.currency, locale: org.locale },
     canSchedule: can.schedule,
+    canFirstPaid: (await getMyPermissions()).has('sales.first_paid'),
     patientForm: can.createPatient
       ? {
           country: org.country,

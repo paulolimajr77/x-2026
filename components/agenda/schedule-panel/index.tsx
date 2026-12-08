@@ -128,6 +128,9 @@ export function SchedulePanel({
       : null,
   )
   const [priceEdit, setPriceEdit] = useState<{ serviceId: string; text: string } | null>(null)
+  // 1.32-I: o preço vem da tabela; "Alterar preço" (com a permissão) abre o campo e o motivo.
+  const [overriding, setOverriding] = useState(false)
+  const [priceNote, setPriceNote] = useState('')
   const [loaded, setLoaded] = useState<{
     key: string
     sales: ChargeChoice[]
@@ -390,6 +393,14 @@ export function SchedulePanel({
             format={format}
             error={errorText(state.fieldErrors.charge) ?? sellError}
             priceError={errorText(state.fieldErrors.price)}
+            priceOverride={{
+              allowed: options.canOverridePrice,
+              open: overriding,
+              onOpen: () => setOverriding(true),
+              note: priceNote,
+              onNote: setPriceNote,
+              noteError: errorText(state.fieldErrors.price_note),
+            }}
             packageOnly={service?.packageOnly ?? false}
             selling={openingSale}
             onSellPackage={

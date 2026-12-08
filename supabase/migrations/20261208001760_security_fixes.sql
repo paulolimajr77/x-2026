@@ -260,6 +260,57 @@ create trigger appointments_price_guard
   before insert or update on public.appointments
   for each row execute function app.appointments_price_guard();
 
+-- Agendar grava também a justificativa do preço (a mesma da 1.27, com price_note).
+create or replace function public.create_appointment(p_org uuid, p_appointment jsonb)
+returns uuid
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_request uuid;
+  v_id uuid;
+begin
+  if p_org is null or p_appointment is null or jsonb_typeof(p_appointment) <> 'object' then
+    raise exception using errcode = '22023', message = 'invalid_appointment';
+  end if;
+  v_request := nullif(p_appointment ->> 'client_request_id', '')::uuid;
+  if v_request is null then
+    raise exception using errcode = '22023', message = 'invalid_appointment';
+  end if;
+
+  -- Um envio por vez de cada pedido: quem esperou já enxerga o que o outro gravou.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+    'appointment_request:' || p_org::text || ':' || v_request::text, 0));
+  select a.id into v_id
+    from public.appointments a
+   where a.organization_id = p_org and a.client_request_id = v_request;
+  if found then
+    return v_id;
+  end if;
+
+  v_id := gen_random_uuid();
+  insert into public.appointments (
+    id, organization_id, client_request_id, patient_id, service_id, room_id,
+    professional_user_id, starts_at, duration_min, status, charge_kind, price_cents, sale_id,
+    sales_owner_user_id, notes, status_reason_id, status_reason, price_note)
+  select v_id, p_org, v_request, a.patient_id, a.service_id, a.room_id, a.professional_user_id,
+         a.starts_at, a.duration_min, coalesce(a.status, 'scheduled'), a.charge_kind,
+         a.price_cents, a.sale_id, a.sales_owner_user_id, a.notes, a.status_reason_id,
+         left(a.status_reason, 200), a.price_note
+    from jsonb_to_record(p_appointment) as a (
+      patient_id uuid, service_id uuid, room_id uuid, professional_user_id uuid,
+      starts_at timestamptz, duration_min integer, status text, charge_kind text,
+      price_cents bigint, sale_id uuid, sales_owner_user_id uuid, notes text,
+      status_reason_id uuid, status_reason text, price_note text);
+  return v_id;
+end;
+$$;
+
+revoke all on function public.create_appointment(uuid, jsonb)
+  from public, anon, authenticated, service_role;
+grant execute on function public.create_appointment(uuid, jsonb) to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- J1. 1ª parcela paga (a mesma da 1.19, com a permissão nova)
 -- ---------------------------------------------------------------------------

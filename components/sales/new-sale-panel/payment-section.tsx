@@ -41,6 +41,7 @@ export function PaymentSection({
   onMethod,
   firstPaid,
   onFirstPaid,
+  canFirstPaid,
 }: {
   format: Money
   symbol: string
@@ -68,6 +69,8 @@ export function PaymentSection({
   method: string
   onMethod: (key: string) => void
   firstPaid: boolean
+  /** Só quem tem sales.first_paid vê a caixa (1.32-J1). */
+  canFirstPaid: boolean
   onFirstPaid: (value: boolean) => void
 }) {
   const t = useTranslations('sales.panel')
@@ -223,7 +226,7 @@ export function PaymentSection({
         </NativeSelect>
       </Field>
 
-      {mode !== 'per_session' ? (
+      {canFirstPaid && mode !== 'per_session' ? (
         <Label className="flex min-h-11 items-center gap-3">
           <Checkbox checked={firstPaid} onCheckedChange={(v) => onFirstPaid(v === true)} />
           {t('firstPaid')}

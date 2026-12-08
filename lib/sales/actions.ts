@@ -95,6 +95,7 @@ type DbError = { message: string; code?: string }
 
 // Mensagem do banco -> chave de sales.errors.*
 const DB_ERRORS: [needle: string, key: string][] = [
+  ['forbidden_first_paid', 'forbidden'],
   ['installments_mismatch', 'installmentsMismatch'],
   ['sale_exhausted', 'saleExhausted'],
   ['sale_expired', 'saleExpired'],
@@ -168,6 +169,10 @@ export async function registerSale(renderedOrgId: string, draft: unknown): Promi
   const parsed = SaleDraft.safeParse(draft)
   if (!parsed.success) return refuse('invalidValue')
   const input = parsed.data
+  // 1ª parcela já paga só com a permissão própria (1.32-J1; o banco confere de novo).
+  if (input.firstPaid && !(await checkPermission('sales.first_paid')).allowed) {
+    return refuse('forbidden')
+  }
   if (input.scheduleNow && (input.appointments?.length ?? 0) === 0) return refuse('invalidValue')
   const seenAt = input.linkSeenUpdatedAt
   if (input.linkAppointmentId && !seenAt) return refuse('invalidValue')

@@ -2157,7 +2157,9 @@
       "forbidden": "Você não pode fazer essa mudança.",
       "invalidValue": "Confira os campos.",
       "generic": "Não foi possível concluir agora. Tente novamente.",
-      "patientArchived": "Este paciente foi excluído e não recebe novos atendimentos."
+      "patientArchived": "Este paciente foi excluído e não recebe novos atendimentos.",
+      "priceNotAllowed": "Só quem pode alterar o preço do atendimento muda o valor de tabela.",
+      "priceNoteRequired": "Escreva a justificativa do preço."
     },
     "schedule": {
       "button": "Agendar",
@@ -2192,7 +2194,11 @@
         "pendingHint": "Você liga depois a um pacote pelo painel do atendimento.",
         "noPackage": "Este paciente ainda não tem o pacote «{service}».",
         "sellPackage": "Vender pacote",
-        "howTo": "Avulso: cobra-se à parte. Pacote: venda antes, ou agende agora e ligue depois em «Usar em um pacote»."
+        "howTo": "Avulso: cobra-se à parte. Pacote: venda antes, ou agende agora e ligue depois em «Usar em um pacote».",
+        "noTablePrice": "Sem preço de tabela",
+        "changePrice": "Alterar preço",
+        "priceNote": "Justificativa do preço (obrigatória)",
+        "priceNotePlaceholder": "Ex.: paciente da casa, acordo com a clínica"
       },
       "when": {
         "title": "Quando e onde",
@@ -2262,7 +2268,9 @@
         "noteTooLong": "A observação passa de 200 caracteres.",
         "reasonRequired": "Escolha o motivo.",
         "reasonInvalid": "Esse motivo não vale mais. Escolha outro.",
-        "roomArchived": "Esta sala está arquivada. Nada foi mudado: solte o atendimento numa sala ativa."
+        "roomArchived": "Esta sala está arquivada. Nada foi mudado: solte o atendimento numa sala ativa.",
+        "priceNotAllowed": "Só quem pode alterar o preço do atendimento muda o valor de tabela.",
+        "priceNoteRequired": "Escreva a justificativa do preço."
       }
     },
     "reminder": {
