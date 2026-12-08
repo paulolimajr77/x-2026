@@ -4,7 +4,7 @@
 // colunas de preço não são legíveis pela API, 1.32c); para os demais vai só o tipo de cobrança e
 // se está pendente ou paga.
 import 'server-only'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import type { CategoryOption, MethodOption, Money } from '@/components/finance/shared'
 import { todayIn } from '@/lib/dates'
 import { authorIds, ENTRY_COLUMNS, toFinanceEntry, type EntryRow } from '@/lib/finance/entry-row'
@@ -125,7 +125,7 @@ const including = <T extends { id: string }>(list: T[], item: T) =>
 
 /** Nulo = o atendimento não existe para quem pergunta (outra clínica ou fora do alcance). */
 export async function loadAppointmentDetail(
-  db: SupabaseClient,
+  db: AppSupabaseClient,
   org: ActiveOrg,
   userId: string,
   grants: ReadonlyMap<PermissionKey, PermissionGrant>,
@@ -140,7 +140,7 @@ export async function loadAppointmentDetail(
     .eq('organization_id', org.id)
     .maybeSingle()
   if (found.error) fail('o atendimento', found.error)
-  const row = found.data as unknown as Row | null
+  const row = found.data as Row | null
   if (!row) return null
 
   const covers = (key: PermissionKey) => {
@@ -222,7 +222,7 @@ export async function loadAppointmentDetail(
     }[]
   )[0]
 
-  const entryRow = (entryRead?.data ?? null) as unknown as EntryRow | null
+  const entryRow = (entryRead?.data ?? null) as EntryRow | null
   const entry = entryRow
     ? toFinanceEntry(entryRow, {
         patientName,

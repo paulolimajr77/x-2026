@@ -55,8 +55,7 @@ export default async function SalesPage({
     db.rpc('sales_month', {
       p_org: org.id,
       p_month: month,
-      p_kind: null,
-      p_query: state.q === '' ? null : state.q,
+      p_query: state.q === '' ? undefined : state.q,
     }),
     db.rpc('sales_month_summary', { p_org: org.id, p_month: month }),
   ])

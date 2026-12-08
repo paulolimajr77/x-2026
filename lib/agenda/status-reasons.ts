@@ -8,6 +8,7 @@ import { checkPermission } from '@/lib/auth/guards'
 import { logError } from '@/lib/observability/log-error'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 import { createAuditedServerClient } from '@/lib/supabase/server'
+import type { Database } from '@/lib/supabase/types'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import { parseReason, reorder, type ReasonInput, type StatusReason } from './status-reason'
 
@@ -110,7 +111,7 @@ export async function addStatusReason(
 async function change(
   renderedOrgId: string,
   id: string,
-  values: () => Record<string, unknown> | string,
+  values: () => Database['public']['Tables']['appointment_status_reasons']['Update'] | string,
 ): Promise<ReasonResult> {
   const ctx = await context(renderedOrgId, 'clinic_settings.hours_edit')
   if (ctx.refusal !== null) return no(ctx.refusal)

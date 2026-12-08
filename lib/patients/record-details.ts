@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import type { SessionAppointment } from '@/lib/patients/session-ordinal'
 
 export type SaleSessions = {
@@ -12,7 +12,7 @@ export type SaleSessions = {
 // quem não pode ler vendas recebe o mapa vazio. Lê todas as marcações de venda do paciente, não só
 // as da página, em quantas voltas o limite de linhas da API pedir.
 export async function readSaleSessions(
-  db: SupabaseClient,
+  db: AppSupabaseClient,
   orgId: string,
   patientId: string,
 ): Promise<SaleSessions> {
@@ -67,7 +67,7 @@ export type RecordLinks = {
 // Origem, convênio, responsável e dependentes. Tudo lido sob RLS e filtrado pela clínica:
 // quem a pessoa não pode ver simplesmente não aparece.
 export async function readRecordLinks(
-  db: SupabaseClient,
+  db: AppSupabaseClient,
   orgId: string,
   patient: {
     id: string

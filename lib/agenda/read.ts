@@ -2,7 +2,7 @@
 // clínica ativa conferida no servidor (a RLS confere de novo). O valor do atendimento não é
 // buscado: a grade mostra só o tipo de cobrança.
 import 'server-only'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import {
   effectiveHolidays,
   isoWeekday,
@@ -136,7 +136,7 @@ function fail(what: string, error: { message: string }): never {
 
 /** A visão inicial guardada no vínculo da própria pessoa NA clínica ativa; nula = automática. */
 export async function loadDefaultView(
-  db: SupabaseClient,
+  db: AppSupabaseClient,
   orgId: string,
   userId: string,
 ): Promise<AgendaView | null> {
@@ -153,7 +153,7 @@ export async function loadDefaultView(
 }
 
 export async function loadAgenda(
-  db: SupabaseClient,
+  db: AppSupabaseClient,
   {
     org,
     query,
@@ -189,7 +189,7 @@ export async function loadAgenda(
           .order('id')
           .range(from, to)
         if (error) fail('os atendimentos', error)
-        return data as unknown as Row[]
+        return data as Row[]
       }),
       collectPages<BlockRow>(async (from, to) => {
         const { data, error } = await db

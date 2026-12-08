@@ -27,7 +27,7 @@ async function readSale(id: string) {
     .eq('organization_id', org.id)
     .maybeSingle()
   if (sale.error || !sale.data) return null
-  const service = (sale.data.service as unknown as { name: string } | null)?.name ?? null
+  const service = sale.data.service?.name ?? null
   return { org, grants, db, sale: { data: sale.data }, service }
 }
 

@@ -3,6 +3,7 @@
 import 'server-only'
 import { requirePlatformAdmin } from '@/lib/admin/guard'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import type { Database } from '@/lib/supabase/types'
 
 export type ClinicStatus = 'trial' | 'active' | 'suspended' | 'closed'
 export const CLINIC_STATUSES: ClinicStatus[] = ['trial', 'active', 'suspended', 'closed']
@@ -27,7 +28,9 @@ export type MemberRow = {
   status: string
 }
 
-async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+type Fn = keyof Database['public']['Functions']
+
+async function rpc<T>(fn: Fn, args?: Database['public']['Functions'][Fn]['Args']): Promise<T> {
   const db = await createSupabaseServerClient()
   const { data, error } = await db.rpc(fn, args)
   if (error) {
@@ -44,9 +47,9 @@ export const clinicCounts = () =>
 
 export const listClinics = (filters: { search?: string; status?: string; country?: string }) =>
   rpc<ClinicRow[]>('platform_list_clinics', {
-    p_search: filters.search || null,
-    p_status: filters.status || null,
-    p_country: filters.country || null,
+    p_search: filters.search || undefined,
+    p_status: filters.status || undefined,
+    p_country: filters.country || undefined,
   })
 
 export async function getClinic(id: string): Promise<ClinicDetail | null> {

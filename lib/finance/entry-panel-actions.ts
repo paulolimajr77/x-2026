@@ -52,7 +52,7 @@ export async function getEntryPanelData(
       .eq('kind', 'income')
       .maybeSingle()
     if (read.error) throw new Error(read.error.message)
-    const row = read.data as unknown as EntryRow | null
+    const row = read.data as EntryRow | null
     if (!row) return { ok: false, error: 'notFound' }
 
     const canEdit = (await checkPermission('finance.edit')).allowed

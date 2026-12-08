@@ -10,6 +10,7 @@ import { checkPermission } from '@/lib/auth/guards'
 import { logError } from '@/lib/observability/log-error'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 import { createAuditedServerClient } from '@/lib/supabase/server'
+import type { Database } from '@/lib/supabase/types'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import {
   contactRowSchema,
@@ -268,7 +269,7 @@ export async function addCategory(
 async function updateCategory(
   renderedOrgId: string,
   id: string,
-  changes: () => Record<string, unknown> | null,
+  changes: () => Database['public']['Tables']['finance_categories']['Update'] | null,
 ): Promise<FinanceState> {
   const ctx = await context(renderedOrgId, 'finance.edit')
   if (ctx.refusal !== null) return refuse(ctx.refusal)

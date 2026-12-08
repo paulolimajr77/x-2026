@@ -19,7 +19,6 @@ const KINDS = {
 } as const
 const LIMIT = 1000
 
-type Named = { name: string } | null
 type Kind = keyof typeof KINDS
 
 // As mesmas permissões da aba (o banco confere de novo em record_print).
@@ -120,8 +119,8 @@ export default async function PrintPatientTab({
     rows = (list.data ?? []).map((a) => [
       dateTime.format(new Date(a.starts_at as string)),
       names.get(a.professional_user_id as string) ?? '—',
-      (a.service as unknown as Named)?.name ?? '—',
-      (a.room as unknown as Named)?.name ?? '—',
+      a.service?.name ?? '—',
+      a.room?.name ?? '—',
       ta(`status.${a.status}` as never),
     ])
   } else if (kind === 'finance') {

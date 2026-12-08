@@ -1,10 +1,10 @@
 import 'server-only'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import type { PrintClinic } from '@/components/print/print-layout'
 
 /** Dados da clínica para o cabeçalho da folha (o perfil é legível por todo membro). */
 export async function readPrintClinic(
-  db: SupabaseClient,
+  db: AppSupabaseClient,
   org: { id: string; name: string },
 ): Promise<PrintClinic> {
   const { data } = await db

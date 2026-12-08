@@ -1,10 +1,10 @@
 import 'server-only'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { tablePrice } from './price'
 
 /** Preço de tabela do avulso do serviço (1.32-I; sem preço por profissional), lido do banco. */
 export async function readTablePrice(
-  db: SupabaseClient,
+  db: AppSupabaseClient,
   orgId: string,
   serviceId: string,
 ): Promise<

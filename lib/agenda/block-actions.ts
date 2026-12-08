@@ -205,7 +205,7 @@ export async function updateBlock(
   const { data, error } = await client.rpc('update_agenda_blocks', {
     p_org: org.id,
     p_blocks: blocks,
-    p_series: series ? current.series_id : null,
+    p_series: series ? (current.series_id ?? undefined) : undefined,
   })
   return error ? refuse(dbKey(error, org.id)) : saved(data as number)
 }

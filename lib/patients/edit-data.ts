@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import type { PatientEdit } from '@/components/patients/patient-form'
 import type { Insurance, LeadChannel, PatientLabel } from './schema'
 
@@ -7,7 +7,7 @@ const COLUMNS =
   'full_name, preferred_name, phone_e164, chief_complaint, uses_social_name, birth_date, gender, occupation, email, postal_code, state, city, district, street, street_number, complement, billing_kind, billing_name, billing_email, billing_phone_e164, billing_birth_date, emergency_name, emergency_phone_e164, origin_channel_id, referred_by_patient_id, insurance_id, insurance_number, responsible_patient_id, responsible_relationship, guardian_consent_at, updated_at'
 
 export async function readPatientEdit(
-  db: SupabaseClient,
+  db: AppSupabaseClient,
   orgId: string,
   id: string,
   hiddenLabel: string,
@@ -23,7 +23,9 @@ export async function readPatientEdit(
   ])
   const error = patient.error ?? channels.error ?? insurances.error
   if (error) throw new Error(`Ficha: falha ao ler a edição: ${error.message}`)
-  const row = patient.data as unknown as Record<string, unknown>
+  const row = patient.data
+  // .single() sem erro sempre traz a linha; o if só estreita o tipo.
+  if (!row) throw new Error('Ficha: falha ao ler a edição: sem linha')
 
   const values: Record<string, string> = {}
   for (const [name, value] of Object.entries(row)) {
@@ -54,7 +56,7 @@ export async function readPatientEdit(
 
   const edit: PatientEdit = {
     id,
-    updatedAt: row.updated_at as string,
+    updatedAt: row.updated_at,
     values,
     usesSocialName: row.uses_social_name === true,
     guardianConsented: typeof row.guardian_consent_at === 'string',

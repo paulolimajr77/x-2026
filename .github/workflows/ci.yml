@@ -45,6 +45,9 @@ jobs:
       - name: Sobe o Supabase local (com novas tentativas)
         run: RETRY_CLEANUP="pnpm exec supabase stop --no-backup" bash .github/scripts/retry.sh 3 7m pnpm db:start
       - run: pnpm test:db
+      # Migration nova sem `pnpm db:types` no mesmo commit = tipos do banco desatualizados.
+      - name: Tipos do banco atualizados
+        run: pnpm db:types && git diff --exit-code lib/supabase/database.types.ts
 
   e2e:
     runs-on: ubuntu-latest

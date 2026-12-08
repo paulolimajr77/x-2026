@@ -1,0 +1,44 @@
+// Tipos do banco para o app. `database.types.ts` é gerado (`pnpm db:types`), nunca editado à mão.
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database as Generated } from './database.types'
+
+type Fns = Generated['public']['Functions']
+
+/**
+ * Argumentos SEM `DEFAULT` que o código manda como `null` (a função SQL trata o null): o gerador
+ * tipa o argumento sem null. Cada linha cita a versão vigente da função (migration:linha).
+ */
+type NullableArgs = {
+  adjust_sale: 'p_total_cents' | 'p_quantity' // 20261208002300_pack_only.sql:501
+  cancel_sale: 'p_reason' // 20261208001760_security_fixes.sql:1387
+  log_auth_event: 'p_email' // 20261202000800_my_profile.sql:490
+  log_patient_contact: 'p_outcome' // 20261208000400_return_queue.sql:252
+  mark_entry_paid: 'p_method' // 20261202001100_finance.sql:392
+  patient_list: 'p_query' // 20261208002200_patient_list_badges.sql:221
+  platform_set_ai_allowance: 'p_cents' // 20261208000200_ai_allowance_usd.sql:32
+  platform_set_email_settings: 'p_api_key_ciphertext' | 'p_api_key_last4' // 20261202000550_platform_email.sql:77-78
+  platform_set_module: 'p_allowance_cents' // 20261201000500_platform_admin.sql:264
+  save_role: 'p_role_id' // 20261202001650_role_audience.sql:211
+  set_appointment_status: 'p_reason_id' | 'p_note' // 20261208000800_appointment_status_reasons.sql:349
+  set_my_membership_prefs: 'p_agenda_color' | 'p_agenda_default_view' // 20261202000800_my_profile.sql:264
+  set_patient_next_contact: 'p_day' // 20261208000400_return_queue.sql:205
+  team_add_invited: 'p_job_title' | 'p_message' // 20261202001150_team_admin_only.sql:123
+  team_set_professional_info: 'p_council' | 'p_council_number' | 'p_specialty' | 'p_agenda_color' // 20261202001150_team_admin_only.sql:291-292
+  team_update_member: 'p_job_title' // 20261202001150_team_admin_only.sql:334
+}
+
+type WithNullable<F extends { Args: object }, K extends PropertyKey> = Omit<F, 'Args'> & {
+  Args: Omit<F['Args'], K> & { [P in K & keyof F['Args']]: F['Args'][P] | null }
+}
+
+export type Database = Omit<Generated, 'public'> & {
+  public: Omit<Generated['public'], 'Functions'> & {
+    Functions: {
+      [N in keyof Fns]: N extends keyof NullableArgs
+        ? WithNullable<Fns[N], NullableArgs[N]>
+        : Fns[N]
+    }
+  }
+}
+
+export type AppSupabaseClient = SupabaseClient<Database>

@@ -4,9 +4,10 @@
 // para isso existe o cliente com a sessão (lib/supabase/server.ts).
 // `server-only` faz o build falhar se este arquivo for importado em código de cliente.
 import 'server-only'
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { createClient } from '@supabase/supabase-js'
+import type { AppSupabaseClient, Database } from './types'
 
-export function createSupabaseAdminClient(): SupabaseClient {
+export function createSupabaseAdminClient(): AppSupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !serviceRoleKey) {
@@ -14,7 +15,7 @@ export function createSupabaseAdminClient(): SupabaseClient {
       'NEXT_PUBLIC_SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY precisam estar configuradas',
     )
   }
-  return createClient(url, serviceRoleKey, {
+  return createClient<Database>(url, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   })
 }

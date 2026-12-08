@@ -59,8 +59,6 @@ type Summary = {
   finance_overdue_count?: number
 }
 
-type Named = { name: string } | null
-
 export default async function PatientRecordPage({
   params,
   searchParams,
@@ -219,14 +217,12 @@ export default async function PatientRecordPage({
         when(a.starts_at as string),
         whole ? String(state.order === 'asc' ? index + 1 : count - index) : '—',
         names.get(a.professional_user_id as string) ?? '—',
-        (a.service as unknown as Named)?.name ?? '—',
-        (a.room as unknown as Named)?.name ?? '—',
+        a.service?.name ?? '—',
+        a.room?.name ?? '—',
       ],
       status: a.status as string,
       hint: chargeHint(a),
-      reason: needsReason(a.status as string)
-        ? ((a.reason as unknown as { label: string } | null)?.label ?? noReason)
-        : undefined,
+      reason: needsReason(a.status as string) ? (a.reason?.label ?? noReason) : undefined,
     }))
   } else if (tab === 'finance') {
     const entries = () =>

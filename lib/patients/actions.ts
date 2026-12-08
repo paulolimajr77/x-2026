@@ -10,6 +10,7 @@ import { todayIn } from '@/lib/dates'
 import { logError } from '@/lib/observability/log-error'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 import { createAuditedServerClient } from '@/lib/supabase/server'
+import type { Database } from '@/lib/supabase/types'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import {
   LIST_NAME_MAX,
@@ -362,7 +363,7 @@ export async function updatePatient(
   }
   const { guardian_consent, ...row } = parsed.data
 
-  const updateRow: Record<string, unknown> = { ...row }
+  const updateRow: Database['public']['Tables']['patients']['Update'] = { ...row }
   // Documento vazio = mantém o atual: não entra na gravação.
   if (row.tax_id === null) delete updateRow.tax_id
   // Documento de faturação vazio também mantém o atual, salvo se quem paga mudou: o documento
@@ -531,7 +532,7 @@ async function updateItem(
   renderedOrgId: string,
   table: 'lead_channels' | 'insurances',
   id: string,
-  changes: () => Record<string, unknown> | null,
+  changes: () => Database['public']['Tables']['lead_channels' | 'insurances']['Update'] | null,
 ): Promise<ListFormState> {
   const ctx = await context(renderedOrgId, LIST_PERMISSION)
   if (ctx.refusal !== null) return listFail(ctx.refusal)

@@ -21,6 +21,7 @@
     "db:reset": "supabase db reset",
     "db:stop": "supabase stop",
     "test:db": "supabase test db",
+    "db:types": "supabase gen types typescript --local --schema public > lib/supabase/database.types.ts && prettier --write lib/supabase/database.types.ts",
     "verify": "pnpm lint && pnpm typecheck && pnpm test:unit"
   },
   "dependencies": {

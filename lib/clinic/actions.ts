@@ -6,6 +6,7 @@
 import { revalidatePath } from 'next/cache'
 import { checkPermission } from '@/lib/auth/guards'
 import { createAuditedServerClient } from '@/lib/supabase/server'
+import type { Database } from '@/lib/supabase/types'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import {
   INITIAL_FORM_STATE,
@@ -41,7 +42,7 @@ async function saveCard(
     return fail('invalidValue', fieldErrors)
   }
 
-  const values: Record<string, unknown> = { ...parsed.data }
+  const values: Database['public']['Tables']['clinic_profiles']['Update'] = { ...parsed.data }
   if (card === 'identification' && values.account_type === 'individual') {
     // Pessoa física: não há nome fantasia nem responsável legal (doc 12 §34).
     Object.assign(values, {

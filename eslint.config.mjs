@@ -3,6 +3,13 @@ import nextTypescript from 'eslint-config-next/typescript'
 import prettier from 'eslint-config-prettier/flat'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
+// O cliente do Supabase vem tipado pelo esquema; o genérico sem tipo esconde coluna errada.
+const supabaseClientImport = {
+  name: '@supabase/supabase-js',
+  importNames: ['SupabaseClient'],
+  message: 'use `AppSupabaseClient` de `@/lib/supabase/types`',
+}
+
 export default defineConfig([
   ...nextVitals,
   ...nextTypescript,
@@ -22,7 +29,29 @@ export default defineConfig([
               name: '@/lib/supabase/admin',
               message: 'Chave de serviço: só em lib/ (servidor), nunca em tela ou componente.',
             },
+            supabaseClientImport,
           ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['lib/**/*.{ts,tsx}'],
+    ignores: ['lib/supabase/**'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [supabaseClientImport] }],
+    },
+  },
+  {
+    files: ['app/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}', 'lib/**/*.{ts,tsx}'],
+    ignores: ['lib/supabase/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "TSAsExpression[expression.type='TSAsExpression'][expression.typeAnnotation.type='TSUnknownKeyword']",
+          message: 'cast duplo esconde erro de tipo',
         },
       ],
     },

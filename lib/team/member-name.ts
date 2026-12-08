@@ -17,9 +17,6 @@ export async function unnamedMemberLabel(): Promise<string> {
 export async function withMemberNames<T extends { display_name: string | null }>(
   rows: readonly T[],
 ): Promise<(Omit<T, 'display_name'> & { display_name: string })[]> {
-  if (rows.every((r) => r.display_name !== null)) {
-    return rows as unknown as (Omit<T, 'display_name'> & { display_name: string })[]
-  }
-  const fallback = await unnamedMemberLabel()
+  const fallback = rows.every((r) => r.display_name !== null) ? '' : await unnamedMemberLabel()
   return rows.map((r) => ({ ...r, display_name: r.display_name ?? fallback }))
 }
