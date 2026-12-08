@@ -479,6 +479,9 @@ begin
      where e.organization_id = p_org and e.sale_id = p_sale_id and e.status = 'pending'
      order by e.due_date desc, a.starts_at desc, e.created_at desc, e.id desc
      limit 1;
+    if p_total - v_paid - p_unit * (v_pending - 1) <= 0 then
+      raise exception using errcode = '23514', message = 'pending_too_small';
+    end if;
     update public.finance_entries e
        set amount_cents = p_total - v_paid - p_unit * (v_pending - 1)
      where e.id = v_last and e.organization_id = p_org;
@@ -594,8 +597,10 @@ begin
         raise exception using errcode = '23514', message = 'pending_too_small';
       end if;
     else
-      -- Só as sessões mudaram: cada uma vale o mesmo e o total acompanha.
-      v_total := v_sale.total_cents + v_unit * (v_qty - v_sale.quantity);
+      -- Só as sessões mudaram: cada uma vale o mesmo e o total acompanha. Se as que sobram já
+      -- estão todas pagas, o total é o recebido: não há sessão onde cobrar os centavos.
+      v_total := case when v_qty = v_paid_count then v_paid
+                      else v_sale.total_cents + v_unit * (v_qty - v_sale.quantity) end;
       if v_total < v_paid or v_total <= 0 then
         raise exception using errcode = '23514', message = 'total_below_received';
       end if;

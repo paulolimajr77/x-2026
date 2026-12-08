@@ -15,7 +15,7 @@
 -- public.sales.sales_check_pack só para criar "venda antiga" (sem pack): o nome do gatilho tem de
 -- continuar o mesmo.
 begin;
-select plan(109);
+select plan(118);
 
 -- 1.27: este teste não é sobre o motivo. Quem muda para Falta ou Desmarcado sem um recebe "Outro".
 create function pg_temp.fill_reason() returns trigger
@@ -608,6 +608,38 @@ select throws_like(
   '%pack_price_mismatch%', 'f) o insert direto na tabela também é recusado');
 select pg_temp.act_as('01');
 set local role authenticated;
+
+-- g) todas as sessões que sobram já estão pagas: o total passa a ser o recebido (sem centavos soltos).
+select lives_ok($$ insert into keep select 'S10', pg_temp.reg('28', 'a2', 6, 50000,
+    jsonb_build_object('service_pack_id', pg_temp.pack('a2', 6))) $$,
+  'g) venda de 500 € em 6 sessões');
+select lives_ok($$ select pg_temp.mk_range(91, 95, 'a2', '02', pg_temp.k('S10')) $$,
+  'g) cinco sessões marcadas');
+select pg_temp.pay_all(pg_temp.k('S10'));
+select lives_ok(
+  $$ select public.adjust_sale(pg_temp.org('a'), pg_temp.k('S10'), null, 5,
+       'Paciente desistiu da sexta', pg_temp.ver(pg_temp.k('S10'))) $$,
+  'g) reduzir para as 5 sessões pagas');
+select is(
+  (select a.total_cents from public.sale_amounts(pg_temp.org('a'), pg_temp.k('S10')) a),
+  41665::bigint, 'g) o total é o recebido (416,65), não 416,67');
+
+-- h) o último pendente ficaria zero ou negativo: recusa com o erro da tela, sem erro cru.
+select lives_ok($$ insert into keep select 'S11', pg_temp.reg('29', 'a2', 6, 50000,
+    jsonb_build_object('service_pack_id', pg_temp.pack('a2', 6))) $$,
+  'h) venda de 500 € em 6 sessões');
+select lives_ok($$ select pg_temp.mk_range(16, 16, 'a2', '02', pg_temp.k('S11')) $$,
+  'h) primeira sessão');
+select pg_temp.set_entry(pg_temp.appt(16), 8400);
+select pg_temp.pay_all(pg_temp.k('S11'));
+select lives_ok($$ update public.appointments set status = 'cancelled' where id = pg_temp.appt(16) $$,
+  'h) a primeira é desmarcada (a cobrança paga fica)');
+select lives_ok($$ select pg_temp.mk_range(17, 20, 'a2', '02', pg_temp.k('S11')) $$,
+  'h) marcar outras quatro');
+select throws_like(
+  $$ select public.adjust_sale(pg_temp.org('a'), pg_temp.k('S11'), null, 4,
+       'Menos duas sessões', pg_temp.ver(pg_temp.k('S11'))) $$,
+  '%pending_too_small%', 'h) o ajuste é recusado com pending_too_small');
 
 -- ===========================================================================
 -- Sem o teto "pack <= avulso x sessões"; faixas antigas ficam guardadas
