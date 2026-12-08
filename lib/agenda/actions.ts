@@ -648,8 +648,10 @@ const moveSchema = z.object({
 })
 
 /**
- * Remarcar arrastando ou pelo teclado: muda só o início, o profissional ou a sala (a cobrança não
- * é tocada). Mesmas travas da edição: updated_at que a tela viu, avisos do horário e o banco.
+ * Remarcar arrastando ou pelo teclado: muda só o início, o profissional ou a sala. A cobrança não
+ * é tocada, com uma exceção (1.32-F): avulso que troca de profissional passa ao preço de tabela do
+ * novo profissional, sem justificativa (arrastar não é alterar preço). Mesmas travas da edição:
+ * updated_at que a tela viu, avisos do horário e o banco.
  */
 export async function moveAppointment(
   renderedOrgId: string,
@@ -671,7 +673,7 @@ export async function moveAppointment(
   const found = await client
     .from('appointments')
     .select(
-      'service_id, professional_user_id, room_id, starts_at, duration_min, status, updated_at',
+      'service_id, professional_user_id, room_id, starts_at, duration_min, status, charge_kind, updated_at',
     )
     .eq('id', appointmentId)
     .eq('organization_id', org.id)
@@ -693,9 +695,16 @@ export async function moveAppointment(
   }
   const professionalId = input.professionalId ?? current.professional_user_id
   const swapped = professionalId !== current.professional_user_id
+  let price: { price_cents: number; price_note: null } | null = null
+  if (swapped && current.charge_kind === 'single') {
+    const table = await readTablePrice(client, org.id, current.service_id, professionalId)
+    if (!table.ok) return stop(dbKey(table.error, org.id))
+    if (table.cents === null || table.cents <= 0) return stop('invalidPrice')
+    price = { price_cents: table.cents, price_note: null }
+  }
   const changes = {
     ...(moved ? { starts_at: startsAt.toISOString() } : {}),
-    ...(swapped ? { professional_user_id: professionalId } : {}),
+    ...(swapped ? { professional_user_id: professionalId, ...price } : {}),
     ...(input.roomId && input.roomId !== current.room_id ? { room_id: input.roomId } : {}),
   }
   if (Object.keys(changes).length === 0) return { ok: true, error: null, issues: [] }
