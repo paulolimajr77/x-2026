@@ -6,7 +6,7 @@
 --     ajuste da venda só com sales.finance_view.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(74);
+select plan(97);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -402,10 +402,6 @@ select is(public.finance_receipt(pg_temp.a(), pg_temp.alheio_entry()) -> 'payer'
 reset role;
 
 -- E. Isolamento entre clínicas das funções alteradas: venda e convite em B.
-create function pg_temp.sale_b() returns uuid language sql stable as $$
-  select s.id from public.sales s where s.client_request_id = 'ce390000-0000-4000-8000-0000000000b1'
-$$;
-grant execute on function pg_temp.sale_b() to authenticated;
 insert into public.services (id, organization_id, name, duration_min, sells_single, sells_package,
     sells_plan, single_price_cents) values
   ('e3900000-0000-4000-8000-0000000000b1', 'b3900000-0000-4000-8000-00000000000b', 'Fisio B', 30, true, true, false, 7000);
@@ -414,6 +410,14 @@ insert into public.sales (organization_id, patient_id, service_id, kind, quantit
 values ('b3900000-0000-4000-8000-00000000000b', 'f3900000-0000-4000-8000-0000000000b1',
     'e3900000-0000-4000-8000-0000000000b1', 'package', 2, 9000, 0, 9000, 4500, 'per_session',
     'ce390000-0000-4000-8000-0000000000b1');
+-- O id fica guardado aqui: a sessão de A não lê a venda de B (sem isto o id chegaria nulo).
+create temp table t390_sale_b on commit drop as
+  select s.id from public.sales s where s.client_request_id = 'ce390000-0000-4000-8000-0000000000b1';
+grant select on t390_sale_b to authenticated;
+create function pg_temp.sale_b() returns uuid language sql stable as $$
+  select id from t390_sale_b
+$$;
+grant execute on function pg_temp.sale_b() to authenticated;
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id, invited_at)
 select 'b3900000-0000-4000-8000-00000000000b', '39000000-0000-4000-8000-0000000000c1', 'health_professional',
        'invited', r.id, now()
@@ -446,12 +450,12 @@ select throws_like(
   $$select * from public.team_invite_target(pg_temp.b(),
       (select m.id from public.memberships m where m.organization_id = pg_temp.b() and m.status = 'invited'))$$,
   '%forbidden%', 'E: team_invite_target com a clínica B: recusa');
-select throws_ok(
+select throws_like(
   $$insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
       starts_at, duration_min, charge_kind, price_cents, price_note)
     values (pg_temp.b(), 'f3900000-0000-4000-8000-0000000000b1', 'e3900000-0000-4000-8000-0000000000b1',
       '39000000-0000-4000-8000-000000000008', '2030-03-04 10:00+00', 30, 'single', 100, 'Desconto')$$,
-  '42501', null, 'E: gatilho de preço: alterar preço em B com a permissão só em A é recusado');
+  '%price_not_allowed%', 'E: gatilho de preço: alterar preço em B com a permissão só em A é recusado');
 reset role;
 
 -- H. app.table_single_price só pelo gatilho (dono), não pela sessão.
@@ -550,6 +554,203 @@ select is(
   (select row(full_price_cents, discount_cents, total_cents)::text from public.sales where id = pg_temp.sale_g1()),
   row(7000::bigint, 500::bigint, 6500::bigint)::text,
   'G1: descer de novo mantém o cheio atual (700) e o desconto é a diferença');
+
+-- ---------------------------------------------------------------------------
+-- I1 (decisão do dono, 08/12): cancelar a venda desmarca os atendimentos futuros dela, com o
+-- motivo de sistema "Venda cancelada". Realizados, faltas e os já passados não mudam.
+-- ---------------------------------------------------------------------------
+select is(
+  (select count(*)::integer from public.appointment_status_reasons r
+    where r.organization_id = pg_temp.a() and r.system_key = 'sale_cancelled'
+      and r.label = 'Venda cancelada' and r.applies_cancelled and not r.applies_no_show),
+  1, 'I1: clínica nova já nasce com o motivo de sistema "Venda cancelada"');
+
+-- Como o banco (sem sessão): a venda e os 4 atendimentos dela.
+select set_config('request.jwt.claims', '', true);
+insert into public.sales (id, organization_id, patient_id, service_id, kind, quantity,
+    full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode, client_request_id)
+values ('5a390000-0000-4000-8000-0000000000c1', 'a3900000-0000-4000-8000-00000000000a',
+    'f3900000-0000-4000-8000-0000000000a1', 'e3900000-0000-4000-8000-0000000000a2', 'package', 4,
+    8000, 0, 8000, 2000, 'per_session', 'ce390000-0000-4000-8000-0000000000c1');
+insert into public.appointments (id, organization_id, patient_id, service_id, professional_user_id,
+    starts_at, duration_min, charge_kind, sale_id, status, status_reason_id)
+values
+  -- futuro agendado: é o único que sai
+  ('aa390000-0000-4000-8000-0000000000c1', 'a3900000-0000-4000-8000-00000000000a',
+   'f3900000-0000-4000-8000-0000000000a1', 'e3900000-0000-4000-8000-0000000000a2',
+   '39000000-0000-4000-8000-000000000002', now() + interval '3 days', 30, 'package',
+   '5a390000-0000-4000-8000-0000000000c1', 'scheduled', null),
+  -- passado ainda agendado (sem situação lançada): fica
+  ('aa390000-0000-4000-8000-0000000000c2', 'a3900000-0000-4000-8000-00000000000a',
+   'f3900000-0000-4000-8000-0000000000a1', 'e3900000-0000-4000-8000-0000000000a2',
+   '39000000-0000-4000-8000-000000000002', now() - interval '3 days', 30, 'package',
+   '5a390000-0000-4000-8000-0000000000c1', 'scheduled', null),
+  -- realizado
+  ('aa390000-0000-4000-8000-0000000000c3', 'a3900000-0000-4000-8000-00000000000a',
+   'f3900000-0000-4000-8000-0000000000a1', 'e3900000-0000-4000-8000-0000000000a2',
+   '39000000-0000-4000-8000-000000000002', now() - interval '2 days', 30, 'package',
+   '5a390000-0000-4000-8000-0000000000c1', 'done', null),
+  -- falta
+  ('aa390000-0000-4000-8000-0000000000c4', 'a3900000-0000-4000-8000-00000000000a',
+   'f3900000-0000-4000-8000-0000000000a1', 'e3900000-0000-4000-8000-0000000000a2',
+   '39000000-0000-4000-8000-000000000002', now() - interval '1 day', 30, 'package',
+   '5a390000-0000-4000-8000-0000000000c1', 'no_show',
+   (select r.id from public.appointment_status_reasons r
+     where r.organization_id = 'a3900000-0000-4000-8000-00000000000a' and r.label = 'Esqueceu'));
+
+-- Recebimento pago em B (para o isolamento do financeiro, mais abaixo).
+insert into public.finance_entries (id, organization_id, kind, description, amount_cents, due_date,
+    category_id, patient_id, status, paid_at, paid_method)
+select 'fe390000-0000-4000-8000-0000000000b1', 'b3900000-0000-4000-8000-00000000000b', 'income',
+       'Recebido em B', 1000, '2030-03-04', c.id, 'f3900000-0000-4000-8000-0000000000b1', 'paid', now(),
+       'cash'
+  from public.finance_categories c
+ where c.organization_id = 'b3900000-0000-4000-8000-00000000000b' and c.kind = 'income'
+   and c.default_key = 'sales';
+
+select pg_temp.act_as('1');
+set local role authenticated;
+select is(public.sale_future_appointments_count(pg_temp.a(), '5a390000-0000-4000-8000-0000000000c1'), 1,
+  'I1: a janela conta só o atendimento futuro ainda agendado');
+-- Outra clínica: não conta nem cancela.
+select throws_like($$select public.sale_future_appointments_count(pg_temp.b(), pg_temp.sale_b())$$,
+  '%forbidden%', 'I1: contagem com a clínica B: recusa');
+select is(public.sale_future_appointments_count(pg_temp.a(), pg_temp.sale_b()), 0,
+  'I1: venda de B pedida com a clínica A: zero');
+select throws_like($$select public.cancel_sale(pg_temp.b(), pg_temp.sale_b(), null)$$,
+  '%forbidden%', 'I1: cancelar com a clínica B: recusa');
+select throws_like($$select public.cancel_sale(pg_temp.a(), pg_temp.sale_b(), null)$$,
+  '%sale_not_found%', 'I1: venda de B cancelada com a clínica A: não existe');
+-- O motivo de sistema não se escolhe à mão.
+select throws_like(
+  $$update public.appointments
+       set status = 'cancelled',
+           status_reason_id = (select r.id from public.appointment_status_reasons r
+                                where r.organization_id = pg_temp.a() and r.system_key = 'sale_cancelled')
+     where id = 'aa390000-0000-4000-8000-0000000000f1'$$,
+  '%status_reason_invalid%', 'I1: "Venda cancelada" não se escolhe ao desmarcar à mão');
+select lives_ok(
+  $$select public.cancel_sale(pg_temp.a(), '5a390000-0000-4000-8000-0000000000c1', 'Desistiu')$$,
+  'I1: cancelar a venda grava');
+reset role;
+select is(
+  (select array_agg(a.status order by a.id) from public.appointments a
+    where a.sale_id = '5a390000-0000-4000-8000-0000000000c1'),
+  array['cancelled', 'scheduled', 'done', 'no_show'],
+  'I1: só o futuro agendado vira desmarcado; passado, realizado e falta ficam');
+select is(
+  (select r.system_key from public.appointments a
+     join public.appointment_status_reasons r on r.id = a.status_reason_id
+    where a.id = 'aa390000-0000-4000-8000-0000000000c1'),
+  'sale_cancelled', 'I1: com o motivo de sistema "Venda cancelada"');
+select ok(
+  (select s.cancelled_at is not null from public.sales s where s.id = '5a390000-0000-4000-8000-0000000000c1'),
+  'I1: e a venda fica cancelada');
+select ok(
+  (select s.cancelled_at is null from public.sales s where s.id = pg_temp.sale_b()),
+  'I1: a venda de B continua como estava');
+
+-- ---------------------------------------------------------------------------
+-- I2: trocar o profissional com total novo mantém o valor cheio (mesma regra do G1).
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claims', '', true);
+-- O Fisio (preço por profissional desde o F) passa a vender pacote; com o 2 vale o do serviço
+-- (50 €), 2 sessões = cheio 100 €.
+update public.services set sells_package = true where id = 'e3900000-0000-4000-8000-0000000000a1';
+insert into public.sales (id, organization_id, patient_id, service_id, kind, quantity,
+    full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode, client_request_id,
+    professional_user_id)
+values ('5a390000-0000-4000-8000-0000000000c2', 'a3900000-0000-4000-8000-00000000000a',
+    'f3900000-0000-4000-8000-0000000000a1', 'e3900000-0000-4000-8000-0000000000a1', 'package', 2,
+    10000, 1000, 9000, 4500, 'per_session', 'ce390000-0000-4000-8000-0000000000c2',
+    '39000000-0000-4000-8000-000000000002');
+select pg_temp.act_as('1');
+set local role authenticated;
+select public.change_sale_professional(pg_temp.a(), '5a390000-0000-4000-8000-0000000000c2',
+  '39000000-0000-4000-8000-000000000004', 8000, 'Troca de profissional',
+  (select s.updated_at from public.sales s where s.id = '5a390000-0000-4000-8000-0000000000c2'));
+reset role;
+select is(
+  (select row(full_price_cents, discount_cents, total_cents)::text from public.sales
+    where id = '5a390000-0000-4000-8000-0000000000c2'),
+  row(10000::bigint, 2000::bigint, 8000::bigint)::text,
+  'I2: total abaixo do cheio: o cheio fica e a diferença vira desconto');
+set local role authenticated;
+select public.change_sale_professional(pg_temp.a(), '5a390000-0000-4000-8000-0000000000c2',
+  '39000000-0000-4000-8000-000000000002', 11000, 'Volta ao profissional',
+  (select s.updated_at from public.sales s where s.id = '5a390000-0000-4000-8000-0000000000c2'));
+reset role;
+select is(
+  (select row(full_price_cents, discount_cents, total_cents)::text from public.sales
+    where id = '5a390000-0000-4000-8000-0000000000c2'),
+  row(11000::bigint, 0::bigint, 11000::bigint)::text,
+  'I2: total acima do cheio: o cheio passa a ser o total e o desconto zera');
+
+-- ---------------------------------------------------------------------------
+-- I4 (coordenador): mudar as sessões leva o cheio na mesma proporção; o desconto é o que sobra.
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claims', '', true);
+insert into public.sales (id, organization_id, patient_id, service_id, kind, quantity,
+    full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode, client_request_id)
+values ('5a390000-0000-4000-8000-0000000000c3', 'a3900000-0000-4000-8000-00000000000a',
+    'f3900000-0000-4000-8000-0000000000a1', 'e3900000-0000-4000-8000-0000000000a2', 'package', 6,
+    600, 60, 540, 90, 'per_session', 'ce390000-0000-4000-8000-0000000000c3');
+create function pg_temp.sale_i4() returns uuid language sql stable as $$
+  select '5a390000-0000-4000-8000-0000000000c3'::uuid
+$$;
+grant execute on function pg_temp.sale_i4() to authenticated;
+select pg_temp.act_as('1');
+set local role authenticated;
+select public.adjust_sale(pg_temp.a(), pg_temp.sale_i4(), null, 7, 'Uma sessão a mais',
+  (select s.updated_at from public.sales s where s.id = pg_temp.sale_i4()));
+reset role;
+select is(
+  (select row(quantity, full_price_cents, discount_cents, total_cents)::text from public.sales
+    where id = pg_temp.sale_i4()),
+  row(7, 700::bigint, 70::bigint, 630::bigint)::text,
+  'I4: +1 sessão: cheio 700, desconto 70, total 630 (o desconto não zera)');
+set local role authenticated;
+select public.adjust_sale(pg_temp.a(), pg_temp.sale_i4(), null, 5, 'Duas sessões a menos',
+  (select s.updated_at from public.sales s where s.id = pg_temp.sale_i4()));
+reset role;
+select is(
+  (select row(quantity, full_price_cents, discount_cents, total_cents)::text from public.sales
+    where id = pg_temp.sale_i4()),
+  row(5, 500::bigint, 50::bigint, 450::bigint)::text,
+  'I4: −2 sessões: cheio 500, desconto 50, total 450 (sem desconto falso)');
+set local role authenticated;
+select public.adjust_sale(pg_temp.a(), pg_temp.sale_i4(), 700, 6, 'Sessão a mais e valor novo',
+  (select s.updated_at from public.sales s where s.id = pg_temp.sale_i4()));
+reset role;
+-- Cheio proporcional seria 600; o total (700 repartido em 6 = 116 cada → 696) passa dele.
+select is(
+  (select row(quantity, full_price_cents, discount_cents, total_cents)::text from public.sales
+    where id = pg_temp.sale_i4()),
+  row(6, 696::bigint, 0::bigint, 696::bigint)::text,
+  'I4: sessões e total juntos, total acima do cheio proporcional: cheio = total, desconto 0');
+
+-- ---------------------------------------------------------------------------
+-- I3: isolamento entre clínicas do financeiro; funções de alcance sem grant para a sessão.
+-- ---------------------------------------------------------------------------
+select pg_temp.act_as('1');
+set local role authenticated;
+select throws_like(
+  $$select * from public.finance_patient_labels(pg_temp.b(), array['f3900000-0000-4000-8000-0000000000b1'::uuid])$$,
+  '%forbidden%', 'I3: finance_patient_labels com a clínica B: recusa');
+select is_empty(
+  $$select * from public.finance_patient_labels(pg_temp.a(), array['f3900000-0000-4000-8000-0000000000b1'::uuid])$$,
+  'I3: paciente de B pedido com a clínica A: vazio');
+select throws_like(
+  $$select public.finance_receipt(pg_temp.b(), 'fe390000-0000-4000-8000-0000000000b1')$$,
+  '%receipt_unavailable%', 'I3: recibo com a clínica B: recusa');
+select throws_like(
+  $$select public.finance_receipt(pg_temp.a(), 'fe390000-0000-4000-8000-0000000000b1')$$,
+  '%receipt_unavailable%', 'I3: recibo de B pedido com a clínica A: recusa');
+reset role;
+select is(has_function_privilege('authenticated', 'app.patient_in_scope(uuid, uuid)', 'execute'),
+  false, 'I3: a sessão não executa app.patient_in_scope (só as funções do dono)');
+select is(has_function_privilege('authenticated', 'app.finance_patient_visible(uuid, uuid)', 'execute'),
+  false, 'I3: nem app.finance_patient_visible');
 
 select * from finish();
 rollback;

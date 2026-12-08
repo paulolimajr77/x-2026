@@ -148,8 +148,8 @@ select is(
 select is(
   (select count(*)::int from public.role_permissions rp join public.roles r on r.id = rp.role_id
     where r.organization_id = 'a3000000-0000-4000-8000-00000000000a' and r.name = 'Profissional'),
-  23,
-  'Profissional nasce com as 23 permissões do exemplo (não duplicou na segunda chamada)'
+  24,
+  'Profissional nasce com as 24 permissões do exemplo (com a cortesia, 1.32; não duplicou na segunda chamada)'
 );
 select results_eq(
   $$ select distinct split_part(rp.permission_key, '.', 1) from public.role_permissions rp

@@ -292,6 +292,14 @@ export const PERMISSIONS = {
     hasScope: false,
     levels: null,
   },
+  // 1.32 (dono, 08/12): marcar o atendimento como cortesia (não cobra nem consome pacote).
+  'agenda.courtesy': {
+    area: 'agenda',
+    dependsOn: ['agenda.create'],
+    restricted: false,
+    hasScope: false,
+    levels: null,
+  },
   'sales.first_paid': {
     area: 'sales',
     dependsOn: ['sales.create'],

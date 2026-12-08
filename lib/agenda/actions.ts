@@ -22,7 +22,7 @@ import {
   getSessionUser,
 } from '@/lib/supabase/server'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
-import type { ChargeOption } from './charge'
+import { courtesyRefused, type ChargeOption } from './charge'
 import { loadAppointmentDetail, type AppointmentDetail } from './detail'
 import type { MoveTarget } from './grid-move'
 import { localParts } from './range'
@@ -91,6 +91,7 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['sale_bound_professional', 'saleBoundProfessional'],
   ['price_not_allowed', 'priceNotAllowed'],
   ['price_note_required', 'priceNoteRequired'],
+  ['courtesy_not_allowed', 'courtesyNotAllowed'],
   ['invalid_sales_owner', 'invalidOwner'],
   ['status_via_record', 'statusViaRecord'],
   ['status_reason_required', 'reasonRequired'],
@@ -196,6 +197,18 @@ export async function createAppointment(
     startsAt = toUtc(input.date, input.time, org.timezone)
   } catch {
     return refuse('review', { fieldErrors: { time: 'invalidLocalTime' } })
+  }
+
+  // Cortesia só com "Marcar atendimento como cortesia" (1.32); o banco confere de novo.
+  if (
+    input.chargeKind === 'courtesy' &&
+    courtesyRefused({
+      wanted: true,
+      recorded: false,
+      canCourtesy: (await checkPermission('agenda.courtesy')).allowed,
+    })
+  ) {
+    return refuse('review', { fieldErrors: { charge: 'courtesyNotAllowed' } })
   }
 
   // Pedido que já gravou (clique repetido): não avisa do próprio atendimento nem grava outro.
@@ -528,6 +541,18 @@ export async function updateAppointment(
     }
     charge = { charge_kind: current.charge_kind, price_cents: null, sale_id: current.sale_id }
   } else if (input.charge === 'courtesy') {
+    // Passar para Cortesia exige a permissão (1.32); a cortesia já gravada continua.
+    const recorded = current.charge_kind === 'courtesy'
+    if (
+      !recorded &&
+      courtesyRefused({
+        wanted: true,
+        recorded,
+        canCourtesy: (await checkPermission('agenda.courtesy')).allowed,
+      })
+    ) {
+      return refuse('review', { fieldErrors: { charge: 'courtesyNotAllowed' } })
+    }
     charge = { charge_kind: 'courtesy', price_cents: null, sale_id: null }
   } else if (input.charge === 'pending') {
     charge = { charge_kind: 'pending', price_cents: null, sale_id: null }

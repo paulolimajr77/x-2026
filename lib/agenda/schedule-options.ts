@@ -39,6 +39,8 @@ export type ScheduleOptions = {
   canSell: boolean
   /** Pode mudar o preço do avulso, com justificativa (1.32-I). */
   canOverridePrice: boolean
+  /** Pode marcar como Cortesia (1.32, agenda.courtesy); sem isso a opção some. */
+  canCourtesy: boolean
   /** Vê valores (finance.view ou patients.finance_view): sem isso o valor só leitura some (1.32-I). */
   seeMoney: boolean
   patientForm: SalePatientForm | null
@@ -167,6 +169,7 @@ export async function loadScheduleOptions(
     canSetStatus: status?.level === 'free',
     canSell: grants.has('sales.create'),
     canOverridePrice: grants.has('agenda.price_override'),
+    canCourtesy: grants.has('agenda.courtesy'),
     seeMoney: grants.has('finance.view') || grants.has('patients.finance_view'),
     patientForm: createPatient
       ? {

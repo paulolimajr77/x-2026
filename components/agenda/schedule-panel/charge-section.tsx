@@ -26,12 +26,15 @@ function Option({
   selected,
   title,
   badge,
+  disabled = false,
   children,
 }: {
   value: string
   selected: boolean
   title: string
   badge?: string
+  /** Só leitura: à vista (e marcada, se for a gravada), mas não se escolhe. */
+  disabled?: boolean
   children: React.ReactNode
 }) {
   const id = useId()
@@ -40,10 +43,12 @@ function Option({
       className={cn(
         'flex min-h-11 min-w-0 cursor-pointer items-start gap-3 rounded-lg border bg-card p-3',
         selected && 'border-brand bg-primary-soft',
+        disabled && 'cursor-not-allowed',
       )}
     >
       <RadioGroupItem
         value={value}
+        disabled={disabled}
         className="mt-0.5"
         aria-labelledby={id}
         aria-describedby={`${id}-about`}
@@ -86,6 +91,7 @@ export function ChargeSection({
   onSellPackage,
   selling = false,
   priceOverride,
+  courtesy = 'choose',
 }: {
   /** Paciente e serviço escolhidos. */
   ready: boolean
@@ -131,6 +137,11 @@ export function ChargeSection({
     onNote: (note: string) => void
     noteError: string | null
   }
+  /**
+   * A opção Cortesia (1.32, agenda.courtesy): escolher, só leitura (a cortesia já gravada, para quem
+   * não tem a permissão) ou fora da lista.
+   */
+  courtesy?: 'choose' | 'readOnly' | 'hidden'
 }) {
   const t = useTranslations('agenda.schedule.charge')
   const labelId = useId()
@@ -223,9 +234,17 @@ export function ChargeSection({
                 <span>{t('singleHint')}</span>
               </Option>
             )}
-            <Option value="courtesy" selected={value === 'courtesy'} title={t('courtesy')}>
-              <span>{t('courtesyHint')}</span>
-            </Option>
+            {courtesy === 'hidden' ? null : (
+              <Option
+                value="courtesy"
+                selected={value === 'courtesy'}
+                title={t('courtesy')}
+                disabled={courtesy === 'readOnly'}
+              >
+                <span>{t('courtesyHint')}</span>
+                {courtesy === 'readOnly' ? <span>{t('courtesyReadOnly')}</span> : null}
+              </Option>
+            )}
             {allowPending ? (
               <Option value="pending" selected={value === 'pending'} title={t('pending')}>
                 <span>{t('pendingHint')}</span>

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { suggestedCharge, type ChargeOption } from '@/lib/agenda/charge'
+import {
+  courtesyChoice,
+  courtesyRefused,
+  suggestedCharge,
+  type ChargeOption,
+} from '@/lib/agenda/charge'
 
 function packageOption(overrides: Partial<ChargeOption> = {}): ChargeOption {
   return {
@@ -97,5 +102,38 @@ describe('suggestedCharge', () => {
     Object.freeze(options)
     expect(() => suggestedCharge(options)).not.toThrow()
     expect(suggestedCharge(options)?.saleId).toBe('sale-1')
+  })
+})
+
+// 1.32 (dono, 08/12): Cortesia é permissão (agenda.courtesy). Sem ela a opção some; a cortesia já
+// gravada continua à vista, marcada e só leitura.
+describe('courtesyChoice', () => {
+  it('com a permissão a opção aparece para escolher', () => {
+    expect(courtesyChoice({ canCourtesy: true, recorded: false })).toBe('choose')
+    expect(courtesyChoice({ canCourtesy: true, recorded: true })).toBe('choose')
+  })
+
+  it('sem a permissão a opção some', () => {
+    expect(courtesyChoice({ canCourtesy: false, recorded: false })).toBe('hidden')
+  })
+
+  it('sem a permissão, a cortesia já gravada fica à vista, só leitura', () => {
+    expect(courtesyChoice({ canCourtesy: false, recorded: true })).toBe('readOnly')
+  })
+})
+
+describe('courtesyRefused', () => {
+  it('passar para Cortesia sem a permissão é recusado', () => {
+    expect(courtesyRefused({ wanted: true, recorded: false, canCourtesy: false })).toBe(true)
+  })
+
+  it('com a permissão, ou mantendo a cortesia gravada, passa', () => {
+    expect(courtesyRefused({ wanted: true, recorded: false, canCourtesy: true })).toBe(false)
+    expect(courtesyRefused({ wanted: true, recorded: true, canCourtesy: false })).toBe(false)
+  })
+
+  it('outra cobrança não depende da permissão', () => {
+    expect(courtesyRefused({ wanted: false, recorded: true, canCourtesy: false })).toBe(false)
+    expect(courtesyRefused({ wanted: false, recorded: false, canCourtesy: false })).toBe(false)
   })
 })

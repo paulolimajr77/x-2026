@@ -312,7 +312,25 @@ export async function cancelSale(
   revalidatePath('/vendas')
   revalidatePath('/vendas/acabando')
   revalidatePath('/financeiro/lancamentos')
+  // Os atendimentos futuros da venda saem da agenda junto.
+  revalidatePath('/agenda')
   return { ok: true, error: null, fieldErrors: {} }
+}
+
+/** Quantos atendimentos marcados o cancelamento da venda vai desmarcar (a janela avisa antes). */
+export async function getSaleFutureAppointmentsCount(
+  renderedOrgId: string,
+  saleId: string,
+): Promise<{ ok: boolean; error: string | null; count: number }> {
+  const ctx = await context(renderedOrgId, 'sales.cancel')
+  if (ctx.refusal !== null) return { ok: false, error: ctx.refusal, count: 0 }
+  if (!uuid.safeParse(saleId).success) return { ok: false, error: 'notFound', count: 0 }
+  const { data, error } = await ctx.client.rpc('sale_future_appointments_count', {
+    p_org: ctx.org.id,
+    p_sale_id: saleId,
+  })
+  if (error) return { ok: false, error: dbFailure(error, ctx.org.id).error, count: 0 }
+  return { ok: true, error: null, count: typeof data === 'number' ? data : 0 }
 }
 
 /** O que o painel "Nova venda" precisa, pedido só quando alguém o abre a partir da agenda. */

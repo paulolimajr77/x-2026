@@ -52,7 +52,8 @@
       "blocks_create": "Criar bloqueios de horário",
       "blocks_edit": "Alterar bloqueios de horário",
       "blocks_delete": "Eliminar bloqueios de horário",
-      "price_override": "Alterar o preço da consulta"
+      "price_override": "Alterar o preço da consulta",
+      "courtesy": "Marcar consulta como cortesia"
     },
     "patients": {
       "view": "Ver pacientes",
@@ -2223,6 +2224,7 @@
       "generic": "Não foi possível concluir agora. Tente novamente.",
       "patientArchived": "Este paciente foi excluído e não recebe novas marcações.",
       "priceNotAllowed": "Só quem pode alterar o preço da consulta muda o valor de tabela.",
+      "courtesyNotAllowed": "Só quem pode marcar consulta como cortesia escolhe esta opção.",
       "priceNoteRequired": "Escreva a justificativa do preço."
     },
     "schedule": {
@@ -2253,6 +2255,7 @@
         "servicePrice": "Preço do serviço: {amount}",
         "courtesy": "Cortesia",
         "courtesyHint": "Não cobra e não consome pacote.",
+        "courtesyReadOnly": "Só quem pode marcar consulta como cortesia muda esta opção.",
         "noOwner": "Comissão: a venda do pacote não tem responsável (ninguém recebe a comissão de venda).",
         "pending": "Cobrança a definir",
         "pendingHint": "Liga-se depois a um pacote pelo painel da marcação.",
@@ -2335,6 +2338,7 @@
         "reasonInvalid": "Esse motivo já não é válido. Escolha outro.",
         "roomArchived": "Esta sala está arquivada. Nada foi alterado: largue a marcação numa sala ativa.",
         "priceNotAllowed": "Só quem pode alterar o preço da consulta muda o valor de tabela.",
+        "courtesyNotAllowed": "Só quem pode marcar consulta como cortesia escolhe esta opção.",
         "priceNoteRequired": "Escreva a justificativa do preço."
       }
     },
@@ -3201,6 +3205,9 @@
       "effectOpen": "O que falta pagar passa de {from} para {to}.",
       "effectQuantity": "As sessões passam de {from} para {to}.",
       "confirm": "Guardar ajuste"
+    },
+    "cancel": {
+      "futureAppointments": "{count, plural, one {O atendimento marcado desta venda será desmarcado.} other {Os # atendimentos marcados desta venda serão desmarcados.}}"
     }
   },
   "patientImport": {

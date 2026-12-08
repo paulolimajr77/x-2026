@@ -61,3 +61,29 @@ export function suggestedCharge(options: ChargeOption[]): ChargeOption | null {
 
   return best
 }
+
+/**
+ * A opção Cortesia no Agendar e no Editar (1.32, dono 08/12): escolher exige "Marcar atendimento
+ * como cortesia" (agenda.courtesy). Sem ela a opção some; a cortesia já gravada continua à vista,
+ * marcada e só leitura (não some o que está gravado).
+ */
+export function courtesyChoice(input: {
+  canCourtesy: boolean
+  /** O atendimento já é cortesia (no Editar). */
+  recorded: boolean
+}): 'choose' | 'readOnly' | 'hidden' {
+  if (input.canCourtesy) return 'choose'
+  return input.recorded ? 'readOnly' : 'hidden'
+}
+
+/**
+ * O servidor recusa passar para Cortesia sem a permissão. Manter a cortesia já gravada não é
+ * mudança e passa (o banco confere o mesmo: app.appointments_courtesy_guard).
+ */
+export function courtesyRefused(input: {
+  wanted: boolean
+  recorded: boolean
+  canCourtesy: boolean
+}): boolean {
+  return input.wanted && !input.recorded && !input.canCourtesy
+}

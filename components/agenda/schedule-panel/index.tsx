@@ -34,7 +34,7 @@ import {
   type ChargeChoice,
   type RoomUse,
 } from '@/lib/agenda/actions'
-import { suggestedCharge } from '@/lib/agenda/charge'
+import { courtesyChoice, suggestedCharge } from '@/lib/agenda/charge'
 import {
   priceOverrideStep,
   startPriceOverride,
@@ -196,7 +196,7 @@ export function SchedulePanel({
   const handPicked = picked?.key === pickKey ? picked.value : null
   const keep =
     (handPicked === 'single' && !service?.packageOnly) ||
-    handPicked === 'courtesy' ||
+    (handPicked === 'courtesy' && options.canCourtesy) ||
     (handPicked === 'pending' && service?.packageOnly) ||
     sales.some((s) => saleValue(s.saleId) === handPicked)
   const charge =
@@ -413,6 +413,7 @@ export function SchedulePanel({
               onNote: (note) => stepPrice({ type: 'note', note }),
               noteError: errorText(state.fieldErrors.price_note),
             }}
+            courtesy={courtesyChoice({ canCourtesy: options.canCourtesy, recorded: false })}
             packageOnly={service?.packageOnly ?? false}
             selling={openingSale}
             onSellPackage={

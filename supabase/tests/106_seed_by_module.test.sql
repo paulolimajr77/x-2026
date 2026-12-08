@@ -44,8 +44,8 @@ select results_eq(
        from public.organizations o
       where o.id in ('a1060000-0000-4000-8000-00000000000a', 'b1060000-0000-4000-8000-00000000000b')
       order by o.slug $$,
-  $$ values ('teste-106-a'::text, 1, 7, 1, 1, 8, 16, 10, 9), ('teste-106-b'::text, 1, 7, 1, 1, 8, 8, 10, 9) $$,
-  'clínica nova: 1 cadastro, 7 dias, 1 marco, 1 aparência, 8 canais, 16 convênios (BR) ou 8 (PT), 10 categorias, 9 motivos'
+  $$ values ('teste-106-a'::text, 1, 7, 1, 1, 8, 16, 10, 10), ('teste-106-b'::text, 1, 7, 1, 1, 8, 8, 10, 10) $$,
+  'clínica nova: 1 cadastro, 7 dias, 1 marco, 1 aparência, 8 canais, 16 convênios (BR) ou 8 (PT), 10 categorias, 10 motivos (8 e 2 de sistema)'
 );
 select results_eq(
   $$ select organization_id, account_type, legal_name, trade_name, specialties
@@ -198,7 +198,7 @@ select results_eq(
             (select count(*)::int from public.finance_categories where organization_id = o),
             (select count(*)::int from public.appointment_status_reasons where organization_id = o)
        from (select 'b1060000-0000-4000-8000-00000000000b'::uuid as o) as x $$,
-  $$ values (1, 7, 1, 1, 8, 8, 10, 9) $$,
+  $$ values (1, 7, 1, 1, 8, 8, 10, 10) $$,
   'semear B repõe o que faltava em B (todos os módulos são chamados)'
 );
 select is(

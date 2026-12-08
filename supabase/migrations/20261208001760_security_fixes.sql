@@ -644,7 +644,7 @@ end;
 $$;
 
 revoke all on function app.patient_in_scope(uuid, uuid) from public, anon, authenticated, service_role;
-grant execute on function app.patient_in_scope(uuid, uuid) to authenticated;
+-- Sem grant para a sessão: só funções security definer (como dono) a chamam.
 
 -- D. sale_summary: o id do paciente segue o nome (nulo fora do alcance).
 create or replace function public.sale_summary(p_org uuid, p_sale_id uuid)
@@ -879,7 +879,7 @@ end;
 $$;
 
 revoke all on function app.finance_patient_visible(uuid, uuid) from public, anon, authenticated, service_role;
-grant execute on function app.finance_patient_visible(uuid, uuid) to authenticated;
+-- Sem grant para a sessão: só funções security definer (como dono) a chamam.
 
 create or replace function public.finance_patient_labels(p_org uuid, p_ids uuid[])
 returns table (id uuid, full_name text)
@@ -983,6 +983,8 @@ revoke all on function app.table_single_price(uuid, uuid, uuid) from public, ano
 --  - Total novo <= cheio atual: o cheio fica; desconto = cheio - total novo.
 --  - Total novo > cheio atual: cheio = total novo; desconto = 0.
 --  - Vale também para o total que resulta de mudar as sessões (venda "por atendimento").
+--  - Mudar as sessões: o cheio vai na mesma proporção (cheio x sessões novas / antigas, arredondado
+--    ao centavo) antes da regra acima; o desconto é o que sobra.
 -- O gatilho de update passa a aceitar a mudança do desconto durante o ajuste (senha da 1.10d).
 -- Cópias de app.sales_before_update e public.adjust_sale da 20261208001750, só com essa mudança.
 -- ---------------------------------------------------------------------------
@@ -1072,6 +1074,7 @@ declare
   v_used integer;
   v_paid bigint;
   v_paid_count integer;
+  v_full bigint;
   v_adjustment uuid;
 begin
   if p_org is null or p_sale_id is null
@@ -1166,12 +1169,21 @@ begin
     v_unit := v_total / v_qty;
   end if;
 
+  -- Mudar as sessões leva o cheio na mesma proporção (senão +1 sessão zeraria o desconto e
+  -- -1 sessão criaria um desconto falso). Só o total: o cheio fica.
+  if v_qty <> v_sale.quantity then
+    v_full := round(v_sale.full_price_cents::numeric * v_qty / v_sale.quantity)::bigint;
+  else
+    v_full := v_sale.full_price_cents;
+  end if;
+  -- Total novo até o cheio: o cheio fica e a diferença é desconto; acima dele, o cheio
+  -- passa a ser o total e o desconto zera (1.32, conferência de tela da 1.29).
+  v_full := greatest(v_full, v_total);
+
   update public.sales s
      set total_cents = v_total,
-         -- Total novo até o cheio: o cheio fica e a diferença é desconto; acima dele, o cheio
-         -- passa a ser o total e o desconto zera (1.32, conferência de tela da 1.29).
-         full_price_cents = greatest(v_sale.full_price_cents, v_total),
-         discount_cents = greatest(v_sale.full_price_cents, v_total) - v_total,
+         full_price_cents = v_full,
+         discount_cents = v_full - v_total,
          quantity = v_qty,
          unit_price_cents = v_unit
    where s.id = p_sale_id and s.organization_id = p_org;
@@ -1206,4 +1218,359 @@ comment on function public.adjust_sale(uuid, uuid, bigint, integer, text, timest
 revoke all on function public.adjust_sale(uuid, uuid, bigint, integer, text, timestamptz)
   from public, anon, authenticated, service_role;
 grant execute on function public.adjust_sale(uuid, uuid, bigint, integer, text, timestamptz)
+  to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- I (1.32 PR 2): cancelar a venda desmarca os atendimentos futuros dela (decisão do dono, 08/12);
+-- trocar o profissional segue a regra do valor cheio do G1.
+-- ---------------------------------------------------------------------------
+
+-- Motivo de sistema "Venda cancelada": como o "Paciente excluído", não se escolhe nem se edita.
+alter table public.appointment_status_reasons
+  drop constraint appointment_status_reasons_system_key_check;
+alter table public.appointment_status_reasons
+  add constraint appointment_status_reasons_system_key_check
+  check (system_key in ('patient_archived', 'sale_cancelled'));
+
+-- Cópia de app.seed_org_appointment_status_reasons da 20261208000800 (o despachante
+-- app.seed_clinic_defaults a chama): os 8 motivos e o de sistema só em clínica sem nenhum, como
+-- antes; o "Venda cancelada" entra em toda clínica que ainda não o tem (retroativo e idempotente).
+-- Se a clínica já tem um motivo ativo com esse nome, o de sistema leva "(sistema)" no fim.
+create or replace function app.seed_org_appointment_status_reasons(p_org uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_label text := 'Venda cancelada';
+begin
+  if not exists (select 1 from public.appointment_status_reasons r where r.organization_id = p_org) then
+    insert into public.appointment_status_reasons
+      (organization_id, sort, label, applies_no_show, applies_cancelled, system_key)
+    values
+      (p_org, 1, 'Esqueceu', true, false, null),
+      (p_org, 2, 'Não avisou / sem contato', true, false, null),
+      (p_org, 3, 'Imprevisto pessoal ou familiar', true, true, null),
+      (p_org, 4, 'Problema de saúde', true, true, null),
+      (p_org, 5, 'Trabalho ou compromisso', true, true, null),
+      (p_org, 6, 'Trânsito, transporte ou clima', true, true, null),
+      (p_org, 7, 'Desistiu do tratamento', true, true, null),
+      (p_org, 8, 'Outro', true, true, null),
+      (p_org, 1000, 'Paciente excluído', false, true, 'patient_archived');
+  end if;
+
+  if exists (select 1 from public.appointment_status_reasons r
+              where r.organization_id = p_org and r.system_key = 'sale_cancelled') then
+    return;
+  end if;
+  if exists (select 1 from public.appointment_status_reasons r
+              where r.organization_id = p_org and r.active and lower(r.label) = lower(v_label)) then
+    v_label := 'Venda cancelada (sistema)';
+  end if;
+  insert into public.appointment_status_reasons
+    (organization_id, sort, label, applies_no_show, applies_cancelled, system_key)
+  values (p_org, 1001, v_label, false, true, 'sale_cancelled');
+end;
+$$;
+
+revoke all on function app.seed_org_appointment_status_reasons(uuid)
+  from public, anon, authenticated, service_role;
+
+select app.seed_org_appointment_status_reasons(id) from public.organizations;
+
+-- Cópia de app.appointments_status_reason da 20261208000800, com o segundo motivo de sistema:
+-- "Venda cancelada" só vale dentro do cancelamento da própria venda (public.cancel_sale).
+create or replace function app.appointments_status_reason()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_reason record;
+  v_origin text;
+begin
+  if new.status in ('scheduled', 'done') then
+    new.status_reason_id := null;
+    new.status_reason := null;
+    return new;
+  end if;
+
+  new.status_reason := nullif(btrim(new.status_reason), '');
+
+  if tg_op = 'UPDATE' and new.status = old.status
+     and new.status_reason_id is not distinct from old.status_reason_id then
+    return new;
+  end if;
+
+  -- Manutenção direta no banco (migração, ajuste à mão): sem pessoa, agente nem assistente.
+  select w.origin into v_origin from app.write_actor() w;
+  if auth.uid() is null
+     and coalesce(nullif(current_setting('role', true), 'none'), session_user::text)
+         in ('postgres', 'supabase_admin')
+     and v_origin is distinct from 'ai_agent' and v_origin is distinct from 'assistant' then
+    return new;
+  end if;
+  -- Quem não é da clínica é recusado pelas outras regras, sem saber nada da lista.
+  if auth.uid() is not null and new.organization_id not in (select app.user_org_ids()) then
+    return new;
+  end if;
+
+  if new.status_reason_id is null then
+    raise exception using errcode = '23514', message = 'status_reason_required';
+  end if;
+  select r.active, r.applies_no_show, r.applies_cancelled, r.system_key into v_reason
+    from public.appointment_status_reasons r
+   where r.id = new.status_reason_id and r.organization_id = new.organization_id;
+  if not found
+     or not v_reason.active
+     or not (case new.status when 'no_show' then v_reason.applies_no_show
+                             else v_reason.applies_cancelled end)
+     -- Os de sistema só valem dentro da exclusão do próprio paciente ou do cancelamento da
+     -- própria venda.
+     or (v_reason.system_key = 'patient_archived'
+         and current_setting('app.archiving_patient', true) is distinct from new.patient_id::text)
+     or (v_reason.system_key = 'sale_cancelled'
+         and (new.sale_id is null
+              or current_setting('app.cancelling_sale', true) is distinct from new.sale_id::text))
+     or (v_reason.system_key is not null
+         and v_reason.system_key not in ('patient_archived', 'sale_cancelled')) then
+    raise exception using errcode = '23514', message = 'status_reason_invalid';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function app.appointments_status_reason()
+  from public, anon, authenticated, service_role;
+
+-- Quantos atendimentos o cancelamento vai desmarcar (a janela mostra antes de confirmar).
+-- Mesma permissão de quem cancela; venda de outra clínica conta zero.
+create or replace function public.sale_future_appointments_count(p_org uuid, p_sale_id uuid)
+returns integer
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if p_org is null or p_sale_id is null
+     or (p_org in (select app.user_org_ids())) is not true
+     or not app.has_permission(p_org, 'sales.cancel') then
+    raise exception using errcode = '42501', message = 'forbidden';
+  end if;
+  return (select count(*)::integer
+            from public.appointments a
+           where a.organization_id = p_org and a.sale_id = p_sale_id
+             and a.status = 'scheduled' and a.starts_at > now());
+end;
+$$;
+
+revoke all on function public.sale_future_appointments_count(uuid, uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function public.sale_future_appointments_count(uuid, uuid) to authenticated;
+
+-- Cancela a venda e desmarca os atendimentos futuros ainda agendados dela, com o motivo de sistema
+-- "Venda cancelada"; realizados, faltas e os que já passaram ficam. A cobrança pendente de cada
+-- atendimento desmarcado segue o gatilho de sempre (app.appointments_charge_sync) e os lançamentos
+-- pendentes da venda somem pelo gatilho do cancelamento. Tudo na mesma transação.
+-- Security definer (antes era invoker): com invoker, a política de linha escondia em silêncio os
+-- atendimentos de outro profissional de quem tem a agenda "só os meus", e a venda seria cancelada
+-- com atendimento marcado. Agora todos entram no update, e as regras da agenda
+-- (app.guard_appointment_update) continuam valendo com a sessão de quem pede: sem a permissão de
+-- mudar a situação, o cancelamento inteiro é recusado ('forbidden').
+create or replace function public.cancel_sale(p_org uuid, p_sale_id uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_cancelled timestamptz;
+  v_reason uuid;
+begin
+  if p_org is null or p_sale_id is null
+     or (p_org in (select app.user_org_ids())) is not true
+     or not app.has_permission(p_org, 'sales.cancel') then
+    raise exception using errcode = '42501', message = 'forbidden';
+  end if;
+
+  select s.cancelled_at into v_cancelled
+    from public.sales s
+   where s.id = p_sale_id and s.organization_id = p_org
+     for update;
+  if not found then
+    raise exception using errcode = '22023', message = 'sale_not_found';
+  end if;
+  if v_cancelled is not null then
+    raise exception using errcode = '22023', message = 'sale_already_cancelled';
+  end if;
+
+  select r.id into v_reason
+    from public.appointment_status_reasons r
+   where r.organization_id = p_org and r.system_key = 'sale_cancelled';
+
+  perform set_config('app.cancelling_sale', p_sale_id::text, true);
+  update public.appointments a
+     set status = 'cancelled', status_reason_id = v_reason, status_reason = null
+   where a.organization_id = p_org and a.sale_id = p_sale_id
+     and a.status = 'scheduled' and a.starts_at > now();
+  perform set_config('app.cancelling_sale', '', true);
+
+  update public.sales s
+     set cancelled_at = now(), cancel_reason = left(nullif(btrim(p_reason), ''), 200)
+   where s.id = p_sale_id and s.organization_id = p_org;
+end;
+$$;
+
+revoke all on function public.cancel_sale(uuid, uuid, text) from public, anon, authenticated, service_role;
+grant execute on function public.cancel_sale(uuid, uuid, text) to authenticated;
+
+-- Troca de profissional (cópia da 20261208001750): o valor cheio segue a regra do G1.
+create or replace function public.change_sale_professional(
+  p_org uuid, p_sale_id uuid, p_new_user uuid, p_new_total_cents bigint, p_reason text,
+  p_expected_updated_at timestamptz
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_sale public.sales;
+  v_reason text := btrim(coalesce(p_reason, ''));
+  v_total bigint;
+  v_unit bigint;
+  v_paid bigint;
+  v_paid_count integer;
+  v_adjustment uuid;
+begin
+  if p_org is null or p_sale_id is null or p_new_user is null
+     or (p_org in (select app.user_org_ids())) is not true
+     or not app.has_permission(p_org, 'sales.change_professional')
+     or (p_new_total_cents is not null and not app.has_permission(p_org, 'sales.finance_view')) then
+    raise exception using errcode = '42501', message = 'forbidden';
+  end if;
+  if char_length(v_reason) not between 5 and 200 then
+    raise exception using errcode = '22023', message = 'reason_required';
+  end if;
+  if p_new_total_cents is not null and p_new_total_cents <= 0 then
+    raise exception using errcode = '22023', message = 'invalid_total';
+  end if;
+
+  select s.* into v_sale
+    from public.sales s
+   where s.id = p_sale_id and s.organization_id = p_org
+     for update;
+  if not found then
+    raise exception using errcode = '22023', message = 'sale_not_found';
+  end if;
+  if v_sale.cancelled_at is not null then
+    raise exception using errcode = '23514', message = 'sale_cancelled';
+  end if;
+  if p_expected_updated_at is null or v_sale.updated_at <> p_expected_updated_at then
+    raise exception using errcode = '22023', message = 'sale_changed';
+  end if;
+  if v_sale.kind <> 'package' or not app.service_priced_per_professional(p_org, v_sale.service_id) then
+    raise exception using errcode = '23514', message = 'sale_not_bound';
+  end if;
+  if not exists (select 1 from public.service_professionals sp
+                  where sp.organization_id = p_org and sp.service_id = v_sale.service_id
+                    and sp.user_id = p_new_user) then
+    raise exception using errcode = '23514', message = 'professional_not_in_service';
+  end if;
+  if not exists (select 1 from public.memberships m
+                  where m.organization_id = p_org and m.user_id = p_new_user
+                    and m.status = 'active' and m.collaborator_type = 'health_professional') then
+    raise exception using errcode = '23514', message = 'not_a_professional';
+  end if;
+
+  v_total := coalesce(p_new_total_cents, v_sale.total_cents);
+  v_unit := v_sale.unit_price_cents;
+
+  insert into app.sale_adjust_tokens (sale_id, txid) values (p_sale_id, txid_current())
+  on conflict do nothing;
+
+  if v_sale.payment_mode = 'per_session' then
+    select coalesce(sum(e.amount_cents), 0), count(*)::integer
+      into v_paid, v_paid_count
+      from public.finance_entries e
+     where e.organization_id = p_org and e.sale_id = p_sale_id and e.status = 'paid'
+       and e.appointment_id is not null;
+    if v_total < v_paid then
+      raise exception using errcode = '23514', message = 'total_below_received';
+    end if;
+    if v_total <> v_sale.total_cents then
+      if v_sale.quantity - v_paid_count <= 0 then
+        raise exception using errcode = '23514', message = 'total_below_received';
+      end if;
+      v_unit := (v_total - v_paid) / (v_sale.quantity - v_paid_count);
+      -- Valor por sessão zerado deixaria as sessões restantes de graça sem ninguém ver.
+      if v_unit <= 0 then
+        raise exception using errcode = '23514', message = 'pending_too_small';
+      end if;
+      -- O total é o que de fato será cobrado (o resto da divisão não some).
+      v_total := v_paid + v_unit * (v_sale.quantity - v_paid_count);
+      if v_total <= 0 then
+        raise exception using errcode = '22023', message = 'invalid_total';
+      end if;
+    end if;
+  elsif v_total <> v_sale.total_cents then
+    -- Valor de cada sessão que o painel do atendimento mostra (como na venda nova).
+    v_unit := v_total / v_sale.quantity;
+  end if;
+
+  update public.sales s
+     set professional_user_id = p_new_user,
+         total_cents = v_total,
+         -- Mesma regra do ajuste (G1): até o cheio, o cheio fica e a diferença é desconto;
+         -- acima dele, o cheio passa a ser o total e o desconto zera.
+         full_price_cents = greatest(v_sale.full_price_cents, v_total),
+         discount_cents = greatest(v_sale.full_price_cents, v_total) - v_total,
+         unit_price_cents = v_unit
+   where s.id = p_sale_id and s.organization_id = p_org;
+
+  if v_sale.payment_mode = 'per_session' then
+    if v_unit > 0 then
+      update public.finance_entries e
+         set amount_cents = v_unit
+       where e.organization_id = p_org and e.sale_id = p_sale_id and e.status = 'pending'
+         and e.appointment_id is not null and e.amount_cents <> v_unit;
+    else
+      delete from public.finance_entries e
+       where e.organization_id = p_org and e.sale_id = p_sale_id and e.status = 'pending'
+         and e.appointment_id is not null;
+    end if;
+  elsif v_total <> v_sale.total_cents then
+    perform app.redistribute_sale_pending(p_org, p_sale_id, v_total);
+  end if;
+
+  -- Os futuros ainda Agendados passam para o novo profissional (como quem chama).
+  update public.appointments a
+     set professional_user_id = p_new_user
+   where a.organization_id = p_org and a.sale_id = p_sale_id
+     and a.status = 'scheduled' and a.starts_at > now()
+     and a.professional_user_id <> p_new_user;
+
+  insert into public.sale_adjustments (organization_id, sale_id, kind, before, after, reason)
+  values (p_org, p_sale_id,
+          case when p_new_user is distinct from v_sale.professional_user_id then 'professional' else 'price' end,
+          jsonb_build_object('professional_user_id', v_sale.professional_user_id,
+                             'total_cents', v_sale.total_cents,
+                             'unit_price_cents', v_sale.unit_price_cents),
+          jsonb_build_object('professional_user_id', p_new_user,
+                             'total_cents', v_total,
+                             'unit_price_cents', v_unit),
+          v_reason)
+  returning id into v_adjustment;
+
+  delete from app.sale_adjust_tokens t where t.sale_id = p_sale_id and t.txid = txid_current();
+  return v_adjustment;
+end;
+$$;
+
+revoke all on function public.change_sale_professional(uuid, uuid, uuid, bigint, text, timestamptz)
+  from public, anon, authenticated, service_role;
+grant execute on function public.change_sale_professional(uuid, uuid, uuid, bigint, text, timestamptz)
   to authenticated;

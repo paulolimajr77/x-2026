@@ -292,6 +292,7 @@ describe('updateAppointment', () => {
   })
 
   it('cortesia zera valor e venda', async () => {
+    grant('agenda.view', 'agenda.edit', 'agenda.create', 'agenda.courtesy')
     db.rows.appointments = [
       appointment({ charge_kind: 'package', price_cents: null, sale_id: SALE }),
     ]
@@ -301,6 +302,25 @@ describe('updateAppointment', () => {
       price_cents: null,
       sale_id: null,
     })
+  })
+
+  it('passar para Cortesia sem "Marcar atendimento como cortesia" é recusado no campo', async () => {
+    const result = await edit({ charge: 'courtesy' })
+    expect(result).toMatchObject({ ok: false, fieldErrors: { charge: 'courtesyNotAllowed' } })
+    expect(queries('appointments', 'update')).toHaveLength(0)
+    known('courtesyNotAllowed')
+  })
+
+  it('a cortesia já gravada continua sem a permissão (não muda a cobrança)', async () => {
+    db.rows.appointments = [appointment({ charge_kind: 'courtesy', price_cents: null })]
+    expect(await edit({ charge: 'courtesy', notes: 'x' })).toMatchObject({ ok: true })
+    expect(saved().values).toMatchObject({ charge_kind: 'courtesy', notes: 'x' })
+  })
+
+  it('erro do banco courtesy_not_allowed vira texto', async () => {
+    grant('agenda.view', 'agenda.edit', 'agenda.create', 'agenda.courtesy')
+    db.writeError = { message: 'courtesy_not_allowed', code: '42501' }
+    expect((await edit({ charge: 'courtesy' })).error).toBe('courtesyNotAllowed')
   })
 
   it('"manter" preserva o pacote; com outro serviço pede nova cobrança', async () => {
@@ -338,6 +358,7 @@ describe('updateAppointment', () => {
   })
 
   it('cobrança paga vira texto', async () => {
+    grant('agenda.view', 'agenda.edit', 'agenda.create', 'agenda.courtesy')
     db.writeError = { message: 'charge_already_paid', code: '23514' }
     expect((await edit({ charge: 'courtesy' })).error).toBe('chargeAlreadyPaid')
     known('chargeAlreadyPaid')

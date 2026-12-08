@@ -10,9 +10,12 @@ const SALE = 'c0000000-0000-4000-8000-00000000000c'
 const spies = vi.hoisted(() => ({
   // Permissões negadas neste teste (o resto é permitido).
   denied: new Set<string>(),
-  rpc: vi.fn<(name: string, args: Record<string, unknown>) => Promise<{ error: DbError | null }>>(
-    async () => ({ error: null }),
-  ),
+  rpc: vi.fn<
+    (
+      name: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data?: unknown; error: DbError | null }>
+  >(async () => ({ error: null })),
 }))
 type DbError = { message: string; code?: string }
 vi.mock('@/lib/tenancy/active-org', () => ({
@@ -112,6 +115,44 @@ describe('cancelSale: motivo', () => {
       })
     }
     expect(spies.rpc).not.toHaveBeenCalled()
+  })
+})
+
+describe('getSaleFutureAppointmentsCount: o que o cancelamento vai desmarcar', () => {
+  it('pergunta ao banco com a clínica e a venda e devolve a contagem', async () => {
+    spies.rpc.mockResolvedValueOnce({ data: 2, error: null })
+    expect(await sales.getSaleFutureAppointmentsCount(ORG, SALE)).toEqual({
+      ok: true,
+      error: null,
+      count: 2,
+    })
+    expect(spies.rpc).toHaveBeenLastCalledWith('sale_future_appointments_count', {
+      p_org: ORG,
+      p_sale_id: SALE,
+    })
+  })
+
+  it('sem sales.cancel ou com venda inválida recusa sem chamar o banco', async () => {
+    expect(await sales.getSaleFutureAppointmentsCount(ORG, 'nao-e-uuid')).toMatchObject({
+      ok: false,
+      count: 0,
+    })
+    spies.denied.add('sales.cancel')
+    expect(await sales.getSaleFutureAppointmentsCount(ORG, SALE)).toMatchObject({
+      ok: false,
+      error: 'forbidden',
+      count: 0,
+    })
+    expect(spies.rpc).not.toHaveBeenCalled()
+  })
+
+  it('erro do banco: contagem zero, sem quebrar a janela', async () => {
+    spies.rpc.mockResolvedValueOnce({ data: null, error: { message: 'forbidden', code: '42501' } })
+    expect(await sales.getSaleFutureAppointmentsCount(ORG, SALE)).toMatchObject({
+      ok: false,
+      error: 'forbidden',
+      count: 0,
+    })
   })
 })
 

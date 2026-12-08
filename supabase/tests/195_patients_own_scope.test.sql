@@ -31,10 +31,12 @@ select ('c1950000-0000-4000-8000-00000000000' || v.n)::uuid, 'a1950000-0000-4000
   from (values
     ('5', 'agenda.view', 'team', null),
     ('5', 'agenda.create', 'team', null),
+    ('5', 'agenda.courtesy', null, null),
     ('6', 'patients.view', 'team', null),
     ('6', 'patients.edit', null, null),
     ('7', 'agenda.view', 'team', null),
     ('7', 'agenda.create', 'team', null),
+    ('7', 'agenda.courtesy', null, null),
     ('7', 'agenda.edit', 'team', null),
     ('7', 'patients.view', 'own', null)
   ) as v(n, key, scope, level);

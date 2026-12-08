@@ -21,6 +21,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { Choice } from '@/components/sales/new-sale-panel/shared'
 import { updateAppointment } from '@/lib/agenda/actions'
+import { courtesyChoice } from '@/lib/agenda/charge'
 import {
   editPriceDefault,
   priceOverrideStep,
@@ -250,6 +251,10 @@ export function EditPanel({
             }
             allowPending={(service?.packageOnly ?? false) && !(pendingCharge && sameService)}
             showNoPackage={false}
+            courtesy={courtesyChoice({
+              canCourtesy: options.canCourtesy,
+              recorded: original.chargeKind === 'courtesy',
+            })}
             priceHint={
               [
                 // Sem ver valores o gravado não aparece: fechado ele fica; aberto, vazio o mantém.
