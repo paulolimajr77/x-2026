@@ -255,12 +255,15 @@ describe('updateAppointment', () => {
     expect(await edit({ notes: 'Trazer exames' })).toMatchObject({ ok: true })
     expect(saved().values).toMatchObject({
       charge_kind: 'single',
-      price_cents: 15000,
       sale_id: null,
       notes: 'Trazer exames',
       // O mesmo instante gravado, sem recalcular.
       starts_at: '2027-03-15T10:00:00+00:00',
     })
+    // 1.32c: o preço não é lido nem regravado; fica o que está no banco.
+    expect(saved().values).not.toHaveProperty('price_cents')
+    expect(saved().values).not.toHaveProperty('price_note')
+    for (const q of queries('appointments', 'select')) expect(q.columns).not.toMatch(/price_/)
     expect(saved().values).not.toHaveProperty('status')
     expect(saved().values).not.toHaveProperty('patient_id')
     expect(saved().filters).toEqual(
@@ -474,13 +477,74 @@ describe('getAppointmentDetail', () => {
     expect(JSON.stringify(result.detail)).not.toContain('15000')
   })
 
-  it('com finance.view traz o valor, filtrado pela clínica', async () => {
+  it('sem ver o financeiro: não chama a função do preço', async () => {
+    grant('agenda.view')
+    await getAppointmentDetail(ORG, ID)
+    expect(db.rpc).not.toHaveBeenCalledWith('appointment_prices', expect.anything())
+  })
+
+  // 1.32c: as colunas de preço não são legíveis pela API; o valor vem de appointment_prices.
+  const withoutPrice = () => {
+    const row = { ...appointment() } as Record<string, unknown>
+    delete row.price_cents
+    return row
+  }
+  const prices = (row: Record<string, unknown>) => {
+    const base = db.rpc.getMockImplementation()!
+    db.rpc.mockImplementation(async (name: string, args: unknown) =>
+      name === 'appointment_prices' ? { data: [row], error: null } : base(name, args),
+    )
+  }
+
+  it('com finance.view o valor vem de appointment_prices, filtrado pela clínica', async () => {
     grant('agenda.view', 'finance.view')
+    db.rows.appointments = [withoutPrice()]
+    prices({
+      id: ID,
+      price_cents: 15000,
+      price_note: null,
+      price_changed_by: null,
+      price_changed_at: null,
+    })
     const result = await getAppointmentDetail(ORG, ID)
-    expect(result.detail).toMatchObject({ seeMoney: true, priceCents: 15000 })
+    expect(result.detail).toMatchObject({
+      seeMoney: true,
+      priceCents: 15000,
+      ownPriceCents: 15000,
+      priceChange: null,
+    })
+    expect(db.rpc).toHaveBeenCalledWith('appointment_prices', { p_org: ORG, p_ids: [ID] })
+    for (const q of queries('appointments')) expect(q.columns).not.toMatch(/price_/)
     for (const q of db.queries as Query[]) {
       expect(q.filters).toContainEqual(['eq', 'organization_id', ORG])
     }
+  })
+
+  it('preço fora da tabela: quando e por quê vêm da função', async () => {
+    grant('agenda.view', 'patients.finance_view')
+    db.rows.appointments = [withoutPrice()]
+    prices({
+      id: ID,
+      price_cents: 12000,
+      price_note: 'Desconto combinado',
+      price_changed_by: OTHER,
+      price_changed_at: '2027-03-10T12:00:00+00:00',
+    })
+    const result = await getAppointmentDetail(ORG, ID)
+    expect(result.detail).toMatchObject({
+      priceCents: 12000,
+      priceChange: { at: '2027-03-10T12:00:00+00:00', note: 'Desconto combinado' },
+    })
+  })
+
+  it('erro na função do preço: painel não abre (erro genérico)', async () => {
+    grant('agenda.view', 'finance.view')
+    db.rows.appointments = [withoutPrice()]
+    const base = db.rpc.getMockImplementation()!
+    db.rpc.mockImplementation(async (name: string, args: unknown) =>
+      name === 'appointment_prices' ? { data: null, error: { message: 'boom' } } : base(name, args),
+    )
+    expect(await getAppointmentDetail(ORG, ID)).toMatchObject({ ok: false, error: 'generic' })
   })
 
   it('erro na conta da sessão do pacote não derruba o painel: fica sem número', async () => {

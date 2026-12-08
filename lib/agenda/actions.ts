@@ -491,7 +491,6 @@ type Current = {
   duration_min: number
   status: string
   charge_kind: string
-  price_cents: number | null
   sale_id: string | null
   updated_at: string
 }
@@ -517,7 +516,7 @@ export async function updateAppointment(
   const found = await client
     .from('appointments')
     .select(
-      'service_id, professional_user_id, starts_at, duration_min, status, charge_kind, price_cents, sale_id, updated_at',
+      'service_id, professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, updated_at',
     )
     .eq('id', appointmentId)
     .eq('organization_id', org.id)
@@ -530,7 +529,7 @@ export async function updateAppointment(
   const sameService = input.serviceId === current.service_id
   let charge: {
     charge_kind: string
-    price_cents: number | null
+    price_cents?: number | null
     sale_id: string | null
     price_note?: string | null
   }
@@ -559,15 +558,16 @@ export async function updateAppointment(
   } else {
     // Campo vazio no mesmo avulso (mesmo serviço e profissional): o preço gravado fica (um preço
     // já justificado não some ao mudar só a hora). Senão vale o de tabela; diferente dele, só
-    // com a permissão e a justificativa (1.32-I).
+    // com a permissão e a justificativa (1.32-I). O preço não é lido nem regravado (as colunas
+    // não são legíveis pela API, 1.32c): fora do update, o banco mantém o gravado; avulso
+    // sempre tem preço (check do banco: single = price_cents não nulo).
     const keeps =
       input.priceCents === null &&
       sameService &&
       input.professionalId === current.professional_user_id &&
-      current.charge_kind === 'single' &&
-      current.price_cents !== null
+      current.charge_kind === 'single'
     if (keeps) {
-      charge = { charge_kind: 'single', price_cents: current.price_cents, sale_id: null }
+      charge = { charge_kind: 'single', sale_id: null }
     } else {
       const decided = await decidePrice(client, org.id, {
         serviceId: input.serviceId,
