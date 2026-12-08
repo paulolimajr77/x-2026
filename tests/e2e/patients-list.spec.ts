@@ -2,6 +2,7 @@
 // Clínica e pessoas próprias, apagadas no fim: pacientes com e sem atendimento, arquivado,
 // inativo, dependente, pacote com saldo e um perfil sem patients.packages_view.
 import { expect, test, type Page } from '@playwright/test'
+import { createTranslator } from 'next-intl'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
 import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
@@ -39,11 +40,9 @@ const EVA = '19f90000-0000-4000-8000-0000000000f5'
 const FABIO = '19f90000-0000-4000-8000-0000000000f6'
 const GABI = '19f90000-0000-4000-8000-0000000000f7'
 
-const countText = (from: number, to: number, total: number) =>
-  m.count
-    .replace('{from}', String(from))
-    .replace('{to}', String(to))
-    .replace('{total}', String(total))
+const t = createTranslator({ locale: 'pt-PT', messages: ptPT, namespace: 'patients' })
+/** Rodapé: quantos aparecem na página e o total. */
+const countText = (shown: number, total: number) => t('count', { shown, total })
 
 async function login(page: Page, email: string) {
   await page.goto('/login')
@@ -115,12 +114,13 @@ test('admin vê os indicadores, os filtros e a tabela com pacote, visita e depen
   await expect(page.getByRole('heading', { name: m.title, exact: true })).toBeVisible()
   await expect(page.getByTestId('patient-indicator-active')).toContainText('5')
   await expect(page.getByTestId('patient-indicator-needReturn')).toContainText('1')
-  await expect(page.getByTestId('patient-indicator-withAppointments')).toContainText('3')
+  // Marcação agendada de hoje a 30 dias: só a do Fábio.
+  await expect(page.getByTestId('patient-indicator-upcoming')).toContainText('1')
   await expect(page.getByTestId('patient-indicator-newThisMonth')).toContainText('6')
 
   // Padrão: ativos, sem arquivados e sem inativos.
   await expect(page.getByTestId('patient-row')).toHaveCount(5)
-  await expect(page.getByTestId('patients-count')).toHaveText(countText(1, 5, 5))
+  await expect(page.getByTestId('patients-count')).toHaveText(countText(5, 5))
   await expect(page.getByText('Beto Bastos')).toHaveCount(0)
   await expect(page.getByText('Davi Dias')).toHaveCount(0)
   await expect(page.getByRole('link', { name: m.filters.active, exact: true })).toHaveAttribute(
@@ -150,7 +150,7 @@ test('admin vê os indicadores, os filtros e a tabela com pacote, visita e depen
   // Dependente mostra quem responde por ele; o titular, não.
   const gabi = page.getByTestId('patient-row').filter({ hasText: 'Gabi Alves' })
   await expect(gabi.getByTestId('patient-responsible')).toHaveText(
-    m.dependentOf.replace('{name}', 'Ana Alves'),
+    m.table.dependentOf.replace('{name}', 'Ana Alves'),
   )
   // A linha da Gabi também cita a Ana ("dependente de").
   const ana = page.getByTestId('patient-row').filter({ hasText: 'Ana Alves', hasNotText: 'Gabi' })
@@ -161,14 +161,19 @@ test('admin vê os indicadores, os filtros e a tabela com pacote, visita e depen
   )
 
   // Cada filtro mostra o mesmo número do cartão.
+  await page.getByTestId('patient-indicator-upcoming').click()
+  await expect(page).toHaveURL(/filtro=upcoming/)
+  await expect(page.getByTestId('patient-row')).toHaveCount(1)
+  await expect(page.getByTestId('patient-row')).toContainText('Fábio Faria')
+
   await page.getByRole('link', { name: m.filters.inactive, exact: true }).click()
   await expect(page).toHaveURL(/filtro=inactive/)
   await expect(page.getByTestId('patient-row')).toHaveCount(1)
-  await expect(page.getByTestId('patients-count')).toHaveText(countText(1, 1, 1))
+  await expect(page.getByTestId('patients-count')).toHaveText(countText(1, 1))
 
   await page.getByRole('link', { name: m.filters.withAppointments, exact: true }).click()
   await expect(page.getByTestId('patient-row')).toHaveCount(3)
-  await expect(page.getByTestId('patients-count')).toHaveText(countText(1, 3, 3))
+  await expect(page.getByTestId('patients-count')).toHaveText(countText(3, 3))
 
   await page.getByRole('link', { name: m.filters.withoutAppointments, exact: true }).click()
   await expect(page.getByTestId('patient-row')).toHaveCount(3)
@@ -201,7 +206,7 @@ test('busca por nome, telefone e e-mail; arquivado não aparece e curinga não v
 
   await page.goto('/pacientes')
   await search.fill('carla')
-  await page.getByRole('button', { name: m.search.submit }).click()
+  await search.press('Enter')
   await expect(page.getByTestId('patient-row')).toHaveCount(1)
   await expect(page.getByTestId('patient-row')).toContainText('Carla Campos')
 
@@ -225,7 +230,7 @@ test('busca por nome, telefone e e-mail; arquivado não aparece e curinga não v
   // A busca preserva o filtro escolhido.
   await page.goto('/pacientes?filtro=inactive')
   await search.fill('Ana')
-  await page.getByRole('button', { name: m.search.submit }).click()
+  await search.press('Enter')
   await expect(page).toHaveURL(/filtro=inactive/)
   await expect(page).toHaveURL(/q=Ana/)
   await expect(page.getByTestId('empty-state')).toContainText(m.empty.noResults)
@@ -251,6 +256,7 @@ test('sem patients.packages_view a coluna de pacote não aparece', async ({ page
   await page.goto('/pacientes')
   await expect(page.getByTestId('patient-row')).toHaveCount(5)
   await expect(page.getByRole('columnheader', { name: m.table.plan })).toHaveCount(0)
+  await expect(page.getByRole('columnheader', { name: 'Atendimentos' })).toHaveCount(0)
   await expect(page.getByText('Fisioterapia')).toHaveCount(0)
   await expect(page.getByText('3 restantes de 5')).toHaveCount(0)
   // O resto da lista continua: visita e indicadores.
@@ -301,13 +307,13 @@ test('paginação: 50 por página, anterior e próxima, e página além do fim',
   await login(page, ADMIN.email)
   await page.goto('/pacientes')
   await expect(page.getByTestId('patient-row')).toHaveCount(50)
-  await expect(page.getByTestId('patients-count')).toHaveText(countText(1, 50, 65))
+  await expect(page.getByTestId('patients-count')).toHaveText(countText(50, 65))
   await expect(page.getByTestId('patient-indicator-active')).toContainText('65')
 
   await page.getByRole('link', { name: m.pagination.next }).click()
   await expect(page).toHaveURL(/pagina=2/)
   await expect(page.getByTestId('patient-row')).toHaveCount(15)
-  await expect(page.getByTestId('patients-count')).toHaveText(countText(51, 65, 65))
+  await expect(page.getByTestId('patients-count')).toHaveText(countText(15, 65))
 
   await page.getByRole('link', { name: m.pagination.previous }).click()
   await expect(page.getByTestId('patient-row')).toHaveCount(50)

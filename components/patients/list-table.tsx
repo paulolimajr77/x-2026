@@ -1,15 +1,10 @@
 'use client'
-// Tabela da lista completa. Mostra pacote ou plano (só para quem tem patients.packages_view),
-// a última visita relativa e o atalho do WhatsApp; o menu da linha é o mesmo de antes.
-import { MessageCircle } from 'lucide-react'
+// Lista completa: tabela acima de 700 px e um cartão por paciente no celular. Pacote e
+// atendimentos só aparecem para quem tem patients.packages_view. Na linha ficam só o link para a
+// ficha e o WhatsApp.
 import Link from 'next/link'
-import { useLocale, useTranslations } from 'next-intl'
-import { RowMenu } from '@/components/layout/RowMenu'
+import { useTranslations } from 'next-intl'
 import { MemberAvatar } from '@/components/settings/team/MemberAvatar'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { Progress } from '@/components/ui/progress'
 import {
   Table,
   TableBody,
@@ -18,204 +13,113 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { sessionsPercent } from '@/lib/patients/list'
+import type { PatientBadge } from '@/lib/patients/badge'
+import {
+  PatientCard,
+  PatientContact,
+  PatientLastVisit,
+  PatientPlan,
+  PatientSessions,
+  PatientSituation,
+  PatientWhatsApp,
+} from './patient-card'
 
 export type PatientListRow = {
   id: string
   name: string
   phone: string | null
-  phoneE164: string | null
   whatsappHref: string | null
   email: string | null
-  status: 'active' | 'inactive'
+  badge: PatientBadge
   responsibleName: string | null
   /** Dias civis desde a última visita; null = sem visita. */
   lastVisitDays: number | null
-  hasAppointments: boolean
   sessionsRemaining: number | null
   sessionsTotal: number | null
   planName: string | null
   planSoldOn: string | null
   planOthers: number | null
+  /** Tipo e quantidade vendida, da mesma venda de planName. */
+  planKind: 'package' | 'plan' | null
+  planQuantity: number | null
 }
 
-const shortDate = (day: string, locale: string) =>
-  new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'UTC' }).format(
-    new Date(`${day}T00:00:00Z`),
-  )
+const HEAD = 'max-desk:px-2 max-desk:whitespace-normal'
+const CELL = 'whitespace-normal max-desk:px-2'
 
 export function PatientListTable({
   patients,
   canSeePackages,
-  canSchedule,
-  canSell,
-  menu,
-  onMenuChange,
-  onSchedule,
-  onSell,
-  canRequestData,
-  onRequestData,
-  onReferrals,
 }: {
   patients: PatientListRow[]
   canSeePackages: boolean
-  canSchedule: boolean
-  canSell: boolean
-  menu: string | null
-  onMenuChange: (open: boolean, id: string) => void
-  onSchedule: (patient: PatientListRow) => void
-  onSell: (patient: PatientListRow) => void
-  canRequestData: boolean
-  onRequestData: (patient: PatientListRow) => void
-  onReferrals: (patient: PatientListRow) => void
 }) {
   const t = useTranslations('patients')
-  const locale = useLocale()
-  const lastVisit = (days: number | null) =>
-    days === null
-      ? t('table.noVisits')
-      : days === 0
-        ? t('table.today')
-        : days === 1
-          ? t('table.yesterday')
-          : t('table.daysAgo', { days })
 
   return (
-    <Table className="table-cards" aria-label={t('table.label')}>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{t('table.patient')}</TableHead>
-          <TableHead>{t('table.phone')}</TableHead>
-          <TableHead>{t('table.status')}</TableHead>
-          {canSeePackages ? <TableHead>{t('table.plan')}</TableHead> : null}
-          <TableHead>{t('table.lastVisit')}</TableHead>
-          <TableHead>
-            <span className="sr-only">{t('table.actions')}</span>
-          </TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {patients.map((p) => {
-          const percent = sessionsPercent(p.sessionsRemaining, p.sessionsTotal)
-          const sessionsLabel =
-            p.sessionsRemaining !== null && p.sessionsTotal !== null
-              ? t('table.sessionsLeft', { remaining: p.sessionsRemaining, total: p.sessionsTotal })
-              : null
-          return (
-            <TableRow key={p.id} data-testid="patient-row">
-              <TableCell data-label={t('table.patient')} className="whitespace-normal">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <MemberAvatar name={p.name} className="max-tab:hidden" />
-                  <div className="min-w-0">
-                    <Link
-                      href={`/pacientes/${p.id}`}
-                      className="font-bold break-words text-ink hover:underline"
-                    >
-                      {p.name}
-                    </Link>
-                    {p.email ? (
-                      <p className="text-xs break-all text-muted-foreground">{p.email}</p>
-                    ) : null}
-                    {p.responsibleName ? (
-                      <p
-                        className="text-xs break-words text-muted-foreground"
-                        data-testid="patient-responsible"
-                      >
-                        {t('dependentOf', { name: p.responsibleName })}
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
-              </TableCell>
-              <TableCell data-label={t('table.phone')}>
-                <div className="flex items-center gap-1.5">
-                  <span>{p.phone ?? t('noPhone')}</span>
-                  {p.whatsappHref ? (
-                    <Button asChild variant="ghost" size="icon" className="shrink-0">
-                      <Link
-                        href={p.whatsappHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={t('table.whatsapp', { name: p.name })}
-                        data-testid="patient-whatsapp"
-                      >
-                        <MessageCircle aria-hidden="true" />
-                      </Link>
-                    </Button>
-                  ) : null}
-                </div>
-              </TableCell>
-              <TableCell data-label={t('table.status')}>
-                <Badge variant={p.status === 'active' ? 'ok' : 'neutral'}>
-                  {t(`status.${p.status}`)}
-                </Badge>
-              </TableCell>
+    <>
+      <div className="max-tab:hidden">
+        <Table aria-label={t('table.label')}>
+          <TableHeader>
+            <TableRow>
+              <TableHead className={HEAD}>{t('table.patient')}</TableHead>
+              <TableHead className={HEAD}>{t('table.status')}</TableHead>
               {canSeePackages ? (
-                <TableCell data-label={t('table.plan')} className="whitespace-normal">
-                  {p.planName ? (
-                    <div className="flex min-w-[150px] flex-col gap-1">
-                      <p className="font-semibold break-words text-ink">
-                        {p.planName}
-                        {p.planOthers !== null && p.planOthers > 0 ? (
-                          <span className="ml-1 text-xs font-normal text-muted-foreground">
-                            <span aria-hidden="true">
-                              {t('table.planOthers', { count: p.planOthers })}
-                            </span>
-                            <span className="sr-only">
-                              {t('table.planOthersLabel', { count: p.planOthers })}
-                            </span>
-                          </span>
-                        ) : null}
-                      </p>
-                      {p.planSoldOn ? (
-                        <p className="text-xs text-muted-foreground">
-                          {shortDate(p.planSoldOn, locale)}
-                        </p>
-                      ) : null}
-                      {percent !== null && sessionsLabel ? (
-                        <div className="flex flex-col gap-1">
-                          <span className="text-xs text-muted-foreground">{sessionsLabel}</span>
-                          <Progress value={percent} max={100} aria-label={sessionsLabel} />
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <span className="text-muted-foreground">{t('table.noPlan')}</span>
-                  )}
-                </TableCell>
+                <>
+                  <TableHead className={HEAD}>{t('table.plan')}</TableHead>
+                  <TableHead className={HEAD}>{t('table.sessions')}</TableHead>
+                </>
               ) : null}
-              <TableCell data-label={t('table.lastVisit')}>
-                <span className="text-muted-foreground">{lastVisit(p.lastVisitDays)}</span>
-              </TableCell>
-              <TableCell className="text-right">
-                <RowMenu
-                  label={t('rowMenu', { name: p.name })}
-                  testId="patient-menu"
-                  open={menu === p.id}
-                  onOpenChange={(open) => onMenuChange(open, p.id)}
-                >
-                  {canSchedule ? (
-                    <DropdownMenuItem onSelect={() => onSchedule(p)}>
-                      {t('schedule')}
-                    </DropdownMenuItem>
-                  ) : null}
-                  {canSell ? (
-                    <DropdownMenuItem onSelect={() => onSell(p)}>{t('newSale')}</DropdownMenuItem>
-                  ) : null}
-                  {canRequestData ? (
-                    <DropdownMenuItem onSelect={() => onRequestData(p)}>
-                      {t('intake.requestData')}
-                    </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuItem onSelect={() => onReferrals(p)}>
-                    {t('intake.referrals')}
-                  </DropdownMenuItem>
-                </RowMenu>
-              </TableCell>
+              <TableHead className={HEAD}>{t('table.lastVisit')}</TableHead>
+              <TableHead className={HEAD}>{t('table.whatsappColumn')}</TableHead>
             </TableRow>
-          )
-        })}
-      </TableBody>
-    </Table>
+          </TableHeader>
+          <TableBody>
+            {patients.map((p) => (
+              <TableRow key={p.id} data-testid="patient-row">
+                <TableCell className={CELL}>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <MemberAvatar name={p.name} />
+                    <div className="min-w-0">
+                      <Link
+                        href={`/pacientes/${p.id}`}
+                        className="font-semibold [overflow-wrap:anywhere] text-primary-ink underline underline-offset-3"
+                      >
+                        {p.name}
+                      </Link>
+                      <PatientContact patient={p} />
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell className={CELL}>
+                  <PatientSituation badge={p.badge} />
+                </TableCell>
+                {canSeePackages ? (
+                  <>
+                    <TableCell className={CELL}>
+                      <PatientPlan patient={p} />
+                    </TableCell>
+                    <TableCell className={`${CELL} desk:w-[220px]`}>
+                      <PatientSessions patient={p} />
+                    </TableCell>
+                  </>
+                ) : null}
+                <TableCell className={CELL}>
+                  <PatientLastVisit days={p.lastVisitDays} />
+                </TableCell>
+                <TableCell className={CELL}>
+                  <PatientWhatsApp patient={p} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      <ul className="tab:hidden" aria-label={t('table.label')}>
+        {patients.map((p) => (
+          <PatientCard key={p.id} patient={p} canSeePackages={canSeePackages} />
+        ))}
+      </ul>
+    </>
   )
 }

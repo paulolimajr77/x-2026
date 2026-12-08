@@ -15,18 +15,26 @@ describe('parâmetros da lista de pacientes', () => {
     expect(parseListParams({ q: ['Ana', 'Bia'] }).q).toBe('')
   })
 
-  it('conhece os seis filtros', () => {
-    expect(PATIENT_FILTERS).toEqual([
+  it('conhece os sete filtros', () => {
+    expect([...PATIENT_FILTERS].sort()).toEqual([
       'active',
       'inactive',
-      'with_appointments',
-      'without_appointments',
       'need_return',
       'new_this_month',
+      'upcoming',
+      'with_appointments',
+      'without_appointments',
     ])
     for (const filter of PATIENT_FILTERS) {
       expect(parseListParams({ filtro: filter }).filter).toBe(filter)
     }
+  })
+
+  it('aceita o filtro de quem tem marcação nos próximos 30 dias e o leva no link', () => {
+    expect(parseListParams({ filtro: 'upcoming' }).filter).toBe('upcoming')
+    expect(
+      listHref({ q: '', filter: parseListParams({ filtro: 'upcoming' }).filter, page: 1 }),
+    ).toBe('/pacientes?filtro=upcoming')
   })
 
   it('filtro ausente, inválido ou repetido volta a "Ativos"', () => {

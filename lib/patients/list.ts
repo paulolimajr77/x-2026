@@ -8,6 +8,8 @@ export const PATIENT_FILTERS = [
   'without_appointments',
   'need_return',
   'new_this_month',
+  // Marcação agendada de hoje a 30 dias (o cartão "Com marcação").
+  'upcoming',
 ] as const
 
 export type PatientFilter = (typeof PATIENT_FILTERS)[number]

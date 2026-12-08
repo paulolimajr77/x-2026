@@ -74,7 +74,8 @@ async function asUser(browser: Browser, email: string) {
 
 const list = async (page: Page) => {
   await page.goto('/pacientes')
-  await expect(page.getByText('Maria Meireles').first()).toBeVisible()
+  // Pela linha da tabela: o cartão do celular repete o nome, escondido no computador.
+  await expect(page.getByTestId('patient-row').filter({ hasText: 'Maria Meireles' })).toBeVisible()
 }
 
 test('o profissional vê só os pacientes dele; com "Toda a equipe" passa a ver todos', async ({
@@ -108,7 +109,9 @@ test('o profissional vê só os pacientes dele; com "Toda a equipe" passa a ver 
   await prof.reload()
   const m = ptPT.patients.record
   await prof.getByRole('button', { name: m.more }).click()
-  await prof.getByRole('menuitem', { name: m.archive, exact: true }).click()
+  const archive = prof.getByTestId('record-action-archive')
+  await expect(archive).toContainText(m.archive)
+  await archive.click()
   const dialog = prof.getByRole('dialog')
   await expect(dialog).toContainText(m.archiveConfirm)
   await expect(dialog.getByRole('button', { name: m.cancelAndArchive })).toHaveCount(0)
@@ -133,7 +136,7 @@ test('o profissional vê só os pacientes dele; com "Toda a equipe" passa a ver 
   await expect(admin.getByTestId('roles-message')).toHaveText(ptPT.roles.done.saved)
 
   await list(prof)
-  await expect(prof.getByText('João Junqueira').first()).toBeVisible()
+  await expect(prof.getByTestId('patient-row').filter({ hasText: 'João Junqueira' })).toBeVisible()
   await prof.context().close()
   await admin.context().close()
 })

@@ -204,19 +204,20 @@ test('criar outro link com um ainda válido pede confirmação', async ({ page }
   expect(await links()).toHaveLength(before + 1)
 })
 
-test('pacientes indicados: na ficha de quem indicou e na lista', async ({ page }) => {
+test('pacientes indicados: na ficha de quem indicou e na de quem não indicou', async ({ page }) => {
   await login(page)
-  await page.goto(`/pacientes/${MARIA}`)
-  await page.getByRole('button', { name: ptPT.patients.record.more }).click()
-  await page.getByRole('menuitem', { name: panel.referrals }).click()
+  const openReferrals = async (id: string) => {
+    await page.goto(`/pacientes/${id}`)
+    await page.getByRole('button', { name: ptPT.patients.record.more }).click()
+    const item = page.getByTestId('record-action-referrals')
+    await expect(item).toContainText(panel.referrals)
+    await item.click()
+  }
+  await openReferrals(MARIA)
   const dialog = page.getByTestId('referrals-dialog')
   await expect(dialog.getByRole('link', { name: 'Joana Indicada' })).toBeVisible()
 
-  await page.goto('/pacientes')
-  await page
-    .getByRole('button', { name: ptPT.patients.rowMenu.replace('{name}', 'Joana Indicada') })
-    .click()
-  await page.getByRole('menuitem', { name: panel.referrals }).click()
+  await openReferrals(REFERRED)
   await expect(dialog.getByText(panel.referralsEmpty)).toBeVisible()
 })
 

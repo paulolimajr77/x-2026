@@ -1,4 +1,61 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { SessionAppointment } from '@/lib/patients/session-ordinal'
+
+export type SaleSessions = {
+  /** Sessões de cada venda que a pessoa pode ler (id da venda -> quantidade). */
+  quantities: Map<string, number>
+  /** Todas as marcações do paciente ligadas a alguma venda. */
+  sessions: SessionAppointment[]
+}
+
+// Para o "Pacote N de M" da aba Atendimentos. Sob RLS e filtrado pela clínica e pelo paciente:
+// quem não pode ler vendas recebe o mapa vazio. Lê todas as marcações de venda do paciente, não só
+// as da página, em quantas voltas o limite de linhas da API pedir.
+export async function readSaleSessions(
+  db: SupabaseClient,
+  orgId: string,
+  patientId: string,
+): Promise<SaleSessions> {
+  const sales = await db
+    .from('sales')
+    .select('id, quantity')
+    .eq('organization_id', orgId)
+    .eq('patient_id', patientId)
+  if (sales.error) throw new Error(`Ficha: falha ao ler as vendas: ${sales.error.message}`)
+  const quantities = new Map(
+    ((sales.data ?? []) as { id: string; quantity: number }[]).map((s) => [s.id, s.quantity]),
+  )
+  const sessions: SessionAppointment[] = []
+  while (quantities.size > 0) {
+    const page = await db
+      .from('appointments')
+      .select('id, sale_id, status, starts_at, created_at', { count: 'exact' })
+      .eq('organization_id', orgId)
+      .eq('patient_id', patientId)
+      .not('sale_id', 'is', null)
+      .order('id')
+      .range(sessions.length, sessions.length + 999)
+    if (page.error) throw new Error(`Ficha: falha ao ler as sessões: ${page.error.message}`)
+    const rows = (page.data ?? []) as {
+      id: string
+      sale_id: string
+      status: string
+      starts_at: string
+      created_at: string
+    }[]
+    sessions.push(
+      ...rows.map((a) => ({
+        id: a.id,
+        saleId: a.sale_id,
+        status: a.status,
+        startsAt: a.starts_at,
+        createdAt: a.created_at,
+      })),
+    )
+    if (rows.length === 0 || sessions.length >= (page.count ?? 0)) break
+  }
+  return { quantities, sessions }
+}
 
 export type RecordLinks = {
   origin: { key: string | null; name: string } | null

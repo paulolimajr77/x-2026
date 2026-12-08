@@ -107,12 +107,12 @@ test('admin.pt cadastra Maria Silva e, com o mesmo telemóvel, João Silva como 
   await expect(page.getByTestId('patient-row')).toHaveCount(2)
   const joao = page.getByTestId('patient-row').filter({ hasText: 'João Silva' })
   await expect(joao.getByTestId('patient-responsible')).toHaveText(
-    m.dependentOf.replace('{name}', 'Maria Silva'),
+    m.table.dependentOf.replace('{name}', 'Maria Silva'),
   )
 
   // Busca por nome.
   await page.getByRole('searchbox', { name: m.search.label }).fill('joão')
-  await page.getByRole('button', { name: m.search.submit }).click()
+  await page.getByRole('searchbox', { name: m.search.label }).press('Enter')
   await expect(page.getByTestId('patient-row')).toHaveCount(1)
   await expect(page.getByTestId('patient-row')).toContainText('João Silva')
 
@@ -289,7 +289,7 @@ test('em 390 px não há rolagem horizontal e os alvos têm 44 px', async ({ pag
   await login(page, 'admin.pt@teste.local')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/pacientes')
-  await expect(page.getByTestId('patient-row')).toBeVisible()
+  await expect(page.getByTestId('patient-card')).toBeVisible()
   expect(await noHorizontalScroll(page)).toBe(true)
 
   const panel = await openNew(page)
