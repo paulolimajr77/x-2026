@@ -977,3 +977,233 @@ $$;
 
 -- H. Preço de tabela: só o gatilho (security definer, roda como dono) chama.
 revoke all on function app.table_single_price(uuid, uuid, uuid) from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- G1 (conferência de tela da 1.29): ajustar o total da venda não muda mais o "Valor cheio".
+--  - Total novo <= cheio atual: o cheio fica; desconto = cheio - total novo.
+--  - Total novo > cheio atual: cheio = total novo; desconto = 0.
+--  - Vale também para o total que resulta de mudar as sessões (venda "por atendimento").
+-- O gatilho de update passa a aceitar a mudança do desconto durante o ajuste (senha da 1.10d).
+-- Cópias de app.sales_before_update e public.adjust_sale da 20261208001750, só com essa mudança.
+-- ---------------------------------------------------------------------------
+create or replace function app.sales_before_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_cancel boolean;
+  v_edit boolean;
+  v_adjusting boolean;
+begin
+  if new.sold_on is distinct from old.sold_on then
+    raise exception using errcode = '23514', message = 'sale_date_locked';
+  end if;
+  v_adjusting := exists (select 1 from app.sale_adjust_tokens t
+                          where t.sale_id = old.id and t.txid = txid_current());
+  if v_adjusting then
+    -- 1.29: o ajuste da venda (public.adjust_sale) também muda a quantidade de sessões.
+    -- 1.32: e o desconto (o "Valor cheio" fica e a diferença do total novo vira desconto).
+    if (new.patient_id, new.service_id, new.kind, new.plan_months,
+        new.period_start, new.period_end, new.payment_mode,
+        new.payment_method, new.service_pack_id)
+       is distinct from
+       (old.patient_id, old.service_id, old.kind, old.plan_months,
+        old.period_start, old.period_end, old.payment_mode,
+        old.payment_method, old.service_pack_id) then
+      raise exception using errcode = '23514', message = 'sale_amount_locked';
+    end if;
+  elsif (new.patient_id, new.service_id, new.kind, new.quantity, new.plan_months, new.period_start,
+         new.period_end, new.full_price_cents, new.discount_cents, new.total_cents,
+         new.unit_price_cents, new.payment_mode, new.payment_method, new.service_pack_id,
+         new.professional_user_id)
+        is distinct from
+        (old.patient_id, old.service_id, old.kind, old.quantity, old.plan_months, old.period_start,
+         old.period_end, old.full_price_cents, old.discount_cents, old.total_cents,
+         old.unit_price_cents, old.payment_mode, old.payment_method, old.service_pack_id,
+         old.professional_user_id) then
+    raise exception using errcode = '23514', message = 'sale_amount_locked';
+  end if;
+  -- Venda cancelada não muda mais.
+  if old.cancelled_at is not null then
+    if (to_jsonb(new) - 'updated_at') is distinct from (to_jsonb(old) - 'updated_at') then
+      raise exception using errcode = '23514', message = 'sale_cancelled';
+    end if;
+    return new;
+  end if;
+
+  v_cancel := new.cancelled_at is distinct from old.cancelled_at
+              or new.cancel_reason is distinct from old.cancel_reason;
+  v_edit := new.sales_owner_user_id is distinct from old.sales_owner_user_id
+            or new.valid_until is distinct from old.valid_until;
+  if not app.is_trusted_db_role() then
+    if v_cancel and not app.has_permission(old.organization_id, 'sales.cancel') then
+      raise exception using errcode = '42501', message = 'forbidden';
+    end if;
+    if v_edit and not app.has_permission(old.organization_id, 'sales.edit') then
+      raise exception using errcode = '42501', message = 'forbidden';
+    end if;
+    if new.cancelled_at is not null then
+      new.cancelled_at := now();
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function app.sales_before_update() from public, anon, authenticated, service_role;
+
+create or replace function public.adjust_sale(
+  p_org uuid, p_sale_id uuid, p_total_cents bigint, p_quantity integer, p_reason text,
+  p_expected_updated_at timestamptz
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_sale public.sales;
+  v_reason text := btrim(coalesce(p_reason, ''));
+  v_total bigint;
+  v_qty integer;
+  v_unit bigint;
+  v_used integer;
+  v_paid bigint;
+  v_paid_count integer;
+  v_adjustment uuid;
+begin
+  if p_org is null or p_sale_id is null
+     or (p_org in (select app.user_org_ids())) is not true
+     or not app.has_permission(p_org, 'sales.edit')
+     or (p_total_cents is not null and not app.has_permission(p_org, 'sales.finance_view')) then
+    raise exception using errcode = '42501', message = 'forbidden';
+  end if;
+  if char_length(v_reason) not between 5 and 200 then
+    raise exception using errcode = '22023', message = 'reason_required';
+  end if;
+  if p_total_cents is not null and p_total_cents <= 0 then
+    raise exception using errcode = '22023', message = 'invalid_total';
+  end if;
+  if p_quantity is not null and (p_quantity <= 0 or p_quantity > 1000) then
+    raise exception using errcode = '22023', message = 'invalid_quantity';
+  end if;
+
+  select s.* into v_sale
+    from public.sales s
+   where s.id = p_sale_id and s.organization_id = p_org
+     for update;
+  if not found then
+    raise exception using errcode = '22023', message = 'sale_not_found';
+  end if;
+  if v_sale.cancelled_at is not null then
+    raise exception using errcode = '23514', message = 'sale_cancelled';
+  end if;
+  if p_expected_updated_at is null or v_sale.updated_at <> p_expected_updated_at then
+    raise exception using errcode = '22023', message = 'sale_changed';
+  end if;
+
+  v_total := coalesce(p_total_cents, v_sale.total_cents);
+  v_qty := coalesce(p_quantity, v_sale.quantity);
+  if v_sale.kind = 'plan' and v_qty <> v_sale.quantity then
+    raise exception using errcode = '23514', message = 'plan_quantity_locked';
+  end if;
+  if v_total = v_sale.total_cents and v_qty = v_sale.quantity then
+    raise exception using errcode = '22023', message = 'nothing_to_change';
+  end if;
+
+  if v_qty <> v_sale.quantity then
+    select count(*)::integer into v_used
+      from public.appointments a
+     where a.organization_id = p_org and a.sale_id = p_sale_id
+       and a.status in ('done', 'no_show', 'scheduled');
+    if v_qty < v_used then
+      raise exception using errcode = '23514', message = 'quantity_below_used';
+    end if;
+  end if;
+
+  v_unit := v_sale.unit_price_cents;
+
+  insert into app.sale_adjust_tokens (sale_id, txid) values (p_sale_id, txid_current())
+  on conflict do nothing;
+
+  if v_sale.payment_mode = 'per_session' then
+    -- Só os lançamentos das sessões (ligados a atendimento); lançamento à mão na venda (taxa,
+    -- "Novo lançamento") não é sessão paga nem tem o valor reescrito.
+    select coalesce(sum(e.amount_cents), 0), count(*)::integer
+      into v_paid, v_paid_count
+      from public.finance_entries e
+     where e.organization_id = p_org and e.sale_id = p_sale_id and e.status = 'paid'
+       and e.appointment_id is not null;
+    if v_qty < v_paid_count then
+      raise exception using errcode = '23514', message = 'quantity_below_used';
+    end if;
+    if v_total <> v_sale.total_cents then
+      -- Total novo: o que falta pagar é repartido pelas sessões ainda não pagas.
+      if v_total < v_paid then
+        raise exception using errcode = '23514', message = 'total_below_received';
+      end if;
+      if v_qty - v_paid_count <= 0 then
+        raise exception using errcode = '23514', message = 'total_below_received';
+      end if;
+      v_unit := (v_total - v_paid) / (v_qty - v_paid_count);
+      if v_unit <= 0 then
+        raise exception using errcode = '23514', message = 'pending_too_small';
+      end if;
+      v_total := v_paid + v_unit * (v_qty - v_paid_count);
+    else
+      -- Só as sessões mudaram: cada uma vale o mesmo e o total acompanha.
+      v_total := v_sale.total_cents + v_unit * (v_qty - v_sale.quantity);
+      if v_total < v_paid or v_total <= 0 then
+        raise exception using errcode = '23514', message = 'total_below_received';
+      end if;
+    end if;
+  else
+    if v_total <> v_sale.total_cents then
+      perform app.redistribute_sale_pending(p_org, p_sale_id, v_total);
+    end if;
+    v_unit := v_total / v_qty;
+  end if;
+
+  update public.sales s
+     set total_cents = v_total,
+         -- Total novo até o cheio: o cheio fica e a diferença é desconto; acima dele, o cheio
+         -- passa a ser o total e o desconto zera (1.32, conferência de tela da 1.29).
+         full_price_cents = greatest(v_sale.full_price_cents, v_total),
+         discount_cents = greatest(v_sale.full_price_cents, v_total) - v_total,
+         quantity = v_qty,
+         unit_price_cents = v_unit
+   where s.id = p_sale_id and s.organization_id = p_org;
+
+  if v_sale.payment_mode = 'per_session' and v_unit <> v_sale.unit_price_cents then
+    update public.finance_entries e
+       set amount_cents = v_unit
+     where e.organization_id = p_org and e.sale_id = p_sale_id and e.status = 'pending'
+       and e.appointment_id is not null and e.amount_cents <> v_unit;
+  end if;
+
+  insert into public.sale_adjustments (organization_id, sale_id, kind, before, after, reason)
+  values (p_org, p_sale_id,
+          case when v_qty <> v_sale.quantity then 'quantity' else 'price' end,
+          jsonb_build_object('quantity', v_sale.quantity,
+                             'total_cents', v_sale.total_cents,
+                             'unit_price_cents', v_sale.unit_price_cents),
+          jsonb_build_object('quantity', v_qty,
+                             'total_cents', v_total,
+                             'unit_price_cents', v_unit),
+          v_reason)
+  returning id into v_adjustment;
+
+  delete from app.sale_adjust_tokens t where t.sale_id = p_sale_id and t.txid = txid_current();
+  return v_adjustment;
+end;
+$$;
+
+comment on function public.adjust_sale(uuid, uuid, bigint, integer, text, timestamptz) is
+  'Ajusta total e/ou sessões da venda com justificativa e histórico; o recebido não muda.';
+
+revoke all on function public.adjust_sale(uuid, uuid, bigint, integer, text, timestamptz)
+  from public, anon, authenticated, service_role;
+grant execute on function public.adjust_sale(uuid, uuid, bigint, integer, text, timestamptz)
+  to authenticated;

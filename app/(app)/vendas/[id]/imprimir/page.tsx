@@ -1,6 +1,7 @@
 // Impressão da venda (tarefa 1.29, menu "…" do painel da venda): dados, parcelas, atendimentos e
 // ajustes. Valores só com sales.finance_view; o nome do paciente segue o alcance de quem imprime
 // (public.patient_labels). A impressão é registrada antes de mostrar (public.record_print).
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 import { PrintLayout, PrintTable } from '@/components/print/print-layout'
@@ -11,23 +12,49 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export default async function PrintSale({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
-  if (!UUID_RE.test(id)) notFound()
+async function readSale(id: string) {
+  if (!UUID_RE.test(id)) return null
   const org = await getActiveOrg()
-  if (!org) notFound()
+  if (!org) return null
   const grants = await getMyPermissions()
-  if (!grants.has('sales.view')) notFound()
+  if (!grants.has('sales.view')) return null
   const db = await createSupabaseServerClient()
-  if (!db) notFound()
-
+  if (!db) return null
   const sale = await db
     .from('sales')
     .select('id, patient_id, kind, quantity, sold_on, service:services(name)')
     .eq('id', id)
     .eq('organization_id', org.id)
     .maybeSingle()
-  if (sale.error || !sale.data) notFound()
+  if (sale.error || !sale.data) return null
+  const service = (sale.data.service as unknown as { name: string } | null)?.name ?? null
+  return { org, grants, db, sale: { data: sale.data }, service }
+}
+
+function sheetTitle(
+  t: Awaited<ReturnType<typeof getTranslations<'sales'>>>,
+  service: string | null,
+) {
+  return service ? t('list.panel.sheetTitle', { service }) : t('list.panel.title')
+}
+
+// Título da aba e do PDF salvo: o nome do documento, não o do botão ("Imprimir").
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>
+}): Promise<Metadata> {
+  const { id } = await params
+  const found = await readSale(id)
+  if (!found) return {}
+  return { title: sheetTitle(await getTranslations('sales'), found.service) }
+}
+
+export default async function PrintSale({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const found = await readSale(id)
+  if (!found) notFound()
+  const { org, grants, db, sale } = found
 
   const logged = await db.rpc('record_print', { p_org: org.id, p_what: 'sale', p_id: id })
   if (logged.error) notFound()
@@ -88,8 +115,8 @@ export default async function PrintSale({ params }: { params: Promise<{ id: stri
     <main className="min-w-0 flex-1 px-7 pt-6 pb-12 max-tab:px-3.5 max-tab:pt-4 print:p-0">
       <PrintLayout
         clinic={await readPrintClinic(db, org)}
-        title={t('list.panel.title')}
-        subtitle={(sale.data.service as unknown as { name: string } | null)?.name ?? null}
+        title={sheetTitle(t, found.service)}
+        subtitle={null}
         printLabel={tp('record.printNow')}
         printedAt={tp('record.printedAt', { when: dateTime.format(new Date()) })}
       >

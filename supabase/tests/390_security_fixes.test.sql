@@ -6,7 +6,7 @@
 --     ajuste da venda só com sales.finance_view.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(71);
+select plan(74);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -509,6 +509,47 @@ select is(
   row('39000000-0000-4000-8000-000000000004'::uuid, 6000::bigint, null::text, null::uuid,
       null::timestamptz)::text,
   'F: preço de tabela: sem justificativa nem autor da alteração');
+
+-- G1 (conferência de tela da 1.29): editar o total não muda o "Valor cheio" enquanto o total
+-- novo não passa dele; a diferença vira desconto. Acima do cheio, o cheio acompanha e o desconto zera.
+select pg_temp.act_as('1');
+set local role authenticated;
+select public.register_sale('a3900000-0000-4000-8000-00000000000a',
+  jsonb_build_object('client_request_id', 'ce390000-0000-4000-8000-0000000000d1'::uuid,
+    'patient_id', 'f3900000-0000-4000-8000-0000000000a1',
+    'service_id', 'e3900000-0000-4000-8000-0000000000a2', 'kind', 'package', 'quantity', 3,
+    'full_price_cents', 6000, 'discount_cents', 0, 'total_cents', 6000, 'unit_price_cents', 2000,
+    'payment_mode', 'upfront'),
+  '[{"amount_cents":6000,"due_date":"2030-03-04"}]'::jsonb, '[]'::jsonb);
+create function pg_temp.sale_g1() returns uuid language sql stable as $$
+  select s.id from public.sales s where s.client_request_id = 'ce390000-0000-4000-8000-0000000000d1'
+$$;
+reset role;
+grant execute on function pg_temp.sale_g1() to authenticated;
+set local role authenticated;
+select public.adjust_sale(pg_temp.a(), pg_temp.sale_g1(), 5500, null, 'Desconto combinado',
+  (select s.updated_at from public.sales s where s.id = pg_temp.sale_g1()));
+reset role;
+select is(
+  (select row(full_price_cents, discount_cents, total_cents)::text from public.sales where id = pg_temp.sale_g1()),
+  row(6000::bigint, 500::bigint, 5500::bigint)::text,
+  'G1: total abaixo do cheio: o cheio fica e a diferença vira desconto');
+set local role authenticated;
+select public.adjust_sale(pg_temp.a(), pg_temp.sale_g1(), 7000, null, 'Valor corrigido',
+  (select s.updated_at from public.sales s where s.id = pg_temp.sale_g1()));
+reset role;
+select is(
+  (select row(full_price_cents, discount_cents, total_cents)::text from public.sales where id = pg_temp.sale_g1()),
+  row(7000::bigint, 0::bigint, 7000::bigint)::text,
+  'G1: total acima do cheio: o cheio passa a ser o total e o desconto zera');
+set local role authenticated;
+select public.adjust_sale(pg_temp.a(), pg_temp.sale_g1(), 6500, null, 'Desconto de novo',
+  (select s.updated_at from public.sales s where s.id = pg_temp.sale_g1()));
+reset role;
+select is(
+  (select row(full_price_cents, discount_cents, total_cents)::text from public.sales where id = pg_temp.sale_g1()),
+  row(7000::bigint, 500::bigint, 6500::bigint)::text,
+  'G1: descer de novo mantém o cheio atual (700) e o desconto é a diferença');
 
 select * from finish();
 rollback;

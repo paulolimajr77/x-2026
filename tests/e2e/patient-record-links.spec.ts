@@ -170,6 +170,12 @@ test('Imprimir o relatório de vendas abre a folha e fica registrado', async ({ 
     timeout: 30_000,
   })
   await expect(sheet.getByTestId('print-sheet')).toContainText(r.status_sale_paid)
+  // O título da folha (e da aba/PDF) é o nome do documento, não o do botão "Imprimir …".
+  const sheetTitle = r.sheet_sales.replace('{patient}', 'Ana Ficha Links')
+  await expect(sheet.getByTestId('print-sheet').getByRole('heading', { level: 1 })).toHaveText(
+    sheetTitle,
+  )
+  await expect(sheet).toHaveTitle(sheetTitle)
   const logged = await db<{ n: string }>(
     `select count(*) as n from app.audit_log
       where organization_id = $1 and action = 'print' and metadata->>'event' = 'patient.sales'

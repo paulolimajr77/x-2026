@@ -1911,6 +1911,9 @@
       "print_appointments": "Imprimir atendimentos",
       "print_finance": "Imprimir extrato financeiro",
       "print_sales": "Imprimir relatório de vendas",
+      "sheet_appointments": "Atendimentos — {patient}",
+      "sheet_finance": "Extrato financeiro — {patient}",
+      "sheet_sales": "Vendas — {patient}",
       "printHint": "Abre uma página para imprimir. A impressão fica registada.",
       "status_sale_paid": "Paga",
       "status_sale_open": "Em aberto",
@@ -2908,6 +2911,7 @@
       },
       "panel": {
         "title": "Venda",
+        "sheetTitle": "Venda — {service}",
         "patient": "Paciente",
         "service": "Serviço",
         "kind": "Tipo",

@@ -1,6 +1,7 @@
 // Impressão de uma aba da ficha (tarefa 1.29): atendimentos, extrato financeiro ou relatório de
 // vendas. Mesmas regras das abas (RLS e funções do banco); a impressão é registrada antes de
 // mostrar (public.record_print, que recusa sem a permissão da aba).
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 import { PrintLayout, PrintTable } from '@/components/print/print-layout'
@@ -19,30 +20,27 @@ const KINDS = {
 const LIMIT = 1000
 
 type Named = { name: string } | null
+type Kind = keyof typeof KINDS
 
-export default async function PrintPatientTab({
-  params,
-}: {
-  params: Promise<{ id: string; tipo: string }>
-}) {
-  const { id, tipo } = await params
-  if (!UUID_RE.test(id) || !(tipo in KINDS)) notFound()
-  const kind = tipo as keyof typeof KINDS
+// As mesmas permissões da aba (o banco confere de novo em record_print).
+function tabAllowed(kind: Kind, grants: Awaited<ReturnType<typeof getMyPermissions>>) {
+  if (!grants.has('patients.view')) return false
+  return kind === 'appointments'
+    ? grants.has('agenda.view') && grants.has('patients.appointments_view')
+    : kind === 'finance'
+      ? grants.has('patients.finance_view')
+      : grants.has('sales.view')
+}
+
+async function readPatient(id: string, tipo: string) {
+  if (!UUID_RE.test(id) || !(tipo in KINDS)) return null
+  const kind = tipo as Kind
   const org = await getActiveOrg()
-  if (!org) notFound()
+  if (!org) return null
   const grants = await getMyPermissions()
-  if (!grants.has('patients.view')) notFound()
-  // As mesmas permissões da aba (o banco confere de novo em record_print).
-  const tabAllowed =
-    kind === 'appointments'
-      ? grants.has('agenda.view') && grants.has('patients.appointments_view')
-      : kind === 'finance'
-        ? grants.has('patients.finance_view')
-        : grants.has('sales.view')
-  if (!tabAllowed) notFound()
+  if (!tabAllowed(kind, grants)) return null
   const db = await createSupabaseServerClient()
-  if (!db) notFound()
-
+  if (!db) return null
   const patient = await db
     .from('patients')
     .select('id, full_name')
@@ -50,7 +48,32 @@ export default async function PrintPatientTab({
     .eq('organization_id', org.id)
     .is('archived_at', null)
     .maybeSingle()
-  if (patient.error || !patient.data) notFound()
+  if (patient.error || !patient.data) return null
+  return { kind, org, db, name: patient.data.full_name as string }
+}
+
+// Título da aba e do PDF salvo: o nome do documento, não o do botão ("Imprimir …").
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string; tipo: string }>
+}): Promise<Metadata> {
+  const { id, tipo } = await params
+  const found = await readPatient(id, tipo)
+  if (!found) return {}
+  const t = await getTranslations('patients')
+  return { title: t(`record.sheet_${found.kind}` as never, { patient: found.name } as never) }
+}
+
+export default async function PrintPatientTab({
+  params,
+}: {
+  params: Promise<{ id: string; tipo: string }>
+}) {
+  const { id, tipo } = await params
+  const found = await readPatient(id, tipo)
+  if (!found) notFound()
+  const { kind, org, db } = found
 
   // Registrada antes de mostrar; sem a permissão da aba, não imprime.
   const logged = await db.rpc('record_print', { p_org: org.id, p_what: KINDS[kind], p_id: id })
@@ -147,8 +170,8 @@ export default async function PrintPatientTab({
     <main className="min-w-0 flex-1 px-7 pt-6 pb-12 max-tab:px-3.5 max-tab:pt-4 print:p-0">
       <PrintLayout
         clinic={await readPrintClinic(db, org)}
-        title={t(`record.print_${kind}` as never)}
-        subtitle={patient.data.full_name as string}
+        title={t(`record.sheet_${kind}` as never, { patient: found.name } as never)}
+        subtitle={null}
         printLabel={t('record.printNow')}
         printedAt={t('record.printedAt', { when: dateTime.format(new Date()) })}
       >
