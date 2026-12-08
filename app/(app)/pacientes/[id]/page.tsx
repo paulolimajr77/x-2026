@@ -239,20 +239,31 @@ export default async function PatientRecordPage({
         .eq('organization_id', org.id)
         .eq('patient_id', id)
         .eq('kind', 'income')
-    const [open, others] = await Promise.all([
-      // Pendentes pela data mais antiga: as vencidas vêm primeiro.
-      entries().eq('status', 'pending').order('due_date', { ascending: true }).limit(LIMIT),
+    const [overdue, upcoming, others] = await Promise.all([
+      // Vencidas e a vencer em listas separadas: com uma só, a lista cortada em 200 engoliria
+      // a faixa "A vencer" inteira quando houvesse muitas vencidas. As duas pela data mais antiga.
+      entries()
+        .eq('status', 'pending')
+        .lt('due_date', today)
+        .order('due_date', { ascending: true })
+        .limit(LIMIT),
+      entries()
+        .eq('status', 'pending')
+        .gte('due_date', today)
+        .order('due_date', { ascending: true })
+        .limit(LIMIT),
       entries().neq('status', 'pending').order('due_date', { ascending: false }).limit(LIMIT),
     ])
-    if (open.error) fail('o financeiro', open.error.message)
-    if (others.error) fail('o financeiro', others.error.message)
-    total = (open.count ?? 0) + (others.count ?? 0)
+    for (const list of [overdue, upcoming, others]) {
+      if (list.error) fail('o financeiro', list.error.message)
+    }
+    total = (overdue.count ?? 0) + (upcoming.count ?? 0) + (others.count ?? 0)
     const overdueCents = summary.finance_overdue_cents ?? 0
     const overdueCount = summary.finance_overdue_count ?? 0
     totals.overdue = money(overdueCents)
     totals.upcoming = money((summary.finance_open_cents ?? 0) - overdueCents)
     counts.overdue = overdueCount
-    counts.upcoming = (open.count ?? 0) - overdueCount
+    counts.upcoming = upcoming.count ?? 0
     counts.paid = others.count ?? 0
     // Total das pagas só quando todas vieram (nunca a soma de uma lista cortada).
     if ((others.count ?? 0) <= LIMIT) {
@@ -262,19 +273,20 @@ export default async function PatientRecordPage({
           .reduce((sum, f) => sum + Number(f.amount_cents), 0),
       )
     }
-    truncated = (open.count ?? 0) > LIMIT || (others.count ?? 0) > LIMIT
-    const pendingEntries = open.data ?? []
-    financeRows = [...pendingEntries, ...(others.data ?? [])].map((f) => ({
-      id: f.id as string,
-      description: f.description as string,
-      amount: money(f.amount_cents as number),
-      dueDate: f.due_date as string,
-      due: day(f.due_date as string),
-      // O recebimento é hora: mostrado no fuso da clínica.
-      paidOn: f.paid_at ? fullDay.format(new Date(f.paid_at as string)) : null,
-      status: f.status as FinanceEntryRow['status'],
-      single: Boolean(f.appointment_id) && !f.sale_id,
-    }))
+    truncated = [overdue.count, upcoming.count, others.count].some((count) => (count ?? 0) > LIMIT)
+    financeRows = [...(overdue.data ?? []), ...(upcoming.data ?? []), ...(others.data ?? [])].map(
+      (f) => ({
+        id: f.id as string,
+        description: f.description as string,
+        amount: money(f.amount_cents as number),
+        dueDate: f.due_date as string,
+        due: day(f.due_date as string),
+        // O recebimento é hora: mostrado no fuso da clínica.
+        paidOn: f.paid_at ? fullDay.format(new Date(f.paid_at as string)) : null,
+        status: f.status as FinanceEntryRow['status'],
+        single: Boolean(f.appointment_id) && !f.sale_id,
+      }),
+    )
   } else if (tab === 'sales') {
     // A situação vem do banco (app.sale_payment_status), a mesma da lista de vendas (1.29).
     const list = await db.rpc('patient_sales', { p_org: org.id, p_patient_id: id })
