@@ -1,4 +1,5 @@
 // Leituras do financeiro que precisam de cuidado. Recebe o cliente de quem chama (RLS).
+import { unnamedMemberLabel } from '@/lib/team/member-name'
 import type { Member } from './authorship'
 
 type Rpc = {
@@ -50,7 +51,10 @@ export async function readMemberNames(
   if (unique.length === 0) return members
   const { data, error } = await db.rpc('member_names', { p_org: orgId, p_user_ids: unique })
   if (error) throw new Error(`Financeiro: falha ao ler os nomes da equipe: ${error.message}`)
-  for (const m of (data ?? []) as { user_id: string; name: string; active: boolean }[])
-    members.set(m.user_id, { name: m.name, active: m.active })
+  const rows = (data ?? []) as { user_id: string; name: string | null; active: boolean }[]
+  // Sem "Ver equipe", colega sem nome vem nulo (o banco não manda parte do e-mail): texto de
+  // reserva, para a autoria não sumir da linha nem quebrar o "ex-membro" (1.32-J2).
+  const unnamed = rows.some((m) => m.name === null) ? await unnamedMemberLabel() : ''
+  for (const m of rows) members.set(m.user_id, { name: m.name ?? unnamed, active: m.active })
   return members
 }
