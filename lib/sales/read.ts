@@ -99,7 +99,6 @@ export async function loadSaleOptions(
     tm,
     packs,
     serviceProfessionals,
-    packPrices,
   ] = await Promise.all([
     db
       .from('services')
@@ -144,32 +143,15 @@ export async function loadSaleOptions(
       .select('id, service_id, sessions, total_cents, active, sort')
       .eq('organization_id', org.id)
       .eq('active', true),
-    db
-      .from('service_professionals')
-      .select('service_id, user_id, single_price_cents')
-      .eq('organization_id', org.id),
-    db
-      .from('service_pack_prices')
-      .select('pack_id, user_id, total_cents')
-      .eq('organization_id', org.id),
+    db.from('service_professionals').select('service_id, user_id').eq('organization_id', org.id),
   ])
   if (services.error) fail('os serviços', services.error)
   if (tiers.error) fail('as faixas', tiers.error)
   if (terms.error) fail('as vigências', terms.error)
   if (packs.error) fail('os packs', packs.error)
   if (serviceProfessionals.error) fail('quem faz cada serviço', serviceProfessionals.error)
-  if (packPrices.error) fail('os preços por profissional', packPrices.error)
-  const listed = (serviceProfessionals.data ?? []) as {
-    service_id: string
-    user_id: string
-    single_price_cents: number | null
-  }[]
+  const listed = (serviceProfessionals.data ?? []) as { service_id: string; user_id: string }[]
   const packRows = (packs.data ?? []) as PackRow[]
-  const priceRows = (packPrices.data ?? []) as {
-    pack_id: string
-    user_id: string
-    total_cents: number
-  }[]
   if (methods.error) fail('as formas de pagamento', methods.error)
   if (directory.error) fail('a equipe', directory.error)
   if (rooms.error) fail('as salas', rooms.error)
@@ -223,17 +205,7 @@ export async function loadSaleOptions(
       professionalRows: {
         professionals: listed
           .filter((x) => x.service_id === s.id)
-          .map((x) => ({
-            userId: x.user_id,
-            singlePriceCents: x.single_price_cents === null ? null : Number(x.single_price_cents),
-          })),
-        packPrices: priceRows
-          .filter((x) => packRows.some((p) => p.id === x.pack_id && p.service_id === s.id))
-          .map((x) => ({
-            packId: x.pack_id,
-            userId: x.user_id,
-            totalCents: Number(x.total_cents),
-          })),
+          .map((x) => ({ userId: x.user_id })),
       },
     })),
     methods: clinicPaymentMethods(org.country, methods.data ?? [])

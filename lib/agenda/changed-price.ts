@@ -1,7 +1,6 @@
 // Preço do atendimento avulso fora da tabela (1.32-I): a linha "Preço alterado por Ana em
 // 07/03 às 14:30: <justificativa>" do painel e o valor que o "Editar atendimento" mostra.
 import type { useTranslations } from 'next-intl'
-import { tablePrice } from './price'
 import type { ChargeKind } from './read'
 
 export type PriceChange = {
@@ -47,18 +46,10 @@ export function editPriceDefault(input: {
   /** Nulo para quem não vê valores. */
   ownPriceCents: number | null
   servicePriceCents: number | null
-  professionalPriceCents: number | null
 }): { keeps: boolean; cents: number | null } {
   const keeps = input.sameService && input.sameProfessional && input.chargeKind === 'single'
   if (keeps) return { keeps, cents: input.ownPriceCents }
-  if (input.servicePriceCents === null) return { keeps, cents: null }
-  return {
-    keeps,
-    cents: tablePrice({
-      servicePriceCents: input.servicePriceCents,
-      professionalPriceCents: input.professionalPriceCents,
-    }),
-  }
+  return { keeps, cents: input.servicePriceCents }
 }
 
 /**

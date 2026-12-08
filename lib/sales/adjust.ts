@@ -1,4 +1,4 @@
-// Ajuste do valor de uma venda (tarefa 1.10d; também a 1.29). Puro, em centavos, com as mesmas
+// Ajuste do valor de uma venda (tarefa 1.29). Puro, em centavos, com as mesmas
 // contas de app.redistribute_sale_pending: o novo total vale só para o que falta pagar.
 
 export type RedistributeResult = {
@@ -30,47 +30,4 @@ export function redistributePending(
   const pending = pendingCents.map((v, i) => v + each + (i === n - 1 ? rest : 0))
   if (pending.some((v) => v <= 0)) throw new Error('pending_too_small')
   return { pending, newEntryCents: null }
-}
-
-export type SuggestedChangeInput = {
-  currentTotalCents: number
-  quantity: number
-  /** Sessões que ainda não foram usadas. */
-  remaining: number
-  /** Valor do pack do novo profissional (nulo = sem referência: não há sugestão). */
-  newPackTotalCents: number | null
-  receivedCents: number
-}
-
-/**
- * Valor sugerido na troca: o que já foi usado fica no preço de agora; o que falta vai pelo pack do
- * novo profissional, proporcional às sessões. Nunca abaixo do já recebido.
- */
-export function suggestedChangeTotal(input: SuggestedChangeInput): number | null {
-  const { currentTotalCents, quantity, remaining, newPackTotalCents, receivedCents } = input
-  if (newPackTotalCents === null || quantity <= 0) return null
-  const used = quantity - remaining
-  const total =
-    Math.round((currentTotalCents * used) / quantity) +
-    Math.round((newPackTotalCents * remaining) / quantity)
-  return Math.max(total, receivedCents)
-}
-
-/**
- * Valor do pack para cada profissional candidato à troca (1.33): quem tem preço próprio no pack usa
- * o dele; quem não tem usa o valor do pack do serviço. Venda sem pack (nulo): só quem tem preço
- * próprio tem referência.
- */
-export function packTotalsFor(input: {
-  servicePackTotalCents: number | null
-  professionalIds: readonly string[]
-  ownPrices: readonly { userId: string; totalCents: number }[]
-}): Record<string, number> {
-  const totals: Record<string, number> = {}
-  for (const id of input.professionalIds) {
-    const own = input.ownPrices.find((p) => p.userId === id)
-    if (own) totals[id] = own.totalCents
-    else if (input.servicePackTotalCents !== null) totals[id] = input.servicePackTotalCents
-  }
-  return totals
 }

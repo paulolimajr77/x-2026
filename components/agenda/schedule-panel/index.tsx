@@ -203,21 +203,12 @@ export function SchedulePanel({
     !patientId || !serviceId ? '' : keep ? handPicked! : suggested ? saleValue(suggested) : ''
   const sale = sales.find((s) => saleValue(s.saleId) === charge) ?? null
   const chargeKind = sale ? sale.kind : charge
-  // Pacote preso a um profissional (1.10d): ele vem fixo.
-  const boundId = sale?.professionalId ?? null
-  const boundProfessional = boundId ? (professionals.find((p) => p.id === boundId) ?? null) : null
-  // Preso a quem não está na lista (saiu da equipe, ou fora do alcance): não fixa; o banco recusa
-  // outro profissional e a dica manda trocar no painel da venda.
-  const boundElsewhere = boundId !== null && boundProfessional === null
-  const effectiveProfessionalId =
-    boundProfessional?.id ??
-    (serviceProfessionals.some((p) => p.id === professionalId) ? professionalId : '')
+  const effectiveProfessionalId = serviceProfessionals.some((p) => p.id === professionalId)
+    ? professionalId
+    : ''
   const professional = professionals.find((p) => p.id === effectiveProfessionalId) ?? null
-  // Avulso: o preço do profissional escolhido, senão o do serviço.
-  const singleCents =
-    service?.singlePriceCents != null
-      ? (service.professionalPrices[effectiveProfessionalId] ?? service.singlePriceCents)
-      : null
+  // Avulso: o preço do serviço, com qualquer profissional.
+  const singleCents = service?.singlePriceCents ?? null
   const defaultPrice = singleCents !== null ? centsToInput(singleCents) : ''
   const priceKey = `${serviceId}|${effectiveProfessionalId}`
   const priceState = priceOverrideStep(override, { type: 'key', key: priceKey })
@@ -436,17 +427,9 @@ export function SchedulePanel({
           />
 
           <WhenSection
-            professionals={boundProfessional ? [boundProfessional] : serviceProfessionals}
+            professionals={serviceProfessionals}
             professionalId={effectiveProfessionalId}
             onProfessional={setProfessionalId}
-            professionalLocked={boundProfessional !== null}
-            professionalHint={
-              boundProfessional
-                ? t('boundProfessional', { name: boundProfessional.name })
-                : boundElsewhere
-                  ? t('errors.saleBoundProfessional')
-                  : undefined
-            }
             date={date}
             onDate={setDate}
             time={time}

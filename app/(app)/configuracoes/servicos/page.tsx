@@ -18,8 +18,7 @@ type PackRow = {
   sort: number
 }
 type TermRow = { service_id: string; months: number; monthly_price_cents: number }
-type ProfessionalRow = { service_id: string; user_id: string; single_price_cents: number | null }
-type PackPriceRow = { pack_id: string; user_id: string; total_cents: number }
+type ProfessionalRow = { service_id: string; user_id: string }
 type DirectoryRow = {
   user_id: string
   display_name: string | null
@@ -42,7 +41,7 @@ export default async function ServicesPage() {
   }
 
   const db = await createSupabaseServerClient()
-  const [services, tiers, terms, packs, professionals, packPrices, directory] = await Promise.all([
+  const [services, tiers, terms, packs, professionals, directory] = await Promise.all([
     db.from('services').select('*').eq('organization_id', org.id).order('name'),
     db
       .from('service_package_tiers')
@@ -56,14 +55,7 @@ export default async function ServicesPage() {
       .from('service_packs')
       .select('id, service_id, sessions, total_cents, active, sort')
       .eq('organization_id', org.id),
-    db
-      .from('service_professionals')
-      .select('service_id, user_id, single_price_cents')
-      .eq('organization_id', org.id),
-    db
-      .from('service_pack_prices')
-      .select('pack_id, user_id, total_cents')
-      .eq('organization_id', org.id),
+    db.from('service_professionals').select('service_id, user_id').eq('organization_id', org.id),
     db.rpc('org_directory', { p_org: org.id }),
   ])
   const failure =
@@ -72,7 +64,6 @@ export default async function ServicesPage() {
     terms.error ??
     packs.error ??
     professionals.error ??
-    packPrices.error ??
     directory.error
   if (failure) throw new Error(`Serviços: falha ao ler: ${failure.message}`)
 
@@ -95,15 +86,7 @@ export default async function ServicesPage() {
       })),
     professionals: ((professionals.data ?? []) as ProfessionalRow[])
       .filter((x) => x.service_id === s.id)
-      .map((x) => ({
-        userId: x.user_id,
-        singlePriceCents: x.single_price_cents === null ? null : Number(x.single_price_cents),
-      })),
-    packPrices: ((packPrices.data ?? []) as PackPriceRow[])
-      .filter((x) =>
-        ((packs.data ?? []) as PackRow[]).some((p) => p.id === x.pack_id && p.service_id === s.id),
-      )
-      .map((x) => ({ packId: x.pack_id, userId: x.user_id, totalCents: Number(x.total_cents) })),
+      .map((x) => ({ userId: x.user_id })),
   }))
   // Profissionais de saúde ativos: quem pode entrar na lista "Faz este serviço" (1.10d).
   // Colega sem nome (sem "Ver equipe" o banco não manda parte do e-mail): texto de reserva.

@@ -89,7 +89,6 @@
       "edit": "Alterar vendas",
       "cancel": "Cancelar vendas",
       "finance_view": "Ver totais das vendas",
-      "change_professional": "Trocar o profissional de um pacote",
       "first_paid": "Registar a 1.ª prestação como já paga na venda"
     },
     "finance": {
@@ -882,15 +881,11 @@
       },
       "professionals": {
         "title": "Profissionais",
-        "hint": "Marque quem faz este serviço e, se quiser, o preço de cada um. Sem ninguém marcado, todos os profissionais fazem.",
+        "hint": "Marque quem faz este serviço. Sem ninguém marcado, todos os profissionais fazem.",
         "noProfessionals": "Nenhum profissional de saúde ativo na equipa.",
         "everyone": "Todos os profissionais fazem este serviço.",
         "some": "{count, plural, one {# profissional faz este serviço.} other {# profissionais fazem este serviço.}}",
         "does": "{name} faz este serviço",
-        "single": "Preço avulso",
-        "pack": "Pack de {sessions} sessões",
-        "emptyIs": "Vazio = {price}",
-        "packCap": "O valor de cada pack não pode passar do preço avulso deste profissional vezes as sessões.",
         "left": "{name} (saiu da equipa)"
       }
     },
@@ -2272,7 +2267,6 @@
       "service": "Serviço",
       "chooseService": "Escolha o serviço",
       "noServices": "Nenhum serviço ativo. Registe em Configurações › Serviços.",
-      "boundProfessional": "Pacote com {name}: as sessões são com esse profissional.",
       "created": "Marcação agendada.",
       "charge": {
         "title": "Cobrança",
@@ -2359,7 +2353,6 @@
         "saleUnavailable": "Este pacote ou plano já não cobre esta marcação. Escolha de novo a cobrança.",
         "invalidProfessional": "O profissional escolhido não atende nesta clínica.",
         "professionalNotInService": "Esse profissional não faz este serviço. Escolha outro ou ajuste o serviço em Configurações › Serviços.",
-        "saleBoundProfessional": "Este pacote está associado a outro profissional. Para mudar, troque o profissional no painel da venda.",
         "invalidOwner": "O responsável pela venda não é da equipa.",
         "statusViaRecord": "Só pode marcar como Agendado: o estado muda pelo processo clínico.",
         "chargeAlreadyPaid": "A cobrança desta marcação já foi paga: não muda e a marcação não se elimina. Para alterar, volte o movimento a pendente.",
@@ -2977,9 +2970,6 @@
         "saved": "Alterações guardadas.",
         "cancelSale": "Cancelar venda",
         "close": "Fechar",
-        "professional": "Profissional",
-        "changeProfessional": "Trocar profissional",
-        "professionalChanged": "Profissional trocado.",
         "adjustmentsTitle": "Ajustes da venda",
         "adjustmentProfessional": "Profissional: {from} → {to}",
         "adjustmentTotal": "Total: {from} → {to}",
@@ -3003,7 +2993,6 @@
           "printHint": "Abre a venda numa página para imprimir.",
           "viewPatient": "Ver paciente",
           "viewPatientHint": "Abre a ficha do paciente.",
-          "changeProfessionalHint": "Passa o pacote para outro profissional, com justificativa.",
           "cancelSaleHint": "Cancela a venda; os pendentes deixam de ser cobrados."
         },
         "schedule": "Agendar",
@@ -3168,10 +3157,7 @@
         "option": "{sessions} sessões · {total}",
         "other": "Outra quantidade",
         "outsidePack": "Valor pela tabela de faixas (fora do pack)"
-      },
-      "saleProfessional": "Profissional do pacote",
-      "saleProfessionalHint": "Este serviço tem preço por profissional: o valor é o dele e as sessões ficam com ele.",
-      "summaryProfessional": "Pacote com {name}"
+      }
     },
     "errors": {
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
@@ -3198,7 +3184,6 @@
       "invalidOwner": "O responsável pela venda não é da equipa.",
       "invalidProfessional": "O profissional escolhido não atende nesta clínica.",
       "professionalNotInService": "Esse profissional não faz este serviço. Escolha outro ou ajuste o serviço em Configurações › Serviços.",
-      "saleBoundProfessional": "Este pacote está associado a outro profissional. Para mudar, troque o profissional no painel da venda.",
       "roomFull": "A sala está cheia nesse horário.",
       "patientLocked": "Este paciente está bloqueado e não pode receber vendas ou marcações.",
       "categoryArchived": "A categoria de receitas de vendas está arquivada. Reative-a no financeiro.",
@@ -3211,31 +3196,14 @@
       "packRequired": "Escolha um dos packs do serviço.",
       "discountNotAllowed": "Pacote não tem desconto: o valor é o do pack.",
       "packPriceMismatch": "O valor do pack mudou. Feche a janela e comece de novo.",
-      "saleProfessionalRequired": "Escolha o profissional: este serviço tem preço por profissional.",
-      "priceMismatch": "O valor não é o deste profissional. Feche e abra a venda de novo.",
       "reasonRequired": "Escreva a justificativa (de 5 a 200 caracteres).",
       "totalBelowReceived": "O novo total não pode ser menor do que o já recebido.",
       "pendingTooSmall": "Com esse total, alguma parcela em aberto ficaria zerada. Ajuste o valor.",
       "saleChanged": "Esta venda foi alterada por outra pessoa. Feche e abra de novo.",
-      "saleNotBound": "Esta venda não está presa a um profissional.",
       "invalidTotal": "Informe um total maior que zero.",
       "quantityBelowUsed": "As sessões não podem ficar abaixo das já usadas ou agendadas.",
       "planQuantityLocked": "No plano só o total pode mudar.",
       "nothingToChange": "Nada mudou: altere o valor antes de confirmar."
-    },
-    "changeProfessional": {
-      "title": "Trocar o profissional do pacote",
-      "text": "O pacote está com {name}. As sessões já usadas ficam como estão.",
-      "to": "Novo profissional",
-      "total": "Novo total da venda",
-      "totalHint": "Sugerido: o que já foi usado no preço de agora e o resto pelo pack do novo profissional. Vale só para o que falta pagar.",
-      "keepsTotal": "O valor da venda não muda.",
-      "noReference": "Esta venda não tem pack de referência: indique o novo total",
-      "reason": "Justificativa (obrigatória)",
-      "reasonPlaceholder": "Ex.: férias do profissional, a pedido do paciente",
-      "effectAppointments": "{count, plural, =0 {Nenhuma marcação futura muda.} one {# marcação futura passa para {name}.} other {# marcações futuras passam para {name}.}}",
-      "effectOpen": "O que falta pagar passa de {from} para {to}.",
-      "confirm": "Trocar profissional"
     },
     "adjust": {
       "titleTotal": "Editar o total da venda",

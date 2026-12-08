@@ -5,11 +5,6 @@ import { TZDate } from '@date-fns/tz'
 import { addDaysTo, expandInstallments } from '@/lib/finance/recurrence'
 import { packQuote, type ServicePack } from '@/lib/services/packs'
 import type { Tier } from '@/lib/services/pricing'
-import {
-  isPricedPerProfessional,
-  professionalPrice,
-  type ServiceProfessionalRows,
-} from '@/lib/services/professional-price'
 import { planPeriod, planSessionCount } from './plan'
 import { weeklySlots, type WeeklyRule } from './schedule'
 
@@ -31,8 +26,6 @@ export type SaleErrorCode =
   | 'pack_mismatch'
   | 'pack_required'
   | 'discount_not_allowed'
-  | 'sale_professional_required'
-  | 'professional_not_in_service'
 
 export class SalePayloadError extends Error {
   constructor(readonly code: SaleErrorCode) {
@@ -64,8 +57,6 @@ export type NewSaleInput = {
   quantity?: number
   /** Pacote: o pack pronto escolhido (1.10c); a quantidade tem de ser a dele. */
   packId?: string | null
-  /** Pacote de serviço com preço por profissional (1.10d): o profissional a que fica preso. */
-  professionalId?: string | null
   /** Plano: a vigência, em meses. */
   planMonths?: number
   /** Plano: início do período (padrão: hoje). */
@@ -97,8 +88,6 @@ export type SaleContext = {
   terms: readonly PlanTerm[]
   /** Packs prontos do serviço (1.10c). */
   packs?: readonly ServicePack[]
-  /** Quem faz o serviço e os preços de cada um (1.10d). */
-  professionalRows?: ServiceProfessionalRows
   tz: string
   /** Hoje, no fuso da clínica. */
   today: string
@@ -124,8 +113,6 @@ export type SalePayload = {
     salesOwnerUserId: string | null
     firstPaid: boolean
     servicePackId: string | null
-    /** Profissional a que o pacote fica preso (1.10d); nulo = não prende. */
-    professionalUserId: string | null
   }
   installments: InstallmentInput[]
   appointments: { startsAt: string; professionalId: string; roomId: string | null }[]
@@ -143,7 +130,6 @@ type Priced = {
   fullCents: number
   defaultDiscountCents: number
   packId: string | null
-  professionalId: string | null
 }
 
 function priceSale(input: NewSaleInput, ctx: SaleContext): Priced {
@@ -154,30 +140,14 @@ function priceSale(input: NewSaleInput, ctx: SaleContext): Priced {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_SALE_QUANTITY) {
       return fail('invalid_quantity')
     }
-    // Preço por profissional (1.10d): o avulso e os packs são os dele, e a venda fica presa a ele.
-    const rows = ctx.professionalRows
-    let professionalId: string | null = null
-    let priced = { ...service }
-    let packs = ctx.packs ?? []
-    if (rows && isPricedPerProfessional(rows)) {
-      if (!input.professionalId) return fail('sale_professional_required')
-      if (!rows.professionals.some((p) => p.userId === input.professionalId)) {
-        return fail('professional_not_in_service')
-      }
-      professionalId = input.professionalId
-      const own = professionalPrice(service, packs, rows, professionalId)
-      priced = { ...service, singlePriceCents: own.singlePriceCents }
-      packs = own.packs
-    }
     // 1.33: o pacote só se vende por pack cadastrado (valor cheio = total = valor do pack).
     if (!input.packId) return fail('pack_required')
-    const pack = packs.find((p) => p.id === input.packId && p.active)
+    const pack = ctx.packs?.find((p) => p.id === input.packId && p.active)
     if (!pack || pack.sessions !== quantity) return fail('pack_mismatch')
     if ((input.discountCents ?? 0) > 0) return fail('discount_not_allowed')
-    const quote = packQuote(priced, pack)
+    const quote = packQuote(service, pack)
     return {
       packId: pack.id,
-      professionalId,
       quantity,
       planMonths: null,
       periodStart: null,
@@ -203,7 +173,6 @@ function priceSale(input: NewSaleInput, ctx: SaleContext): Priced {
     fullCents,
     defaultDiscountCents: fullCents - term.monthlyPriceCents * months,
     packId: null,
-    professionalId: null,
   }
 }
 
@@ -301,7 +270,6 @@ export function buildSalePayload(input: NewSaleInput, ctx: SaleContext): SalePay
       salesOwnerUserId: input.salesOwnerUserId ?? null,
       firstPaid: input.firstPaid === true && input.paymentMode !== 'per_session',
       servicePackId: priced.packId,
-      professionalUserId: priced.professionalId,
     },
     installments: buildInstallments(input, totalCents, ctx.today),
     appointments: buildAppointments(input, ctx, priced),
@@ -331,7 +299,6 @@ export function salePayloadToRpc(payload: SalePayload) {
       sales_owner_user_id: sale.salesOwnerUserId,
       first_paid: sale.firstPaid,
       service_pack_id: sale.servicePackId,
-      professional_user_id: sale.professionalUserId,
     },
     installments: payload.installments.map((i) => ({
       amount_cents: i.amountCents,

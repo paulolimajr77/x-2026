@@ -25,7 +25,6 @@ export function ConfirmDialog({
   onClose,
   pending = false,
   error = null,
-  confirmDisabled = false,
   testId = 'confirm-dialog',
   returnFocusLabel,
   children,
@@ -39,8 +38,6 @@ export function ConfirmDialog({
   onClose: () => void
   pending?: boolean
   error?: string | null
-  /** Desliga o botão da ação (por exemplo, campo obrigatório vazio). */
-  confirmDisabled?: boolean
   testId?: string
   /**
    * Rótulo (aria-label) do botão que deve receber o foco ao fechar. Para quem abre pela lista de
@@ -84,7 +81,7 @@ export function ConfirmDialog({
             type="button"
             variant="destructive"
             onClick={onConfirm}
-            disabled={pending || confirmDisabled}
+            disabled={pending}
             data-testid={`${testId}-yes`}
           >
             {confirmLabel}

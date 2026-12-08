@@ -38,11 +38,7 @@ import {
 import type { NewSaleInput, PaymentMode, SaleKind } from '@/lib/sales/payload'
 import type { SaleOptions } from '@/lib/sales/read'
 import { sessionCharges } from '@/lib/sales/session-charges'
-import {
-  isPricedPerProfessional,
-  professionalPrice,
-  professionalsForService,
-} from '@/lib/services/professional-price'
+import { professionalsForService } from '@/lib/services/professional-price'
 import { PaymentSection, type InstallmentRow } from './payment-section'
 import { ScheduleSection, shortDate } from './schedule-section'
 import { Choice } from './shared'
@@ -124,12 +120,6 @@ export function NewSalePanel({
   const [error, setError] = useState<string | null>(null)
   const [pending, startSaving] = useTransition()
   const [checked, setChecked] = useState<{ key: string; issues: SlotIssue[][] } | null>(null)
-  // Profissional do pacote (1.10d): vale para o serviço em que foi escolhido.
-  const [professionalPick, setProfessionalPick] = useState<{
-    serviceId: string
-    id: string
-  } | null>(null)
-
   const service = services.find((s) => s.id === serviceId) ?? null
   // A escolha vale para o serviço em que foi feita (o servidor confere o pack de novo).
   const packId = packPick?.serviceId === serviceId ? packPick.id : null
@@ -145,13 +135,7 @@ export function NewSalePanel({
   // Serviço de pacote sem nenhum pack ligado: não se vende; o aviso leva ao cadastro (1.33).
   const noPack = service !== null && sold && kind === 'package' && service.packs.length === 0
   const canSchedule = options.canSchedule
-  // Serviço com preço por profissional (1.10d): escolhe-se o profissional antes do pack, os valores
-  // são os dele e o pacote fica preso a ele.
-  const perProfessional = useMemo(
-    () =>
-      service !== null && kind === 'package' && isPricedPerProfessional(service.professionalRows),
-    [service, kind],
-  )
+  // Só quem faz o serviço (1.10d; sem lista, todos).
   const serviceProfessionals = useMemo(
     () =>
       service
@@ -161,10 +145,6 @@ export function NewSalePanel({
         : [],
     [service, options.professionals],
   )
-  const saleProfessionalId =
-    perProfessional && professionalPick?.serviceId === serviceId ? professionalPick.id : ''
-  const saleProfessional = options.professionals.find((p) => p.id === saleProfessionalId) ?? null
-
   // ---- A conta (prévia) --------------------------------------------------------------------
   const baseInput: NewSaleInput | null = useMemo(
     () =>
@@ -175,7 +155,6 @@ export function NewSalePanel({
             serviceId: service.id,
             kind,
             ...(kind === 'package' ? { quantity, packId } : { planMonths, startDate }),
-            professionalId: saleProfessionalId || null,
             validUntil: kind === 'package' && validUntil ? validUntil : null,
             paymentMode: kind === 'plan' && mode === 'per_session' ? 'upfront' : mode,
             installmentCount: count,
@@ -193,7 +172,6 @@ export function NewSalePanel({
       kind,
       quantity,
       packId,
-      saleProfessionalId,
       planMonths,
       startDate,
       validUntil,
@@ -214,7 +192,6 @@ export function NewSalePanel({
             tiers: service.tiers,
             terms: service.terms,
             packs: service.packs,
-            professionalRows: service.professionalRows,
             tz,
             today,
           }
@@ -270,24 +247,16 @@ export function NewSalePanel({
     sale?.quantity,
     sale?.periodEnd,
   ])
-  // Pacote preso: as sessões são todas com o profissional da venda.
-  const boundRules = useMemo(
-    () =>
-      saleProfessionalId ? rules.map((r) => ({ ...r, professionalId: saleProfessionalId })) : rules,
-    [rules, saleProfessionalId],
-  )
   const generated: SlotDraft[] = useMemo(
     () =>
       scheduling && sale
-        ? generateSlots(boundRules, sale.periodStart ?? today, sale.quantity, tz, sale.periodEnd)
+        ? generateSlots(rules, sale.periodStart ?? today, sale.quantity, tz, sale.periodEnd)
         : [],
-    [scheduling, sale, boundRules, today, tz],
+    [scheduling, sale, rules, today, tz],
   )
-  const slots: SlotDraft[] = generated.map((slot, i) => {
-    const edited =
-      slotEdits.key === slotsKey && slotEdits.items[i] ? { ...slot, ...slotEdits.items[i] } : slot
-    return saleProfessionalId ? { ...edited, professionalId: saleProfessionalId } : edited
-  })
+  const slots: SlotDraft[] = generated.map((slot, i) =>
+    slotEdits.key === slotsKey && slotEdits.items[i] ? { ...slot, ...slotEdits.items[i] } : slot,
+  )
   const appointments = slots.map((slot) => slotToAppointment(slot, tz))
   const slotsComplete = appointments.every((a) => a !== null)
   const checkKey = JSON.stringify(
@@ -381,8 +350,6 @@ export function NewSalePanel({
         pack_mismatch: 'packMismatch',
         pack_required: 'packRequired',
         discount_not_allowed: 'discountNotAllowed',
-        sale_professional_required: 'saleProfessionalRequired',
-        professional_not_in_service: 'professionalNotInService',
       } as Record<string, string>
     )[code]
     return key && te.has(key as never) ? te(key as never) : te('invalidValue')
@@ -427,12 +394,7 @@ export function NewSalePanel({
     })
 
   const plan = service?.terms ?? []
-  // Os chips mostram o valor do profissional escolhido (1.10d).
-  const packs =
-    service && saleProfessionalId
-      ? professionalPrice(service, service.packs, service.professionalRows, saleProfessionalId)
-          .packs
-      : (service?.packs ?? [])
+  const packs = service?.packs ?? []
   const perWeek = service?.planSessionsPerWeek ?? 0
   const defaultDiscountText = centsToInput(standardSale?.discountCents ?? 0)
   const methodLabel = (key: string, list: MethodOption[]) =>
@@ -533,31 +495,6 @@ export function NewSalePanel({
                 />
               ) : null}
 
-              {perProfessional ? (
-                <Field>
-                  <FieldLabel htmlFor={`${formId}-professional`}>
-                    {t('saleProfessional')}
-                  </FieldLabel>
-                  <NativeSelect
-                    id={`${formId}-professional`}
-                    value={saleProfessionalId}
-                    onChange={(e) => {
-                      setProfessionalPick({ serviceId, id: e.target.value })
-                      setDiscountText(null)
-                      setInstallmentEdit(null)
-                    }}
-                  >
-                    <NativeSelectOption value="">{t('chooseProfessional')}</NativeSelectOption>
-                    {serviceProfessionals.map((p) => (
-                      <NativeSelectOption key={p.id} value={p.id}>
-                        {p.name}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                  <FieldDescription>{t('saleProfessionalHint')}</FieldDescription>
-                </Field>
-              ) : null}
-
               {noPack && service ? (
                 <Alert variant="warn" data-testid="no-pack-notice">
                   <p>{t('noPack')}</p>
@@ -576,7 +513,7 @@ export function NewSalePanel({
                 </Alert>
               ) : null}
 
-              {kind === 'package' && !noPack && (!perProfessional || saleProfessionalId) ? (
+              {kind === 'package' && !noPack ? (
                 <div className="flex flex-col gap-2">
                   {packs.length > 0 ? (
                     <Field>
@@ -687,13 +624,7 @@ export function NewSalePanel({
                       onSlot={changeSlot}
                       issues={issues}
                       expected={sale?.quantity ?? 0}
-                      professionals={
-                        saleProfessional
-                          ? [saleProfessional]
-                          : service.professionalRows.professionals.length > 0
-                            ? serviceProfessionals
-                            : options.professionals
-                      }
+                      professionals={serviceProfessionals}
                       rooms={options.rooms}
                     />
                   ) : null}
@@ -796,11 +727,6 @@ export function NewSalePanel({
                       : t('summaryPlan', { months: sale.planMonths ?? planMonths })
                     : '—'}
                 </p>
-                {saleProfessional ? (
-                  <p data-testid="sale-summary-professional">
-                    {t('summaryProfessional', { name: saleProfessional.name })}
-                  </p>
-                ) : null}
                 <p>
                   {scheduling && slots.length > 0
                     ? t('summaryAppointments', { count: slots.length })
