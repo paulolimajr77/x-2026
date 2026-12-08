@@ -8,7 +8,6 @@ import type { ServiceProfessionalRows } from '@/lib/services/professional-price'
 import type { Tier } from '@/lib/services/pricing'
 import { localInstant, weeklySlots, type WeeklyRule } from './schedule'
 
-export const QUANTITY_SHORTCUTS = [4, 5, 8, 10, 12, 20] as const
 export const INSTALLMENT_SHORTCUTS = [2, 3, 4, 6, 10] as const
 export const MAX_SCHEDULE_RULES = 14
 

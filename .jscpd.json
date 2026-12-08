@@ -1,0 +1,7 @@
+{
+  "path": ["app", "lib", "components"],
+  "minTokens": 70,
+  "ignore": ["**/components/ui/**", "**/lib/supabase/database.types.ts"],
+  "reporters": ["console"],
+  "threshold": 0.7
+}

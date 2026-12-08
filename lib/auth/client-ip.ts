@@ -11,7 +11,7 @@ import 'server-only'
 import { headers } from 'next/headers'
 import { isIP } from 'node:net'
 
-export const FORWARD_IP_HEADER = 'x-forwarded-for'
+const FORWARD_IP_HEADER = 'x-forwarded-for'
 
 export async function trustedClientIp(): Promise<string | undefined> {
   const name = process.env.TRUSTED_CLIENT_IP_HEADER?.trim().toLowerCase()

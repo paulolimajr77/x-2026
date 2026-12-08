@@ -133,7 +133,7 @@ export async function loadActiveOrg(deps: ActiveOrgDeps): Promise<ActiveOrg | nu
 }
 
 /**
- * Núcleo de setActiveOrg. Só aceita clínica em que o usuário é membro ATIVO. Recusa com o
+ * Núcleo da troca de clínica (switchClinic). Só aceita clínica em que o usuário é membro ATIVO. Recusa com o
  * mesmo erro ('invalid_org') para clínica alheia, inexistente, id inválido ou sem sessão:
  * não revela se a clínica existe.
  */
@@ -173,7 +173,7 @@ export const getUserOrgs = cache(async (): Promise<ActiveOrg[]> => {
   return listActiveOrgs(deps.db, userId)
 })
 
-/** Usado pela server action setActiveOrg (lib/tenancy/actions.ts). */
+/** Usado pela server action switchClinic (lib/tenancy/actions.ts). */
 export async function chooseActiveOrg(orgId: string): Promise<ActiveOrg> {
   return applyActiveOrgChoice(await realDeps(), orgId)
 }
