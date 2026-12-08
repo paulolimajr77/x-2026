@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
+import { addPack } from './helpers/pack'
 import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
@@ -325,10 +326,10 @@ test('Ver venda: painel só de leitura com o resumo da venda ligada ao lançamen
   await db(
     `insert into public.sales (id, organization_id, patient_id, service_id, kind, quantity,
        full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode, sold_on,
-       client_request_id)
+       client_request_id, service_pack_id)
      values ($1, $2, $3, $4, 'package', 5, 65000, 0, 65000, 13000, 'installments', '2026-03-02',
-       gen_random_uuid())`,
-    [SALE, OWNER.orgId, PATIENT, SERVICE],
+       gen_random_uuid(), $5)`,
+    [SALE, OWNER.orgId, PATIENT, SERVICE, await addPack(OWNER.orgId, SERVICE, 5, 65000)],
   )
   await db(
     `insert into public.finance_entries

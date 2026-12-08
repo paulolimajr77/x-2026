@@ -206,10 +206,12 @@ test('Cobrança a definir: grava sem lançamento e resolve-se no painel com "Usa
   await db(
     `insert into public.sales (organization_id, patient_id, service_id, kind, quantity,
        full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode, sold_on,
-       client_request_id)
-     select $1, a.patient_id, $2, 'package', 5, 35000, 5000, 30000, 6000, 'per_session',
-            '2027-03-01', gen_random_uuid()
-       from public.appointments a where a.id = $3`,
+       client_request_id, service_pack_id)
+     select $1, a.patient_id, $2, 'package', 5, 30000, 0, 30000, 6000, 'per_session',
+            '2027-03-01', gen_random_uuid(), p.id
+       from public.appointments a
+       join public.service_packs p on p.service_id = $2 and p.sessions = 5
+      where a.id = $3`,
     [ORG, PILATES, created[0].id],
   )
 

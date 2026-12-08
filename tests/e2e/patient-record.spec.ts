@@ -3,6 +3,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
+import { addPack } from './helpers/pack'
 import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
@@ -174,9 +175,16 @@ test('quadros com pacotes, contagens das abas, totais e olho no documento', asyn
     await db(
       `insert into public.sales (organization_id, patient_id, service_id, kind, quantity,
          full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode,
-         client_request_id)
-       values ($1, $2, $3, 'package', $4, 50000, 0, 50000, 1000, 'upfront', gen_random_uuid())`,
-      [ORG, ID, SERVICE, quantity],
+         client_request_id, service_pack_id)
+       values ($1, $2, $3, 'package', $4, 50000, 0, 50000, $5, 'upfront', gen_random_uuid(), $6)`,
+      [
+        ORG,
+        ID,
+        SERVICE,
+        quantity,
+        Math.floor(50000 / quantity),
+        await addPack(ORG, SERVICE, quantity, 50000),
+      ],
     )
   }
   await book('2027-02-01T09:00:00Z')

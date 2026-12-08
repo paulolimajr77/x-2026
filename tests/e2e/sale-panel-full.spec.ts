@@ -5,6 +5,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
+import { addPack } from './helpers/pack'
 import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
@@ -68,9 +69,10 @@ test.beforeAll(async () => {
   )
   await db(
     `insert into public.sales (id, organization_id, patient_id, service_id, kind, quantity,
-       full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode, client_request_id)
-     values ($1, $2, $3, $4, 'package', 5, 10000, 0, 10000, 2000, 'installments', gen_random_uuid())`,
-    [SALE, ORG, PATIENT, SERVICE],
+       full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode, client_request_id,
+       service_pack_id)
+     values ($1, $2, $3, $4, 'package', 5, 10000, 0, 10000, 2000, 'installments', gen_random_uuid(), $5)`,
+    [SALE, ORG, PATIENT, SERVICE, await addPack(ORG, SERVICE, 5, 10000)],
   )
   const category = `(select c.id from public.finance_categories c
     where c.organization_id = $1 and c.kind = 'income' and c.default_key = 'sales')`
