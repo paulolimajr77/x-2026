@@ -13,9 +13,9 @@ import { logError } from '@/lib/observability/log-error'
 import { loadSlotContext } from '@/lib/agenda/slot-context'
 import { slotIssues, type SlotIssue } from '@/lib/agenda/slots'
 import { createAuditedServerClient, createSupabaseServerClient } from '@/lib/supabase/server'
-import { getOrgForWrite } from '@/lib/tenancy/write-org'
+import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import { todayIn } from '@/lib/dates'
-import { buildSalePayload, SalePayloadError, salePayloadToRpc } from './payload'
+import { buildSalePayload, SALE_ERROR_KEYS, SalePayloadError, salePayloadToRpc } from './payload'
 import { loadSaleOptions, toPack, type PackRow, type SaleOptions } from './read'
 
 export type SaleState = {
@@ -31,7 +31,7 @@ const refuse = (error: string, fieldErrors: Record<string, string> = {}): SaleSt
   fieldErrors,
 })
 
-const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
+const uuid = z.uuid()
 const day = z.string().refine(isCivilDay)
 const cents = z.number().int().min(0).max(100_000_000_000)
 
@@ -124,19 +124,6 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['not_a_professional', 'invalidProfessional'],
 ]
 
-const PAYLOAD_ERRORS: Record<string, string> = {
-  discount_exceeds_total: 'discountExceedsTotal',
-  installments_mismatch: 'installmentsMismatch',
-  invalid_quantity: 'invalidQuantity',
-  service_not_sold: 'serviceNotSold',
-  term_not_offered: 'termNotOffered',
-  per_session_only_package: 'perSessionOnlyPackage',
-  appointments_exceed_quantity: 'appointmentsExceedQuantity',
-  pack_mismatch: 'packMismatch',
-  pack_required: 'packRequired',
-  discount_not_allowed: 'discountNotAllowed',
-}
-
 function dbFailure(error: DbError, orgId: string): SaleState {
   for (const [needle, key] of DB_ERRORS) if (error.message.includes(needle)) return refuse(key)
   if (error.code === '42501') return refuse('forbidden')
@@ -146,10 +133,9 @@ function dbFailure(error: DbError, orgId: string): SaleState {
 }
 
 async function context(
-  renderedOrgId: string,
+  { org, refusal }: OrgForWrite,
   permission: 'sales.create' | 'sales.cancel' | 'agenda.create',
 ) {
-  const { org, refusal } = await getOrgForWrite(renderedOrgId)
   if (!org) return { refusal }
   const denied = { refusal: 'forbidden' as const }
   if (!(await checkPermission(permission)).allowed) return denied
@@ -159,7 +145,7 @@ async function context(
 
 /** Registra a venda de pacote ou de plano (e, se pedido, os atendimentos) numa transação só. */
 export async function registerSale(renderedOrgId: string, draft: unknown): Promise<SaleState> {
-  const ctx = await context(renderedOrgId, 'sales.create')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'sales.create')
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
 
@@ -240,7 +226,7 @@ export async function registerSale(renderedOrgId: string, draft: unknown): Promi
       ),
     )
   } catch (error) {
-    if (error instanceof SalePayloadError) return refuse(PAYLOAD_ERRORS[error.code] ?? 'generic')
+    if (error instanceof SalePayloadError) return refuse(SALE_ERROR_KEYS[error.code] ?? 'generic')
     if (error instanceof RangeError) return refuse('invalidValue')
     throw error
   }
@@ -269,7 +255,7 @@ export async function cancelSale(
   saleId: string,
   reason?: unknown,
 ): Promise<SaleState> {
-  const ctx = await context(renderedOrgId, 'sales.cancel')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'sales.cancel')
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
   if (!uuid.safeParse(saleId).success) return refuse('notFound')
@@ -296,7 +282,7 @@ export async function getSaleFutureAppointmentsCount(
   renderedOrgId: string,
   saleId: string,
 ): Promise<{ ok: boolean; error: string | null; count: number }> {
-  const ctx = await context(renderedOrgId, 'sales.cancel')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'sales.cancel')
   if (ctx.refusal !== null) return { ok: false, error: ctx.refusal, count: 0 }
   if (!uuid.safeParse(saleId).success) return { ok: false, error: 'notFound', count: 0 }
   const { data, error } = await ctx.client.rpc('sale_future_appointments_count', {

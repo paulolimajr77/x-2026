@@ -12,7 +12,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
 import * as account from '@/lib/account/actions'
-import * as agenda from '@/lib/agenda/actions'
+import * as agendaEdit from '@/lib/agenda/edit-actions'
+import * as agendaPanel from '@/lib/agenda/panel-actions'
+import * as agendaSale from '@/lib/agenda/sale-link-actions'
+import * as agendaSchedule from '@/lib/agenda/schedule-actions'
+import * as agendaView from '@/lib/agenda/view-actions'
 import * as blocks from '@/lib/agenda/block-actions'
 import * as statusReasons from '@/lib/agenda/status-reasons'
 import { saveAppearance } from '@/lib/appearance/actions'
@@ -90,19 +94,27 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     saveMyMembershipPrefs: (o) =>
       account.saveMyMembershipPrefs(o, ID, ANY, form({ agendaColor: 'blue' })),
   },
-  'lib/agenda/actions.ts': {
-    setDefaultAgendaView: (o) => agenda.setDefaultAgendaView(o, ID, 'week'),
-    createAppointment: (o) => agenda.createAppointment(o, ANY, form()),
-    getChargeOptions: (o) => agenda.getChargeOptions(o, ANY),
-    getRoomOccupancy: (o) => agenda.getRoomOccupancy(o, ANY),
-    getAppointmentDetail: (o) => agenda.getAppointmentDetail(o, ID),
-    setAppointmentStatus: (o) => agenda.setAppointmentStatus(o, ID, 'done'),
-    updateAppointment: (o) => agenda.updateAppointment(o, ID, ANY, form()),
-    setAppointmentSalesOwner: (o) => agenda.setAppointmentSalesOwner(o, ID, ANY, null),
-    deleteAppointment: (o) => agenda.deleteAppointment(o, ID, ANY),
-    getAppointmentSaleOptions: (o) => agenda.getAppointmentSaleOptions(o, ID),
-    moveAppointmentToSale: (o) => agenda.moveAppointmentToSale(o, ID, ID, ANY),
-    moveAppointment: (o) => agenda.moveAppointment(o, ID, ANY),
+  'lib/agenda/edit-actions.ts': {
+    updateAppointment: (o) => agendaEdit.updateAppointment(o, ID, ANY, form()),
+    moveAppointment: (o) => agendaEdit.moveAppointment(o, ID, ANY),
+  },
+  'lib/agenda/panel-actions.ts': {
+    getAppointmentDetail: (o) => agendaPanel.getAppointmentDetail(o, ID),
+    setAppointmentStatus: (o) => agendaPanel.setAppointmentStatus(o, ID, 'done'),
+    setAppointmentSalesOwner: (o) => agendaPanel.setAppointmentSalesOwner(o, ID, ANY, null),
+    deleteAppointment: (o) => agendaPanel.deleteAppointment(o, ID, ANY),
+  },
+  'lib/agenda/sale-link-actions.ts': {
+    getAppointmentSaleOptions: (o) => agendaSale.getAppointmentSaleOptions(o, ID),
+    moveAppointmentToSale: (o) => agendaSale.moveAppointmentToSale(o, ID, ID, ANY),
+  },
+  'lib/agenda/schedule-actions.ts': {
+    createAppointment: (o) => agendaSchedule.createAppointment(o, ANY, form()),
+    getChargeOptions: (o) => agendaSchedule.getChargeOptions(o, ANY),
+    getRoomOccupancy: (o) => agendaSchedule.getRoomOccupancy(o, ANY),
+  },
+  'lib/agenda/view-actions.ts': {
+    setDefaultAgendaView: (o) => agendaView.setDefaultAgendaView(o, ID, 'week'),
   },
   'lib/agenda/status-reasons.ts': {
     listStatusReasons: (o) => statusReasons.listStatusReasons(o),

@@ -1,7 +1,7 @@
 // SÓ SERVIDOR. As categorias e as formas de pagamento da clínica, como os painéis do financeiro as
 // usam. Lê com o cliente da sessão e SEMPRE filtrado pela clínica.
 import 'server-only'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { getTranslations } from 'next-intl/server'
 import type { CategoryOption, MethodOption } from '@/components/finance/shared'
 import { clinicPaymentMethods } from '@/lib/payment-methods'
@@ -9,7 +9,7 @@ import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import type { DefaultCategoryKey, EntryKind } from './schema'
 
 export async function loadCategoryOptions(
-  db: SupabaseClient,
+  db: AppSupabaseClient,
   orgId: string,
 ): Promise<CategoryOption[]> {
   const { data, error } = await db
@@ -37,7 +37,7 @@ export async function loadCategoryOptions(
 }
 
 export async function loadMethodOptions(
-  db: SupabaseClient,
+  db: AppSupabaseClient,
   org: ActiveOrg,
 ): Promise<MethodOption[]> {
   const [methods, t] = await Promise.all([

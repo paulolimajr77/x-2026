@@ -44,7 +44,7 @@ export async function logAuthEvent(action: AuthEventAction, input: AuthEventInpu
     p_action: action,
     p_email: input.email ?? null,
     p_metadata: metadata,
-    p_user_id: input.userId ?? null,
+    p_user_id: input.userId ?? undefined,
   })
   if (error) {
     throw new Error(`Registro de atividades: falha ao gravar ${action}: ${error.message}`)

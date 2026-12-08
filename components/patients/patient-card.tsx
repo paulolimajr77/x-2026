@@ -8,6 +8,7 @@ import { MemberAvatar } from '@/components/settings/team/MemberAvatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
+import { formatCivilDate } from '@/lib/dates'
 import type { PatientBadge } from '@/lib/patients/badge'
 import { sessionsPercent } from '@/lib/patients/list'
 import { cn } from '@/lib/utils'
@@ -20,13 +21,7 @@ const BADGE_VARIANT = {
   return: 'warn',
 } as const satisfies Record<PatientBadge, string>
 
-const shortDate = (day: string, locale: string) =>
-  new Intl.DateTimeFormat(locale, {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${day}T00:00:00Z`))
+const shortDate = (day: string, locale: string) => formatCivilDate(day, locale, 'dayMonthYear')
 
 export function PatientSituation({ badge }: { badge: PatientBadge }) {
   const t = useTranslations('patients')

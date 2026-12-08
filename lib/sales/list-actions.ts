@@ -15,8 +15,7 @@ import type { PaymentMode } from './payload'
 
 export type SaleUpdateState = { ok: boolean; error: string | null }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const uuid = z.string().regex(UUID_RE)
+const uuid = z.uuid()
 const day = z.string().refine(isCivilDay)
 
 const SaleEdit = z.object({
@@ -69,7 +68,7 @@ export async function updateSaleDetails(
   const { org, refusal } = await getOrgForWrite(renderedOrgId)
   if (!org) return fail(refusal)
   if (!(await checkPermission('sales.edit')).allowed) return fail('forbidden')
-  if (!UUID_RE.test(saleId)) return fail('invalidValue')
+  if (!uuid.safeParse(saleId).success) return fail('invalidValue')
   const parsed = SaleEdit.safeParse(input)
   if (!parsed.success) return fail('invalidValue')
   const { ownerId, validUntil } = parsed.data
@@ -124,7 +123,7 @@ export async function adjustSale(
   const { org, refusal } = await getOrgForWrite(renderedOrgId)
   if (!org) return fail(refusal)
   if (!(await checkPermission('sales.edit')).allowed) return fail('forbidden')
-  if (!UUID_RE.test(saleId)) return fail('invalidValue')
+  if (!uuid.safeParse(saleId).success) return fail('invalidValue')
   const parsed = AdjustSale.safeParse(input)
   if (!parsed.success) {
     const reason = parsed.error.issues.some((i) => i.path[0] === 'reason')
@@ -288,7 +287,7 @@ export async function getSalePanelData(
   const { org, refusal } = await getOrgForWrite(renderedOrgId)
   if (!org) return { ok: false, error: refusal }
   if (!(await checkPermission('sales.view')).allowed) return { ok: false, error: 'forbidden' }
-  if (!UUID_RE.test(saleId)) return { ok: false, error: 'notFound' }
+  if (!uuid.safeParse(saleId).success) return { ok: false, error: 'notFound' }
 
   const client = await createSupabaseServerClient()
   if (!client) return { ok: false, error: 'forbidden' }

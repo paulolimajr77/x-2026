@@ -3,27 +3,14 @@
 // refeito no servidor ao registrar (preço, faixas, vigências); aqui o preço é só prévia, feita
 // pelas mesmas funções puras. O painel nasce com um pedido novo (client_request_id): enviar duas
 // vezes não grava duas vendas.
-import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useEffect, useId, useMemo, useState, useTransition } from 'react'
-import { money, type MethodOption } from '@/components/finance/shared'
+import { money } from '@/components/finance/shared'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { PatientForm } from '@/components/patients/patient-form'
-import { PatientPicker } from '@/components/patients/patient-picker'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion'
 import { Alert } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import type { SlotIssue } from '@/lib/agenda/slots'
-import { addDaysTo } from '@/lib/finance/recurrence'
 import { centsToInput, parseMoneyInput } from '@/lib/money'
 import type { PatientLabel } from '@/lib/patients/schema'
 import { checkSaleSlots, registerSale } from '@/lib/sales/actions'
@@ -35,13 +22,21 @@ import {
   type RuleDraft,
   type SlotDraft,
 } from '@/lib/sales/draft'
-import type { NewSaleInput, PaymentMode, SaleKind } from '@/lib/sales/payload'
+import {
+  SALE_ERROR_KEYS,
+  type NewSaleInput,
+  type PaymentMode,
+  type SaleKind,
+} from '@/lib/sales/payload'
 import type { SaleOptions } from '@/lib/sales/read'
 import { sessionCharges } from '@/lib/sales/session-charges'
 import { professionalsForService } from '@/lib/services/professional-price'
 import { PaymentSection, type InstallmentRow } from './payment-section'
-import { ScheduleSection, shortDate } from './schedule-section'
-import { Choice } from './shared'
+import { MoreSection } from './more-section'
+import { OfferSection } from './offer-section'
+import { PatientServiceSection } from './patient-service-section'
+import { WhenSection } from './schedule-section'
+import { SummarySection } from './summary-section'
 
 type SlotEdits = { key: string; items: Record<number, Partial<SlotDraft>> }
 type InstallmentEdit = { key: string; rows: InstallmentRow[] }
@@ -74,7 +69,6 @@ export function NewSalePanel({
   const t = useTranslations('sales.panel')
   const te = useTranslations('sales.errors')
   const clinic = useRenderedClinic()
-  const router = useRouter()
   const formId = useId()
   const { services, today, tz, money: format } = options
   const symbol = format.currency === 'EUR' ? '€' : 'R$'
@@ -338,20 +332,7 @@ export function NewSalePanel({
     })
   }
   const message = (code: string) => {
-    const key = (
-      {
-        discount_exceeds_total: 'discountExceedsTotal',
-        installments_mismatch: 'installmentsMismatch',
-        invalid_quantity: 'invalidQuantity',
-        service_not_sold: 'serviceNotSold',
-        term_not_offered: 'termNotOffered',
-        per_session_only_package: 'perSessionOnlyPackage',
-        appointments_exceed_quantity: 'appointmentsExceedQuantity',
-        pack_mismatch: 'packMismatch',
-        pack_required: 'packRequired',
-        discount_not_allowed: 'discountNotAllowed',
-      } as Record<string, string>
-    )[code]
+    const key = SALE_ERROR_KEYS[code]
     return key && te.has(key as never) ? te(key as never) : te('invalidValue')
   }
 
@@ -393,13 +374,7 @@ export function NewSalePanel({
       },
     })
 
-  const plan = service?.terms ?? []
-  const packs = service?.packs ?? []
-  const perWeek = service?.planSessionsPerWeek ?? 0
   const defaultDiscountText = centsToInput(standardSale?.discountCents ?? 0)
-  const methodLabel = (key: string, list: MethodOption[]) =>
-    list.find((m) => m.key === key)?.label ?? t('noMethod')
-  const date = (day: string) => shortDate(day, format.locale)
   const title = sale ? t('save', { total: money(sale.totalCents, format) }) : t('saveEmpty')
 
   return (
@@ -424,211 +399,61 @@ export function NewSalePanel({
         >
           {error ? <Alert variant="danger">{error}</Alert> : null}
 
-          <div className="flex flex-col gap-2">
-            {link ? (
-              // O paciente é o do atendimento: não se troca.
-              <p className="text-sm">
-                <span className="font-bold text-ink">{t('patient')}: </span>
-                {patient?.full_name}
-              </p>
-            ) : (
-              <PatientPicker
-                name="patient_id"
-                label={t('patient')}
-                selected={patient}
-                onSelect={setPatient}
-              />
-            )}
-            {!patient && options.patientForm ? (
-              <Button
-                type="button"
-                variant="link"
-                className="self-start"
-                onClick={() => setCreatingPatient(true)}
-              >
-                {t('newPatient')}
-              </Button>
-            ) : null}
-            {createdName ? (
-              <p role="status" className="text-xs text-muted-foreground">
-                {t('patientCreated', { name: createdName })}
-              </p>
-            ) : null}
-          </div>
-
-          <Field>
-            <FieldLabel htmlFor={`${formId}-service`}>{t('service')}</FieldLabel>
-            <NativeSelect
-              id={`${formId}-service`}
-              value={serviceId}
-              disabled={Boolean(link)}
-              onChange={(e) => chooseService(e.target.value)}
-            >
-              <NativeSelectOption value="">{t('chooseService')}</NativeSelectOption>
-              {services.map((s) => (
-                <NativeSelectOption
-                  key={s.id}
-                  value={s.id}
-                  disabled={!s.sellsPackage && !s.sellsPlan}
-                >
-                  {s.sellsPackage || s.sellsPlan ? s.name : t('singleOnly', { name: s.name })}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-            {services.length === 0 ? <FieldDescription>{t('noServices')}</FieldDescription> : null}
-            {!service && services.some((s) => !s.sellsPackage && !s.sellsPlan) ? (
-              <FieldDescription>{t('singleOnlyHint')}</FieldDescription>
-            ) : null}
-          </Field>
+          <PatientServiceSection
+            formId={formId}
+            linked={Boolean(link)}
+            patient={patient}
+            onPatient={setPatient}
+            canCreatePatient={Boolean(options.patientForm)}
+            onCreatePatient={() => setCreatingPatient(true)}
+            createdName={createdName}
+            services={services}
+            serviceId={serviceId}
+            hasService={service !== null}
+            onService={chooseService}
+          />
 
           {service && sold ? (
             <>
-              {!link && service.sellsPackage && service.sellsPlan ? (
-                <Choice<SaleKind>
-                  label={t('kind')}
-                  value={kind}
-                  onChange={chooseKind}
-                  options={[
-                    { value: 'package', label: t('kinds.package') },
-                    { value: 'plan', label: t('kinds.plan') },
-                  ]}
-                />
-              ) : null}
-
-              {noPack && service ? (
-                <Alert variant="warn" data-testid="no-pack-notice">
-                  <p>{t('noPack')}</p>
-                  {options.canEditServices ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="mt-2 min-h-11"
-                      onClick={() => router.push(`/configuracoes/servicos?editar=${service.id}`)}
-                    >
-                      {t('registerPack')}
-                    </Button>
-                  ) : (
-                    <p className="mt-1 text-xs">{t('askSomeone')}</p>
-                  )}
-                </Alert>
-              ) : null}
-
-              {kind === 'package' && !noPack ? (
-                <div className="flex flex-col gap-2">
-                  {packs.length > 0 ? (
-                    <Field>
-                      <FieldLabel id={`${formId}-packs`}>{t('packs.label')}</FieldLabel>
-                      <div
-                        role="radiogroup"
-                        aria-labelledby={`${formId}-packs`}
-                        className="flex flex-wrap gap-2"
-                      >
-                        {packs.map((pack) => {
-                          const checked = pack.id === packId
-                          return (
-                            <Button
-                              key={pack.id}
-                              type="button"
-                              role="radio"
-                              aria-checked={checked}
-                              variant={checked ? 'default' : 'outline'}
-                              className="min-h-11"
-                              onClick={() => {
-                                setPackPick({ serviceId, id: pack.id })
-                                setQuantity(pack.sessions)
-                                setDiscountText(null)
-                              }}
-                            >
-                              {t('packs.option', {
-                                sessions: pack.sessions,
-                                total: money(pack.totalCents, format),
-                              })}
-                            </Button>
-                          )
-                        })}
-                      </div>
-                    </Field>
-                  ) : null}
-                </div>
-              ) : kind === 'package' ? null : (
-                <div className="flex flex-col gap-3">
-                  <Field>
-                    <FieldLabel id={`${formId}-term`}>{t('term')}</FieldLabel>
-                    <div
-                      role="radiogroup"
-                      aria-labelledby={`${formId}-term`}
-                      className="flex flex-wrap gap-2"
-                    >
-                      {plan.map((term) => (
-                        <Button
-                          key={term.months}
-                          type="button"
-                          role="radio"
-                          aria-checked={term.months === planMonths}
-                          variant={term.months === planMonths ? 'default' : 'outline'}
-                          className="h-auto min-h-11 flex-col gap-0 py-1.5"
-                          onClick={() => {
-                            setPlanMonths(term.months)
-                            setDiscountText(null)
-                          }}
-                        >
-                          <span>{t('termOption', { months: term.months })}</span>
-                          <span className="text-xs font-normal">
-                            {t('termPerMonth', {
-                              amount: money(term.monthlyPriceCents, format),
-                            })}
-                          </span>
-                        </Button>
-                      ))}
-                    </div>
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor={`${formId}-start`}>{t('startDate')}</FieldLabel>
-                    <Input
-                      id={`${formId}-start`}
-                      type="date"
-                      min={today}
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value || today)}
-                    />
-                  </Field>
-                  {standardSale?.periodStart && standardSale.periodEnd ? (
-                    <p className="text-sm font-semibold text-ink" data-testid="period-line">
-                      {t('periodLine', {
-                        start: date(standardSale.periodStart),
-                        end: date(standardSale.periodEnd),
-                        sessions: standardSale.quantity,
-                        perWeek,
-                      })}
-                    </p>
-                  ) : null}
-                </div>
-              )}
+              <OfferSection
+                formId={formId}
+                service={service}
+                linked={Boolean(link)}
+                kind={kind}
+                onKind={chooseKind}
+                noPack={noPack}
+                canEditServices={options.canEditServices}
+                packId={packId}
+                onPack={(pack) => {
+                  setPackPick({ serviceId, id: pack.id })
+                  setQuantity(pack.sessions)
+                  setDiscountText(null)
+                }}
+                planMonths={planMonths}
+                onPlanMonths={(months) => {
+                  setPlanMonths(months)
+                  setDiscountText(null)
+                }}
+                startDate={startDate}
+                onStartDate={setStartDate}
+                today={today}
+                standardSale={standardSale}
+                format={format}
+              />
 
               {canSchedule ? (
-                <div className="flex flex-col gap-3">
-                  <Choice<'later' | 'now'>
-                    label={t('when')}
-                    value={when}
-                    onChange={setWhen}
-                    options={[
-                      { value: 'later', label: t('later') },
-                      { value: 'now', label: t('now') },
-                    ]}
-                  />
-                  {when === 'now' ? (
-                    <ScheduleSection
-                      rules={rules}
-                      onRules={setRules}
-                      slots={slots}
-                      onSlot={changeSlot}
-                      issues={issues}
-                      expected={sale?.quantity ?? 0}
-                      professionals={serviceProfessionals}
-                      rooms={options.rooms}
-                    />
-                  ) : null}
-                </div>
+                <WhenSection
+                  when={when}
+                  onWhen={setWhen}
+                  rules={rules}
+                  onRules={setRules}
+                  slots={slots}
+                  onSlot={changeSlot}
+                  issues={issues}
+                  expected={sale?.quantity ?? 0}
+                  professionals={serviceProfessionals}
+                  rooms={options.rooms}
+                />
               ) : null}
 
               <PaymentSection
@@ -669,80 +494,34 @@ export function NewSalePanel({
                 canFirstPaid={options.canFirstPaid}
               />
 
-              <Accordion type="single" collapsible value={section} onValueChange={setSection}>
-                <AccordionItem value="more">
-                  <AccordionTrigger>{t('more')}</AccordionTrigger>
-                  <AccordionContent className="flex flex-col gap-4">
-                    <Field>
-                      <FieldLabel htmlFor={`${formId}-owner`}>{t('owner')}</FieldLabel>
-                      <NativeSelect
-                        id={`${formId}-owner`}
-                        value={owner}
-                        onChange={(e) => setOwner(e.target.value)}
-                      >
-                        <NativeSelectOption value="">{t('noOwner')}</NativeSelectOption>
-                        {options.members.map((m) => (
-                          <NativeSelectOption key={m.id} value={m.id}>
-                            {m.name}
-                          </NativeSelectOption>
-                        ))}
-                      </NativeSelect>
-                    </Field>
-                    {kind === 'package' ? (
-                      <Field>
-                        <FieldLabel htmlFor={`${formId}-valid`}>{t('validUntil')}</FieldLabel>
-                        <Input
-                          id={`${formId}-valid`}
-                          type="date"
-                          min={addDaysTo(today, 0)}
-                          value={validUntil}
-                          onChange={(e) => setValidUntil(e.target.value)}
-                        />
-                        <FieldDescription>{t('validUntilHint')}</FieldDescription>
-                      </Field>
-                    ) : null}
-                    <Field>
-                      <FieldLabel htmlFor={`${formId}-sold`}>{t('soldOn')}</FieldLabel>
-                      <Input id={`${formId}-sold`} type="date" value={today} disabled readOnly />
-                      <FieldDescription>{t('soldOnHint')}</FieldDescription>
-                    </Field>
-                  </AccordionContent>
-                </AccordionItem>
-              </Accordion>
+              <MoreSection
+                formId={formId}
+                section={section}
+                onSection={setSection}
+                owner={owner}
+                onOwner={setOwner}
+                members={options.members}
+                showValidUntil={kind === 'package'}
+                validUntil={validUntil}
+                onValidUntil={setValidUntil}
+                today={today}
+              />
 
-              <section
-                aria-label={t('summary')}
-                data-testid="sale-summary"
-                className="flex flex-col gap-1.5 rounded-lg border bg-muted p-3.5 text-sm"
-              >
-                <h3 className="font-bold text-ink">{t('summary')}</h3>
-                <p>
-                  {t('summaryPatient')}: {patient?.full_name ?? '—'}
-                </p>
-                <p>
-                  {t('summaryService')}: {service.name} ·{' '}
-                  {sale
-                    ? kind === 'package'
-                      ? t('summaryPackage', { count: sale.quantity })
-                      : t('summaryPlan', { months: sale.planMonths ?? planMonths })
-                    : '—'}
-                </p>
-                <p>
-                  {scheduling && slots.length > 0
-                    ? t('summaryAppointments', { count: slots.length })
-                    : t(link ? 'linkHint' : 'summaryNoAppointments')}
-                </p>
-                <p>
-                  {t('summaryPayment')}: {t(`modes.${mode}`)}
-                  {mode === 'installments'
-                    ? ` · ${t('countShortcut', { count: rows.length })}`
-                    : ''}
-                  {method ? ` · ${methodLabel(method, options.methods)}` : ''}
-                </p>
-                <p className="font-bold text-ink">
-                  {t('total')}: {totalCents === null ? '—' : money(totalCents, format)}
-                </p>
-              </section>
+              <SummarySection
+                patientName={patient?.full_name ?? null}
+                serviceName={service.name}
+                sale={sale}
+                kind={kind}
+                planMonths={planMonths}
+                appointments={scheduling ? slots.length : 0}
+                linked={Boolean(link)}
+                mode={mode}
+                installments={rows.length}
+                method={method}
+                methods={options.methods}
+                totalCents={totalCents}
+                format={format}
+              />
             </>
           ) : null}
         </form>

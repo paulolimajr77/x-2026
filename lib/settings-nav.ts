@@ -88,13 +88,6 @@ export const SETTINGS_NAV: readonly SettingsNavItem[] = [
   },
 ]
 
-/** Todas as permissões que o menu consulta (sem repetir). */
-export const settingsNavPermissions = (): PermissionKey[] => [
-  ...new Set(
-    SETTINGS_NAV.flatMap((i) => (typeof i.permission === 'string' ? [i.permission] : i.permission)),
-  ),
-]
-
 /** Grupos com pelo menos um item visível, na ordem do desenho. Grupo sem item some. */
 export function visibleSettingsGroups(
   can: (key: PermissionKey) => boolean,

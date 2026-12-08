@@ -2,7 +2,7 @@
 // atendimentos e bloqueios dos profissionais em volta dos horários pedidos. Lê com o cliente recebido (a RLS
 // decide o que a pessoa vê) e SEMPRE filtrado pela clínica.
 import 'server-only'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { collectPages } from './view'
 import {
   effectiveHolidays,
@@ -22,7 +22,7 @@ type BlockRow = { starts_at: string; ends_at: string; professional_user_id: stri
 
 /** `ok: false` com erro nulo = o serviço não existe na clínica. */
 export async function loadSlotContext(
-  client: SupabaseClient,
+  client: AppSupabaseClient,
   org: ActiveOrg,
   {
     serviceId,

@@ -3,11 +3,10 @@
 // A clínica vem sempre de getActiveOrg() (nunca de formulário ou URL) e a pessoa, da sessão.
 // Lido com o cliente da sessão: a RLS confere de novo.
 import 'server-only'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { logError } from '@/lib/observability/log-error'
 
-type Db = Pick<SupabaseClient, 'from'>
-type OneOrMany<T> = T | T[] | null
+type Db = Pick<AppSupabaseClient, 'from'>
 
 /**
  * O que a casca mostra aqui é só enfeite: se a leitura falhar, registra (sem dado pessoal) e a
@@ -38,7 +37,7 @@ export function loadMyRoleName(db: Db, orgId: string, userId: string): Promise<s
       .eq('status', 'active')
       .maybeSingle()
     if (error) throw new Error(`Casca: falha ao ler o perfil: ${error.message}`)
-    const roles = (data as unknown as { roles: OneOrMany<{ name: string }> } | null)?.roles
+    const roles = data?.roles
     return (Array.isArray(roles) ? roles[0]?.name : roles?.name) ?? ''
   })
 }

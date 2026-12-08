@@ -20,7 +20,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { Choice } from '@/components/sales/new-sale-panel/shared'
-import { updateAppointment } from '@/lib/agenda/actions'
+import { updateAppointment } from '@/lib/agenda/edit-actions'
 import { courtesyChoice } from '@/lib/agenda/charge'
 import {
   editPriceDefault,

@@ -18,7 +18,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Toggle } from '@/components/ui/toggle'
-import { formatMoney, type Currency, type MoneyLocale } from '@/lib/money'
+import { formatMoney, formatRateBp, type Currency, type MoneyLocale } from '@/lib/money'
 import { activePacks } from '@/lib/services/packs'
 import { draftFromService, emptyDraft, type ServiceWithPrices } from '@/lib/services/schema'
 import type { CountryCode } from '@/lib/country'
@@ -109,7 +109,7 @@ export function ServicesView({
     s.vat_mode === 'exempt'
       ? t('vatExemptShort')
       : s.vat_mode === 'rate' && s.vat_rate_bp !== null
-        ? `${new Intl.NumberFormat(locale).format(s.vat_rate_bp / 100)}%`
+        ? formatRateBp(s.vat_rate_bp, locale)
         : null
   const showVat = country === 'PT'
   const columns = {

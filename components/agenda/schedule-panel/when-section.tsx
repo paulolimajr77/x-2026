@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import type { RoomUse } from '@/lib/agenda/actions'
+import type { RoomUse } from '@/lib/agenda/schedule-actions'
 import { DURATION_MAX, DURATION_MIN } from '@/lib/agenda/schema'
 import type { SalePerson } from '@/lib/sales/read'
 

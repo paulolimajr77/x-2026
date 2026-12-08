@@ -2,7 +2,7 @@
 // cliente da sessão e SEMPRE filtrado pela clínica ativa conferida no servidor (a RLS confere de
 // novo). O preço que a tela mostra é só prévia: o servidor refaz a conta ao registrar.
 import 'server-only'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { getTranslations } from 'next-intl/server'
 import type { MethodOption, Money } from '@/components/finance/shared'
 import { getMyPermissions } from '@/lib/auth/guards'
@@ -81,7 +81,7 @@ function fail(what: string, error: { message: string }): never {
 }
 
 export async function loadSaleOptions(
-  db: SupabaseClient,
+  db: AppSupabaseClient,
   org: ActiveOrg,
   can: { schedule: boolean; createPatient: boolean; manageLists: boolean },
 ): Promise<SaleOptions> {

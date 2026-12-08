@@ -5,13 +5,13 @@
 // nunca do formulário; o banco confere de novo quem chama, o perfil e cada concessão.
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { z } from 'zod'
 import { logError } from '@/lib/observability/log-error'
 import { createAuditedServerClient } from '@/lib/supabase/server'
-import { getOrgForWrite } from '@/lib/tenancy/write-org'
+import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import { isClinicAdmin } from './admin'
 import { mapRoleDbError, parseRoleForm, roleSchema, type RoleFormState } from './schema'
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const PATH = '/configuracoes/perfis'
 
 const fail = (error: string, fieldErrors: Record<string, string> = {}): RoleFormState => ({
@@ -19,8 +19,7 @@ const fail = (error: string, fieldErrors: Record<string, string> = {}): RoleForm
   fieldErrors,
 })
 
-async function context(renderedOrgId: string) {
-  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+async function context({ org, refusal }: OrgForWrite) {
   if (!org) return { refusal }
   const denied = { refusal: 'forbidden' as const }
   const client = await createAuditedServerClient()
@@ -49,10 +48,10 @@ export async function saveRole(
   _: RoleFormState,
   fd: FormData,
 ): Promise<RoleFormState> {
-  const ctx = await context(renderedOrgId)
+  const ctx = await context(await getOrgForWrite(renderedOrgId))
   if (ctx.refusal !== null) return fail(ctx.refusal)
   const { org, client } = ctx
-  if (roleId !== null && !UUID.test(roleId)) return fail('forbidden')
+  if (!z.uuid().nullable().safeParse(roleId).success) return fail('forbidden')
   const parsed = roleSchema.safeParse(parseRoleForm(fd))
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {}
@@ -75,10 +74,10 @@ export async function saveRole(
 }
 
 export async function deleteRole(renderedOrgId: string, roleId: string): Promise<RoleFormState> {
-  const ctx = await context(renderedOrgId)
+  const ctx = await context(await getOrgForWrite(renderedOrgId))
   if (ctx.refusal !== null) return fail(ctx.refusal)
   const { org, client } = ctx
-  if (!UUID.test(roleId)) return fail('forbidden')
+  if (!z.uuid().safeParse(roleId).success) return fail('forbidden')
   const { error } = await client.rpc('delete_role', { p_org: org.id, p_role_id: roleId })
   if (error) return dbFailure(error, org.id)
   done('deleted')

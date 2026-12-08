@@ -6,7 +6,7 @@ import { loadAgenda, loadDefaultView } from '@/lib/agenda/read'
 import { loadScheduleOptions } from '@/lib/agenda/schedule-options'
 import { readAgendaQuery, type DateNames } from '@/lib/agenda/view'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
-import { todayIn } from '@/lib/dates'
+import { formatCivilDate, monthNames, todayIn } from '@/lib/dates'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
 
 const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
@@ -56,21 +56,12 @@ export default async function AgendaPage({
   const schedule = await loadScheduleOptions(db, org, user.id, grants)
 
   // Nomes de data prontos no servidor: o navegador não formata nada por conta própria.
-  const monthName = (month: number, style: 'short' | 'long') =>
-    new Intl.DateTimeFormat(locale, { month: style, timeZone: 'UTC' })
-      .format(new Date(Date.UTC(2027, month, 15)))
-      .replace('.', '')
-  const months = Array.from({ length: 12 }, (_, i) => i)
   const dateNames: DateNames = {
     weekdays: WEEKDAY_KEYS.map((key) => t(`weekdaysShort.${key}`)),
-    monthsShort: months.map((m) => monthName(m, 'short')),
-    monthsLong: months.map((m) => capitalize(monthName(m, 'long'))),
+    monthsShort: monthNames(locale, 'short').map((m) => m.replace('.', '')),
+    monthsLong: monthNames(locale, 'long').map((m) => capitalize(m.replace('.', ''))),
   }
-  const longDate = capitalize(
-    new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeZone: 'UTC' }).format(
-      new Date(`${data.anchor}T00:00:00Z`),
-    ),
-  )
+  const longDate = capitalize(formatCivilDate(data.anchor, locale, 'full'))
 
   return (
     <main className="min-w-0 flex-1 px-7 pt-6 pb-12 max-tab:px-3.5 max-tab:pt-4">

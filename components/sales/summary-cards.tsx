@@ -5,6 +5,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { money, type Money } from '@/components/finance/shared'
+import { formatCivilDate } from '@/lib/dates'
 import {
   canShiftMonth,
   salesHref,
@@ -23,9 +24,7 @@ export type SalesSummary = {
 }
 
 export const monthTitle = (month: string, locale: Money['locale']) =>
-  new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-    new Date(`${month}-01T00:00:00Z`),
-  )
+  formatCivilDate(month, locale, 'monthYear')
 
 const CARDS: readonly SalesCard[] = ['sold', 'open', 'paid', 'unscheduled']
 

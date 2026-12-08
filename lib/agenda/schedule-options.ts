@@ -2,7 +2,7 @@
 // o cliente da sessão e SEMPRE filtrado pela clínica ativa conferida no servidor (a RLS confere
 // de novo). O servidor e o banco conferem tudo de novo ao gravar.
 import 'server-only'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import type { Money } from '@/components/finance/shared'
 import { todayIn } from '@/lib/dates'
 import { sortChannels, type Insurance, type LeadChannel } from '@/lib/patients/schema'
@@ -62,7 +62,7 @@ function fail(what: string, error: { message: string }): never {
  * alcance dela decide quais profissionais aparecem.
  */
 export async function loadScheduleOptions(
-  db: SupabaseClient,
+  db: AppSupabaseClient,
   org: ActiveOrg,
   userId: string,
   grants: ReadonlyMap<PermissionKey, PermissionGrant>,

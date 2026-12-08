@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { formatCivilDate } from '@/lib/dates'
 import { deleteEntry, getEntryContact } from '@/lib/finance/actions'
 import type { MenuPermissions } from '@/lib/finance/menu'
 import type { EntryKind } from '@/lib/finance/schema'
@@ -139,11 +140,7 @@ export function FinanceView({
   const close = () => setOpen(null)
 
   const filtered = filterEntries(entries, { query, categoryId })
-  const monthTitle = new Intl.DateTimeFormat(format.locale, {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${month}-01T00:00:00Z`))
+  const monthTitle = formatCivilDate(month, format.locale, 'monthYear')
   // Vencidos do mês inteiro, sem o filtro da tela.
   const overdue = (kind: EntryKind) => buildColumn(entries, kind, today, 'asc').overdueCount
 

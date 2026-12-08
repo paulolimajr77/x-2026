@@ -3,11 +3,12 @@
 // valida e grava pelas funções do banco. O alcance "só os meus" e o resto são da RLS, de novo.
 // Erro do banco vira chave de patients.return.errors.*.
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
 import { logError } from '@/lib/observability/log-error'
 import { createAuditedServerClient } from '@/lib/supabase/server'
-import { getOrgForWrite } from '@/lib/tenancy/write-org'
+import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import { isValidNextContact } from './return-queue'
 import { readContactForm, readNextContactForm, type ReturnState } from './return-schema'
 
@@ -25,8 +26,7 @@ function dbKey(error: DbError, orgId: string): string {
 }
 
 /** Clínica ativa (o id da tela só é comparado), permissão e o cliente que grava. */
-async function writing(renderedOrgId: string) {
-  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+async function writing({ org, refusal }: OrgForWrite) {
   if (!org) return { refusal: refusal as string }
   if (!(await checkPermission('patients.edit')).allowed) return { refusal: 'forbidden' }
   const client = await createAuditedServerClient()
@@ -54,9 +54,11 @@ export async function logContact(
   _previous: ReturnState,
   formData: FormData,
 ): Promise<ReturnState> {
-  const ctx = await writing(renderedOrgId)
+  const ctx = await writing(await getOrgForWrite(renderedOrgId))
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
+  // Os campos o readContactForm valida (zod); aqui, que o envio é mesmo um formulário.
+  if (!z.instanceof(FormData).safeParse(formData).success) return refuse('review')
   const form = readContactForm(formData)
   if (!form.ok) return refuse('review', form.fieldErrors)
 
@@ -75,9 +77,11 @@ export async function setNextContact(
   _previous: ReturnState,
   formData: FormData,
 ): Promise<ReturnState> {
-  const ctx = await writing(renderedOrgId)
+  const ctx = await writing(await getOrgForWrite(renderedOrgId))
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
+  // Os campos o readNextContactForm valida (zod); aqui, que o envio é mesmo um formulário.
+  if (!z.instanceof(FormData).safeParse(formData).success) return refuse('review')
   const form = readNextContactForm(formData)
   if (!form.ok) return refuse('review', form.fieldErrors)
   if (form.day !== null && !isValidNextContact(form.day, todayIn(org.timezone))) {

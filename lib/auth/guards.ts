@@ -4,12 +4,6 @@
 import 'server-only'
 import '@/lib/tenancy/bootstrap'
 
-export {
-  PermissionDeniedError,
-  checkPermission,
-  getMyPermissions,
-  getPermissionLevel,
-  requirePermission,
-} from '@/lib/permissions/check'
-export { hasModule, requireModule } from '@/lib/modules/check'
+export { checkPermission, getMyPermissions, requirePermission } from '@/lib/permissions/check'
+export { hasModule } from '@/lib/modules/check'
 export { getActiveOrg, getUserOrgs, type ActiveOrg } from '@/lib/tenancy/active-org'

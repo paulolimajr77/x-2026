@@ -133,26 +133,41 @@ function fieldErrorsOf(issues: { path: PropertyKey[] }[]): Record<string, string
  * "Editar atendimento" (doc 12 §29b). O paciente não entra: está travado. "keep" = continua no
  * pacote ou plano em que está. Preço vazio = o servidor decide (mantém, quando pode).
  */
+// Mesmas regras de campo do agendamento: uma regra só para criar e editar.
+const {
+  priceCents,
+  priceNote,
+  professionalId,
+  date,
+  time,
+  durationMin,
+  roomId,
+  statusReasonId,
+  statusNote,
+  notes,
+  salesOwnerId,
+  confirmIssues,
+} = appointmentSchema.shape
+
 const editSchema = z.object({
   /** O updated_at que a tela viu: se o atendimento mudou, nada é gravado. */
   seenUpdatedAt: z.string().max(40),
   serviceId: uuid,
   charge: z.enum(['keep', 'single', 'courtesy', 'pending']),
   /** Centavos digitados; nulo = campo vazio. */
-  priceCents: z.number().int().positive().max(100_000_000_000).nullable(),
-  /** Justificativa do preço fora da tabela (1.32-I). */
-  priceNote: z.string().max(200).nullable(),
-  professionalId: uuid,
-  date: z.string().refine(isCivilDay),
-  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-  durationMin: z.number().int().min(DURATION_MIN).max(DURATION_MAX),
-  roomId: uuid.nullable(),
+  priceCents,
+  priceNote,
+  professionalId,
+  date,
+  time,
+  durationMin,
+  roomId,
   status: z.enum(APPOINTMENT_STATUSES),
-  statusReasonId: uuid.nullable(),
-  statusNote: z.string().nullable(),
-  notes: z.string().max(NOTES_MAX).nullable(),
-  salesOwnerId: uuid.nullable(),
-  confirmIssues: z.boolean(),
+  statusReasonId,
+  statusNote,
+  notes,
+  salesOwnerId,
+  confirmIssues,
 })
 
 export type AppointmentEditInput = z.infer<typeof editSchema>

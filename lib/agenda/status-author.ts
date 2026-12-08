@@ -1,6 +1,7 @@
 // "Realizado por Ana em 07/12 às 14:30": quem trocou a situação do atendimento (1.26b). O dia e a
 // hora são os do fuso da clínica.
 import type { useTranslations } from 'next-intl'
+import { formatInstant } from '@/lib/dates'
 import type { AppointmentStatus } from './slots'
 
 export type StatusChange = {
@@ -30,13 +31,10 @@ export function statusAuthorLine(
           ? 'panel.statusByAssistant'
           : 'panel.statusBy'
   if (!key) return null
-  const at = new Date(change.at)
-  const part = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale, { timeZone: timezone, ...options }).format(at)
   return t(key, {
     status: t(`status.${status}`),
     name: change.byName ?? '',
-    date: part({ day: '2-digit', month: '2-digit' }),
-    time: part({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
+    date: formatInstant(change.at, locale, timezone, 'dayMonth'),
+    time: formatInstant(change.at, locale, timezone, 'time'),
   })
 }

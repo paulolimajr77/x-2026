@@ -5,6 +5,7 @@
 // ativa; o id da tela só é comparado), nunca do formulário. O e-mail sai pelo app (Resend) com link para /auth/accept; o Auth só gera o link.
 import { createHash } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { signedAcceptUrl } from '@/lib/auth/signed-link'
 import type { ActiveOrg } from '@/lib/auth/guards'
 import { canonicalOrigin } from '@/lib/auth/origin'
@@ -15,7 +16,7 @@ import { isClinicAdmin } from '@/lib/roles/admin'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { readInviteKind } from '@/lib/team/invite-kind'
 import { createAuditedServerClient } from '@/lib/supabase/server'
-import { getOrgForWrite } from '@/lib/tenancy/write-org'
+import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import {
   INITIAL_TEAM_STATE,
   inviteLinkType,
@@ -26,7 +27,6 @@ import {
   type TeamFormState,
 } from './schema'
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const PATH = '/configuracoes/equipe'
 
 const fail = (error: string, fieldErrors: Record<string, string> = {}): TeamFormState => ({
@@ -41,8 +41,7 @@ const text = (fd: FormData, name: string) => {
   return typeof v === 'string' ? v : ''
 }
 
-async function context(renderedOrgId: string) {
-  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+async function context({ org, refusal }: OrgForWrite) {
   if (!org) return { refusal }
   const denied = { refusal: 'forbidden' as const }
   const client = await createAuditedServerClient()
@@ -116,7 +115,7 @@ export async function inviteMember(
   _: TeamFormState,
   fd: FormData,
 ): Promise<TeamFormState> {
-  const ctx = await context(renderedOrgId)
+  const ctx = await context(await getOrgForWrite(renderedOrgId))
   if (ctx.refusal !== null) return fail(ctx.refusal)
   const parsed = inviteSchema.safeParse({
     email: text(fd, 'email'),
@@ -179,9 +178,9 @@ export async function resendInvite(
   renderedOrgId: string,
   membershipId: string,
 ): Promise<TeamFormState> {
-  const ctx = await context(renderedOrgId)
+  const ctx = await context(await getOrgForWrite(renderedOrgId))
   if (ctx.refusal !== null) return fail(ctx.refusal)
-  if (!UUID.test(membershipId)) return fail('forbidden')
+  if (!z.uuid().safeParse(membershipId).success) return fail('forbidden')
   const { org, client } = ctx
   const target = await client.rpc('team_invite_target', {
     p_org: org.id,
@@ -207,9 +206,9 @@ export async function cancelInvite(
   renderedOrgId: string,
   membershipId: string,
 ): Promise<TeamFormState> {
-  const ctx = await context(renderedOrgId)
+  const ctx = await context(await getOrgForWrite(renderedOrgId))
   if (ctx.refusal !== null) return fail(ctx.refusal)
-  if (!UUID.test(membershipId)) return fail('forbidden')
+  if (!z.uuid().safeParse(membershipId).success) return fail('forbidden')
   const { error } = await ctx.client.rpc('team_cancel_invite', {
     p_org: ctx.org.id,
     p_membership_id: membershipId,
@@ -224,9 +223,12 @@ export async function setMemberStatus(
   membershipId: string,
   status: 'active' | 'inactive',
 ): Promise<TeamFormState> {
-  const ctx = await context(renderedOrgId)
+  const ctx = await context(await getOrgForWrite(renderedOrgId))
   if (ctx.refusal !== null) return fail(ctx.refusal)
-  if (!UUID.test(membershipId) || (status !== 'active' && status !== 'inactive')) {
+  const parsed = z
+    .object({ membershipId: z.uuid(), status: z.enum(['active', 'inactive']) })
+    .safeParse({ membershipId, status })
+  if (!parsed.success) {
     return fail('forbidden')
   }
   const { error } = await ctx.client.rpc('team_set_status', {
@@ -245,9 +247,9 @@ export async function updateMember(
   _: TeamFormState,
   fd: FormData,
 ): Promise<TeamFormState> {
-  const ctx = await context(renderedOrgId)
+  const ctx = await context(await getOrgForWrite(renderedOrgId))
   if (ctx.refusal !== null) return fail(ctx.refusal)
-  if (!UUID.test(membershipId)) return fail('forbidden')
+  if (!z.uuid().safeParse(membershipId).success) return fail('forbidden')
   const parsed = memberEditSchema.safeParse({
     jobTitle: text(fd, 'jobTitle'),
     roleId: text(fd, 'roleId'),

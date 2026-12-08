@@ -1,0 +1,317 @@
+'use server'
+// Editar o atendimento (painel) e remarcar arrastando ou pelo teclado (grade da agenda).
+import { z } from 'zod'
+import { checkPermission } from '@/lib/auth/guards'
+import { isCivilDay } from '@/lib/finance/schema'
+import { getOrgForWrite } from '@/lib/tenancy/write-org'
+import {
+  dbKey,
+  decidePrice,
+  INSTANT,
+  refuse,
+  revalidateAppointments,
+  SAVED,
+  writing,
+} from './action-helpers'
+import { courtesyRefused } from './charge'
+import type { MoveTarget } from './grid-move'
+import { readTablePrice } from './price-read'
+import { localParts } from './range'
+import { readAppointmentEditForm, type AppointmentState } from './schema'
+import { loadSlotContext } from './slot-context'
+import { slotIssues, type SlotIssue } from './slots'
+import { needsReason } from './status-reason'
+import { toUtc } from './time'
+import { clockTime } from './view'
+
+type Current = {
+  service_id: string
+  professional_user_id: string
+  starts_at: string
+  duration_min: number
+  status: string
+  charge_kind: string
+  sale_id: string | null
+  updated_at: string
+}
+
+/**
+ * Edita o atendimento (o paciente está travado). Trocar serviço ou cobrança atualiza o lançamento
+ * pendente (no banco). Só grava se o atendimento é o que a tela viu.
+ */
+export async function updateAppointment(
+  renderedOrgId: string,
+  appointmentId: string,
+  _previous: AppointmentState,
+  formData: FormData,
+): Promise<AppointmentState> {
+  const ctx = await writing(
+    await getOrgForWrite(renderedOrgId),
+    'agenda.edit',
+    z.uuid().safeParse(appointmentId).success,
+  )
+  if (ctx.refusal !== null) return refuse(ctx.refusal)
+  const { org, client } = ctx
+  const form = readAppointmentEditForm(formData, org.locale)
+  if (!form.ok) return refuse('review', { fieldErrors: form.fieldErrors })
+  const input = form.value
+  if (!INSTANT.test(input.seenUpdatedAt)) return refuse('appointmentChanged')
+
+  const found = await client
+    .from('appointments')
+    .select(
+      'service_id, professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, updated_at',
+    )
+    .eq('id', appointmentId)
+    .eq('organization_id', org.id)
+    .maybeSingle()
+  if (found.error) return refuse(dbKey(found.error, org.id))
+  const current = found.data as Current | null
+  if (!current) return refuse('appointmentNotFound')
+  if (current.updated_at !== input.seenUpdatedAt) return refuse('appointmentChanged')
+
+  const sameService = input.serviceId === current.service_id
+  let charge: {
+    charge_kind: string
+    price_cents?: number | null
+    sale_id: string | null
+    price_note?: string | null
+  }
+  if (input.charge === 'keep') {
+    // Continua na venda, ou continua "a definir" (1.10c).
+    if ((!current.sale_id && current.charge_kind !== 'pending') || !sameService) {
+      return refuse('review', { fieldErrors: { charge: 'pickCharge' } })
+    }
+    charge = { charge_kind: current.charge_kind, price_cents: null, sale_id: current.sale_id }
+  } else if (input.charge === 'courtesy') {
+    // Passar para Cortesia exige a permissão (1.32); a cortesia já gravada continua.
+    const recorded = current.charge_kind === 'courtesy'
+    if (
+      !recorded &&
+      courtesyRefused({
+        wanted: true,
+        recorded,
+        canCourtesy: (await checkPermission('agenda.courtesy')).allowed,
+      })
+    ) {
+      return refuse('review', { fieldErrors: { charge: 'courtesyNotAllowed' } })
+    }
+    charge = { charge_kind: 'courtesy', price_cents: null, sale_id: null }
+  } else if (input.charge === 'pending') {
+    charge = { charge_kind: 'pending', price_cents: null, sale_id: null }
+  } else {
+    // Campo vazio no mesmo avulso (mesmo serviço e profissional): o preço gravado fica (um preço
+    // já justificado não some ao mudar só a hora). Senão vale o de tabela; diferente dele, só
+    // com a permissão e a justificativa (1.32-I). O preço não é lido nem regravado (as colunas
+    // não são legíveis pela API, 1.32c): fora do update, o banco mantém o gravado; avulso
+    // sempre tem preço (check do banco: single = price_cents não nulo).
+    const keeps =
+      input.priceCents === null &&
+      sameService &&
+      input.professionalId === current.professional_user_id &&
+      current.charge_kind === 'single'
+    if (keeps) {
+      charge = { charge_kind: 'single', sale_id: null }
+    } else {
+      const decided = await decidePrice(client, org.id, {
+        serviceId: input.serviceId,
+        sent: input.priceCents,
+        note: input.priceNote,
+      })
+      if (!decided.ok) return decided.refusal
+      charge = { charge_kind: 'single', sale_id: null, ...decided.value }
+    }
+  }
+
+  // Trocar para Falta ou Desmarcado pede o motivo; sem trocar, o que está gravado fica.
+  const statusChanged = input.status !== current.status
+  if (statusChanged && needsReason(input.status) && !input.statusReasonId) {
+    return refuse('review', { fieldErrors: { reason: 'pickReason' } })
+  }
+
+  // Dia e hora iguais: fica o mesmo instante (na hora repetida do horário de verão, recalcular
+  // poderia mover o atendimento sem ninguém pedir).
+  const local = localParts(new Date(current.starts_at), org.timezone)
+  const moved = input.date !== local.day || input.time !== clockTime(local.minutes)
+  let startsAt = current.starts_at
+  if (moved) {
+    try {
+      startsAt = toUtc(input.date, input.time, org.timezone).toISOString()
+    } catch {
+      return refuse('review', { fieldErrors: { time: 'invalidLocalTime' } })
+    }
+  }
+
+  const slotChanged =
+    moved ||
+    !sameService ||
+    input.durationMin !== current.duration_min ||
+    input.professionalId !== current.professional_user_id
+  if (slotChanged && input.status !== 'cancelled' && !input.confirmIssues) {
+    const loaded = await loadSlotContext(client, org, {
+      serviceId: input.serviceId,
+      professionalIds: [input.professionalId],
+      starts: [new Date(startsAt)],
+      excludeAppointmentId: appointmentId,
+    })
+    if (!loaded.ok) {
+      return refuse(loaded.error ? dbKey(loaded.error, org.id) : 'invalidReference')
+    }
+    const issues = slotIssues(
+      {
+        startsAt: new Date(startsAt),
+        durationMin: input.durationMin,
+        professionalId: input.professionalId,
+        serviceId: input.serviceId,
+      },
+      loaded.context,
+    )
+    if (issues.length > 0) return refuse(null, { issues })
+  }
+
+  const { data, error } = await client
+    .from('appointments')
+    .update({
+      service_id: input.serviceId,
+      room_id: input.roomId,
+      professional_user_id: input.professionalId,
+      starts_at: startsAt,
+      duration_min: input.durationMin,
+      ...charge,
+      sales_owner_user_id: input.salesOwnerId,
+      notes: input.notes,
+      ...(statusChanged
+        ? {
+            status: input.status,
+            status_reason_id: input.statusReasonId,
+            status_reason: input.statusNote,
+          }
+        : {}),
+    })
+    .eq('id', appointmentId)
+    .eq('organization_id', org.id)
+    .eq('updated_at', input.seenUpdatedAt)
+    .select('id')
+  if (error) return refuse(dbKey(error, org.id))
+  if (data?.length !== 1) return refuse('appointmentChanged')
+  revalidateAppointments()
+  return SAVED
+}
+
+export type MoveInput = MoveTarget & {
+  /** O updated_at que a grade mostrava. */
+  seenUpdatedAt: string
+  confirmIssues: boolean
+}
+
+export type MoveResult = { ok: boolean; error: string | null; issues: SlotIssue[] }
+
+const moveSchema = z.object({
+  date: z.string().refine(isCivilDay),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  professionalId: z.uuid().nullable(),
+  roomId: z.uuid().nullable(),
+  seenUpdatedAt: z.string().regex(INSTANT),
+  confirmIssues: z.boolean(),
+})
+
+/**
+ * Remarcar arrastando ou pelo teclado: muda só o início, o profissional ou a sala. A cobrança não
+ * é tocada, com uma exceção (1.32-F): avulso que troca de profissional passa ao preço de tabela do
+ * novo profissional, sem justificativa (arrastar não é alterar preço). Mesmas travas da edição:
+ * updated_at que a tela viu, avisos do horário e o banco.
+ */
+export async function moveAppointment(
+  renderedOrgId: string,
+  appointmentId: string,
+  target: MoveInput,
+): Promise<MoveResult> {
+  const stop = (error: string | null, issues: SlotIssue[] = []): MoveResult => ({
+    ok: false,
+    error,
+    issues,
+  })
+  const ctx = await writing(
+    await getOrgForWrite(renderedOrgId),
+    'agenda.edit',
+    z.uuid().safeParse(appointmentId).success,
+  )
+  if (ctx.refusal !== null) return stop(ctx.refusal)
+  const { org, client } = ctx
+  const parsed = moveSchema.safeParse(target)
+  if (!parsed.success) return stop('invalidValue')
+  const input = parsed.data
+
+  const found = await client
+    .from('appointments')
+    .select(
+      'service_id, professional_user_id, room_id, starts_at, duration_min, status, charge_kind, updated_at',
+    )
+    .eq('id', appointmentId)
+    .eq('organization_id', org.id)
+    .maybeSingle()
+  if (found.error) return stop(dbKey(found.error, org.id))
+  const current = found.data as (Current & { room_id: string | null }) | null
+  if (!current) return stop('appointmentNotFound')
+  if (current.updated_at !== input.seenUpdatedAt) return stop('appointmentChanged')
+
+  const local = localParts(new Date(current.starts_at), org.timezone)
+  const moved = input.date !== local.day || input.time !== clockTime(local.minutes)
+  let startsAt = new Date(current.starts_at)
+  if (moved) {
+    try {
+      startsAt = toUtc(input.date, input.time, org.timezone)
+    } catch {
+      return stop('invalidLocalTime')
+    }
+  }
+  const professionalId = input.professionalId ?? current.professional_user_id
+  const swapped = professionalId !== current.professional_user_id
+  let price: { price_cents: number; price_note: null } | null = null
+  if (swapped && current.charge_kind === 'single') {
+    const table = await readTablePrice(client, org.id, current.service_id)
+    if (!table.ok) return stop(dbKey(table.error, org.id))
+    if (table.cents === null || table.cents <= 0) return stop('invalidPrice')
+    price = { price_cents: table.cents, price_note: null }
+  }
+  const changes = {
+    ...(moved ? { starts_at: startsAt.toISOString() } : {}),
+    ...(swapped ? { professional_user_id: professionalId, ...price } : {}),
+    ...(input.roomId && input.roomId !== current.room_id ? { room_id: input.roomId } : {}),
+  }
+  if (Object.keys(changes).length === 0) return { ok: true, error: null, issues: [] }
+
+  if ((moved || swapped) && current.status !== 'cancelled' && !input.confirmIssues) {
+    const loaded = await loadSlotContext(client, org, {
+      serviceId: current.service_id,
+      professionalIds: [professionalId],
+      starts: [startsAt],
+      excludeAppointmentId: appointmentId,
+    })
+    if (!loaded.ok) {
+      return stop(loaded.error ? dbKey(loaded.error, org.id) : 'invalidReference')
+    }
+    const issues = slotIssues(
+      {
+        startsAt,
+        durationMin: current.duration_min,
+        professionalId,
+        serviceId: current.service_id,
+      },
+      loaded.context,
+    )
+    if (issues.length > 0) return stop(null, issues)
+  }
+
+  const { data, error } = await client
+    .from('appointments')
+    .update(changes)
+    .eq('id', appointmentId)
+    .eq('organization_id', org.id)
+    .eq('updated_at', input.seenUpdatedAt)
+    .select('id')
+  if (error) return stop(dbKey(error, org.id))
+  if (data?.length !== 1) return stop('appointmentChanged')
+  revalidateAppointments()
+  return { ok: true, error: null, issues: [] }
+}

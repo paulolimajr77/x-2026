@@ -74,7 +74,7 @@ export function parseIntake(
     return { ok: false, error: 'review', fieldErrors }
   }
 
-  const row = parsed.data as unknown as Record<string, unknown>
+  const row: Record<string, unknown> = parsed.data
   const data: Record<string, string> = {}
   for (const name of INTAKE_FIELDS) {
     if (!(name in sent)) continue

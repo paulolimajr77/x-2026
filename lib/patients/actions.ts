@@ -5,12 +5,14 @@
 // de novo (RLS, chaves compostas, gatilhos). Erro do banco vira chave de patients.errors.*; o
 // que não é conhecido vira "generic" e vai para o registro de erros.
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
 import { logError } from '@/lib/observability/log-error'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 import { createAuditedServerClient } from '@/lib/supabase/server'
-import { getOrgForWrite } from '@/lib/tenancy/write-org'
+import type { AppSupabaseClient, Database } from '@/lib/supabase/types'
+import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import {
   LIST_NAME_MAX,
   billingFromResponsible,
@@ -25,8 +27,6 @@ import {
   type PatientLabel,
   type ResponsibleResult,
 } from './schema'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const refuse = (error: string, fieldErrors: Record<string, string> = {}): PatientFormState => ({
   ok: false,
@@ -63,11 +63,10 @@ function mapDbError(error: DbError, orgId: string): string {
 
 /** `alternative`: outra permissão que também serve. */
 async function context(
-  renderedOrgId: string,
+  { org, refusal }: OrgForWrite,
   permission: PermissionKey,
   alternative?: PermissionKey,
 ) {
-  const { org, refusal } = await getOrgForWrite(renderedOrgId)
   if (!org) return { refusal }
   const denied = { refusal: 'forbidden' as const }
   if (
@@ -81,14 +80,13 @@ async function context(
 }
 
 type PhoneOwner = { id: string; full_name: string; responsible_patient_id: string | null }
-type Client = NonNullable<Awaited<ReturnType<typeof createAuditedServerClient>>>
 
 /**
  * Quem pode ser o responsável de quem usa o mesmo número: o próprio titular ou, quando o
  * número é de um dependente, o titular dele (que pode ter outro telefone). Arquivado não.
  */
 async function responsiblesFor(
-  client: Client,
+  client: AppSupabaseClient,
   orgId: string,
   found: PhoneOwner[],
 ): Promise<{ list: DuplicatePatient[] } | { error: DbError }> {
@@ -121,17 +119,19 @@ export async function createPatient(
   _prev: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
-  const ctx = await context(renderedOrgId, 'patients.create')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'patients.create')
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
 
+  // Os campos fullPatientSchema valida (abaixo); aqui, que o envio é mesmo um formulário.
+  if (!z.instanceof(FormData).safeParse(formData).success) return refuse('review')
   const fields: Record<string, string> = {}
   for (const [name, value] of formData.entries()) {
     if (typeof value === 'string') fields[name] = value
   }
   const decision = fields.duplicateDecision
   if (decision === 'dependent') {
-    if (!UUID_RE.test(fields.responsibleId ?? '')) return refuse('invalidReference')
+    if (!z.uuid().safeParse(fields.responsibleId).success) return refuse('invalidReference')
     fields.responsible_patient_id = fields.responsibleId
     fields.responsible_relationship = fields.relationship ?? ''
   }
@@ -195,7 +195,7 @@ export async function createResponsible(
   renderedOrgId: string,
   input: { full_name: string; phone: string },
 ): Promise<ResponsibleResult> {
-  const ctx = await context(renderedOrgId, 'patients.create')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'patients.create')
   if (ctx.refusal !== null) return { ok: false, error: ctx.refusal, fieldErrors: {} }
   const { org, client } = ctx
 
@@ -259,10 +259,10 @@ export async function getResponsibleBilling(
   renderedOrgId: string,
   patientId: string,
 ): Promise<{ ok: true; data: BillingPrefill } | { ok: false; error: string }> {
-  const ctx = await context(renderedOrgId, 'patients.view')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'patients.view')
   if (ctx.refusal !== null) return { ok: false, error: ctx.refusal }
   const { org, client } = ctx
-  if (!UUID_RE.test(patientId)) return { ok: false, error: 'invalidReference' }
+  if (!z.uuid().safeParse(patientId).success) return { ok: false, error: 'invalidReference' }
   const { data, error } = await client
     .from('patients')
     .select('full_name, birth_date, phone_e164, email')
@@ -291,10 +291,10 @@ export async function revealPatientTaxId(
   renderedOrgId: string,
   patientId: string,
 ): Promise<{ ok: true; taxId: string | null } | { ok: false; error: string }> {
-  const ctx = await context(renderedOrgId, 'patients.view')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'patients.view')
   if (ctx.refusal !== null) return { ok: false, error: ctx.refusal }
   const { org, client } = ctx
-  if (!UUID_RE.test(patientId)) return { ok: false, error: 'invalidReference' }
+  if (!z.uuid().safeParse(patientId).success) return { ok: false, error: 'invalidReference' }
   const { data, error } = await client.rpc('reveal_patient_tax_id', {
     p_org: org.id,
     p_patient_id: patientId,
@@ -314,12 +314,12 @@ export async function searchPatients(
 ): Promise<{ ok: boolean; error: string | null; patients: PatientLabel[] }> {
   const none = (error: string) => ({ ok: false, error, patients: [] })
   // Quem agenda escolhe o paciente pelo nome, mesmo sem ver o cadastro (o banco aceita os dois).
-  const ctx = await context(renderedOrgId, 'patients.view', 'agenda.create')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'patients.view', 'agenda.create')
   if (ctx.refusal !== null) return none(ctx.refusal)
   const { org, client } = ctx
   const { data, error } = await client.rpc('search_patient_labels', {
     p_org: org.id,
-    p_query: String(query).slice(0, 120),
+    p_query: z.coerce.string().parse(query).slice(0, 120),
     p_limit: 8,
     p_only_holders: onlyHolders === true,
   })
@@ -342,10 +342,10 @@ export async function updatePatient(
   _prev: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
-  const ctx = await context(renderedOrgId, 'patients.edit')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'patients.edit')
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
-  if (!UUID_RE.test(patientId)) return refuse('notFound')
+  if (!z.uuid().safeParse(patientId).success) return refuse('notFound')
 
   const fields: Record<string, string> = {}
   for (const [name, value] of formData.entries()) {
@@ -362,7 +362,7 @@ export async function updatePatient(
   }
   const { guardian_consent, ...row } = parsed.data
 
-  const updateRow: Record<string, unknown> = { ...row }
+  const updateRow: Database['public']['Tables']['patients']['Update'] = { ...row }
   // Documento vazio = mantém o atual: não entra na gravação.
   if (row.tax_id === null) delete updateRow.tax_id
   // Documento de faturação vazio também mantém o atual, salvo se quem paga mudou: o documento
@@ -408,12 +408,12 @@ export async function archivePatientCancelling(
   expected: number,
   reason: string,
 ): Promise<PatientFormState> {
-  const ctx = await context(renderedOrgId, 'patients.edit')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'patients.edit')
   if (ctx.refusal !== null) return refuse(ctx.refusal)
-  const allowed = await context(renderedOrgId, 'patients.archive')
+  const allowed = await context(await getOrgForWrite(renderedOrgId), 'patients.archive')
   if (allowed.refusal !== null) return refuse(allowed.refusal)
   const { org, client } = ctx
-  if (!UUID_RE.test(patientId)) return refuse('notFound')
+  if (!z.uuid().safeParse(patientId).success) return refuse('notFound')
   const { error } = await client.rpc('archive_patient_cancelling', {
     p_org: org.id,
     p_patient_id: patientId,
@@ -434,9 +434,9 @@ export async function setPatientStatus(
   status: boolean | 'active' | 'inactive',
   seenUpdatedAt?: string | FormData | { updated_at?: string | null } | null,
 ): Promise<PatientFormState> {
-  const ctx = await context(renderedOrgId, 'patients.edit')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'patients.edit')
   if (ctx.refusal !== null) return refuse(ctx.refusal)
-  if (!UUID_RE.test(id)) return refuse('notFound')
+  if (!z.uuid().safeParse(id).success) return refuse('notFound')
   const normalized = typeof status === 'boolean' ? (status ? 'active' : 'inactive') : status
   if (normalized !== 'active' && normalized !== 'inactive') return refuse('notFound')
   const { org, client } = ctx
@@ -470,9 +470,9 @@ export async function archivePatient(
   id: string,
   seenUpdatedAt?: string | FormData | { updated_at?: string | null } | null,
 ): Promise<PatientFormState> {
-  const ctx = await context(renderedOrgId, 'patients.edit')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'patients.edit')
   if (ctx.refusal !== null) return refuse(ctx.refusal)
-  if (!UUID_RE.test(id)) return refuse('notFound')
+  if (!z.uuid().safeParse(id).success) return refuse('notFound')
   const archivePerm = await checkPermission('patients.archive')
   if (!archivePerm.allowed) return refuse('forbidden')
   const { org, client } = ctx
@@ -506,43 +506,40 @@ export async function archivePatient(
 
 const LIST_PERMISSION = 'clinic_settings.profile_edit'
 
-function listName(formData: FormData): string | null {
-  const name = String(formData.get('name') ?? '').trim()
-  return name.length >= 1 && name.length <= LIST_NAME_MAX ? name : null
-}
+/** O campo "name" das duas listas. */
+const listName = z.string().trim().min(1).max(LIST_NAME_MAX)
 
 async function insertName(
-  renderedOrgId: string,
+  write: OrgForWrite,
   table: 'lead_channels' | 'insurances',
-  formData: FormData,
+  name: z.ZodSafeParseResult<string>,
 ): Promise<ListFormState> {
-  const ctx = await context(renderedOrgId, LIST_PERMISSION)
+  const ctx = await context(write, LIST_PERMISSION)
   if (ctx.refusal !== null) return listFail(ctx.refusal)
   const { org, client } = ctx
-  const name = listName(formData)
-  if (!name) return listFail('listNameRequired')
-  const { error } = await client.from(table).insert({ organization_id: org.id, name })
+  if (!name.success) return listFail('listNameRequired')
+  const { error } = await client.from(table).insert({ organization_id: org.id, name: name.data })
   if (error) return listFail(mapDbError(error, org.id))
   revalidatePath('/pacientes')
   return LIST_OK
 }
 
 async function updateItem(
-  renderedOrgId: string,
+  write: OrgForWrite,
   table: 'lead_channels' | 'insurances',
-  id: string,
-  changes: () => Record<string, unknown> | null,
+  id: z.ZodSafeParseResult<string>,
+  changes: () => Database['public']['Tables']['lead_channels' | 'insurances']['Update'] | null,
 ): Promise<ListFormState> {
-  const ctx = await context(renderedOrgId, LIST_PERMISSION)
+  const ctx = await context(write, LIST_PERMISSION)
   if (ctx.refusal !== null) return listFail(ctx.refusal)
   const { org, client } = ctx
-  if (!UUID_RE.test(id)) return listFail('notFound')
+  if (!id.success) return listFail('notFound')
   const values = changes()
   if (!values) return listFail('listNameRequired')
   const { data, error } = await client
     .from(table)
     .update(values)
-    .eq('id', id)
+    .eq('id', id.data)
     .eq('organization_id', org.id)
     .select('id')
   if (error) return listFail(mapDbError(error, org.id))
@@ -557,7 +554,11 @@ export async function addLeadChannel(
   _prev: ListFormState,
   formData: FormData,
 ): Promise<ListFormState> {
-  return insertName(renderedOrgId, 'lead_channels', formData)
+  return insertName(
+    await getOrgForWrite(renderedOrgId),
+    'lead_channels',
+    listName.safeParse(formData.get('name')),
+  )
 }
 
 /** Arquiva (some das escolhas novas) ou reativa um canal. */
@@ -566,9 +567,14 @@ export async function setLeadChannelArchived(
   id: string,
   archived: boolean,
 ): Promise<ListFormState> {
-  return updateItem(renderedOrgId, 'lead_channels', id, () => ({
-    archived_at: archived ? new Date().toISOString() : null,
-  }))
+  return updateItem(
+    await getOrgForWrite(renderedOrgId),
+    'lead_channels',
+    z.uuid().safeParse(id),
+    () => ({
+      archived_at: archived ? new Date().toISOString() : null,
+    }),
+  )
 }
 
 export async function addInsurance(
@@ -576,7 +582,11 @@ export async function addInsurance(
   _prev: ListFormState,
   formData: FormData,
 ): Promise<ListFormState> {
-  return insertName(renderedOrgId, 'insurances', formData)
+  return insertName(
+    await getOrgForWrite(renderedOrgId),
+    'insurances',
+    listName.safeParse(formData.get('name')),
+  )
 }
 
 export async function renameInsurance(
@@ -585,10 +595,15 @@ export async function renameInsurance(
   _prev: ListFormState,
   formData: FormData,
 ): Promise<ListFormState> {
-  return updateItem(renderedOrgId, 'insurances', id, () => {
-    const name = listName(formData)
-    return name ? { name } : null
-  })
+  return updateItem(
+    await getOrgForWrite(renderedOrgId),
+    'insurances',
+    z.uuid().safeParse(id),
+    () => {
+      const name = listName.safeParse(formData.get('name'))
+      return name.success ? { name: name.data } : null
+    },
+  )
 }
 
 export async function setInsuranceActive(
@@ -596,5 +611,10 @@ export async function setInsuranceActive(
   id: string,
   active: boolean,
 ): Promise<ListFormState> {
-  return updateItem(renderedOrgId, 'insurances', id, () => ({ active: active === true }))
+  return updateItem(
+    await getOrgForWrite(renderedOrgId),
+    'insurances',
+    z.uuid().safeParse(id),
+    () => ({ active: active === true }),
+  )
 }

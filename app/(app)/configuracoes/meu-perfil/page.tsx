@@ -5,6 +5,7 @@ import type { AgendaView, UserProfile } from '@/lib/account/schema'
 import { describeUserAgent } from '@/lib/account/user-agent'
 import type { AgendaColorKey } from '@/lib/agenda/colors'
 import { getActiveOrg } from '@/lib/auth/guards'
+import { formatInstant } from '@/lib/dates'
 import { displayName } from '@/lib/display-name'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
 import { loadMyRoleName } from '@/lib/tenancy/shell-data'
@@ -67,11 +68,6 @@ export default async function MyProfilePage() {
   const profile = profileRes.data as UserProfile | null
   const fallbackName = displayName(user.user_metadata, user.email)
   const providers = new Set((user.identities ?? []).map((i) => i.provider))
-  const when = new Intl.DateTimeFormat(org.locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: org.timezone,
-  })
 
   return (
     <ClinicScope orgId={org.id}>
@@ -104,7 +100,7 @@ export default async function MyProfilePage() {
         sessions={((sessionsRes.data ?? []) as SessionRow[]).map((s) => ({
           id: s.id,
           ...describeUserAgent(s.user_agent ?? ''),
-          lastUsed: when.format(new Date(s.updated_at)),
+          lastUsed: formatInstant(s.updated_at, org.locale, org.timezone, 'dateTimeMedium'),
           current: s.is_current,
         }))}
       />

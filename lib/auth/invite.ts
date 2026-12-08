@@ -2,6 +2,7 @@
 // Quem foi convidado escolhe a senha e ativa o PRÓPRIO convite, só o da clínica do link
 // (public.activate_my_invitation mexe apenas no vínculo "convidado" do usuário da sessão).
 import { redirect } from 'next/navigation'
+import { z } from 'zod'
 import { parseOrgParam } from '@/lib/auth/accept-params'
 import { authForwardHeaders } from '@/lib/auth/client-ip'
 import { logAuthEvent } from '@/lib/auth/events'
@@ -15,10 +16,9 @@ export async function setPasswordAndActivate(
 ): Promise<SetPasswordState> {
   const user = await getSessionUser()
   if (!user) redirect('/login')
-  const password = formData.get('password')
-  if (typeof password !== 'string' || password.length < 10 || password.length > 1024) {
-    return { error: 'tooWeak' }
-  }
+  const parsed = z.string().min(10).max(1024).safeParse(formData.get('password'))
+  if (!parsed.success) return { error: 'tooWeak' }
+  const password = parsed.data
 
   const supabase = await createSupabaseServerClient({ headers: await authForwardHeaders() })
   const { error } = await supabase.auth.updateUser({ password })

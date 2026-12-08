@@ -2,15 +2,14 @@
 // ativa; editar e excluir conferem o updated_at que a tela viu; quem não vê o financeiro não
 // recebe valor nenhum.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { updateAppointment } from '@/lib/agenda/edit-actions'
 import {
   deleteAppointment,
   getAppointmentDetail,
-  getAppointmentSaleOptions,
-  moveAppointmentToSale,
   setAppointmentSalesOwner,
   setAppointmentStatus,
-  updateAppointment,
-} from '@/lib/agenda/actions'
+} from '@/lib/agenda/panel-actions'
+import { getAppointmentSaleOptions, moveAppointmentToSale } from '@/lib/agenda/sale-link-actions'
 import { INITIAL_APPOINTMENT_STATE } from '@/lib/agenda/schema'
 import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'

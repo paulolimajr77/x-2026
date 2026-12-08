@@ -1,7 +1,7 @@
 // SÓ SERVIDOR. Aparência da clínica ativa, para a casca. A clínica vem de getActiveOrg() (nunca
 // de formulário ou URL) e a leitura é a da sessão: a RLS confere de novo.
 import 'server-only'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { logError } from '@/lib/observability/log-error'
 import { DEFAULT_APPEARANCE, parseAppearance, type Appearance } from './schema'
 
@@ -12,7 +12,7 @@ export const APPEARANCE_COLUMNS = 'theme, accent, font_size, border_width, radiu
  * continua com o padrão.
  */
 export async function loadAppearance(
-  db: Pick<SupabaseClient, 'from'>,
+  db: Pick<AppSupabaseClient, 'from'>,
   orgId: string,
 ): Promise<Appearance> {
   try {

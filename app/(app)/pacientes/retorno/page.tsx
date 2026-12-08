@@ -73,15 +73,15 @@ export default async function ReturnQueuePage({
   const [queue, queueCounts, directory] = await Promise.all([
     db.rpc('return_queue', {
       p_org: org.id,
-      p_professional: params.professional,
+      p_professional: params.professional ?? undefined,
       p_limit: RETURN_PAGE_SIZE,
       p_offset: (params.page - 1) * RETURN_PAGE_SIZE,
-      p_chip: params.view === 'queue' ? params.chip : null,
-      p_query: params.q === '' ? null : params.q,
+      p_chip: params.view === 'queue' ? params.chip : undefined,
+      p_query: params.q === '' ? undefined : params.q,
     }),
     db.rpc('return_queue_counts', {
       p_org: org.id,
-      p_professional: params.professional,
+      p_professional: params.professional ?? undefined,
     }),
     db.rpc('org_directory', { p_org: org.id }),
   ])
@@ -143,7 +143,7 @@ export default async function ReturnQueuePage({
       orgId: org.id,
     })
   }
-  const endedSales = (ended?.data ?? []) as unknown as Parameters<typeof endedServiceId>[0]
+  const endedSales = ended?.data ?? []
 
   const rows: ReturnRow[] = queueRows.map((row) => ({
     id: row.patient_id,

@@ -4,13 +4,15 @@
 // A clínica é a ativa (getOrgForWrite); quem pode importar está em ./access, e o banco confere
 // de novo.
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
 import { logError } from '@/lib/observability/log-error'
 import type { PermissionKey, PermissionScope } from '@/lib/permissions/catalog'
 import { formatPhone } from '@/lib/patients/phone'
 import { createAuditedServerClient } from '@/lib/supabase/server'
-import { getOrgForWrite } from '@/lib/tenancy/write-org'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
+import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
 import { importAllowed } from './access'
@@ -19,7 +21,6 @@ import { ImportFileError, parseSheet } from './parse'
 import { importable, type ImportErrorKey, type ReviewState, type RunState } from './review'
 import { maskTaxId, nameKey, validateRows, type ReviewRow, type ValidateContext } from './validate'
 
-type Client = NonNullable<Awaited<ReturnType<typeof createAuditedServerClient>>>
 type Org = NonNullable<Awaited<ReturnType<typeof getOrgForWrite>>['org']>
 type DbError = { message: string; code?: string }
 type Match = { i: number; tax: boolean; pair: boolean }
@@ -33,8 +34,7 @@ function dbError(error: DbError, orgId: string): ImportErrorKey {
   return 'generic'
 }
 
-async function open(renderedOrgId: string) {
-  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+async function open({ org, refusal }: OrgForWrite) {
   if (!org) return fail(refusal)
   const keys = ['system.import', 'patients.create', 'patients.view'] as const
   const scopes = new Map<PermissionKey, PermissionScope | null>()
@@ -46,7 +46,10 @@ async function open(renderedOrgId: string) {
 }
 
 /** Canais ativos da clínica; os padrões valem pelo nome em qualquer dos dois idiomas. */
-async function loadChannels(client: Client, org: Org): Promise<ValidateContext['channels']> {
+async function loadChannels(
+  client: AppSupabaseClient,
+  org: Org,
+): Promise<ValidateContext['channels']> {
   const { data, error } = await client
     .from('lead_channels')
     .select('id, default_key, name')
@@ -67,14 +70,17 @@ async function loadChannels(client: Client, org: Org): Promise<ValidateContext['
 
 type Analysis = { ok: true; fileName: string; rows: ReviewRow[] }
 
+// O campo "file" do formulário: o arquivo enviado (o tamanho é conferido em analyse).
+const fileField = z.instanceof(File)
+
 /** Lê e classifica o arquivo enviado, já com o que existe na clínica. */
 async function analyse(
-  client: Client,
+  client: AppSupabaseClient,
   org: Org,
-  form: FormData,
+  sent: z.ZodSafeParseResult<File>,
 ): Promise<Analysis | { ok: false; error: ImportErrorKey }> {
-  const file = form.get('file')
-  if (!(file instanceof File)) return fail('invalid_file')
+  if (!sent.success) return fail('invalid_file')
+  const file = sent.data
   // Antes de ler o conteúdo para a memória.
   if (file.size > MAX_FILE_BYTES) return fail('file_too_large')
   try {
@@ -116,9 +122,9 @@ async function analyse(
 }
 
 export async function reviewImport(renderedOrgId: string, form: FormData): Promise<ReviewState> {
-  const opened = await open(renderedOrgId)
+  const opened = await open(await getOrgForWrite(renderedOrgId))
   if (!opened.ok) return opened
-  const analysed = await analyse(opened.client, opened.org, form)
+  const analysed = await analyse(opened.client, opened.org, fileField.safeParse(form.get('file')))
   if (!analysed.ok) return analysed
   return {
     ok: true,
@@ -141,10 +147,10 @@ export async function reviewImport(renderedOrgId: string, form: FormData): Promi
 }
 
 export async function runImport(renderedOrgId: string, form: FormData): Promise<RunState> {
-  const opened = await open(renderedOrgId)
+  const opened = await open(await getOrgForWrite(renderedOrgId))
   if (!opened.ok) return opened
   const { client, org } = opened
-  const analysed = await analyse(client, org, form)
+  const analysed = await analyse(client, org, fileField.safeParse(form.get('file')))
   if (!analysed.ok) return analysed
 
   const { rows, fileName } = analysed

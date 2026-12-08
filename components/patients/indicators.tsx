@@ -6,6 +6,7 @@
 import { CalendarIcon, PlusIcon, RouteIcon, UsersIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
+import { formatCivilDate } from '@/lib/dates'
 import { listHref, type PatientFilter } from '@/lib/patients/list'
 import { RETURN_PATH } from '@/lib/patients/return-queue'
 
@@ -40,9 +41,7 @@ export function PatientIndicators({
 }) {
   const t = useTranslations('patients')
   const locale = useLocale()
-  const month = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(
-    new Date(`${today}T00:00:00Z`),
-  )
+  const month = formatCivilDate(today, locale, 'month')
   const hints = {
     active: t('indicators.activeHint', { total: indicators.registered }),
     needReturn: t('indicators.needReturnHint'),

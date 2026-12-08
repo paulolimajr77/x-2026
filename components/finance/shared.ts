@@ -2,6 +2,7 @@
 // O que as peças do financeiro compartilham: opções vindas do servidor e textos.
 import { useTranslations } from 'next-intl'
 import { useCallback } from 'react'
+import { formatCivilDate } from '@/lib/dates'
 import { authorshipLine } from '@/lib/finance/authorship'
 import type { DefaultCategoryKey, EntryKind } from '@/lib/finance/schema'
 import type { FinanceEntry } from '@/lib/finance/view'
@@ -68,18 +69,11 @@ export const money = (cents: number, { currency, locale }: Money) =>
 
 /** Dia civil 'AAAA-MM-DD' como dia/mês no idioma da clínica. */
 export const shortDay = (day: string, locale: MoneyLocale) =>
-  new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(
-    new Date(`${day}T00:00:00Z`),
-  )
+  formatCivilDate(day, locale, 'dayMonth')
 
 /** Dia civil 'AAAA-MM-DD' completo (dd/mm/aaaa) no idioma da clínica. */
 export const fullDay = (day: string, locale: MoneyLocale) =>
-  new Intl.DateTimeFormat(locale, {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${day}T00:00:00Z`))
+  formatCivilDate(day, locale, 'dayMonthYear')
 
 /** As formas ligadas, mais a que já está gravada (mesmo desligada). */
 export function methodChoices(methods: MethodOption[], current: string | null): MethodOption[] {

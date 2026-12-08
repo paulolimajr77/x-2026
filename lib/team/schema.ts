@@ -30,7 +30,6 @@ export const inviteSchema = z.object({
   collaboratorType: z.enum(COLLABORATOR_TYPES, 'invalidValue'),
   message: trimmed(MESSAGE_MAX, 'tooLong').transform((s) => (s === '' ? null : s)),
 })
-export type InviteInput = z.infer<typeof inviteSchema>
 
 export const memberEditSchema = z.object({
   jobTitle: inviteSchema.shape.jobTitle,

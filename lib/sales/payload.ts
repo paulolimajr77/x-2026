@@ -34,6 +34,20 @@ export class SalePayloadError extends Error {
   }
 }
 
+/** Código da recusa da prévia da venda -> chave de sales.errors. */
+export const SALE_ERROR_KEYS: Record<string, string> = {
+  discount_exceeds_total: 'discountExceedsTotal',
+  installments_mismatch: 'installmentsMismatch',
+  invalid_quantity: 'invalidQuantity',
+  service_not_sold: 'serviceNotSold',
+  term_not_offered: 'termNotOffered',
+  per_session_only_package: 'perSessionOnlyPackage',
+  appointments_exceed_quantity: 'appointmentsExceedQuantity',
+  pack_mismatch: 'packMismatch',
+  pack_required: 'packRequired',
+  discount_not_allowed: 'discountNotAllowed',
+}
+
 export type SaleService = {
   id: string
   singlePriceCents: number

@@ -22,7 +22,6 @@ export const roleSchema = z.object({
     .array(grant, 'invalidValue')
     .refine((list) => new Set(list.map((g) => g.key)).size === list.length, 'invalidValue'),
 })
-export type RoleInput = z.infer<typeof roleSchema>
 
 const text = (fd: FormData, name: string) => {
   const v = fd.get(name)

@@ -137,7 +137,7 @@ test('Nova venda: só os packs cadastrados, o primeiro marcado, sem desconto nem
 })
 
 // Removido na 1.33: "ⓘ do desconto abre ao toque no celular". A venda de pack não tem mais
-// desconto nem ⓘ (a peça PriceBreakdown fica só no plano mensal); o celular da Nova venda de
+// desconto nem ⓘ (a peça PriceBreakdown, sem uso, saiu na 1.40); o celular da Nova venda de
 // pacote é coberto em pack-only.spec.ts.
 
 async function openSchedule(page: Page, patient: string) {

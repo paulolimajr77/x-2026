@@ -1,0 +1,2713 @@
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  public: {
+    Tables: {
+      agenda_blocks: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          ends_at: string
+          id: string
+          organization_id: string
+          professional_user_id: string
+          reason: string | null
+          series_id: string | null
+          starts_at: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          ends_at: string
+          id?: string
+          organization_id: string
+          professional_user_id: string
+          reason?: string | null
+          series_id?: string | null
+          starts_at: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string
+          id?: string
+          organization_id?: string
+          professional_user_id?: string
+          reason?: string | null
+          series_id?: string | null
+          starts_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'agenda_blocks_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      appointment_status_reasons: {
+        Row: {
+          active: boolean
+          applies_cancelled: boolean
+          applies_no_show: boolean
+          created_at: string
+          id: string
+          label: string
+          organization_id: string
+          sort: number
+          system_key: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          applies_cancelled?: boolean
+          applies_no_show?: boolean
+          created_at?: string
+          id?: string
+          label: string
+          organization_id: string
+          sort?: number
+          system_key?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          applies_cancelled?: boolean
+          applies_no_show?: boolean
+          created_at?: string
+          id?: string
+          label?: string
+          organization_id?: string
+          sort?: number
+          system_key?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'appointment_status_reasons_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      appointments: {
+        Row: {
+          charge_kind: string
+          client_request_id: string | null
+          created_at: string
+          created_by: string | null
+          duration_min: number
+          ends_at: string
+          id: string
+          notes: string | null
+          organization_id: string
+          patient_id: string
+          price_cents: number | null
+          price_changed_at: string | null
+          price_changed_by: string | null
+          price_note: string | null
+          professional_user_id: string
+          room_id: string | null
+          sale_id: string | null
+          sales_owner_user_id: string | null
+          service_id: string
+          starts_at: string
+          status: string
+          status_changed_at: string | null
+          status_changed_by: string | null
+          status_changed_origin: string | null
+          status_reason: string | null
+          status_reason_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          charge_kind: string
+          client_request_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          duration_min: number
+          ends_at: string
+          id?: string
+          notes?: string | null
+          organization_id: string
+          patient_id: string
+          price_cents?: number | null
+          price_changed_at?: string | null
+          price_changed_by?: string | null
+          price_note?: string | null
+          professional_user_id: string
+          room_id?: string | null
+          sale_id?: string | null
+          sales_owner_user_id?: string | null
+          service_id: string
+          starts_at: string
+          status?: string
+          status_changed_at?: string | null
+          status_changed_by?: string | null
+          status_changed_origin?: string | null
+          status_reason?: string | null
+          status_reason_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          charge_kind?: string
+          client_request_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          duration_min?: number
+          ends_at?: string
+          id?: string
+          notes?: string | null
+          organization_id?: string
+          patient_id?: string
+          price_cents?: number | null
+          price_changed_at?: string | null
+          price_changed_by?: string | null
+          price_note?: string | null
+          professional_user_id?: string
+          room_id?: string | null
+          sale_id?: string | null
+          sales_owner_user_id?: string | null
+          service_id?: string
+          starts_at?: string
+          status?: string
+          status_changed_at?: string | null
+          status_changed_by?: string | null
+          status_changed_origin?: string | null
+          status_reason?: string | null
+          status_reason_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'appointments_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'appointments_patient_id_organization_id_fkey'
+            columns: ['patient_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'patients'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'appointments_room_id_organization_id_fkey'
+            columns: ['room_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'rooms'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'appointments_sale_fkey'
+            columns: ['sale_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'sales'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'appointments_service_id_organization_id_fkey'
+            columns: ['service_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'services'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'appointments_status_reason_fk'
+            columns: ['status_reason_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'appointment_status_reasons'
+            referencedColumns: ['id', 'organization_id']
+          },
+        ]
+      }
+      business_hours: {
+        Row: {
+          closes_at: string | null
+          is_open: boolean
+          opens_at: string | null
+          organization_id: string
+          weekday: number
+        }
+        ComputedFields: never
+        Insert: {
+          closes_at?: string | null
+          is_open?: boolean
+          opens_at?: string | null
+          organization_id: string
+          weekday: number
+        }
+        Update: {
+          closes_at?: string | null
+          is_open?: boolean
+          opens_at?: string | null
+          organization_id?: string
+          weekday?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'business_hours_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      clinic_appearance: {
+        Row: {
+          accent: string
+          border_width: string
+          font_size: string
+          organization_id: string
+          radius: string
+          theme: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accent?: string
+          border_width?: string
+          font_size?: string
+          organization_id: string
+          radius?: string
+          theme?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          accent?: string
+          border_width?: string
+          font_size?: string
+          organization_id?: string
+          radius?: string
+          theme?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'clinic_appearance_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: true
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      clinic_holidays: {
+        Row: {
+          day: number | null
+          holiday_key: string | null
+          id: string
+          kind: string
+          month: number | null
+          name: string | null
+          organization_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day?: number | null
+          holiday_key?: string | null
+          id?: string
+          kind: string
+          month?: number | null
+          name?: string | null
+          organization_id: string
+        }
+        Update: {
+          day?: number | null
+          holiday_key?: string | null
+          id?: string
+          kind?: string
+          month?: number | null
+          name?: string | null
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'clinic_holidays_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      clinic_profiles: {
+        Row: {
+          account_type: string
+          city: string | null
+          complement: string | null
+          district: string | null
+          email: string | null
+          facebook: string | null
+          instagram: string | null
+          legal_name: string | null
+          legal_rep_email: string | null
+          legal_rep_name: string | null
+          legal_rep_phone_e164: string | null
+          legal_rep_role: string | null
+          legal_rep_tax_id: string | null
+          linkedin: string | null
+          organization_id: string
+          phone_e164: string | null
+          postal_code: string | null
+          specialties: string[]
+          state: string | null
+          street: string | null
+          street_number: string | null
+          tax_id: string | null
+          team_size: string | null
+          tiktok: string | null
+          trade_name: string | null
+          updated_at: string
+          updated_by: string | null
+          website: string | null
+          youtube: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_type?: string
+          city?: string | null
+          complement?: string | null
+          district?: string | null
+          email?: string | null
+          facebook?: string | null
+          instagram?: string | null
+          legal_name?: string | null
+          legal_rep_email?: string | null
+          legal_rep_name?: string | null
+          legal_rep_phone_e164?: string | null
+          legal_rep_role?: string | null
+          legal_rep_tax_id?: string | null
+          linkedin?: string | null
+          organization_id: string
+          phone_e164?: string | null
+          postal_code?: string | null
+          specialties?: string[]
+          state?: string | null
+          street?: string | null
+          street_number?: string | null
+          tax_id?: string | null
+          team_size?: string | null
+          tiktok?: string | null
+          trade_name?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          website?: string | null
+          youtube?: string | null
+        }
+        Update: {
+          account_type?: string
+          city?: string | null
+          complement?: string | null
+          district?: string | null
+          email?: string | null
+          facebook?: string | null
+          instagram?: string | null
+          legal_name?: string | null
+          legal_rep_email?: string | null
+          legal_rep_name?: string | null
+          legal_rep_phone_e164?: string | null
+          legal_rep_role?: string | null
+          legal_rep_tax_id?: string | null
+          linkedin?: string | null
+          organization_id?: string
+          phone_e164?: string | null
+          postal_code?: string | null
+          specialties?: string[]
+          state?: string | null
+          street?: string | null
+          street_number?: string | null
+          tax_id?: string | null
+          team_size?: string | null
+          tiktok?: string | null
+          trade_name?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          website?: string | null
+          youtube?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'clinic_profiles_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: true
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      finance_categories: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          default_key: string | null
+          id: string
+          kind: string
+          name: string | null
+          organization_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          default_key?: string | null
+          id?: string
+          kind: string
+          name?: string | null
+          organization_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          default_key?: string | null
+          id?: string
+          kind?: string
+          name?: string | null
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'finance_categories_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      finance_entries: {
+        Row: {
+          amount_cents: number
+          appointment_id: string | null
+          category_id: string
+          client_request_id: string | null
+          created_at: string
+          created_by: string | null
+          created_origin: string | null
+          description: string
+          due_date: string
+          id: string
+          installment_count: number | null
+          installment_number: number | null
+          kind: string
+          notes: string | null
+          organization_id: string
+          paid_at: string | null
+          paid_by: string | null
+          paid_method: string | null
+          paid_origin: string | null
+          patient_id: string | null
+          planned_method: string | null
+          recurrence_group_id: string | null
+          recurrence_interval: string | null
+          recurrence_kind: string
+          request_seq: number | null
+          sale_id: string | null
+          status: string
+          supplier_name: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          appointment_id?: string | null
+          category_id: string
+          client_request_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_origin?: string | null
+          description: string
+          due_date: string
+          id?: string
+          installment_count?: number | null
+          installment_number?: number | null
+          kind: string
+          notes?: string | null
+          organization_id: string
+          paid_at?: string | null
+          paid_by?: string | null
+          paid_method?: string | null
+          paid_origin?: string | null
+          patient_id?: string | null
+          planned_method?: string | null
+          recurrence_group_id?: string | null
+          recurrence_interval?: string | null
+          recurrence_kind?: string
+          request_seq?: number | null
+          sale_id?: string | null
+          status?: string
+          supplier_name?: string | null
+          updated_at?: string
+        }
+        Update: {
+          amount_cents?: number
+          appointment_id?: string | null
+          category_id?: string
+          client_request_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_origin?: string | null
+          description?: string
+          due_date?: string
+          id?: string
+          installment_count?: number | null
+          installment_number?: number | null
+          kind?: string
+          notes?: string | null
+          organization_id?: string
+          paid_at?: string | null
+          paid_by?: string | null
+          paid_method?: string | null
+          paid_origin?: string | null
+          patient_id?: string | null
+          planned_method?: string | null
+          recurrence_group_id?: string | null
+          recurrence_interval?: string | null
+          recurrence_kind?: string
+          request_seq?: number | null
+          sale_id?: string | null
+          status?: string
+          supplier_name?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'finance_entries_appointment_id_organization_id_fkey'
+            columns: ['appointment_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'appointments'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'finance_entries_category_id_organization_id_kind_fkey'
+            columns: ['category_id', 'organization_id', 'kind']
+            isOneToOne: false
+            referencedRelation: 'finance_categories'
+            referencedColumns: ['id', 'organization_id', 'kind']
+          },
+          {
+            foreignKeyName: 'finance_entries_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'finance_entries_patient_id_organization_id_fkey'
+            columns: ['patient_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'patients'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'finance_entries_sale_fkey'
+            columns: ['sale_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'sales'
+            referencedColumns: ['id', 'organization_id']
+          },
+        ]
+      }
+      import_jobs: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          file_name: string
+          id: string
+          organization_id: string
+          rows_error: number
+          rows_imported: number
+          rows_skipped: number
+          rows_total: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          file_name: string
+          id?: string
+          organization_id: string
+          rows_error: number
+          rows_imported: number
+          rows_skipped: number
+          rows_total: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          file_name?: string
+          id?: string
+          organization_id?: string
+          rows_error?: number
+          rows_imported?: number
+          rows_skipped?: number
+          rows_total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'import_jobs_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      insurances: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+          organization_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name: string
+          organization_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'insurances_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      lead_channels: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          default_key: string | null
+          id: string
+          name: string | null
+          organization_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          default_key?: string | null
+          id?: string
+          name?: string | null
+          organization_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          default_key?: string | null
+          id?: string
+          name?: string | null
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'lead_channels_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      memberships: {
+        Row: {
+          agenda_color: string
+          agenda_default_view: string
+          collaborator_type: string
+          council: string | null
+          council_number: string | null
+          created_at: string
+          deactivated_at: string | null
+          id: string
+          invite_message: string | null
+          invited_at: string | null
+          invited_by: string | null
+          job_title: string | null
+          organization_id: string
+          role_id: string | null
+          specialty: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          agenda_color: string
+          agenda_default_view?: string
+          collaborator_type: string
+          council?: string | null
+          council_number?: string | null
+          created_at?: string
+          deactivated_at?: string | null
+          id?: string
+          invite_message?: string | null
+          invited_at?: string | null
+          invited_by?: string | null
+          job_title?: string | null
+          organization_id: string
+          role_id?: string | null
+          specialty?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          agenda_color?: string
+          agenda_default_view?: string
+          collaborator_type?: string
+          council?: string | null
+          council_number?: string | null
+          created_at?: string
+          deactivated_at?: string | null
+          id?: string
+          invite_message?: string | null
+          invited_at?: string | null
+          invited_by?: string | null
+          job_title?: string | null
+          organization_id?: string
+          role_id?: string | null
+          specialty?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'memberships_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'memberships_role_same_org_fkey'
+            columns: ['role_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'roles'
+            referencedColumns: ['id', 'organization_id']
+          },
+        ]
+      }
+      org_modules: {
+        Row: {
+          ai_allowance_cents: number | null
+          enabled: boolean
+          module_key: string
+          organization_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          ai_allowance_cents?: number | null
+          enabled: boolean
+          module_key: string
+          organization_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          ai_allowance_cents?: number | null
+          enabled?: boolean
+          module_key?: string
+          organization_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'org_modules_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      org_payment_methods: {
+        Row: {
+          accepted: boolean
+          method_key: string
+          name: string | null
+          organization_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted?: boolean
+          method_key: string
+          name?: string | null
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          accepted?: boolean
+          method_key?: string
+          name?: string | null
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'org_payment_methods_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      org_settings: {
+        Row: {
+          hours_confirmed_at: string | null
+          import_skipped_at: string | null
+          organization_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          hours_confirmed_at?: string | null
+          import_skipped_at?: string | null
+          organization_id: string
+        }
+        Update: {
+          hours_confirmed_at?: string | null
+          import_skipped_at?: string | null
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'org_settings_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: true
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      organizations: {
+        Row: {
+          ai_monthly_allowance_cents: number | null
+          country: string
+          created_at: string
+          currency: string
+          currency_locked_at: string | null
+          id: string
+          locale: string
+          max_users: number
+          name: string
+          slug: string
+          status: string
+          timezone: string
+        }
+        ComputedFields: never
+        Insert: {
+          ai_monthly_allowance_cents?: number | null
+          country: string
+          created_at?: string
+          currency: string
+          currency_locked_at?: string | null
+          id?: string
+          locale: string
+          max_users?: number
+          name: string
+          slug: string
+          status?: string
+          timezone: string
+        }
+        Update: {
+          ai_monthly_allowance_cents?: number | null
+          country?: string
+          created_at?: string
+          currency?: string
+          currency_locked_at?: string | null
+          id?: string
+          locale?: string
+          max_users?: number
+          name?: string
+          slug?: string
+          status?: string
+          timezone?: string
+        }
+        Relationships: []
+      }
+      patient_contact_logs: {
+        Row: {
+          channel: string
+          contacted_at: string
+          created_by: string | null
+          id: string
+          organization_id: string
+          outcome: string | null
+          patient_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel: string
+          contacted_at?: string
+          created_by?: string | null
+          id?: string
+          organization_id: string
+          outcome?: string | null
+          patient_id: string
+        }
+        Update: {
+          channel?: string
+          contacted_at?: string
+          created_by?: string | null
+          id?: string
+          organization_id?: string
+          outcome?: string | null
+          patient_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'patient_contact_logs_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'patient_contact_logs_patient_id_organization_id_fkey'
+            columns: ['patient_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'patients'
+            referencedColumns: ['id', 'organization_id']
+          },
+        ]
+      }
+      patient_intake_links: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          organization_id: string
+          patient_id: string
+          revoked_at: string | null
+          token_sha256: string
+          used_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          expires_at: string
+          id?: string
+          organization_id: string
+          patient_id: string
+          revoked_at?: string | null
+          token_sha256: string
+          used_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          organization_id?: string
+          patient_id?: string
+          revoked_at?: string | null
+          token_sha256?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'patient_intake_links_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'patient_intake_links_patient_id_organization_id_fkey'
+            columns: ['patient_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'patients'
+            referencedColumns: ['id', 'organization_id']
+          },
+        ]
+      }
+      patients: {
+        Row: {
+          archived_at: string | null
+          auto_messages_blocked_reason: string | null
+          billing_birth_date: string | null
+          billing_email: string | null
+          billing_kind: string
+          billing_name: string | null
+          billing_phone_e164: string | null
+          billing_tax_id: string | null
+          birth_date: string | null
+          chief_complaint: string | null
+          city: string | null
+          complement: string | null
+          created_at: string
+          created_by: string | null
+          district: string | null
+          email: string | null
+          emergency_name: string | null
+          emergency_phone_e164: string | null
+          full_name: string
+          gender: string
+          guardian_consent_at: string | null
+          id: string
+          insurance_id: string | null
+          insurance_number: string | null
+          next_contact_on: string | null
+          occupation: string | null
+          organization_id: string
+          origin_channel_id: string | null
+          phone_e164: string | null
+          postal_code: string | null
+          preferred_name: string | null
+          referred_by_patient_id: string | null
+          responsible_patient_id: string | null
+          responsible_relationship: string | null
+          state: string | null
+          status: string
+          street: string | null
+          street_number: string | null
+          tax_id: string | null
+          updated_at: string
+          uses_social_name: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          auto_messages_blocked_reason?: string | null
+          billing_birth_date?: string | null
+          billing_email?: string | null
+          billing_kind?: string
+          billing_name?: string | null
+          billing_phone_e164?: string | null
+          billing_tax_id?: string | null
+          birth_date?: string | null
+          chief_complaint?: string | null
+          city?: string | null
+          complement?: string | null
+          created_at?: string
+          created_by?: string | null
+          district?: string | null
+          email?: string | null
+          emergency_name?: string | null
+          emergency_phone_e164?: string | null
+          full_name: string
+          gender?: string
+          guardian_consent_at?: string | null
+          id?: string
+          insurance_id?: string | null
+          insurance_number?: string | null
+          next_contact_on?: string | null
+          occupation?: string | null
+          organization_id: string
+          origin_channel_id?: string | null
+          phone_e164?: string | null
+          postal_code?: string | null
+          preferred_name?: string | null
+          referred_by_patient_id?: string | null
+          responsible_patient_id?: string | null
+          responsible_relationship?: string | null
+          state?: string | null
+          status?: string
+          street?: string | null
+          street_number?: string | null
+          tax_id?: string | null
+          updated_at?: string
+          uses_social_name?: boolean
+        }
+        Update: {
+          archived_at?: string | null
+          auto_messages_blocked_reason?: string | null
+          billing_birth_date?: string | null
+          billing_email?: string | null
+          billing_kind?: string
+          billing_name?: string | null
+          billing_phone_e164?: string | null
+          billing_tax_id?: string | null
+          birth_date?: string | null
+          chief_complaint?: string | null
+          city?: string | null
+          complement?: string | null
+          created_at?: string
+          created_by?: string | null
+          district?: string | null
+          email?: string | null
+          emergency_name?: string | null
+          emergency_phone_e164?: string | null
+          full_name?: string
+          gender?: string
+          guardian_consent_at?: string | null
+          id?: string
+          insurance_id?: string | null
+          insurance_number?: string | null
+          next_contact_on?: string | null
+          occupation?: string | null
+          organization_id?: string
+          origin_channel_id?: string | null
+          phone_e164?: string | null
+          postal_code?: string | null
+          preferred_name?: string | null
+          referred_by_patient_id?: string | null
+          responsible_patient_id?: string | null
+          responsible_relationship?: string | null
+          state?: string | null
+          status?: string
+          street?: string | null
+          street_number?: string | null
+          tax_id?: string | null
+          updated_at?: string
+          uses_social_name?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'patients_insurance_id_organization_id_fkey'
+            columns: ['insurance_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'insurances'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'patients_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'patients_origin_channel_id_organization_id_fkey'
+            columns: ['origin_channel_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'lead_channels'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'patients_referred_by_patient_id_organization_id_fkey'
+            columns: ['referred_by_patient_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'patients'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'patients_responsible_patient_id_organization_id_fkey'
+            columns: ['responsible_patient_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'patients'
+            referencedColumns: ['id', 'organization_id']
+          },
+        ]
+      }
+      permission_catalog: {
+        Row: {
+          area: string
+          depends_on: string[]
+          has_scope: boolean
+          key: string
+          label_key: string
+          levels: string[] | null
+          restricted: boolean
+          sort: number
+        }
+        ComputedFields: never
+        Insert: {
+          area: string
+          depends_on?: string[]
+          has_scope?: boolean
+          key: string
+          label_key: string
+          levels?: string[] | null
+          restricted?: boolean
+          sort: number
+        }
+        Update: {
+          area?: string
+          depends_on?: string[]
+          has_scope?: boolean
+          key?: string
+          label_key?: string
+          levels?: string[] | null
+          restricted?: boolean
+          sort?: number
+        }
+        Relationships: []
+      }
+      platform_admins: {
+        Row: {
+          granted_at: string
+          granted_by: string | null
+          reason: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          granted_at?: string
+          granted_by?: string | null
+          reason: string
+          user_id: string
+        }
+        Update: {
+          granted_at?: string
+          granted_by?: string | null
+          reason?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      role_permissions: {
+        Row: {
+          created_at: string
+          level: string | null
+          organization_id: string
+          permission_key: string
+          role_id: string
+          scope: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          level?: string | null
+          organization_id: string
+          permission_key: string
+          role_id: string
+          scope?: string | null
+        }
+        Update: {
+          created_at?: string
+          level?: string | null
+          organization_id?: string
+          permission_key?: string
+          role_id?: string
+          scope?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'role_permissions_permission_key_fkey'
+            columns: ['permission_key']
+            isOneToOne: false
+            referencedRelation: 'permission_catalog'
+            referencedColumns: ['key']
+          },
+          {
+            foreignKeyName: 'role_permissions_role_id_organization_id_fkey'
+            columns: ['role_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'roles'
+            referencedColumns: ['id', 'organization_id']
+          },
+        ]
+      }
+      roles: {
+        Row: {
+          audience: string
+          created_at: string
+          description: string | null
+          id: string
+          is_protected: boolean
+          name: string
+          organization_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          audience?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_protected?: boolean
+          name: string
+          organization_id: string
+        }
+        Update: {
+          audience?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_protected?: boolean
+          name?: string
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'roles_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      rooms: {
+        Row: {
+          archived_at: string | null
+          capacity: number | null
+          created_at: string
+          description: string | null
+          icon: string
+          id: string
+          name: string
+          organization_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          capacity?: number | null
+          created_at?: string
+          description?: string | null
+          icon?: string
+          id?: string
+          name: string
+          organization_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          capacity?: number | null
+          created_at?: string
+          description?: string | null
+          icon?: string
+          id?: string
+          name?: string
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'rooms_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      sale_adjustments: {
+        Row: {
+          actor_user_id: string | null
+          after: NonNullable<Json>
+          before: NonNullable<Json>
+          created_at: string
+          id: string
+          kind: string
+          organization_id: string
+          origin: string
+          reason: string
+          sale_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_user_id?: string | null
+          after: NonNullable<Json>
+          before: NonNullable<Json>
+          created_at?: string
+          id?: string
+          kind: string
+          organization_id: string
+          origin: string
+          reason: string
+          sale_id: string
+        }
+        Update: {
+          actor_user_id?: string | null
+          after?: NonNullable<Json>
+          before?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          kind?: string
+          organization_id?: string
+          origin?: string
+          reason?: string
+          sale_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'sale_adjustments_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'sale_adjustments_sale_id_organization_id_fkey'
+            columns: ['sale_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'sales'
+            referencedColumns: ['id', 'organization_id']
+          },
+        ]
+      }
+      sales: {
+        Row: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          client_request_id: string
+          created_at: string
+          created_by: string | null
+          discount_cents: number
+          full_price_cents: number
+          id: string
+          kind: string
+          organization_id: string
+          patient_id: string
+          payment_method: string | null
+          payment_mode: string
+          period_end: string | null
+          period_start: string | null
+          plan_months: number | null
+          professional_user_id: string | null
+          quantity: number
+          sales_owner_user_id: string | null
+          service_id: string
+          service_pack_id: string | null
+          sold_on: string
+          total_cents: number
+          unit_price_cents: number
+          updated_at: string
+          valid_until: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          client_request_id: string
+          created_at?: string
+          created_by?: string | null
+          discount_cents: number
+          full_price_cents: number
+          id?: string
+          kind: string
+          organization_id: string
+          patient_id: string
+          payment_method?: string | null
+          payment_mode: string
+          period_end?: string | null
+          period_start?: string | null
+          plan_months?: number | null
+          professional_user_id?: string | null
+          quantity: number
+          sales_owner_user_id?: string | null
+          service_id: string
+          service_pack_id?: string | null
+          sold_on: string
+          total_cents: number
+          unit_price_cents: number
+          updated_at?: string
+          valid_until?: string | null
+        }
+        Update: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          client_request_id?: string
+          created_at?: string
+          created_by?: string | null
+          discount_cents?: number
+          full_price_cents?: number
+          id?: string
+          kind?: string
+          organization_id?: string
+          patient_id?: string
+          payment_method?: string | null
+          payment_mode?: string
+          period_end?: string | null
+          period_start?: string | null
+          plan_months?: number | null
+          professional_user_id?: string | null
+          quantity?: number
+          sales_owner_user_id?: string | null
+          service_id?: string
+          service_pack_id?: string | null
+          sold_on?: string
+          total_cents?: number
+          unit_price_cents?: number
+          updated_at?: string
+          valid_until?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'sales_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'sales_patient_id_organization_id_fkey'
+            columns: ['patient_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'patients'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'sales_service_id_organization_id_fkey'
+            columns: ['service_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'services'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'sales_service_pack_fkey'
+            columns: ['service_pack_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'service_packs'
+            referencedColumns: ['id', 'organization_id']
+          },
+        ]
+      }
+      service_pack_prices: {
+        Row: {
+          created_at: string
+          organization_id: string
+          pack_id: string
+          total_cents: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          organization_id: string
+          pack_id: string
+          total_cents: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          organization_id?: string
+          pack_id?: string
+          total_cents?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'service_pack_prices_pack_id_organization_id_fkey'
+            columns: ['pack_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'service_packs'
+            referencedColumns: ['id', 'organization_id']
+          },
+        ]
+      }
+      service_package_tiers: {
+        Row: {
+          id: string
+          min_qty: number
+          organization_id: string
+          service_id: string
+          unit_price_cents: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          min_qty: number
+          organization_id: string
+          service_id: string
+          unit_price_cents: number
+        }
+        Update: {
+          id?: string
+          min_qty?: number
+          organization_id?: string
+          service_id?: string
+          unit_price_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'service_package_tiers_service_id_organization_id_fkey'
+            columns: ['service_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'services'
+            referencedColumns: ['id', 'organization_id']
+          },
+        ]
+      }
+      service_packs: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          organization_id: string
+          service_id: string
+          sessions: number
+          sort: number
+          total_cents: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          organization_id: string
+          service_id: string
+          sessions: number
+          sort?: number
+          total_cents: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          organization_id?: string
+          service_id?: string
+          sessions?: number
+          sort?: number
+          total_cents?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'service_packs_service_id_organization_id_fkey'
+            columns: ['service_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'services'
+            referencedColumns: ['id', 'organization_id']
+          },
+        ]
+      }
+      service_plan_terms: {
+        Row: {
+          monthly_price_cents: number
+          months: number
+          organization_id: string
+          service_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          monthly_price_cents: number
+          months: number
+          organization_id: string
+          service_id: string
+        }
+        Update: {
+          monthly_price_cents?: number
+          months?: number
+          organization_id?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'service_plan_terms_service_id_organization_id_fkey'
+            columns: ['service_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'services'
+            referencedColumns: ['id', 'organization_id']
+          },
+        ]
+      }
+      service_professionals: {
+        Row: {
+          created_at: string
+          organization_id: string
+          service_id: string
+          single_price_cents: number | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          organization_id: string
+          service_id: string
+          single_price_cents?: number | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          organization_id?: string
+          service_id?: string
+          single_price_cents?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'service_professionals_service_id_organization_id_fkey'
+            columns: ['service_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'services'
+            referencedColumns: ['id', 'organization_id']
+          },
+        ]
+      }
+      services: {
+        Row: {
+          created_at: string
+          description: string | null
+          duration_min: number
+          id: string
+          is_group_class: boolean
+          name: string
+          organization_id: string
+          package_discount_enabled: boolean
+          plan_sessions_per_week: number | null
+          sells_package: boolean
+          sells_plan: boolean
+          sells_single: boolean
+          single_price_cents: number | null
+          status: string
+          updated_at: string
+          vat_exemption_reason: string | null
+          vat_mode: string | null
+          vat_rate_bp: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          duration_min: number
+          id?: string
+          is_group_class?: boolean
+          name: string
+          organization_id: string
+          package_discount_enabled?: boolean
+          plan_sessions_per_week?: number | null
+          sells_package?: boolean
+          sells_plan?: boolean
+          sells_single?: boolean
+          single_price_cents?: number | null
+          status?: string
+          updated_at?: string
+          vat_exemption_reason?: string | null
+          vat_mode?: string | null
+          vat_rate_bp?: number | null
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          duration_min?: number
+          id?: string
+          is_group_class?: boolean
+          name?: string
+          organization_id?: string
+          package_discount_enabled?: boolean
+          plan_sessions_per_week?: number | null
+          sells_package?: boolean
+          sells_plan?: boolean
+          sells_single?: boolean
+          single_price_cents?: number | null
+          status?: string
+          updated_at?: string
+          vat_exemption_reason?: string | null
+          vat_mode?: string | null
+          vat_rate_bp?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'services_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      user_profiles: {
+        Row: {
+          birth_date: string | null
+          city: string | null
+          complement: string | null
+          district: string | null
+          emergency_name: string | null
+          emergency_phone_e164: string | null
+          full_name: string
+          phone_e164: string | null
+          postal_code: string | null
+          preferred_name: string | null
+          state: string | null
+          street: string | null
+          street_number: string | null
+          tax_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          birth_date?: string | null
+          city?: string | null
+          complement?: string | null
+          district?: string | null
+          emergency_name?: string | null
+          emergency_phone_e164?: string | null
+          full_name: string
+          phone_e164?: string | null
+          postal_code?: string | null
+          preferred_name?: string | null
+          state?: string | null
+          street?: string | null
+          street_number?: string | null
+          tax_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          birth_date?: string | null
+          city?: string | null
+          complement?: string | null
+          district?: string | null
+          emergency_name?: string | null
+          emergency_phone_e164?: string | null
+          full_name?: string
+          phone_e164?: string | null
+          postal_code?: string | null
+          preferred_name?: string | null
+          state?: string | null
+          street?: string | null
+          street_number?: string | null
+          tax_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      activate_my_invitation: { Args: { p_org: string }; Returns: number }
+      adjust_sale: {
+        Args: {
+          p_expected_updated_at: string
+          p_org: string
+          p_quantity: number
+          p_reason: string
+          p_sale_id: string
+          p_total_cents: number
+        }
+        Returns: string
+      }
+      agenda_day_counts: {
+        Args: { p_from: string; p_org: string; p_to: string }
+        Returns: {
+          appointments: number
+          day: string
+        }[]
+      }
+      allow_email_request: { Args: { p_email_sha256: string; p_kind: string }; Returns: boolean }
+      appointment_charge_status: {
+        Args: { p_appointment_id: string; p_org: string }
+        Returns: string
+      }
+      appointment_prices: {
+        Args: { p_ids: string[]; p_org: string }
+        Returns: {
+          id: string
+          price_cents: number
+          price_changed_at: string
+          price_changed_by: string
+          price_note: string
+        }[]
+      }
+      appointment_sale_options: {
+        Args: { p_appointment_id: string; p_org: string }
+        Returns: {
+          kind: string
+          payment_mode: string
+          period_end: string
+          quantity: number
+          remaining: number
+          sale_id: string
+          sold_on: string
+          unit_price_cents: number
+          unscheduled: number
+          valid_until: string
+        }[]
+      }
+      archive_patient_cancelling: {
+        Args: {
+          p_expected: number
+          p_org: string
+          p_patient_id: string
+          p_reason: string
+          p_seen: string
+        }
+        Returns: number
+      }
+      archived_patient_ids: { Args: { p_ids: string[]; p_org: string }; Returns: string[] }
+      auth_failure_note: { Args: { p_email_sha256: string }; Returns: boolean }
+      cancel_sale: {
+        Args: { p_org: string; p_reason: string; p_sale_id: string }
+        Returns: undefined
+      }
+      change_sale_professional: {
+        Args: {
+          p_expected_updated_at: string
+          p_new_total_cents: number
+          p_new_user: string
+          p_org: string
+          p_reason: string
+          p_sale_id: string
+        }
+        Returns: string
+      }
+      charge_options: {
+        Args: { p_day: string; p_org: string; p_patient_id: string; p_service_id: string }
+        Returns: {
+          kind: string
+          period_end: string
+          professional_user_id: string
+          quantity: number
+          remaining: number
+          sale_id: string
+          sales_owner_user_id: string
+          sold_on: string
+          unscheduled: number
+          valid_until: string
+        }[]
+      }
+      confirm_business_hours: { Args: { p_org: string }; Returns: undefined }
+      create_agenda_blocks: { Args: { p_blocks: Json; p_org: string }; Returns: number }
+      create_appointment: { Args: { p_appointment: Json; p_org: string }; Returns: string }
+      create_finance_entries: {
+        Args: { p_entries: Json; p_org: string; p_request_id: string }
+        Returns: string[]
+      }
+      create_intake_link: {
+        Args: { p_org: string; p_patient_id: string; p_token_sha256: string }
+        Returns: string
+      }
+      delete_agenda_series: { Args: { p_org: string; p_series: string }; Returns: number }
+      delete_role: { Args: { p_org: string; p_role_id: string }; Returns: undefined }
+      email_settings_for_send: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          api_key_ciphertext: string
+          from_email: string
+          from_name: string
+          provider: string
+          reply_to: string
+        }[]
+      }
+      end_my_session: { Args: { p_session_id: string }; Returns: undefined }
+      ending_sales: {
+        Args: { p_org: string; p_today: string }
+        Returns: {
+          kind: string
+          patient_id: string
+          patient_name: string
+          period_end: string
+          quantity: number
+          remaining: number
+          sale_id: string
+          service_name: string
+          valid_until: string
+        }[]
+      }
+      finance_earlier_overdue: {
+        Args: { p_month: string; p_org: string }
+        Returns: {
+          kind: string
+          oldest_due: string
+          overdue_count: number
+          total_cents: number
+        }[]
+      }
+      finance_entry_contact: {
+        Args: { p_entry_id: string; p_org: string }
+        Returns: {
+          first_name: string
+          phone_e164: string
+        }[]
+      }
+      finance_month_summary: {
+        Args: { p_month: string; p_org: string }
+        Returns: {
+          overdue_count: number
+          overdue_payable_cents: number
+          overdue_receivable_cents: number
+          payable_cents: number
+          receivable_cents: number
+          result_cents: number
+        }[]
+      }
+      finance_patient_labels: {
+        Args: { p_ids: string[]; p_org: string }
+        Returns: {
+          full_name: string
+          id: string
+        }[]
+      }
+      finance_receipt: { Args: { p_entry_id: string; p_org: string }; Returns: Json }
+      find_patients_by_phone: {
+        Args: { p_org: string; p_phone: string }
+        Returns: {
+          full_name: string
+          id: string
+          responsible_patient_id: string
+        }[]
+      }
+      has_module: { Args: { p_key: string; p_org: string }; Returns: boolean }
+      has_permission: { Args: { p_key: string; p_org: string }; Returns: boolean }
+      import_existing_patients: { Args: { p_org: string; p_rows: Json }; Returns: Json }
+      import_patients: { Args: { p_job: Json; p_org: string; p_rows: Json }; Returns: string }
+      intake_link_lookup: {
+        Args: { p_token_sha256: string }
+        Returns: {
+          clinic_name: string
+          country: string
+          locale: string
+          state: string
+          timezone: string
+        }[]
+      }
+      intake_link_submit: { Args: { p_data: Json; p_token_sha256: string }; Returns: undefined }
+      intake_rate_note: { Args: { p_ip_sha256: string }; Returns: boolean }
+      is_clinic_admin: { Args: { p_org: string }; Returns: boolean }
+      log_auth_event: {
+        Args: { p_action: string; p_email: string; p_metadata: Json; p_user_id?: string }
+        Returns: undefined
+      }
+      log_event: {
+        Args: {
+          p_action: string
+          p_entity: string
+          p_entity_id: string
+          p_metadata: Json
+          p_org: string
+          p_patient_id: string
+        }
+        Returns: undefined
+      }
+      log_patient_contact: {
+        Args: { p_channel: string; p_org: string; p_outcome: string; p_patient_id: string }
+        Returns: string
+      }
+      mark_entry_paid: {
+        Args: { p_entry_id: string; p_method: string; p_org: string; p_paid_at: string }
+        Returns: undefined
+      }
+      member_names: {
+        Args: { p_org: string; p_user_ids: string[] }
+        Returns: {
+          active: boolean
+          name: string
+          user_id: string
+        }[]
+      }
+      move_appointment_to_sale: {
+        Args: {
+          p_appointment_id: string
+          p_org: string
+          p_sale_id: string
+          p_seen_updated_at?: string
+        }
+        Returns: undefined
+      }
+      my_permissions: {
+        Args: { p_org: string }
+        Returns: {
+          level: string
+          permission_key: string
+          scope: string
+        }[]
+      }
+      my_sessions: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          id: string
+          ip: string
+          is_current: boolean
+          updated_at: string
+          user_agent: string
+        }[]
+      }
+      org_directory: {
+        Args: { p_org: string }
+        Returns: {
+          agenda_color: string
+          collaborator_type: string
+          display_name: string
+          job_title: string
+          status: string
+          user_id: string
+        }[]
+      }
+      patient_indicators: {
+        Args: { p_org: string }
+        Returns: {
+          active: number
+          need_return: number
+          new_this_month: number
+          registered: number
+          with_appointments: number
+          with_upcoming: number
+        }[]
+      }
+      patient_labels: {
+        Args: { p_ids: string[]; p_org: string }
+        Returns: {
+          full_name: string
+          id: string
+          phone_e164: string
+          preferred_name: string
+        }[]
+      }
+      patient_list: {
+        Args: {
+          p_filter: string
+          p_limit: number
+          p_offset: number
+          p_org: string
+          p_query: string
+        }
+        Returns: {
+          email: string
+          full_name: string
+          has_appointments: boolean
+          has_overdue: boolean
+          id: string
+          last_visit_at: string
+          needs_return: boolean
+          phone_e164: string
+          plan_kind: string
+          plan_name: string
+          plan_others: number
+          plan_quantity: number
+          plan_sold_on: string
+          preferred_name: string
+          sessions_remaining: number
+          sessions_total: number
+          status: string
+          total_count: number
+        }[]
+      }
+      patient_sales: {
+        Args: { p_org: string; p_patient_id: string }
+        Returns: {
+          kind: string
+          open_cents: number
+          owner_name: string
+          quantity: number
+          remaining: number
+          sale_id: string
+          service_name: string
+          sold_on: string
+          status: string
+          total_cents: number
+        }[]
+      }
+      patient_summary: { Args: { p_id: string; p_org: string }; Returns: Json }
+      permission_level: { Args: { p_key: string; p_org: string }; Returns: string }
+      permission_scope: { Args: { p_key: string; p_org: string }; Returns: string }
+      platform_admin_status: { Args: Record<PropertyKey, never>; Returns: string }
+      platform_check_invite: { Args: { p_org: string }; Returns: undefined }
+      platform_clinic_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          status: string
+          total: number
+        }[]
+      }
+      platform_clinic_usage: {
+        Args: { p_org: string }
+        Returns: {
+          max: number
+          used: number
+        }[]
+      }
+      platform_create_clinic: {
+        Args: {
+          p_country: string
+          p_currency: string
+          p_locale: string
+          p_name: string
+          p_slug: string
+          p_timezone: string
+        }
+        Returns: string
+      }
+      platform_email_has_account: { Args: { p_email: string }; Returns: boolean }
+      platform_get_ai_allowance: { Args: { p_org: string }; Returns: number }
+      platform_get_clinic: {
+        Args: { p_org: string }
+        Returns: {
+          country: string
+          created_at: string
+          currency: string
+          id: string
+          locale: string
+          members: number
+          name: string
+          slug: string
+          status: string
+          timezone: string
+        }[]
+      }
+      platform_get_email_settings: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          api_key_last4: string
+          from_email: string
+          from_name: string
+          provider: string
+          reply_to: string
+          updated_at: string
+        }[]
+      }
+      platform_invite_first_admin: { Args: { p_email: string; p_org: string }; Returns: string }
+      platform_list_clinics: {
+        Args: { p_country?: string; p_search?: string; p_status?: string }
+        Returns: {
+          country: string
+          created_at: string
+          currency: string
+          id: string
+          members: number
+          name: string
+          slug: string
+          status: string
+        }[]
+      }
+      platform_list_members: {
+        Args: { p_org: string }
+        Returns: {
+          collaborator_type: string
+          email: string
+          role_name: string
+          status: string
+          user_id: string
+        }[]
+      }
+      platform_list_modules: {
+        Args: { p_org: string }
+        Returns: {
+          ai_allowance_cents: number
+          enabled: boolean
+          module_key: string
+        }[]
+      }
+      platform_set_ai_allowance: { Args: { p_cents: number; p_org: string }; Returns: undefined }
+      platform_set_email_settings: {
+        Args: {
+          p_api_key_ciphertext: string
+          p_api_key_last4: string
+          p_from_email: string
+          p_from_name: string
+          p_reply_to: string
+        }
+        Returns: undefined
+      }
+      platform_set_max_users: { Args: { p_max: number; p_org: string }; Returns: undefined }
+      platform_set_module: {
+        Args: { p_allowance_cents: number; p_enabled: boolean; p_key: string; p_org: string }
+        Returns: undefined
+      }
+      record_print: { Args: { p_id: string; p_org: string; p_what: string }; Returns: undefined }
+      register_sale: {
+        Args: {
+          p_appointments: Json
+          p_installments: Json
+          p_link_appointment_id?: string
+          p_link_seen_updated_at?: string
+          p_org: string
+          p_sale: Json
+        }
+        Returns: string
+      }
+      reopen_entry: {
+        Args: { p_entry_id: string; p_org: string; p_seen_updated_at: string }
+        Returns: undefined
+      }
+      return_queue: {
+        Args: {
+          p_chip?: string
+          p_limit?: number
+          p_offset?: number
+          p_org: string
+          p_professional?: string
+          p_query?: string
+        }
+        Returns: {
+          bucket: string
+          days_since: number
+          ended_package_last_on: string
+          ended_package_service: string
+          full_name: string
+          has_future_appointment: boolean
+          last_contact_at: string
+          last_professional_id: string
+          last_visit_at: string
+          next_contact_on: string
+          patient_id: string
+          phone_e164: string
+          total_count: number
+        }[]
+      }
+      return_queue_counts: {
+        Args: { p_org: string; p_professional?: string }
+        Returns: {
+          '0_30': number
+          '30_60': number
+          '60_90': number
+          '90_plus': number
+          ended_package: number
+          inactive: number
+          queue: number
+        }[]
+      }
+      reveal_patient_tax_id: { Args: { p_org: string; p_patient_id: string }; Returns: string }
+      role_summaries: {
+        Args: { p_org: string }
+        Returns: {
+          areas_granted: number
+          audience: string
+          description: string
+          is_protected: boolean
+          members: number
+          name: string
+          role_id: string
+        }[]
+      }
+      room_occupancy: {
+        Args: { p_ends: string; p_org: string; p_starts: string }
+        Returns: {
+          capacity: number
+          room_id: string
+          used: number
+        }[]
+      }
+      sale_adjustment_list: {
+        Args: { p_org: string; p_sale_id: string }
+        Returns: {
+          actor_user_id: string
+          after: Json
+          before: Json
+          created_at: string
+          id: string
+          kind: string
+          reason: string
+        }[]
+      }
+      sale_amounts: {
+        Args: { p_org: string; p_sale_id: string }
+        Returns: {
+          discount_cents: number
+          full_price_cents: number
+          total_cents: number
+          unit_price_cents: number
+        }[]
+      }
+      sale_balances: {
+        Args: { p_org: string; p_sale_ids: string[] }
+        Returns: {
+          consumed: number
+          quantity: number
+          remaining: number
+          sale_id: string
+          scheduled: number
+          unscheduled: number
+        }[]
+      }
+      sale_future_appointments_count: {
+        Args: { p_org: string; p_sale_id: string }
+        Returns: number
+      }
+      sale_installments: {
+        Args: { p_org: string; p_sale_id: string }
+        Returns: {
+          amount_cents: number
+          count: number
+          due_date: string
+          entry_id: string
+          n: number
+          state: string
+        }[]
+      }
+      sale_summary: { Args: { p_org: string; p_sale_id: string }; Returns: Json }
+      sales_month: {
+        Args: { p_kind?: string; p_month: string; p_org: string; p_query?: string }
+        Returns: {
+          kind: string
+          open_cents: number
+          owner_name: string
+          patient_id: string
+          patient_name: string
+          quantity: number
+          remaining: number
+          sale_id: string
+          service_name: string
+          sold_on: string
+          status: string
+          total_cents: number
+          unscheduled: number
+        }[]
+      }
+      sales_month_summary: {
+        Args: { p_month: string; p_org: string }
+        Returns: {
+          open_cents: number
+          paid_cents: number
+          paid_count: number
+          sold_cents: number
+          sold_count: number
+          unscheduled_sessions: number
+        }[]
+      }
+      save_role: {
+        Args: {
+          p_audience: string
+          p_description: string
+          p_grants: Json
+          p_name: string
+          p_org: string
+          p_role_id: string
+        }
+        Returns: string
+      }
+      save_service: {
+        Args: {
+          p_org: string
+          p_packs?: Json
+          p_professionals?: Json
+          p_service: Json
+          p_terms?: Json
+          p_tiers?: Json
+        }
+        Returns: string
+      }
+      search_patient_labels: {
+        Args: { p_limit?: number; p_only_holders?: boolean; p_org: string; p_query: string }
+        Returns: {
+          full_name: string
+          id: string
+          phone_last4: string
+          preferred_name: string
+        }[]
+      }
+      session_numbers: {
+        Args: { p_appointment_ids: string[]; p_org: string }
+        Returns: {
+          appointment_id: string
+          session_number: number
+          session_total: number
+        }[]
+      }
+      set_appointment_status: {
+        Args: { p_id: string; p_note: string; p_org: string; p_reason_id: string; p_status: string }
+        Returns: undefined
+      }
+      set_my_membership_prefs: {
+        Args: { p_agenda_color: string; p_agenda_default_view: string; p_org: string }
+        Returns: undefined
+      }
+      set_patient_next_contact: {
+        Args: { p_day: string; p_org: string; p_patient_id: string }
+        Returns: undefined
+      }
+      team_add_invited: {
+        Args: {
+          p_collaborator_type: string
+          p_email: string
+          p_job_title: string
+          p_message: string
+          p_org: string
+          p_role_id: string
+        }
+        Returns: string
+      }
+      team_cancel_invite: { Args: { p_membership_id: string; p_org: string }; Returns: undefined }
+      team_check_invite: { Args: { p_email: string; p_org: string }; Returns: string }
+      team_invite_kind: { Args: { p_email: string; p_org: string }; Returns: string }
+      team_invite_target: {
+        Args: { p_membership_id: string; p_org: string }
+        Returns: {
+          email: string
+          message: string
+          user_id: string
+        }[]
+      }
+      team_list: {
+        Args: { p_org: string }
+        Returns: {
+          collaborator_type: string
+          email: string
+          full_name: string
+          invited_at: string
+          job_title: string
+          membership_id: string
+          role_id: string
+          role_name: string
+          status: string
+          user_id: string
+        }[]
+      }
+      team_set_professional_info: {
+        Args: {
+          p_agenda_color: string
+          p_council: string
+          p_council_number: string
+          p_membership_id: string
+          p_org: string
+          p_specialty: string
+        }
+        Returns: undefined
+      }
+      team_set_status: {
+        Args: { p_membership_id: string; p_org: string; p_status: string }
+        Returns: undefined
+      }
+      team_touch_invite: { Args: { p_membership_id: string; p_org: string }; Returns: undefined }
+      team_update_member: {
+        Args: {
+          p_collaborator_type: string
+          p_job_title: string
+          p_membership_id: string
+          p_org: string
+          p_role_id: string
+        }
+        Returns: undefined
+      }
+      team_usage: {
+        Args: { p_org: string }
+        Returns: {
+          max: number
+          used: number
+        }[]
+      }
+      update_agenda_blocks: {
+        Args: { p_blocks: Json; p_org: string; p_series?: string }
+        Returns: number
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, 'public'>]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema['Tables'] & DefaultSchema['Views'])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema['Tables'] & DefaultSchema['Views'])
+    ? (DefaultSchema['Tables'] & DefaultSchema['Views'])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    keyof DefaultSchema['Tables'] | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema['Tables']
+    ? DefaultSchema['Tables'][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    keyof DefaultSchema['Tables'] | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema['Tables']
+    ? DefaultSchema['Tables'][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    keyof DefaultSchema['Enums'] | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums']
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums'][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema['Enums']
+    ? DefaultSchema['Enums'][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    keyof DefaultSchema['CompositeTypes'] | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes']
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes'][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema['CompositeTypes']
+    ? DefaultSchema['CompositeTypes'][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const

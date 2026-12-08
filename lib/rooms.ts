@@ -53,7 +53,6 @@ export const roomSchema = z.object({
     .pipe(z.string().max(ROOM_DESCRIPTION_MAX, 'tooLong').nullable()),
   icon: z.enum(ROOM_ICONS, 'invalidValue'),
 })
-export type RoomInput = z.infer<typeof roomSchema>
 
 /**
  * Lê o formulário do painel. "Sem limite" ignora o número; "Definir limite" lê o número e,

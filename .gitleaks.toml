@@ -1,0 +1,23 @@
+title = "Clinic-AI: varredura de segredos"
+
+# Regras padrão do Gitleaks; abaixo só os valores FALSOS de teste já conferidos (1.40, 08/12/2026).
+# Valor novo só entra aqui depois de conferido que não é chave de verdade.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Valores falsos de teste (nenhum serve em produção)"
+# Só nos arquivos de teste: o mesmo valor num .env ou no deploy/ continua acusado.
+condition = "AND"
+paths = ['''^playwright\.config\.ts$''', '''^tests/unit/[^/]+\.test\.ts$''']
+regexTarget = "secret"
+regexes = [
+  # playwright.config.ts: AUTH_LINK_SECRET do E2E
+  '''^segredo-falso-dos-testes-e2e-nao-usar-em-producao$''',
+  # playwright.config.ts: APP_ENCRYPTION_KEY do E2E = base64 de "teste-e2e-chave-falsa-32-bytes!!"
+  '''^dGVzdGUtZTJlLWNoYXZlLWZhbHNhLTMyLWJ5dGVzISE=$''',
+  # tests/unit/{accept-recovery,recover-link,signed-link}.test.ts: segredo do link assinado
+  '''^segredo-de-teste-com-tamanho-suficiente-123$''',
+  # tests/unit/account-schema.test.ts: senha de confirmação diferente
+  '''^outra-senha-123$''',
+]

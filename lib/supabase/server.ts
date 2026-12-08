@@ -2,13 +2,14 @@
 // A sessão é a do usuário: tudo passa pela RLS com auth.uid(). Nunca usa service_role.
 import 'server-only'
 import { createServerClient } from '@supabase/ssr'
-import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js'
+import { createClient, type User } from '@supabase/supabase-js'
 import { cookies, headers } from 'next/headers'
 import { cache } from 'react'
 import { createAuditFetch, type AuditOrigin } from '@/lib/audit/context'
 import { sessionForwardHeaders } from '@/lib/auth/forward-headers'
 import { sessionCookieOptions, withSessionCookieOptions } from './cookie-options'
 import { supabasePublicEnv } from './env'
+import type { AppSupabaseClient, Database } from './types'
 
 type ServerClientOptions = {
   /** fetch alternativo (ex.: o que assina o contexto de auditoria). */
@@ -23,12 +24,12 @@ type ServerClientOptions = {
  */
 export async function createSupabaseServerClient(
   options: ServerClientOptions = {},
-): Promise<SupabaseClient> {
+): Promise<AppSupabaseClient> {
   const cookieStore = await cookies()
   const { url, anonKey } = supabasePublicEnv()
   // O aparelho de quem pediu vai junto: é o que "Sessões ativas" mostra.
   const forwarded = { ...sessionForwardHeaders(await headers()), ...options.headers }
-  return createServerClient(url, anonKey, {
+  return createServerClient<Database>(url, anonKey, {
     // Cookie de sessão HttpOnly, Secure e de 7 dias (1.32-A).
     cookieOptions: sessionCookieOptions(),
     cookies: {
@@ -53,9 +54,9 @@ export async function createSupabaseServerClient(
  */
 export async function createSupabaseEphemeralClient(
   options: Pick<ServerClientOptions, 'headers'> = {},
-): Promise<SupabaseClient> {
+): Promise<AppSupabaseClient> {
   const { url, anonKey } = supabasePublicEnv()
-  return createClient(url, anonKey, {
+  return createClient<Database>(url, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     global: { headers: { ...sessionForwardHeaders(await headers()), ...options.headers } },
   })
@@ -80,7 +81,7 @@ export const getSessionUser = cache(async (): Promise<User | null> => {
  */
 export async function createAuditedServerClient(
   origin: AuditOrigin = 'ui',
-): Promise<SupabaseClient | null> {
+): Promise<AppSupabaseClient | null> {
   const user = await getSessionUser()
   if (!user) return null
   const secret = process.env.AUDIT_CONTEXT_SECRET

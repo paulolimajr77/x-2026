@@ -13,7 +13,6 @@ export type PatientRecordState = {
   page: number
 }
 
-export const PATIENT_RECORD_PAGE_SIZE = 50
 export const PATIENT_RECORD_MAX_PAGE = 10000
 
 export function isPatientRecordTab(value: unknown): value is PatientRecordTab {

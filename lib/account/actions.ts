@@ -10,13 +10,15 @@
 // vem de getOrgForWrite() (a ativa; o id da tela só é comparado). Não há chave de permissão:
 // vale para todo membro ativo, e o banco confere.
 import { createHash } from 'node:crypto'
-import { isAuthSessionMissingError, type SupabaseClient, type User } from '@supabase/supabase-js'
+import { isAuthSessionMissingError, type User } from '@supabase/supabase-js'
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { authForwardHeaders } from '@/lib/auth/client-ip'
 import { logAuthEvent } from '@/lib/auth/events'
 import { requestPasswordReset } from '@/lib/auth/recover'
 import { logError } from '@/lib/observability/log-error'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import {
   createAuditedServerClient,
   createSupabaseEphemeralClient,
@@ -36,7 +38,6 @@ import {
 } from './schema'
 
 const PATH = '/configuracoes/meu-perfil'
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const fail = (error: string, fieldErrors: Record<string, string> = {}): AccountFormState => ({
   status: 'error',
@@ -75,13 +76,14 @@ export async function saveMyData(
 ): Promise<AccountFormState> {
   const user = await sameUser(renderedUserId)
   if (!user) return fail('accountChanged')
-  const raw = Object.fromEntries(
-    MY_DATA_FIELDS.map((name) => {
-      const value = form.get(name)
-      return [name, typeof value === 'string' ? value : '']
-    }),
+  const parsed = myDataSchema(country === 'BR' ? 'BR' : 'PT').safeParse(
+    Object.fromEntries(
+      MY_DATA_FIELDS.map((name) => {
+        const value = form.get(name)
+        return [name, typeof value === 'string' ? value : '']
+      }),
+    ),
   )
-  const parsed = myDataSchema(country === 'BR' ? 'BR' : 'PT').safeParse(raw)
   if (!parsed.success) return fail('invalidValue', fieldErrorsOf(parsed.error.issues))
 
   const client = await createAuditedServerClient()
@@ -128,7 +130,7 @@ export async function endSession(
   sessionId: string,
 ): Promise<AccountFormState> {
   if (!(await sameUser(renderedUserId))) return fail('accountChanged')
-  if (!UUID.test(sessionId)) return fail('invalidValue')
+  if (!z.uuid().safeParse(sessionId).success) return fail('invalidValue')
   const client = await createAuditedServerClient()
   if (!client) return fail('forbidden')
   const { error } = await client.rpc('end_my_session', { p_session_id: sessionId })
@@ -190,7 +192,7 @@ async function passwordAttemptAllowed(userId: string): Promise<boolean> {
  * O navegador passa a usar a sessão nova; só DEPOIS a antiga é encerrada (o Auth costuma já tê-la
  * apagado). Falso = os cookies ficaram como estavam.
  */
-async function adoptSession(fresh: SupabaseClient): Promise<boolean> {
+async function adoptSession(fresh: AppSupabaseClient): Promise<boolean> {
   try {
     const next = (await fresh.auth.getSession()).data.session
     if (!next) return false

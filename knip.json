@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "project": [
+    "app/**/*.{ts,tsx}",
+    "components/**/*.{ts,tsx}",
+    "lib/**/*.{ts,tsx}",
+    "i18n/**/*.ts",
+    "hooks/**/*.ts",
+    "tests/**/*.ts",
+    "*.ts",
+    "app/**/*.css"
+  ],
+  "ignore": ["lib/supabase/database.types.ts", "components/ui/**"],
+  "ignoreExportsUsedInFile": true
+}

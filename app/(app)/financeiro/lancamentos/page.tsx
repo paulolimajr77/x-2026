@@ -45,7 +45,7 @@ export default async function FinanceEntriesPage({
         .order('id')
         .range(from, from + PAGE_SIZE - 1)
       if (error) fail('os lançamentos', error.message)
-      const page = (data ?? []) as unknown as EntryRow[]
+      const page = (data ?? []) as EntryRow[]
       rows.push(...page)
       if (page.length < PAGE_SIZE) return rows
     }

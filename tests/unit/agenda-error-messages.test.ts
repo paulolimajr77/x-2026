@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest'
 import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
 
-// Toda chave que `lib/agenda/actions.ts` pode devolver precisa ter texto no painel do atendimento
+// Toda chave que `lib/agenda/action-helpers.ts` pode devolver precisa ter texto no painel do atendimento
 // (agenda.schedule.errors), nos dois idiomas; senão a pessoa vê só "generic".
-const source = readFileSync('lib/agenda/actions.ts', 'utf8')
+const source = readFileSync('lib/agenda/action-helpers.ts', 'utf8')
 const block = source.slice(source.indexOf('const DB_ERRORS'), source.indexOf('function dbKey'))
 const keys = [...new Set([...block.matchAll(/\]?,\s*'([A-Za-z]+)'\]/g)].map((m) => m[1]))]
 

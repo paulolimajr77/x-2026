@@ -6,7 +6,7 @@
 // usuário, com assinatura ruim ou de clínica em que o vínculo caiu: vale a primeira clínica
 // válida (vínculo mais antigo; empate pelo id) e o cookie é regravado. Sem clínica: null.
 import 'server-only'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { cookies } from 'next/headers'
 import { cache } from 'react'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
@@ -26,7 +26,7 @@ export type ActiveOrg = {
 }
 
 /** Cliente com a sessão do usuário (nunca service_role: a RLS e o auth.uid() decidem). */
-export type ActiveOrgDb = Pick<SupabaseClient, 'auth' | 'from'>
+export type ActiveOrgDb = Pick<AppSupabaseClient, 'auth' | 'from'>
 
 export type ActiveOrgCookieOptions = {
   httpOnly: boolean
@@ -59,11 +59,6 @@ function cookieOptions(): ActiveOrgCookieOptions {
   }
 }
 
-type MembershipRow = {
-  organization_id: string
-  organizations: ActiveOrg | ActiveOrg[] | null
-}
-
 /**
  * Clínicas em que o usuário tem vínculo ATIVO, da mais antiga para a mais nova (empate pelo
  * id da clínica), lidas pela RLS. O filtro por user_id é obrigatório: a RLS de memberships
@@ -82,7 +77,7 @@ export async function listActiveOrgs(db: ActiveOrgDb, userId: string): Promise<A
   if (error) {
     throw new Error(`Clínica ativa: falha ao ler os vínculos: ${error.message}`)
   }
-  const rows = (data ?? []) as unknown as MembershipRow[]
+  const rows = data ?? []
   const orgs: ActiveOrg[] = []
   for (const row of rows) {
     const org = Array.isArray(row.organizations) ? row.organizations[0] : row.organizations
@@ -138,7 +133,7 @@ export async function loadActiveOrg(deps: ActiveOrgDeps): Promise<ActiveOrg | nu
 }
 
 /**
- * Núcleo de setActiveOrg. Só aceita clínica em que o usuário é membro ATIVO. Recusa com o
+ * Núcleo da troca de clínica (switchClinic). Só aceita clínica em que o usuário é membro ATIVO. Recusa com o
  * mesmo erro ('invalid_org') para clínica alheia, inexistente, id inválido ou sem sessão:
  * não revela se a clínica existe.
  */
@@ -178,7 +173,7 @@ export const getUserOrgs = cache(async (): Promise<ActiveOrg[]> => {
   return listActiveOrgs(deps.db, userId)
 })
 
-/** Usado pela server action setActiveOrg (lib/tenancy/actions.ts). */
+/** Usado pela server action switchClinic (lib/tenancy/actions.ts). */
 export async function chooseActiveOrg(orgId: string): Promise<ActiveOrg> {
   return applyActiveOrgChoice(await realDeps(), orgId)
 }

@@ -3487,21 +3487,6 @@
       "yes": "Reativar"
     }
   },
-  "priceBreakdown": {
-    "full": "Valor cheio",
-    "fullValue": "{qty} × {single} = {full}",
-    "discount": "Desconto",
-    "discountValue": "−{amount} ({percent}%)",
-    "total": "Total",
-    "totalValue": "{total} ({perSession} por sessão)",
-    "explainLabel": "Como este valor é calculado",
-    "explain": "O valor cheio é o preço avulso vezes as sessões. O desconto é a diferença para o preço do pack ou da faixa. O total é o que o cliente paga.",
-    "source": {
-      "pack": "Aqui o total é o valor do pack pronto definido no serviço.",
-      "tier": "Aqui o total vem da tabela de faixas de desconto do serviço.",
-      "manual": "Aqui o desconto foi alterado à mão na venda."
-    }
-  },
   "statusReasons": {
     "title": "Motivos de falta e desmarcação",
     "hint": "Aparecem ao marcar Falta ou Desmarcado. O motivo é obrigatório.",

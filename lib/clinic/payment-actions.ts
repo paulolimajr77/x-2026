@@ -16,7 +16,8 @@ import {
   parsePaymentMethodName,
 } from '@/lib/payment-methods'
 import { createAuditedServerClient } from '@/lib/supabase/server'
-import { getOrgForWrite } from '@/lib/tenancy/write-org'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
+import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
 
@@ -27,8 +28,7 @@ const toggle = z.object({ method_key: methodKey, accepted: z.boolean() })
 
 const fail = (error: string): PaymentMethodResult => ({ ok: false, error })
 
-async function context(renderedOrgId: string) {
-  const result = await getOrgForWrite(renderedOrgId)
+async function context(result: OrgForWrite) {
   if (!result.org) return result
   const permission = await checkPermission('clinic_settings.payment_methods_edit')
   return permission.allowed ? result : { org: null, refusal: 'forbidden' as const }
@@ -59,11 +59,9 @@ function done(): PaymentMethodResult {
   return { ok: true }
 }
 
-type Client = NonNullable<Awaited<ReturnType<typeof createAuditedServerClient>>>
-
 /** Altera uma forma própria que já existe nesta clínica; nunca cria. */
 async function updateOwn(
-  client: Client,
+  client: AppSupabaseClient,
   orgId: string,
   key: string,
   values: { accepted: boolean } | { name: string },
@@ -85,7 +83,7 @@ async function updateOwn(
  * coluna accepted tem padrão true no banco: renomear não mexe na chave liga/desliga).
  */
 async function saveCountry(
-  client: Client,
+  client: AppSupabaseClient,
   orgId: string,
   key: string,
   values: { accepted: boolean } | { name: string | null },
@@ -104,7 +102,7 @@ export async function setPaymentMethodAccepted(
   method_key: string,
   accepted: boolean,
 ): Promise<PaymentMethodResult> {
-  const { org, refusal } = await context(renderedOrgId)
+  const { org, refusal } = await context(await getOrgForWrite(renderedOrgId))
   if (!org) return fail(refusal)
   const parsed = toggle.safeParse({ method_key, accepted })
   if (!parsed.success) return fail('invalid_payment_method')
@@ -122,9 +120,9 @@ export async function createPaymentMethod(
   renderedOrgId: string,
   rawName: string,
 ): Promise<PaymentMethodResult> {
-  const { org, refusal } = await context(renderedOrgId)
+  const { org, refusal } = await context(await getOrgForWrite(renderedOrgId))
   if (!org) return fail(refusal)
-  const name = parsePaymentMethodName(rawName)
+  const name = parsePaymentMethodName(z.string().catch('').parse(rawName))
   if (!name) return fail('invalid_name')
   if (isDefaultNameOfAnother(name, null, defaultNames(org.country, org.locale))) {
     return fail('duplicate_name')
@@ -147,7 +145,7 @@ export async function renamePaymentMethod(
   method_key: string,
   rawName: string | null,
 ): Promise<PaymentMethodResult> {
-  const { org, refusal } = await context(renderedOrgId)
+  const { org, refusal } = await context(await getOrgForWrite(renderedOrgId))
   if (!org) return fail(refusal)
   const parsedKey = methodKey.safeParse(method_key)
   if (!parsedKey.success) return fail('invalid_payment_method')

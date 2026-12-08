@@ -1,6 +1,7 @@
 // Quem criou e quem recebeu ou pagou um lançamento (§29b). Módulo puro.
 import { TZDate } from '@date-fns/tz'
 import type { AuditOrigin } from '@/lib/audit/context'
+import { formatInstant } from '@/lib/dates'
 
 export type Member = { name: string; active: boolean }
 export type AuthorshipSource = 'appointment' | 'sale'
@@ -67,10 +68,5 @@ export function authorshipStamp(iso: string, locale: string, timeZone: string): 
     local.getMinutes() === 0 &&
     local.getSeconds() === 0 &&
     local.getMilliseconds() === 0
-  return new Intl.DateTimeFormat(locale, {
-    day: '2-digit',
-    month: '2-digit',
-    ...(dayOnly ? {} : { hour: '2-digit', minute: '2-digit' }),
-    timeZone,
-  }).format(new Date(iso))
+  return formatInstant(iso, locale, timeZone, dayOnly ? 'dayMonth' : 'dayMonthTime')
 }

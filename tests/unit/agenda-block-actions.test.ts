@@ -1,7 +1,7 @@
 // Bloqueios (criar, editar a série, apagar) e a remarcação por arrastar ou teclado. A clínica é
 // a ativa; a remarcação confere o updated_at, avisa sobre o horário e não toca na cobrança.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { moveAppointment, type MoveInput } from '@/lib/agenda/actions'
+import { moveAppointment, type MoveInput } from '@/lib/agenda/edit-actions'
 import { createBlocks, deleteBlock, updateBlock } from '@/lib/agenda/block-actions'
 import { INITIAL_BLOCK_STATE } from '@/lib/agenda/block-schema'
 import ptBR from '@/messages/pt-BR.json'
