@@ -102,8 +102,8 @@ export function PatientForm({
   insurances: Insurance[]
   canManageLists: boolean
   onClose: () => void
-  /** Chamado com o nome, quando o cadastro foi gravado (antes de fechar). */
-  onCreated?: (fullName: string) => void
+  /** Chamado com o nome e o id, quando o cadastro foi gravado (antes de fechar). */
+  onCreated?: (fullName: string, id?: string) => void
   edit?: PatientEdit
 }) {
   const initial = edit?.values ?? {}
@@ -135,7 +135,7 @@ export function PatientForm({
         ? await updatePatient(clinic, edit.id, prev, form)
         : await createPatient(clinic, prev, form)
       if (result.ok) {
-        onCreated?.(String(form.get('full_name') ?? '').trim())
+        onCreated?.(String(form.get('full_name') ?? '').trim(), result.createdId)
         onClose()
       }
       // Erro num campo recolhido: abre o cadastro completo para a pessoa ver.
