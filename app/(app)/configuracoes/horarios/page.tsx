@@ -10,6 +10,7 @@ import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { effectiveHolidays, type ClinicHolidayRow } from '@/lib/clinic/holidays'
 import { WEEKDAYS, trimTime } from '@/lib/clinic/hours'
 import { getCountryConfig } from '@/lib/country'
+import { monthNames, todayIn } from '@/lib/dates'
 import { visibleSettingsGroups } from '@/lib/settings-nav'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
@@ -30,11 +31,7 @@ export default async function HoursPage({
   }
 
   // "Hoje" no fuso da clínica; ?ano= escolhe outro ano (2000 a 2100).
-  const currentYear = Number(
-    new Intl.DateTimeFormat('en-CA', { timeZone: org.timezone, year: 'numeric' }).format(
-      new Date(),
-    ),
-  )
+  const currentYear = Number(todayIn(org.timezone).slice(0, 4))
   const asked = Number((await searchParams).ano)
   const year = Number.isInteger(asked) && asked >= 2000 && asked <= 2100 ? asked : currentYear
 
@@ -116,11 +113,6 @@ export default async function HoursPage({
     .filter((h) => !on.has(h.key))
     .map(candidate)
 
-  const monthFormat = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' })
-  const monthNames = Array.from({ length: 12 }, (_, i) =>
-    monthFormat.format(new Date(Date.UTC(2027, i, 15))),
-  )
-
   const canEdit = grants.has('clinic_settings.hours_edit')
   // Sem ver a agenda nem editar, o banco não entrega a lista: o cartão não aparece.
   const seeReasons = canEdit || grants.has('agenda.view')
@@ -145,7 +137,7 @@ export default async function HoursPage({
           items={items}
           removed={removed}
           suggestions={suggestions}
-          monthNames={monthNames}
+          monthNames={monthNames(locale, 'long')}
           canCreate={grants.has('clinic_settings.holidays_create')}
           canDelete={grants.has('clinic_settings.holidays_delete')}
         />

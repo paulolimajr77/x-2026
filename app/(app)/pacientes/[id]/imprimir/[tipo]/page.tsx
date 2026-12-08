@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 import { PrintLayout, PrintTable } from '@/components/print/print-layout'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
+import { formatCivilDate, formatInstant } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
 import { readPrintClinic } from '@/lib/print/clinic'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
@@ -80,13 +81,8 @@ export default async function PrintPatientTab({
 
   const t = await getTranslations('patients')
   const ta = await getTranslations('agenda')
-  const dateTime = new Intl.DateTimeFormat(org.locale, {
-    timeZone: org.timezone,
-    dateStyle: 'short',
-    timeStyle: 'short',
-  })
-  const dayFormat = new Intl.DateTimeFormat(org.locale, { timeZone: 'UTC', dateStyle: 'short' })
-  const day = (value: string) => dayFormat.format(new Date(`${value}T00:00:00Z`))
+  const dateTime = (at: Date | string) => formatInstant(at, org.locale, org.timezone, 'dateTime')
+  const day = (value: string) => formatCivilDate(value, org.locale, 'short')
   const money = (cents: number) => formatMoney(cents, org.currency, org.locale)
   const fail = (message: string) => {
     throw new Error(`Impressão da ficha: ${message}`)
@@ -117,7 +113,7 @@ export default async function PrintPatientTab({
       t(`record.${k}` as never),
     )
     rows = (list.data ?? []).map((a) => [
-      dateTime.format(new Date(a.starts_at as string)),
+      dateTime(a.starts_at as string),
       names.get(a.professional_user_id as string) ?? '—',
       a.service?.name ?? '—',
       a.room?.name ?? '—',
@@ -172,7 +168,7 @@ export default async function PrintPatientTab({
         title={t(`record.sheet_${kind}` as never, { patient: found.name } as never)}
         subtitle={null}
         printLabel={t('record.printNow')}
-        printedAt={t('record.printedAt', { when: dateTime.format(new Date()) })}
+        printedAt={t('record.printedAt', { when: dateTime(new Date()) })}
       >
         {rows.length === 0 ? (
           <p className="text-sm">{t('record.empty')}</p>

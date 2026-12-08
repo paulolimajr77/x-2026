@@ -51,6 +51,7 @@ import {
 import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
 import { needsReason, type ReasonStatus } from '@/lib/agenda/status-reason'
 import { clockTime } from '@/lib/agenda/view'
+import { formatCivilDate } from '@/lib/dates'
 import { centsToInput } from '@/lib/money'
 import type { PatientLabel } from '@/lib/patients/schema'
 import { getSaleOptionsForAppointment } from '@/lib/sales/actions'
@@ -285,14 +286,7 @@ export function SchedulePanel({
     if (next) setDuration(String(next.durationMin))
   }
 
-  const dayText = DAY.test(date)
-    ? new Intl.DateTimeFormat(format.locale, {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        timeZone: 'UTC',
-      }).format(new Date(`${date}T00:00:00Z`))
-    : null
+  const dayText = DAY.test(date) ? formatCivilDate(date, format.locale, 'weekdayDayMonth') : null
   const subtitle = [
     dayText,
     TIME.test(time) ? (endsAt ? `${time}–${endsAt}` : time) : null,

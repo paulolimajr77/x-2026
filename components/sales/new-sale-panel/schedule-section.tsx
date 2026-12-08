@@ -10,16 +10,14 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import type { SlotIssue } from '@/lib/agenda/slots'
+import { formatCivilDate } from '@/lib/dates'
 import { MAX_SCHEDULE_RULES, type RuleDraft, type SlotDraft } from '@/lib/sales/draft'
 import type { SalePerson } from '@/lib/sales/read'
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const
 
 /** Dia civil 'AAAA-MM-DD' como data curta no idioma da clínica. */
-export const shortDate = (day: string, locale: string) =>
-  new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'UTC' }).format(
-    new Date(`${day}T00:00:00Z`),
-  )
+export const shortDate = (day: string, locale: string) => formatCivilDate(day, locale, 'short')
 
 export function ScheduleSection({
   rules,

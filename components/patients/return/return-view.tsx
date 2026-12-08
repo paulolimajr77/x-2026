@@ -32,6 +32,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useViewport } from '@/hooks/use-viewport'
 import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
+import { formatCivilDate } from '@/lib/dates'
 import type { ReturnBucket, ReturnCounts } from '@/lib/patients/return'
 import type { SaleOptions } from '@/lib/sales/read'
 import { NewSalePanel } from '@/components/sales/new-sale-panel'
@@ -192,10 +193,7 @@ export function ReturnView({
   const [sellDone, setSellDone] = useState(false)
   const [inactiveOpen, setInactiveOpen] = useState(false)
 
-  const shortDate = (day: string) =>
-    new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'UTC' }).format(
-      new Date(`${day}T00:00:00Z`),
-    )
+  const shortDate = (day: string) => formatCivilDate(day, locale, 'short')
   const daysText = (row: ReturnRow) =>
     row.days === 0 ? t('visitedToday') : t('daysAgo', { days: row.days })
   const contactText = (row: ReturnRow) =>

@@ -8,7 +8,13 @@ import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { needsReason } from '@/lib/agenda/status-reason'
 import { loadScheduleOptions } from '@/lib/agenda/schedule-options'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
-import { todayIn } from '@/lib/dates'
+import {
+  formatCivilDate,
+  formatInstant,
+  formatRelative,
+  todayIn,
+  type InstantPreset,
+} from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
 import { readPatientEdit } from '@/lib/patients/edit-data'
 import type { FinanceEntryRow, FinanceGroupKey } from '@/lib/patients/finance-groups'
@@ -98,45 +104,17 @@ export default async function PatientRecordPage({
       : null
   const tab = allowedTabs.includes(state.tab) ? state.tab : null
 
-  const timeFormat = new Intl.DateTimeFormat(org.locale, {
-    timeZone: org.timezone,
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-  const shortDay = new Intl.DateTimeFormat(org.locale, {
-    timeZone: org.timezone,
-    day: '2-digit',
-    month: '2-digit',
-  })
-  const fullDay = new Intl.DateTimeFormat(org.locale, {
-    timeZone: org.timezone,
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  })
-  const nextFormat = new Intl.DateTimeFormat(org.locale, {
-    timeZone: org.timezone,
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  const instant = (at: Date | string, preset: InstantPreset) =>
+    formatInstant(at, org.locale, org.timezone, preset)
   const today = todayIn(org.timezone)
   // "15/12 · 11:00"; fora do ano atual, com o ano.
   const when = (iso: string) => {
     const date = new Date(iso)
     const sameYear = todayIn(org.timezone, date).slice(0, 4) === today.slice(0, 4)
-    return `${(sameYear ? shortDay : fullDay).format(date)} · ${timeFormat.format(date)}`
+    return `${instant(date, sameYear ? 'dayMonth' : 'dayMonthYear')} · ${instant(date, 'time')}`
   }
   // Datas sem hora (AAAA-MM-DD) são dia civil: formatadas em UTC para não mudar de dia.
-  const dayFormat = new Intl.DateTimeFormat(org.locale, {
-    timeZone: 'UTC',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  })
-  const day = (value: string) => dayFormat.format(new Date(`${value}T00:00:00Z`))
+  const day = (value: string) => formatCivilDate(value, org.locale, 'dayMonthYear')
   const money = (cents: number) => formatMoney(cents, org.currency, org.locale)
   const fail = (what: string, message: string) => {
     throw new Error(`Ficha: falha ao ler ${what}: ${message}`)
@@ -278,7 +256,7 @@ export default async function PatientRecordPage({
         dueDate: f.due_date as string,
         due: day(f.due_date as string),
         // O recebimento é hora: mostrado no fuso da clínica.
-        paidOn: f.paid_at ? fullDay.format(new Date(f.paid_at as string)) : null,
+        paidOn: f.paid_at ? instant(f.paid_at as string, 'dayMonthYear') : null,
         status: f.status as FinanceEntryRow['status'],
         single: Boolean(f.appointment_id) && !f.sale_id,
       }),
@@ -401,13 +379,12 @@ export default async function PatientRecordPage({
   const nextWhen = (iso: string) => {
     const date = new Date(iso)
     const days = daysBetween(today, todayIn(org.timezone, date))
-    if (days === 0) return t('record.todayAt', { time: timeFormat.format(date) })
-    if (days === 1) return t('record.tomorrowAt', { time: timeFormat.format(date) })
-    return nextFormat.format(date)
+    if (days === 0) return t('record.todayAt', { time: instant(date, 'time') })
+    if (days === 1) return t('record.tomorrowAt', { time: instant(date, 'time') })
+    return instant(date, 'weekdayDayMonthTime')
   }
   const nextProfessional = next ? (await teamNames()).get(next.professional_user_id) : null
   const lastDay = summary.last_visit ? todayIn(org.timezone, new Date(summary.last_visit)) : null
-  const relative = new Intl.RelativeTimeFormat(org.locale, { numeric: 'auto' })
   const packages = summary.sales
     ? activePackages(
         summary.sales.map((s) => ({
@@ -434,11 +411,7 @@ export default async function PatientRecordPage({
             preferredName: patient.preferred_name as string | null,
             phone: patient.phone_e164 as string | null,
             phoneLabel: patient.phone_e164 ? formatPhone(patient.phone_e164 as string) : null,
-            since: new Intl.DateTimeFormat(org.locale, {
-              timeZone: org.timezone,
-              month: 'long',
-              year: 'numeric',
-            }).format(new Date(patient.created_at as string)),
+            since: instant(patient.created_at as string, 'monthYear'),
             status: patient.status as 'active' | 'inactive',
             birthDate: birth ? day(birth) : null,
             age: birth ? ageInYears(birth, today) : null,
@@ -467,7 +440,7 @@ export default async function PatientRecordPage({
                 ? undefined
                 : lastDay
                   ? {
-                      ago: relative.format(-daysBetween(lastDay, today), 'day'),
+                      ago: formatRelative(-daysBetween(lastDay, today), 'day', org.locale),
                       date: day(lastDay),
                     }
                   : null,

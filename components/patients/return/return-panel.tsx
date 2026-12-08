@@ -16,6 +16,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
+import { formatCivilDate } from '@/lib/dates'
 import type { ContactLabel } from '@/lib/patients/return-queue'
 import { logContact, setNextContact } from '@/lib/patients/return-actions'
 import {
@@ -53,10 +54,7 @@ export type ReturnRow = {
 /** Pedido de levar o foco a uma parte do painel (menu da linha); `nonce` repete o pedido. */
 export type PanelFocus = { section: 'register' | 'next'; nonce: number }
 
-const shortDate = (day: string, locale: string) =>
-  new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'UTC' }).format(
-    new Date(`${day}T00:00:00Z`),
-  )
+const shortDate = (day: string, locale: string) => formatCivilDate(day, locale, 'short')
 
 type BodyProps = {
   row: ReturnRow

@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/table'
 import { CLINIC_STATUSES, type ClinicRow } from '@/lib/admin/data'
 import { ADMIN_LOCALE } from '@/lib/admin/locale'
+import { formatInstant } from '@/lib/dates'
 import { CLINIC_STATUS_BADGE, CURRENCY_SYMBOL } from './clinic-format'
 
 /**
@@ -34,13 +35,9 @@ export async function ClinicsCard({
   country?: string
 }) {
   const t = await getTranslations({ locale: ADMIN_LOCALE, namespace: 'admin' })
-  const month = new Intl.DateTimeFormat(ADMIN_LOCALE, {
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
   // "dez. de 2026" vira "dez/2026", como no desenho.
-  const since = (iso: string) => month.format(new Date(iso)).replace('.', '').replace(' de ', '/')
+  const since = (iso: string) =>
+    formatInstant(iso, ADMIN_LOCALE, 'UTC', 'monthShortYear').replace('.', '').replace(' de ', '/')
 
   return (
     <Card className="gap-0 py-0">

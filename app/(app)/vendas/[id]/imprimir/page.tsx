@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 import { PrintLayout, PrintTable } from '@/components/print/print-layout'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
+import { formatCivilDate, formatInstant } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
 import { readPrintClinic } from '@/lib/print/clinic'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
@@ -80,13 +81,8 @@ export default async function PrintSale({ params }: { params: Promise<{ id: stri
   const ta = await getTranslations('agenda')
   const tf = await getTranslations('finance')
   const tp = await getTranslations('patients')
-  const dateTime = new Intl.DateTimeFormat(org.locale, {
-    timeZone: org.timezone,
-    dateStyle: 'short',
-    timeStyle: 'short',
-  })
-  const dayFormat = new Intl.DateTimeFormat(org.locale, { timeZone: 'UTC', dateStyle: 'short' })
-  const day = (value: string) => dayFormat.format(new Date(`${value}T00:00:00Z`))
+  const dateTime = (at: Date | string) => formatInstant(at, org.locale, org.timezone, 'dateTime')
+  const day = (value: string) => formatCivilDate(value, org.locale, 'short')
   const money = (cents: number) => formatMoney(cents, org.currency, org.locale)
 
   const patientName =
@@ -118,7 +114,7 @@ export default async function PrintSale({ params }: { params: Promise<{ id: stri
         title={sheetTitle(t, found.service)}
         subtitle={null}
         printLabel={tp('record.printNow')}
-        printedAt={tp('record.printedAt', { when: dateTime.format(new Date()) })}
+        printedAt={tp('record.printedAt', { when: dateTime(new Date()) })}
       >
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
           {facts.map(([label, value]) => (
@@ -154,10 +150,7 @@ export default async function PrintSale({ params }: { params: Promise<{ id: stri
           ) : (
             <PrintTable
               heads={[tp('record.colDate'), tp('record.colStatus')]}
-              rows={appts.map((a) => [
-                dateTime.format(new Date(a.starts_at)),
-                ta(`status.${a.status}` as never),
-              ])}
+              rows={appts.map((a) => [dateTime(a.starts_at), ta(`status.${a.status}` as never)])}
             />
           )}
         </section>

@@ -61,6 +61,11 @@ export function parseMoneyInput(text: string, locale: MoneyLocale): number | nul
   return Number.isSafeInteger(cents) && cents <= MAX_INPUT_CENTS ? cents : null
 }
 
+/** Taxa em pontos-base -> percentual no idioma (2300 -> "23%", 650 -> "6,5%"). */
+export function formatRateBp(bp: number, locale: MoneyLocale): string {
+  return `${new Intl.NumberFormat(locale).format(bp / 100)}%`
+}
+
 /** Centavos -> texto de um campo de valor ("15000" -> "150,00"). Volta por parseMoneyInput. */
 export function centsToInput(cents: number): string {
   if (!Number.isInteger(cents) || cents < 0) {

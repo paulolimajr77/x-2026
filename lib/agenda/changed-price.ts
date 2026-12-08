@@ -1,6 +1,7 @@
 // Preço do atendimento avulso fora da tabela (1.32-I): a linha "Preço alterado por Ana em
 // 07/03 às 14:30: <justificativa>" do painel e o valor que o "Editar atendimento" mostra.
 import type { useTranslations } from 'next-intl'
+import { formatInstant } from '@/lib/dates'
 import type { ChargeKind } from './read'
 
 export type PriceChange = {
@@ -23,13 +24,10 @@ export function priceChangeLine(
 ): string | null {
   if (!change || !seeMoney) return null
   // Mesmo formato da linha de quem trocou a situação: dia e hora no fuso da clínica.
-  const at = new Date(change.at)
-  const part = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale, { timeZone: timezone, ...options }).format(at)
   return t('panel.priceChanged', {
     name: change.byName,
-    date: part({ day: '2-digit', month: '2-digit' }),
-    time: part({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
+    date: formatInstant(change.at, locale, timezone, 'dayMonth'),
+    time: formatInstant(change.at, locale, timezone, 'time'),
     note: change.note ?? '',
   })
 }

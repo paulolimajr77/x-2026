@@ -2,8 +2,10 @@
 // "Solicitar dados" e "Pacientes indicados" (1.12). Cada ação confere a clínica da tela
 // (getOrgForWrite) e a permissão; o banco confere de novo, inclusive o alcance "só os meus".
 // O link só é criado quando a pessoa envia ou copia. O token em claro volta só para essa tela.
+import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
 import { canonicalOrigin } from '@/lib/auth/origin'
+import { formatInstant } from '@/lib/dates'
 import { sendEmail } from '@/lib/email/send'
 import { getEmailConfig } from '@/lib/email/settings'
 import { intakeEmail } from '@/lib/email/templates'
@@ -14,7 +16,11 @@ import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import { generateIntakeToken } from './intake'
 import { fillIntakeMessage, INTAKE_MESSAGE_MAX } from './intake-data'
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const PatientId = z.uuid()
+const Message = z
+  .string()
+  .max(INTAKE_MESSAGE_MAX)
+  .refine((m) => m.trim() !== '')
 
 export type IntakePanelData =
   | {
@@ -54,7 +60,6 @@ function logDb(what: string, code: string | undefined, orgId: string) {
 
 /** Paciente que esta pessoa enxerga (RLS), não arquivado. */
 async function readPatient(ctx: Ready, patientId: string) {
-  if (!UUID_RE.test(patientId)) return null
   const { data, error } = await ctx.client
     .from('patients')
     .select('full_name, preferred_name, phone_e164, email')
@@ -81,15 +86,17 @@ export async function getIntakePanelData(
   renderedOrgId: string,
   patientId: string,
 ): Promise<IntakePanelData> {
+  const id = PatientId.safeParse(patientId)
   const ctx = await context(renderedOrgId, 'patients.edit')
   if (ctx.refusal !== null) return fail(ctx.refusal)
-  const patient = await readPatient(ctx, patientId)
+  if (!id.success) return fail('patientNotFound')
+  const patient = await readPatient(ctx, id.data)
   if (!patient) return fail('patientNotFound')
   const open = await ctx.client
     .from('patient_intake_links')
     .select('id', { count: 'exact', head: true })
     .eq('organization_id', ctx.org.id)
-    .eq('patient_id', patientId)
+    .eq('patient_id', id.data)
     .is('used_at', null)
     .is('revoked_at', null)
     .gt('expires_at', new Date().toISOString())
@@ -111,7 +118,6 @@ export async function getIntakePanelData(
 
 /** Cria o link (o anterior do paciente deixa de valer) e devolve o endereço. */
 async function newLink(ctx: Ready, patientId: string): Promise<IntakeLinkResult> {
-  if (!UUID_RE.test(patientId)) return fail('patientNotFound')
   const origin = canonicalOrigin()
   const { token, sha256 } = generateIntakeToken()
   const { error } = await ctx.client.rpc('create_intake_link', {
@@ -132,9 +138,11 @@ export async function createIntakeLink(
   renderedOrgId: string,
   patientId: string,
 ): Promise<IntakeLinkResult> {
+  const id = PatientId.safeParse(patientId)
   const ctx = await context(renderedOrgId, 'patients.edit')
   if (ctx.refusal !== null) return fail(ctx.refusal)
-  return newLink(ctx, patientId)
+  if (!id.success) return fail('patientNotFound')
+  return newLink(ctx, id.data)
 }
 
 /** Manda o convite para o e-mail que está na ficha (o destinatário nunca vem da tela). */
@@ -143,16 +151,17 @@ export async function emailIntakeLink(
   patientId: string,
   message: string,
 ): Promise<{ ok: true; error: null; url: string } | { ok: false; error: string; url?: string }> {
+  const id = PatientId.safeParse(patientId)
+  const text = Message.safeParse(message)
   const ctx = await context(renderedOrgId, 'patients.edit')
   if (ctx.refusal !== null) return fail(ctx.refusal)
-  if (typeof message !== 'string' || !message.trim() || message.length > INTAKE_MESSAGE_MAX) {
-    return fail('invalidMessage')
-  }
-  const patient = await readPatient(ctx, patientId)
+  if (!text.success) return fail('invalidMessage')
+  if (!id.success) return fail('patientNotFound')
+  const patient = await readPatient(ctx, id.data)
   if (!patient) return fail('patientNotFound')
   if (!patient.email || !(await emailReady())) return fail('emailUnavailable')
 
-  const link = await newLink(ctx, patientId)
+  const link = await newLink(ctx, id.data)
   if (!link.ok) return link
   const locale = ctx.org.locale === 'pt-PT' ? 'pt-PT' : 'pt-BR'
   const sent = await sendEmail({
@@ -161,7 +170,7 @@ export async function emailIntakeLink(
       locale,
       clinicName: ctx.org.name,
       actionUrl: link.url,
-      personalMessage: fillIntakeMessage(message, {
+      personalMessage: fillIntakeMessage(text.data, {
         paciente: calledName(patient),
         clinica: ctx.org.name,
         link: link.url,
@@ -177,14 +186,15 @@ export async function listReferrals(
   renderedOrgId: string,
   patientId: string,
 ): Promise<ReferralsResult> {
+  const id = PatientId.safeParse(patientId)
   const ctx = await context(renderedOrgId, 'patients.view')
   if (ctx.refusal !== null) return fail(ctx.refusal)
-  if (!UUID_RE.test(patientId)) return fail('patientNotFound')
+  if (!id.success) return fail('patientNotFound')
   const { data, error } = await ctx.client
     .from('patients')
     .select('id, full_name, created_at')
     .eq('organization_id', ctx.org.id)
-    .eq('referred_by_patient_id', patientId)
+    .eq('referred_by_patient_id', id.data)
     .is('archived_at', null)
     .order('created_at', { ascending: false })
     .limit(200)
@@ -192,17 +202,13 @@ export async function listReferrals(
     logDb('indicados', error.code, ctx.org.id)
     return fail('generic')
   }
-  const day = new Intl.DateTimeFormat(ctx.org.locale, {
-    timeZone: ctx.org.timezone,
-    dateStyle: 'short',
-  })
   return {
     ok: true,
     error: null,
     referrals: (data as { id: string; full_name: string; created_at: string }[]).map((p) => ({
       id: p.id,
       name: p.full_name,
-      since: day.format(new Date(p.created_at)),
+      since: formatInstant(p.created_at, ctx.org.locale, ctx.org.timezone, 'short'),
     })),
   }
 }

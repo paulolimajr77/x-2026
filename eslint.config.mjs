@@ -10,6 +10,27 @@ const supabaseClientImport = {
   message: 'use `AppSupabaseClient` de `@/lib/supabase/types`',
 }
 
+// Cast duplo esconde erro de tipo; data e número formatados só em lib/dates.ts e lib/money.ts.
+// O flat config troca a regra inteira entre blocos: por isso cada bloco repete o que vale nele.
+const doubleCast = {
+  selector:
+    "TSAsExpression[expression.type='TSAsExpression'][expression.typeAnnotation.type='TSUnknownKeyword']",
+  message: 'cast duplo esconde erro de tipo',
+}
+const localeFormat = [
+  {
+    selector:
+      "NewExpression[callee.object.name='Intl'][callee.property.name=/^(DateTimeFormat|NumberFormat|RelativeTimeFormat)$/]",
+    message: 'use `lib/dates.ts` ou `lib/money.ts`',
+  },
+  {
+    selector: 'CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/]',
+    message: 'use `lib/dates.ts` ou `lib/money.ts`',
+  },
+]
+const appCode = ['app/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}', 'lib/**/*.{ts,tsx}']
+const formatHome = ['lib/dates.ts', 'lib/money.ts', 'components/ui/**']
+
 export default defineConfig([
   ...nextVitals,
   ...nextTypescript,
@@ -43,18 +64,18 @@ export default defineConfig([
     },
   },
   {
-    files: ['app/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}', 'lib/**/*.{ts,tsx}'],
+    files: appCode,
     ignores: ['lib/supabase/**'],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector:
-            "TSAsExpression[expression.type='TSAsExpression'][expression.typeAnnotation.type='TSUnknownKeyword']",
-          message: 'cast duplo esconde erro de tipo',
-        },
-      ],
-    },
+    rules: { 'no-restricted-syntax': ['error', doubleCast] },
+  },
+  {
+    files: appCode,
+    ignores: ['lib/supabase/**', ...formatHome],
+    rules: { 'no-restricted-syntax': ['error', doubleCast, ...localeFormat] },
+  },
+  {
+    files: ['lib/supabase/**/*.{ts,tsx}'],
+    rules: { 'no-restricted-syntax': ['error', ...localeFormat] },
   },
   globalIgnores([
     '.next/**',

@@ -26,6 +26,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
+import { formatInstant } from '@/lib/dates'
 import { getNewEntryOptions, type NewEntryOptions } from '@/lib/finance/entry-panel-actions'
 import { getSalePanelData, updateSaleDetails, type SalePanelResult } from '@/lib/sales/list-actions'
 import { saleNumbers } from '@/lib/sales/sale-numbers'
@@ -166,12 +167,7 @@ export function SalePanel({
 
   const detail = data?.ok ? data.data : null
   const cancelled = sale.status === 'cancelled' || detail?.cancelled === true
-  const when = (instant: string) =>
-    new Intl.DateTimeFormat(locale, {
-      dateStyle: 'short',
-      timeStyle: 'short',
-      timeZone: timezone,
-    }).format(new Date(instant))
+  const when = (instant: string) => formatInstant(instant, locale, timezone, 'dateTime')
 
   const refresh = () => {
     setReload((value) => value + 1)
