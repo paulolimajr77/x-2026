@@ -19,6 +19,7 @@ import { readRecordLinks, readSaleSessions } from '@/lib/patients/record-details
 import { sessionOrdinal } from '@/lib/patients/session-ordinal'
 import { loadSaleOptions } from '@/lib/sales/read'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
+import { withMemberNames } from '@/lib/team/member-name'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const LIMIT = 200
@@ -157,10 +158,11 @@ export default async function PatientRecordPage({
     const directory = await db.rpc('org_directory', { p_org: org.id })
     if (directory.error) fail('a equipe', directory.error.message)
     return new Map(
-      ((directory.data ?? []) as { user_id: string; display_name: string }[]).map((m) => [
-        m.user_id,
-        m.display_name,
-      ]),
+      (
+        await withMemberNames(
+          (directory.data ?? []) as { user_id: string; display_name: string | null }[],
+        )
+      ).map((m) => [m.user_id, m.display_name]),
     )
   }
 

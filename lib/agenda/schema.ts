@@ -26,8 +26,10 @@ export const appointmentSchema = z
     serviceId: uuid,
     chargeKind: z.enum(CHARGE_KINDS),
     saleId: uuid.nullable(),
-    /** Centavos, só no avulso. */
+    /** Centavos, só no avulso. Nulo = o de tabela (1.32-I: o servidor decide). */
     priceCents: z.number().int().positive().max(100_000_000_000).nullable(),
+    /** Justificativa do preço fora da tabela (1.32-I). */
+    priceNote: z.string().max(200).nullable(),
     professionalId: uuid,
     date: z.string().refine(isCivilDay),
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
@@ -46,9 +48,6 @@ export const appointmentSchema = z
     if (isSale(value.chargeKind) && !value.saleId) {
       ctx.addIssue({ code: 'custom', path: ['saleId'], message: 'pickCharge' })
     }
-    if (value.chargeKind === 'single' && value.priceCents === null) {
-      ctx.addIssue({ code: 'custom', path: ['priceCents'], message: 'invalidPrice' })
-    }
     if (needsReason(value.initialStatus) && !value.statusReasonId) {
       ctx.addIssue({ code: 'custom', path: ['statusReasonId'], message: 'pickReason' })
     }
@@ -64,6 +63,7 @@ const FIELD_ERRORS: Record<string, [string, string]> = {
   charge: ['charge', 'pickCharge'],
   saleId: ['charge', 'pickCharge'],
   priceCents: ['price', 'invalidPrice'],
+  priceNote: ['price_note', 'priceNoteRequired'],
   professionalId: ['professional', 'pickProfessional'],
   date: ['date', 'invalidDate'],
   time: ['time', 'invalidTime'],
@@ -88,7 +88,12 @@ export function readAppointmentForm(
     serviceId: text('service_id'),
     chargeKind,
     saleId: isSale(chargeKind) ? text('sale_id') || null : null,
-    priceCents: chargeKind === 'single' ? parseMoneyInput(text('price'), locale) || null : null,
+    // Digitado e que não é um valor maior que zero vira -1: recusado, não ignorado.
+    priceCents:
+      chargeKind === 'single' && text('price') !== ''
+        ? parseMoneyInput(text('price'), locale) || -1
+        : null,
+    priceNote: chargeKind === 'single' ? text('price_note') || null : null,
     professionalId: text('professional_id'),
     date: text('date'),
     time: text('time'),
@@ -135,6 +140,8 @@ const editSchema = z.object({
   charge: z.enum(['keep', 'single', 'courtesy', 'pending']),
   /** Centavos digitados; nulo = campo vazio. */
   priceCents: z.number().int().positive().max(100_000_000_000).nullable(),
+  /** Justificativa do preço fora da tabela (1.32-I). */
+  priceNote: z.string().max(200).nullable(),
   professionalId: uuid,
   date: z.string().refine(isCivilDay),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
@@ -164,6 +171,7 @@ export function readAppointmentEditForm(
     charge,
     // Digitado e que não é um valor maior que zero vira -1: recusado, não ignorado.
     priceCents: charge === 'single' && price !== '' ? parseMoneyInput(price, locale) || -1 : null,
+    priceNote: charge === 'single' ? text('price_note') || null : null,
     professionalId: text('professional_id'),
     date: text('date'),
     time: text('time'),

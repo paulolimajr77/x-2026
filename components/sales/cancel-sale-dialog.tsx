@@ -1,13 +1,14 @@
 'use client'
 // Cancelar venda: a janela de confirmação do projeto (ConfirmDialog) com o que será afetado e
 // motivo opcional. Nunca grava no primeiro clique; o botão fica desabilitado enquanto envia e o
-// motivo continua digitado se o banco recusar.
+// motivo continua digitado se o banco recusar. Ao abrir, pergunta quantos atendimentos marcados
+// da venda serão desmarcados e avisa quando houver algum.
 import { useTranslations } from 'next-intl'
-import { useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Textarea } from '@/components/ui/textarea'
-import { cancelSale } from '@/lib/sales/actions'
+import { cancelSale, getSaleFutureAppointmentsCount } from '@/lib/sales/actions'
 
 const ERROR_KEYS: Record<
   string,
@@ -46,6 +47,17 @@ export function CancelSaleDialog({
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  const [futureCount, setFutureCount] = useState(0)
+
+  useEffect(() => {
+    let alive = true
+    void getSaleFutureAppointmentsCount(clinic, saleId).then((result) => {
+      if (alive && result.ok) setFutureCount(result.count)
+    })
+    return () => {
+      alive = false
+    }
+  }, [clinic, saleId])
   const message = (code: string) => {
     const key = ERROR_KEYS[code]
     return key ? t(key) : t('errors.generic')
@@ -73,6 +85,14 @@ export function CancelSaleDialog({
       description={
         <span className="flex flex-col gap-3 text-left">
           <span className="break-words">{t('list.cancel.text')}</span>
+          {futureCount > 0 ? (
+            <span
+              className="break-words font-semibold"
+              data-testid="cancel-sale-future-appointments"
+            >
+              {t('cancel.futureAppointments', { count: futureCount })}
+            </span>
+          ) : null}
           <span className="text-xs break-words text-muted-foreground">{serviceName}</span>
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
             {t('list.cancel.reasonLabel')}

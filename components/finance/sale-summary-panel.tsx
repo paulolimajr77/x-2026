@@ -58,11 +58,14 @@ export function SaleSummaryPanel({
               </Alert>
             ) : null}
             <dl className="flex flex-col gap-2 text-sm">
-              <Row label={t('sale.patient')} value={sale.patient_name} />
+              <Row label={t('sale.patient')} value={sale.patient_name ?? '—'} />
               <Row label={t('sale.service')} value={sale.service_name} />
               <Row label={t('sale.kind')} value={t(`sale.kinds.${sale.kind}`)} />
               <Row label={t('sale.quantity')} value={String(sale.quantity)} />
-              <Row label={t('sale.total')} value={money(sale.total_cents, format)} />
+              <Row
+                label={t('sale.total')}
+                value={sale.total_cents === null ? '—' : money(sale.total_cents, format)}
+              />
               <Row
                 label={t('sale.paymentMode')}
                 value={t(`sale.paymentModes.${sale.payment_mode}`)}

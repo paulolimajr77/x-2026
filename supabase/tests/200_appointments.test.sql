@@ -49,15 +49,18 @@ select ('c2000000-0000-4000-8000-0000000000' || v.n)::uuid, 'a2000000-0000-4000-
   from (values
     ('06', 'agenda.view', 'team', null),
     ('06', 'agenda.create', 'team', null),
+    ('06', 'agenda.courtesy', null, null),
     ('06', 'agenda.edit', 'team', null),
     ('07', 'agenda.view', 'team', null),
     ('07', 'agenda.create', 'team', null),
+    ('07', 'agenda.courtesy', null, null),
     ('07', 'agenda.change_status', 'team', 'via_record'),
     ('08', 'agenda.view', 'own', null),
     ('10', 'agenda.view', 'team', null),
     ('10', 'agenda.change_status', 'team', 'free'),
     ('11', 'agenda.view', 'team', null),
     ('11', 'agenda.create', 'team', null),
+    ('11', 'agenda.courtesy', null, null),
     ('11', 'agenda.change_status', 'own', 'free')
   ) as v(n, key, scope, level);
 

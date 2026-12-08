@@ -9,6 +9,7 @@ import { checkPermission } from '@/lib/auth/guards'
 import { isCivilDay } from '@/lib/finance/schema'
 import { logError } from '@/lib/observability/log-error'
 import { createAuditedServerClient, createSupabaseServerClient } from '@/lib/supabase/server'
+import { unnamedMemberLabel, withMemberNames } from '@/lib/team/member-name'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 
 export type SaleUpdateState = { ok: boolean; error: string | null }
@@ -321,11 +322,16 @@ type SaleRow = {
   service_id: string
   service_pack_id: string | null
   quantity: number
-  total_cents: number
-  full_price_cents: number
-  discount_cents: number
   payment_mode: SaleProfessionalChange['paymentMode']
   payment_method: string | null
+}
+
+/** public.sale_amounts: só com sales.finance_view (sem a permissão, nenhuma linha). */
+type SaleAmountsRow = {
+  full_price_cents: number
+  discount_cents: number
+  total_cents: number
+  unit_price_cents: number
 }
 
 type AdjustmentRow = {
@@ -345,7 +351,7 @@ type AppointmentRow = {
   service_id: string
 }
 
-type DirectoryRow = { user_id: string; display_name: string; status: string }
+type DirectoryRow = { user_id: string; display_name: string | null; status: string }
 
 /**
  * O que o painel da venda precisa além do que a lista já trouxe: validade, responsável atual,
@@ -370,11 +376,11 @@ export async function getSalePanelData(
   const canReceive = (await checkPermission('finance.edit')).allowed
   const canCreateEntry = (await checkPermission('finance.create')).allowed
 
-  const [sale, appointments, installments, directory, adjustments] = await Promise.all([
+  const [sale, appointments, installments, directory, adjustments, amounts] = await Promise.all([
     client
       .from('sales')
       .select(
-        'id, kind, sold_on, valid_until, period_end, sales_owner_user_id, cancelled_at, updated_at, professional_user_id, service_id, service_pack_id, quantity, total_cents, full_price_cents, discount_cents, payment_mode, payment_method',
+        'id, kind, sold_on, valid_until, period_end, sales_owner_user_id, cancelled_at, updated_at, professional_user_id, service_id, service_pack_id, quantity, payment_mode, payment_method',
       )
       .eq('id', saleId)
       .eq('organization_id', org.id)
@@ -387,15 +393,20 @@ export async function getSalePanelData(
       .order('starts_at'),
     client.rpc('sale_installments', { p_org: org.id, p_sale_id: saleId }),
     canEdit || canChange ? client.rpc('org_directory', { p_org: org.id }) : Promise.resolve(null),
-    client
-      .from('sale_adjustments')
-      .select('id, created_at, kind, actor_user_id, before, after, reason')
-      .eq('organization_id', org.id)
-      .eq('sale_id', saleId)
-      .order('created_at'),
+    // Pela função: valores antes/depois só com sales.finance_view (1.32-J3).
+    client.rpc('sale_adjustment_list', { p_org: org.id, p_sale_id: saleId }),
+    // Os valores não saem da tabela para a sessão: só pela função, com sales.finance_view (1.32-J3).
+    seesMoney
+      ? client.rpc('sale_amounts', { p_org: org.id, p_sale_id: saleId })
+      : Promise.resolve(null),
   ])
   const failure =
-    sale.error ?? appointments.error ?? installments.error ?? directory?.error ?? adjustments.error
+    sale.error ??
+    appointments.error ??
+    installments.error ??
+    directory?.error ??
+    adjustments.error ??
+    amounts?.error
   if (failure) {
     logError(new Error(`sales panel: ${failure.code ?? ''} ${failure.message}`), {
       route: 'sales',
@@ -406,6 +417,7 @@ export async function getSalePanelData(
   if (!sale.data) return { ok: false, error: 'notFound' }
 
   const row = sale.data as SaleRow
+  const money = ((amounts?.data ?? []) as SaleAmountsRow[])[0] ?? null
   const appts = (appointments.data ?? []) as AppointmentRow[]
   const serviceIds = [...new Set(appts.map((a) => a.service_id))]
   let names = new Map<string, string>()
@@ -427,8 +439,10 @@ export async function getSalePanelData(
 
   // Só membros ativos podem ser escolhidos, mas o responsável de agora fica na lista mesmo que
   // tenha saído: sem isso, salvar só a validade o apagaria em silêncio.
+  // Colega sem nome: texto de reserva (o banco não manda parte do e-mail sem "Ver equipe").
+  const team = await withMemberNames((directory?.data ?? []) as DirectoryRow[])
   const members = canEdit
-    ? ((directory?.data ?? []) as DirectoryRow[])
+    ? team
         .filter((d) => d.status === 'active' || d.user_id === row.sales_owner_user_id)
         .map((d) => ({ id: d.user_id, name: d.display_name }))
     : []
@@ -457,10 +471,11 @@ export async function getSalePanelData(
       })
       return { ok: false, error: 'generic' }
     }
+    const unnamed = await unnamedMemberLabel()
     people = new Map(
       ((read.data ?? []) as { user_id: string; name: string | null }[]).map((p) => [
         p.user_id,
-        p.name ?? '',
+        p.name ?? unnamed,
       ]),
     )
   }
@@ -502,9 +517,7 @@ export async function getSalePanelData(
       return { ok: false, error: 'generic' }
     }
     const active = new Map(
-      ((directory?.data ?? []) as DirectoryRow[])
-        .filter((d) => d.status === 'active')
-        .map((d) => [d.user_id, d.display_name]),
+      team.filter((d) => d.status === 'active').map((d) => [d.user_id, d.display_name]),
     )
     const listedRows = (listed.data ?? []) as {
       user_id: string
@@ -530,7 +543,7 @@ export async function getSalePanelData(
           packTotals,
           quantity: row.quantity,
           remaining,
-          totalCents: seesMoney ? Number(row.total_cents) : null,
+          totalCents: money ? Number(money.total_cents) : null,
           receivedCents: seesMoney
             ? panelInstallments
                 .filter((i) => i.state === 'paid')
@@ -595,9 +608,9 @@ export async function getSalePanelData(
       })),
       quantity: row.quantity,
       usedOrScheduled: appts.filter((a) => a.status !== 'cancelled').length,
-      fullPriceCents: seesMoney ? Number(row.full_price_cents) : null,
-      discountCents: seesMoney ? Number(row.discount_cents) : null,
-      totalCents: seesMoney ? Number(row.total_cents) : null,
+      fullPriceCents: money ? Number(money.full_price_cents) : null,
+      discountCents: money ? Number(money.discount_cents) : null,
+      totalCents: money ? Number(money.total_cents) : null,
       paymentMode: row.payment_mode,
       paymentMethodName,
       canAdjust: canEdit && !cancelledSale,

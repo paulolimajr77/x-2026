@@ -8,9 +8,14 @@ const ORG = 'b0000000-0000-4000-8000-00000000000b'
 const SALE = 'c0000000-0000-4000-8000-00000000000c'
 
 const spies = vi.hoisted(() => ({
-  rpc: vi.fn<(name: string, args: Record<string, unknown>) => Promise<{ error: DbError | null }>>(
-    async () => ({ error: null }),
-  ),
+  // Permissões negadas neste teste (o resto é permitido).
+  denied: new Set<string>(),
+  rpc: vi.fn<
+    (
+      name: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data?: unknown; error: DbError | null }>
+  >(async () => ({ error: null })),
 }))
 type DbError = { message: string; code?: string }
 vi.mock('@/lib/tenancy/active-org', () => ({
@@ -22,7 +27,9 @@ vi.mock('@/lib/tenancy/active-org', () => ({
     timezone: 'Europe/Lisbon',
   }),
 }))
-vi.mock('@/lib/auth/guards', () => ({ checkPermission: async () => ({ allowed: true }) }))
+vi.mock('@/lib/auth/guards', () => ({
+  checkPermission: async (key: string) => ({ allowed: !spies.denied.has(key) }),
+}))
 vi.mock('@/lib/supabase/server', () => ({
   createAuditedServerClient: async () => ({
     rpc: spies.rpc,
@@ -49,7 +56,34 @@ vi.mock('@/lib/supabase/server', () => ({
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('next/headers', () => ({ cookies: vi.fn(), headers: vi.fn() }))
 
-beforeEach(() => spies.rpc.mockClear())
+beforeEach(() => {
+  spies.rpc.mockClear()
+  spies.denied.clear()
+})
+
+describe('registerSale: 1ª parcela já paga (1.32-J1)', () => {
+  const draft = {
+    clientRequestId: 'c0000000-0000-4000-8000-0000000000ab',
+    patientId: SALE,
+    serviceId: SALE,
+    kind: 'package',
+    quantity: 5,
+    paymentMode: 'upfront',
+    firstPaid: true,
+  }
+
+  it('sem sales.first_paid recusa antes de gravar', async () => {
+    spies.denied.add('sales.first_paid')
+    expect(await sales.registerSale(ORG, draft)).toMatchObject({ ok: false, error: 'forbidden' })
+    expect(spies.rpc).not.toHaveBeenCalled()
+  })
+
+  it('sem a 1ª paga, a falta da permissão não atrapalha', async () => {
+    spies.denied.add('sales.first_paid')
+    const result = await sales.registerSale(ORG, { ...draft, firstPaid: false })
+    expect(result.error).not.toBe('forbidden')
+  })
+})
 
 describe('cancelSale: motivo', () => {
   it('aceita texto, apara e manda vazio como nulo', async () => {
@@ -81,6 +115,44 @@ describe('cancelSale: motivo', () => {
       })
     }
     expect(spies.rpc).not.toHaveBeenCalled()
+  })
+})
+
+describe('getSaleFutureAppointmentsCount: o que o cancelamento vai desmarcar', () => {
+  it('pergunta ao banco com a clínica e a venda e devolve a contagem', async () => {
+    spies.rpc.mockResolvedValueOnce({ data: 2, error: null })
+    expect(await sales.getSaleFutureAppointmentsCount(ORG, SALE)).toEqual({
+      ok: true,
+      error: null,
+      count: 2,
+    })
+    expect(spies.rpc).toHaveBeenLastCalledWith('sale_future_appointments_count', {
+      p_org: ORG,
+      p_sale_id: SALE,
+    })
+  })
+
+  it('sem sales.cancel ou com venda inválida recusa sem chamar o banco', async () => {
+    expect(await sales.getSaleFutureAppointmentsCount(ORG, 'nao-e-uuid')).toMatchObject({
+      ok: false,
+      count: 0,
+    })
+    spies.denied.add('sales.cancel')
+    expect(await sales.getSaleFutureAppointmentsCount(ORG, SALE)).toMatchObject({
+      ok: false,
+      error: 'forbidden',
+      count: 0,
+    })
+    expect(spies.rpc).not.toHaveBeenCalled()
+  })
+
+  it('erro do banco: contagem zero, sem quebrar a janela', async () => {
+    spies.rpc.mockResolvedValueOnce({ data: null, error: { message: 'forbidden', code: '42501' } })
+    expect(await sales.getSaleFutureAppointmentsCount(ORG, SALE)).toMatchObject({
+      ok: false,
+      error: 'forbidden',
+      count: 0,
+    })
   })
 })
 

@@ -5,6 +5,7 @@ import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getTranslations } from 'next-intl/server'
 import type { MethodOption, Money } from '@/components/finance/shared'
+import { getMyPermissions } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
 import { clinicPaymentMethods } from '@/lib/payment-methods'
 import type { CountryCode } from '@/lib/country'
@@ -12,6 +13,7 @@ import type { Insurance, LeadChannel } from '@/lib/patients/schema'
 import { sortChannels } from '@/lib/patients/schema'
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import type { ServicePack } from '@/lib/services/packs'
+import { withMemberNames } from '@/lib/team/member-name'
 import type { SaleServiceOption } from './draft'
 
 export type SalePerson = { id: string; name: string }
@@ -38,6 +40,8 @@ export type SaleOptions = {
   money: Money
   /** Quem não pode agendar não vê "Agendar agora" (o banco recusaria). */
   canSchedule: boolean
+  /** "1ª parcela já paga" só com sales.first_paid (1.32-J1; o banco recusaria). */
+  canFirstPaid: boolean
   patientForm: SalePatientForm | null
 }
 
@@ -179,13 +183,16 @@ export async function loadSaleOptions(
     months: number
     monthly_price_cents: number
   }[]
+  // Colega sem nome: texto de reserva (o banco não manda parte do e-mail sem "Ver equipe").
   const people = (
-    directory.data as {
-      user_id: string
-      display_name: string
-      collaborator_type: string
-      status: string
-    }[]
+    await withMemberNames(
+      directory.data as {
+        user_id: string
+        display_name: string | null
+        collaborator_type: string
+        status: string
+      }[],
+    )
   ).filter((d) => d.status === 'active')
 
   return {
@@ -245,6 +252,7 @@ export async function loadSaleOptions(
     tz: org.timezone,
     money: { currency: org.currency, locale: org.locale },
     canSchedule: can.schedule,
+    canFirstPaid: (await getMyPermissions()).has('sales.first_paid'),
     patientForm: can.createPatient
       ? {
           country: org.country,

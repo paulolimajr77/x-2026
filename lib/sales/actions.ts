@@ -95,6 +95,7 @@ type DbError = { message: string; code?: string }
 
 // Mensagem do banco -> chave de sales.errors.*
 const DB_ERRORS: [needle: string, key: string][] = [
+  ['forbidden_first_paid', 'forbidden'],
   ['installments_mismatch', 'installmentsMismatch'],
   ['sale_exhausted', 'saleExhausted'],
   ['sale_expired', 'saleExpired'],
@@ -168,6 +169,10 @@ export async function registerSale(renderedOrgId: string, draft: unknown): Promi
   const parsed = SaleDraft.safeParse(draft)
   if (!parsed.success) return refuse('invalidValue')
   const input = parsed.data
+  // 1ª parcela já paga só com a permissão própria (1.32-J1; o banco confere de novo).
+  if (input.firstPaid && !(await checkPermission('sales.first_paid')).allowed) {
+    return refuse('forbidden')
+  }
   if (input.scheduleNow && (input.appointments?.length ?? 0) === 0) return refuse('invalidValue')
   const seenAt = input.linkSeenUpdatedAt
   if (input.linkAppointmentId && !seenAt) return refuse('invalidValue')
@@ -307,7 +312,25 @@ export async function cancelSale(
   revalidatePath('/vendas')
   revalidatePath('/vendas/acabando')
   revalidatePath('/financeiro/lancamentos')
+  // Os atendimentos futuros da venda saem da agenda junto.
+  revalidatePath('/agenda')
   return { ok: true, error: null, fieldErrors: {} }
+}
+
+/** Quantos atendimentos marcados o cancelamento da venda vai desmarcar (a janela avisa antes). */
+export async function getSaleFutureAppointmentsCount(
+  renderedOrgId: string,
+  saleId: string,
+): Promise<{ ok: boolean; error: string | null; count: number }> {
+  const ctx = await context(renderedOrgId, 'sales.cancel')
+  if (ctx.refusal !== null) return { ok: false, error: ctx.refusal, count: 0 }
+  if (!uuid.safeParse(saleId).success) return { ok: false, error: 'notFound', count: 0 }
+  const { data, error } = await ctx.client.rpc('sale_future_appointments_count', {
+    p_org: ctx.org.id,
+    p_sale_id: saleId,
+  })
+  if (error) return { ok: false, error: dbFailure(error, ctx.org.id).error, count: 0 }
+  return { ok: true, error: null, count: typeof data === 'number' ? data : 0 }
 }
 
 /** O que o painel "Nova venda" precisa, pedido só quando alguém o abre a partir da agenda. */

@@ -440,6 +440,63 @@ describe('moveAppointment', () => {
     expect(saved()).toBeUndefined()
   })
 
+  describe('trocar de profissional (1.32-F)', () => {
+    const single = (extra: Record<string, unknown> = {}) => {
+      db.rows.appointments = [
+        appointment({ charge_kind: 'single', price_cents: 9000, price_note: 'Desconto', ...extra }),
+      ]
+      db.rows.services = [{ ...db.rows.services[0], single_price_cents: 5000 }]
+      db.rows.service_professionals = [{ single_price_cents: 7000 }]
+    }
+
+    it('avulso: o preço vira o de tabela do novo profissional, sem justificativa', async () => {
+      single()
+      expect((await move({ professionalId: OTHER, confirmIssues: true })).ok).toBe(true)
+      expect(saved().values).toMatchObject({
+        professional_user_id: OTHER,
+        price_cents: 7000,
+        price_note: null,
+      })
+      const own = queries('service_professionals')[0]
+      expect(own.filters).toContainEqual(['eq', 'user_id', OTHER])
+      expect(own.filters).toContainEqual(['eq', 'organization_id', ORG])
+    })
+
+    it('avulso sem preço do profissional: vale o do serviço', async () => {
+      single()
+      db.rows.service_professionals = []
+      expect((await move({ professionalId: OTHER, confirmIssues: true })).ok).toBe(true)
+      expect(saved().values).toMatchObject({ price_cents: 5000, price_note: null })
+    })
+
+    it('avulso sem preço de tabela nenhum: não grava', async () => {
+      single()
+      db.rows.services = [{ ...db.rows.services[0], single_price_cents: null }]
+      db.rows.service_professionals = []
+      expect((await move({ professionalId: OTHER, confirmIssues: true })).error).toBe(
+        'invalidPrice',
+      )
+      expect(saved()).toBeUndefined()
+    })
+
+    it('avulso mudando só a hora: o preço não é tocado', async () => {
+      single()
+      expect((await move({ confirmIssues: true })).ok).toBe(true)
+      expect(saved().values).toEqual({ starts_at: '2027-03-15T11:00:00.000Z' })
+      expect(queries('service_professionals')).toHaveLength(0)
+    })
+
+    it.each(['package', 'courtesy', 'pending'])(
+      '%s trocando profissional: o preço não é tocado',
+      async (kind) => {
+        single({ charge_kind: kind, price_cents: null, price_note: null })
+        expect((await move({ professionalId: OTHER, confirmIssues: true })).ok).toBe(true)
+        expect(saved().values).not.toHaveProperty('price_cents')
+        expect(saved().values).not.toHaveProperty('price_note')
+      },
+    )
+  })
+
   it('avisa do bloqueio mesmo depois dos primeiros mil do período', async () => {
     const outro = block({
       starts_at: '2027-03-14T12:00:00+00:00',

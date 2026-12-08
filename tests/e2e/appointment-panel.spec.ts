@@ -215,14 +215,26 @@ test('editar remarca e atualiza a cobrança; excluir leva o pendente', async ({ 
   await openAppointment(page, 18, 'Maria Painel Teste')
   await page.getByRole('button', { name: p.edit, exact: true }).click()
   const form = top(page)
-  await expect(form.getByLabel('Valor (€)', { exact: true })).toHaveValue('150,00')
+  // 1.32-I: o preço gravado aparece só para leitura; mudar pede "Alterar preço" e justificativa.
+  await expect(form.getByTestId('schedule-price-value')).toHaveText('150,00 €')
   await expect(form.getByText(p.editForm.willUpdate)).toBeVisible()
+  await form.getByRole('button', { name: a.schedule.charge.changePrice, exact: true }).click()
+  await expect(form.getByLabel('Valor (€)', { exact: true })).toHaveValue('150,00')
   await form.getByLabel('Valor (€)', { exact: true }).fill('120')
+  await form.getByLabel(a.schedule.charge.priceNote, { exact: true }).fill('Desconto combinado')
   await form.getByLabel(a.schedule.when.start, { exact: true }).fill('11:00')
   await form.getByRole('button', { name: p.editForm.save, exact: true }).click()
   await expect(page.getByTestId('appointment-charge')).toContainText('120,00')
   expect(await rowOf(18)).toMatchObject([{ hhmm: '11:00', charge_kind: 'single' }])
   expect(await entryOf(18)).toMatchObject([{ amount_cents: '12000', status: 'pending' }])
+  expect(
+    await db<{ price_cents: string; price_note: string; price_changed_by: string }>(
+      'select price_cents, price_note, price_changed_by from public.appointments where id = $1',
+      [appt(18)],
+    ),
+  ).toEqual([
+    { price_cents: '12000', price_note: 'Desconto combinado', price_changed_by: ADMIN.userId },
+  ])
 
   await page
     .getByTestId('appointment-panel')

@@ -38,7 +38,7 @@ export function Receipt({ receipt, money: format }: { receipt: ReceiptData; mone
         <h1 className="text-2xl font-bold">{t('receipt.title')}</h1>
         <p className="text-base leading-relaxed">
           {t('receipt.body', {
-            payer: payer.name,
+            payer: payer.name ?? '—',
             hasTaxId: payer.tax_id ? 'yes' : 'no',
             taxId: payer.tax_id ?? '',
             amount: out.amount,

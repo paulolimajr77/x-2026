@@ -16,6 +16,7 @@ const db = vi.hoisted(() => ({
   rows: {} as Record<string, Record<string, unknown>[]>,
   filters: [] as { table: string; column: string; value: unknown }[],
   rpc: vi.fn(),
+  denied: new Set<string>(),
 }))
 
 vi.mock('@/lib/tenancy/active-org', () => ({
@@ -28,7 +29,7 @@ vi.mock('@/lib/tenancy/active-org', () => ({
   }),
 }))
 vi.mock('@/lib/auth/guards', () => ({
-  checkPermission: async () => ({ allowed: true, scope: 'team' }),
+  checkPermission: async (key: string) => ({ allowed: !db.denied.has(key), scope: 'team' }),
 }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/observability/log-error', () => ({ logError: vi.fn() }))
@@ -99,9 +100,11 @@ let options: Row[]
 beforeEach(() => {
   vi.clearAllMocks()
   db.filters = []
+  db.denied = new Set()
   db.rows = {
     appointments: [],
-    services: [{ duration_min: 60, is_group_class: false }],
+    // Preço avulso de tabela de 150 €: o que a tela manda (1.32-I).
+    services: [{ duration_min: 60, is_group_class: false, single_price_cents: 15000 }],
     business_hours: [1, 2, 3, 4, 5].map((weekday) => ({
       weekday,
       is_open: true,
@@ -136,6 +139,7 @@ describe('createAppointment', () => {
         status_reason: null,
         charge_kind: 'single',
         price_cents: 15000,
+        price_note: null,
         sale_id: null,
         sales_owner_user_id: null,
         notes: null,
@@ -196,7 +200,34 @@ describe('createAppointment', () => {
     expect(rpcCalls('create_appointment')).toHaveLength(0)
   })
 
+  it('cortesia sem "Marcar atendimento como cortesia" é recusada no campo e não chega ao banco', async () => {
+    db.denied = new Set(['agenda.courtesy'])
+    const result = await create(form({ charge_kind: 'courtesy', price: '' }))
+    expect(result).toMatchObject({ ok: false, fieldErrors: { charge: 'courtesyNotAllowed' } })
+    expect(rpcCalls('create_appointment')).toHaveLength(0)
+    for (const messages of [ptBR, ptPT]) {
+      expect(messages.agenda.schedule.errors).toHaveProperty('courtesyNotAllowed')
+      expect(messages.agenda.errors).toHaveProperty('courtesyNotAllowed')
+    }
+  })
+
+  it('cortesia com a permissão grava sem valor nem venda', async () => {
+    const result = await create(form({ charge_kind: 'courtesy', price: '' }))
+    expect(result.ok).toBe(true)
+    expect(rpcCalls('create_appointment')[0][1].p_appointment).toMatchObject({
+      charge_kind: 'courtesy',
+      price_cents: null,
+      sale_id: null,
+    })
+  })
+
+  it('outra cobrança não depende da permissão da cortesia', async () => {
+    db.denied = new Set(['agenda.courtesy'])
+    expect((await create(form())).ok).toBe(true)
+  })
+
   it.each([
+    ['courtesy_not_allowed', '42501', 'courtesyNotAllowed'],
     ['room_full', '23514', 'roomFull'],
     ['sale_exhausted', '23514', 'saleExhausted'],
     ['sale_expired', '23514', 'saleExpired'],

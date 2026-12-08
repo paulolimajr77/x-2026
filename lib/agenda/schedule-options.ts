@@ -10,6 +10,7 @@ import type { PermissionGrant } from '@/lib/permissions/check'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 import type { SalePatientForm, SalePerson } from '@/lib/sales/read'
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
+import { withMemberNames } from '@/lib/team/member-name'
 
 export type ScheduleService = {
   id: string
@@ -36,6 +37,12 @@ export type ScheduleOptions = {
   canSetStatus: boolean
   /** Pode vender pacote a partir do Agendar ("Vender pacote"). */
   canSell: boolean
+  /** Pode mudar o preço do avulso, com justificativa (1.32-I). */
+  canOverridePrice: boolean
+  /** Pode marcar como Cortesia (1.32, agenda.courtesy); sem isso a opção some. */
+  canCourtesy: boolean
+  /** Vê valores (finance.view ou patients.finance_view): sem isso o valor só leitura some (1.32-I). */
+  seeMoney: boolean
   patientForm: SalePatientForm | null
 }
 
@@ -120,13 +127,16 @@ export async function loadScheduleOptions(
     single_price_cents: number | null
   }[]
 
+  // Colega sem nome: texto de reserva (o banco não manda parte do e-mail sem "Ver equipe").
   const professionals = (
-    directory.data as {
-      user_id: string
-      display_name: string
-      collaborator_type: string
-      status: string
-    }[]
+    await withMemberNames(
+      directory.data as {
+        user_id: string
+        display_name: string | null
+        collaborator_type: string
+        status: string
+      }[],
+    )
   )
     .filter((d) => d.status === 'active' && d.collaborator_type === 'health_professional')
     .filter((d) => grant.scope === 'team' || d.user_id === userId)
@@ -158,6 +168,9 @@ export async function loadScheduleOptions(
     money: { currency: org.currency, locale: org.locale },
     canSetStatus: status?.level === 'free',
     canSell: grants.has('sales.create'),
+    canOverridePrice: grants.has('agenda.price_override'),
+    canCourtesy: grants.has('agenda.courtesy'),
+    seeMoney: grants.has('finance.view') || grants.has('patients.finance_view'),
     patientForm: createPatient
       ? {
           country: org.country,

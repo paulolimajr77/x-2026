@@ -19,6 +19,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getAppointmentDetail } from '@/lib/agenda/actions'
+import { priceChangeLine } from '@/lib/agenda/changed-price'
 import type { AppointmentDetail } from '@/lib/agenda/detail'
 import { waChatLink } from '@/lib/finance/wa-link'
 import { ActionsTab } from './actions-tab'
@@ -49,6 +50,7 @@ export function AppointmentPanel({
   const t = useTranslations('agenda.panel')
   const ts = useTranslations('agenda.status')
   const tc = useTranslations('agenda.charge')
+  const ta = useTranslations('agenda')
   const clinic = useRenderedClinic()
   const router = useRouter()
   const errorText = usePanelError()
@@ -126,6 +128,14 @@ export function AppointmentPanel({
   const chargeText = detail.session
     ? tc('packageSession', { number: detail.session.number, total: detail.session.total })
     : tc(detail.chargeKind)
+  // 1.32-I: preço fora da tabela, só para quem vê valores.
+  const priceChanged = priceChangeLine(
+    detail.priceChange,
+    detail.seeMoney,
+    detail.timezone,
+    detail.money.locale,
+    ta,
+  )
 
   return (
     <>
@@ -177,6 +187,14 @@ export function AppointmentPanel({
                 </span>
                 {detail.chargeStatus ? <Badge>{t(detail.chargeStatus)}</Badge> : null}
               </span>
+              {priceChanged ? (
+                <span
+                  className="mt-1 block text-xs break-words text-muted-foreground"
+                  data-testid="appointment-price-changed"
+                >
+                  {priceChanged}
+                </span>
+              ) : null}
             </Row>
             <Row label={t('owner')}>
               <span className="flex items-center gap-2">

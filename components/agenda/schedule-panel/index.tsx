@@ -34,7 +34,12 @@ import {
   type ChargeChoice,
   type RoomUse,
 } from '@/lib/agenda/actions'
-import { suggestedCharge } from '@/lib/agenda/charge'
+import { courtesyChoice, suggestedCharge } from '@/lib/agenda/charge'
+import {
+  priceOverrideStep,
+  startPriceOverride,
+  type PriceOverrideAction,
+} from '@/lib/agenda/changed-price'
 import {
   APPOINTMENT_STATUSES,
   DURATION_MAX,
@@ -127,7 +132,9 @@ export function SchedulePanel({
       ? { key: `${prefill.patient.id}|${prefill.serviceId}`, value: saleValue(prefill.saleId) }
       : null,
   )
-  const [priceEdit, setPriceEdit] = useState<{ serviceId: string; text: string } | null>(null)
+  // 1.32-I: o preço vem da tabela; "Alterar preço" (com a permissão) abre o campo e o motivo.
+  // Trocar serviço ou profissional, ou "Cancelar alteração", apaga o valor e a justificativa.
+  const [override, setOverride] = useState(() => startPriceOverride(''))
   const [loaded, setLoaded] = useState<{
     key: string
     sales: ChargeChoice[]
@@ -189,7 +196,7 @@ export function SchedulePanel({
   const handPicked = picked?.key === pickKey ? picked.value : null
   const keep =
     (handPicked === 'single' && !service?.packageOnly) ||
-    handPicked === 'courtesy' ||
+    (handPicked === 'courtesy' && options.canCourtesy) ||
     (handPicked === 'pending' && service?.packageOnly) ||
     sales.some((s) => saleValue(s.saleId) === handPicked)
   const charge =
@@ -213,7 +220,13 @@ export function SchedulePanel({
       : null
   const defaultPrice = singleCents !== null ? centsToInput(singleCents) : ''
   const priceKey = `${serviceId}|${effectiveProfessionalId}`
-  const price = priceEdit?.serviceId === priceKey ? priceEdit.text : defaultPrice
+  const priceState = priceOverrideStep(override, { type: 'key', key: priceKey })
+  if (priceState !== override) setOverride(priceState)
+  const stepPrice = (action: PriceOverrideAction) =>
+    setOverride((s) =>
+      priceOverrideStep(priceOverrideStep(s, { type: 'key', key: priceKey }), action),
+    )
+  const price = priceState.text ?? defaultPrice
 
   // ---- Ocupação das salas no horário ---------------------------------------------------------
   const occupancyKey =
@@ -385,11 +398,22 @@ export function SchedulePanel({
             onChange={(value) => setPicked({ key: pickKey, value })}
             serviceName={service?.name ?? ''}
             price={price}
-            onPrice={(text) => setPriceEdit({ serviceId: priceKey, text })}
+            onPrice={(text) => stepPrice({ type: 'price', text })}
             servicePriceCents={singleCents}
             format={format}
             error={errorText(state.fieldErrors.charge) ?? sellError}
             priceError={errorText(state.fieldErrors.price)}
+            priceOverride={{
+              allowed: options.canOverridePrice,
+              seeMoney: options.seeMoney,
+              open: priceState.open,
+              onOpen: () => stepPrice({ type: 'open' }),
+              onCancel: () => stepPrice({ type: 'cancel' }),
+              note: priceState.note,
+              onNote: (note) => stepPrice({ type: 'note', note }),
+              noteError: errorText(state.fieldErrors.price_note),
+            }}
+            courtesy={courtesyChoice({ canCourtesy: options.canCourtesy, recorded: false })}
             packageOnly={service?.packageOnly ?? false}
             selling={openingSale}
             onSellPackage={

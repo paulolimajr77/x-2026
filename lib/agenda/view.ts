@@ -102,7 +102,8 @@ export function visibleDays<T extends { date: string; closed: boolean }>(
 
 export type DirectoryEntry = {
   user_id: string
-  display_name: string
+  // Nulo para colega sem nome quando quem vê não tem "Ver equipe" (1.32-J2).
+  display_name: string | null
   collaborator_type: string
   agenda_color: string
   status: string
@@ -127,7 +128,11 @@ export function professionalOptions(
         busy.has(d.user_id) ||
         (d.collaborator_type === 'health_professional' && d.status === 'active'),
     )
-    .map((d) => ({ id: d.user_id, name: d.display_name, color: agendaColorHex(d.agenda_color) }))
+    .map((d) => ({
+      id: d.user_id,
+      name: d.display_name ?? unknownName,
+      color: agendaColorHex(d.agenda_color),
+    }))
   const known = new Set(directory.map((d) => d.user_id))
   for (const id of busy) {
     if (!known.has(id)) listed.push({ id, name: unknownName, color: agendaColorHex('slate') })

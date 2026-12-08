@@ -16,6 +16,7 @@ import type { PermissionKey } from '@/lib/permissions/catalog'
 import type { PermissionGrant } from '@/lib/permissions/check'
 import type { SalePerson } from '@/lib/sales/read'
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
+import type { PriceChange } from './changed-price'
 import { localParts } from './range'
 import type { ChargeKind } from './read'
 import { loadScheduleOptions, type ScheduleOptions } from './schedule-options'
@@ -53,6 +54,8 @@ export type AppointmentDetail = {
   priceCents: number | null
   /** O preço avulso gravado no atendimento (o que o formulário edita). Nulo como acima. */
   ownPriceCents: number | null
+  /** Preço fora da tabela (1.32-I): quem mudou, quando e por quê. Nulo para quem não vê valores. */
+  priceChange: PriceChange | null
   entry: FinanceEntry | null
   salesOwner: SalePerson | null
   /** A equipe ativa (responsável pela venda); vazia para quem não edita. */
@@ -87,6 +90,9 @@ type Row = {
   status: AppointmentStatus
   charge_kind: ChargeKind
   price_cents?: number | null
+  price_note?: string | null
+  price_changed_by?: string | null
+  price_changed_at?: string | null
   sale_id: string | null
   sales_owner_user_id: string | null
   notes: string | null
@@ -98,10 +104,13 @@ type Row = {
   reason: { label: string } | null
 }
 
-type Person = { user_id: string; display_name: string; status: string }
+type Person = { user_id: string; display_name: string | null; status: string }
 
 const COLUMNS =
   'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, sales_owner_user_id, notes, updated_at, status_changed_at, status_changed_by, status_changed_origin, status_reason, reason:appointment_status_reasons(label)'
+
+/** Só para quem vê valores: o preço e, se saiu da tabela, quem mudou e por quê (1.32-I). */
+const MONEY_COLUMNS = 'price_cents, price_note, price_changed_by, price_changed_at'
 
 function fail(what: string, error: { message: string }): never {
   throw new Error(`Atendimento: falha ao ler ${what}: ${error.message}`)
@@ -123,7 +132,7 @@ export async function loadAppointmentDetail(
   const seeMoney = grants.has('finance.view') || grants.has('patients.finance_view')
   const found = await db
     .from('appointments')
-    .select(seeMoney ? `${COLUMNS}, price_cents` : COLUMNS)
+    .select(seeMoney ? `${COLUMNS}, ${MONEY_COLUMNS}` : COLUMNS)
     .eq('id', appointmentId)
     .eq('organization_id', org.id)
     .maybeSingle()
@@ -213,10 +222,13 @@ export async function loadAppointmentDetail(
       })
     : null
 
-  // Nome de quem trocou a situação, inclusive de quem já saiu da equipe.
-  const author = row.status_changed_by
-    ? (await readMemberNames(db, org.id, [row.status_changed_by])).get(row.status_changed_by)
-    : undefined
+  // Nomes de quem trocou a situação e de quem tirou o preço da tabela (1.32-I), inclusive de quem
+  // já saiu da equipe; pelo leitor de nomes (memberships só mostra a própria linha).
+  const priceAuthorId = seeMoney && row.price_changed_at ? (row.price_changed_by ?? null) : null
+  const nameIds = [row.status_changed_by, priceAuthorId].filter((id): id is string => !!id)
+  const names = nameIds.length > 0 ? await readMemberNames(db, org.id, nameIds) : null
+  const author = row.status_changed_by ? names?.get(row.status_changed_by) : undefined
+  const priceAuthor = priceAuthorId ? names?.get(priceAuthorId) : undefined
 
   const receive = grants.has('finance.edit')
   const reopen = receive || grants.has('patients.finance_edit')
@@ -282,6 +294,14 @@ export async function loadAppointmentDetail(
     seeMoney,
     priceCents: seeMoney ? (entry?.amountCents ?? row.price_cents ?? null) : null,
     ownPriceCents: seeMoney ? (row.price_cents ?? null) : null,
+    priceChange:
+      seeMoney && row.price_changed_at
+        ? {
+            at: row.price_changed_at,
+            byName: priceAuthor?.name ?? unknown.professional,
+            note: row.price_note ?? null,
+          }
+        : null,
     entry,
     salesOwner: row.sales_owner_user_id
       ? { id: row.sales_owner_user_id, name: nameOf(row.sales_owner_user_id) }
@@ -289,7 +309,7 @@ export async function loadAppointmentDetail(
     members: canEdit
       ? people
           .filter((p) => p.status === 'active')
-          .map((p) => ({ id: p.user_id, name: p.display_name }))
+          .map((p) => ({ id: p.user_id, name: p.display_name ?? unknown.professional }))
       : [],
     today: todayIn(org.timezone),
     money: { currency: org.currency, locale: org.locale },

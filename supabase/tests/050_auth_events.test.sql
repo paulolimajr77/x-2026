@@ -3,6 +3,11 @@
 begin;
 select plan(32);
 
+-- 1.32-C: public.log_event não é mais chamável pela API (provado no 390). Este teste usa o
+-- wrapper como uma função do banco o usaria, para conferir o que ele grava; a permissão vale
+-- só dentro desta transação (rollback no fim).
+grant execute on function public.log_event(uuid, text, text, text, uuid, jsonb) to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
 -- ---------------------------------------------------------------------------

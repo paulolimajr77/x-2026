@@ -51,7 +51,9 @@
       "change_status": "Mudar a situação do atendimento",
       "blocks_create": "Criar bloqueios de horário",
       "blocks_edit": "Alterar bloqueios de horário",
-      "blocks_delete": "Excluir bloqueios de horário"
+      "blocks_delete": "Excluir bloqueios de horário",
+      "price_override": "Alterar o preço do atendimento",
+      "courtesy": "Marcar atendimento como cortesia"
     },
     "patients": {
       "view": "Ver pacientes",
@@ -87,7 +89,8 @@
       "edit": "Alterar vendas",
       "cancel": "Cancelar vendas",
       "finance_view": "Ver totais das vendas",
-      "change_professional": "Trocar o profissional de um pacote"
+      "change_professional": "Trocar o profissional de um pacote",
+      "first_paid": "Registrar a 1ª parcela como já paga na venda"
     },
     "finance": {
       "view": "Ver lançamentos financeiros",
@@ -1128,6 +1131,7 @@
     "lastTest": "Último teste"
   },
   "team": {
+    "unnamedMember": "Colega sem nome",
     "title": "Equipe e acessos",
     "subtitle": "Quem trabalha na clínica e o que cada pessoa pode fazer.",
     "tabsLabel": "Seções",
@@ -1932,6 +1936,9 @@
       "print_appointments": "Imprimir atendimentos",
       "print_finance": "Imprimir extrato financeiro",
       "print_sales": "Imprimir relatório de vendas",
+      "sheet_appointments": "Atendimentos — {patient}",
+      "sheet_finance": "Extrato financeiro — {patient}",
+      "sheet_sales": "Vendas — {patient}",
       "printHint": "Abre uma página para imprimir. A impressão fica registrada.",
       "status_sale_paid": "Paga",
       "status_sale_open": "Em aberto",
@@ -2239,7 +2246,10 @@
       "forbidden": "Você não pode fazer essa mudança.",
       "invalidValue": "Confira os campos.",
       "generic": "Não foi possível concluir agora. Tente novamente.",
-      "patientArchived": "Este paciente foi excluído e não recebe novos atendimentos."
+      "patientArchived": "Este paciente foi excluído e não recebe novos atendimentos.",
+      "priceNotAllowed": "Só quem pode alterar o preço do atendimento muda o valor de tabela.",
+      "courtesyNotAllowed": "Só quem pode marcar atendimento como cortesia escolhe esta opção.",
+      "priceNoteRequired": "Escreva a justificativa do preço."
     },
     "schedule": {
       "button": "Agendar",
@@ -2269,12 +2279,18 @@
         "servicePrice": "Preço do serviço: {amount}",
         "courtesy": "Cortesia",
         "courtesyHint": "Não cobra e não consome pacote.",
+        "courtesyReadOnly": "Só quem pode marcar atendimento como cortesia muda esta opção.",
         "noOwner": "Comissão: a venda do pacote não tem responsável (ninguém recebe a comissão de venda).",
         "pending": "Cobrança a definir",
         "pendingHint": "Você liga depois a um pacote pelo painel do atendimento.",
         "noPackage": "Este paciente ainda não tem o pacote «{service}».",
         "sellPackage": "Vender pacote",
-        "howTo": "Avulso: cobra-se à parte. Pacote: venda antes, ou agende agora e ligue depois em «Usar em um pacote»."
+        "howTo": "Avulso: cobra-se à parte. Pacote: venda antes, ou agende agora e ligue depois em «Usar em um pacote».",
+        "noTablePrice": "Sem preço de tabela",
+        "changePrice": "Alterar preço",
+        "cancelPriceChange": "Cancelar alteração",
+        "priceNote": "Justificativa do preço (obrigatória)",
+        "priceNotePlaceholder": "Ex.: paciente da casa, acordo com a clínica"
       },
       "when": {
         "title": "Quando e onde",
@@ -2344,7 +2360,10 @@
         "noteTooLong": "A observação passa de 200 caracteres.",
         "reasonRequired": "Escolha o motivo.",
         "reasonInvalid": "Esse motivo não vale mais. Escolha outro.",
-        "roomArchived": "Esta sala está arquivada. Nada foi mudado: solte o atendimento numa sala ativa."
+        "roomArchived": "Esta sala está arquivada. Nada foi mudado: solte o atendimento numa sala ativa.",
+        "priceNotAllowed": "Só quem pode alterar o preço do atendimento muda o valor de tabela.",
+        "courtesyNotAllowed": "Só quem pode marcar atendimento como cortesia escolhe esta opção.",
+        "priceNoteRequired": "Escreva a justificativa do preço."
       }
     },
     "reminder": {
@@ -2456,7 +2475,8 @@
         "save": "Salvar",
         "saveAnyway": "Salvar mesmo assim",
         "issuesTitle": "Confira antes de salvar:",
-        "saved": "Atendimento atualizado."
+        "saved": "Atendimento atualizado.",
+        "priceKept": "O valor atual é mantido."
       },
       "remove": {
         "title": "Excluir atendimento?",
@@ -2467,7 +2487,8 @@
       },
       "statusBy": "{status} por {name} em {date} às {time}",
       "statusByAgent": "{status} pelo agente em {date} às {time}",
-      "statusByAssistant": "{status} pelo assistente (confirmado por {name}) em {date} às {time}"
+      "statusByAssistant": "{status} pelo assistente (confirmado por {name}) em {date} às {time}",
+      "priceChanged": "Preço alterado por {name} em {date} às {time}: {note}"
     },
     "cardHint": "Abrir o atendimento",
     "blocks": {
@@ -2918,6 +2939,7 @@
       },
       "panel": {
         "title": "Venda",
+        "sheetTitle": "Venda — {service}",
         "patient": "Paciente",
         "service": "Serviço",
         "kind": "Tipo",
@@ -3207,6 +3229,9 @@
       "effectOpen": "O que falta pagar passa de {from} para {to}.",
       "effectQuantity": "As sessões passam de {from} para {to}.",
       "confirm": "Salvar ajuste"
+    },
+    "cancel": {
+      "futureAppointments": "{count, plural, one {O atendimento marcado desta venda será desmarcado.} other {Os # atendimentos marcados desta venda serão desmarcados.}}"
     }
   },
   "patientImport": {

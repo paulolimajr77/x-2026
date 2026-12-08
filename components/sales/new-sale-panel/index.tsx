@@ -179,7 +179,7 @@ export function NewSalePanel({
             installmentCount: count,
             firstDue,
             paymentMethod: method || null,
-            firstPaid,
+            firstPaid: firstPaid && options.canFirstPaid,
             salesOwnerUserId: owner || null,
           }
         : null,
@@ -200,6 +200,7 @@ export function NewSalePanel({
       firstDue,
       method,
       firstPaid,
+      options.canFirstPaid,
       owner,
     ],
   )
@@ -774,6 +775,7 @@ export function NewSalePanel({
                 onMethod={setMethod}
                 firstPaid={firstPaid}
                 onFirstPaid={setFirstPaid}
+                canFirstPaid={options.canFirstPaid}
               />
 
               <Accordion type="single" collapsible value={section} onValueChange={setSection}>
