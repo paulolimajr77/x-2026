@@ -323,9 +323,11 @@ begin
       billing_tax_id = coalesce(v_data ->> 'billing_tax_id', p.billing_tax_id),
       billing_email = coalesce(v_data ->> 'billing_email', p.billing_email),
       -- Empresa não tem telefone de faturação nem nascimento (como no cadastro pela tela).
-      billing_phone_e164 = case when v_data ->> 'billing_kind' = 'company' then null
+      billing_phone_e164 = case
+        when coalesce(v_data ->> 'billing_kind', p.billing_kind) = 'company' then null
         else coalesce(v_data ->> 'billing_phone_e164', p.billing_phone_e164) end,
-      billing_birth_date = case when v_data ->> 'billing_kind' = 'company' then null
+      billing_birth_date = case
+        when coalesce(v_data ->> 'billing_kind', p.billing_kind) = 'company' then null
         else coalesce((v_data ->> 'billing_birth_date')::date, p.billing_birth_date) end
     where p.id = v_link.patient_id and p.organization_id = v_link.organization_id;
 

@@ -5,7 +5,7 @@
 -- suspensa, lista branca de campos, registro de atividades (origem 'api') e isolamento A x B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(51);
+select plan(53);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -328,6 +328,31 @@ select throws_ok(
   $$ select public.intake_link_submit(pg_temp.h('6'), '{"birth_date":"1980-01-01"}') $$,
   'P0001', 'invalid_data', 'menor autorizado não vira adulto pelo link'
 );
+
+-- Faturação de empresa: o link não põe telefone nem nascimento, mesmo sem dizer o tipo
+reset role;
+update public.patients set billing_kind = 'company' where id = pg_temp.pid('12');
+set local role authenticated;
+select pg_temp.act_as('01');
+select public.create_intake_link(pg_temp.a(), pg_temp.pid('12'), pg_temp.h('8'));
+reset role;
+select pg_temp.anonymous();
+set local role service_role;
+select lives_ok(
+  $$ select public.intake_link_submit(pg_temp.h('8'), jsonb_build_object(
+       'billing_name', 'Empresa Lda', 'billing_phone_e164', '+351910000055',
+       'billing_birth_date', '1990-01-01')) $$,
+  'envio sem tipo de pagador numa ficha de empresa passa'
+);
+reset role;
+select results_eq(
+  $$ select billing_kind, billing_name, billing_phone_e164, billing_birth_date
+       from public.patients where id = pg_temp.pid('12') $$,
+  $$ values ('company'::text, 'Empresa Lda'::text, null::text, null::date) $$,
+  'continua empresa, sem telefone nem nascimento de faturação'
+);
+select pg_temp.anonymous();
+set local role service_role;
 
 -- ---------------------------------------------------------------------------
 -- Limite de envios por IP: 10 por hora
