@@ -83,7 +83,7 @@ describe('suggestedChangeTotal (valor sugerido na troca)', () => {
     ).toBe(50000)
   })
 
-  it('sem pack do novo profissional: mantém o total', () => {
+  it('1.33: sem referência de pack (nulo) devolve nulo, não o total atual', () => {
     expect(
       suggestedChangeTotal({
         currentTotalCents: 50000,
@@ -92,6 +92,30 @@ describe('suggestedChangeTotal (valor sugerido na troca)', () => {
         newPackTotalCents: null,
         receivedCents: 0,
       }),
-    ).toBe(50000)
+    ).toBeNull()
+  })
+
+  it('1.33: 5 sessões, 2 usadas, atual 200 €, pack do novo 240 € → 80 + 144 = 224 €', () => {
+    expect(
+      suggestedChangeTotal({
+        currentTotalCents: 20000,
+        quantity: 5,
+        remaining: 3,
+        newPackTotalCents: 24000,
+        receivedCents: 0,
+      }),
+    ).toBe(22400)
+  })
+
+  it('1.33: nenhuma sessão usada → o valor do pack do novo (240 €)', () => {
+    expect(
+      suggestedChangeTotal({
+        currentTotalCents: 20000,
+        quantity: 5,
+        remaining: 5,
+        newPackTotalCents: 24000,
+        receivedCents: 0,
+      }),
+    ).toBe(24000)
   })
 })

@@ -14,10 +14,9 @@ const ctx = {
     sellsPlan: true,
     planSessionsPerWeek: 2,
   },
-  tiers: [
-    { minQty: 5, unitCents: 13000 },
-    { minQty: 10, unitCents: 11000 },
-  ],
+  tiers: [],
+  // 1.33: pacote só se vende por pack cadastrado (valor cheio = valor do pack).
+  packs: [{ id: 'p5', sessions: 5, totalCents: 65000, active: true, sort: 0 }],
   terms: [
     { months: 1, monthlyPriceCents: 40000 },
     { months: 3, monthlyPriceCents: 38000 },
@@ -31,19 +30,20 @@ const pack = (extra: Partial<NewSaleInput> = {}): NewSaleInput => ({
   serviceId: SRV,
   kind: 'package',
   quantity: 5,
+  packId: 'p5',
   paymentMode: 'installments',
   installmentCount: 3,
   ...extra,
 })
 
 describe('buildSalePayload: pacote', () => {
-  it('pacote de 5 em 3 parcelas mensais: total das faixas e o centavo na última', () => {
+  it('pacote de 5 em 3 parcelas mensais: total do pack e o centavo na última', () => {
     const { sale, installments, appointments } = buildSalePayload(pack(), ctx)
     expect(sale).toMatchObject({
       kind: 'package',
       quantity: 5,
-      fullPriceCents: 75000,
-      discountCents: 10000,
+      fullPriceCents: 65000,
+      discountCents: 0,
       totalCents: 65000,
       unitPriceCents: 13000,
       paymentMode: 'installments',
@@ -96,29 +96,19 @@ describe('buildSalePayload: pacote', () => {
     expect(installments).toEqual([{ amountCents: 65000, dueDate: '2026-12-01' }])
   })
 
-  it('por atendimento: sem parcelas, e o valor de cada atendimento é o da faixa', () => {
+  it('por atendimento: sem parcelas, e o valor de cada atendimento é o do pack dividido', () => {
     const { sale, installments } = buildSalePayload(pack({ paymentMode: 'per_session' }), ctx)
     expect(installments).toEqual([])
     expect(sale.unitPriceCents).toBe(13000)
     expect(sale.paymentMode).toBe('per_session')
   })
 
-  it('desconto maior que o valor cheio: discount_exceeds_total; igual ao cheio zera e também', () => {
-    expect(() => buildSalePayload(pack({ discountCents: 80000 }), ctx)).toThrow(
-      'discount_exceeds_total',
+  it('pacote sem pack: pack_required; desconto em pacote: discount_not_allowed', () => {
+    expect(() => buildSalePayload(pack({ packId: null }), ctx)).toThrow('pack_required')
+    expect(() => buildSalePayload(pack({ discountCents: 1 }), ctx)).toThrow('discount_not_allowed')
+    expect(() => buildSalePayload(pack({ discountCents: 15000 }), ctx)).toThrow(
+      'discount_not_allowed',
     )
-    expect(() => buildSalePayload(pack({ discountCents: 75000 }), ctx)).toThrow(
-      'discount_exceeds_total',
-    )
-  })
-
-  it('desconto alterado muda o total e o valor por atendimento', () => {
-    const { sale, installments } = buildSalePayload(
-      pack({ discountCents: 15000, paymentMode: 'upfront' }),
-      ctx,
-    )
-    expect(sale).toMatchObject({ discountCents: 15000, totalCents: 60000, unitPriceCents: 12000 })
-    expect(installments[0].amountCents).toBe(60000)
   })
 
   it('quantidade fora de 1 a 999, serviço que não vende pacote e parcelas demais: recusa', () => {
@@ -270,8 +260,8 @@ describe('salePayloadToRpc', () => {
       service_id: SRV,
       kind: 'package',
       quantity: 5,
-      full_price_cents: 75000,
-      discount_cents: 10000,
+      full_price_cents: 65000,
+      discount_cents: 0,
       total_cents: 65000,
       unit_price_cents: 13000,
       payment_mode: 'installments',
@@ -314,11 +304,11 @@ describe('buildSalePayload: pacote preso ao profissional (1.10d)', () => {
     )
   })
 
-  it('com o Rui: valor cheio pelo avulso dele e o pack dele; a venda fica presa a ele', () => {
+  it('com o Rui: valor do pack dele (cheio = total, sem desconto); a venda fica presa a ele', () => {
     const { sale } = buildSalePayload(pack({ packId: 'p5', professionalId: RUI }), priced)
     expect(sale).toMatchObject({
-      fullPriceCents: 100000,
-      discountCents: 10000,
+      fullPriceCents: 90000,
+      discountCents: 0,
       totalCents: 90000,
       professionalUserId: RUI,
     })
@@ -330,7 +320,8 @@ describe('buildSalePayload: pacote preso ao profissional (1.10d)', () => {
   it('com a Ana (sem preço próprio): o do serviço e o do pack', () => {
     const { sale } = buildSalePayload(pack({ packId: 'p5', professionalId: ANA }), priced)
     expect(sale).toMatchObject({
-      fullPriceCents: 75000,
+      fullPriceCents: 60000,
+      discountCents: 0,
       totalCents: 60000,
       professionalUserId: ANA,
     })

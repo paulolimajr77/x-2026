@@ -7,10 +7,10 @@ const P10 = { id: 'p10', sessions: 10, totalCents: 55000, active: true, sort: 1 
 const OFF = { id: 'p8', sessions: 8, totalCents: 50000, active: false, sort: 2 }
 
 describe('packQuote', () => {
-  it('valor cheio = avulso x sessões; total = o do pack', () => {
+  it('1.33: valor cheio = total do pack, desconto 0 (o avulso não entra)', () => {
     expect(packQuote({ singlePriceCents: 7000 }, P5)).toEqual({
-      fullCents: 35000,
-      discountCents: 5000,
+      fullCents: 30000,
+      discountCents: 0,
       totalCents: 30000,
       unitCents: 6000,
     })
@@ -24,10 +24,15 @@ describe('activePacks', () => {
 })
 
 describe('packIssues', () => {
-  it('pack acima de avulso x sessões é recusado', () => {
-    expect(packIssues(7000, [{ ...P5, totalCents: 36000 }])).toEqual([
-      { index: 0, code: 'pack_above_full_price' },
-    ])
+  it('1.33: sem o teto "avulso x sessões": pack acima disso é aceito', () => {
+    expect(packIssues(7000, [{ ...P5, totalCents: 36000 }])).toEqual([])
+    expect(packIssues(0, [{ ...P5, totalCents: 36000 }])).toEqual([])
+  })
+
+  it('1.33: serviço de pacote sem pack ativo: package_needs_pack', () => {
+    expect(packIssues(7000, []).map((i) => i.code)).toContain('package_needs_pack')
+    expect(packIssues(7000, [OFF]).map((i) => i.code)).toContain('package_needs_pack')
+    expect(packIssues(7000, [P5]).map((i) => i.code)).not.toContain('package_needs_pack')
   })
 
   it('sessões repetidas e fora de 2..999 são recusadas', () => {
@@ -40,9 +45,10 @@ describe('packIssues', () => {
   })
 
   it('total precisa ser positivo', () => {
-    expect(packIssues(7000, [{ ...P5, totalCents: 0 }])).toEqual([
-      { index: 0, code: 'pack_invalid_total' },
-    ])
+    expect(packIssues(7000, [{ ...P5, totalCents: 0 }])).toContainEqual({
+      index: 0,
+      code: 'pack_invalid_total',
+    })
   })
 
   it(`mais de ${MAX_ACTIVE_PACKS} ativos é recusado`, () => {
@@ -67,8 +73,9 @@ describe('packIssues', () => {
     expect(packIssues(7000, list)).toEqual([{ index: 10, code: 'too_many_packs' }])
   })
 
-  it('pack desligado não conta no teto nem no preço', () => {
-    expect(packIssues(7000, [{ ...OFF, totalCents: 999999 }])).toEqual([])
+  it('pack desligado não conta no teto nem como pack ativo; o valor dele não é conferido', () => {
+    const codes = packIssues(7000, [P5, { ...OFF, totalCents: 999999 }]).map((i) => i.code)
+    expect(codes).toEqual([])
   })
 })
 
@@ -99,12 +106,12 @@ const sale = (extra: Partial<NewSaleInput> = {}): NewSaleInput => ({
 })
 
 describe('buildSalePayload com pack', () => {
-  it('pack escolhido: desconto = cheio - valor do pack, e o pack vai para o banco', () => {
+  it('pack escolhido: cheio = total = valor do pack, sem desconto, e o pack vai para o banco', () => {
     const p = buildSalePayload(sale({ packId: 'p5' }), ctx)
     expect(p.sale).toMatchObject({
       quantity: 5,
-      fullPriceCents: 35000,
-      discountCents: 5000,
+      fullPriceCents: 30000,
+      discountCents: 0,
       totalCents: 30000,
       unitPriceCents: 6000,
       servicePackId: 'p5',
@@ -125,8 +132,7 @@ describe('buildSalePayload com pack', () => {
     expect(() => buildSalePayload(sale({ packId: 'zz' }), ctx)).toThrow('pack_mismatch')
   })
 
-  it('outra quantidade (sem pack) cai nas faixas', () => {
-    const p = buildSalePayload(sale({ quantity: 6 }), ctx)
-    expect(p.sale).toMatchObject({ totalCents: 39000, servicePackId: null })
+  it('1.33: sem pack (outra quantidade) não existe mais: pack_required, faixas ignoradas', () => {
+    expect(() => buildSalePayload(sale({ quantity: 6 }), ctx)).toThrow('pack_required')
   })
 })

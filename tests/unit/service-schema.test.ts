@@ -20,15 +20,11 @@ const errorsOf = (draft: ServiceDraft, country: 'BR' | 'PT' = 'PT') => {
 }
 
 describe('parseServiceDraft', () => {
-  it('avulso + pacote com faixas vira centavos inteiros', () => {
+  it('avulso + pacote (com pack) vira centavos inteiros; faixas não vão mais', () => {
     const r = parseServiceDraft(
       base({
         sellsPackage: true,
-        packageDiscountEnabled: true,
-        tiers: [
-          { minQty: '5', unitPrice: '130' },
-          { minQty: '10', unitPrice: '110' },
-        ],
+        packs: [{ sessions: '5', total: '650', active: true }],
       }),
       'pt-PT',
       'PT',
@@ -41,14 +37,11 @@ describe('parseServiceDraft', () => {
       sells_single: true,
       sells_package: true,
       single_price_cents: 15000,
-      package_discount_enabled: true,
+      package_discount_enabled: false,
       vat_mode: 'exempt',
       vat_exemption_reason: 'Isento de IVA (saúde)',
     })
-    expect(r.value.tiers).toEqual([
-      { min_qty: 5, unit_price_cents: 13000 },
-      { min_qty: 10, unit_price_cents: 11000 },
-    ])
+    expect(r.value.tiers).toEqual([]) // 1.33: as faixas deixam de ser enviadas
     expect(r.value.terms).toEqual([])
   })
 
@@ -88,52 +81,24 @@ describe('parseServiceDraft', () => {
     expect(errorsOf(base({ singlePrice: '' }))).toHaveProperty('singlePrice')
   })
 
-  it('faixas: quantidade mínima, repetição e valor que não cai', () => {
-    const on = { sellsPackage: true, packageDiscountEnabled: true }
-    expect(errorsOf(base({ ...on, tiers: [{ minQty: '1', unitPrice: '100' }] }))).toHaveProperty(
-      'tiers',
-    )
-    expect(
-      errorsOf(
-        base({
-          ...on,
-          tiers: [
-            { minQty: '5', unitPrice: '100' },
-            { minQty: '5', unitPrice: '90' },
-          ],
-        }),
-      ),
-    ).toHaveProperty('tiers')
-    expect(errorsOf(base({ ...on, tiers: [{ minQty: '5', unitPrice: '150' }] }))).toHaveProperty(
-      'tiers',
-    )
-    expect(errorsOf(base({ ...on, tiers: [{ minQty: '5', unitPrice: '0' }] }))).toHaveProperty(
-      'tiers',
-    )
-    expect(
-      errorsOf(
-        base({
-          ...on,
-          tiers: [
-            { minQty: '5', unitPrice: '100' },
-            { minQty: '10', unitPrice: '120' },
-          ],
-        }),
-      ),
-    ).toHaveProperty('tiers')
-  })
-
-  it('faixas só valem com pacote e desconto ligados (senão são descartadas)', () => {
-    const r = parseServiceDraft(
-      base({
-        sellsPackage: true,
-        packageDiscountEnabled: false,
-        tiers: [{ minQty: '5', unitPrice: '100' }],
-      }),
-      'pt-PT',
-      'PT',
-    )
-    expect(r.ok && r.value.tiers).toEqual([])
+  it('1.33: o schema ignora as faixas (não valida, não devolve erro de faixa nem as envia)', () => {
+    const bad = [
+      { minQty: '1', unitPrice: '100' }, // quantidade inválida
+      { minQty: '5', unitPrice: '150' }, // não cai
+      { minQty: '5', unitPrice: '0' }, // repetida e zerada
+    ]
+    const withPack = {
+      sellsPackage: true,
+      packageDiscountEnabled: true,
+      packs: [{ sessions: '5', total: '650', active: true }],
+      tiers: bad,
+    }
+    const r = parseServiceDraft(base(withPack), 'pt-PT', 'PT')
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.value.tiers).toEqual([])
+    expect(r.value.service.package_discount_enabled).toBe(false)
+    expect(errorsOf(base(withPack))).not.toHaveProperty('tiers')
   })
 
   it('plano: frequência de 1 a 14 e mensalidade positiva', () => {
@@ -218,9 +183,27 @@ describe('parseServiceDraft: packs prontos (1.10c)', () => {
     ])
   })
 
-  it('pack acima de avulso x sessões é erro do campo packs', () => {
-    expect(errorsOf(pkg([{ sessions: '5', total: '360', active: true }]))).toEqual({
-      packs: 'pack_above_full_price',
+  it('1.33: pack acima de avulso x sessões é aceito (sem teto)', () => {
+    expect(errorsOf(pkg([{ sessions: '5', total: '360', active: true }]))).toEqual({})
+  })
+
+  it('1.33: serviço só de pacote não exige valor avulso', () => {
+    expect(
+      errorsOf(
+        base({
+          sellsSingle: false,
+          sellsPackage: true,
+          singlePrice: '',
+          packs: [{ sessions: '6', total: '500', active: true }],
+        }),
+      ),
+    ).toEqual({})
+  })
+
+  it('1.33: serviço que vende pacote sem nenhum pack ativo é erro do campo packs', () => {
+    expect(errorsOf(pkg([]))).toEqual({ packs: 'package_needs_pack' })
+    expect(errorsOf(pkg([{ sessions: '5', total: '300', active: false }]))).toEqual({
+      packs: 'package_needs_pack',
     })
   })
 
@@ -282,10 +265,8 @@ describe('parseServiceDraft: profissionais (1.10d)', () => {
     ])
   })
 
-  it('pack do profissional acima de avulso dele x sessões é erro', () => {
-    expect(errorsOf(fisio([{ userId: 'ana', singlePrice: '', packs: { '5': '301' } }]))).toEqual({
-      professionals: 'pack_above_full_price',
-    })
+  it('1.33: pack do profissional acima de avulso dele x sessões é aceito (sem teto)', () => {
+    expect(errorsOf(fisio([{ userId: 'ana', singlePrice: '', packs: { '5': '301' } }]))).toEqual({})
   })
 
   it('avulso próprio inválido é erro', () => {

@@ -20,12 +20,20 @@ const service: SaleServiceOption = {
   sellsPackage: true,
   sellsPlan: false,
   planSessionsPerWeek: null,
-  tiers: [{ minQty: 5, unitCents: 13000 }],
+  tiers: [],
   terms: [],
-  packs: [],
+  // 1.33: pacote só por pack cadastrado.
+  packs: [{ id: 'p5', sessions: 5, totalCents: 65000, active: true, sort: 0 }],
   professionalRows: { professionals: [], packPrices: [] },
 }
-const ctx = { service, tiers: service.tiers, terms: service.terms, tz: TZ, today: '2027-03-01' }
+const ctx = {
+  service,
+  tiers: service.tiers,
+  terms: service.terms,
+  packs: service.packs,
+  tz: TZ,
+  today: '2027-03-01',
+}
 
 describe('clampQuantity', () => {
   it('fica entre 1 e 999 e ignora o que não é número', () => {
@@ -101,6 +109,7 @@ describe('previewSale', () => {
     serviceId: service.id,
     kind: 'package' as const,
     quantity: 5,
+    packId: 'p5',
     paymentMode: 'installments' as const,
     installmentCount: 3,
   }
@@ -115,7 +124,11 @@ describe('previewSale', () => {
   it('devolve o código do erro em vez de lançar', () => {
     expect(previewSale({ ...base, discountCents: 80000 }, ctx)).toEqual({
       ok: false,
-      code: 'discount_exceeds_total',
+      code: 'discount_not_allowed',
+    })
+    expect(previewSale({ ...base, packId: null }, ctx)).toEqual({
+      ok: false,
+      code: 'pack_required',
     })
     expect(previewSale({ ...base, quantity: 0 }, ctx)).toEqual({
       ok: false,
