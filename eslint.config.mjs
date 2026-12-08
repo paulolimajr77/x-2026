@@ -65,17 +65,12 @@ export default defineConfig([
   },
   {
     files: appCode,
-    ignores: ['lib/supabase/**'],
-    rules: { 'no-restricted-syntax': ['error', doubleCast] },
-  },
-  {
-    files: appCode,
-    ignores: ['lib/supabase/**', ...formatHome],
+    ignores: formatHome,
     rules: { 'no-restricted-syntax': ['error', doubleCast, ...localeFormat] },
   },
   {
-    files: ['lib/supabase/**/*.{ts,tsx}'],
-    rules: { 'no-restricted-syntax': ['error', ...localeFormat] },
+    files: formatHome,
+    rules: { 'no-restricted-syntax': ['error', doubleCast] },
   },
   {
     // Arquivo grande se divide por responsabilidade. Isentos: shadcn, tipos gerados e dado.

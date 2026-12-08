@@ -16,6 +16,7 @@ import {
   parsePaymentMethodName,
 } from '@/lib/payment-methods'
 import { createAuditedServerClient } from '@/lib/supabase/server'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
@@ -58,11 +59,9 @@ function done(): PaymentMethodResult {
   return { ok: true }
 }
 
-type Client = NonNullable<Awaited<ReturnType<typeof createAuditedServerClient>>>
-
 /** Altera uma forma própria que já existe nesta clínica; nunca cria. */
 async function updateOwn(
-  client: Client,
+  client: AppSupabaseClient,
   orgId: string,
   key: string,
   values: { accepted: boolean } | { name: string },
@@ -84,7 +83,7 @@ async function updateOwn(
  * coluna accepted tem padrão true no banco: renomear não mexe na chave liga/desliga).
  */
 async function saveCountry(
-  client: Client,
+  client: AppSupabaseClient,
   orgId: string,
   key: string,
   values: { accepted: boolean } | { name: string | null },

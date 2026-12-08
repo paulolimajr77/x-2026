@@ -11,6 +11,7 @@ import { logError } from '@/lib/observability/log-error'
 import type { PermissionKey, PermissionScope } from '@/lib/permissions/catalog'
 import { formatPhone } from '@/lib/patients/phone'
 import { createAuditedServerClient } from '@/lib/supabase/server'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
@@ -20,7 +21,6 @@ import { ImportFileError, parseSheet } from './parse'
 import { importable, type ImportErrorKey, type ReviewState, type RunState } from './review'
 import { maskTaxId, nameKey, validateRows, type ReviewRow, type ValidateContext } from './validate'
 
-type Client = NonNullable<Awaited<ReturnType<typeof createAuditedServerClient>>>
 type Org = NonNullable<Awaited<ReturnType<typeof getOrgForWrite>>['org']>
 type DbError = { message: string; code?: string }
 type Match = { i: number; tax: boolean; pair: boolean }
@@ -46,7 +46,10 @@ async function open({ org, refusal }: OrgForWrite) {
 }
 
 /** Canais ativos da clínica; os padrões valem pelo nome em qualquer dos dois idiomas. */
-async function loadChannels(client: Client, org: Org): Promise<ValidateContext['channels']> {
+async function loadChannels(
+  client: AppSupabaseClient,
+  org: Org,
+): Promise<ValidateContext['channels']> {
   const { data, error } = await client
     .from('lead_channels')
     .select('id, default_key, name')
@@ -72,7 +75,7 @@ const fileField = z.instanceof(File)
 
 /** Lê e classifica o arquivo enviado, já com o que existe na clínica. */
 async function analyse(
-  client: Client,
+  client: AppSupabaseClient,
   org: Org,
   sent: z.ZodSafeParseResult<File>,
 ): Promise<Analysis | { ok: false; error: ImportErrorKey }> {

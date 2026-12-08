@@ -15,7 +15,7 @@ import { slotIssues, type SlotIssue } from '@/lib/agenda/slots'
 import { createAuditedServerClient, createSupabaseServerClient } from '@/lib/supabase/server'
 import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import { todayIn } from '@/lib/dates'
-import { buildSalePayload, SalePayloadError, salePayloadToRpc } from './payload'
+import { buildSalePayload, SALE_ERROR_KEYS, SalePayloadError, salePayloadToRpc } from './payload'
 import { loadSaleOptions, toPack, type PackRow, type SaleOptions } from './read'
 
 export type SaleState = {
@@ -124,19 +124,6 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['not_a_professional', 'invalidProfessional'],
 ]
 
-const PAYLOAD_ERRORS: Record<string, string> = {
-  discount_exceeds_total: 'discountExceedsTotal',
-  installments_mismatch: 'installmentsMismatch',
-  invalid_quantity: 'invalidQuantity',
-  service_not_sold: 'serviceNotSold',
-  term_not_offered: 'termNotOffered',
-  per_session_only_package: 'perSessionOnlyPackage',
-  appointments_exceed_quantity: 'appointmentsExceedQuantity',
-  pack_mismatch: 'packMismatch',
-  pack_required: 'packRequired',
-  discount_not_allowed: 'discountNotAllowed',
-}
-
 function dbFailure(error: DbError, orgId: string): SaleState {
   for (const [needle, key] of DB_ERRORS) if (error.message.includes(needle)) return refuse(key)
   if (error.code === '42501') return refuse('forbidden')
@@ -239,7 +226,7 @@ export async function registerSale(renderedOrgId: string, draft: unknown): Promi
       ),
     )
   } catch (error) {
-    if (error instanceof SalePayloadError) return refuse(PAYLOAD_ERRORS[error.code] ?? 'generic')
+    if (error instanceof SalePayloadError) return refuse(SALE_ERROR_KEYS[error.code] ?? 'generic')
     if (error instanceof RangeError) return refuse('invalidValue')
     throw error
   }

@@ -22,7 +22,12 @@ import {
   type RuleDraft,
   type SlotDraft,
 } from '@/lib/sales/draft'
-import type { NewSaleInput, PaymentMode, SaleKind } from '@/lib/sales/payload'
+import {
+  SALE_ERROR_KEYS,
+  type NewSaleInput,
+  type PaymentMode,
+  type SaleKind,
+} from '@/lib/sales/payload'
 import type { SaleOptions } from '@/lib/sales/read'
 import { sessionCharges } from '@/lib/sales/session-charges'
 import { professionalsForService } from '@/lib/services/professional-price'
@@ -31,7 +36,6 @@ import { MoreSection } from './more-section'
 import { OfferSection } from './offer-section'
 import { PatientServiceSection } from './patient-service-section'
 import { WhenSection } from './schedule-section'
-import { SALE_ERROR_KEYS } from './shared'
 import { SummarySection } from './summary-section'
 
 type SlotEdits = { key: string; items: Record<number, Partial<SlotDraft>> }

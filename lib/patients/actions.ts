@@ -11,7 +11,7 @@ import { todayIn } from '@/lib/dates'
 import { logError } from '@/lib/observability/log-error'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 import { createAuditedServerClient } from '@/lib/supabase/server'
-import type { Database } from '@/lib/supabase/types'
+import type { AppSupabaseClient, Database } from '@/lib/supabase/types'
 import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import {
   LIST_NAME_MAX,
@@ -80,14 +80,13 @@ async function context(
 }
 
 type PhoneOwner = { id: string; full_name: string; responsible_patient_id: string | null }
-type Client = NonNullable<Awaited<ReturnType<typeof createAuditedServerClient>>>
 
 /**
  * Quem pode ser o responsável de quem usa o mesmo número: o próprio titular ou, quando o
  * número é de um dependente, o titular dele (que pode ter outro telefone). Arquivado não.
  */
 async function responsiblesFor(
-  client: Client,
+  client: AppSupabaseClient,
   orgId: string,
   found: PhoneOwner[],
 ): Promise<{ list: DuplicatePatient[] } | { error: DbError }> {

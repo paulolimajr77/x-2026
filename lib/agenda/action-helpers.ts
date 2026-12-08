@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { checkPermission } from '@/lib/auth/guards'
 import { logError } from '@/lib/observability/log-error'
 import { createAuditedServerClient } from '@/lib/supabase/server'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import type { OrgForWrite } from '@/lib/tenancy/write-org'
 import { priceDecision } from './price'
 import { readTablePrice } from './price-read'
@@ -59,11 +60,9 @@ export const refuse = (
   ...extra,
 })
 
-type Db = NonNullable<Awaited<ReturnType<typeof createAuditedServerClient>>>
-
 /** Preço do avulso (1.32-I): o de tabela, ou outro com a permissão e a justificativa. */
 export async function decidePrice(
-  client: Db,
+  client: AppSupabaseClient,
   orgId: string,
   input: { serviceId: string; sent: number | null; note: string | null },
 ): Promise<

@@ -16,7 +16,6 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
-import { formatCivilDate } from '@/lib/dates'
 import type { ContactLabel } from '@/lib/patients/return-queue'
 import { logContact, setNextContact } from '@/lib/patients/return-actions'
 import {
@@ -26,6 +25,7 @@ import {
   type ReturnState,
 } from '@/lib/patients/return-schema'
 import type { ReturnBucket } from '@/lib/patients/return'
+import { daysText, shortDate } from './return-board'
 
 export type ReturnRow = {
   id: string
@@ -53,8 +53,6 @@ export type ReturnRow = {
 
 /** Pedido de levar o foco a uma parte do painel (menu da linha); `nonce` repete o pedido. */
 export type PanelFocus = { section: 'register' | 'next'; nonce: number }
-
-const shortDate = (day: string, locale: string) => formatCivilDate(day, locale, 'short')
 
 type BodyProps = {
   row: ReturnRow
@@ -137,7 +135,6 @@ export function ReturnPanelBody({
         : t('errors.generic')
       : null
 
-  const daysText = row.days === 0 ? t('visitedToday') : t('daysAgo', { days: row.days })
   const contactText =
     row.contact.kind === 'none'
       ? t('contact.none')
@@ -151,7 +148,7 @@ export function ReturnPanelBody({
         <header className="min-w-0">
           <h2 className="font-heading text-lg font-bold break-words text-ink">{row.name}</h2>
           <p className="text-xs text-muted-foreground">
-            {[t(`bucket.${row.bucket}` as never), daysText].join(' · ')}
+            {[t(`bucket.${row.bucket}` as never), daysText(t, row)].join(' · ')}
           </p>
         </header>
       ) : null}
@@ -274,7 +271,7 @@ export function ReturnPanelBody({
           <dt className="text-muted-foreground">{t('panel.phone')}</dt>
           <dd className="break-words">{row.phone ?? '—'}</dd>
           <dt className="text-muted-foreground">{t('panel.lastVisit')}</dt>
-          <dd>{daysText}</dd>
+          <dd>{daysText(t, row)}</dd>
           <dt className="text-muted-foreground">{t('panel.professional')}</dt>
           <dd className="break-words">{row.professionalName ?? '—'}</dd>
         </dl>
@@ -360,13 +357,12 @@ export function ReturnPanel({
   ...body
 }: Omit<BodyProps, 'showHeader'> & { onClose: () => void }) {
   const t = useTranslations('patients.return')
-  const daysText = row.days === 0 ? t('visitedToday') : t('daysAgo', { days: row.days })
   return (
     <SidePanel
       open
       onClose={onClose}
       title={row.name}
-      subtitle={[t(`bucket.${row.bucket}` as never), daysText].join(' · ')}
+      subtitle={[t(`bucket.${row.bucket}` as never), daysText(t, row)].join(' · ')}
       cancelLabel={t('panel.close')}
     >
       <ReturnPanelBody key={row.id} row={row} showHeader={false} {...body} />
