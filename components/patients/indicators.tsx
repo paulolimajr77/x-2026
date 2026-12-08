@@ -1,6 +1,7 @@
 'use client'
 // Os quatro quadros do topo da lista. Cada número é do filtro inteiro, por isso o link não leva
-// a busca; só o quadro do filtro ligado fica marcado (aria-current). O quadro do retorno leva a
+// a busca; fica marcado (aria-current) o quadro do filtro ligado, menos o de "Ativos", que é o
+// estado inicial. O quadro do retorno leva a
 // outra tela, não é um filtro da lista: nunca fica marcado. Com zero, mostra o 0 sem link.
 import { CalendarIcon, PlusIcon, RouteIcon, UsersIcon } from 'lucide-react'
 import Link from 'next/link'
@@ -87,7 +88,8 @@ export function PatientIndicators({
           <Link
             key={key}
             href={listHref({ q: '', filter: cardFilter, page: 1 })}
-            aria-current={filter === cardFilter ? 'true' : undefined}
+            // Ao entrar na tela ("Ativos") os quatro ficam iguais, como no desenho.
+            aria-current={filter === cardFilter && cardFilter !== 'active' ? 'true' : undefined}
             className={`${LINK} aria-current:border-primary aria-current:bg-primary-soft`}
             data-testid={testId}
           >
