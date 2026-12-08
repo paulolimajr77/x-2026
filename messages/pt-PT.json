@@ -3207,7 +3207,7 @@
       "confirm": "Guardar ajuste"
     },
     "cancel": {
-      "futureAppointments": "{count, plural, one {O atendimento marcado desta venda será desmarcado.} other {Os # atendimentos marcados desta venda serão desmarcados.}}"
+      "futureAppointments": "{count, plural, one {A marcação desta venda será desmarcada.} other {As # marcações desta venda serão desmarcadas.}}"
     }
   },
   "patientImport": {
