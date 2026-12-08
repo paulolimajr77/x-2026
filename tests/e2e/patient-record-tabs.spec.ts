@@ -134,7 +134,8 @@ test('Financeiro em faixas: sem "A vencer", vencida com o atraso e Pagas recolhi
   const overdue = page.getByTestId('group-overdueTitle')
   await expect(overdue.getByRole('heading')).toContainText(`${r.overdueTitle} · 1`)
   await expect(overdue.getByTestId('record-row')).toHaveCount(1)
-  await expect(overdue.getByTestId('record-row')).toContainText('Vencido há 10 dias')
+  // A mensagem é a de finance.item.dueBadge: pt-BR diz "Vencido há", pt-PT diz "Venceu há".
+  await expect(overdue.getByTestId('record-row')).toContainText(/Venc(ido|eu) há 10 dias/)
   await expect(overdue.getByTestId('group-total')).toContainText(eur(4000))
 
   const paid = page.getByTestId('group-settledTitle')
