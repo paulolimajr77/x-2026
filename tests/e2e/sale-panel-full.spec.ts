@@ -93,14 +93,18 @@ async function login(page: Page, email = ADMIN.email) {
   await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 })
 }
 
-async function openSale(page: Page) {
+// Os testes rodam em série: o total esperado é o da etapa (100 € antes do ajuste, 120 € depois).
+async function openSale(page: Page, totalCents = 10000) {
   await page.goto('/vendas')
   await page
     .getByRole('button', { name: sl.table.openSale.replace('{service}', 'Pilates Painel') })
     .first()
     .click()
   const panel = page.getByTestId('sale-panel')
-  await expect(panel.getByTestId('sale-number-total')).toContainText(eur(10000))
+  // Os números chegam depois que o painel lê a venda.
+  await expect(panel.getByTestId('sale-number-total')).toContainText(eur(totalCents), {
+    timeout: 20_000,
+  })
   return panel
 }
 
@@ -148,7 +152,7 @@ test('editar o total pede justificativa, muda o que falta pagar e entra no hist�
 test('"Registrar" abre o recebimento da próxima parcela', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await login(page)
-  await openSale(page)
+  await openSale(page, 12000)
   await page
     .getByTestId('side-panel')
     .getByRole('button', { name: sl.panel.register.replace('{amount}', eur(8000)) })
@@ -164,7 +168,7 @@ test('"Registrar" abre o recebimento da próxima parcela', async ({ page }) => {
 test('quem não edita venda não vê os lápis', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await login(page, VIEWER.email)
-  const panel = await openSale(page)
+  const panel = await openSale(page, 12000)
   await expect(panel.getByRole('button', { name: sl.panel.numbers.editTotal })).toHaveCount(0)
   await expect(panel.getByRole('button', { name: sl.panel.numbers.editRemaining })).toHaveCount(0)
 })
@@ -176,7 +180,7 @@ test('celular (390 px): o painel completo cabe sem rolagem lateral', async ({
   const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } })
   const page = await context.newPage()
   await login(page)
-  const panel = await openSale(page)
+  const panel = await openSale(page, 12000)
   await expect(panel.getByTestId('sale-numbers')).toBeVisible()
   const width = await page
     .getByTestId('side-panel')

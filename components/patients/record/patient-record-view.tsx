@@ -274,7 +274,11 @@ export function PatientRecordView({
                     className: 'cursor-pointer hover:bg-muted focus-visible:outline-2',
                     onClick: () => setOpened(row.id),
                     onKeyDown: (event: React.KeyboardEvent) => {
-                      if (event.key === 'Enter') setOpened(row.id)
+                      if (event.key !== 'Enter') return
+                      // Sem isto, o mesmo Enter "aperta" o botão que recebe o foco no painel
+                      // aberto (o fechar) e o painel fecha na hora.
+                      event.preventDefault()
+                      setOpened(row.id)
                     },
                   }
                 : {})}

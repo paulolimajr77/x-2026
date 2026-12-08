@@ -112,7 +112,8 @@ test('Vendas da ficha: "Paga" e "Em aberto", e a linha abre o painel da venda', 
   await rowsOf(page).filter({ hasText: r.status_sale_open }).click()
   const panel = page.getByTestId('sale-panel')
   await expect(panel).toBeVisible()
-  await expect(panel.getByTestId('sale-number-open')).toContainText(eur(6000))
+  // Os números chegam depois que o painel lê a venda.
+  await expect(panel.getByTestId('sale-number-open')).toContainText(eur(6000), { timeout: 20_000 })
   await expect(panel.getByTestId('sale-number-received')).toContainText(eur(4000))
   await expect(panel.getByTestId('sale-number-total')).toContainText(eur(10000))
 })
@@ -149,7 +150,8 @@ test('Financeiro: recebidas recolhidas com o total, e o pendente abre o lançame
   await page.getByTestId('group-upcomingTitle').getByTestId('record-row').first().click()
   await expect(
     page.getByTestId('side-panel').getByRole('heading', { name: ptPT.finance.panel.editIncome }),
-  ).toBeVisible()
+    // O lançamento é lido ao abrir (a primeira leitura pode demorar).
+  ).toBeVisible({ timeout: 20_000 })
 })
 
 test('Imprimir o relatório de vendas abre a folha e fica registrado', async ({ page, context }) => {
