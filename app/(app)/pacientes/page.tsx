@@ -170,6 +170,7 @@ export default async function PatientsPage({
           }}
           hasPatients={hasPatients}
           canCreate={grants.has('patients.create')}
+          canRequestData={grants.has('patients.edit')}
           canSeePackages={grants.has('patients.packages_view')}
           canManageLists={grants.has('clinic_settings.profile_edit')}
           country={org.country}

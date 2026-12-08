@@ -22,6 +22,8 @@ import { PatientFilters } from './filters'
 import { PatientIndicators, type PatientIndicatorsData } from './indicators'
 import { PatientListTable, type PatientListRow } from './list-table'
 import { PatientForm } from './patient-form'
+import { ReferralsDialog } from './referrals-dialog'
+import { RequestDataPanel } from './request-data-panel'
 
 export type { PatientListRow } from './list-table'
 
@@ -34,6 +36,7 @@ export function PatientsView({
   indicators,
   hasPatients,
   canCreate,
+  canRequestData,
   canSeePackages,
   canManageLists,
   country,
@@ -52,6 +55,8 @@ export function PatientsView({
   /** Há algum paciente visível, em qualquer filtro. */
   hasPatients: boolean
   canCreate: boolean
+  /** patients.edit: pedir ao paciente que complete o cadastro. */
+  canRequestData: boolean
   canSeePackages: boolean
   canManageLists: boolean
   country: CountryCode
@@ -72,6 +77,9 @@ export function PatientsView({
   const [registered, setRegistered] = useState(false)
   const [scheduling, setScheduling] = useState<PatientListRow | null>(null)
   const [scheduled, setScheduled] = useState(false)
+  const [requesting, setRequesting] = useState<{ id: string; name: string } | null>(null)
+  const [referrals, setReferrals] = useState<PatientListRow | null>(null)
+  const [newPatient, setNewPatient] = useState<{ id: string; name: string } | null>(null)
 
   const label = (p: PatientListRow) => ({
     id: p.id,
@@ -181,6 +189,9 @@ export function PatientsView({
                 setScheduling(p)
               }}
               onSell={(p) => setSelling(p)}
+              canRequestData={canRequestData}
+              onRequestData={(p) => setRequesting({ id: p.id, name: p.name })}
+              onReferrals={(p) => setReferrals(p)}
             />
             <div className="flex flex-wrap items-center justify-between gap-2 border-t px-[18px] py-3.5 max-tab:px-3.5">
               <p className="text-xs text-muted-foreground" data-testid="patients-count">
@@ -206,6 +217,40 @@ export function PatientsView({
           </>
         )}
       </Card>
+
+      {newPatient && canRequestData ? (
+        <Alert variant="ok" role="status" className="mt-4" data-testid="patient-created">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {t('intake.registered')} {newPatient.name}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setRequesting(newPatient)}
+            >
+              {t('intake.requestNow')}
+            </Button>
+          </div>
+        </Alert>
+      ) : null}
+
+      {requesting ? (
+        <RequestDataPanel
+          patientId={requesting.id}
+          patientName={requesting.name}
+          onClose={() => setRequesting(null)}
+        />
+      ) : null}
+
+      {referrals ? (
+        <ReferralsDialog
+          patientId={referrals.id}
+          patientName={referrals.name}
+          onClose={() => setReferrals(null)}
+        />
+      ) : null}
 
       {registered ? (
         <Alert variant="ok" className="mt-4" data-testid="sale-registered">
@@ -245,6 +290,9 @@ export function PatientsView({
           insurances={insurances}
           canManageLists={canManageLists}
           onClose={() => setCreating(false)}
+          onCreated={(name, id) => {
+            if (id) setNewPatient({ id, name })
+          }}
         />
       ) : null}
     </>

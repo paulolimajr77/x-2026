@@ -6,8 +6,6 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import { createSupabaseAdminClient } from './admin'
 
-export type IntakeDbError = { message: string; code?: string } | null
-
 /** data false = o IP passou do limite de envios da hora. Ao banco vai só o sha256 do IP. */
 export function noteIntakeAttempt(ip: string) {
   return createSupabaseAdminClient().rpc('intake_rate_note', {
