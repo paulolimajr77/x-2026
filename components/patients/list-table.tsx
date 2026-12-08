@@ -53,6 +53,9 @@ export function PatientListTable({
   onMenuChange,
   onSchedule,
   onSell,
+  canRequestData,
+  onRequestData,
+  onReferrals,
 }: {
   patients: PatientListRow[]
   canSeePackages: boolean
@@ -62,10 +65,12 @@ export function PatientListTable({
   onMenuChange: (open: boolean, id: string) => void
   onSchedule: (patient: PatientListRow) => void
   onSell: (patient: PatientListRow) => void
+  canRequestData: boolean
+  onRequestData: (patient: PatientListRow) => void
+  onReferrals: (patient: PatientListRow) => void
 }) {
   const t = useTranslations('patients')
   const locale = useLocale()
-  const hasRowMenu = canSchedule || canSell
   const lastVisit = (days: number | null) =>
     days === null
       ? t('table.noVisits')
@@ -84,11 +89,9 @@ export function PatientListTable({
           <TableHead>{t('table.status')}</TableHead>
           {canSeePackages ? <TableHead>{t('table.plan')}</TableHead> : null}
           <TableHead>{t('table.lastVisit')}</TableHead>
-          {hasRowMenu ? (
-            <TableHead>
-              <span className="sr-only">{t('table.actions')}</span>
-            </TableHead>
-          ) : null}
+          <TableHead>
+            <span className="sr-only">{t('table.actions')}</span>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -184,25 +187,31 @@ export function PatientListTable({
               <TableCell data-label={t('table.lastVisit')}>
                 <span className="text-muted-foreground">{lastVisit(p.lastVisitDays)}</span>
               </TableCell>
-              {hasRowMenu ? (
-                <TableCell className="text-right">
-                  <RowMenu
-                    label={t('rowMenu', { name: p.name })}
-                    testId="patient-menu"
-                    open={menu === p.id}
-                    onOpenChange={(open) => onMenuChange(open, p.id)}
-                  >
-                    {canSchedule ? (
-                      <DropdownMenuItem onSelect={() => onSchedule(p)}>
-                        {t('schedule')}
-                      </DropdownMenuItem>
-                    ) : null}
-                    {canSell ? (
-                      <DropdownMenuItem onSelect={() => onSell(p)}>{t('newSale')}</DropdownMenuItem>
-                    ) : null}
-                  </RowMenu>
-                </TableCell>
-              ) : null}
+              <TableCell className="text-right">
+                <RowMenu
+                  label={t('rowMenu', { name: p.name })}
+                  testId="patient-menu"
+                  open={menu === p.id}
+                  onOpenChange={(open) => onMenuChange(open, p.id)}
+                >
+                  {canSchedule ? (
+                    <DropdownMenuItem onSelect={() => onSchedule(p)}>
+                      {t('schedule')}
+                    </DropdownMenuItem>
+                  ) : null}
+                  {canSell ? (
+                    <DropdownMenuItem onSelect={() => onSell(p)}>{t('newSale')}</DropdownMenuItem>
+                  ) : null}
+                  {canRequestData ? (
+                    <DropdownMenuItem onSelect={() => onRequestData(p)}>
+                      {t('intake.requestData')}
+                    </DropdownMenuItem>
+                  ) : null}
+                  <DropdownMenuItem onSelect={() => onReferrals(p)}>
+                    {t('intake.referrals')}
+                  </DropdownMenuItem>
+                </RowMenu>
+              </TableCell>
             </TableRow>
           )
         })}

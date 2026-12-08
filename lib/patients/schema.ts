@@ -108,6 +108,8 @@ export type PatientFormState = {
   duplicates?: DuplicatePatient[]
   /** Junto dos repetidos: quem pode ser o responsável (titulares; nunca um dependente). */
   responsibles?: DuplicatePatient[]
+  /** Cadastro novo gravado: o id, para oferecer "Solicitar dados agora". */
+  createdId?: string
 }
 export const INITIAL_PATIENT_STATE: PatientFormState = { ok: false, error: null, fieldErrors: {} }
 

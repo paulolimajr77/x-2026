@@ -23,6 +23,7 @@ import * as finance from '@/lib/finance/actions'
 import * as entryPanel from '@/lib/finance/entry-panel-actions'
 import * as importing from '@/lib/import/actions'
 import * as patients from '@/lib/patients/actions'
+import * as intake from '@/lib/patients/intake-actions'
 import * as returns from '@/lib/patients/return-actions'
 import * as roles from '@/lib/roles/actions'
 import * as rooms from '@/lib/rooms-actions'
@@ -179,6 +180,12 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     renameInsurance: (o) => patients.renameInsurance(o, ID, ANY, form({ name: 'Plano Y' })),
     setInsuranceActive: (o) => patients.setInsuranceActive(o, ID, false),
   },
+  'lib/patients/intake-actions.ts': {
+    getIntakePanelData: (o) => intake.getIntakePanelData(o, ID),
+    createIntakeLink: (o) => intake.createIntakeLink(o, ID),
+    emailIntakeLink: (o) => intake.emailIntakeLink(o, ID, 'Olá {link}'),
+    listReferrals: (o) => intake.listReferrals(o, ID),
+  },
   'lib/patients/return-actions.ts': {
     logContact: (o) => returns.logContact(o, ANY, form({ patient_id: ID, channel: 'whatsapp' })),
     setNextContact: (o) => returns.setNextContact(o, ANY, form({ patient_id: ID, day: '' })),
@@ -242,6 +249,8 @@ const EXEMPT_FILES: Record<string, string> = {
   'lib/auth/invite.ts': 'senha do convidado: a clínica vem do link e o banco confere',
   'lib/auth/recover.ts': 'redefinição de senha: sem clínica',
   'lib/tenancy/actions.ts': 'é a própria troca de clínica',
+  'lib/patients/intake-public-actions.ts':
+    'página pública /c/<token>, sem sessão: a clínica vem da linha do link, no banco',
 }
 /** Ações soltas, dentro de arquivo protegido, que não tocam em dado de clínica. */
 const EXEMPT_ACTIONS: Record<string, string> = {
