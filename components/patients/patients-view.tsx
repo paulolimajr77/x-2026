@@ -1,28 +1,25 @@
 'use client'
-// Lista completa de pacientes: indicadores, busca e filtros, tabela com pacote ou plano e última
-// visita, paginação e os painéis de sempre ("Novo paciente", "Agendar", "Nova venda").
-import { Plus, Search, Users } from 'lucide-react'
+// Lista completa de pacientes: quadros, busca e pílulas, tabela (cartões no celular), paginação e
+// o painel "Novo paciente". Agendar, Nova venda, Pedir dados e Indicados ficam na ficha; daqui só
+// sai o "Pedir dados agora" do aviso depois do cadastro.
+import { FileTextIcon, Plus, RouteIcon, Search, Users } from 'lucide-react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import { useState } from 'react'
-import { SchedulePanel } from '@/components/agenda/schedule-panel'
+import { useEffect, useRef, useState } from 'react'
 import { EmptyState } from '@/components/layout/EmptyState'
-import { MoreMenu } from '@/components/layout/MoreMenu'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { NewSalePanel } from '@/components/sales/new-sale-panel'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
 import type { CountryCode } from '@/lib/country'
 import { listHref, PATIENT_PAGE_SIZE, type PatientFilter } from '@/lib/patients/list'
+import { RETURN_PATH } from '@/lib/patients/return-queue'
 import type { Insurance, LeadChannel } from '@/lib/patients/schema'
-import type { SaleOptions } from '@/lib/sales/read'
 import { PatientFilters } from './filters'
 import { PatientIndicators, type PatientIndicatorsData } from './indicators'
 import { PatientListTable, type PatientListRow } from './list-table'
 import { PatientForm } from './patient-form'
-import { ReferralsDialog } from './referrals-dialog'
+import { ActionsMenu, type ActionItem } from './record/record-actions'
 import { RequestDataPanel } from './request-data-panel'
 
 export type { PatientListRow } from './list-table'
@@ -39,12 +36,11 @@ export function PatientsView({
   canRequestData,
   canSeePackages,
   canManageLists,
+  canImportPatients,
   country,
   today,
   channels,
   insurances,
-  saleOptions,
-  scheduleOptions,
 }: {
   patients: PatientListRow[]
   total: number
@@ -59,47 +55,49 @@ export function PatientsView({
   canRequestData: boolean
   canSeePackages: boolean
   canManageLists: boolean
+  canImportPatients: boolean
   country: CountryCode
   today: string
   channels: LeadChannel[]
   insurances: Insurance[]
-  /** Nulo = quem vê a lista não registra vendas. */
-  saleOptions: SaleOptions | null
-  /** Nulo = quem vê a lista não agenda. */
-  scheduleOptions: ScheduleOptions | null
 }) {
   const t = useTranslations('patients')
-  const ts = useTranslations('sales')
-  const ta = useTranslations('agenda.schedule')
+  const ts = useTranslations('shell')
   const [creating, setCreating] = useState(false)
-  const [selling, setSelling] = useState<PatientListRow | null>(null)
-  const [menu, setMenu] = useState<string | null>(null)
-  const [registered, setRegistered] = useState(false)
-  const [scheduling, setScheduling] = useState<PatientListRow | null>(null)
-  const [scheduled, setScheduled] = useState(false)
   const [requesting, setRequesting] = useState<{ id: string; name: string } | null>(null)
-  const [referrals, setReferrals] = useState<PatientListRow | null>(null)
   const [newPatient, setNewPatient] = useState<{ id: string; name: string } | null>(null)
+  const created = useRef<HTMLDivElement>(null)
 
-  const label = (p: PatientListRow) => ({
-    id: p.id,
-    full_name: p.name,
-    preferred_name: null,
-    phone_last4: null,
-  })
+  // O aviso do cadastro fica no topo; quem cadastrou de mais abaixo é levado até ele.
+  useEffect(() => {
+    if (newPatient) created.current?.scrollIntoView({ block: 'nearest' })
+  }, [newPatient])
+
   const newButton = canCreate ? (
     <Button type="button" onClick={() => setCreating(true)}>
       <Plus aria-hidden="true" />
       {t('new')}
     </Button>
   ) : null
-  const headerMenu = [
+  const headerActions: ActionItem[] = [
     {
       key: 'needReturn',
       label: t('headerMenu.needReturn'),
       description: t('headerMenu.needReturnDescription'),
-      href: '/pacientes/retorno',
+      icon: <RouteIcon />,
+      href: RETURN_PATH,
     },
+    ...(canImportPatients
+      ? [
+          {
+            key: 'import',
+            label: t('headerMenu.import'),
+            description: t('headerMenu.importDescription'),
+            icon: <FileTextIcon />,
+            href: '/configuracoes/importar',
+          },
+        ]
+      : []),
   ]
 
   const isEmpty = patients.length === 0
@@ -110,6 +108,19 @@ export function PatientsView({
   const from = (page - 1) * PATIENT_PAGE_SIZE + 1
   const to = from + patients.length - 1
 
+  const pageButton = (label: string, rel: 'prev' | 'next', target: number | null) =>
+    target === null ? (
+      <Button type="button" variant="outline" disabled>
+        {label}
+      </Button>
+    ) : (
+      <Button asChild variant="outline">
+        <Link href={listHref({ q: query, filter, page: target })} rel={rel}>
+          {label}
+        </Link>
+      </Button>
+    )
+
   return (
     <>
       <PageHeader
@@ -119,12 +130,36 @@ export function PatientsView({
         actions={
           <>
             {newButton}
-            <MoreMenu items={headerMenu} />
+            <ActionsMenu items={headerActions} title={ts('moreActions')} />
           </>
         }
       />
 
-      <PatientIndicators indicators={indicators} filter={filter} />
+      {newPatient && canRequestData ? (
+        <Alert
+          ref={created}
+          variant="ok"
+          role="status"
+          className="mb-[18px] scroll-mt-20"
+          data-testid="patient-created"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {t('intake.registered')} {newPatient.name}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setRequesting(newPatient)}
+            >
+              {t('intake.requestNow')}
+            </Button>
+          </div>
+        </Alert>
+      ) : null}
+
+      <PatientIndicators indicators={indicators} filter={filter} today={today} />
 
       <Card className="gap-0 py-0 max-tab:py-0">
         <PatientFilters q={query} filter={filter} />
@@ -177,108 +212,25 @@ export function PatientsView({
           </div>
         ) : (
           <>
-            <PatientListTable
-              patients={patients}
-              canSeePackages={canSeePackages}
-              canSchedule={scheduleOptions !== null}
-              canSell={saleOptions !== null}
-              menu={menu}
-              onMenuChange={(open, id) => setMenu(open ? id : null)}
-              onSchedule={(p) => {
-                setScheduled(false)
-                setScheduling(p)
-              }}
-              onSell={(p) => setSelling(p)}
-              canRequestData={canRequestData}
-              onRequestData={(p) => setRequesting({ id: p.id, name: p.name })}
-              onReferrals={(p) => setReferrals(p)}
-            />
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t px-[18px] py-3.5 max-tab:px-3.5">
+            <PatientListTable patients={patients} canSeePackages={canSeePackages} />
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t px-[18px] py-3 max-tab:px-3.5">
               <p className="text-xs text-muted-foreground" data-testid="patients-count">
                 {t('count', { from, to, total })}
               </p>
-              <div className="flex gap-2">
-                {page > 1 ? (
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={listHref({ q: query, filter, page: page - 1 })} rel="prev">
-                      {t('pagination.previous')}
-                    </Link>
-                  </Button>
-                ) : null}
-                {to < total ? (
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={listHref({ q: query, filter, page: page + 1 })} rel="next">
-                      {t('pagination.next')}
-                    </Link>
-                  </Button>
-                ) : null}
+              <div className="flex gap-2.5">
+                {pageButton(t('pagination.previous'), 'prev', page > 1 ? page - 1 : null)}
+                {pageButton(t('pagination.next'), 'next', to < total ? page + 1 : null)}
               </div>
             </div>
           </>
         )}
       </Card>
 
-      {newPatient && canRequestData ? (
-        <Alert variant="ok" role="status" className="mt-4" data-testid="patient-created">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>
-              {t('intake.registered')} {newPatient.name}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setRequesting(newPatient)}
-            >
-              {t('intake.requestNow')}
-            </Button>
-          </div>
-        </Alert>
-      ) : null}
-
       {requesting ? (
         <RequestDataPanel
           patientId={requesting.id}
           patientName={requesting.name}
           onClose={() => setRequesting(null)}
-        />
-      ) : null}
-
-      {referrals ? (
-        <ReferralsDialog
-          patientId={referrals.id}
-          patientName={referrals.name}
-          onClose={() => setReferrals(null)}
-        />
-      ) : null}
-
-      {registered ? (
-        <Alert variant="ok" className="mt-4" data-testid="sale-registered">
-          {ts('registered')}
-        </Alert>
-      ) : null}
-
-      {selling && saleOptions ? (
-        <NewSalePanel
-          options={saleOptions}
-          patient={label(selling)}
-          onClose={() => setSelling(null)}
-          onRegistered={() => setRegistered(true)}
-        />
-      ) : null}
-
-      {scheduled ? (
-        <Alert variant="ok" role="status" className="mt-4" data-testid="appointment-created">
-          {ta('created')}
-        </Alert>
-      ) : null}
-
-      {scheduling && scheduleOptions ? (
-        <SchedulePanel
-          options={scheduleOptions}
-          prefill={{ patient: label(scheduling) }}
-          onClose={() => setScheduling(null)}
-          onCreated={() => setScheduled(true)}
         />
       ) : null}
 

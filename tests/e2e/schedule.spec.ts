@@ -213,18 +213,18 @@ test('usar o pacote com clique duplo cria um atendimento só, sem cobrança', as
   expect(await entriesOn('2027-03-16')).toEqual([])
 })
 
-test('o profissional agenda pela lista de pacientes, só para si, no celular', async ({ page }) => {
+test('o profissional agenda pela ficha do paciente, só para si, no celular', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await login(page, PAULO.email)
   // A casca do celular esconde o nome da clínica: encolhe depois de entrar.
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/pacientes')
   await page
-    .getByTestId('patient-row')
+    .getByTestId('patient-card')
     .filter({ hasText: 'Rui Sem Pacote' })
-    .getByTestId('patient-menu')
+    .getByRole('link', { name: 'Rui Sem Pacote', exact: true })
     .click()
-  await page.getByRole('menuitem', { name: ptPT.patients.schedule, exact: true }).click()
+  await page.getByRole('button', { name: 'Marcar', exact: true }).click()
   const p = panel(page)
   await expect(p).toContainText('Rui Sem Pacote')
   const professional = p.getByLabel(s.when.professional, { exact: true })

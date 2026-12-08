@@ -1,17 +1,17 @@
 import { notFound, redirect } from 'next/navigation'
 import { PatientsView, type PatientListRow } from '@/components/patients/patients-view'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
-import { loadScheduleOptions } from '@/lib/agenda/schedule-options'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
 import { waChatLink } from '@/lib/finance/wa-link'
+import { canImport } from '@/lib/import/access'
+import { patientBadge } from '@/lib/patients/badge'
 import { daysSince } from '@/lib/patients/last-visit'
 import { parseListParams, PATIENT_PAGE_SIZE } from '@/lib/patients/list'
 import { formatPhone } from '@/lib/patients/phone'
 import { RETURN_PATH } from '@/lib/patients/return-queue'
 import { sortChannels, type Insurance, type LeadChannel } from '@/lib/patients/schema'
-import { loadSaleOptions } from '@/lib/sales/read'
-import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
+import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 type PatientListRpcRow = {
   id: string
@@ -27,14 +27,18 @@ type PatientListRpcRow = {
   plan_name: string | null
   plan_sold_on: string | null
   plan_others: number | null
+  needs_return: boolean
+  /** null = sem patients.finance_view. */
+  has_overdue: boolean | null
   total_count: number | string
 }
 
 type PatientIndicatorRpcRow = {
   active: number
   need_return: number
-  with_appointments: number
   new_this_month: number
+  registered: number
+  with_upcoming: number
 }
 
 // Pacientes (lista completa, tarefa 1.9). A clínica é sempre a ativa da sessão, nunca a da URL;
@@ -119,33 +123,22 @@ export default async function PatientsPage({
     }
   }
 
-  // Só quem registra vendas recebe o painel "Nova venda" (no "…" da linha).
-  const saleOptions = grants.has('sales.create')
-    ? await loadSaleOptions(db, org, {
-        schedule: grants.has('agenda.create'),
-        createPatient: grants.has('patients.create'),
-        manageLists: grants.has('clinic_settings.profile_edit'),
-      })
-    : null
-
-  // E quem agenda recebe o formulário "Agendar atendimento".
-  const user = await getSessionUser()
-  const scheduleOptions = user ? await loadScheduleOptions(db, org, user.id, grants) : null
-
   const now = new Date()
   const list: PatientListRow[] = rows.map((p) => ({
     id: p.id,
     name: p.full_name,
     phone: p.phone_e164 ? formatPhone(p.phone_e164) : null,
-    phoneE164: p.phone_e164,
     whatsappHref: p.phone_e164 ? waChatLink(p.phone_e164) : null,
     email: p.email,
-    status: p.status,
+    badge: patientBadge({
+      status: p.status,
+      hasOverdue: p.has_overdue,
+      needsReturn: p.needs_return,
+    }),
     responsibleName: responsibleOf.has(p.id)
       ? (names.get(responsibleOf.get(p.id) ?? '') ?? null)
       : null,
     lastVisitDays: p.last_visit_at ? daysSince(new Date(p.last_visit_at), now, org.timezone) : null,
-    hasAppointments: p.has_appointments,
     sessionsRemaining: p.sessions_remaining,
     sessionsTotal: p.sessions_total,
     planName: p.plan_name,
@@ -164,8 +157,9 @@ export default async function PatientsPage({
           page={page}
           indicators={{
             active: indicator?.active ?? 0,
+            registered: indicator?.registered ?? 0,
             needReturn: indicator?.need_return ?? 0,
-            withAppointments: indicator?.with_appointments ?? 0,
+            upcoming: indicator?.with_upcoming ?? 0,
             newThisMonth: indicator?.new_this_month ?? 0,
           }}
           hasPatients={hasPatients}
@@ -173,12 +167,11 @@ export default async function PatientsPage({
           canRequestData={grants.has('patients.edit')}
           canSeePackages={grants.has('patients.packages_view')}
           canManageLists={grants.has('clinic_settings.profile_edit')}
+          canImportPatients={canImport(grants)}
           country={org.country}
           today={todayIn(org.timezone)}
           channels={sortChannels((channels.data ?? []) as LeadChannel[])}
           insurances={(insurances.data ?? []) as Insurance[]}
-          saleOptions={saleOptions}
-          scheduleOptions={scheduleOptions}
         />
       </ClinicScope>
     </main>

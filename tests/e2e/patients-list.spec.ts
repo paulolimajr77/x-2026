@@ -115,7 +115,8 @@ test('admin vê os indicadores, os filtros e a tabela com pacote, visita e depen
   await expect(page.getByRole('heading', { name: m.title, exact: true })).toBeVisible()
   await expect(page.getByTestId('patient-indicator-active')).toContainText('5')
   await expect(page.getByTestId('patient-indicator-needReturn')).toContainText('1')
-  await expect(page.getByTestId('patient-indicator-withAppointments')).toContainText('3')
+  // Marcação agendada de hoje a 30 dias: só a do Fábio.
+  await expect(page.getByTestId('patient-indicator-upcoming')).toContainText('1')
   await expect(page.getByTestId('patient-indicator-newThisMonth')).toContainText('6')
 
   // Padrão: ativos, sem arquivados e sem inativos.
@@ -161,6 +162,11 @@ test('admin vê os indicadores, os filtros e a tabela com pacote, visita e depen
   )
 
   // Cada filtro mostra o mesmo número do cartão.
+  await page.getByTestId('patient-indicator-upcoming').click()
+  await expect(page).toHaveURL(/filtro=upcoming/)
+  await expect(page.getByTestId('patient-row')).toHaveCount(1)
+  await expect(page.getByTestId('patient-row')).toContainText('Fábio Faria')
+
   await page.getByRole('link', { name: m.filters.inactive, exact: true }).click()
   await expect(page).toHaveURL(/filtro=inactive/)
   await expect(page.getByTestId('patient-row')).toHaveCount(1)
@@ -201,7 +207,7 @@ test('busca por nome, telefone e e-mail; arquivado não aparece e curinga não v
 
   await page.goto('/pacientes')
   await search.fill('carla')
-  await page.getByRole('button', { name: m.search.submit }).click()
+  await search.press('Enter')
   await expect(page.getByTestId('patient-row')).toHaveCount(1)
   await expect(page.getByTestId('patient-row')).toContainText('Carla Campos')
 
@@ -225,7 +231,7 @@ test('busca por nome, telefone e e-mail; arquivado não aparece e curinga não v
   // A busca preserva o filtro escolhido.
   await page.goto('/pacientes?filtro=inactive')
   await search.fill('Ana')
-  await page.getByRole('button', { name: m.search.submit }).click()
+  await search.press('Enter')
   await expect(page).toHaveURL(/filtro=inactive/)
   await expect(page).toHaveURL(/q=Ana/)
   await expect(page.getByTestId('empty-state')).toContainText(m.empty.noResults)
@@ -251,6 +257,7 @@ test('sem patients.packages_view a coluna de pacote não aparece', async ({ page
   await page.goto('/pacientes')
   await expect(page.getByTestId('patient-row')).toHaveCount(5)
   await expect(page.getByRole('columnheader', { name: m.table.plan })).toHaveCount(0)
+  await expect(page.getByRole('columnheader', { name: 'Atendimentos' })).toHaveCount(0)
   await expect(page.getByText('Fisioterapia')).toHaveCount(0)
   await expect(page.getByText('3 restantes de 5')).toHaveCount(0)
   // O resto da lista continua: visita e indicadores.

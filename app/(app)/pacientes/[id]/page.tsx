@@ -15,7 +15,8 @@ import { maskTaxId } from '@/lib/patients/mask'
 import { activePackages, daysBetween } from '@/lib/patients/packages'
 import { formatPhone } from '@/lib/patients/phone'
 import { ageInYears, parseRecordParams, type PatientRecordTab } from '@/lib/patients/record'
-import { readRecordLinks } from '@/lib/patients/record-details'
+import { readRecordLinks, readSaleSessions } from '@/lib/patients/record-details'
+import { sessionOrdinal } from '@/lib/patients/session-ordinal'
 import { loadSaleOptions } from '@/lib/sales/read'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
 
@@ -75,7 +76,7 @@ export default async function PatientRecordPage({
   const { data: patient, error } = await db
     .from('patients')
     .select(
-      'id, full_name, preferred_name, phone_e164, email, status, birth_date, tax_id, created_at, updated_at, origin_channel_id, insurance_id, insurance_number, responsible_patient_id, responsible_relationship',
+      'id, full_name, preferred_name, phone_e164, status, birth_date, tax_id, created_at, updated_at, origin_channel_id, insurance_id, insurance_number, responsible_patient_id, responsible_relationship',
     )
     .eq('organization_id', org.id)
     .eq('id', id)
@@ -97,13 +98,21 @@ export default async function PatientRecordPage({
       : null
   const tab = allowedTabs.includes(state.tab) ? state.tab : null
 
-  const dateTime = new Intl.DateTimeFormat(org.locale, {
+  const timeFormat = new Intl.DateTimeFormat(org.locale, {
+    timeZone: org.timezone,
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  const shortDay = new Intl.DateTimeFormat(org.locale, {
+    timeZone: org.timezone,
+    day: '2-digit',
+    month: '2-digit',
+  })
+  const fullDay = new Intl.DateTimeFormat(org.locale, {
     timeZone: org.timezone,
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
   })
   const nextFormat = new Intl.DateTimeFormat(org.locale, {
     timeZone: org.timezone,
@@ -113,7 +122,13 @@ export default async function PatientRecordPage({
     hour: '2-digit',
     minute: '2-digit',
   })
-  const when = (iso: string) => dateTime.format(new Date(iso))
+  const today = todayIn(org.timezone)
+  // "15/12 · 11:00"; fora do ano atual, com o ano.
+  const when = (iso: string) => {
+    const date = new Date(iso)
+    const sameYear = todayIn(org.timezone, date).slice(0, 4) === today.slice(0, 4)
+    return `${(sameYear ? shortDay : fullDay).format(date)} · ${timeFormat.format(date)}`
+  }
   // Datas sem hora (AAAA-MM-DD) são dia civil: formatadas em UTC para não mudar de dia.
   const dayFormat = new Intl.DateTimeFormat(org.locale, {
     timeZone: 'UTC',
@@ -163,7 +178,7 @@ export default async function PatientRecordPage({
       db
         .from('appointments')
         .select(
-          'id, starts_at, status, charge_kind, professional_user_id, service:services(name), room:rooms(name), reason:appointment_status_reasons(label)',
+          'id, starts_at, status, charge_kind, sale_id, professional_user_id, service:services(name), room:rooms(name), reason:appointment_status_reasons(label)',
           { count: 'exact' },
         )
         .eq('organization_id', org.id)
@@ -180,18 +195,30 @@ export default async function PatientRecordPage({
     const whole = wholeAgenda
     if (!whole) notice = t('record.partial')
     else total = count
+    // Com a lista parcial não há "N de M": a pessoa lê só "Pacote" ou "Plano".
+    const packs =
+      whole && (list.data ?? []).some((a) => a.sale_id)
+        ? await readSaleSessions(db, org.id, id)
+        : null
+    const chargeHint = (a: { id: string; sale_id: string | null; charge_kind: string }) => {
+      const quantity = a.sale_id ? packs?.quantities.get(a.sale_id) : undefined
+      const position = quantity && packs ? sessionOrdinal(packs.sessions, a.id) : null
+      if (position && (a.charge_kind === 'package' || a.charge_kind === 'plan'))
+        return t(`record.${a.charge_kind}Of`, { position, quantity: quantity as number })
+      return t(`record.charge_${a.charge_kind as 'single'}`)
+    }
     rows = (list.data ?? []).map((a, index) => ({
       id: a.id as string,
       // Número do atendimento do paciente: 1 = o mais antigo.
       cells: [
-        whole ? String(state.order === 'asc' ? index + 1 : count - index) : '—',
         when(a.starts_at as string),
+        whole ? String(state.order === 'asc' ? index + 1 : count - index) : '—',
         names.get(a.professional_user_id as string) ?? '—',
         (a.service as unknown as Named)?.name ?? '—',
         (a.room as unknown as Named)?.name ?? '—',
       ],
       status: a.status as string,
-      hint: t(`record.charge_${a.charge_kind as 'single'}`),
+      hint: chargeHint(a),
       reason: needsReason(a.status as string)
         ? ((a.reason as unknown as { label: string } | null)?.label ?? noReason)
         : undefined,
@@ -211,7 +238,6 @@ export default async function PatientRecordPage({
     ])
     if (open.error) fail('o financeiro', open.error.message)
     if (others.error) fail('o financeiro', others.error.message)
-    const today = todayIn(org.timezone)
     total = (open.count ?? 0) + (others.count ?? 0)
     const overdueCents = summary.finance_overdue_cents ?? 0
     totals.overdueTitle = money(overdueCents)
@@ -299,40 +325,39 @@ export default async function PatientRecordPage({
       })
     : null
 
-  const details: { label: string; value: string; href?: string }[] = []
-  if (links.origin)
-    details.push({
-      label: t('form.fields.origin'),
-      value: links.origin.key
+  const facts = {
+    origin: links.origin
+      ? links.origin.key
         ? t(`channels.keys.${links.origin.key}` as 'channels.keys.referral')
-        : links.origin.name,
-    })
-  if (links.insurance)
-    details.push({
-      label: t('form.fields.insurance'),
-      // Com o número (1.10c): "SNS · N.º 123456789", para quem fatura a consulta.
-      value: patient.insurance_number
-        ? t('record.insuranceWithNumber', {
-            insurance: links.insurance,
-            number: patient.insurance_number,
-          })
-        : links.insurance,
-    })
-  if (links.responsible)
-    details.push({
-      label: t('form.fields.responsible'),
-      value: [
-        links.responsible.name,
-        links.responsible.relationship
-          ? t(`relationships.${links.responsible.relationship}` as 'relationships.other')
-          : null,
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      href: `/pacientes/${links.responsible.id}`,
-    })
-  for (const d of links.dependents)
-    details.push({ label: t('record.dependent'), value: d.name, href: `/pacientes/${d.id}` })
+        : links.origin.name
+      : null,
+    dependents: links.dependents,
+    responsible: links.responsible
+      ? {
+          id: links.responsible.id,
+          name: [
+            links.responsible.name,
+            links.responsible.relationship
+              ? t(`relationships.${links.responsible.relationship}` as 'relationships.other')
+              : null,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        }
+      : null,
+    insurance: links.insurance
+      ? {
+          label: t('form.fields.insurance'),
+          // Com o número (1.10c): "SNS · N.º 123456789", para quem fatura a consulta.
+          value: patient.insurance_number
+            ? t('record.insuranceWithNumber', {
+                insurance: links.insurance,
+                number: patient.insurance_number,
+              })
+            : links.insurance,
+        }
+      : null,
+  }
 
   const taxId = (patient.tax_id as string | null) ?? null
   const kind =
@@ -343,8 +368,15 @@ export default async function PatientRecordPage({
         : 'cpf'
   const birth = (patient.birth_date as string | null) ?? null
 
-  const today = todayIn(org.timezone)
   const next = summary.next_appointment
+  // "Hoje, 11:00" e "Amanhã, 11:00" pelo dia da clínica; nos outros dias, a data.
+  const nextWhen = (iso: string) => {
+    const date = new Date(iso)
+    const days = daysBetween(today, todayIn(org.timezone, date))
+    if (days === 0) return t('record.todayAt', { time: timeFormat.format(date) })
+    if (days === 1) return t('record.tomorrowAt', { time: timeFormat.format(date) })
+    return nextFormat.format(date)
+  }
   const nextProfessional = next ? (await teamNames()).get(next.professional_user_id) : null
   const lastDay = summary.last_visit ? todayIn(org.timezone, new Date(summary.last_visit)) : null
   const relative = new Intl.RelativeTimeFormat(org.locale, { numeric: 'auto' })
@@ -379,7 +411,6 @@ export default async function PatientRecordPage({
               month: 'long',
               year: 'numeric',
             }).format(new Date(patient.created_at as string)),
-            email: patient.email as string | null,
             status: patient.status as 'active' | 'inactive',
             birthDate: birth ? day(birth) : null,
             age: birth ? ageInYears(birth, today) : null,
@@ -393,7 +424,7 @@ export default async function PatientRecordPage({
                 ? undefined
                 : next
                   ? {
-                      when: nextFormat.format(new Date(next.starts_at)),
+                      when: nextWhen(next.starts_at),
                       detail:
                         next.service && nextProfessional
                           ? t('record.nextWith', {
@@ -424,7 +455,6 @@ export default async function PatientRecordPage({
                 ? undefined
                 : {
                     open: money(summary.finance_open_cents),
-                    overdue: money(summary.finance_overdue_cents ?? 0),
                     overdueCount: summary.finance_overdue_count ?? 0,
                   },
           }}
@@ -453,14 +483,9 @@ export default async function PatientRecordPage({
             ) : null
           }
           notice={notice}
-          details={details}
-          actions={
-            <RecordQuickActions
-              patient={{ id: patient.id as string, name: patient.full_name as string }}
-              scheduleOptions={scheduleOptions}
-              saleOptions={saleOptions}
-            />
-          }
+          facts={facts}
+          scheduleOptions={scheduleOptions}
+          saleOptions={saleOptions}
           opening={{
             appointments: grants.has('agenda.view'),
             finance: grants.has('finance.view') || grants.has('patients.finance_view'),

@@ -169,16 +169,20 @@ test('vender Fisioterapia x 5 parcelado em 3, marcando às segundas, grava venda
   await expect(page.getByTestId('column-income').getByTestId('finance-entry').first()).toBeVisible()
 })
 
-test('o "…" da lista de pacientes abre o painel com o paciente preenchido', async ({ page }) => {
+test('o "…" da ficha do paciente abre o painel com o paciente preenchido', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await login(page, ADMIN.email)
   await page.goto('/pacientes')
   await page
     .getByTestId('patient-row')
     .filter({ hasText: 'Maria Venda Teste' })
-    .getByTestId('patient-menu')
+    // Exato: o link do WhatsApp também leva o nome.
+    .getByRole('link', { name: 'Maria Venda Teste', exact: true })
     .click()
-  await page.getByRole('menuitem', { name: ptPT.patients.newSale }).click()
+  await page.getByRole('button', { name: ptPT.patients.record.more, exact: true }).click()
+  const sale = page.getByTestId('record-action-sale')
+  await expect(sale).toContainText(ptPT.patients.newSale)
+  await sale.click()
   await expect(panel(page)).toBeVisible()
   // Paciente já preenchido.
   await expect(panel(page)).toContainText('Maria Venda Teste')
