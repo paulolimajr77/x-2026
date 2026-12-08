@@ -21,7 +21,12 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { Choice } from '@/components/sales/new-sale-panel/shared'
 import { updateAppointment } from '@/lib/agenda/actions'
-import { editPriceDefault } from '@/lib/agenda/changed-price'
+import {
+  editPriceDefault,
+  priceOverrideStep,
+  startPriceOverride,
+  type PriceOverrideAction,
+} from '@/lib/agenda/changed-price'
 import type { AppointmentDetail } from '@/lib/agenda/detail'
 import {
   APPOINTMENT_STATUSES,
@@ -75,9 +80,10 @@ export function EditPanel({
   const [serviceId, setServiceId] = useState(original.service.id)
   const [picked, setPicked] = useState<string>(originalCharge)
   // O valor digitado e o "Alterar preço" valem para o serviço e o profissional em que foram
-  // abertos: trocando um deles volta o de tabela e o campo fecha.
-  const [priceEdit, setPriceEdit] = useState<{ key: string; text: string } | null>(null)
-  const [override, setOverride] = useState<{ key: string; note: string } | null>(null)
+  // abertos: trocar um deles, ou "Cancelar alteração", apaga tudo e volta o preço sem alteração.
+  const [override, setOverride] = useState(() =>
+    startPriceOverride(`${original.service.id}|${original.professional.id}`),
+  )
   const [professionalId, setProfessionalId] = useState(original.professional.id)
   const [date, setDate] = useState(original.date)
   const [time, setTime] = useState(original.time)
@@ -113,8 +119,14 @@ export function EditPanel({
   })
   const defaultPrice = defaultCents !== null ? centsToInput(defaultCents) : ''
   const priceKey = `${serviceId}|${professionalId}`
-  const price = priceEdit?.key === priceKey ? priceEdit.text : defaultPrice
-  const overriding = override?.key === priceKey
+  const priceState = priceOverrideStep(override, { type: 'key', key: priceKey })
+  if (priceState !== override) setOverride(priceState)
+  const stepPrice = (action: PriceOverrideAction) =>
+    setOverride((s) =>
+      priceOverrideStep(priceOverrideStep(s, { type: 'key', key: priceKey }), action),
+    )
+  const price = priceState.text ?? defaultPrice
+  const overriding = priceState.open
 
   const minutes = Number(duration)
   const endsAt =
@@ -210,7 +222,7 @@ export function EditPanel({
             onChange={setPicked}
             serviceName={service?.name ?? ''}
             price={price}
-            onPrice={(text) => setPriceEdit({ key: priceKey, text })}
+            onPrice={(text) => stepPrice({ type: 'price', text })}
             servicePriceCents={service?.singlePriceCents ?? null}
             format={original.money}
             error={fieldError('charge') ?? null}
@@ -219,9 +231,10 @@ export function EditPanel({
               allowed: options.canOverridePrice,
               seeMoney: original.seeMoney,
               open: overriding,
-              onOpen: () => setOverride({ key: priceKey, note: '' }),
-              note: overriding ? override.note : '',
-              onNote: (note) => setOverride({ key: priceKey, note }),
+              onOpen: () => stepPrice({ type: 'open' }),
+              onCancel: () => stepPrice({ type: 'cancel' }),
+              note: priceState.note,
+              onNote: (note) => stepPrice({ type: 'note', note }),
               noteError: fieldError('price_note') ?? null,
             }}
             keep={

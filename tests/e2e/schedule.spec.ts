@@ -235,8 +235,9 @@ test('o profissional agenda pela lista de pacientes, só para si, no celular', a
   await p.getByLabel(s.when.date, { exact: true }).fill('2027-03-17')
   await p.getByLabel(s.when.start, { exact: true }).fill('09:00')
   await p.getByRole('radio', { name: s.charge.single }).click()
-  // 1.32-I: o Profissional não tem agenda.price_override: vale o preço de tabela, só leitura.
-  await expect(p.getByTestId('schedule-price-value')).toHaveText('150,00 €')
+  // 1.32-I: o Profissional não vê valores nem tem agenda.price_override: o bloco do preço não
+  // aparece (nem valor, nem "Alterar preço"); grava o preço de tabela.
+  await expect(p.getByTestId('schedule-price')).toHaveCount(0)
   await expect(p.getByRole('button', { name: s.charge.changePrice, exact: true })).toHaveCount(0)
   // Mais opções: lançar já como Falta.
   await p.getByRole('button', { name: s.more, exact: true }).click()

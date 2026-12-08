@@ -125,6 +125,8 @@ export function ChargeSection({
     seeMoney: boolean
     open: boolean
     onOpen: () => void
+    /** "Cancelar alteração": fecha o campo e apaga o valor e a justificativa. */
+    onCancel: () => void
     note: string
     onNote: (note: string) => void
     noteError: string | null
@@ -290,6 +292,14 @@ export function ChargeSection({
                 placeholder={t('priceNotePlaceholder')}
               />
               {priceOverride.noteError ? <FieldError>{priceOverride.noteError}</FieldError> : null}
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto self-start p-0 max-desk:min-h-11"
+                onClick={priceOverride.onCancel}
+              >
+                {t('cancelPriceChange')}
+              </Button>
             </Field>
           ) : null}
           {chosen && !chosen.hasOwner ? (

@@ -76,3 +76,46 @@ export function readOnlyPrice(input: {
     value: input.seeMoney,
   }
 }
+
+/**
+ * "Alterar preço" (Agendar e Editar): aberto, valor digitado e justificativa valem para o serviço
+ * e o profissional em que foram abertos. Trocar um deles ou "Cancelar alteração" apaga tudo (voltar
+ * ao serviço não reabre) e vale de novo o preço sem alteração.
+ */
+export type PriceOverrideState = {
+  /** `serviço|profissional`. */
+  key: string
+  open: boolean
+  /** Valor digitado; nulo = o padrão (tabela, ou o gravado no mesmo avulso do Editar). */
+  text: string | null
+  note: string
+}
+
+export type PriceOverrideAction =
+  | { type: 'key'; key: string }
+  | { type: 'open' }
+  | { type: 'cancel' }
+  | { type: 'price'; text: string }
+  | { type: 'note'; note: string }
+
+export function startPriceOverride(key: string): PriceOverrideState {
+  return { key, open: false, text: null, note: '' }
+}
+
+export function priceOverrideStep(
+  state: PriceOverrideState,
+  action: PriceOverrideAction,
+): PriceOverrideState {
+  switch (action.type) {
+    case 'key':
+      return action.key === state.key ? state : startPriceOverride(action.key)
+    case 'open':
+      return { ...state, open: true }
+    case 'cancel':
+      return startPriceOverride(state.key)
+    case 'price':
+      return { ...state, text: action.text }
+    case 'note':
+      return { ...state, note: action.note }
+  }
+}

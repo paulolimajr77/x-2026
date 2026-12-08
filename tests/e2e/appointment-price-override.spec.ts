@@ -48,6 +48,24 @@ const PAULO = {
 const SERVICE = '1a32a000-0000-4000-8000-0000000000e1'
 const PATIENT = '1a32a000-0000-4000-8000-0000000000f1'
 const NOTE = 'Paciente da casa, acordo com a clínica'
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** A linha "Preço alterado por…" do painel, montada a partir do texto da chave. */
+function priceChangedPattern(name: string, note: string) {
+  const parts: Record<string, string> = {
+    name: escape(name),
+    date: String.raw`\d{2}/\d{2}`,
+    time: String.raw`\d{2}:\d{2}`,
+    note: escape(note),
+  }
+  const body = ptPT.agenda.panel.priceChanged
+    .split(/(\{\w+\})/)
+    .map((piece) => {
+      const slot = /^\{(\w+)\}$/.exec(piece)
+      return slot ? parts[slot[1]] : escape(piece)
+    })
+    .join('')
+  return new RegExp(`^${body}$`)
+}
 
 async function cleanup() {
   await removeTempMember(ADMIN)
@@ -58,12 +76,14 @@ test.beforeAll(async () => {
   await cleanup()
   await createTempMember(ADMIN)
   await db('update public.organizations set max_users = 10 where id = $1', [ORG])
-  // Perfil personalizado: abre a agenda e agenda, sem agenda.price_override.
+  // Perfil personalizado: abre a agenda, agenda e vê valores (patients.finance_view, sem alcance),
+  // sem agenda.price_override.
   await db(
     `with r as (insert into public.roles (organization_id, name) values ($1, $2) returning id)
      insert into public.role_permissions (role_id, organization_id, permission_key, scope)
-     select r.id, $1, k, 'team'
-       from r, unnest(array['agenda.view', 'agenda.create', 'patients.view']) k`,
+     select r.id, $1, k, case when k = 'patients.finance_view' then null else 'team' end
+       from r, unnest(array['agenda.view', 'agenda.create', 'patients.view',
+                            'patients.finance_view']) k`,
     [ORG, RECEPTION_ROLE],
   )
   await addTempPerson(RECEPTION)
@@ -125,7 +145,14 @@ test('sem "Alterar o preço do atendimento": o preço de tabela só para leitura
   await page.setViewportSize({ width: 1440, height: 900 })
   await login(page, RECEPTION.email)
   const p = await openSchedule(page)
-  await expect(p.getByTestId('schedule-price-value')).toHaveText('40,00 €', { timeout: 20_000 })
+  // Vê valores: o bloco do preço aparece, com o de tabela, e sem o botão.
+  const block = p.getByTestId('schedule-price')
+  await expect(block.getByTestId('schedule-price-value')).toHaveText('40,00 €', {
+    timeout: 20_000,
+  })
+  await expect(block.getByRole('button', { name: s.charge.changePrice, exact: true })).toHaveCount(
+    0,
+  )
   await expect(p.getByRole('button', { name: s.charge.changePrice, exact: true })).toHaveCount(0)
   // Nenhum campo de valor nem de justificativa.
   await expect(p.getByRole('textbox', { name: priceLabel, exact: true })).toHaveCount(0)
@@ -175,4 +202,7 @@ test('Administrador altera o preço: sem justificativa não grava; com ela grava
   const changed = page.getByTestId('appointment-price-changed')
   await expect(changed).toContainText(ADMIN.fullName, { timeout: 20_000 })
   await expect(changed).toContainText(NOTE)
+  // O formato da linha: "Preço alterado por {name} em {date} às {time}: {note}" (dia e hora
+  // por padrão, sem depender do relógio).
+  await expect(changed).toHaveText(priceChangedPattern(ADMIN.fullName, NOTE))
 })

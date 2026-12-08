@@ -2197,6 +2197,7 @@
         "howTo": "Avulso: cobra-se à parte. Pacote: venda antes, ou agende agora e ligue depois em «Usar em um pacote».",
         "noTablePrice": "Sem preço de tabela",
         "changePrice": "Alterar preço",
+        "cancelPriceChange": "Cancelar alteração",
         "priceNote": "Justificativa do preço (obrigatória)",
         "priceNotePlaceholder": "Ex.: paciente da casa, acordo com a clínica"
       },

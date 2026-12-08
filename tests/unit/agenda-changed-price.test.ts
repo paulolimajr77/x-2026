@@ -2,7 +2,13 @@ import { createTranslator } from 'next-intl'
 import { describe, expect, it } from 'vitest'
 import ptBR from '../../messages/pt-BR.json' with { type: 'json' }
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
-import { editPriceDefault, priceChangeLine, readOnlyPrice } from '@/lib/agenda/changed-price'
+import {
+  editPriceDefault,
+  priceChangeLine,
+  priceOverrideStep,
+  readOnlyPrice,
+  startPriceOverride,
+} from '@/lib/agenda/changed-price'
 
 const br = createTranslator({ locale: 'pt-BR', messages: ptBR, namespace: 'agenda' })
 const pt = createTranslator({ locale: 'pt-PT', messages: ptPT, namespace: 'agenda' })
@@ -92,5 +98,43 @@ describe('readOnlyPrice (1.32-I)', () => {
     ]) {
       expect(readOnlyPrice({ seeMoney: false, ...extra })).toEqual({ visible: true, value: false })
     }
+  })
+})
+
+describe('priceOverrideStep (1.32-I)', () => {
+  const typed = () => {
+    let s = startPriceOverride('svc|ana')
+    s = priceOverrideStep(s, { type: 'open' })
+    s = priceOverrideStep(s, { type: 'price', text: '70,00' })
+    return priceOverrideStep(s, { type: 'note', note: 'Acordo' })
+  }
+
+  it('abre, guarda o valor digitado e a justificativa', () => {
+    expect(typed()).toEqual({ key: 'svc|ana', open: true, text: '70,00', note: 'Acordo' })
+  })
+
+  it('mesma chave: devolve o mesmo estado (sem nova renderização)', () => {
+    const s = typed()
+    expect(priceOverrideStep(s, { type: 'key', key: 'svc|ana' })).toBe(s)
+  })
+
+  it('trocar serviço ou profissional apaga tudo; voltar não reabre', () => {
+    const other = priceOverrideStep(typed(), { type: 'key', key: 'svc|bia' })
+    expect(other).toEqual({ key: 'svc|bia', open: false, text: null, note: '' })
+    expect(priceOverrideStep(other, { type: 'key', key: 'svc|ana' })).toEqual({
+      key: 'svc|ana',
+      open: false,
+      text: null,
+      note: '',
+    })
+  })
+
+  it('"Cancelar alteração" fecha e apaga o valor e a justificativa', () => {
+    expect(priceOverrideStep(typed(), { type: 'cancel' })).toEqual({
+      key: 'svc|ana',
+      open: false,
+      text: null,
+      note: '',
+    })
   })
 })
