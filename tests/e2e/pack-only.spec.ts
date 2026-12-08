@@ -309,7 +309,7 @@ test('serviço de pacote sem pack: aviso, "Cadastrar pack" e Registar desligado'
   await p.getByLabel(s.service, { exact: true }).selectOption({ label: 'Reabilitação' })
   await expect(p.getByText(T.noPack)).toBeVisible()
   await expect(p.getByRole('button', { name: T.registerPack, exact: true })).toBeVisible()
-  await expect(p.getByRole('button', { name: /^Registar/ })).toBeDisabled()
+  await expect(p.getByRole('button', { name: /^Registar(?!\s+pack$)/ })).toBeDisabled()
   // "Cadastrar pack" leva ao editor do serviço.
   await p.getByRole('button', { name: T.registerPack, exact: true }).click()
   await expect(page.getByTestId('service-dialog')).toBeVisible()

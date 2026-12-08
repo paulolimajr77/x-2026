@@ -3,13 +3,13 @@
 // refeito no servidor ao registrar (preço, faixas, vigências); aqui o preço é só prévia, feita
 // pelas mesmas funções puras. O painel nasce com um pedido novo (client_request_id): enviar duas
 // vezes não grava duas vendas.
+import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useEffect, useId, useMemo, useState, useTransition } from 'react'
 import { money, type MethodOption } from '@/components/finance/shared'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { PatientForm } from '@/components/patients/patient-form'
 import { PatientPicker } from '@/components/patients/patient-picker'
-import { PriceBreakdown } from '@/components/sales/price-breakdown'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import {
   Accordion,
@@ -28,10 +28,8 @@ import { centsToInput, parseMoneyInput } from '@/lib/money'
 import type { PatientLabel } from '@/lib/patients/schema'
 import { checkSaleSlots, registerSale } from '@/lib/sales/actions'
 import {
-  clampQuantity,
   generateSlots,
   previewSale,
-  QUANTITY_SHORTCUTS,
   slotToAppointment,
   submitBlock,
   type RuleDraft,
@@ -39,6 +37,7 @@ import {
 } from '@/lib/sales/draft'
 import type { NewSaleInput, PaymentMode, SaleKind } from '@/lib/sales/payload'
 import type { SaleOptions } from '@/lib/sales/read'
+import { sessionCharges } from '@/lib/sales/session-charges'
 import {
   isPricedPerProfessional,
   professionalPrice,
@@ -46,7 +45,7 @@ import {
 } from '@/lib/services/professional-price'
 import { PaymentSection, type InstallmentRow } from './payment-section'
 import { ScheduleSection, shortDate } from './schedule-section'
-import { Choice, Counter } from './shared'
+import { Choice } from './shared'
 
 type SlotEdits = { key: string; items: Record<number, Partial<SlotDraft>> }
 type InstallmentEdit = { key: string; rows: InstallmentRow[] }
@@ -79,6 +78,7 @@ export function NewSalePanel({
   const t = useTranslations('sales.panel')
   const te = useTranslations('sales.errors')
   const clinic = useRenderedClinic()
+  const router = useRouter()
   const formId = useId()
   const { services, today, tz, money: format } = options
   const symbol = format.currency === 'EUR' ? '€' : 'R$'
@@ -91,8 +91,8 @@ export function NewSalePanel({
   const startService = link?.serviceId ?? initialServiceId ?? ''
   const [serviceId, setServiceId] = useState(startService)
   const [chosenKind, setChosenKind] = useState<SaleKind>('package')
-  // O pack pronto do serviço (1.10c): o primeiro ligado vem marcado; mudar a quantidade à mão
-  // desmarca (o valor volta às faixas).
+  // O pack pronto do serviço (1.10c): o primeiro ligado vem marcado. Desde a 1.33 o pacote só se
+  // vende por pack cadastrado (sem outra quantidade e sem desconto).
   const [quantity, setQuantity] = useState(() => firstPack(services, startService)?.sessions ?? 5)
   const [packPick, setPackPick] = useState<{ serviceId: string; id: string | null } | null>(() =>
     startService
@@ -142,6 +142,8 @@ export function NewSalePanel({
       : chosenKind
   const sold =
     service !== null && (link ? service.sellsPackage : service.sellsPackage || service.sellsPlan)
+  // Serviço de pacote sem nenhum pack ligado: não se vende; o aviso leva ao cadastro (1.33).
+  const noPack = service !== null && sold && kind === 'package' && service.packs.length === 0
   const canSchedule = options.canSchedule
   // Serviço com preço por profissional (1.10d): escolhe-se o profissional antes do pack, os valores
   // são os dele e o pacote fica preso a ele.
@@ -377,6 +379,8 @@ export function NewSalePanel({
         per_session_only_package: 'perSessionOnlyPackage',
         appointments_exceed_quantity: 'appointmentsExceedQuantity',
         pack_mismatch: 'packMismatch',
+        pack_required: 'packRequired',
+        discount_not_allowed: 'discountNotAllowed',
         sale_professional_required: 'saleProfessionalRequired',
         professional_not_in_service: 'professionalNotInService',
       } as Record<string, string>
@@ -429,11 +433,6 @@ export function NewSalePanel({
       ? professionalPrice(service, service.packs, service.professionalRows, saleProfessionalId)
           .packs
       : (service?.packs ?? [])
-  const singleCents =
-    service && saleProfessionalId
-      ? professionalPrice(service, [], service.professionalRows, saleProfessionalId)
-          .singlePriceCents
-      : (service?.singlePriceCents ?? 0)
   const perWeek = service?.planSessionsPerWeek ?? 0
   const defaultDiscountText = centsToInput(standardSale?.discountCents ?? 0)
   const methodLabel = (key: string, list: MethodOption[]) =>
@@ -450,7 +449,7 @@ export function NewSalePanel({
         subtitle={t(link ? 'linkHint' : 'subtitle')}
         actionLabel={title}
         actionFormId={formId}
-        actionDisabled={pending}
+        actionDisabled={pending || noPack}
       >
         <form
           id={formId}
@@ -515,7 +514,7 @@ export function NewSalePanel({
               ))}
             </NativeSelect>
             {services.length === 0 ? <FieldDescription>{t('noServices')}</FieldDescription> : null}
-            {services.some((s) => !s.sellsPackage && !s.sellsPlan) ? (
+            {!service && services.some((s) => !s.sellsPackage && !s.sellsPlan) ? (
               <FieldDescription>{t('singleOnlyHint')}</FieldDescription>
             ) : null}
           </Field>
@@ -559,7 +558,25 @@ export function NewSalePanel({
                 </Field>
               ) : null}
 
-              {kind === 'package' && (!perProfessional || saleProfessionalId) ? (
+              {noPack && service ? (
+                <Alert variant="warn" data-testid="no-pack-notice">
+                  <p>{t('noPack')}</p>
+                  {options.canEditServices ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="mt-2 min-h-11"
+                      onClick={() => router.push(`/configuracoes/servicos?editar=${service.id}`)}
+                    >
+                      {t('registerPack')}
+                    </Button>
+                  ) : (
+                    <p className="mt-1 text-xs">{t('askSomeone')}</p>
+                  )}
+                </Alert>
+              ) : null}
+
+              {kind === 'package' && !noPack && (!perProfessional || saleProfessionalId) ? (
                 <div className="flex flex-col gap-2">
                   {packs.length > 0 ? (
                     <Field>
@@ -592,68 +609,8 @@ export function NewSalePanel({
                             </Button>
                           )
                         })}
-                        <Button
-                          type="button"
-                          role="radio"
-                          aria-checked={packId === null}
-                          variant={packId === null ? 'default' : 'outline'}
-                          className="min-h-11"
-                          onClick={() => {
-                            setPackPick({ serviceId, id: null })
-                            setDiscountText(null)
-                          }}
-                        >
-                          {t('packs.other')}
-                        </Button>
                       </div>
                     </Field>
-                  ) : null}
-                  <Counter
-                    label={t('quantity')}
-                    value={quantity}
-                    onChange={(n) => {
-                      setQuantity(clampQuantity(n))
-                      setPackPick({ serviceId, id: null })
-                      setDiscountText(null)
-                    }}
-                    min={1}
-                    max={999}
-                    shortcuts={QUANTITY_SHORTCUTS}
-                    minusLabel={t('quantityMinus')}
-                    plusLabel={t('quantityPlus')}
-                  />
-                  {standardSale ? (
-                    <p className="text-sm font-semibold text-ink" data-testid="quantity-line">
-                      {t('quantityLine', {
-                        count: standardSale.quantity,
-                        total: money(
-                          standardSale.fullPriceCents - standardSale.discountCents,
-                          format,
-                        ),
-                        unit: money(
-                          Math.floor(
-                            (standardSale.fullPriceCents - standardSale.discountCents) /
-                              standardSale.quantity,
-                          ),
-                          format,
-                        ),
-                      })}
-                    </p>
-                  ) : null}
-                  {packs.length > 0 && packId === null ? (
-                    <p className="text-xs font-semibold text-warn" role="status">
-                      {t('packs.outsidePack')}
-                    </p>
-                  ) : null}
-                  {sale && service ? (
-                    <PriceBreakdown
-                      singleCents={singleCents}
-                      qty={sale.quantity}
-                      totalCents={sale.totalCents}
-                      currency={format.currency}
-                      locale={format.locale}
-                      source={typedDiscount != null ? 'manual' : packId ? 'pack' : 'tier'}
-                    />
                   ) : null}
                 </div>
               ) : kind === 'package' ? null : (
@@ -749,7 +706,10 @@ export function NewSalePanel({
                 fullCents={sale?.fullPriceCents ?? standardSale?.fullPriceCents ?? null}
                 discountCents={sale?.discountCents ?? null}
                 totalCents={totalCents}
-                unitCents={sale?.unitPriceCents ?? null}
+                sessionAmounts={
+                  kind === 'package' && sale ? sessionCharges(sale.totalCents, sale.quantity) : null
+                }
+                closedPack={kind === 'package'}
                 canPerSession={kind === 'package'}
                 discountText={discountText}
                 defaultDiscountText={defaultDiscountText}

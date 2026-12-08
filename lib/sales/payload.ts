@@ -4,7 +4,7 @@
 import { TZDate } from '@date-fns/tz'
 import { addDaysTo, expandInstallments } from '@/lib/finance/recurrence'
 import { packQuote, type ServicePack } from '@/lib/services/packs'
-import { packageQuote, type Tier } from '@/lib/services/pricing'
+import type { Tier } from '@/lib/services/pricing'
 import {
   isPricedPerProfessional,
   professionalPrice,
@@ -29,6 +29,8 @@ export type SaleErrorCode =
   | 'per_session_only_package'
   | 'appointments_exceed_quantity'
   | 'pack_mismatch'
+  | 'pack_required'
+  | 'discount_not_allowed'
   | 'sale_professional_required'
   | 'professional_not_in_service'
 
@@ -167,16 +169,14 @@ function priceSale(input: NewSaleInput, ctx: SaleContext): Priced {
       priced = { ...service, singlePriceCents: own.singlePriceCents }
       packs = own.packs
     }
-    let packId: string | null = null
-    let quote = packageQuote(priced, ctx.tiers, quantity)
-    if (input.packId) {
-      const pack = packs.find((p) => p.id === input.packId && p.active)
-      if (!pack || pack.sessions !== quantity) return fail('pack_mismatch')
-      packId = pack.id
-      quote = packQuote(priced, pack)
-    }
+    // 1.33: o pacote só se vende por pack cadastrado (valor cheio = total = valor do pack).
+    if (!input.packId) return fail('pack_required')
+    const pack = packs.find((p) => p.id === input.packId && p.active)
+    if (!pack || pack.sessions !== quantity) return fail('pack_mismatch')
+    if ((input.discountCents ?? 0) > 0) return fail('discount_not_allowed')
+    const quote = packQuote(priced, pack)
     return {
-      packId,
+      packId: pack.id,
       professionalId,
       quantity,
       planMonths: null,

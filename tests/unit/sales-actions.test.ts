@@ -6,6 +6,7 @@ import ptPT from '@/messages/pt-PT.json'
 
 const ORG = 'b0000000-0000-4000-8000-00000000000b'
 const SALE = 'c0000000-0000-4000-8000-00000000000c'
+const PACK = 'c0000000-0000-4000-8000-0000000000d1'
 
 const spies = vi.hoisted(() => ({
   // Permissões negadas neste teste (o resto é permitido).
@@ -44,7 +45,15 @@ vi.mock('@/lib/supabase/server', () => ({
       }
       const chain: Record<string, unknown> = {
         maybeSingle: async () => ({ data: table === 'services' ? service : null, error: null }),
-        then: (resolve: (value: unknown) => unknown) => resolve({ data: [], error: null }),
+        // 1.33: o serviço vende pacote por um pack ativo de 5 sessões (valor 650,00).
+        then: (resolve: (value: unknown) => unknown) =>
+          resolve({
+            data:
+              table === 'service_packs'
+                ? [{ id: PACK, sessions: 5, total_cents: 65000, active: true, sort: 0 }]
+                : [],
+            error: null,
+          }),
       }
       chain.select = () => chain
       chain.eq = () => chain
@@ -184,6 +193,7 @@ describe('registerSale: vender um pacote a partir de um atendimento', () => {
     serviceId: SALE,
     kind: 'package',
     quantity: 5,
+    packId: PACK,
     paymentMode: 'upfront',
     firstDue: '2027-03-01',
   }

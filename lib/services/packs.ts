@@ -1,6 +1,7 @@
 // Packs prontos de um serviço de pacote (tarefa 1.10c): N sessões por um valor fechado. Puro, em
-// centavos. As mesmas regras valem no banco (public.service_packs): até 10 ativos, nunca acima de
-// avulso x sessões, sessões de 2 a 999 sem repetir.
+// centavos. As mesmas regras valem no banco (public.service_packs): até 10 ativos e sessões de 2 a
+// 999 sem repetir. Desde a 1.33 não há teto "avulso x sessões" e o serviço de pacote exige pelo
+// menos um pack ativo.
 import type { PackageQuote } from './pricing'
 
 export type ServicePack = {
@@ -16,10 +17,10 @@ export const PACK_SESSIONS_MIN = 2
 export const PACK_SESSIONS_MAX = 999
 
 export type PackIssueCode =
-  | 'pack_above_full_price'
   | 'pack_duplicate_sessions'
   | 'pack_invalid_sessions'
   | 'pack_invalid_total'
+  | 'package_needs_pack'
   | 'too_many_packs'
 
 export type PackIssue = { index: number; code: PackIssueCode }
@@ -31,15 +32,14 @@ export function activePacks<T extends Pick<ServicePack, 'active' | 'sort' | 'ses
   return packs.filter((p) => p.active).sort((a, b) => a.sort - b.sort || a.sessions - b.sessions)
 }
 
-/** Cheio = avulso x sessões; total = o valor do pack. */
+/** 1.33: cheio = total = o valor do pack, sem desconto (o avulso não entra na conta). */
 export function packQuote(
-  service: { singlePriceCents: number },
+  _service: { singlePriceCents: number },
   pack: Pick<ServicePack, 'sessions' | 'totalCents'>,
 ): PackageQuote {
-  const fullCents = service.singlePriceCents * pack.sessions
   return {
-    fullCents,
-    discountCents: fullCents - pack.totalCents,
+    fullCents: pack.totalCents,
+    discountCents: 0,
     totalCents: pack.totalCents,
     unitCents: Math.floor(pack.totalCents / pack.sessions),
   }
@@ -47,7 +47,7 @@ export function packQuote(
 
 /** Problemas da lista do editor, um por linha (o primeiro que valer). */
 export function packIssues(
-  singlePriceCents: number,
+  _singlePriceCents: number,
   packs: readonly Pick<ServicePack, 'sessions' | 'totalCents' | 'active'>[],
 ): PackIssue[] {
   const issues: PackIssue[] = []
@@ -63,8 +63,6 @@ export function packIssues(
     else if (seen.has(p.sessions)) code = 'pack_duplicate_sessions'
     else if (p.active && (!Number.isInteger(p.totalCents) || p.totalCents <= 0))
       code = 'pack_invalid_total'
-    else if (p.active && p.totalCents > singlePriceCents * p.sessions)
-      code = 'pack_above_full_price'
     // O banco recebe a lista inteira (ligados e desligados) e recusa mais de 10 itens.
     else if (index >= MAX_ACTIVE_PACKS || (p.active && activeCount >= MAX_ACTIVE_PACKS))
       code = 'too_many_packs'
@@ -72,5 +70,7 @@ export function packIssues(
     if (p.active && !code) activeCount += 1
     if (code) issues.push({ index, code })
   })
+  // Serviço que vende pacote precisa de pelo menos um pack ativo (o chamador só pergunta quando vende).
+  if (activeCount === 0) issues.push({ index: 0, code: 'package_needs_pack' })
   return issues
 }

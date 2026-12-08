@@ -120,6 +120,8 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['appointment_changed', 'appointmentChanged'],
   ['appointment_not_found', 'appointmentNotFound'],
   ['pack_mismatch', 'packMismatch'],
+  ['pack_required', 'packRequired'],
+  ['pack_price_mismatch', 'packPriceMismatch'],
   ['sale_professional_required', 'saleProfessionalRequired'],
   ['professional_not_in_service', 'professionalNotInService'],
   ['not_a_professional', 'invalidProfessional'],
@@ -136,6 +138,8 @@ const PAYLOAD_ERRORS: Record<string, string> = {
   per_session_only_package: 'perSessionOnlyPackage',
   appointments_exceed_quantity: 'appointmentsExceedQuantity',
   pack_mismatch: 'packMismatch',
+  pack_required: 'packRequired',
+  discount_not_allowed: 'discountNotAllowed',
   sale_professional_required: 'saleProfessionalRequired',
   professional_not_in_service: 'professionalNotInService',
 }

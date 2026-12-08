@@ -42,6 +42,8 @@ export type SaleOptions = {
   canSchedule: boolean
   /** "1ª parcela já paga" só com sales.first_paid (1.32-J1; o banco recusaria). */
   canFirstPaid: boolean
+  /** "Registar pack" leva ao editor do serviço: só com clinic_settings.services_edit (1.33). */
+  canEditServices: boolean
   patientForm: SalePatientForm | null
 }
 
@@ -84,6 +86,7 @@ export async function loadSaleOptions(
   can: { schedule: boolean; createPatient: boolean; manageLists: boolean },
 ): Promise<SaleOptions> {
   const today = todayIn(org.timezone)
+  const permissions = await getMyPermissions()
   const [
     services,
     tiers,
@@ -252,7 +255,8 @@ export async function loadSaleOptions(
     tz: org.timezone,
     money: { currency: org.currency, locale: org.locale },
     canSchedule: can.schedule,
-    canFirstPaid: (await getMyPermissions()).has('sales.first_paid'),
+    canFirstPaid: permissions.has('sales.first_paid'),
+    canEditServices: permissions.has('clinic_settings.services_edit'),
     patientForm: can.createPatient
       ? {
           country: org.country,

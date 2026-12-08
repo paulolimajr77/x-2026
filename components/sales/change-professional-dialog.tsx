@@ -49,6 +49,7 @@ export function ChangeProfessionalDialog({
   const [pending, startTransition] = useTransition()
 
   const professional = change.professionals.find((p) => p.id === professionalId) ?? null
+  // Sem referência (venda sem pack e profissional sem preço próprio) não há valor sugerido (1.33).
   const suggested =
     change.totalCents !== null
       ? suggestedChangeTotal({
@@ -65,6 +66,7 @@ export function ChangeProfessionalDialog({
       : suggested !== null
         ? centsToInput(suggested)
         : ''
+  const noReference = change.canChangeTotal && suggested === null
   const totalCents = change.canChangeTotal ? parseMoneyInput(totalText, format.locale) : null
   const newOpen =
     totalCents !== null && change.receivedCents !== null ? totalCents - change.receivedCents : null
@@ -97,6 +99,7 @@ export function ChangeProfessionalDialog({
       title={t('title')}
       confirmLabel={t('confirm')}
       pending={pending}
+      confirmDisabled={change.canChangeTotal && (totalCents === null || totalCents <= 0)}
       error={error}
       onConfirm={confirm}
       onClose={onClose}
@@ -131,7 +134,7 @@ export function ChangeProfessionalDialog({
             </label>
             {/* A dica fica fora do rótulo: dentro dele viraria parte do nome do campo. */}
             <span id={`${id}-total-hint`} className="text-xs text-muted-foreground">
-              {t('totalHint')}
+              {noReference ? t('noReference') : t('totalHint')}
             </span>
           </div>
         ) : (

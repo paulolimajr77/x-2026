@@ -1,5 +1,6 @@
 'use client'
 import { ClipboardList, Plus, Search } from 'lucide-react'
+import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useMemo, useState } from 'react'
 import { EmptyState } from '@/components/layout/EmptyState'
@@ -18,7 +19,7 @@ import {
 } from '@/components/ui/table'
 import { Toggle } from '@/components/ui/toggle'
 import { formatMoney, type Currency, type MoneyLocale } from '@/lib/money'
-import { packageListing } from '@/lib/services/pricing'
+import { activePacks } from '@/lib/services/packs'
 import { draftFromService, emptyDraft, type ServiceWithPrices } from '@/lib/services/schema'
 import type { CountryCode } from '@/lib/country'
 import { ServiceDialog } from './ServiceDialog'
@@ -45,7 +46,11 @@ export function ServicesView({
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [creating, setCreating] = useState(false)
-  const [editingId, setEditingId] = useState<string | null>(null)
+  // "Registar pack" da Nova venda chega aqui com ?editar=<id> e já abre o serviço no editor (1.33).
+  const requestedId = useSearchParams().get('editar')
+  const [editingId, setEditingId] = useState<string | null>(() =>
+    canEdit && requestedId && services.some((s) => s.id === requestedId) ? requestedId : null,
+  )
   const ctx = { country, currency, locale, professionals }
   const money = (cents: number) => formatMoney(cents, currency, locale)
 
@@ -82,19 +87,17 @@ export function ServicesView({
   const priceCells = (s: ServiceWithPrices) => {
     const single =
       s.sells_single && s.single_price_cents !== null ? money(s.single_price_cents) : null
+    // 1.33: coluna "Packs": "6 sessões · 500,00 €" e "+N" quando houver mais.
     let pack: string | null = null
-    if (s.sells_package && s.single_price_cents !== null) {
-      const l = packageListing(
-        {
-          singlePriceCents: s.single_price_cents,
-          packageDiscountEnabled: s.package_discount_enabled,
-        },
-        s.tiers.map((x) => ({ minQty: x.minQty, unitCents: x.unitCents })),
-      )
-      pack =
-        l.fromQty === null
-          ? money(l.unitCents)
-          : `${money(l.unitCents)} ${t('fromQty', { qty: l.fromQty })}`
+    if (s.sells_package) {
+      const [first, ...others] = activePacks(s.packs)
+      if (first) {
+        const label = t('packListing', {
+          sessions: first.sessions,
+          total: money(first.totalCents),
+        })
+        pack = others.length > 0 ? `${label} ${t('packsMore', { count: others.length })}` : label
+      }
     }
     const monthly = s.terms.find((x) => x.months === 1)
     const plan =

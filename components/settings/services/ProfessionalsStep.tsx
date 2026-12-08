@@ -25,7 +25,6 @@ export function ProfessionalsStep({ draft, patch, error, professionals, currency
   const symbol = symbolOf(currency)
   const money = (cents: number) => formatMoney(cents, currency, locale)
   const singleCents = parseMoneyInput(draft.singlePrice, locale)
-  const priced = draft.sellsSingle || draft.sellsPackage
   // Packs que valem (sessões e valor válidos), na ordem do editor.
   const packs = draft.sellsPackage
     ? draft.packs
@@ -68,7 +67,6 @@ export function ProfessionalsStep({ draft, patch, error, professionals, currency
           const row = selected(person.id)
           // Quem saiu só aparece se ainda estiver marcado (para poder ser tirado).
           if (person.left && !row) return null
-          const ownSingle = row ? parseMoneyInput(row.singlePrice, locale) : null
           return (
             <li
               key={person.id}
@@ -85,21 +83,23 @@ export function ProfessionalsStep({ draft, patch, error, professionals, currency
                   {person.left ? t('left', { name: person.name }) : person.name}
                 </span>
               </label>
-              {row && priced ? (
+              {row && (draft.sellsSingle || packs.length > 0) ? (
                 <div className="mt-2 grid gap-3 tab:grid-cols-2">
-                  <TextInput
-                    label={t('single')}
-                    value={row.singlePrice}
-                    onChange={(value) => setOne(person.id, { singlePrice: value })}
-                    prefix={symbol}
-                    inputMode="decimal"
-                    name={`professional-single-${person.id}`}
-                    hint={
-                      singleCents !== null && singleCents > 0
-                        ? t('emptyIs', { price: money(singleCents) })
-                        : undefined
-                    }
-                  />
+                  {draft.sellsSingle ? (
+                    <TextInput
+                      label={t('single')}
+                      value={row.singlePrice}
+                      onChange={(value) => setOne(person.id, { singlePrice: value })}
+                      prefix={symbol}
+                      inputMode="decimal"
+                      name={`professional-single-${person.id}`}
+                      hint={
+                        singleCents !== null && singleCents > 0
+                          ? t('emptyIs', { price: money(singleCents) })
+                          : undefined
+                      }
+                    />
+                  ) : null}
                   {packs.map((pack) => (
                     <TextInput
                       key={pack.sessions}
@@ -120,9 +120,6 @@ export function ProfessionalsStep({ draft, patch, error, professionals, currency
                       }
                     />
                   ))}
-                  {ownSingle !== null && ownSingle > 0 && packs.length > 0 ? (
-                    <p className="text-xs text-muted-foreground tab:col-span-2">{t('packCap')}</p>
-                  ) : null}
                 </div>
               ) : null}
             </li>
