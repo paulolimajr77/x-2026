@@ -140,11 +140,11 @@ test('Financeiro: recebidas recolhidas com o total, e o pendente abre o lançame
   await login(page)
   await page.goto(`/pacientes/${PATIENT}?aba=finance`)
   const settled = page.getByTestId('group-settledTitle')
-  await expect(settled).toContainText(`${r.settledTitle} · 2`)
+  await expect(settled).toContainText(`${r.paidTitle} · 2`)
   await expect(settled.getByTestId('group-total')).toContainText(eur(10000))
-  // Recolhido: as linhas das recebidas não aparecem até abrir.
-  await expect(settled.getByTestId('record-row').first()).toBeHidden()
-  await settled.locator('summary').click()
+  // Recolhido: as linhas das recebidas não entram até abrir pela seta.
+  await expect(settled.getByTestId('record-row')).toHaveCount(0)
+  await settled.getByRole('button', { name: r.paidTitle }).click()
   await expect(settled.getByTestId('record-row')).toHaveCount(2)
 
   await page.getByTestId('group-upcomingTitle').getByTestId('record-row').first().click()
