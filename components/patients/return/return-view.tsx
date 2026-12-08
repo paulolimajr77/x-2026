@@ -4,36 +4,22 @@
 // (ao lado no computador, por cima no celular e no quadro). Os chips, as abas e a busca são
 // links ou formulário GET: funcionam sem JavaScript. A busca acontece aqui, sobre as linhas
 // recebidas.
-import {
-  ArrowLeft,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
-  Inbox,
-  MessageCircle,
-  Package,
-  Pause,
-  Search,
-} from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Inbox, Package, Pause, Search } from 'lucide-react'
 import Form from 'next/form'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useLocale, useTranslations } from 'next-intl'
-import { useRef, useState } from 'react'
+import { useTranslations } from 'next-intl'
+import { useState } from 'react'
 import { SchedulePanel, type SchedulePrefill } from '@/components/agenda/schedule-panel'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { RowMenu } from '@/components/layout/RowMenu'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useViewport } from '@/hooks/use-viewport'
 import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
-import { formatCivilDate } from '@/lib/dates'
-import type { ReturnBucket, ReturnCounts } from '@/lib/patients/return'
+import type { ReturnCounts } from '@/lib/patients/return'
 import type { SaleOptions } from '@/lib/sales/read'
 import { NewSalePanel } from '@/components/sales/new-sale-panel'
 import {
@@ -49,109 +35,15 @@ import {
   type ReturnParams,
 } from '@/lib/patients/return-queue'
 import { cn } from '@/lib/utils'
+import { Dot, ReturnBoard } from './return-board'
 import { ReturnPanel, ReturnPanelBody, type PanelFocus, type ReturnRow } from './return-panel'
-
-/** Colunas do quadro, na ordem da tela; Inativos fica recolhido à parte. */
-const BOARD_BUCKETS = ['90_plus', '60_90', '30_60', '0_30'] as const
+import { ReturnQueueList } from './return-queue-list'
+import type { Actions } from './return-row-menu'
 
 const VIEWS = [
   { key: 'queue', label: 'views.queue' },
   { key: 'board', label: 'views.board' },
 ] as const
-
-/** Cor da faixa; nunca é a única informação (o nome da faixa vai sempre ao lado). */
-const DOT: Record<ReturnBucket, string> = {
-  '90_plus': 'bg-danger',
-  '60_90': 'bg-warn',
-  '30_60': 'bg-primary',
-  '0_30': 'bg-ok',
-  inactive: 'bg-muted-foreground',
-}
-
-function Dot({ bucket }: { bucket: ReturnBucket }) {
-  return <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', DOT[bucket])} />
-}
-
-type Actions = {
-  canSchedule: boolean
-  canWrite: boolean
-  onSelect: (row: ReturnRow) => void
-  onFocus: (section: PanelFocus['section']) => void
-  onSchedule: (row: ReturnRow) => void
-}
-
-/** Menu "…" da linha ou do cartão: as ações do paciente, como no painel. */
-function RowActions({
-  row,
-  open,
-  onOpenChange,
-  actions,
-}: {
-  row: ReturnRow
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  actions: Actions
-}) {
-  const t = useTranslations('patients.return')
-  // Registrar contato e marcar retorno levam o foco ao painel: o menu não o puxa de volta.
-  const focusPanel = useRef<'register' | 'next' | null>(null)
-  return (
-    <RowMenu
-      label={t('rowMenu', { name: row.name })}
-      testId="return-row-menu"
-      open={open}
-      onOpenChange={onOpenChange}
-      onCloseAutoFocus={(event) => {
-        const section = focusPanel.current
-        if (!section) return
-        focusPanel.current = null
-        event.preventDefault()
-        actions.onFocus(section)
-      }}
-    >
-      {row.whatsappHref ? (
-        <DropdownMenuItem asChild>
-          <a href={row.whatsappHref} target="_blank" rel="noopener noreferrer">
-            {t('panel.whatsapp')}
-          </a>
-        </DropdownMenuItem>
-      ) : null}
-      {row.phoneHref ? (
-        <DropdownMenuItem asChild>
-          <a href={row.phoneHref}>{t('panel.call')}</a>
-        </DropdownMenuItem>
-      ) : null}
-      {actions.canWrite ? (
-        <>
-          <DropdownMenuItem
-            onSelect={() => {
-              focusPanel.current = 'register'
-              actions.onSelect(row)
-            }}
-          >
-            {t('menu.register')}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onSelect={() => {
-              focusPanel.current = 'next'
-              actions.onSelect(row)
-            }}
-          >
-            {t('menu.markNext')}
-          </DropdownMenuItem>
-        </>
-      ) : null}
-      {actions.canSchedule ? (
-        <DropdownMenuItem onSelect={() => actions.onSchedule(row)}>
-          {t('menu.schedule')}
-        </DropdownMenuItem>
-      ) : null}
-      <DropdownMenuItem asChild>
-        <Link href={`/pacientes/${row.id}`}>{t('menu.record')}</Link>
-      </DropdownMenuItem>
-    </RowMenu>
-  )
-}
 
 export function ReturnView({
   rows,
@@ -181,7 +73,6 @@ export function ReturnView({
   const t = useTranslations('patients.return')
   const ta = useTranslations('agenda.schedule')
   const ts = useTranslations('sales')
-  const locale = useLocale()
   const router = useRouter()
   const viewport = useViewport()
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -192,16 +83,6 @@ export function ReturnView({
   const [selling, setSelling] = useState<ReturnRow | null>(null)
   const [sellDone, setSellDone] = useState(false)
   const [inactiveOpen, setInactiveOpen] = useState(false)
-
-  const shortDate = (day: string) => formatCivilDate(day, locale, 'short')
-  const daysText = (row: ReturnRow) =>
-    row.days === 0 ? t('visitedToday') : t('daysAgo', { days: row.days })
-  const contactText = (row: ReturnRow) =>
-    row.contact.kind === 'none'
-      ? t('contact.none')
-      : row.contact.kind === 'today'
-        ? t('contact.today')
-        : t('contact.days', { days: row.contact.days })
 
   const bySearch = rows.filter((row) =>
     matchesReturnQuery({ name: row.name, phoneDigits: row.phoneDigits }, params.q),
@@ -279,177 +160,6 @@ export function ReturnView({
     )
   }
 
-  const rowItem = (row: ReturnRow) => {
-    const isSelected = selected?.id === row.id
-    return (
-      <li
-        key={row.id}
-        className={cn(
-          'flex items-stretch border-b last:border-b-0',
-          isSelected && 'bg-primary-soft',
-        )}
-        data-testid="return-row"
-      >
-        <button
-          type="button"
-          aria-label={t('openDetails', { name: row.name })}
-          onClick={() => {
-            setFocus(null)
-            setSelectedId(row.id)
-          }}
-          className="flex min-h-11 min-w-0 flex-1 flex-col gap-1 px-3.5 py-3 text-left hover:bg-muted"
-        >
-          <span data-testid="return-row-name" className="font-bold break-words text-ink">
-            {row.name}
-          </span>
-          <span className="text-xs text-muted-foreground">{daysText(row)}</span>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <span className="inline-flex min-h-6 items-center gap-1.5 rounded-full border px-2 font-semibold text-muted-foreground">
-              <Dot bucket={row.bucket} />
-              {t(`bucket.${row.bucket}` as never)}
-            </span>
-            {row.has_future_appointment ? (
-              <span className="inline-flex min-h-6 items-center rounded-full bg-ok-soft px-2 font-semibold text-ok">
-                {t('scheduledTag')}
-              </span>
-            ) : null}
-            {row.endedPackageService && row.endedPackageLastOn ? (
-              <span
-                data-testid="return-ended-tag"
-                className="inline-flex min-h-6 items-center rounded-full bg-warn-soft px-2 font-semibold text-warn"
-              >
-                {t('endedTag', {
-                  service: row.endedPackageService,
-                  date: shortDate(row.endedPackageLastOn),
-                })}
-              </span>
-            ) : null}
-            {row.professionalName ? (
-              <span className="text-muted-foreground">{row.professionalName}</span>
-            ) : null}
-          </span>
-          <span className="text-xs text-muted-foreground">
-            {contactText(row)}
-            {row.nextContactOn
-              ? ` · ${t('nextContact', { date: shortDate(row.nextContactOn) })}`
-              : ''}
-          </span>
-        </button>
-        <div className="flex shrink-0 items-center gap-1 pr-3">
-          {row.whatsappHref ? (
-            <a
-              href={row.whatsappHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`${t('panel.whatsapp')}: ${row.name}`}
-              className="inline-flex size-11 items-center justify-center rounded-md text-ok hover:bg-muted"
-            >
-              <MessageCircle aria-hidden="true" className="size-5" />
-            </a>
-          ) : null}
-          <RowActions
-            row={row}
-            open={menu === row.id}
-            onOpenChange={(open) => setMenu(open ? row.id : null)}
-            actions={actions}
-          />
-        </div>
-      </li>
-    )
-  }
-
-  const group = (key: 'scheduled' | 'withNext' | 'noNext', items: ReturnRow[]) =>
-    items.length > 0 ? (
-      <section
-        key={key}
-        aria-label={t(`groups.${key}` as never)}
-        className="rounded-xl border bg-card"
-        data-testid={`return-group-${key}`}
-      >
-        <header className="flex flex-wrap items-baseline gap-x-2 border-b px-3.5 py-3">
-          <h2 className="font-heading text-sm font-semibold text-foreground">
-            {t(`groups.${key}` as never)}
-          </h2>
-          <span className="text-xs font-semibold text-muted-foreground">{items.length}</span>
-          <span className="w-full text-xs text-muted-foreground">
-            {t(`groups.${key}Hint` as never)}
-          </span>
-        </header>
-        <ul className="flex flex-col">{items.map(rowItem)}</ul>
-      </section>
-    ) : null
-
-  const boardCard = (row: ReturnRow) => (
-    <li key={row.id} className="flex items-start gap-1 rounded-lg border bg-card p-2">
-      <div className="min-w-0 flex-1">
-        <Link
-          href={`/pacientes/${row.id}`}
-          className="inline-flex min-h-11 items-center font-semibold break-words text-ink hover:underline"
-        >
-          {row.name}
-        </Link>
-        <p className="text-xs text-muted-foreground">{daysText(row)}</p>
-        <p className="text-xs break-words text-muted-foreground">
-          {[row.professionalName, row.phone].filter(Boolean).join(' · ')}
-        </p>
-        {row.has_future_appointment ? (
-          <p className="mt-1 inline-flex min-h-6 items-center rounded-full bg-ok-soft px-2 text-xs font-semibold text-ok">
-            {t('scheduledTag')}
-          </p>
-        ) : null}
-        {row.endedPackageService && row.endedPackageLastOn ? (
-          <p
-            data-testid="return-ended-tag"
-            className="mt-1 inline-flex min-h-6 items-center rounded-full bg-warn-soft px-2 text-xs font-semibold text-warn"
-          >
-            {t('endedTag', {
-              service: row.endedPackageService,
-              date: shortDate(row.endedPackageLastOn),
-            })}
-          </p>
-        ) : null}
-      </div>
-      <RowActions
-        row={row}
-        open={menu === row.id}
-        onOpenChange={(open) => setMenu(open ? row.id : null)}
-        actions={actions}
-      />
-    </li>
-  )
-
-  // A fila vem em páginas: sem busca, o número da coluna é o do banco inteiro (não o da página).
-  const bucketCount = (bucket: ReturnBucket, onPage: number) =>
-    params.q === '' ? counts[bucket] : onPage
-
-  const boardColumn = (bucket: ReturnBucket) => {
-    const cards = visible.filter((row) => row.bucket === bucket)
-    const count = bucketCount(bucket, cards.length)
-    return (
-      <section
-        key={bucket}
-        aria-label={t(`bucket.${bucket}` as never)}
-        className="flex min-w-0 flex-col gap-2 rounded-xl border bg-muted/40 p-3"
-        data-testid={`return-board-${bucket}`}
-      >
-        <h2 className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
-          <Dot bucket={bucket} />
-          {t(`bucket.${bucket}` as never)}
-          <span className="text-xs font-semibold text-muted-foreground">{count}</span>
-        </h2>
-        {count === 0 ? (
-          <p className="text-xs text-muted-foreground">{t('board.empty')}</p>
-        ) : cards.length > 0 ? (
-          <ul className="flex flex-col gap-2">{cards.map(boardCard)}</ul>
-        ) : null}
-      </section>
-    )
-  }
-
-  const inactiveCount = bucketCount(
-    'inactive',
-    visible.filter((row) => row.bucket === 'inactive').length,
-  )
   // Ninguém na fila inteira (todas as faixas), e não só no chip escolhido.
   const nobodyAtAll =
     counts['0_30'] + counts['30_60'] + counts['60_90'] + counts['90_plus'] + counts.inactive === 0
@@ -480,11 +190,13 @@ export function ReturnView({
     ) : null
 
   const list = (
-    <div className="flex min-w-0 flex-col gap-5">
-      {group('scheduled', groups.scheduled)}
-      {group('withNext', groups.withNext)}
-      {group('noNext', groups.noNext)}
-    </div>
+    <ReturnQueueList
+      groups={groups}
+      selectedId={selected?.id ?? null}
+      menu={menu}
+      onMenuChange={setMenu}
+      actions={actions}
+    />
   )
 
   const pages = Math.max(1, Math.ceil(total / RETURN_PAGE_SIZE))
@@ -696,39 +408,16 @@ export function ReturnView({
               list
             )
           ) : (
-            <div className="grid gap-3 tab:grid-cols-2 desk:grid-cols-5">
-              {BOARD_BUCKETS.map(boardColumn)}
-              {inactiveOpen ? (
-                <div className="flex min-w-0 flex-col gap-2">
-                  {boardColumn('inactive')}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setInactiveOpen(false)}
-                    data-testid="return-board-inactive-toggle"
-                  >
-                    <ChevronUp aria-hidden="true" />
-                    {t('board.inactiveHide')}
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex min-w-0 flex-col">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="justify-between"
-                    onClick={() => setInactiveOpen(true)}
-                    data-testid="return-board-inactive-toggle"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Dot bucket="inactive" />
-                      {t('board.inactiveShow', { count: inactiveCount })}
-                    </span>
-                    <ChevronDown aria-hidden="true" />
-                  </Button>
-                </div>
-              )}
-            </div>
+            <ReturnBoard
+              visible={visible}
+              q={params.q}
+              counts={counts}
+              menu={menu}
+              onMenuChange={setMenu}
+              actions={actions}
+              inactiveOpen={inactiveOpen}
+              onInactiveOpenChange={setInactiveOpen}
+            />
           ))}
 
         {pagination}
