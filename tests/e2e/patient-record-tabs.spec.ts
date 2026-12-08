@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
+import { addPack } from './helpers/pack'
 import { createTempMember, removeTempMember } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
@@ -71,12 +72,20 @@ test.beforeAll(async () => {
             ($2, $3, 'Bia Sem Lançamentos', '+351912370002')`,
     [PATIENT, EMPTY_PATIENT, ORG],
   )
+  // Venda de pacote só com pack ativo do serviço (1.33).
   await db(
     `insert into public.sales (organization_id, patient_id, service_id, kind, quantity,
-       full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode, client_request_id)
-     values ($1, $2, $3, 'package', 3, 6000, 0, 6000, 2000, 'upfront', gen_random_uuid()),
-            ($1, $2, $3, 'package', 5, 10000, 0, 10000, 2000, 'upfront', gen_random_uuid())`,
-    [ORG, PATIENT, SERVICE],
+       full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode, client_request_id,
+       service_pack_id)
+     values ($1, $2, $3, 'package', 3, 6000, 0, 6000, 2000, 'upfront', gen_random_uuid(), $4),
+            ($1, $2, $3, 'package', 5, 10000, 0, 10000, 2000, 'upfront', gen_random_uuid(), $5)`,
+    [
+      ORG,
+      PATIENT,
+      SERVICE,
+      await addPack(ORG, SERVICE, 3, 6000),
+      await addPack(ORG, SERVICE, 5, 10000),
+    ],
   )
   const category = `(select c.id from public.finance_categories c
     where c.organization_id = $1 and c.kind = 'income' and c.default_key = 'sales')`
