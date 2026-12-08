@@ -733,11 +733,11 @@ set local role authenticated;
 select public.adjust_sale(pg_temp.a(), pg_temp.sale_i4(), 700, 6, 'Sessão a mais e valor novo',
   (select s.updated_at from public.sales s where s.id = pg_temp.sale_i4()));
 reset role;
--- Cheio proporcional seria 600; o total (700 repartido em 6 = 116 cada → 696) passa dele.
+-- Cheio proporcional seria 600; o total de 700 passa dele e fica exato (1.33: não se corta mais; a última sessão leva a sobra).
 select is(
   (select row(quantity, full_price_cents, discount_cents, total_cents)::text from public.sales
     where id = pg_temp.sale_i4()),
-  row(6, 696::bigint, 0::bigint, 696::bigint)::text,
+  row(6, 700::bigint, 0::bigint, 700::bigint)::text,
   'I4: sessões e total juntos, total acima do cheio proporcional: cheio = total, desconto 0');
 
 -- ---------------------------------------------------------------------------
