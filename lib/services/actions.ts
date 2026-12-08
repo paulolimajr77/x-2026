@@ -5,10 +5,11 @@
 // nunca do formulário; o banco confere de novo (RLS, restrições, gatilhos). Erro do banco vira chave de services.errors.*; o que não
 // é conhecido vira "generic" e vai para o registro de erros.
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
 import { logError } from '@/lib/observability/log-error'
 import { createAuditedServerClient } from '@/lib/supabase/server'
-import { getOrgForWrite } from '@/lib/tenancy/write-org'
+import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import { parseServiceDraft, type ServiceDraft, type ServiceFormState } from './schema'
 
 const fail = (error: string, fieldErrors: Record<string, string> = {}): ServiceFormState => ({
@@ -16,8 +17,6 @@ const fail = (error: string, fieldErrors: Record<string, string> = {}): ServiceF
   error,
   fieldErrors,
 })
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // Mensagem do banco -> chave de services.errors.*
 const DB_ERRORS: [needle: string, key: string][] = [
@@ -46,8 +45,7 @@ function mapDbError(error: { message: string; code?: string }, orgId: string): s
   return 'generic'
 }
 
-async function context(renderedOrgId: string) {
-  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+async function context({ org, refusal }: OrgForWrite) {
   if (!org) return { refusal }
   const denied = { refusal: 'forbidden' as const }
   const permission = await checkPermission('clinic_settings.services_edit')
@@ -61,11 +59,11 @@ export async function saveService(
   renderedOrgId: string,
   draft: ServiceDraft,
 ): Promise<ServiceFormState> {
-  const ctx = await context(renderedOrgId)
+  const ctx = await context(await getOrgForWrite(renderedOrgId))
   if (ctx.refusal !== null) return fail(ctx.refusal)
   const { org, client } = ctx
 
-  if (draft.id !== undefined && !UUID_RE.test(draft.id)) return fail('notFound')
+  if (!z.uuid().optional().safeParse(draft.id).success) return fail('notFound')
   const parsed = parseServiceDraft(draft, org.locale, org.country)
   if (!parsed.ok) return fail('invalidValue', parsed.fieldErrors)
 
@@ -84,15 +82,17 @@ export async function saveService(
   return { ok: true, error: null, fieldErrors: {} }
 }
 
+const statusChange = z.object({ id: z.uuid(), status: z.enum(['active', 'inactive']) })
+
 /** Inativa ou reativa o serviço (some das escolhas novas; o histórico continua). */
 export async function setServiceStatus(
   renderedOrgId: string,
   id: string,
   status: 'active' | 'inactive',
 ): Promise<ServiceFormState> {
-  const ctx = await context(renderedOrgId)
+  const ctx = await context(await getOrgForWrite(renderedOrgId))
   if (ctx.refusal !== null) return fail(ctx.refusal)
-  if (!UUID_RE.test(id) || (status !== 'active' && status !== 'inactive')) return fail('notFound')
+  if (!statusChange.safeParse({ id, status }).success) return fail('notFound')
   const { org, client } = ctx
   const { data, error } = await client
     .from('services')
@@ -109,9 +109,9 @@ export async function setServiceStatus(
 
 /** Exclui o serviço (e as faixas e vigências). Serviço já usado por atendimentos/vendas é recusado. */
 export async function deleteService(renderedOrgId: string, id: string): Promise<ServiceFormState> {
-  const ctx = await context(renderedOrgId)
+  const ctx = await context(await getOrgForWrite(renderedOrgId))
   if (ctx.refusal !== null) return fail(ctx.refusal)
-  if (!UUID_RE.test(id)) return fail('notFound')
+  if (!z.uuid().safeParse(id).success) return fail('notFound')
   const { org, client } = ctx
   const { data, error } = await client
     .from('services')

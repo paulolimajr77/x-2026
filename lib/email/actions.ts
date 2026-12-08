@@ -4,6 +4,7 @@
 // nunca volta ao navegador (a tela recebe só o final dela).
 import { getLocale } from 'next-intl/server'
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { requirePlatformAdmin } from '@/lib/admin/guard'
 import { encryptSecret } from '@/lib/crypto/aes-gcm'
 import { createAuditedServerClient, getSessionUser } from '@/lib/supabase/server'
@@ -41,11 +42,25 @@ export async function saveEmailSettings(
   const client = await createAuditedServerClient('support')
   if (!client) return { status: 'error', error: 'generic' }
 
-  const apiKey = str(fd, 'apiKey')
+  // Vazio = mantém a chave gravada. O resto o banco confere (platform_set_email_settings).
+  const parsed = z
+    .object({
+      apiKey: z.union([z.literal(''), z.string().regex(/^[A-Za-z0-9_-]{8,256}$/)]),
+      fromEmail: z.string(),
+      fromName: z.string(),
+      replyTo: z.string(),
+    })
+    .safeParse({
+      apiKey: str(fd, 'apiKey'),
+      fromEmail: str(fd, 'fromEmail'),
+      fromName: str(fd, 'fromName'),
+      replyTo: str(fd, 'replyTo'),
+    })
+  if (!parsed.success) return { status: 'error', error: 'invalidKey' }
+  const { apiKey, fromEmail, fromName, replyTo } = parsed.data
   let ciphertext: string | null = null
   let last4: string | null = null
   if (apiKey) {
-    if (!/^[A-Za-z0-9_-]{8,256}$/.test(apiKey)) return { status: 'error', error: 'invalidKey' }
     try {
       ciphertext = encryptSecret(apiKey, process.env.APP_ENCRYPTION_KEY ?? '')
     } catch {
@@ -57,9 +72,9 @@ export async function saveEmailSettings(
   const { error } = await client.rpc('platform_set_email_settings', {
     p_api_key_ciphertext: ciphertext,
     p_api_key_last4: last4,
-    p_from_email: str(fd, 'fromEmail'),
-    p_from_name: str(fd, 'fromName'),
-    p_reply_to: str(fd, 'replyTo'),
+    p_from_email: fromEmail,
+    p_from_name: fromName,
+    p_reply_to: replyTo,
   })
   if (error) return { status: 'error', error: DB_ERRORS[error.message] ?? 'generic' }
   revalidatePath('/admin/email')

@@ -3,6 +3,7 @@
 // a aba Financeiro da ficha e a aba Pagamentos do painel da venda). Só lê: editar e receber
 // continuam nas ações de lib/finance/actions.ts, que conferem tudo de novo. Sem finance.edit o
 // painel abre só para leitura.
+import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
 import { logError } from '@/lib/observability/log-error'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
@@ -13,8 +14,6 @@ import { readMemberNames, readPatientNames } from './read'
 import { todayIn } from './status'
 import type { CategoryOption, MethodOption } from '@/components/finance/shared'
 import type { FinanceEntry } from './view'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type EntryPanelData = {
   entry: FinanceEntry
@@ -39,7 +38,7 @@ export async function getEntryPanelData(
   if (!seesFinance && !(await checkPermission('patients.finance_view')).allowed) {
     return { ok: false, error: 'forbidden' }
   }
-  if (!UUID_RE.test(entryId)) return { ok: false, error: 'notFound' }
+  if (!z.uuid().safeParse(entryId).success) return { ok: false, error: 'notFound' }
   const db = await createSupabaseServerClient()
   if (!db) return { ok: false, error: 'forbidden' }
 

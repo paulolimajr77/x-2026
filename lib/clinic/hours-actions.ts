@@ -3,12 +3,13 @@
 // (getOrgForWrite: a ativa, e a tela tem de ser dela) -> permissão -> zod/regras -> gravação com
 // o contexto de auditoria assinado. O banco confere de novo (RLS: hours_edit, holidays_create/delete).
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
 import { getCountryConfig } from '@/lib/country'
 import { logError } from '@/lib/observability/log-error'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 import { createAuditedServerClient } from '@/lib/supabase/server'
-import { getOrgForWrite } from '@/lib/tenancy/write-org'
+import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import { parseHoursForm, validateHoliday, type HoursFormState } from './hours'
 
 const fail = (error: string, fieldErrors: Record<string, string> = {}): HoursFormState => ({
@@ -29,8 +30,7 @@ function mapError(error: PgError, orgId: string): HoursFormState {
   return fail('generic')
 }
 
-async function context(renderedOrgId: string, permission: PermissionKey) {
-  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+async function context({ org, refusal }: OrgForWrite, permission: PermissionKey) {
   if (!org) return { refusal }
   const denied = { refusal: 'forbidden' as const }
   if (!(await checkPermission(permission)).allowed) return denied
@@ -44,8 +44,10 @@ export async function saveBusinessHours(
   _: HoursFormState,
   form: FormData,
 ): Promise<HoursFormState> {
-  const ctx = await context(renderedOrgId, 'clinic_settings.hours_edit')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'clinic_settings.hours_edit')
   if (ctx.refusal !== null) return fail(ctx.refusal)
+  // Os campos o parseHoursForm valida; aqui, que o envio é mesmo um formulário.
+  if (!z.instanceof(FormData).safeParse(form).success) return fail('invalidValue')
   const parsed = parseHoursForm(form)
   if (!parsed.ok) return fail('invalidValue', parsed.fieldErrors)
 
@@ -65,7 +67,7 @@ export async function saveBusinessHours(
 
 /** Marca os horários como conferidos (some a barra "Confirmar horários"). */
 export async function confirmBusinessHours(renderedOrgId: string): Promise<HoursFormState> {
-  const ctx = await context(renderedOrgId, 'clinic_settings.hours_edit')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'clinic_settings.hours_edit')
   if (ctx.refusal !== null) return fail(ctx.refusal)
   const { error } = await ctx.client.rpc('confirm_business_hours', { p_org: ctx.org.id })
   if (error) return mapError(error, ctx.org.id)
@@ -79,13 +81,15 @@ export async function addCustomHoliday(
   _: HoursFormState,
   form: FormData,
 ): Promise<HoursFormState> {
-  const ctx = await context(renderedOrgId, 'clinic_settings.holidays_create')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'clinic_settings.holidays_create')
   if (ctx.refusal !== null) return fail(ctx.refusal)
-  const parsed = validateHoliday({
-    name: String(form.get('name') ?? ''),
-    month: String(form.get('month') ?? ''),
-    day: String(form.get('day') ?? ''),
-  })
+  // Campo ausente vira vazio (recusado em validateHoliday).
+  const field = z.string().catch('')
+  const parsed = validateHoliday(
+    z
+      .object({ name: field, month: field, day: field })
+      .parse({ name: form.get('name'), month: form.get('month'), day: form.get('day') }),
+  )
   if (!parsed.ok) return fail('invalidValue', parsed.fieldErrors)
 
   const { error } = await ctx.client.from('clinic_holidays').insert({
@@ -103,9 +107,9 @@ export async function deleteCustomHoliday(
   renderedOrgId: string,
   id: string,
 ): Promise<HoursFormState> {
-  const ctx = await context(renderedOrgId, 'clinic_settings.holidays_delete')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'clinic_settings.holidays_delete')
   if (ctx.refusal !== null) return fail(ctx.refusal)
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return fail('invalidValue')
+  if (!z.uuid().safeParse(id).success) return fail('invalidValue')
   const { data, error } = await ctx.client
     .from('clinic_holidays')
     .delete()
@@ -118,6 +122,9 @@ export async function deleteCustomHoliday(
   revalidatePath('/configuracoes/horarios')
   return done
 }
+
+// A chave tem de estar no calendário do país (KEY_IN_CALENDAR, depois da permissão).
+const holidaySwitch = z.object({ key: z.string(), on: z.boolean() })
 
 const KEY_IN_CALENDAR = (country: 'BR' | 'PT', key: string, list: 'national' | 'suggested') => {
   const config = getCountryConfig(country)
@@ -136,12 +143,15 @@ export async function setNationalHolidayOff(
   key: string,
   off: boolean,
 ): Promise<HoursFormState> {
+  const input = holidaySwitch.safeParse({ key, on: off })
   const ctx = await context(
-    renderedOrgId,
+    await getOrgForWrite(renderedOrgId),
     off ? 'clinic_settings.holidays_delete' : 'clinic_settings.holidays_create',
   )
   if (ctx.refusal !== null) return fail(ctx.refusal)
-  if (!KEY_IN_CALENDAR(ctx.org.country, key, 'national')) return fail('invalidValue')
+  if (!input.success || !KEY_IN_CALENDAR(ctx.org.country, key, 'national')) {
+    return fail('invalidValue')
+  }
 
   if (off) {
     const { error } = await ctx.client
@@ -170,12 +180,15 @@ export async function setSuggestedHolidayOn(
   key: string,
   on: boolean,
 ): Promise<HoursFormState> {
+  const input = holidaySwitch.safeParse({ key, on })
   const ctx = await context(
-    renderedOrgId,
+    await getOrgForWrite(renderedOrgId),
     on ? 'clinic_settings.holidays_create' : 'clinic_settings.holidays_delete',
   )
   if (ctx.refusal !== null) return fail(ctx.refusal)
-  if (!KEY_IN_CALENDAR(ctx.org.country, key, 'suggested')) return fail('invalidValue')
+  if (!input.success || !KEY_IN_CALENDAR(ctx.org.country, key, 'suggested')) {
+    return fail('invalidValue')
+  }
 
   if (on) {
     const { error } = await ctx.client

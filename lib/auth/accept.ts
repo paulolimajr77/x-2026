@@ -4,18 +4,19 @@
 // (pré-visualização, antivírus) que abrem o link não invalidam o convite.
 import { redirect } from 'next/navigation'
 import { authForwardHeaders } from '@/lib/auth/client-ip'
-import { parseAcceptParams } from '@/lib/auth/accept-params'
+import { acceptParamsSchema } from '@/lib/auth/accept-params'
 import { logAuthEvent } from '@/lib/auth/events'
 import { emailLinkUsable, refusedLinkPath } from '@/lib/auth/signed-link'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 export async function acceptEmailLink(formData: FormData): Promise<void> {
-  const parsed = parseAcceptParams(
-    formData.get('token_hash'),
-    formData.get('type'),
-    formData.get('org'),
-  )
-  if (!parsed) redirect('/login?error=invite')
+  const form = acceptParamsSchema.safeParse({
+    tokenHash: formData.get('token_hash'),
+    type: formData.get('type'),
+    org: formData.get('org'),
+  })
+  if (!form.success) redirect('/login?error=invite')
+  const parsed = form.data
   // Troca de senha vencida ou com prazo adulterado: volta SEM gastar o token (1.32-F).
   if (!emailLinkUsable(parsed.tokenHash, parsed.type, formData.get('exp'), formData.get('sig'))) {
     redirect(refusedLinkPath(parsed.type))

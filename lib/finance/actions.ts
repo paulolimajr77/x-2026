@@ -6,12 +6,13 @@
 // o registro de erros.
 import { randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
 import { logError } from '@/lib/observability/log-error'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 import { createAuditedServerClient } from '@/lib/supabase/server'
 import type { Database } from '@/lib/supabase/types'
-import { getOrgForWrite } from '@/lib/tenancy/write-org'
+import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import {
   contactRowSchema,
   receiptSchema,
@@ -32,7 +33,6 @@ import {
 import { paidAtFor, todayIn, type EntryStatus } from './status'
 
 const PATH = '/financeiro/lancamentos'
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 // Instante como o banco o devolve; vai de volta na consulta sem conversão (microssegundos).
 const INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/
 
@@ -75,8 +75,7 @@ function dbFailure(error: DbError, orgId: string): FinanceState {
 }
 
 /** Basta uma das permissões (a regra de verdade é a do banco, que confere de novo). */
-async function contextAny(renderedOrgId: string, permissions: PermissionKey[]) {
-  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+async function contextAny({ org, refusal }: OrgForWrite, permissions: PermissionKey[]) {
   if (!org) return { refusal }
   const denied = { refusal: 'forbidden' as const }
   let allowed = false
@@ -91,8 +90,8 @@ async function contextAny(renderedOrgId: string, permissions: PermissionKey[]) {
   return client ? { refusal: null, org, client } : denied
 }
 
-function context(renderedOrgId: string, permission: PermissionKey) {
-  return contextAny(renderedOrgId, [permission])
+function context(write: OrgForWrite, permission: PermissionKey) {
+  return contextAny(write, [permission])
 }
 
 /** A chave de finance.errors.* de um erro do banco. */
@@ -118,14 +117,14 @@ export async function createEntry(
   _prev: FinanceState,
   formData: FormData,
 ): Promise<FinanceState> {
-  const ctx = await context(renderedOrgId, 'finance.create')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'finance.create')
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
-  if (!ENTRY_KINDS.includes(kind)) return refuse('generic')
+  if (!z.enum(ENTRY_KINDS).safeParse(kind).success) return refuse('generic')
 
   const fields = fieldsOf(formData)
   const requestId = fields.client_request_id ?? ''
-  if (!UUID_RE.test(requestId)) return refuse('invalidEntries')
+  if (!z.uuid().safeParse(requestId).success) return refuse('invalidEntries')
 
   const now = new Date()
   const read = readEntryForm(fields, { kind, today: todayIn(org.timezone, now) })
@@ -154,10 +153,10 @@ export async function updateEntry(
   _prev: FinanceState,
   formData: FormData,
 ): Promise<FinanceState> {
-  const ctx = await context(renderedOrgId, 'finance.edit')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'finance.edit')
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
-  if (!UUID_RE.test(entryId)) return refuse('notFound')
+  if (!z.uuid().safeParse(entryId).success) return refuse('notFound')
   const fields = fieldsOf(formData)
   const seen = fields.updated_at ?? ''
   if (!INSTANT_RE.test(seen)) return refuse('entryChanged')
@@ -198,10 +197,10 @@ export async function updateEntry(
 }
 
 export async function deleteEntry(renderedOrgId: string, entryId: string): Promise<FinanceState> {
-  const ctx = await context(renderedOrgId, 'finance.delete')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'finance.delete')
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
-  if (!UUID_RE.test(entryId)) return refuse('notFound')
+  if (!z.uuid().safeParse(entryId).success) return refuse('notFound')
   const { data, error } = await client
     .from('finance_entries')
     .delete()
@@ -219,10 +218,10 @@ export async function markEntryPaid(
   _prev: FinanceState,
   formData: FormData,
 ): Promise<FinanceState> {
-  const ctx = await context(renderedOrgId, 'finance.edit')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'finance.edit')
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
-  if (!UUID_RE.test(entryId)) return refuse('notFound')
+  if (!z.uuid().safeParse(entryId).success) return refuse('notFound')
 
   const fields = fieldsOf(formData)
   const day = (fields.paid_day ?? '').trim()
@@ -254,10 +253,10 @@ export async function addCategory(
   _prev: FinanceState,
   formData: FormData,
 ): Promise<FinanceState> {
-  const ctx = await context(renderedOrgId, 'finance.edit')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'finance.edit')
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
-  if (!ENTRY_KINDS.includes(kind)) return refuse('generic')
+  if (!z.enum(ENTRY_KINDS).safeParse(kind).success) return refuse('generic')
   const name = categoryName(formData)
   if (!name) return refuse('categoryName')
   const { error } = await client
@@ -267,20 +266,20 @@ export async function addCategory(
 }
 
 async function updateCategory(
-  renderedOrgId: string,
-  id: string,
+  write: OrgForWrite,
+  id: z.ZodSafeParseResult<string>,
   changes: () => Database['public']['Tables']['finance_categories']['Update'] | null,
 ): Promise<FinanceState> {
-  const ctx = await context(renderedOrgId, 'finance.edit')
+  const ctx = await context(write, 'finance.edit')
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
-  if (!UUID_RE.test(id)) return refuse('notFound')
+  if (!id.success) return refuse('notFound')
   const values = changes()
   if (!values) return refuse('categoryName')
   const { data, error } = await client
     .from('finance_categories')
     .update(values)
-    .eq('id', id)
+    .eq('id', id.data)
     .eq('organization_id', org.id)
     .select('id')
   if (error) return dbFailure(error, org.id)
@@ -293,7 +292,7 @@ export async function renameCategory(
   _prev: FinanceState,
   formData: FormData,
 ): Promise<FinanceState> {
-  return updateCategory(renderedOrgId, id, () => {
+  return updateCategory(await getOrgForWrite(renderedOrgId), z.uuid().safeParse(id), () => {
     const name = categoryName(formData)
     return name ? { name } : null
   })
@@ -304,7 +303,7 @@ export async function setCategoryArchived(
   id: string,
   archived: boolean,
 ): Promise<FinanceState> {
-  return updateCategory(renderedOrgId, id, () => ({
+  return updateCategory(await getOrgForWrite(renderedOrgId), z.uuid().safeParse(id), () => ({
     archived_at: archived === true ? new Date().toISOString() : null,
   }))
 }
@@ -323,10 +322,13 @@ export async function reopenEntry(
   entryId: string,
   seenUpdatedAt: string,
 ): Promise<FinanceState> {
-  const ctx = await contextAny(renderedOrgId, ['finance.edit', 'patients.finance_edit'])
+  const ctx = await contextAny(await getOrgForWrite(renderedOrgId), [
+    'finance.edit',
+    'patients.finance_edit',
+  ])
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
-  if (!UUID_RE.test(entryId)) return refuse('notFound')
+  if (!z.uuid().safeParse(entryId).success) return refuse('notFound')
   if (!INSTANT_RE.test(seenUpdatedAt)) return refuse('entryChanged')
   const { error } = await client.rpc('reopen_entry', {
     p_org: org.id,
@@ -347,10 +349,13 @@ export async function getEntryContact(
   renderedOrgId: string,
   entryId: string,
 ): Promise<EntryContactResult> {
-  const ctx = await contextAny(renderedOrgId, ['finance.view', 'patients.finance_view'])
+  const ctx = await contextAny(await getOrgForWrite(renderedOrgId), [
+    'finance.view',
+    'patients.finance_view',
+  ])
   if (ctx.refusal !== null) return { ok: false, error: ctx.refusal }
   const { org, client } = ctx
-  if (!UUID_RE.test(entryId)) return { ok: false, error: 'notFound' }
+  if (!z.uuid().safeParse(entryId).success) return { ok: false, error: 'notFound' }
   const { data, error } = await client.rpc('finance_entry_contact', {
     p_org: org.id,
     p_entry_id: entryId,
@@ -366,10 +371,13 @@ export type ReceiptResult = { ok: true; receipt: Receipt } | { ok: false; error:
 
 /** Os dados do recibo de uma receita paga com paciente (a emissão fica registrada). */
 export async function getReceipt(renderedOrgId: string, entryId: string): Promise<ReceiptResult> {
-  const ctx = await contextAny(renderedOrgId, ['finance.view', 'patients.finance_view'])
+  const ctx = await contextAny(await getOrgForWrite(renderedOrgId), [
+    'finance.view',
+    'patients.finance_view',
+  ])
   if (ctx.refusal !== null) return { ok: false, error: ctx.refusal }
   const { org, client } = ctx
-  if (!UUID_RE.test(entryId)) return { ok: false, error: 'receiptUnavailable' }
+  if (!z.uuid().safeParse(entryId).success) return { ok: false, error: 'receiptUnavailable' }
   const { data, error } = await client.rpc('finance_receipt', {
     p_org: org.id,
     p_entry_id: entryId,
@@ -390,10 +398,13 @@ export async function getSaleSummary(
   renderedOrgId: string,
   saleId: string,
 ): Promise<SaleSummaryResult> {
-  const ctx = await contextAny(renderedOrgId, ['sales.view', 'patients.packages_view'])
+  const ctx = await contextAny(await getOrgForWrite(renderedOrgId), [
+    'sales.view',
+    'patients.packages_view',
+  ])
   if (ctx.refusal !== null) return { ok: false, error: ctx.refusal }
   const { org, client } = ctx
-  if (!UUID_RE.test(saleId)) return { ok: false, error: 'notFound' }
+  if (!z.uuid().safeParse(saleId).success) return { ok: false, error: 'notFound' }
   const { data, error } = await client.rpc('sale_summary', { p_org: org.id, p_sale_id: saleId })
   if (error) return { ok: false, error: failureKey(error, org.id) }
   if (data === null) return { ok: false, error: 'notFound' }

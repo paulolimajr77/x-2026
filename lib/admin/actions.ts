@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { z } from 'zod'
 import {
   createWithFreeSlug,
   newClinicSchema,
@@ -20,6 +21,7 @@ import { createAuditedServerClient } from '@/lib/supabase/server'
 import { getCountryConfig } from '@/lib/country'
 import { sendEmail } from '@/lib/email/send'
 import { inviteEmail, type EmailLocale } from '@/lib/email/templates'
+import { MODULES } from '@/lib/modules/catalog'
 import { logError } from '@/lib/observability/log-error'
 
 export type AdminFormState = { error: string | null }
@@ -197,8 +199,15 @@ export async function inviteAdmin(
   fd: FormData,
 ): Promise<AdminFormState> {
   const client = await db()
-  const email = text(fd, 'adminEmail')
-  if (!email || email.length > 320 || !email.includes('@')) return { error: 'invalidEmail' }
+  const parsed = z
+    .object({ orgId: z.uuid(), email: z.string().min(1).max(320).includes('@') })
+    .safeParse({ orgId, email: text(fd, 'adminEmail') })
+  if (!parsed.success) {
+    return {
+      error: parsed.error.issues.some((i) => i.path[0] === 'email') ? 'invalidEmail' : 'generic',
+    }
+  }
+  const { email } = parsed.data
   const err = await inviteFirstAdmin(client, orgId, email)
   if (err) return { error: err }
   revalidatePath(`/admin/clinics/${orgId}`)
@@ -208,6 +217,9 @@ export async function inviteAdmin(
 /** Liga ou desliga um módulo. A recusa volta no estado, para a tela avisar. */
 export async function setModule(orgId: string, key: string, fd: FormData): Promise<AdminFormState> {
   const client = await db()
+  if (!z.object({ orgId: z.uuid(), key: z.enum(MODULES) }).safeParse({ orgId, key }).success) {
+    return { error: 'generic' }
+  }
   const enabled = fd.get('enabled') === 'on'
   // A franquia antiga por módulo não é mais usada (a cota é da clínica toda), mas
   // platform_set_module grava o que recebe: devolve o valor que já estava, para não apagá-lo.
@@ -230,6 +242,7 @@ export async function setModule(orgId: string, key: string, fd: FormData): Promi
 /** Cota mensal de IA da clínica na chave da plataforma, em dólar. Vazio = sem cota. */
 export async function setAiAllowance(orgId: string, fd: FormData): Promise<AdminFormState> {
   const client = await db()
+  if (!z.uuid().safeParse(orgId).success) return { error: 'generic' }
   const allowance = readAllowance(text(fd, 'aiAllowance'))
   if ('error' in allowance) return { error: allowance.error }
   const { error } = await client.rpc('platform_set_ai_allowance', {
@@ -244,11 +257,15 @@ export async function setAiAllowance(orgId: string, fd: FormData): Promise<Admin
 /** Máximo de usuários (ativos + convidados) do plano da clínica. O banco confere tudo de novo. */
 export async function setMaxUsers(orgId: string, fd: FormData): Promise<AdminFormState> {
   const client = await db()
-  const raw = text(fd, 'maxUsers')
-  if (!/^\d{1,3}$/.test(raw)) return { error: 'invalidMaxUsers' }
+  if (!z.uuid().safeParse(orgId).success) return { error: 'generic' }
+  const max = z
+    .string()
+    .regex(/^\d{1,3}$/)
+    .safeParse(text(fd, 'maxUsers'))
+  if (!max.success) return { error: 'invalidMaxUsers' }
   const { error } = await client.rpc('platform_set_max_users', {
     p_org: orgId,
-    p_max: Number(raw),
+    p_max: Number(max.data),
   })
   if (error) return { error: errorKey(error.message) }
   revalidatePath(`/admin/clinics/${orgId}`)

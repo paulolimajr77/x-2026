@@ -3,10 +3,11 @@
 // valida com zod e grava com o contexto de auditoria assinado. A clínica vem de getOrgForWrite()
 // (a ativa; o id da tela só é comparado), nunca do formulário; o banco confere de novo (RLS, unicidade do nome, capacidade 1–99).
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
 import { logError } from '@/lib/observability/log-error'
 import { createAuditedServerClient } from '@/lib/supabase/server'
-import { getOrgForWrite } from '@/lib/tenancy/write-org'
+import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import {
   INITIAL_ROOM_STATE,
   mapRoomDbError,
@@ -21,10 +22,7 @@ const fail = (error: string, fieldErrors: Record<string, string> = {}): RoomForm
   fieldErrors,
 })
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-async function context(renderedOrgId: string) {
-  const result = await getOrgForWrite(renderedOrgId)
+async function context(result: OrgForWrite) {
   if (!result.org) return result
   const permission = await checkPermission('clinic_settings.rooms_edit')
   return permission.allowed ? result : { org: null, refusal: 'forbidden' as const }
@@ -37,8 +35,7 @@ function dbFailure(error: { code?: string | null; message: string }, orgId: stri
   return fail(key)
 }
 
-function parse(form: FormData) {
-  const parsed = roomSchema.safeParse(parseRoomForm(form))
+function parse(parsed: ReturnType<typeof roomSchema.safeParse>) {
   if (parsed.success) return { data: parsed.data }
   const fieldErrors: Record<string, string> = {}
   for (const issue of parsed.error.issues) {
@@ -53,9 +50,9 @@ export async function createRoom(
   _: RoomFormState,
   form: FormData,
 ): Promise<RoomFormState> {
-  const { org, refusal } = await context(renderedOrgId)
+  const { org, refusal } = await context(await getOrgForWrite(renderedOrgId))
   if (!org) return fail(refusal)
-  const { data, errors } = parse(form)
+  const { data, errors } = parse(roomSchema.safeParse(parseRoomForm(form)))
   if (!data) return errors
   const client = await createAuditedServerClient()
   if (!client) return fail('forbidden')
@@ -71,10 +68,10 @@ export async function updateRoom(
   _: RoomFormState,
   form: FormData,
 ): Promise<RoomFormState> {
-  const { org, refusal } = await context(renderedOrgId)
+  const { org, refusal } = await context(await getOrgForWrite(renderedOrgId))
   if (!org) return fail(refusal)
-  if (!UUID.test(roomId)) return fail('forbidden')
-  const { data, errors } = parse(form)
+  if (!z.uuid().safeParse(roomId).success) return fail('forbidden')
+  const { data, errors } = parse(roomSchema.safeParse(parseRoomForm(form)))
   if (!data) return errors
   const client = await createAuditedServerClient()
   if (!client) return fail('forbidden')
@@ -93,9 +90,9 @@ export async function updateRoom(
 }
 
 export async function archiveRoom(renderedOrgId: string, roomId: string): Promise<RoomFormState> {
-  const { org, refusal } = await context(renderedOrgId)
+  const { org, refusal } = await context(await getOrgForWrite(renderedOrgId))
   if (!org) return fail(refusal)
-  if (!UUID.test(roomId)) return fail('forbidden')
+  if (!z.uuid().safeParse(roomId).success) return fail('forbidden')
   const client = await createAuditedServerClient()
   if (!client) return fail('forbidden')
   const { data: rows, error } = await client

@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { z } from 'zod'
 import { authForwardHeaders } from '@/lib/auth/client-ip'
 import { logAuthEvent } from '@/lib/auth/events'
 import { canonicalOrigin } from '@/lib/auth/origin'
@@ -59,15 +60,18 @@ export async function loginWithPassword(
   _prev: LoginState,
   formData: FormData,
 ): Promise<LoginState> {
-  const email = field(formData, 'email').trim()
-  const password = field(formData, 'password')
+  const parsed = z
+    .object({
+      email: z.string().trim().min(1).max(MAX_EMAIL),
+      password: z.string().min(1).max(MAX_PASSWORD),
+    })
+    .safeParse({ email: field(formData, 'email'), password: field(formData, 'password') })
   const next = safeNextPath(field(formData, 'next'))
 
   // Entrada malformada nem chega ao Supabase e NÃO gera registro: quem manda lixo não
   // pode encher o registro de atividades.
-  if (!email || !password || email.length > MAX_EMAIL || password.length > MAX_PASSWORD) {
-    return { error: 'invalidCredentials' }
-  }
+  if (!parsed.success) return { error: 'invalidCredentials' }
+  const { email, password } = parsed.data
 
   const supabase = await createSupabaseServerClient({ headers: await authForwardHeaders() })
   const { data, error } = await supabase.auth.signInWithPassword({ email, password })
@@ -101,7 +105,7 @@ export async function loginWithPassword(
  */
 export async function loginWithGoogle(formData: FormData): Promise<void> {
   if (process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED !== 'true') redirect('/login')
-  const next = safeNextPath(field(formData, 'next'))
+  const next = safeNextPath(z.string().catch('').parse(formData.get('next')))
   const callback = new URL('/auth/callback', canonicalOrigin())
   if (next !== '/') callback.searchParams.set('next', next)
 

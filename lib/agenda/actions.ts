@@ -21,7 +21,7 @@ import {
   createSupabaseServerClient,
   getSessionUser,
 } from '@/lib/supabase/server'
-import { getOrgForWrite } from '@/lib/tenancy/write-org'
+import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import { courtesyRefused, type ChargeOption } from './charge'
 import { loadAppointmentDetail, type AppointmentDetail } from './detail'
 import type { MoveTarget } from './grid-move'
@@ -54,16 +54,17 @@ export async function setDefaultAgendaView(
 ): Promise<AgendaActionResult> {
   const { org, refusal } = await getOrgForWrite(renderedOrgId)
   if (!org) return { error: refusal }
+  const parsedView = z.string().refine(isAgendaView).safeParse(view)
   const user = await getSessionUser()
   if (!user || user.id !== renderedUserId) return { error: 'accountChanged' }
-  if (!isAgendaView(view)) return { error: 'invalidValue' }
+  if (!parsedView.success) return { error: 'invalidValue' }
 
   const client = await createAuditedServerClient()
   if (!client) return { error: 'forbidden' }
   const { error } = await client.rpc('set_my_membership_prefs', {
     p_org: org.id,
     p_agenda_color: null,
-    p_agenda_default_view: view,
+    p_agenda_default_view: parsedView.data,
   })
   if (error) {
     logError(new Error(`Agenda: visão padrão: ${error.message}`), { route: 'setDefaultAgendaView' })
@@ -156,8 +157,7 @@ type AgendaPermission =
   'agenda.create' | 'agenda.view' | 'agenda.edit' | 'agenda.delete' | 'agenda.change_status'
 
 /** Clínica ativa (o id da tela só é comparado) e permissão. */
-async function allowed(renderedOrgId: string, permission: AgendaPermission) {
-  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+async function allowed({ org, refusal }: OrgForWrite, permission: AgendaPermission) {
   if (!org) return { refusal }
   if (!(await checkPermission(permission)).allowed) return { refusal: 'forbidden' as const }
   return { refusal: null, org }
@@ -181,12 +181,14 @@ export async function createAppointment(
   _previous: AppointmentState,
   formData: FormData,
 ): Promise<AppointmentState> {
-  const ctx = await allowed(renderedOrgId, 'agenda.create')
+  const ctx = await allowed(await getOrgForWrite(renderedOrgId), 'agenda.create')
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org } = ctx
   const client = await createAuditedServerClient()
   if (!client) return refuse('forbidden')
 
+  // Os campos o readAppointmentForm valida (zod); aqui, que o envio é mesmo um formulário.
+  if (!z.instanceof(FormData).safeParse(formData).success) return refuse('review')
   const form = readAppointmentForm(formData, org.locale)
   if (!form.ok) return refuse('review', { fieldErrors: form.fieldErrors })
   const input = form.value
@@ -316,26 +318,25 @@ export type ChargeChoice = ChargeOption & {
   hasOwner: boolean
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
 /** As vendas do paciente que podem cobrir o atendimento do serviço no dia. Só lê. */
 export async function getChargeOptions(
   renderedOrgId: string,
   input: { patientId: string; serviceId: string; date: string },
 ): Promise<{ ok: boolean; error: string | null; options: ChargeChoice[] }> {
   const none = (error: string) => ({ ok: false, error, options: [] })
-  const ctx = await allowed(renderedOrgId, 'agenda.create')
+  const ctx = await allowed(await getOrgForWrite(renderedOrgId), 'agenda.create')
   if (ctx.refusal !== null) return none(ctx.refusal)
-  if (!UUID.test(input?.patientId) || !UUID.test(input?.serviceId) || !isCivilDay(input?.date)) {
-    return none('invalidValue')
-  }
+  const parsed = z
+    .object({ patientId: z.uuid(), serviceId: z.uuid(), date: z.string().refine(isCivilDay) })
+    .safeParse(input)
+  if (!parsed.success) return none('invalidValue')
   const client = await createSupabaseServerClient()
   if (!client) return none('forbidden')
   const { data, error } = await client.rpc('charge_options', {
     p_org: ctx.org.id,
-    p_patient_id: input.patientId,
-    p_service_id: input.serviceId,
-    p_day: input.date,
+    p_patient_id: parsed.data.patientId,
+    p_service_id: parsed.data.serviceId,
+    p_day: parsed.data.date,
   })
   if (error) return none(dbKey(error, ctx.org.id))
   return {
@@ -363,15 +364,20 @@ export async function getRoomOccupancy(
   input: { date: string; time: string; durationMin: number },
 ): Promise<{ ok: boolean; error: string | null; rooms: RoomUse[] }> {
   const none = (error: string) => ({ ok: false, error, rooms: [] })
-  const ctx = await allowed(renderedOrgId, 'agenda.view')
+  const ctx = await allowed(await getOrgForWrite(renderedOrgId), 'agenda.view')
   if (ctx.refusal !== null) return none(ctx.refusal)
-  const duration = input?.durationMin
-  if (!Number.isInteger(duration) || duration < DURATION_MIN || duration > DURATION_MAX) {
-    return none('invalidValue')
-  }
+  const parsed = z
+    .object({
+      date: z.string(),
+      time: z.string(),
+      durationMin: z.number().int().min(DURATION_MIN).max(DURATION_MAX),
+    })
+    .safeParse(input)
+  if (!parsed.success) return none('invalidValue')
+  const duration = parsed.data.durationMin
   let starts: Date
   try {
-    starts = toUtc(String(input.date), String(input.time), ctx.org.timezone)
+    starts = toUtc(parsed.data.date, parsed.data.time, ctx.org.timezone)
   } catch {
     return none('invalidValue')
   }
@@ -410,10 +416,10 @@ const no = (error: string): PanelResult => ({ ok: false, error })
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/
 
 /** Clínica, permissão, atendimento e o cliente que grava (com o contexto de auditoria). */
-async function writing(renderedOrgId: string, permission: AgendaPermission, id: string) {
-  const ctx = await allowed(renderedOrgId, permission)
+async function writing(write: OrgForWrite, permission: AgendaPermission, validId: boolean) {
+  const ctx = await allowed(write, permission)
   if (ctx.refusal !== null) return { refusal: ctx.refusal }
-  if (!UUID.test(id)) return { refusal: 'appointmentNotFound' as const }
+  if (!validId) return { refusal: 'appointmentNotFound' as const }
   const client = await createAuditedServerClient()
   if (!client) return { refusal: 'forbidden' as const }
   return { refusal: null, org: ctx.org, client }
@@ -425,9 +431,9 @@ export async function getAppointmentDetail(
   appointmentId: string,
 ): Promise<{ ok: boolean; error: string | null; detail: AppointmentDetail | null }> {
   const none = (error: string) => ({ ok: false, error, detail: null })
-  const ctx = await allowed(renderedOrgId, 'agenda.view')
+  const ctx = await allowed(await getOrgForWrite(renderedOrgId), 'agenda.view')
   if (ctx.refusal !== null) return none(ctx.refusal)
-  if (!UUID.test(appointmentId)) return none('appointmentNotFound')
+  if (!z.uuid().safeParse(appointmentId).success) return none('appointmentNotFound')
   const client = await createSupabaseServerClient()
   const user = await getSessionUser()
   if (!client || !user) return none('forbidden')
@@ -455,14 +461,18 @@ export async function setAppointmentStatus(
   status: string,
   reason?: { reasonId: string; note: string },
 ): Promise<PanelResult> {
-  const ctx = await writing(renderedOrgId, 'agenda.change_status', appointmentId)
+  const ctx = await writing(
+    await getOrgForWrite(renderedOrgId),
+    'agenda.change_status',
+    z.uuid().safeParse(appointmentId).success,
+  )
   if (ctx.refusal !== null) return no(ctx.refusal)
   if (!(APPOINTMENT_STATUSES as readonly string[]).includes(status)) return no('invalidValue')
   let reasonId: string | null = null
   let note: string | null = null
   if (needsReason(status)) {
     if (!reason?.reasonId) return no('reasonRequired')
-    if (!UUID.test(reason.reasonId)) return no('reasonInvalid')
+    if (!z.uuid().safeParse(reason.reasonId).success) return no('reasonInvalid')
     const cleaned = cleanNote(String(reason.note ?? ''))
     if (cleaned === undefined) return no('invalidValue')
     reasonId = reason.reasonId
@@ -499,7 +509,11 @@ export async function updateAppointment(
   _previous: AppointmentState,
   formData: FormData,
 ): Promise<AppointmentState> {
-  const ctx = await writing(renderedOrgId, 'agenda.edit', appointmentId)
+  const ctx = await writing(
+    await getOrgForWrite(renderedOrgId),
+    'agenda.edit',
+    z.uuid().safeParse(appointmentId).success,
+  )
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
   const form = readAppointmentEditForm(formData, org.locale)
@@ -659,8 +673,8 @@ export type MoveResult = { ok: boolean; error: string | null; issues: SlotIssue[
 const moveSchema = z.object({
   date: z.string().refine(isCivilDay),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-  professionalId: z.string().regex(UUID).nullable(),
-  roomId: z.string().regex(UUID).nullable(),
+  professionalId: z.uuid().nullable(),
+  roomId: z.uuid().nullable(),
   seenUpdatedAt: z.string().regex(INSTANT),
   confirmIssues: z.boolean(),
 })
@@ -681,7 +695,11 @@ export async function moveAppointment(
     error,
     issues,
   })
-  const ctx = await writing(renderedOrgId, 'agenda.edit', appointmentId)
+  const ctx = await writing(
+    await getOrgForWrite(renderedOrgId),
+    'agenda.edit',
+    z.uuid().safeParse(appointmentId).success,
+  )
   if (ctx.refusal !== null) return stop(ctx.refusal)
   const { org, client } = ctx
   const parsed = moveSchema.safeParse(target)
@@ -769,9 +787,13 @@ export async function setAppointmentSalesOwner(
   seenUpdatedAt: string,
   ownerId: string | null,
 ): Promise<PanelResult> {
-  const ctx = await writing(renderedOrgId, 'agenda.edit', appointmentId)
+  const ctx = await writing(
+    await getOrgForWrite(renderedOrgId),
+    'agenda.edit',
+    z.uuid().safeParse(appointmentId).success,
+  )
   if (ctx.refusal !== null) return no(ctx.refusal)
-  if (ownerId !== null && !UUID.test(ownerId)) return no('invalidOwner')
+  if (!z.uuid().nullable().safeParse(ownerId).success) return no('invalidOwner')
   if (!INSTANT.test(seenUpdatedAt)) return no('appointmentChanged')
   const { data, error } = await ctx.client
     .from('appointments')
@@ -790,7 +812,11 @@ export async function deleteAppointment(
   appointmentId: string,
   seenUpdatedAt: string,
 ): Promise<PanelResult> {
-  const ctx = await writing(renderedOrgId, 'agenda.delete', appointmentId)
+  const ctx = await writing(
+    await getOrgForWrite(renderedOrgId),
+    'agenda.delete',
+    z.uuid().safeParse(appointmentId).success,
+  )
   if (ctx.refusal !== null) return no(ctx.refusal)
   if (!INSTANT.test(seenUpdatedAt)) return no('appointmentChanged')
   const { data, error } = await ctx.client
@@ -816,9 +842,9 @@ export async function getAppointmentSaleOptions(
   appointmentId: string,
 ): Promise<{ ok: boolean; error: string | null; options: PackageOption[] }> {
   const none = (error: string) => ({ ok: false, error, options: [] })
-  const ctx = await allowed(renderedOrgId, 'agenda.edit')
+  const ctx = await allowed(await getOrgForWrite(renderedOrgId), 'agenda.edit')
   if (ctx.refusal !== null) return none(ctx.refusal)
-  if (!UUID.test(appointmentId)) return none('appointmentNotFound')
+  if (!z.uuid().safeParse(appointmentId).success) return none('appointmentNotFound')
   const client = await createSupabaseServerClient()
   if (!client) return none('forbidden')
   const { data, error } = await client.rpc('appointment_sale_options', {
@@ -856,9 +882,13 @@ export async function moveAppointmentToSale(
   saleId: string,
   seenUpdatedAt: string,
 ): Promise<PanelResult> {
-  const ctx = await writing(renderedOrgId, 'agenda.edit', appointmentId)
+  const ctx = await writing(
+    await getOrgForWrite(renderedOrgId),
+    'agenda.edit',
+    z.uuid().safeParse(appointmentId).success,
+  )
   if (ctx.refusal !== null) return no(ctx.refusal)
-  if (!UUID.test(saleId)) return no('saleUnavailable')
+  if (!z.uuid().safeParse(saleId).success) return no('saleUnavailable')
   if (!INSTANT.test(seenUpdatedAt)) return no('appointmentChanged')
   const { error } = await ctx.client.rpc('move_appointment_to_sale', {
     p_org: ctx.org.id,

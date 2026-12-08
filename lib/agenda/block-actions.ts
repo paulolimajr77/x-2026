@@ -4,17 +4,17 @@
 // de agenda.blocks.errors.*.
 import { randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
 import { logError } from '@/lib/observability/log-error'
 import { createAuditedServerClient } from '@/lib/supabase/server'
-import { getOrgForWrite } from '@/lib/tenancy/write-org'
+import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import { readBlockForm, type BlockState } from './block-schema'
 import { expandBlockRepetition } from './blocks'
 import { localParts } from './range'
 import { toUtc } from './time'
 import { clockTime } from './view'
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const COLUMNS = 'id, series_id, starts_at, ends_at, updated_at'
 
 type DbError = { message: string; code?: string }
@@ -37,8 +37,7 @@ function dbKey(error: DbError, orgId: string): string {
 }
 
 /** Clínica ativa (o id da tela só é comparado), permissão e o cliente que grava. */
-async function writing(renderedOrgId: string, permission: Permission) {
-  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+async function writing({ org, refusal }: OrgForWrite, permission: Permission) {
   if (!org) return { refusal: refusal as string }
   if (!(await checkPermission(permission)).allowed) return { refusal: 'forbidden' }
   const client = await createAuditedServerClient()
@@ -63,9 +62,11 @@ export async function createBlocks(
   _previous: BlockState,
   formData: FormData,
 ): Promise<BlockState> {
-  const ctx = await writing(renderedOrgId, 'agenda.blocks_create')
+  const ctx = await writing(await getOrgForWrite(renderedOrgId), 'agenda.blocks_create')
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
+  // Os campos o readBlockForm valida (zod); aqui, que o envio é mesmo um formulário.
+  if (!z.instanceof(FormData).safeParse(formData).success) return refuse('review')
   const form = readBlockForm(formData)
   if (!form.ok) return refuse('review', form.fieldErrors)
   const input = form.value
@@ -119,10 +120,10 @@ export async function updateBlock(
   _previous: BlockState,
   formData: FormData,
 ): Promise<BlockState> {
-  const ctx = await writing(renderedOrgId, 'agenda.blocks_edit')
+  const ctx = await writing(await getOrgForWrite(renderedOrgId), 'agenda.blocks_edit')
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
-  if (!UUID.test(blockId)) return refuse('blockChanged')
+  if (!z.uuid().safeParse(blockId).success) return refuse('blockChanged')
   const form = readBlockForm(formData)
   if (!form.ok) return refuse('review', form.fieldErrors)
   const input = form.value
@@ -216,10 +217,10 @@ export async function deleteBlock(
   scope: 'one' | 'series',
 ): Promise<{ ok: boolean; error: string | null; count?: number }> {
   const no = (error: string) => ({ ok: false, error })
-  const ctx = await writing(renderedOrgId, 'agenda.blocks_delete')
+  const ctx = await writing(await getOrgForWrite(renderedOrgId), 'agenda.blocks_delete')
   if (ctx.refusal !== null) return no(ctx.refusal)
   const { org, client } = ctx
-  if (!UUID.test(blockId)) return no('blockChanged')
+  if (!z.uuid().safeParse(blockId).success) return no('blockChanged')
 
   const found = await client
     .from('agenda_blocks')

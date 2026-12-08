@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto'
 import { getLocale } from 'next-intl/server'
 import { after } from 'next/server'
+import { z } from 'zod'
 import { logAuthEvent } from '@/lib/auth/events'
 import { canonicalOrigin } from '@/lib/auth/origin'
 import { handleRecoveryRequest, type RecoverState } from '@/lib/auth/recover-core'
@@ -45,8 +46,9 @@ export async function requestPasswordReset(
   // O idioma é resolvido antes da resposta (igual nos dois casos), pois o contexto da
   // requisição não é garantido depois dela.
   const locale = (await getLocale()) as EmailLocale
+  // O formato do e-mail é conferido em handleRecoveryRequest (a resposta depende só dele).
   return handleRecoveryRequest(
-    formData.get('email'),
+    z.string().catch('').parse(formData.get('email')),
     (task) => after(task),
     (email) => processRecovery(email, locale),
   )

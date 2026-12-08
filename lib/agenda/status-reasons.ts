@@ -4,17 +4,16 @@
 // gravação com o contexto de auditoria. O banco confere de novo (RLS e gatilhos). Os erros são
 // chaves de statusReasons.errors.*.
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
 import { logError } from '@/lib/observability/log-error'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 import { createAuditedServerClient } from '@/lib/supabase/server'
 import type { Database } from '@/lib/supabase/types'
-import { getOrgForWrite } from '@/lib/tenancy/write-org'
+import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import { parseReason, reorder, type ReasonInput, type StatusReason } from './status-reason'
 
 export type ReasonResult = { ok: boolean; error: string | null }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const no = (error: string): ReasonResult => ({ ok: false, error })
 
@@ -34,8 +33,7 @@ function dbKey(error: PgError, orgId: string): string {
   return 'generic'
 }
 
-async function context(renderedOrgId: string, permission: PermissionKey) {
-  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+async function context({ org, refusal }: OrgForWrite, permission: PermissionKey) {
   if (!org) return { refusal }
   const denied = { refusal: 'forbidden' as const }
   if (!(await checkPermission(permission)).allowed) return denied
@@ -56,7 +54,7 @@ type Row = {
 export async function listStatusReasons(
   renderedOrgId: string,
 ): Promise<ReasonResult & { reasons: StatusReason[] }> {
-  const ctx = await context(renderedOrgId, 'agenda.view')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'agenda.view')
   if (ctx.refusal !== null) return { ...no(ctx.refusal), reasons: [] }
   const { data, error } = await ctx.client
     .from('appointment_status_reasons')
@@ -85,9 +83,13 @@ export async function addStatusReason(
   renderedOrgId: string,
   input: ReasonInput,
 ): Promise<ReasonResult> {
-  const ctx = await context(renderedOrgId, 'clinic_settings.hours_edit')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'clinic_settings.hours_edit')
   if (ctx.refusal !== null) return no(ctx.refusal)
-  const parsed = parseReason(input)
+  const shape = z
+    .object({ label: z.string(), appliesNoShow: z.boolean(), appliesCancelled: z.boolean() })
+    .safeParse(input)
+  if (!shape.success) return no('invalidValue')
+  const parsed = parseReason(shape.data)
   if (!parsed.ok) return no(parsed.error)
   const last = await ctx.client
     .from('appointment_status_reasons')
@@ -109,20 +111,20 @@ export async function addStatusReason(
 }
 
 async function change(
-  renderedOrgId: string,
-  id: string,
+  write: OrgForWrite,
+  id: z.ZodSafeParseResult<string>,
   values: () => Database['public']['Tables']['appointment_status_reasons']['Update'] | string,
 ): Promise<ReasonResult> {
-  const ctx = await context(renderedOrgId, 'clinic_settings.hours_edit')
+  const ctx = await context(write, 'clinic_settings.hours_edit')
   if (ctx.refusal !== null) return no(ctx.refusal)
-  if (!UUID.test(id)) return no('invalidValue')
+  if (!id.success) return no('invalidValue')
   const next = values()
   if (typeof next === 'string') return no(next)
   const { data, error } = await ctx.client
     .from('appointment_status_reasons')
     .update(next)
     .eq('organization_id', ctx.org.id)
-    .eq('id', id)
+    .eq('id', id.data)
     .select('id')
   if (error) return no(dbKey(error, ctx.org.id))
   return data?.length === 1 ? done() : no('forbidden')
@@ -133,7 +135,7 @@ export async function renameStatusReason(
   id: string,
   label: string,
 ): Promise<ReasonResult> {
-  return change(renderedOrgId, id, () => {
+  return change(await getOrgForWrite(renderedOrgId), z.uuid().safeParse(id), () => {
     const parsed = parseReason({ label, appliesNoShow: true, appliesCancelled: true })
     return parsed.ok ? { label: parsed.value.label } : parsed.error
   })
@@ -146,7 +148,7 @@ export async function setStatusReasonApplies(
   noShow: boolean,
   cancelled: boolean,
 ): Promise<ReasonResult> {
-  return change(renderedOrgId, id, () =>
+  return change(await getOrgForWrite(renderedOrgId), z.uuid().safeParse(id), () =>
     noShow || cancelled
       ? { applies_no_show: noShow === true, applies_cancelled: cancelled === true }
       : 'noSituation',
@@ -159,7 +161,9 @@ export async function setStatusReasonActive(
   id: string,
   active: boolean,
 ): Promise<ReasonResult> {
-  return change(renderedOrgId, id, () => ({ active: active === true }))
+  return change(await getOrgForWrite(renderedOrgId), z.uuid().safeParse(id), () => ({
+    active: active === true,
+  }))
 }
 
 /** Um lugar acima ou abaixo entre os motivos ativos. */
@@ -168,9 +172,14 @@ export async function moveStatusReason(
   id: string,
   direction: 'up' | 'down',
 ): Promise<ReasonResult> {
-  const ctx = await context(renderedOrgId, 'clinic_settings.hours_edit')
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'clinic_settings.hours_edit')
   if (ctx.refusal !== null) return no(ctx.refusal)
-  if (!UUID.test(id) || (direction !== 'up' && direction !== 'down')) return no('invalidValue')
+  if (
+    !z.object({ id: z.uuid(), direction: z.enum(['up', 'down']) }).safeParse({ id, direction })
+      .success
+  ) {
+    return no('invalidValue')
+  }
   const { data, error } = await ctx.client
     .from('appointment_status_reasons')
     .select('id, sort')
