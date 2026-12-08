@@ -73,7 +73,9 @@ export function RecordQuickActions({
         </Button>
       ) : null}
       {saleOptions ? (
-        <Button type="button" variant="outline" onClick={() => setPanel('sale')}>
+        // Na aba Vendas é a ação principal do cartão (1.37b).
+        <Button type="button" onClick={() => setPanel('sale')}>
+          <PlusIcon aria-hidden="true" />
           {t('newSale')}
         </Button>
       ) : null}
