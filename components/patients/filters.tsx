@@ -59,7 +59,18 @@ export function PatientFilters({ q, filter }: { q: string; filter: PatientFilter
     if (input.current) input.current.value = q
   }, [q, filter])
 
-  useEffect(() => () => clearTimeout(timer.current), [])
+  // Quem clica num link antes de a busca disparar (paciente, quadro, pílula, página) já escolheu
+  // para onde ir: a busca adiada não pode trazê-lo de volta.
+  useEffect(() => {
+    const cancel = (event: MouseEvent) => {
+      if ((event.target as Element).closest('a')) clearTimeout(timer.current)
+    }
+    document.addEventListener('click', cancel, true)
+    return () => {
+      document.removeEventListener('click', cancel, true)
+      clearTimeout(timer.current)
+    }
+  }, [])
 
   const search = (value: string) => {
     clearTimeout(timer.current)
@@ -74,7 +85,6 @@ export function PatientFilters({ q, filter }: { q: string; filter: PatientFilter
       key={key}
       href={listHref({ q: '', filter: key, page: 1 })}
       aria-current={filter === key ? 'page' : undefined}
-      onClick={() => clearTimeout(timer.current)}
       className={
         filter === key
           ? `${CHIP} border-ink bg-ink text-card`
@@ -122,12 +132,7 @@ export function PatientFilters({ q, filter }: { q: string; filter: PatientFilter
         </div>
         {q ? (
           <Button asChild variant="link" className="max-desk:min-h-11">
-            <Link
-              href={listHref({ q: '', filter, page: 1 })}
-              onClick={() => clearTimeout(timer.current)}
-            >
-              {t('search.clear')}
-            </Link>
+            <Link href={listHref({ q: '', filter, page: 1 })}>{t('search.clear')}</Link>
           </Button>
         ) : null}
         {STATUS_CHIPS.map(chip)}

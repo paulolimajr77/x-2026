@@ -22,7 +22,7 @@ export type ActionItem = {
   testId?: string
 }
 
-// Celular do desenho: até 700 px (docs/design/responsividade.md).
+// Celular do desenho: até 700 px.
 const PHONE = '(max-width: 700px)'
 
 function subscribePhone(onChange: () => void) {

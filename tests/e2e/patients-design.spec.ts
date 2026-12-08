@@ -328,6 +328,29 @@ test('a busca não tem botão: procura ao parar de digitar e com Enter', async (
   await expect(page.getByTestId('patient-row')).toContainText('Sofia Desenho')
 })
 
+test('clicar num paciente logo depois de digitar abre a ficha, não volta à busca', async ({
+  page,
+}) => {
+  await login(page, ADMIN.email)
+  await page.goto('/pacientes')
+  await expect(page.getByTestId('patient-row')).toHaveCount(4)
+  await page.getByRole('searchbox', { name: m.search.label }).pressSequentially('Car')
+  await page.getByRole('link', { name: 'Carlos Desenho', exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`/pacientes/${CARLOS}`), { timeout: 30_000 })
+  // A busca adiada (300 ms) não pode disparar depois.
+  await page.waitForTimeout(1000)
+  await expect(page).toHaveURL(new RegExp(`/pacientes/${CARLOS}`))
+})
+
+test('quem só vê a própria agenda lê só "Pacote", sem "N de M"', async ({ page }) => {
+  await login(page, PROF.email)
+  await page.goto(`/pacientes/${MARINA}`)
+  await expect(page.getByText(r.partial)).toBeVisible()
+  const service = page.getByTestId('record-row').filter({ hasText: 'Pacote' }).first()
+  await expect(service.getByRole('cell').nth(3)).toContainText('Pacote')
+  await expect(page.getByTestId('record-row').filter({ hasText: /de 10/ })).toHaveCount(0)
+})
+
 test('Recepção sem financeiro não vê "Vencido", nem pacote, nem importar', async ({ page }) => {
   await login(page, RECEPTION.email)
   await page.goto('/pacientes')
