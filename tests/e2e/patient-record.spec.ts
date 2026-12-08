@@ -156,10 +156,10 @@ test('cabeçalho, telefone formatado, tabelas e botão Guardar', async ({ page }
   await table.getByRole('link', { name: m.colDate }).click()
   await expect(page).toHaveURL(/ordem=asc/)
   await page.goto(`/pacientes/${ID}?aba=finance`)
-  await expect(page.getByRole('table', { name: m.overdueTitle })).toContainText(
-    'Mensalidade antiga',
-  )
-  await expect(page.getByRole('heading', { name: m.upcomingTitle })).toBeVisible()
+  // O Financeiro virou faixas de linhas (1.37b): não há mais tabela nesta aba.
+  await expect(page.getByTestId('group-overdueTitle')).toContainText('Mensalidade antiga')
+  // Faixa vazia some (1.37b): só há uma vencida, então "A vencer" não aparece.
+  await expect(page.getByRole('heading', { name: m.upcomingTitle })).toHaveCount(0)
   await page.goto(`/pacientes/${ID}?editar=1`)
   await expect(page.getByRole('button', { name: m.save, exact: true })).toBeVisible()
   await clearRecord()
