@@ -3,6 +3,7 @@
 // enviar (WhatsApp Web, copiar o link ou e-mail). O link só é criado ao enviar ou copiar.
 import { useTranslations } from 'next-intl'
 import { useEffect, useId, useRef, useState, useTransition } from 'react'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
@@ -40,6 +41,7 @@ export function RequestDataPanel({
   const [message, setMessage] = useState<string>(() => t.raw('defaultMessage') as string)
   const [method, setMethod] = useState<Method>('whatsapp')
   const [preview, setPreview] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   const [url, setUrl] = useState<string | null>(null)
   const [notice, setNotice] = useState<'copied' | 'copyManually' | 'emailSent' | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -112,6 +114,8 @@ export function RequestDataPanel({
         if (!res.ok) {
           tab?.close()
           setError(res.error)
+          // O e-mail falhou com o link novo já criado: é ele que vale agora.
+          if ('url' in res && typeof res.url === 'string') setUrl(res.url)
           return
         }
         setUrl(res.url)
@@ -127,6 +131,11 @@ export function RequestDataPanel({
       }
     })
   }
+
+  // E-mail sempre cria um link; WhatsApp e copiar só quando esta tela ainda não tem um. Se há
+  // um link válido, criar outro o cancela: pergunta antes.
+  const replaces =
+    method === 'email' ? Boolean(url) || !!data?.hasOpenLink : !url && !!data?.hasOpenLink
 
   const options: { key: Method; label: string; hint: string; disabled: boolean }[] = [
     {
@@ -160,11 +169,25 @@ export function RequestDataPanel({
       title={t('title')}
       subtitle={patientName}
       actionLabel={pending ? t('working') : action}
-      onAction={send}
+      onAction={() => (replaces ? setConfirming(true) : send())}
       actionDisabled={pending || !data || message.trim() === ''}
     >
       <div className="flex flex-col gap-4" data-testid="request-data-panel">
         {error ? <Alert variant="danger">{errorText(error)}</Alert> : null}
+        {confirming ? (
+          <ConfirmDialog
+            testId="intake-replace-confirm"
+            title={t('replaceTitle')}
+            description={t('replaceText', { name: patientName })}
+            confirmLabel={t('replaceYes')}
+            pending={pending}
+            onClose={() => setConfirming(false)}
+            onConfirm={() => {
+              setConfirming(false)
+              send()
+            }}
+          />
+        ) : null}
         {!data && !error ? <p className="text-sm">{t('loading')}</p> : null}
 
         <div className="flex flex-col gap-2">

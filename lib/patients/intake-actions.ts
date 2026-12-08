@@ -26,6 +26,8 @@ export type IntakePanelData =
       phone: string | null
       email: string | null
       emailReady: boolean
+      /** Há um link ainda válido: criar outro o cancela, e a tela pergunta antes. */
+      hasOpenLink: boolean
     }
   | { ok: false; error: string }
 export type IntakeLinkResult = { ok: true; error: null; url: string } | { ok: false; error: string }
@@ -83,6 +85,18 @@ export async function getIntakePanelData(
   if (ctx.refusal !== null) return fail(ctx.refusal)
   const patient = await readPatient(ctx, patientId)
   if (!patient) return fail('patientNotFound')
+  const open = await ctx.client
+    .from('patient_intake_links')
+    .select('id', { count: 'exact', head: true })
+    .eq('organization_id', ctx.org.id)
+    .eq('patient_id', patientId)
+    .is('used_at', null)
+    .is('revoked_at', null)
+    .gt('expires_at', new Date().toISOString())
+  if (open.error) {
+    logDb('ler links', open.error.code, ctx.org.id)
+    return fail('generic')
+  }
   return {
     ok: true,
     error: null,
@@ -91,6 +105,7 @@ export async function getIntakePanelData(
     phone: patient.phone_e164,
     email: patient.email,
     emailReady: await emailReady(),
+    hasOpenLink: (open.count ?? 0) > 0,
   }
 }
 
@@ -127,7 +142,7 @@ export async function emailIntakeLink(
   renderedOrgId: string,
   patientId: string,
   message: string,
-): Promise<{ ok: true; error: null; url: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; error: null; url: string } | { ok: false; error: string; url?: string }> {
   const ctx = await context(renderedOrgId, 'patients.edit')
   if (ctx.refusal !== null) return fail(ctx.refusal)
   if (typeof message !== 'string' || !message.trim() || message.length > INTAKE_MESSAGE_MAX) {
@@ -153,7 +168,8 @@ export async function emailIntakeLink(
       }),
     }),
   })
-  return sent.ok ? link : fail('emailFailed')
+  // O link anterior já foi cancelado: se o e-mail falhar, a tela precisa do novo para copiar.
+  return sent.ok ? link : { ...fail('emailFailed'), url: link.url }
 }
 
 /** "Quem chegou por indicação de <paciente>": só quem esta pessoa já pode ver. */

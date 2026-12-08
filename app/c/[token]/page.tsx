@@ -48,7 +48,7 @@ export default async function IntakePage({ params }: { params: Promise<{ token: 
           locale={locale}
           messages={{
             intake: messages.intake,
-            // Os rótulos do formulário são os mesmos do cadastro; o resto não vai ao navegador.
+            // Textos no idioma da clínica do link; os rótulos são os mesmos do cadastro.
             patients: { form: messages.patients.form, errors: messages.patients.errors },
             shell: messages.shell,
           }}

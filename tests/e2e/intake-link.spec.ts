@@ -51,9 +51,10 @@ const clean = async () => {
 test.beforeAll(async () => {
   await clean()
   await createTempMember(ADMIN)
+  // Faturação de empresa já preenchida: o envio pelo link não pode trocar o tipo sozinho.
   await db(
-    `insert into public.patients (id, organization_id, full_name, phone_e164, email)
-     values ($1, $2, 'Maria Link', $3, $4)`,
+    `insert into public.patients (id, organization_id, full_name, phone_e164, email, billing_kind)
+     values ($1, $2, 'Maria Link', $3, $4, 'company')`,
     [MARIA, ORG, PHONE, EMAIL],
   )
   await db(
@@ -116,6 +117,7 @@ test('o paciente completa o cadastro sem login e o link só serve uma vez', asyn
   await form.getByLabel(fields.taxIdNif).fill('123456789')
   await form.getByLabel(fields.birthDate).fill('1990-05-04')
   await form.getByLabel(fields.city).fill('Porto')
+  await form.getByLabel(fields.billingEmail, { exact: true }).fill('faturas@teste.local')
   await form.getByRole('button', { name: open.send }).click()
   await expect(page.getByTestId('intake-done')).toBeVisible()
 
@@ -124,7 +126,8 @@ test('o paciente completa o cadastro sem login e o link só serve uma vez', asyn
   await context.close()
 
   const [row] = await db<Record<string, string>>(
-    `select full_name, phone_e164, tax_id, city, birth_date::text as birth_date
+    `select full_name, phone_e164, tax_id, city, birth_date::text as birth_date,
+            billing_kind, billing_email
        from public.patients where id = $1`,
     [MARIA],
   )
@@ -134,6 +137,8 @@ test('o paciente completa o cadastro sem login e o link só serve uma vez', asyn
     tax_id: '123456789',
     city: 'Porto',
     birth_date: '1990-05-04',
+    billing_kind: 'company',
+    billing_email: 'faturas@teste.local',
   })
   const log = await db(
     `select 1 from app.audit_log
@@ -176,6 +181,29 @@ test('por e-mail, o convite vai para o endereço da ficha', async ({ page }) => 
   expect(sent?.[0]).not.toBe(url)
 })
 
+test('criar outro link com um ainda válido pede confirmação', async ({ page }) => {
+  await login(page)
+  await page.goto(`/pacientes/${MARIA}`)
+  await page.getByRole('button', { name: panel.requestData, exact: true }).click()
+  const side = page.getByTestId('side-panel')
+  await side.getByRole('radio', { name: new RegExp(`^${panel.copy}`) }).click()
+  const links = () =>
+    db('select 1 from public.patient_intake_links where organization_id = $1', [ORG])
+  const before = (await links()).length
+
+  await side.getByRole('button', { name: panel.sendCopy, exact: true }).click()
+  const confirm = page.getByTestId('intake-replace-confirm')
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole('button', { name: ptPT.shell.cancel }).click()
+  await expect(confirm).toHaveCount(0)
+  expect(await links()).toHaveLength(before)
+
+  await side.getByRole('button', { name: panel.sendCopy, exact: true }).click()
+  await confirm.getByRole('button', { name: panel.replaceYes }).click()
+  await expect(side.getByTestId('intake-url')).toHaveValue(/\/c\/[A-Za-z0-9_-]{43}$/)
+  expect(await links()).toHaveLength(before + 1)
+})
+
 test('pacientes indicados: na ficha de quem indicou e na lista', async ({ page }) => {
   await login(page)
   await page.goto(`/pacientes/${MARIA}`)
@@ -197,7 +225,7 @@ test('ao cadastrar um paciente, "pedir dados agora" abre o painel', async ({ pag
   await page.goto('/pacientes')
   await page.getByRole('button', { name: ptPT.patients.new }).first().click()
   const form = page.getByTestId('patient-form')
-  await form.getByLabel(fields.fullName).fill('Novo Cadastro')
+  await form.getByLabel(fields.fullName).first().fill('Novo Cadastro')
   await form.getByLabel(fields.phone, { exact: true }).first().fill('913000123')
   await page.getByRole('button', { name: ptPT.patients.form.submit }).click()
   await page.getByTestId('patient-created').getByRole('button', { name: panel.requestNow }).click()

@@ -2088,7 +2088,10 @@
         "forbidden": "Você não tem permissão para fazer isto.",
         "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
         "generic": "Não foi possível concluir. Tente novamente."
-      }
+      },
+      "replaceTitle": "Criar um link novo?",
+      "replaceText": "Já há um link válido para {name}. Ao criar outro, o anterior deixa de funcionar.",
+      "replaceYes": "Criar link novo"
     }
   },
   "agenda": {

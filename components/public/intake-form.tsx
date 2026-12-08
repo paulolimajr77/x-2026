@@ -34,7 +34,9 @@ export function IntakeForm({
   const id = useId()
   const [accepted, setAccepted] = useState(false)
   const [started, setStarted] = useState(false)
-  const [company, setCompany] = useState(false)
+  // Sem escolha, o tipo de pagador que a clínica já tem não muda.
+  const [kind, setKind] = useState<'' | 'person' | 'company'>('')
+  const company = kind === 'company'
   const [state, dispatch, pending] = useActionState(
     submitIntake.bind(null, token),
     INITIAL_INTAKE_STATE,
@@ -177,9 +179,10 @@ export function IntakeForm({
           {field('billing_kind', tp('form.fields.billingKind'), (control) => (
             <NativeSelect
               {...control}
-              value={company ? 'company' : 'person'}
-              onChange={(e) => setCompany(e.target.value === 'company')}
+              value={kind}
+              onChange={(e) => setKind(e.target.value as typeof kind)}
             >
+              <NativeSelectOption value="">{tp('form.select')}</NativeSelectOption>
               <NativeSelectOption value="person">
                 {tp('form.fields.billingPerson')}
               </NativeSelectOption>
