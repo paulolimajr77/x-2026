@@ -253,11 +253,21 @@ declare
   v_birth date;
 begin
   select * into v_link from public.patient_intake_links l
-   where l.token_sha256 = p_token_sha256
-   for update;
+   where l.token_sha256 = p_token_sha256;
   if not found then
     raise exception 'link_invalid';
   end if;
+  -- Travas na mesma ordem de create_intake_link (paciente, depois link): sem abraço mortal.
+  select p.archived_at, p.guardian_consent_at, o.status, o.timezone
+    into v_archived, v_consent, v_status, v_zone
+    from public.patients p
+    join public.organizations o on o.id = p.organization_id
+   where p.id = v_link.patient_id and p.organization_id = v_link.organization_id
+   for update of p;
+  -- Relido já com a trava: dois envios ao mesmo tempo, só o primeiro passa.
+  select * into v_link from public.patient_intake_links l
+   where l.id = v_link.id
+   for update;
   if v_link.used_at is not null then
     raise exception 'link_used';
   end if;
@@ -265,13 +275,7 @@ begin
     raise exception 'link_revoked';
   end if;
 
-  select p.archived_at, p.guardian_consent_at, o.status, o.timezone
-    into v_archived, v_consent, v_status, v_zone
-    from public.patients p
-    join public.organizations o on o.id = p.organization_id
-   where p.id = v_link.patient_id and p.organization_id = v_link.organization_id
-   for update of p;
-  if not found or v_archived is not null or v_status in ('suspended', 'closed') then
+  if v_status is null or v_archived is not null or v_status in ('suspended', 'closed') then
     raise exception 'link_revoked';
   end if;
   if v_link.expires_at <= now() then

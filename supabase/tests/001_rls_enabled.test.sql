@@ -81,7 +81,8 @@ select is_empty(
 -- patient_contact_logs (contatos com o paciente; a RLS exige patients.edit) e
 -- INSERT/UPDATE em appointment_status_reasons (motivos; clinic_settings.hours_edit; arquiva-se).
 -- sale_adjustments fica só com SELECT: quem grava é public.change_sale_professional (1.10d).
--- patient_intake_links também: quem grava é public.create_intake_link e o envio pelo link (1.12).
+-- patient_intake_links também: quem grava é public.create_intake_link e o envio pelo link (1.12);
+-- o isolamento entre clínicas dela está no teste 290.
 -- app.sale_adjust_tokens (senha da troca, 1.10d) entra no teste de RLS do esquema app, sem grant.
 select is_empty(
   $$ select c.relname::text || ':' || p.priv

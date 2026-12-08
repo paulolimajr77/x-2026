@@ -5,7 +5,7 @@
 -- suspensa, lista branca de campos, registro de atividades (origem 'api') e isolamento A x B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(50);
+select plan(51);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -303,6 +303,10 @@ set local role service_role;
 select throws_ok(
   $$ select public.intake_link_submit(pg_temp.h('4'), '{"city":"Lisboa"}') $$,
   'P0001', 'link_revoked', 'paciente arquivado: o link deixa de valer'
+);
+select is(
+  (select state from public.intake_link_lookup(pg_temp.h('4'))), 'link_revoked',
+  'e a página já mostra o link como sem validade'
 );
 reset role;
 update public.organizations set status = 'suspended' where id = pg_temp.b();
