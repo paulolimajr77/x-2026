@@ -6,7 +6,7 @@
 --     ajuste da venda só com sales.finance_view.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(97);
+select plan(103);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -649,6 +649,14 @@ select ok(
 select ok(
   (select s.cancelled_at is null from public.sales s where s.id = pg_temp.sale_b()),
   'I1: a venda de B continua como estava');
+-- Regra de sempre (1.19): a cobrança das sessões que aconteceram (realizada, falta) fica; as
+-- outras pendentes da venda, inclusive a do atendimento desmarcado, somem.
+select is(
+  (select array_agg(e.appointment_id order by e.appointment_id) from public.finance_entries e
+    where e.organization_id = pg_temp.a() and e.sale_id = '5a390000-0000-4000-8000-0000000000c1'
+      and e.status = 'pending'),
+  array['aa390000-0000-4000-8000-0000000000c3', 'aa390000-0000-4000-8000-0000000000c4']::uuid[],
+  'I1: sobram só as cobranças pendentes do realizado e da falta');
 
 -- ---------------------------------------------------------------------------
 -- I2: trocar o profissional com total novo mantém o valor cheio (mesma regra do G1).
@@ -751,6 +759,67 @@ select is(has_function_privilege('authenticated', 'app.patient_in_scope(uuid, uu
   false, 'I3: a sessão não executa app.patient_in_scope (só as funções do dono)');
 select is(has_function_privilege('authenticated', 'app.finance_patient_visible(uuid, uuid)', 'execute'),
   false, 'I3: nem app.finance_patient_visible');
+
+-- ---------------------------------------------------------------------------
+-- Correção 1 (revisão da I): a trava da agenda vale dentro de cancel_sale (tudo ou nada).
+-- 7 cancela vendas, mas na agenda só muda a situação dos próprios atendimentos.
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claims', '', true);
+insert into auth.users (id, email, email_confirmed_at) values
+  ('39000000-0000-4000-8000-000000000007', 'u7@teste390.local', now());
+insert into public.roles (id, organization_id, name) values
+  ('a3900000-0000-4000-8000-0000000000f7', 'a3900000-0000-4000-8000-00000000000a', 'Vendas, agenda só os meus');
+insert into public.role_permissions (role_id, organization_id, permission_key, scope, level) values
+  ('a3900000-0000-4000-8000-0000000000f7', 'a3900000-0000-4000-8000-00000000000a', 'sales.view', null, null),
+  ('a3900000-0000-4000-8000-0000000000f7', 'a3900000-0000-4000-8000-00000000000a', 'sales.cancel', null, null),
+  ('a3900000-0000-4000-8000-0000000000f7', 'a3900000-0000-4000-8000-00000000000a', 'agenda.view', 'own', null),
+  ('a3900000-0000-4000-8000-0000000000f7', 'a3900000-0000-4000-8000-00000000000a', 'agenda.change_status', 'own', 'free');
+insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id) values
+  ('a3900000-0000-4000-8000-00000000000a', '39000000-0000-4000-8000-000000000007', 'health_professional',
+   'active', 'a3900000-0000-4000-8000-0000000000f7');
+insert into public.sales (id, organization_id, patient_id, service_id, kind, quantity,
+    full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode, client_request_id)
+values ('5a390000-0000-4000-8000-0000000000c4', 'a3900000-0000-4000-8000-00000000000a',
+    'f3900000-0000-4000-8000-0000000000a1', 'e3900000-0000-4000-8000-0000000000a2', 'package', 2,
+    4000, 0, 4000, 2000, 'per_session', 'ce390000-0000-4000-8000-0000000000c4');
+insert into public.appointments (id, organization_id, patient_id, service_id, professional_user_id,
+    starts_at, duration_min, charge_kind, sale_id)
+values ('aa390000-0000-4000-8000-0000000000c5', 'a3900000-0000-4000-8000-00000000000a',
+   'f3900000-0000-4000-8000-0000000000a1', 'e3900000-0000-4000-8000-0000000000a2',
+   '39000000-0000-4000-8000-000000000002', now() + interval '5 days', 30, 'package',
+   '5a390000-0000-4000-8000-0000000000c4');
+select pg_temp.act_as('7');
+set local role authenticated;
+select throws_like(
+  $$select public.cancel_sale(pg_temp.a(), '5a390000-0000-4000-8000-0000000000c4', 'Desistiu')$$,
+  '%forbidden%', 'Correção 1: agenda "só os meus" e atendimento futuro de outro profissional: recusa');
+reset role;
+select ok(
+  (select s.cancelled_at is null from public.sales s where s.id = '5a390000-0000-4000-8000-0000000000c4'),
+  'Correção 1: a venda continua não cancelada');
+select is(
+  (select a.status from public.appointments a where a.id = 'aa390000-0000-4000-8000-0000000000c5'),
+  'scheduled', 'Correção 1: e o atendimento continua agendado (tudo ou nada)');
+-- sales.cancel sem sales.view não existe: o banco cobra a dependência (cancel_sale é definer e
+-- não passa pela política de leitura da venda).
+select throws_like(
+  $$insert into public.role_permissions (role_id, organization_id, permission_key)
+    values ('a3900000-0000-4000-8000-0000000000f6', 'a3900000-0000-4000-8000-00000000000a', 'sales.cancel')$$,
+  '%permission_dependency%', 'Correção 1: perfil com sales.cancel sem sales.view é recusado pelo banco');
+
+-- Correção 1 (M-4): clínica que já usa "Venda cancelada" e "Venda cancelada (sistema)" ganha o
+-- motivo de sistema sem quebrar a semeadura.
+select set_config('request.jwt.claims', '', true);
+delete from public.appointment_status_reasons
+ where organization_id = 'b3900000-0000-4000-8000-00000000000b' and system_key = 'sale_cancelled';
+insert into public.appointment_status_reasons (organization_id, label, applies_cancelled) values
+  ('b3900000-0000-4000-8000-00000000000b', 'Venda cancelada', true),
+  ('b3900000-0000-4000-8000-00000000000b', 'Venda cancelada (sistema)', true);
+select app.seed_org_appointment_status_reasons('b3900000-0000-4000-8000-00000000000b');
+select is(
+  (select r.label from public.appointment_status_reasons r
+    where r.organization_id = 'b3900000-0000-4000-8000-00000000000b' and r.system_key = 'sale_cancelled'),
+  'Venda cancelada (sistema 2)', 'Correção 1: nome em uso duas vezes: o de sistema vira "(sistema 2)"');
 
 select * from finish();
 rollback;

@@ -1235,7 +1235,8 @@ alter table public.appointment_status_reasons
 -- Cópia de app.seed_org_appointment_status_reasons da 20261208000800 (o despachante
 -- app.seed_clinic_defaults a chama): os 8 motivos e o de sistema só em clínica sem nenhum, como
 -- antes; o "Venda cancelada" entra em toda clínica que ainda não o tem (retroativo e idempotente).
--- Se a clínica já tem um motivo ativo com esse nome, o de sistema leva "(sistema)" no fim.
+-- Se a clínica já tem um motivo ativo com esse nome, o de sistema leva "(sistema)" no fim (ou
+-- "(sistema 2)"... se esse também já existir).
 create or replace function app.seed_org_appointment_status_reasons(p_org uuid)
 returns void
 language plpgsql
@@ -1244,6 +1245,7 @@ set search_path = ''
 as $$
 declare
   v_label text := 'Venda cancelada';
+  v_n integer := 0;
 begin
   if not exists (select 1 from public.appointment_status_reasons r where r.organization_id = p_org) then
     insert into public.appointment_status_reasons
@@ -1264,10 +1266,12 @@ begin
               where r.organization_id = p_org and r.system_key = 'sale_cancelled') then
     return;
   end if;
-  if exists (select 1 from public.appointment_status_reasons r
-              where r.organization_id = p_org and r.active and lower(r.label) = lower(v_label)) then
-    v_label := 'Venda cancelada (sistema)';
-  end if;
+  -- Nome já usado por motivo ativo da clínica: "(sistema)", e depois "(sistema 2)", "(sistema 3)"...
+  while exists (select 1 from public.appointment_status_reasons r
+                 where r.organization_id = p_org and r.active and lower(r.label) = lower(v_label)) loop
+    v_n := v_n + 1;
+    v_label := 'Venda cancelada (sistema' || case when v_n > 1 then ' ' || v_n else '' end || ')';
+  end loop;
   insert into public.appointment_status_reasons
     (organization_id, sort, label, applies_no_show, applies_cancelled, system_key)
   values (p_org, 1001, v_label, false, true, 'sale_cancelled');
