@@ -363,9 +363,11 @@ revoke all on function app.sales_check_professional() from public, anon, authent
 create index sales_service_pack_id_idx on public.sales (service_pack_id);
 
 -- ---------------------------------------------------------------------------
--- Valor da sessão na venda "por atendimento": a última sessão leva os centavos que sobram.
--- outras = lançamentos da venda ligados a outros atendimentos (pendentes e pagos); com
--- outras >= quantidade - 1 o valor é total - soma(outras) (nulo se <= 0), senão floor(total / qtd).
+-- Valor da sessão na venda "por atendimento". O que falta = total - soma(outras), em que outras =
+-- lançamentos da venda ligados a outros atendimentos (pendentes e pagos). A última sessão
+-- (outras >= quantidade - 1) cobra o que falta, com os centavos que sobram; as demais cobram a
+-- unidade da venda (sales.unit_price_cents, que o ajuste atualiza), nunca mais do que falta.
+-- Nulo (não lança) se o valor for <= 0.
 -- Só funções do banco e gatilhos chamam; lê sempre da clínica pedida.
 -- ---------------------------------------------------------------------------
 create or replace function app.sale_session_amount(p_org uuid, p_sale_id uuid, p_appointment_id uuid)
@@ -395,7 +397,7 @@ begin
   if v_others >= v_sale.quantity - 1 then
     return nullif(greatest(v_sale.total_cents - v_sum, 0), 0);
   end if;
-  return nullif(v_sale.total_cents / v_sale.quantity, 0);
+  return nullif(greatest(least(v_sale.unit_price_cents, v_sale.total_cents - v_sum), 0), 0);
 end;
 $$;
 
@@ -403,7 +405,7 @@ revoke all on function app.sale_session_amount(uuid, uuid, uuid)
   from public, anon, authenticated, service_role;
 
 -- Cobrança do atendimento: venda por atendimento cobra app.sale_session_amount (não mais o
--- unit_price_cents, que perdia os centavos da divisão).
+-- unit_price_cents puro, que perdia os centavos da divisão e podia passar do total).
 create or replace function app.appointment_charge_amount(p_row public.appointments)
 returns bigint
 language plpgsql

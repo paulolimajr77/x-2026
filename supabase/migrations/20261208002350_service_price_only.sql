@@ -48,7 +48,9 @@ $$;
 revoke all on function app.table_single_price(uuid, uuid, uuid) from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
--- Venda de pacote: o pack do serviço prende quantidade e valor, só ao criar a venda (insert).
+-- Venda de pacote: o pack do serviço prende quantidade e valor, só ao criar a venda (insert). O
+-- valor da sessão é floor(total / sessões): é o que cada atendimento cobra
+-- (app.sale_session_amount), por isso não vem livre de quem vende.
 -- Security invoker: o pack lido é o que a RLS de quem vende deixa ver.
 -- ---------------------------------------------------------------------------
 create or replace function app.sales_check_pack()
@@ -75,7 +77,8 @@ begin
   if not found or v_pack.sessions <> new.quantity then
     raise exception using errcode = '23514', message = 'pack_mismatch';
   end if;
-  if new.total_cents <> v_pack.total_cents or new.discount_cents <> 0 then
+  if new.total_cents <> v_pack.total_cents or new.discount_cents <> 0
+     or new.unit_price_cents is distinct from new.total_cents / new.quantity then
     raise exception using errcode = '23514', message = 'pack_price_mismatch';
   end if;
   return new;

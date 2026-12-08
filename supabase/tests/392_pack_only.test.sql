@@ -4,6 +4,8 @@
 --  - save_service com pacote exige >= 1 pack ativo (package_needs_pack), não lê nem apaga as
 --    faixas antigas e grava package_discount_enabled = false;
 --  - venda de pacote nova: pack_required, pack_mismatch, pack_price_mismatch (só no insert);
+--    unit_price_cents diferente de floor(total / sessões) também é pack_price_mismatch;
+--  - depois do ajuste, cada sessão marcada cobra a unidade ajustada, nunca mais do que falta;
 --  - app.sale_session_amount: a última sessão da venda por atendimento leva os centavos;
 --  - o ajuste da venda mantém o total exato, o último pendente leva a sobra;
 --  - 1.33 parte 2: o valor do pack é só o do serviço (preço por profissional não vale);
@@ -13,7 +15,7 @@
 -- public.sales.sales_check_pack só para criar "venda antiga" (sem pack): o nome do gatilho tem de
 -- continuar o mesmo.
 begin;
-select plan(66);
+select plan(109);
 
 -- 1.27: este teste não é sobre o motivo. Quem muda para Falta ou Desmarcado sem um recebe "Outro".
 create function pg_temp.fill_reason() returns trigger
@@ -216,6 +218,20 @@ create function pg_temp.pay_first(p_sale uuid) returns void language sql securit
                   where e2.sale_id = p_sale order by a.starts_at, e2.id limit 1)
 $$;
 grant execute on function pg_temp.pay_first(uuid) to authenticated;
+
+-- Marca como pagas todas as cobranças de sessão que a venda tem agora.
+create function pg_temp.pay_all(p_sale uuid) returns void language sql security definer as $$
+  update public.finance_entries e set status = 'paid', paid_at = now(), paid_method = 'cash'
+   where e.sale_id = p_sale and e.appointment_id is not null
+$$;
+grant execute on function pg_temp.pay_all(uuid) to authenticated;
+
+-- Altera à mão (como dono) o valor da cobrança de um atendimento.
+create function pg_temp.set_entry(p_appt uuid, p_amount bigint) returns void
+language sql security definer as $$
+  update public.finance_entries e set amount_cents = p_amount where e.appointment_id = p_appt
+$$;
+grant execute on function pg_temp.set_entry(uuid, bigint) to authenticated;
 
 -- Versão da venda vista pela tela.
 create function pg_temp.ver(p_sale uuid) returns timestamptz language sql security definer as $$
@@ -466,6 +482,132 @@ select lives_ok($$ select pg_temp.mk_range(33, 36, 'a2', '02', pg_temp.k('S4')) 
   'marcar as quatro sessões que faltavam');
 select is(pg_temp.entries_sum(pg_temp.k('S4')), 50004::bigint,
   'as seis cobranças somam exatamente o total (a última leva a sobra)');
+
+-- ===========================================================================
+-- Depois do ajuste, a sessão marcada cobra a unidade ajustada (não floor(total / sessões))
+-- ===========================================================================
+-- a) 500,00 em 6, três pagas (3 x 83,33), total 260,00: restam 3,33, 3,33 e 3,35.
+select lives_ok($$ insert into keep select 'S5', pg_temp.reg('20', 'a2', 6, 50000,
+    jsonb_build_object('service_pack_id', pg_temp.pack('a2', 6))) $$,
+  'a) venda de 500 € em 6 sessões');
+select lives_ok($$ select pg_temp.mk_range(41, 43, 'a2', '02', pg_temp.k('S5')) $$,
+  'a) três sessões marcadas');
+select pg_temp.pay_all(pg_temp.k('S5'));
+select lives_ok(
+  $$ select public.adjust_sale(pg_temp.org('a'), pg_temp.k('S5'), 26000, null,
+       'Acordo com o paciente', pg_temp.ver(pg_temp.k('S5'))) $$,
+  'a) total ajustado para 260,00');
+select is(pg_temp.amounts(pg_temp.k('S5')),
+  row(50000::bigint, 24000::bigint, 26000::bigint, 333::bigint)::text,
+  'a) a unidade da venda passa a 3,33');
+select lives_ok($$ select pg_temp.mk_range(44, 44, 'a2', '02', pg_temp.k('S5')) $$, 'a) quarta sessão');
+select is(pg_temp.entries(pg_temp.k('S5')), '8333,8333,8333,333', 'a) a quarta cobra 3,33');
+select lives_ok($$ select pg_temp.mk_range(45, 45, 'a2', '02', pg_temp.k('S5')) $$, 'a) quinta sessão');
+select is(pg_temp.entries(pg_temp.k('S5')), '8333,8333,8333,333,333', 'a) a quinta cobra 3,33');
+select lives_ok($$ select pg_temp.mk_range(46, 46, 'a2', '02', pg_temp.k('S5')) $$, 'a) sexta sessão');
+select is(pg_temp.entries(pg_temp.k('S5')), '8333,8333,8333,333,333,335', 'a) a sexta cobra 3,35');
+select is(pg_temp.entries_sum(pg_temp.k('S5')), 26000::bigint, 'a) as seis somam 260,00');
+
+-- b) duas pagas, total reduzido para 300,00: (300,00 - 166,66) / 4 = 33,33 e a última 33,35.
+select lives_ok($$ insert into keep select 'S6', pg_temp.reg('21', 'a2', 6, 50000,
+    jsonb_build_object('service_pack_id', pg_temp.pack('a2', 6))) $$,
+  'b) venda de 500 € em 6 sessões');
+select lives_ok($$ select pg_temp.mk_range(51, 52, 'a2', '02', pg_temp.k('S6')) $$,
+  'b) duas sessões marcadas');
+select pg_temp.pay_all(pg_temp.k('S6'));
+select lives_ok(
+  $$ select public.adjust_sale(pg_temp.org('a'), pg_temp.k('S6'), 30000, null,
+       'Acordo com o paciente', pg_temp.ver(pg_temp.k('S6'))) $$,
+  'b) total reduzido para 300,00');
+select lives_ok($$ select pg_temp.mk_range(53, 56, 'a2', '02', pg_temp.k('S6')) $$,
+  'b) marcar as quatro que faltam');
+select is(pg_temp.entries(pg_temp.k('S6')), '8333,8333,3333,3333,3333,3335',
+  'b) cada sessão nova cobra 33,33 e a última 33,35: nenhuma negativa nem de graça');
+select is(pg_temp.entries_sum(pg_temp.k('S6')), 30000::bigint, 'b) a soma é 300,00');
+
+-- c) duas pagas, total aumentado para 600,00: (600,00 - 166,66) / 4 = 108,33 e a última 108,35.
+select lives_ok($$ insert into keep select 'S7', pg_temp.reg('22', 'a2', 6, 50000,
+    jsonb_build_object('service_pack_id', pg_temp.pack('a2', 6))) $$,
+  'c) venda de 500 € em 6 sessões');
+select lives_ok($$ select pg_temp.mk_range(61, 62, 'a2', '02', pg_temp.k('S7')) $$,
+  'c) duas sessões marcadas');
+select pg_temp.pay_all(pg_temp.k('S7'));
+select lives_ok(
+  $$ select public.adjust_sale(pg_temp.org('a'), pg_temp.k('S7'), 60000, null,
+       'Acordo com o paciente', pg_temp.ver(pg_temp.k('S7'))) $$,
+  'c) total aumentado para 600,00');
+select lives_ok($$ select pg_temp.mk_range(63, 66, 'a2', '02', pg_temp.k('S7')) $$,
+  'c) marcar as quatro que faltam');
+select is(pg_temp.entries(pg_temp.k('S7')), '8333,8333,10833,10833,10833,10835',
+  'c) cada sessão nova cobra 108,33 e a última 108,35');
+select is(pg_temp.entries_sum(pg_temp.k('S7')), 60000::bigint, 'c) a soma é 600,00');
+
+-- d) ajuste para 300,00 (unidade 33,33) e depois só as sessões, de 6 para 8: total 366,66.
+select lives_ok($$ insert into keep select 'S8', pg_temp.reg('23', 'a2', 6, 50000,
+    jsonb_build_object('service_pack_id', pg_temp.pack('a2', 6))) $$,
+  'd) venda de 500 € em 6 sessões');
+select lives_ok($$ select pg_temp.mk_range(71, 72, 'a2', '02', pg_temp.k('S8')) $$,
+  'd) duas sessões marcadas');
+select pg_temp.pay_all(pg_temp.k('S8'));
+select lives_ok(
+  $$ select public.adjust_sale(pg_temp.org('a'), pg_temp.k('S8'), 30000, null,
+       'Acordo com o paciente', pg_temp.ver(pg_temp.k('S8'))) $$,
+  'd) total reduzido para 300,00');
+select lives_ok(
+  $$ select public.adjust_sale(pg_temp.org('a'), pg_temp.k('S8'), null, 8,
+       'Mais duas sessões', pg_temp.ver(pg_temp.k('S8'))) $$,
+  'd) só as sessões mudam, para 8');
+select is(
+  (select row(a.total_cents, a.unit_price_cents)::text
+     from public.sale_amounts(pg_temp.org('a'), pg_temp.k('S8')) a),
+  row(36666::bigint, 3333::bigint)::text, 'd) total 366,66 e unidade 33,33');
+select lives_ok($$ select pg_temp.mk_range(73, 78, 'a2', '02', pg_temp.k('S8')) $$,
+  'd) marcar as seis que faltam');
+select is(pg_temp.entries(pg_temp.k('S8')), '8333,8333,3333,3333,3333,3333,3333,3335',
+  'd) cada sessão nova cobra 33,33 e a última 33,35');
+select is(pg_temp.entries_sum(pg_temp.k('S8')), 36666::bigint, 'd) a soma é 366,66');
+
+-- e) uma cobrança alterada à mão para 400,00: faltam só 16,67, mesmo não sendo a última sessão.
+select lives_ok($$ insert into keep select 'S9', pg_temp.reg('24', 'a2', 6, 50000,
+    jsonb_build_object('service_pack_id', pg_temp.pack('a2', 6))) $$,
+  'e) venda de 500 € em 6 sessões');
+select lives_ok($$ select pg_temp.mk_range(81, 82, 'a2', '02', pg_temp.k('S9')) $$,
+  'e) duas sessões marcadas');
+select pg_temp.set_entry(pg_temp.appt(81), 40000);
+select is(pg_temp.entries(pg_temp.k('S9')), '40000,8333', 'e) a primeira cobrança foi alterada à mão');
+select lives_ok($$ select pg_temp.mk_range(83, 83, 'a2', '02', pg_temp.k('S9')) $$, 'e) terceira sessão');
+select is(pg_temp.entries(pg_temp.k('S9')), '40000,8333,1667',
+  'e) a terceira cobra só o que falta (16,67), não 83,33');
+select lives_ok($$ select pg_temp.mk_range(84, 86, 'a2', '02', pg_temp.k('S9')) $$,
+  'e) marcar as três que faltam');
+select is(pg_temp.entries(pg_temp.k('S9')), '40000,8333,1667',
+  'e) com o total já lançado, as seguintes não lançam nada (nem negativo)');
+select is(pg_temp.entries_sum(pg_temp.k('S9')), 50000::bigint, 'e) a soma não passa de 500,00');
+
+-- f) na criação, o valor da sessão do pacote é floor(total / sessões).
+select throws_like(
+  $$ select pg_temp.reg('25', 'a2', 6, 50000, jsonb_build_object('service_pack_id', pg_temp.pack('a2', 6),
+       'unit_price_cents', 50000)) $$,
+  '%pack_price_mismatch%', 'f) register_sale com a sessão valendo o pacote inteiro é recusado');
+select throws_like(
+  $$ select pg_temp.reg('26', 'a2', 6, 50000, jsonb_build_object('service_pack_id', pg_temp.pack('a2', 6),
+       'unit_price_cents', 8334)) $$,
+  '%pack_price_mismatch%', 'f) um centavo acima de floor(total / sessões) é recusado');
+select throws_like(
+  $$ select pg_temp.reg('27', 'a2', 6, 50000, jsonb_build_object('service_pack_id', pg_temp.pack('a2', 6),
+       'unit_price_cents', 8332)) $$,
+  '%pack_price_mismatch%', 'f) um centavo abaixo é recusado');
+reset role;
+select throws_like(
+  $$ insert into public.sales (organization_id, patient_id, service_id, service_pack_id, kind, quantity,
+         full_price_cents, discount_cents, total_cents, unit_price_cents, payment_mode, sold_on,
+         client_request_id)
+     values (pg_temp.org('a'), 'f3920000-0000-4000-8000-0000000000a1', pg_temp.svc('a2'),
+         pg_temp.pack('a2', 6), 'package', 6, 50000, 0, 50000, 100, 'per_session', '2030-06-03',
+         'ce392000-0000-4000-8000-0000000000f3') $$,
+  '%pack_price_mismatch%', 'f) o insert direto na tabela também é recusado');
+select pg_temp.act_as('01');
+set local role authenticated;
 
 -- ===========================================================================
 -- Sem o teto "pack <= avulso x sessões"; faixas antigas ficam guardadas
