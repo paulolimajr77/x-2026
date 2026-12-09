@@ -115,7 +115,7 @@ export function EntryPanel({
   money: format,
   canManageCategories,
   canPickPatient,
-  forSale,
+  onViewSale,
   onClose,
 }: {
   kind: EntryKind
@@ -127,8 +127,8 @@ export function EntryPanel({
   money: Money
   canManageCategories: boolean
   canPickPatient: boolean
-  /** "Novo lançamento" do painel da venda (1.29): paciente e venda fixos, descrição sugerida. */
-  forSale?: { saleId: string; patientId: string; patientName: string; description: string }
+  /** Abre a venda de uma parcela (o valor dela só muda pelo ajuste da venda). */
+  onViewSale?: (saleId: string) => void
   onClose: () => void
 }) {
   const t = useTranslations('finance')
@@ -199,6 +199,7 @@ export function EntryPanel({
   }
 
   const installments = recurrence === 'installments'
+  const saleId = entry?.saleId ?? null
   const total = parseMoneyInput(amount, format.locale)
   const parts = Number(count)
   const preview =
@@ -243,15 +244,7 @@ export function EntryPanel({
             <Alert>{t('panel.partOfRecurrence')}</Alert>
           ) : null}
 
-          {forSale && !entry ? (
-            <>
-              <input type="hidden" name="patient_id" value={forSale.patientId} />
-              <input type="hidden" name="sale_id" value={forSale.saleId} />
-              <p className="text-sm" data-testid="entry-for-sale">
-                {t('panel.forSale', { patient: forSale.patientName })}
-              </p>
-            </>
-          ) : income ? (
+          {income ? (
             canPickPatient ? (
               <PatientPicker
                 name="patient_id"
@@ -276,11 +269,7 @@ export function EntryPanel({
           )}
 
           {field('description', t('panel.description'), (props) => (
-            <Input
-              {...props}
-              maxLength={DESCRIPTION_MAX}
-              defaultValue={entry?.description ?? forSale?.description ?? ''}
-            />
+            <Input {...props} maxLength={DESCRIPTION_MAX} defaultValue={entry?.description ?? ''} />
           ))}
 
           {field(
@@ -292,8 +281,19 @@ export function EntryPanel({
                 inputMode="decimal"
                 autoComplete="off"
                 value={amount}
+                readOnly={saleId !== null}
                 onChange={(e) => setAmount(e.target.value)}
               />
+            ),
+            saleId === null ? undefined : (
+              <>
+                {t('panel.saleLocked')}
+                {onViewSale ? (
+                  <Button type="button" variant="link" onClick={() => onViewSale(saleId)}>
+                    {t('item.viewSale')}
+                  </Button>
+                ) : null}
+              </>
             ),
           )}
 

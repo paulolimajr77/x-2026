@@ -15,7 +15,6 @@ import {
 } from './action-helpers'
 import { courtesyRefused } from './charge'
 import type { MoveTarget } from './grid-move'
-import { readTablePrice } from './price-read'
 import { localParts } from './range'
 import { readAppointmentEditForm, type AppointmentState } from './schema'
 import { loadSlotContext } from './slot-context'
@@ -100,16 +99,12 @@ export async function updateAppointment(
   } else if (input.charge === 'pending') {
     charge = { charge_kind: 'pending', price_cents: null, sale_id: null }
   } else {
-    // Campo vazio no mesmo avulso (mesmo serviço e profissional): o preço gravado fica (um preço
-    // já justificado não some ao mudar só a hora). Senão vale o de tabela; diferente dele, só
+    // Campo vazio no mesmo avulso (mesmo serviço): o preço gravado fica (um preço já justificado
+    // não some ao mudar a hora ou o profissional, 1.41-1). Senão vale o de tabela; diferente dele, só
     // com a permissão e a justificativa (1.32-I). O preço não é lido nem regravado (as colunas
     // não são legíveis pela API, 1.32c): fora do update, o banco mantém o gravado; avulso
     // sempre tem preço (check do banco: single = price_cents não nulo).
-    const keeps =
-      input.priceCents === null &&
-      sameService &&
-      input.professionalId === current.professional_user_id &&
-      current.charge_kind === 'single'
+    const keeps = input.priceCents === null && sameService && current.charge_kind === 'single'
     if (keeps) {
       charge = { charge_kind: 'single', sale_id: null }
     } else {
@@ -217,8 +212,7 @@ const moveSchema = z.object({
 
 /**
  * Remarcar arrastando ou pelo teclado: muda só o início, o profissional ou a sala. A cobrança não
- * é tocada, com uma exceção (1.32-F): avulso que troca de profissional passa ao preço de tabela do
- * novo profissional, sem justificativa (arrastar não é alterar preço). Mesmas travas da edição:
+ * é tocada (trocar profissional ou horário não mexe no preço, 1.41-1). Mesmas travas da edição:
  * updated_at que a tela viu, avisos do horário e o banco.
  */
 export async function moveAppointment(
@@ -267,16 +261,9 @@ export async function moveAppointment(
   }
   const professionalId = input.professionalId ?? current.professional_user_id
   const swapped = professionalId !== current.professional_user_id
-  let price: { price_cents: number; price_note: null } | null = null
-  if (swapped && current.charge_kind === 'single') {
-    const table = await readTablePrice(client, org.id, current.service_id)
-    if (!table.ok) return stop(dbKey(table.error, org.id))
-    if (table.cents === null || table.cents <= 0) return stop('invalidPrice')
-    price = { price_cents: table.cents, price_note: null }
-  }
   const changes = {
     ...(moved ? { starts_at: startsAt.toISOString() } : {}),
-    ...(swapped ? { professional_user_id: professionalId, ...price } : {}),
+    ...(swapped ? { professional_user_id: professionalId } : {}),
     ...(input.roomId && input.roomId !== current.room_id ? { room_id: input.roomId } : {}),
   }
   if (Object.keys(changes).length === 0) return { ok: true, error: null, issues: [] }

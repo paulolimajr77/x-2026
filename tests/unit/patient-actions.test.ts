@@ -26,6 +26,8 @@ const db = vi.hoisted(() => ({
   updateRows: [{ id: 'c0000000-0000-4000-8000-00000000000c' }] as { id: string }[],
   updateError: null as null | { code: string; message: string },
   updateEq: [] as [string, unknown][],
+  // 1.41-6: a releitura depois de 0 linhas gravadas diz se o paciente ainda existe na clínica.
+  stillThere: false,
 }))
 
 vi.mock('@/lib/tenancy/active-org', () => ({
@@ -45,16 +47,27 @@ vi.mock('@/lib/supabase/server', () => ({
   createAuditedServerClient: async () => ({
     rpc: db.rpc,
     from: () => ({
-      select: () => ({
-        eq: () => ({
-          in: (_: string, ids: string[]) => ({
-            is: async () => {
-              db.asked(ids)
-              return { data: db.holders.filter((h) => ids.includes(h.id)), error: null }
-            },
+      select: () => {
+        const reread: Record<string, unknown> = {
+          eq: () => reread,
+          is: () => reread,
+          maybeSingle: async () => ({
+            data: db.stillThere ? { id: 'c0000000-0000-4000-8000-00000000000c' } : null,
+            error: null,
           }),
-        }),
-      }),
+        }
+        return {
+          eq: () => ({
+            ...reread,
+            in: (_: string, ids: string[]) => ({
+              is: async () => {
+                db.asked(ids)
+                return { data: db.holders.filter((h) => ids.includes(h.id)), error: null }
+              },
+            }),
+          }),
+        }
+      },
       insert: (row: unknown) => {
         db.insert(row)
         return Promise.resolve({ error: db.insertError })
@@ -105,6 +118,7 @@ beforeEach(() => {
   db.updateRows = [{ id: 'c0000000-0000-4000-8000-00000000000c' }]
   db.updateError = null
   db.updateEq = []
+  db.stillThere = false
   db.rpc.mockImplementation(async () => ({ data: db.found, error: null }))
 })
 
@@ -310,6 +324,20 @@ describe('updatePatient', () => {
     )
     expect(result.error).toBe('notFound')
   })
+
+  // 1.41-6: 0 linhas com a versão velha, paciente ainda lá = outra pessoa mexeu: "o cadastro mudou".
+  it('versão velha (o paciente existe, 0 linhas gravadas) vira patientChanged', async () => {
+    db.denied = []
+    db.updateRows = []
+    db.stillThere = true
+    const result = await updatePatient(
+      ORG2,
+      ID,
+      INITIAL_PATIENT_STATE,
+      form({ updated_at: '2026-01-01T00:00:00Z' }),
+    )
+    expect(result.error).toBe('patientChanged')
+  })
 })
 
 describe('setPatientStatus', () => {
@@ -335,6 +363,13 @@ describe('setPatientStatus', () => {
     db.updateRows = []
     const result = await setPatientStatus(ORG2, ID, 'inactive', '2026-01-01T00:00:00Z')
     expect(result.error).toBe('notFound')
+  })
+  it('versão velha (o paciente existe, 0 linhas gravadas) vira patientChanged', async () => {
+    db.denied = []
+    db.updateRows = []
+    db.stillThere = true
+    const result = await setPatientStatus(ORG2, ID, 'inactive', '2026-01-01T00:00:00Z')
+    expect(result.error).toBe('patientChanged')
   })
 })
 
@@ -367,6 +402,13 @@ describe('archivePatient', () => {
     db.updateRows = []
     const result = await archivePatient(ORG2, ID, '2026-01-01T00:00:00Z')
     expect(result.error).toBe('notFound')
+  })
+  it('versão velha (o paciente existe, 0 linhas gravadas) vira patientChanged', async () => {
+    db.denied = []
+    db.updateRows = []
+    db.stillThere = true
+    const result = await archivePatient(ORG2, ID, '2026-01-01T00:00:00Z')
+    expect(result.error).toBe('patientChanged')
   })
 })
 

@@ -25,7 +25,7 @@ type PgError = { code?: string; message: string }
 function mapError(error: PgError, orgId: string): HoursFormState {
   if (error.code === '23505') return fail('duplicate')
   if (error.code === '42501') return fail('forbidden')
-  if (error.code === '23514') return fail('invalidValue')
+  if (error.code === '23514' || error.code === '22023') return fail('invalidValue')
   logError(error, { route: '/configuracoes/horarios', orgId })
   return fail('generic')
 }
@@ -51,16 +51,12 @@ export async function saveBusinessHours(
   const parsed = parseHoursForm(form)
   if (!parsed.ok) return fail('invalidValue', parsed.fieldErrors)
 
-  for (const day of parsed.days) {
-    const { data, error } = await ctx.client
-      .from('business_hours')
-      .update({ is_open: day.is_open, opens_at: day.opens_at, closes_at: day.closes_at })
-      .eq('organization_id', ctx.org.id)
-      .eq('weekday', day.weekday)
-      .select('weekday')
-    if (error) return mapError(error, ctx.org.id)
-    if (!data || data.length !== 1) return fail('forbidden')
-  }
+  // Os 7 dias numa chamada só: ou grava todos, ou nenhum.
+  const { error } = await ctx.client.rpc('save_business_hours', {
+    p_org: ctx.org.id,
+    p_days: parsed.days,
+  })
+  if (error) return mapError(error, ctx.org.id)
   revalidatePath('/configuracoes/horarios')
   return done
 }

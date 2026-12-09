@@ -1,6 +1,5 @@
 // A venda no painel (doc 12 §4c): o que a tela guarda enquanto a pessoa preenche e como isso vira
 // a lista de atendimentos e o pedido de prévia. Módulo puro (sem React): serve à tela e aos testes.
-import { localParts } from '@/lib/agenda/range'
 import { buildSalePayload, SalePayloadError, type NewSaleInput, type SaleContext } from './payload'
 import type { SalePayload, SaleService, PlanTerm } from './payload'
 import type { ServicePack } from '@/lib/services/packs'
@@ -54,12 +53,26 @@ export function generateSlots(
     }))
   if (usable.length === 0 || count < 1) return []
   return weeklySlots(usable, startDay, count, tz)
-    .map((slot) => {
-      const { day, minutes } = localParts(slot.startsAt, tz)
-      const time = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
-      return { day, time, professionalId: slot.professionalId, roomId: slot.roomId ?? '' }
-    })
+    .map((slot) => ({
+      day: slot.day,
+      time: slot.time,
+      professionalId: slot.professionalId,
+      roomId: slot.roomId ?? '',
+    }))
     .filter((slot) => periodEnd === null || slot.day <= periodEnd)
+}
+
+/** Dia e hora completos, mas essa hora não existe nesse dia (mudança de hora): a linha avisa e não grava. */
+export function slotHourMissing(slot: SlotDraft, tz: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(slot.day) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(slot.time)) {
+    return false
+  }
+  try {
+    localInstant(slot.day, slot.time, tz)
+    return false
+  } catch {
+    return true
+  }
 }
 
 /** O atendimento da lista como o servidor o recebe; nulo se o dia ou a hora estão incompletos. */

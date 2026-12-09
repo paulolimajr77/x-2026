@@ -1,8 +1,7 @@
 'use client'
 // Painel lateral da venda (1.20, ampliado na 1.29). Abre pela lista de vendas e pela ficha do
 // paciente. Topo: falta receber, recebido, total (lápis) e atendimentos restantes (lápis). Abas:
-// Atendimentos (abre o atendimento; "Novo atendimento"), Pagamentos (abre o lançamento; "Novo
-// lançamento"), Resumo (os dados e a edição de responsável e validade) e
+// Atendimentos (abre o atendimento; "Novo atendimento"), Pagamentos (abre o lançamento), Resumo (os dados e a edição de responsável e validade) e
 // Histórico (os ajustes). Rodapé: "Agendar" e "Registrar <valor>". Menu "…": Imprimir, Ver
 // paciente e Cancelar venda. As cobranças vêm de public.sale_installments
 // (sem nome do paciente nem total; valor só com sales.finance_view). O paciente segue o que a
@@ -14,7 +13,6 @@ import { useEffect, useState, useTransition } from 'react'
 import { AppointmentPanel } from '@/components/agenda/appointment-panel'
 import { SchedulePanel } from '@/components/agenda/schedule-panel'
 import { EntryLauncher } from '@/components/finance/entry-launcher'
-import { EntryPanel } from '@/components/finance/entry-panel'
 import { fullDay, money, type Money } from '@/components/finance/shared'
 import { keepValues } from '@/components/forms/keep-values'
 import { MoreMenu, type MoreMenuItem } from '@/components/layout/MoreMenu'
@@ -27,7 +25,6 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
 import { formatInstant } from '@/lib/dates'
-import { getNewEntryOptions, type NewEntryOptions } from '@/lib/finance/entry-panel-actions'
 import { getSalePanelData, updateSaleDetails, type SalePanelResult } from '@/lib/sales/list-actions'
 import { saleNumbers } from '@/lib/sales/sale-numbers'
 import { AdjustSaleDialog } from './adjust-sale-dialog'
@@ -103,7 +100,6 @@ function Figure({
 type Sub =
   | { kind: 'adjust'; field: 'total' | 'quantity' }
   | { kind: 'entry'; entryId: string; mode: 'open' | 'pay' }
-  | { kind: 'newEntry'; options: NewEntryOptions }
   | { kind: 'appointment'; id: string }
   | { kind: 'schedule' }
   | { kind: 'cancel' }
@@ -147,7 +143,6 @@ export function SalePanel({
   const [notice, setNotice] = useState<'adjusted' | null>(null)
   const [editError, setEditError] = useState<string | null>(null)
   const [editSaved, setEditSaved] = useState(false)
-  const [entryError, setEntryError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
   useEffect(() => {
@@ -210,15 +205,6 @@ export function SalePanel({
       } else {
         setEditError(result.error)
       }
-    })
-  }
-
-  const openNewEntry = () => {
-    setEntryError(null)
-    startTransition(async () => {
-      const result = await getNewEntryOptions(clinic)
-      if (result.ok) setSub({ kind: 'newEntry', options: result.data })
-      else setEntryError(result.error)
     })
   }
 
@@ -330,13 +316,6 @@ export function SalePanel({
               {t('panel.adjusted')}
             </Alert>
           ) : null}
-          {entryError ? (
-            <Alert variant="danger" role="alert">
-              {tf.has(`errors.${entryError}` as never)
-                ? tf(`errors.${entryError}` as never)
-                : tf('errors.generic')}
-            </Alert>
-          ) : null}
 
           <Tabs value={tab} onValueChange={setTab}>
             <TabsList className="max-w-full flex-wrap">
@@ -432,17 +411,6 @@ export function SalePanel({
                     )
                   })}
                 </ul>
-              ) : null}
-              {detail?.canCreateEntry && patientLabel ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="self-start"
-                  disabled={pending}
-                  onClick={openNewEntry}
-                >
-                  {t('panel.newEntry')}
-                </Button>
               ) : null}
             </TabsContent>
 
@@ -643,26 +611,6 @@ export function SalePanel({
 
       {sub?.kind === 'entry' ? (
         <EntryLauncher entryId={sub.entryId} mode={sub.mode} onClose={closeSub} />
-      ) : null}
-
-      {sub?.kind === 'newEntry' && patientLabel ? (
-        <EntryPanel
-          kind="income"
-          entry={null}
-          categories={sub.options.categories}
-          methods={sub.options.methods}
-          today={sub.options.today}
-          money={sub.options.money as Money}
-          canManageCategories={false}
-          canPickPatient={false}
-          forSale={{
-            saleId: sale.saleId,
-            patientId: patientLabel.id,
-            patientName: patientLabel.full_name,
-            description: sale.serviceName,
-          }}
-          onClose={closeSub}
-        />
       ) : null}
 
       {sub?.kind === 'appointment' ? (

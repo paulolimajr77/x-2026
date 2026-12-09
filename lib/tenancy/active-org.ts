@@ -9,7 +9,7 @@ import 'server-only'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { cookies } from 'next/headers'
 import { cache } from 'react'
-import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
 import { assertCookieSecret, signActiveOrgCookie, verifyActiveOrgCookie } from './cookie'
 
 export const ACTIVE_ORG_COOKIE = 'active_org'
@@ -26,7 +26,7 @@ export type ActiveOrg = {
 }
 
 /** Cliente com a sessão do usuário (nunca service_role: a RLS e o auth.uid() decidem). */
-export type ActiveOrgDb = Pick<AppSupabaseClient, 'auth' | 'from'>
+export type ActiveOrgDb = Pick<AppSupabaseClient, 'from'>
 
 export type ActiveOrgCookieOptions = {
   httpOnly: boolean
@@ -95,10 +95,8 @@ export async function listActiveOrgs(db: ActiveOrgDb, userId: string): Promise<A
   return orgs
 }
 
-async function sessionUserId(db: ActiveOrgDb): Promise<string | null> {
-  const { data, error } = await db.auth.getUser()
-  if (error || !data.user) return null
-  return data.user.id
+async function sessionUserId(): Promise<string | null> {
+  return (await getSessionUser())?.id ?? null
 }
 
 /** Tenta gravar; em Server Component o Next não deixa (a próxima ação ou rota regrava). */
@@ -114,7 +112,7 @@ function tryWrite(store: ActiveOrgCookieStore, value: string | null): void {
 /** Núcleo de getActiveOrg, com dependências injetáveis (testes unitários). */
 export async function loadActiveOrg(deps: ActiveOrgDeps): Promise<ActiveOrg | null> {
   assertCookieSecret(deps.secret)
-  const userId = await sessionUserId(deps.db)
+  const userId = await sessionUserId()
   if (!userId) return null
 
   const orgs = await listActiveOrgs(deps.db, userId)
@@ -140,7 +138,7 @@ export async function loadActiveOrg(deps: ActiveOrgDeps): Promise<ActiveOrg | nu
 export async function applyActiveOrgChoice(deps: ActiveOrgDeps, orgId: string): Promise<ActiveOrg> {
   assertCookieSecret(deps.secret)
   if (typeof orgId !== 'string' || !UUID_RE.test(orgId)) throw new Error('invalid_org')
-  const userId = await sessionUserId(deps.db)
+  const userId = await sessionUserId()
   if (!userId) throw new Error('invalid_org')
   const org = (await listActiveOrgs(deps.db, userId)).find((o) => o.id === orgId)
   if (!org) throw new Error('invalid_org')
@@ -168,7 +166,7 @@ export const getActiveOrg = cache(async (): Promise<ActiveOrg | null> => {
 /** Todas as clínicas ativas do usuário da sessão (para o seletor de clínica). */
 export const getUserOrgs = cache(async (): Promise<ActiveOrg[]> => {
   const deps = await realDeps()
-  const userId = await sessionUserId(deps.db)
+  const userId = await sessionUserId()
   if (!userId) return []
   return listActiveOrgs(deps.db, userId)
 })

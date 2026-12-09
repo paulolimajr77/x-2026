@@ -1,6 +1,5 @@
 import 'server-only'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
-import { tablePrice } from './price'
 
 /** Preço de tabela do avulso do serviço (1.32-I; sem preço por profissional), lido do banco. */
 export async function readTablePrice(
@@ -19,8 +18,6 @@ export async function readTablePrice(
   if (service.error) return { ok: false, error: service.error }
   return {
     ok: true,
-    cents: tablePrice({
-      servicePriceCents: (service.data?.single_price_cents as number | null) ?? null,
-    }),
+    cents: service.data?.single_price_cents ?? null,
   }
 }

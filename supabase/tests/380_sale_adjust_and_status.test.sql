@@ -380,19 +380,20 @@ select is(
   'parcelas da venda com o id de cada lançamento');
 reset role;
 
--- "Novo lançamento" no painel da venda: só do mesmo paciente e em venda ativa.
+-- Parcela presa a uma venda só nasce pela venda (registrar ou ajustar): pela API (insert direto ou
+-- create_finance_entries, que roda como quem chama) é recusada, seja qual for o paciente ou a venda.
 insert into public.patients (id, organization_id, full_name) values
   ('f3800000-0000-4000-8000-0000000000a2', 'a3800000-0000-4000-8000-00000000000a', 'Outro Paciente');
 select pg_temp.act_as('1');
 set local role authenticated;
-select lives_ok(
+select throws_like(
   $$insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date,
       category_id, patient_id, sale_id)
     values (pg_temp.a(), 'income', 'Sessão extra', 1500, '2030-07-10',
       (select c.id from public.finance_categories c where c.organization_id = pg_temp.a()
         and c.kind = 'income' and c.default_key = 'sales'),
       'f3800000-0000-4000-8000-0000000000a1', pg_temp.sid('01'))$$,
-  'lançamento novo ligado à venda do mesmo paciente');
+  '%sale_entry_locked%', 'lançamento novo ligado à venda do mesmo paciente é recusado pela API');
 select throws_like(
   $$insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date,
       category_id, patient_id, sale_id)
@@ -400,7 +401,7 @@ select throws_like(
       (select c.id from public.finance_categories c where c.organization_id = pg_temp.a()
         and c.kind = 'income' and c.default_key = 'sales'),
       'f3800000-0000-4000-8000-0000000000a2', pg_temp.sid('01'))$$,
-  '%sale_patient_mismatch%', 'lançamento de outro paciente não entra na venda');
+  '%sale_entry_locked%', 'lançamento de outro paciente também não entra na venda');
 select throws_like(
   $$insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date,
       category_id, patient_id, sale_id)
@@ -408,8 +409,8 @@ select throws_like(
       (select c.id from public.finance_categories c where c.organization_id = pg_temp.a()
         and c.kind = 'income' and c.default_key = 'sales'),
       'f3800000-0000-4000-8000-0000000000a1', pg_temp.sid('04'))$$,
-  '%sale_cancelled%', 'venda cancelada não recebe lançamento novo');
-select lives_ok(
+  '%sale_entry_locked%', 'venda cancelada não recebe lançamento novo');
+select throws_like(
   $$select public.create_finance_entries(pg_temp.a(),
      jsonb_build_array(jsonb_build_object('kind', 'income', 'description', 'Pela tela',
        'amount_cents', 900, 'due_date', '2030-07-11',
@@ -417,11 +418,11 @@ select lives_ok(
           and c.kind = 'income' and c.default_key = 'sales'),
        'patient_id', 'f3800000-0000-4000-8000-0000000000a1', 'sale_id', pg_temp.sid('01'))),
      'ce380000-0000-4000-8000-000000000001')$$,
-  'create_finance_entries aceita a venda ligada');
+  '%sale_entry_locked%', 'create_finance_entries recusa a venda ligada');
 select is(
-  (select e.sale_id from public.finance_entries e
+  (select count(*)::integer from public.finance_entries e
     where e.client_request_id = 'ce380000-0000-4000-8000-000000000001'),
-  pg_temp.sid('01'), 'e grava a venda no lançamento');
+  0, 'e nada é gravado');
 reset role;
 
 -- ---------------------------------------------------------------------------

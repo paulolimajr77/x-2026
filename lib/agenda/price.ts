@@ -4,10 +4,6 @@
 
 export const PRICE_NOTE_MAX = 200
 
-export function tablePrice(input: { servicePriceCents: number | null }): number | null {
-  return input.servicePriceCents
-}
-
 export type PriceDecision =
   | { ok: true; priceCents: number; note: string | null }
   | { ok: false; error: 'priceNotAllowed' | 'priceNoteRequired' | 'invalidPrice' }

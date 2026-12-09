@@ -230,9 +230,12 @@ function buildAppointments(
   let list: AppointmentInput[] = input.appointments ?? []
   if (!input.appointments && input.schedule && input.schedule.length > 0) {
     const start = priced.periodStart ?? ctx.today
-    list = weeklySlots(input.schedule, start, priced.quantity, ctx.tz).filter(
-      (slot) =>
-        !priced.periodEnd || slot.startsAt.getTime() < nextDayStartMs(priced.periodEnd, ctx.tz),
+    // Hora que não existe (mudança de hora): sem instante, o atendimento não é gravado.
+    list = weeklySlots(input.schedule, start, priced.quantity, ctx.tz).flatMap((slot) =>
+      slot.startsAt &&
+      (!priced.periodEnd || slot.startsAt.getTime() < nextDayStartMs(priced.periodEnd, ctx.tz))
+        ? [{ ...slot, startsAt: slot.startsAt }]
+        : [],
     )
   }
   if (list.length > priced.quantity) return fail('appointments_exceed_quantity')

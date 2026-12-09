@@ -512,11 +512,15 @@ export type Database = {
           paid_by: string | null
           paid_method: string | null
           paid_origin: string | null
+          paid_recorded_at: string | null
           patient_id: string | null
           planned_method: string | null
           recurrence_group_id: string | null
           recurrence_interval: string | null
           recurrence_kind: string
+          reopen_reason: string | null
+          reopened_at: string | null
+          reopened_by: string | null
           request_seq: number | null
           sale_id: string | null
           status: string
@@ -544,11 +548,15 @@ export type Database = {
           paid_by?: string | null
           paid_method?: string | null
           paid_origin?: string | null
+          paid_recorded_at?: string | null
           patient_id?: string | null
           planned_method?: string | null
           recurrence_group_id?: string | null
           recurrence_interval?: string | null
           recurrence_kind?: string
+          reopen_reason?: string | null
+          reopened_at?: string | null
+          reopened_by?: string | null
           request_seq?: number | null
           sale_id?: string | null
           status?: string
@@ -575,11 +583,15 @@ export type Database = {
           paid_by?: string | null
           paid_method?: string | null
           paid_origin?: string | null
+          paid_recorded_at?: string | null
           patient_id?: string | null
           planned_method?: string | null
           recurrence_group_id?: string | null
           recurrence_interval?: string | null
           recurrence_kind?: string
+          reopen_reason?: string | null
+          reopened_at?: string | null
+          reopened_by?: string | null
           request_seq?: number | null
           sale_id?: string | null
           status?: string
@@ -885,17 +897,20 @@ export type Database = {
       }
       org_settings: {
         Row: {
+          entry_reopen_days: number
           hours_confirmed_at: string | null
           import_skipped_at: string | null
           organization_id: string
         }
         ComputedFields: never
         Insert: {
+          entry_reopen_days?: number
           hours_confirmed_at?: string | null
           import_skipped_at?: string | null
           organization_id: string
         }
         Update: {
+          entry_reopen_days?: number
           hours_confirmed_at?: string | null
           import_skipped_at?: string | null
           organization_id?: string
@@ -2336,7 +2351,7 @@ export type Database = {
         Returns: string
       }
       reopen_entry: {
-        Args: { p_entry_id: string; p_org: string; p_seen_updated_at: string }
+        Args: { p_entry_id: string; p_org: string; p_reason: string; p_seen_updated_at: string }
         Returns: undefined
       }
       return_queue: {
@@ -2474,6 +2489,7 @@ export type Database = {
           unscheduled_sessions: number
         }[]
       }
+      save_business_hours: { Args: { p_days: Json; p_org: string }; Returns: undefined }
       save_role: {
         Args: {
           p_audience: string
@@ -2518,6 +2534,7 @@ export type Database = {
         Args: { p_id: string; p_note: string; p_org: string; p_reason_id: string; p_status: string }
         Returns: undefined
       }
+      set_entry_reopen_days: { Args: { p_days: number; p_org: string }; Returns: undefined }
       set_my_membership_prefs: {
         Args: { p_agenda_color: string; p_agenda_default_view: string; p_org: string }
         Returns: undefined

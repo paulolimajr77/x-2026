@@ -1,12 +1,19 @@
 // "Agendar agora" da venda (doc 12 §4c): os horários fixos da semana viram uma lista de
 // atendimentos. Módulo puro. Dia da semana ISO (1 = segunda ... 7 = domingo); a hora é a do fuso
 // da clínica.
-import { TZDate } from '@date-fns/tz'
+import { toUtc } from '@/lib/agenda/time'
 import { isoWeekday } from '@/lib/clinic/holidays'
 import { addDaysTo } from '@/lib/finance/recurrence'
 
 export type WeeklyRule = { weekday: number; time: string; professionalId: string; roomId?: string }
-export type WeeklySlot = { startsAt: Date; professionalId: string; roomId?: string }
+/** `day` e `time` são do relógio da clínica; `startsAt` é nulo quando essa hora não existe (mudança de hora). */
+export type WeeklySlot = {
+  day: string
+  time: string
+  startsAt: Date | null
+  professionalId: string
+  roomId?: string
+}
 
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/
 
@@ -38,10 +45,10 @@ export function weeklySlots(
     const weekday = isoWeekday(day)
     for (const rule of byTime) {
       if (rule.weekday !== weekday || slots.length >= count) continue
-      const [y, m, d] = day.split('-').map(Number)
-      const [hh, mm] = rule.time.split(':').map(Number)
       slots.push({
-        startsAt: new Date(new TZDate(y, m - 1, d, hh, mm, tz).getTime()),
+        day,
+        time: rule.time,
+        startsAt: instantOrNull(day, rule.time, tz),
         professionalId: rule.professionalId,
         ...(rule.roomId ? { roomId: rule.roomId } : {}),
       })
@@ -50,11 +57,17 @@ export function weeklySlots(
   return slots
 }
 
-/** O instante em que o relógio da clínica marca `time` no dia civil `dayISO`. */
+function instantOrNull(day: string, time: string, tz: string): Date | null {
+  try {
+    return toUtc(day, time, tz)
+  } catch {
+    return null
+  }
+}
+
+/** O instante em que o relógio da clínica marca `time` no dia civil `dayISO`; lança `invalid_local_time` se não existe. */
 export function localInstant(dayISO: string, time: string, tz: string): Date {
   if (!TIME_RE.test(time)) throw new RangeError(`invalid_time: ${time}`)
   addDaysTo(dayISO, 0)
-  const [y, m, d] = dayISO.split('-').map(Number)
-  const [hh, mm] = time.split(':').map(Number)
-  return new Date(new TZDate(y, m - 1, d, hh, mm, tz).getTime())
+  return toUtc(dayISO, time, tz)
 }

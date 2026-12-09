@@ -32,6 +32,8 @@ import {
 
 export type EntryActions = {
   can: MenuPermissions
+  /** Prazo da clínica para voltar um recebimento a pendente; o Administrador reabre sempre. */
+  reopen: { days: number; admin: boolean }
   onEdit: (entry: FinanceEntry) => void
   onMarkPaid: (entry: FinanceEntry) => void
   onDelete: (entry: FinanceEntry) => void
@@ -97,9 +99,13 @@ function EntryItem({
       patientId: entry.patientId,
       saleId: entry.saleId,
     },
-    actions.can,
+    // Parcela de venda não se elimina aqui: some pelo ajuste ou pelo cancelamento da venda.
+    { ...actions.can, delete: actions.can.delete && entry.saleId === null },
     today,
   )
+  const sincePaid = entry.paidDay ? dueLabel(entry.paidDay, today) : null
+  const reopenClosed =
+    !actions.reopen.admin && sincePaid?.kind === 'overdue' && sincePaid.days > actions.reopen.days
 
   const render = (menuItem: MenuItem) => {
     switch (menuItem) {
@@ -140,7 +146,14 @@ function EntryItem({
           </DropdownMenuItem>
         )
       case 'reopen':
-        return (
+        return reopenClosed ? (
+          <div key={menuItem}>
+            <DropdownMenuItem disabled>{t('item.reopen')}</DropdownMenuItem>
+            <p className="max-w-56 px-2 pb-1.5 text-xs text-muted-foreground">
+              {t('reopen.windowClosed', { days: actions.reopen.days })}
+            </p>
+          </div>
+        ) : (
           <DropdownMenuItem key={menuItem} onSelect={() => actions.onReopen(entry)}>
             {t('item.reopen')}
           </DropdownMenuItem>

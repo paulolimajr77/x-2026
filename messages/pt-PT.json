@@ -968,7 +968,14 @@
       "forbidden": "Não tem permissão para alterar as formas de pagamento.",
       "invalid_payment_method": "Esta forma de pagamento não existe para o país da clínica.",
       "duplicate_name": "Já existe uma forma de pagamento com este nome.",
-      "invalid_name": "Escreva um nome com até 40 caracteres."
+      "invalid_name": "Escreva um nome com até 40 caracteres.",
+      "invalid_days": "Indique um prazo de 0 a 90 dias."
+    },
+    "reopenDays": {
+      "title": "Voltar um recebimento a pendente",
+      "label": "Prazo para reabrir um recebimento",
+      "hint": "Em dias, de 0 a 90. Depois do prazo, só o Administrador reabre. Padrão: 7.",
+      "save": "Guardar prazo"
     },
     "listTitle": "Formas da clínica",
     "new": "Nova forma de pagamento",
@@ -2697,6 +2704,7 @@
       "description": "Descrição",
       "amount": "Valor ({currency})",
       "total": "Valor total ({currency})",
+      "saleLocked": "Esta parcela é da venda; para mudar o valor, ajuste a venda",
       "due": "Vencimento",
       "firstDue": "Primeiro vencimento",
       "category": "Categoria",
@@ -2739,8 +2747,7 @@
       "notes": "Observações",
       "counter": "{count}/{max}",
       "saveIncome": "Guardar receita",
-      "saveExpense": "Guardar despesa",
-      "forSale": "Lançamento da venda de {patient}."
+      "saveExpense": "Guardar despesa"
     },
     "markPaid": {
       "method": "Forma de pagamento"
@@ -2806,14 +2813,20 @@
       "noContact": "Este paciente não tem telefone registado.",
       "popupBlocked": "O navegador bloqueou o novo separador. Permita janelas desta página e tente de novo.",
       "salePatientMismatch": "O lançamento da venda tem de ser do paciente dela.",
-      "saleCancelled": "A venda foi cancelada: não recebe lançamento novo."
+      "saleCancelled": "A venda foi cancelada: não recebe lançamento novo.",
+      "saleEntryLocked": "Esta parcela é da venda: o valor só muda pelo ajuste da venda.",
+      "paidEntryLocked": "Um lançamento já recebido não muda de valor. Volte a pô-lo pendente antes, com o motivo.",
+      "reopenWindowClosed": "Passou o prazo para voltar este lançamento a pendente. Peça ao Administrador.",
+      "reasonRequired": "Escreva o motivo, com até 200 letras."
     },
     "reopen": {
       "title": "Voltar a pendente?",
       "textIncome": "O lançamento volta a ficar em aberto e o recebimento de {date} é desfeito. Fica registado quem o fez.",
       "textExpense": "O lançamento volta a ficar em aberto e o pagamento de {date} é desfeito. Fica registado quem o fez.",
       "confirm": "Voltar a pendente",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "reason": "Motivo",
+      "windowClosed": "Passou o prazo de {days} dias; peça ao Administrador"
     },
     "sale": {
       "title": "Venda",
@@ -3013,7 +3026,6 @@
         "schedule": "Agendar",
         "register": "Registar {amount}",
         "newAppointment": "Novo atendimento",
-        "newEntry": "Novo lançamento",
         "paymentsEmpty": "Nenhum lançamento nesta venda.",
         "historyEmpty": "Nenhum ajuste nesta venda.",
         "adjusted": "Venda ajustada.",
@@ -3162,6 +3174,7 @@
       "slotTimeLabel": "Hora da marcação {n}",
       "slotProfessionalLabel": "Profissional da marcação {n}",
       "slotRoomLabel": "Sala da marcação {n}",
+      "slotMissingHour": "Esse horário não existe nesse dia (mudança de hora).",
       "saveEmpty": "Registar venda",
       "patientCreated": "{name} registado. Pesquise pelo nome para escolher.",
       "linkTitle": "Vender um pacote novo",

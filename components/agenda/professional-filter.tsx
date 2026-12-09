@@ -5,45 +5,12 @@ import { useSyncExternalStore } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { PANEL_MODES, PANEL_STORAGE_KEY, type PanelMode } from '@/lib/account/schema'
+import { readPanel, subscribe, writePanel } from '@/lib/account/panel-preference'
 import type { Professional } from '@/lib/agenda/view'
 import { ColorDrop } from './appointment-card'
 
 /** No modo automático a lista começa recolhida a partir deste número de profissionais. */
 const AUTO_COLLAPSE_FROM = 7
-
-// A preferência deste aparelho, a mesma de Meu perfil. Sem armazenamento, vale até recarregar.
-const listeners = new Set<() => void>()
-let memory: PanelMode | null = null
-
-function readPanel(): PanelMode {
-  if (memory) return memory
-  try {
-    const stored = window.localStorage.getItem(PANEL_STORAGE_KEY) as PanelMode
-    return PANEL_MODES.includes(stored) ? stored : 'auto'
-  } catch {
-    return 'auto'
-  }
-}
-
-function writePanel(mode: PanelMode) {
-  memory = mode
-  try {
-    window.localStorage.setItem(PANEL_STORAGE_KEY, mode)
-  } catch {
-    // Só deixa de ser lembrado.
-  }
-  for (const listener of listeners) listener()
-}
-
-function subscribe(listener: () => void) {
-  // Quem mudou a preferência em Meu perfil vale ao voltar para a agenda.
-  memory = null
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
 
 export function ProfessionalFilter({
   professionals,

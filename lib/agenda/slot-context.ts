@@ -18,6 +18,13 @@ type DbError = { message: string; code?: string }
 export type SlotContextResult =
   { ok: true; context: SlotContext; durationMin: number } | { ok: false; error: DbError | null }
 
+type AroundRow = {
+  starts_at: string
+  ends_at: string
+  professional_user_id: string
+  service_id: string
+  status: string
+}
 type BlockRow = { starts_at: string; ends_at: string; professional_user_id: string }
 
 /** `ok: false` com erro nulo = o serviço não existe na clínica. */
@@ -40,14 +47,27 @@ export async function loadSlotContext(
   const times = starts.map((start) => start.getTime())
   const from = new Date(Math.min(...times) - 24 * 3_600_000)
   const to = new Date(Math.max(...times) + 24 * 3_600_000)
-  const around = client
-    .from('appointments')
-    .select('starts_at, ends_at, professional_user_id, service_id, status')
-    .eq('organization_id', org.id)
-    .in('professional_user_id', [...new Set(professionalIds)])
-    .gte('starts_at', from.toISOString())
-    .lt('starts_at', to.toISOString())
-  // Em páginas: repetição longa de vários profissionais passa de mil bloqueios.
+  // Em páginas: venda longa ou repetição de vários profissionais passa de mil linhas.
+  const around = collectPages<AroundRow>(async (first, last) => {
+    const base = client
+      .from('appointments')
+      .select('starts_at, ends_at, professional_user_id, service_id, status')
+      .eq('organization_id', org.id)
+      .in('professional_user_id', [...new Set(professionalIds)])
+      .gte('starts_at', from.toISOString())
+      .lt('starts_at', to.toISOString())
+    const { data, error } = await (
+      excludeAppointmentId ? base.neq('id', excludeAppointmentId) : base
+    )
+      .order('starts_at')
+      .order('id')
+      .range(first, last)
+    if (error) throw error
+    return data as AroundRow[]
+  }).then(
+    (data) => ({ data, error: null }),
+    (error: { message: string; code?: string }) => ({ data: [] as AroundRow[], error }),
+  )
   const blocked = collectPages<BlockRow>(async (first, last) => {
     const { data, error } = await client
       .from('agenda_blocks')
@@ -80,7 +100,7 @@ export async function loadSlotContext(
       .from('clinic_holidays')
       .select('kind, holiday_key, name, month, day')
       .eq('organization_id', org.id),
-    (excludeAppointmentId ? around.neq('id', excludeAppointmentId) : around).limit(1000),
+    around,
     blocked,
   ])
   const failure = service.error ?? hours.error ?? holidays.error ?? existing.error ?? blocks.error
@@ -100,15 +120,7 @@ export async function loadSlotContext(
       tz: org.timezone,
       hours: (hours.data ?? []) as BusinessHours[],
       holidays: effective,
-      existing: (
-        (existing.data ?? []) as {
-          starts_at: string
-          ends_at: string
-          professional_user_id: string
-          service_id: string
-          status: string
-        }[]
-      ).map((a) => ({
+      existing: existing.data.map((a) => ({
         startsAt: new Date(a.starts_at),
         endsAt: new Date(a.ends_at),
         professionalId: a.professional_user_id,

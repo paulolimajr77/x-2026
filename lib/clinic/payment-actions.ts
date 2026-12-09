@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
+import { isClinicAdmin } from '@/lib/roles/admin'
 import { getCountryConfig, type CountryCode } from '@/lib/country'
 import { logError } from '@/lib/observability/log-error'
 import {
@@ -48,6 +49,7 @@ function dbFailure(
   if (error.code === '23505' && error.message.includes('org_payment_methods_name_unique')) {
     return fail('duplicate_name')
   }
+  if (error.message.includes('invalid_days')) return fail('invalid_days')
   if (error.code === '23514') return fail('invalid_name')
   if (error.code === '42501') return fail('forbidden')
   logError(error, { route: 'payment-methods', orgId })
@@ -135,6 +137,24 @@ export async function createPaymentMethod(
     method_key: `custom_${randomBytes(8).toString('hex')}`,
     name,
     accepted: true,
+  })
+  return error ? dbFailure(error, org.id) : done()
+}
+
+/** Prazo (em dias) para reabrir um recebimento; só o Administrador muda, fora de 0 a 90 nem chega ao banco. */
+export async function setEntryReopenDays(
+  renderedOrgId: string,
+  days: number,
+): Promise<PaymentMethodResult> {
+  const { org, refusal } = await context(await getOrgForWrite(renderedOrgId))
+  if (!org) return fail(refusal)
+  const parsed = z.number().int().min(0).max(90).safeParse(days)
+  if (!parsed.success) return fail('invalid_days')
+  const client = await createAuditedServerClient()
+  if (!client || !(await isClinicAdmin(client, org.id))) return fail('forbidden')
+  const { error } = await client.rpc('set_entry_reopen_days', {
+    p_org: org.id,
+    p_days: parsed.data,
   })
   return error ? dbFailure(error, org.id) : done()
 }

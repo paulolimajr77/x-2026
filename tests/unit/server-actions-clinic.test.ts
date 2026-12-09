@@ -155,10 +155,10 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     setPaymentMethodAccepted: (o) => payments.setPaymentMethodAccepted(o, 'mbway', false),
     createPaymentMethod: (o) => payments.createPaymentMethod(o, 'Cheque'),
     renamePaymentMethod: (o) => payments.renamePaymentMethod(o, 'mbway', 'MB'),
+    setEntryReopenDays: (o) => payments.setEntryReopenDays(o, 30),
   },
   'lib/finance/entry-panel-actions.ts': {
     getEntryPanelData: (o) => entryPanel.getEntryPanelData(o, ID),
-    getNewEntryOptions: (o) => entryPanel.getNewEntryOptions(o),
   },
   'lib/finance/actions.ts': {
     createEntry: (o) => finance.createEntry(o, 'expense', ANY, form()),
@@ -168,7 +168,8 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     addCategory: (o) => finance.addCategory(o, 'income', ANY, form({ name: 'Aulas' })),
     renameCategory: (o) => finance.renameCategory(o, ID, ANY, form({ name: 'Cursos' })),
     setCategoryArchived: (o) => finance.setCategoryArchived(o, ID, true),
-    reopenEntry: (o) => finance.reopenEntry(o, ID, '2027-03-10T10:00:00.000000+00:00'),
+    reopenEntry: (o) =>
+      finance.reopenEntry(o, ID, '2027-03-10T10:00:00.000000+00:00', 'Valor errado'),
     getEntryContact: (o) => finance.getEntryContact(o, ID),
     getReceipt: (o) => finance.getReceipt(o, ID),
     getSaleSummary: (o) => finance.getSaleSummary(o, ID),

@@ -117,6 +117,7 @@ export function FinanceView({
   money: format,
   clinicName,
   can,
+  reopen,
 }: {
   month: string
   today: string
@@ -128,6 +129,7 @@ export function FinanceView({
   money: Money
   clinicName: string
   can: MenuPermissions & { create: boolean; viewPatients: boolean }
+  reopen: EntryActions['reopen']
 }) {
   const t = useTranslations('finance')
   const { categoryLabel, message } = useFinanceText()
@@ -193,6 +195,7 @@ export function FinanceView({
 
   const actions: EntryActions = {
     can,
+    reopen,
     onEdit: (entry) => setOpen({ panel: 'entry', kind: entry.kind, entry }),
     onMarkPaid: (entry) => setOpen({ panel: 'pay', entry }),
     onDelete: (entry) => setOpen({ panel: 'delete', entry }),
@@ -358,6 +361,7 @@ export function FinanceView({
           money={format}
           canManageCategories={can.edit}
           canPickPatient={can.viewPatients}
+          onViewSale={(saleId) => setOpen({ panel: 'sale', saleId })}
           onClose={close}
         />
       ) : null}
