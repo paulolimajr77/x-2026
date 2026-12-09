@@ -3,12 +3,13 @@ import { useTranslations } from 'next-intl'
 import type { CardBadge } from '@/lib/agenda/badges'
 import { cn } from '@/lib/utils'
 
-export type ShownBadge = Exclude<CardBadge, null>
+export type ShownBadge = Exclude<CardBadge, null> | 'late_cancelled'
 
 const ICON: Record<ShownBadge, string> = {
   done: '✓',
   no_show: '✕',
   cancelled: '⊘',
+  late_cancelled: '⊗',
   unrecorded: '!',
 }
 
@@ -16,10 +17,11 @@ const TONE: Record<ShownBadge, string> = {
   done: 'text-(--status-ok)',
   no_show: 'text-(--status-danger)',
   cancelled: 'text-(--status-danger)',
+  late_cancelled: 'text-(--status-danger) ring-1 ring-current',
   unrecorded: 'text-(--status-warn)',
 }
 
-/** O nome da situação: os três do banco vêm de agenda.status; o sem registro tem nome próprio. */
+/** O nome da situação: os do banco vêm de agenda.status; o sem registro tem nome próprio. */
 export function useBadgeName() {
   const t = useTranslations('agenda')
   return (badge: ShownBadge) =>

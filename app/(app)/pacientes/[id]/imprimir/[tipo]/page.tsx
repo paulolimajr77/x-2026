@@ -94,7 +94,9 @@ export default async function PrintPatientTab({
     const [list, directory] = await Promise.all([
       db
         .from('appointments')
-        .select('starts_at, status, professional_user_id, service:services(name), room:rooms(name)')
+        .select(
+          'starts_at, status, late_cancel, professional_user_id, service:services(name), room:rooms(name)',
+        )
         .eq('organization_id', org.id)
         .eq('patient_id', id)
         .order('starts_at', { ascending: false })
@@ -117,7 +119,7 @@ export default async function PrintPatientTab({
       names.get(a.professional_user_id as string) ?? '—',
       a.service?.name ?? '—',
       a.room?.name ?? '—',
-      ta(`status.${a.status}` as never),
+      ta(`status.${a.late_cancel ? 'late_cancelled' : a.status}` as never),
     ])
   } else if (kind === 'finance') {
     const list = await db
@@ -136,7 +138,8 @@ export default async function PrintPatientTab({
       day(f.due_date as string),
       money(Number(f.amount_cents)),
       f.description as string,
-      t(`record.status_${f.status}` as never),
+      // "Cancelado" é do lançamento; record.status_cancelled é o "Desmarcado" do atendimento.
+      t(`record.status_${f.status === 'cancelled' ? 'entry_cancelled' : f.status}` as never),
     ])
   } else {
     const list = await db.rpc('patient_sales', { p_org: org.id, p_patient_id: id })

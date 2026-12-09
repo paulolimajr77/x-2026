@@ -3,7 +3,6 @@ import { Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState, useSyncExternalStore, useTransition } from 'react'
 import { MoreMenu } from '@/components/layout/MoreMenu'
-import { CenterDialog } from '@/components/layout/CenterDialog'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
@@ -14,6 +13,7 @@ import { groupAppointments } from '@/lib/agenda/groups'
 import { setDefaultAgendaView, type AgendaActionError } from '@/lib/agenda/view-actions'
 import { blocksOn, moveTarget, type MoveTarget } from '@/lib/agenda/grid-move'
 import type { AgendaView } from '@/lib/agenda/range'
+import type { RescheduleChoice } from '@/lib/agenda/schema'
 import type { AgendaAppointment, AgendaData } from '@/lib/agenda/read'
 import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
 import {
@@ -30,6 +30,7 @@ import { BlockPanel, type BlockPanelState } from './block-panel'
 import { DayGrid } from './day-grid'
 import { GroupPanel } from './group-panel'
 import { MiniCalendar } from './mini-calendar'
+import { MoveDialogs, type PendingMove } from './move-dialogs'
 import { MonthGrid } from './month-grid'
 import { ProfessionalFilter } from './professional-filter'
 import { RoomsView } from './rooms-view'
@@ -60,12 +61,6 @@ export type AgendaAccess = {
   blocks: { create: Scope; edit: Scope; remove: Scope }
   /** Alcance de agenda.edit: quem pode remarcar pela grade. */
   move: Scope
-}
-
-type PendingMove = {
-  appointment: AgendaAppointment
-  target: MoveTarget
-  issues: MoveResult['issues']
 }
 
 type Saved = { view: AgendaView; error: AgendaActionError | null }
@@ -132,6 +127,8 @@ export function AgendaScreen({
   const [moveError, setMoveError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<PendingMove | null>(null)
   const [movingNow, startMoving] = useTransition()
+  // Dentro da janela do prazo, o banco pede "Quem pediu?" antes de mudar a hora (1.34).
+  const [rescheduling, setRescheduling] = useState<Omit<PendingMove, 'issues'> | null>(null)
   const covers = (scope: Scope, professionalId: string) =>
     scope === 'team' || (scope === 'own' && professionalId === userId)
 
@@ -142,7 +139,12 @@ export function AgendaScreen({
     setMoveError(null)
   }
 
-  const runMove = (appointment: AgendaAppointment, target: MoveTarget, confirmed: boolean) => {
+  const runMove = (
+    appointment: AgendaAppointment,
+    target: MoveTarget,
+    confirmed: boolean,
+    reschedule?: RescheduleChoice,
+  ) => {
     clearNotices()
     startMoving(async () => {
       let result: MoveResult
@@ -151,12 +153,15 @@ export function AgendaScreen({
           ...target,
           seenUpdatedAt: appointment.updatedAt,
           confirmIssues: confirmed,
+          reschedule,
         })
       } catch {
         result = { ok: false, error: 'generic', issues: [] }
       }
       setConfirming(result.issues.length ? { appointment, target, issues: result.issues } : null)
-      setMoveError(result.error)
+      const ask = result.error === 'lateRescheduleNeedsChoice'
+      setRescheduling(ask ? { appointment, target } : null)
+      setMoveError(ask ? null : result.error)
       if (result.ok) setNotice('moved')
     })
   }
@@ -465,32 +470,14 @@ export function AgendaScreen({
         />
       ) : null}
       {legend ? <BadgeLegend onClose={() => setLegend(false)} /> : null}
-      {confirming ? (
-        <CenterDialog
-          title={t('move.confirmTitle')}
-          onClose={() => setConfirming(null)}
-          footer={
-            <>
-              <Button type="button" variant="outline" onClick={() => setConfirming(null)}>
-                {t('move.cancel')}
-              </Button>
-              <Button
-                type="button"
-                disabled={movingNow}
-                onClick={() => runMove(confirming.appointment, confirming.target, true)}
-              >
-                {t('move.confirm')}
-              </Button>
-            </>
-          }
-        >
-          <ul className="list-disc pl-5" data-testid="agenda-move-issues">
-            {confirming.issues.map((issue) => (
-              <li key={issue}>{t(`schedule.issues.${issue}`)}</li>
-            ))}
-          </ul>
-        </CenterDialog>
-      ) : null}
+      <MoveDialogs
+        confirming={confirming}
+        rescheduling={rescheduling}
+        pending={movingNow}
+        onCloseConfirm={() => setConfirming(null)}
+        onCloseReschedule={() => setRescheduling(null)}
+        onRun={runMove}
+      />
       {blocking ? (
         <BlockPanel
           key={blocking.kind === 'new' ? 'new' : blocking.block.id}

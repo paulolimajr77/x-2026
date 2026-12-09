@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { appointmentUsesSession } from '@/lib/agenda/late-cancel'
 import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
 import { formatInstant } from '@/lib/dates'
 import { getSalePanelData, updateSaleDetails, type SalePanelResult } from '@/lib/sales/list-actions'
@@ -174,9 +175,7 @@ export function SalePanel({
   }
 
   const numbers = detail ? saleNumbers({ cancelled }, detail.installments) : null
-  const consumed = detail
-    ? detail.appointments.filter((a) => a.status === 'done' || a.status === 'no_show').length
-    : 0
+  const consumed = detail ? detail.appointments.filter(appointmentUsesSession).length : 0
   const quantity = detail?.quantity ?? sale.quantity
   const remaining = detail ? Math.max(quantity - consumed, 0) : sale.remaining
   const totalCents = detail?.totalCents ?? sale.totalCents
@@ -340,7 +339,10 @@ export function SalePanel({
                       >
                         <span className="break-words">{when(appointment.startsAt)}</span>
                         <span className="text-muted-foreground">
-                          {appointment.serviceName} · {ta(`status.${appointment.status}`)}
+                          {appointment.serviceName} ·{' '}
+                          {ta(
+                            `status.${appointment.lateCancel ? 'late_cancelled' : appointment.status}`,
+                          )}
                         </span>
                       </button>
                     </li>

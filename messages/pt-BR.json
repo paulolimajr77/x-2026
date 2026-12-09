@@ -154,7 +154,8 @@
       "blocks_edit": "Alterar bloqueios de horário",
       "blocks_delete": "Excluir bloqueios de horário",
       "price_override": "Alterar o preço do atendimento",
-      "courtesy": "Marcar atendimento como cortesia"
+      "courtesy": "Marcar atendimento como cortesia",
+      "waive_late_cancel": "Perdoar desmarcação fora do prazo"
     },
     "patients": {
       "view": "Ver pacientes",
@@ -813,6 +814,13 @@
       "endBeforeStart": "O fim precisa ser depois do início.",
       "invalidDay": "Esse dia não existe nesse mês.",
       "duplicate": "Já existe um feriado nessa data ou com essa chave."
+    },
+    "cancelDeadline": {
+      "title": "Desmarcação e remarcação",
+      "label": "Prazo para desmarcar ou remarcar sem perder a sessão",
+      "hint": "Horas antes da consulta, de 0 a 168 (0 = sem prazo).",
+      "save": "Salvar",
+      "saved": "Prazo salvo."
     }
   },
   "services": {
@@ -1975,7 +1983,7 @@
       "empty": "Nada por aqui ainda.",
       "status_scheduled": "Agendado",
       "status_done": "Realizado",
-      "status_cancelled": "Cancelado",
+      "status_cancelled": "Desmarcado",
       "status_no_show": "Falta",
       "status_pending": "Pendente",
       "status_paid": "Pago",
@@ -2072,7 +2080,9 @@
       "status_sale_cancelled": "Cancelada",
       "printNow": "Imprimir",
       "printedAt": "Impresso em {when}",
-      "status_sale_no_charge": "Sem cobrança"
+      "status_sale_no_charge": "Sem cobrança",
+      "status_late_cancelled": "Desmarcado fora do prazo",
+      "status_entry_cancelled": "Cancelado"
     },
     "return": {
       "breadcrumb": "Atendimento / Pacientes / Precisam de retorno",
@@ -2344,7 +2354,8 @@
       "scheduled": "Agendado",
       "done": "Realizado",
       "cancelled": "Desmarcado",
-      "no_show": "Falta"
+      "no_show": "Falta",
+      "late_cancelled": "Desmarcado fora do prazo"
     },
     "grid": {
       "hover": "+ Agendar {time}",
@@ -2363,7 +2374,9 @@
       "countDone": "{count, plural, one {# realizado} other {# realizados}}",
       "countNoShow": "{count, plural, one {# falta} other {# faltas}}",
       "countCancelled": "{count, plural, one {# desmarcado} other {# desmarcados}}",
-      "countUnrecorded": "{count, plural, one {# sem registro} other {# sem registros}}"
+      "countUnrecorded": "{count, plural, one {# sem registro} other {# sem registros}}",
+      "lateCancelledHint": "O paciente desmarcou depois do prazo: a sessão conta como usada e a cobrança continua.",
+      "countLateCancelled": "{count, plural, one {# desmarcado fora do prazo} other {# desmarcados fora do prazo}}"
     },
     "professionals": {
       "title": "Profissionais",
@@ -2534,7 +2547,11 @@
         "courtesyNotAllowed": "Só quem pode marcar atendimento como cortesia escolhe esta opção.",
         "priceNoteRequired": "Escreva a justificativa do preço.",
         "pendingRequiresPackageOnly": "\"Cobrança a definir\" só vale para serviço vendido só em pacote ou plano. Escolha avulso, cortesia ou um pacote.",
-        "invalidStatus": "O motivo só se troca em atendimento com Falta ou Desmarcado."
+        "invalidStatus": "O motivo só se troca em atendimento com Falta ou Desmarcado.",
+        "cancelRequesterRequired": "Escolha quem pediu: paciente ou clínica.",
+        "waiveNotAllowed": "Você não tem permissão para perdoar a perda.",
+        "lateRescheduleNeedsChoice": "Fora do prazo: escolha quem pediu a remarcação.",
+        "invalidWaiverNote": "A justificativa precisa ter de 5 a 200 caracteres."
       }
     },
     "reminder": {
@@ -2661,7 +2678,9 @@
       "statusByAssistant": "{status} pelo assistente (confirmado por {name}) em {date} às {time}",
       "priceChanged": "Preço alterado por {name} em {date} às {time}: {note}",
       "changeReason": "Trocar motivo",
-      "reasonSaved": "Motivo trocado."
+      "reasonSaved": "Motivo trocado.",
+      "lateCancelBy": "Desmarcado fora do prazo por {name} em {date} às {time} · pedido do paciente",
+      "waivedBy": "Perda perdoada por {name}: {note}"
     },
     "cardHint": "Abrir o atendimento",
     "blocks": {
@@ -2768,6 +2787,38 @@
       "empty": "Nenhum motivo ativo para esta situação. Cadastre em Configurações › Horários.",
       "loadError": "Não foi possível carregar os motivos.",
       "change": "Trocar o motivo"
+    },
+    "late": {
+      "whoAsked": "Quem pediu?",
+      "patient": "Paciente",
+      "clinic": "Clínica",
+      "warning": "Fora do prazo: faltam {hours} h para a consulta (prazo da clínica: {deadline} h).",
+      "sessionLost": "A sessão {number} de {total} do pacote será descontada.",
+      "sessionKept": "A sessão {number} de {total} do pacote não será descontada.",
+      "chargeStays": "A cobrança de {amount} continua.",
+      "chargeStaysHidden": "A cobrança continua.",
+      "chargeRemoved": "A cobrança pendente de {amount} será retirada.",
+      "chargeRemovedHidden": "A cobrança pendente será retirada.",
+      "paid": "Já pago: {amount}. Prefira remarcar. Devolução: lance no Financeiro.",
+      "paidHidden": "Já pago. Prefira remarcar. Devolução: lance no Financeiro.",
+      "waive": "Perdoar a perda",
+      "waiverNote": "Justificativa",
+      "waiverHint": "De 5 a 200 caracteres.",
+      "cancelLate": "Desmarcar fora do prazo",
+      "cancelNoLoss": "Desmarcar sem perda",
+      "reschedule": "Remarcar",
+      "rescheduleLate": "Remarcar fora do prazo",
+      "rescheduleNoLoss": "Remarcar sem perda"
+    },
+    "reschedule": {
+      "title": "Remarcar atendimento",
+      "move": "Mover {service} de {from} para {to}",
+      "window": "Fora do prazo (faltam {hours} h; prazo {deadline} h).",
+      "usedSession": "A de {from} conta como usada (sessão {number} de {total}) e a de {to} será a sessão {next}.",
+      "usedCharge": "A de {from} continua sendo cobrada e a de {to} terá uma nova cobrança.",
+      "usedOther": "A de {from} fica desmarcada fora do prazo e a de {to} é um atendimento novo.",
+      "loading": "Carregando o atendimento…",
+      "loadError": "Não foi possível carregar o atendimento."
     }
   },
   "finance": {
@@ -3566,7 +3617,7 @@
     },
     "appointmentCancel": {
       "title": "Desmarcar atendimento",
-      "text": "O atendimento de {patient} será desmarcado. Se houver cobrança pendente, ela continua no financeiro até você excluí-la.",
+      "text": "O atendimento de {patient} será desmarcado.",
       "yes": "Desmarcar"
     },
     "blockDelete": {
