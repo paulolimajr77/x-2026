@@ -197,7 +197,8 @@ const PROTECTED: Record<string, Record<string, Call>> = {
   },
   'lib/patients/intake-actions.ts': {
     getIntakePanelData: (o) => intake.getIntakePanelData(o, ID),
-    createIntakeLink: (o) => intake.createIntakeLink(o, ID),
+    createIntakeLink: (o) => intake.createIntakeLink(o, ID, 'copy'),
+    listIntakeHistory: (o) => intake.listIntakeHistory(o, ID),
     emailIntakeLink: (o) => intake.emailIntakeLink(o, ID, 'Olá {link}'),
     listReferrals: (o) => intake.listReferrals(o, ID),
   },

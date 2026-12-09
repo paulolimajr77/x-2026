@@ -1825,7 +1825,8 @@
       "active": "Ativos",
       "inactive": "Inativos",
       "withAppointments": "Com atendimentos",
-      "withoutAppointments": "Sem atendimentos"
+      "withoutAppointments": "Sem atendimentos",
+      "intakePending": "Dados pedidos sem resposta"
     },
     "indicators": {
       "active": "Pacientes ativos",
@@ -2147,7 +2148,28 @@
       "referralsIntro": "Quem chegou por indicação de {name}",
       "referralsEmpty": "Este paciente ainda não indicou ninguém. Quando um paciente novo chegar por indicação dele, aparece aqui.",
       "referralsSince": "Registado em {date}",
+      "history": {
+        "title": "Pedidos anteriores",
+        "empty": "Nenhum pedido ainda",
+        "createdBy": "Ligação criada por {channel}",
+        "channel": {
+          "whatsapp": "WhatsApp",
+          "copy": "Copiar",
+          "email": "E-mail",
+          "none": "não registado"
+        },
+        "status": {
+          "filled": "Preenchido em {date}",
+          "replaced": "Substituído por outro pedido",
+          "expired": "Venceu sem resposta",
+          "open": "Aberto até {date}"
+        },
+        "summaryFilled": "Pedidos de dados: {count} · último preenchido em {date}",
+        "summaryOpen": "Pedidos de dados: {count} · último aberto até {date}",
+        "summaryNoReply": "Pedidos de dados: {count} · último sem resposta"
+      },
       "errors": {
+        "invalidChannel": "Canal de envio inválido.",
         "patientNotFound": "Paciente não encontrado. Recarregue a página.",
         "invalidMessage": "Escreva uma mensagem com um máximo de 1000 caracteres.",
         "emailUnavailable": "Não é possível enviar por e-mail a este paciente.",

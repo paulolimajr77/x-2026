@@ -1019,6 +1019,7 @@ export type Database = {
       }
       patient_intake_links: {
         Row: {
+          channel: string | null
           created_at: string
           created_by: string | null
           expires_at: string
@@ -1031,6 +1032,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          channel?: string | null
           created_at?: string
           created_by?: string | null
           expires_at: string
@@ -1042,6 +1044,7 @@ export type Database = {
           used_at?: string | null
         }
         Update: {
+          channel?: string | null
           created_at?: string
           created_by?: string | null
           expires_at?: string
@@ -2008,7 +2011,7 @@ export type Database = {
         Returns: string[]
       }
       create_intake_link: {
-        Args: { p_org: string; p_patient_id: string; p_token_sha256: string }
+        Args: { p_channel: string; p_org: string; p_patient_id: string; p_token_sha256: string }
         Returns: string
       }
       delete_agenda_series: { Args: { p_org: string; p_series: string }; Returns: number }
@@ -2177,6 +2180,18 @@ export type Database = {
           registered: number
           with_appointments: number
           with_upcoming: number
+        }[]
+      }
+      patient_intake_history: {
+        Args: { p_org: string; p_patient_id: string }
+        Returns: {
+          channel: string
+          created_at: string
+          created_by_name: string
+          expires_at: string
+          id: string
+          status: string
+          used_at: string
         }[]
       }
       patient_labels: {

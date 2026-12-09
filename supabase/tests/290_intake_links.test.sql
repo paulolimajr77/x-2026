@@ -1,3 +1,5 @@
+-- 1.38: create_intake_link ganhou o 4º argumento (canal: whatsapp, copy ou email); as chamadas daqui passam 'copy'.
+-- O que o canal grava e recusa é provado no 402.
 -- Solicitar dados por link (tarefa 1.12): public.patient_intake_links, public.create_intake_link,
 -- public.intake_link_lookup, public.intake_link_submit e public.intake_rate_note.
 -- Cobre: quem cria (patients.edit e o alcance "só os meus"), um link aberto por paciente, funções
@@ -112,11 +114,11 @@ select ok(
 set local role authenticated;
 select pg_temp.act_as('01');
 select lives_ok(
-  $$ select public.create_intake_link(pg_temp.a(), pg_temp.pid('11'), pg_temp.h('1')) $$,
+  $$ select public.create_intake_link(pg_temp.a(), pg_temp.pid('11'), pg_temp.h('1'), 'copy') $$,
   'quem tem patients.edit cria o link'
 );
 select lives_ok(
-  $$ select public.create_intake_link(pg_temp.a(), pg_temp.pid('11'), pg_temp.h('2')) $$,
+  $$ select public.create_intake_link(pg_temp.a(), pg_temp.pid('11'), pg_temp.h('2'), 'copy') $$,
   'criar de novo para o mesmo paciente é aceito'
 );
 select is(
@@ -131,24 +133,24 @@ select ok(
   'o link vale 7 dias'
 );
 select throws_ok(
-  $$ select public.create_intake_link(pg_temp.a(), pg_temp.pid('14'), pg_temp.h('3')) $$,
+  $$ select public.create_intake_link(pg_temp.a(), pg_temp.pid('14'), pg_temp.h('3'), 'copy') $$,
   'P0002', 'patient_not_found', 'paciente arquivado não ganha link'
 );
 select throws_ok(
-  $$ select public.create_intake_link(pg_temp.a(), pg_temp.pid('21'), pg_temp.h('3')) $$,
+  $$ select public.create_intake_link(pg_temp.a(), pg_temp.pid('21'), pg_temp.h('3'), 'copy') $$,
   'P0002', 'patient_not_found', 'paciente de outra clínica não ganha link nesta'
 );
 select throws_ok(
-  $$ select public.create_intake_link(pg_temp.b(), pg_temp.pid('21'), pg_temp.h('3')) $$,
+  $$ select public.create_intake_link(pg_temp.b(), pg_temp.pid('21'), pg_temp.h('3'), 'copy') $$,
   '42501', 'forbidden', 'não se cria link em clínica alheia'
 );
 select throws_ok(
-  $$ select public.create_intake_link(pg_temp.a(), pg_temp.pid('11'), 'curto') $$,
+  $$ select public.create_intake_link(pg_temp.a(), pg_temp.pid('11'), 'curto', 'copy') $$,
   '22023', 'invalid_request', 'o hash tem de ser um sha256 em hexadecimal'
 );
 select pg_temp.act_as('02');
 select throws_ok(
-  $$ select public.create_intake_link(pg_temp.a(), pg_temp.pid('11'), pg_temp.h('3')) $$,
+  $$ select public.create_intake_link(pg_temp.a(), pg_temp.pid('11'), pg_temp.h('3'), 'copy') $$,
   '42501', 'forbidden', 'quem só vê pacientes não cria link'
 );
 select is(
@@ -157,11 +159,11 @@ select is(
 );
 select pg_temp.act_as('03');
 select throws_ok(
-  $$ select public.create_intake_link(pg_temp.a(), pg_temp.pid('12'), pg_temp.h('3')) $$,
+  $$ select public.create_intake_link(pg_temp.a(), pg_temp.pid('12'), pg_temp.h('3'), 'copy') $$,
   'P0002', 'patient_not_found', '"só os meus" não cria link para paciente que não vê'
 );
 select lives_ok(
-  $$ select public.create_intake_link(pg_temp.a(), pg_temp.pid('13'), pg_temp.h('4')) $$,
+  $$ select public.create_intake_link(pg_temp.a(), pg_temp.pid('13'), pg_temp.h('4'), 'copy') $$,
   '"só os meus" cria link para o próprio paciente'
 );
 select is(
@@ -174,7 +176,7 @@ select is(
   'isolamento: a clínica B não vê os links da A'
 );
 select lives_ok(
-  $$ select public.create_intake_link(pg_temp.b(), pg_temp.pid('21'), pg_temp.h('b')) $$,
+  $$ select public.create_intake_link(pg_temp.b(), pg_temp.pid('21'), pg_temp.h('b'), 'copy') $$,
   'a clínica B cria o link do paciente dela'
 );
 select throws_ok(
@@ -320,7 +322,7 @@ reset role;
 -- Autorização do responsável: pelo link o nascimento não vira o de um adulto
 set local role authenticated;
 select pg_temp.act_as('01');
-select public.create_intake_link(pg_temp.a(), pg_temp.pid('15'), pg_temp.h('6'));
+select public.create_intake_link(pg_temp.a(), pg_temp.pid('15'), pg_temp.h('6'), 'copy');
 reset role;
 select pg_temp.anonymous();
 set local role service_role;
@@ -334,7 +336,7 @@ reset role;
 update public.patients set billing_kind = 'company' where id = pg_temp.pid('12');
 set local role authenticated;
 select pg_temp.act_as('01');
-select public.create_intake_link(pg_temp.a(), pg_temp.pid('12'), pg_temp.h('8'));
+select public.create_intake_link(pg_temp.a(), pg_temp.pid('12'), pg_temp.h('8'), 'copy');
 reset role;
 select pg_temp.anonymous();
 set local role service_role;

@@ -15,10 +15,11 @@ describe('parâmetros da lista de pacientes', () => {
     expect(parseListParams({ q: ['Ana', 'Bia'] }).q).toBe('')
   })
 
-  it('conhece os sete filtros', () => {
+  it('conhece os oito filtros', () => {
     expect([...PATIENT_FILTERS].sort()).toEqual([
       'active',
       'inactive',
+      'intake_pending',
       'need_return',
       'new_this_month',
       'upcoming',

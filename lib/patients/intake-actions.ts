@@ -15,6 +15,12 @@ import { createAuditedServerClient } from '@/lib/supabase/server'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import { generateIntakeToken } from './intake'
 import { fillIntakeMessage, INTAKE_MESSAGE_MAX } from './intake-data'
+import {
+  intakeHistorySummary,
+  type IntakeChannel,
+  type IntakeHistoryRow,
+  type IntakeSummary,
+} from './intake-history'
 
 const PatientId = z.uuid()
 const Message = z
@@ -39,6 +45,15 @@ export type IntakePanelData =
 export type IntakeLinkResult = { ok: true; error: null; url: string } | { ok: false; error: string }
 export type ReferralsResult =
   | { ok: true; error: null; referrals: { id: string; name: string; since: string }[] }
+  | { ok: false; error: string }
+
+export type IntakeHistoryResult =
+  | {
+      ok: true
+      error: null
+      rows: (IntakeHistoryRow & { createdAtText: string; statusDateText: string | null })[]
+      summary: IntakeSummary | null
+    }
   | { ok: false; error: string }
 
 const fail = (error: string) => ({ ok: false as const, error })
@@ -117,13 +132,18 @@ export async function getIntakePanelData(
 }
 
 /** Cria o link (o anterior do paciente deixa de valer) e devolve o endereço. */
-async function newLink(ctx: Ready, patientId: string): Promise<IntakeLinkResult> {
+async function newLink(
+  ctx: Ready,
+  patientId: string,
+  channel: IntakeChannel,
+): Promise<IntakeLinkResult> {
   const origin = canonicalOrigin()
   const { token, sha256 } = generateIntakeToken()
   const { error } = await ctx.client.rpc('create_intake_link', {
     p_org: ctx.org.id,
     p_patient_id: patientId,
     p_token_sha256: sha256,
+    p_channel: channel,
   })
   if (error) {
     if (error.message === 'patient_not_found') return fail('patientNotFound')
@@ -134,15 +154,21 @@ async function newLink(ctx: Ready, patientId: string): Promise<IntakeLinkResult>
   return { ok: true, error: null, url: `${origin}/c/${token}` }
 }
 
+// O e-mail tem ação própria (emailIntakeLink): aqui só WhatsApp e Copiar.
+const LinkChannel = z.enum(['whatsapp', 'copy'])
+
 export async function createIntakeLink(
   renderedOrgId: string,
   patientId: string,
+  channel: 'whatsapp' | 'copy',
 ): Promise<IntakeLinkResult> {
   const id = PatientId.safeParse(patientId)
+  const way = LinkChannel.safeParse(channel)
   const ctx = await context(renderedOrgId, 'patients.edit')
   if (ctx.refusal !== null) return fail(ctx.refusal)
+  if (!way.success) return fail('invalidChannel')
   if (!id.success) return fail('patientNotFound')
-  return newLink(ctx, id.data)
+  return newLink(ctx, id.data, way.data)
 }
 
 /** Manda o convite para o e-mail que está na ficha (o destinatário nunca vem da tela). */
@@ -161,7 +187,7 @@ export async function emailIntakeLink(
   if (!patient) return fail('patientNotFound')
   if (!patient.email || !(await emailReady())) return fail('emailUnavailable')
 
-  const link = await newLink(ctx, id.data)
+  const link = await newLink(ctx, id.data, 'email')
   if (!link.ok) return link
   const locale = ctx.org.locale === 'pt-PT' ? 'pt-PT' : 'pt-BR'
   const sent = await sendEmail({
@@ -179,6 +205,56 @@ export async function emailIntakeLink(
   })
   // O link anterior já foi cancelado: se o e-mail falhar, a tela precisa do novo para copiar.
   return sent.ok ? link : { ...fail('emailFailed'), url: link.url }
+}
+
+type HistoryDb = {
+  id: string
+  channel: IntakeChannel | null
+  status: IntakeHistoryRow['status']
+  created_at: string
+  created_by_name: string | null
+  used_at: string | null
+  expires_at: string
+}
+
+/** Pedidos de dados deste paciente, do mais novo ao mais antigo, e o resumo do cabeçalho. */
+export async function listIntakeHistory(
+  renderedOrgId: string,
+  patientId: string,
+): Promise<IntakeHistoryResult> {
+  const id = PatientId.safeParse(patientId)
+  const ctx = await context(renderedOrgId, 'patients.edit')
+  if (ctx.refusal !== null) return fail(ctx.refusal)
+  if (!id.success) return fail('patientNotFound')
+  const { data, error } = await ctx.client.rpc('patient_intake_history', {
+    p_org: ctx.org.id,
+    p_patient_id: id.data,
+  })
+  if (error) {
+    if (error.message === 'patient_not_found') return fail('patientNotFound')
+    if (error.code === '42501') return fail('forbidden')
+    logDb('histórico', error.code, ctx.org.id)
+    return fail('generic')
+  }
+  const { locale, timezone } = ctx.org
+  const rows = (data as HistoryDb[]).map((r) => {
+    const row: IntakeHistoryRow = {
+      id: r.id,
+      channel: r.channel,
+      status: r.status,
+      createdAt: r.created_at,
+      createdByName: r.created_by_name,
+      usedAt: r.used_at,
+      expiresAt: r.expires_at,
+    }
+    const statusAt = r.status === 'filled' ? r.used_at : r.status === 'open' ? r.expires_at : null
+    return {
+      ...row,
+      createdAtText: formatInstant(r.created_at, locale, timezone, 'dateTime'),
+      statusDateText: statusAt ? formatInstant(statusAt, locale, timezone, 'dayMonthYear') : null,
+    }
+  })
+  return { ok: true, error: null, rows, summary: intakeHistorySummary(rows, locale, timezone) }
 }
 
 /** "Quem chegou por indicação de <paciente>": só quem esta pessoa já pode ver. */
