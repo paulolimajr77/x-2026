@@ -294,16 +294,19 @@ select throws_ok(
 -- ===========================================================================
 select throws_like(
   $$ select public.save_service(pg_temp.org('a'),
-       pg_temp.svc_json('a4', 'Pack único', true, true, 5000), '[]', '[]', '[]') $$,
+       pg_temp.svc_json('a4', 'Pack único', true, true, 5000), '[]', '[]', '[]',
+       p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a4'))) $$,
   '%package_needs_pack%', 'pacote com a lista de packs vazia: package_needs_pack');
 select throws_like(
   $$ select public.save_service(pg_temp.org('a'),
        pg_temp.svc_json('a4', 'Pack único', true, true, 5000), '[]', '[]',
-       '[{"sessions":5,"total_cents":20000,"active":false}]') $$,
+       '[{"sessions":5,"total_cents":20000,"active":false}]',
+       p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a4'))) $$,
   '%package_needs_pack%', 'só pack desligado na lista: package_needs_pack');
 select lives_ok(
   $$ select public.save_service(pg_temp.org('a'),
-       pg_temp.svc_json('a3', 'Só avulso', true, false, 5000), '[]', '[]', '[]') $$,
+       pg_temp.svc_json('a3', 'Só avulso', true, false, 5000), '[]', '[]', '[]',
+       p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a3'))) $$,
   'serviço que não vende pacote guarda sem pack');
 
 -- ===========================================================================
@@ -646,7 +649,8 @@ select throws_like(
 -- ===========================================================================
 select lives_ok(
   $$ select public.save_service(pg_temp.org('a'), pg_temp.svc_json('a1', 'Fisio', true, true, 6000),
-       '[]', '[]', '[{"sessions":5,"total_cents":36000,"sort":0}]') $$,
+       '[]', '[]', '[{"sessions":5,"total_cents":36000,"sort":0}]',
+       p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a1'))) $$,
   'pack de 360 € para 5 sessões de avulso 60 € (acima de avulso x sessões) é aceito');
 select is((select p.total_cents from public.service_packs p where p.id = pg_temp.pack('a1', 5)),
   36000::bigint, 'o pack guardou 360 €');
@@ -657,7 +661,8 @@ select lives_ok(
          jsonb_build_object('user_id', pg_temp.u('02'), 'single_price_cents', null,
            'packs', jsonb_build_array(jsonb_build_object('sessions', 5, 'total_cents', 31000))),
          jsonb_build_object('user_id', pg_temp.u('03'), 'single_price_cents', null,
-           'packs', jsonb_build_array(jsonb_build_object('sessions', 5, 'total_cents', 40000))))) $$,
+           'packs', jsonb_build_array(jsonb_build_object('sessions', 5, 'total_cents', 40000)))),
+       p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a1'))) $$,
   'guardar com preços de pack por profissional não dá erro');
 select is(
   (select count(*)::int from public.service_pack_prices pp
@@ -675,7 +680,8 @@ set local role authenticated;
 select lives_ok(
   $$ select public.save_service(pg_temp.org('a'),
        pg_temp.svc_json('a1', 'Fisio', true, true, 6000, '{"package_discount_enabled": true}'),
-       '[]', '[]', '[{"sessions":5,"total_cents":36000,"sort":0}]') $$,
+       '[]', '[]', '[{"sessions":5,"total_cents":36000,"sort":0}]',
+       p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a1'))) $$,
   'guardar o serviço com pack e sem faixas na lista');
 select is(
   (select count(*)::int from public.service_package_tiers t where t.service_id = pg_temp.svc('a1')),

@@ -32,6 +32,7 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['not_a_professional', 'notAProfessional'],
   ['professional_not_in_service', 'notAProfessional'],
   ['invalid_professionals', 'generic'],
+  ['service_changed', 'serviceChanged'],
 ]
 
 function mapDbError(error: { message: string; code?: string }, orgId: string): string {
@@ -64,6 +65,9 @@ export async function saveService(
   const { org, client } = ctx
 
   if (!z.uuid().optional().safeParse(draft.id).success) return fail('notFound')
+  // Serviço existente: o banco só grava se ninguém gravou depois do que a tela viu (1.36-f).
+  if (!z.iso.datetime({ offset: true }).nullable().safeParse(draft.updatedAt).success)
+    return fail('serviceChanged')
   const parsed = parseServiceDraft(draft, org.locale, org.country)
   if (!parsed.ok) return fail('invalidValue', parsed.fieldErrors)
 
@@ -75,6 +79,7 @@ export async function saveService(
     p_terms: terms,
     p_packs: packs,
     p_professionals: professionals,
+    p_expected_updated_at: draft.updatedAt,
   })
   if (error) return fail(mapDbError(error, org.id))
 

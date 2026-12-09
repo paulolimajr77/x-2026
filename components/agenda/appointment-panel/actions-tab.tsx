@@ -9,7 +9,7 @@ import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { setAppointmentStatus } from '@/lib/agenda/panel-actions'
+import { changeAppointmentStatusReason, setAppointmentStatus } from '@/lib/agenda/panel-actions'
 import type { AppointmentDetail } from '@/lib/agenda/detail'
 import { APPOINTMENT_STATUSES } from '@/lib/agenda/schema'
 import type { AppointmentStatus } from '@/lib/agenda/slots'
@@ -37,12 +37,16 @@ export function ActionsTab({
   const clinic = useRenderedClinic()
   const errorText = usePanelError()
   const dueText = useDueText()
-  const [result, setResult] = useState<{ status: AppointmentStatus; error: string | null } | null>(
-    null,
-  )
+  const [result, setResult] = useState<{
+    status: AppointmentStatus
+    error: string | null
+    reason?: boolean
+  } | null>(null)
   const [pending, startSaving] = useTransition()
   // Toda troca de situação passa por uma janela (1.26b); Falta e Desmarcado pedem o motivo (1.27).
   const [asking, setAsking] = useState<AppointmentStatus | null>(null)
+  // "Trocar motivo" (1.36-i): só o motivo de Falta ou Desmarcado; a situação não muda.
+  const [changingReason, setChangingReason] = useState(false)
   const ta = useTranslations('agenda')
   const tc = useTranslations('confirmations')
   const { entry } = detail
@@ -67,6 +71,22 @@ export function ActionsTab({
         error = 'generic'
       }
       setResult({ status, error })
+      if (!error) onChanged()
+    })
+  }
+
+  const swapReason = (choice: { reasonId: string; note: string }) => {
+    setResult(null)
+    startSaving(async () => {
+      let error: string | null
+      try {
+        error = (
+          await changeAppointmentStatusReason(clinic, { appointmentId: detail.id, ...choice })
+        ).error
+      } catch {
+        error = 'generic'
+      }
+      setResult({ status: detail.status, error, reason: true })
       if (!error) onChanged()
     })
   }
@@ -101,6 +121,21 @@ export function ActionsTab({
         </Button>
       ) : null}
 
+      {changingReason && needsReason(detail.status) ? (
+        <StatusReasonDialog
+          status={detail.status}
+          patient={detail.patient.name}
+          date={detail.date}
+          time={detail.time}
+          pending={pending}
+          initialReasonId={detail.statusReason.id ?? ''}
+          onClose={() => setChangingReason(false)}
+          onConfirm={(choice) => {
+            setChangingReason(false)
+            swapReason(choice)
+          }}
+        />
+      ) : null}
       {asking && needsReason(asking) ? (
         <StatusReasonDialog
           status={asking}
@@ -165,6 +200,17 @@ export function ActionsTab({
             ) : null}
           </div>
         ) : null}
+        {detail.can.edit && needsReason(detail.status) ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="self-start"
+            disabled={pending}
+            onClick={() => setChangingReason(true)}
+          >
+            {t('changeReason')}
+          </Button>
+        ) : null}
         {author ? (
           <p className="text-xs text-muted-foreground" data-testid="appointment-status-author">
             {author}
@@ -180,7 +226,9 @@ export function ActionsTab({
             <Alert variant={result.error ? 'danger' : 'ok'}>
               {result.error
                 ? errorText(result.error)
-                : t('statusSaved', { status: ts(result.status) })}
+                : result.reason
+                  ? t('reasonSaved')
+                  : t('statusSaved', { status: ts(result.status) })}
             </Alert>
           ) : null}
         </div>

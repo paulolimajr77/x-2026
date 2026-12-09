@@ -15,6 +15,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { authForwardHeaders } from '@/lib/auth/client-ip'
 import { logAuthEvent } from '@/lib/auth/events'
+import { failureWorthLogging } from '@/lib/auth/failure-log'
 import { requestPasswordReset } from '@/lib/auth/recover'
 import { logError } from '@/lib/observability/log-error'
 import { createSupabaseAdminClient } from '@/lib/supabase/admin'
@@ -230,7 +231,8 @@ async function adoptSession(fresh: AppSupabaseClient): Promise<boolean> {
  * navegador pode ser uma delas); por isso o navegador passa para a sessão nova, em dois
  * fatores, e o erro é mostrado.
  *
- * Senha atual errada entra no registro como falha de entrada; conferir a certa não é um novo
+ * Senha atual errada entra no registro como falha de entrada quando o contador do login deixa
+ * (failureWorthLogging, 1.36-j); conferir a certa não é um novo
  * login: do sucesso só vai password_changed.
  */
 export async function changePassword(
@@ -259,7 +261,7 @@ export async function changePassword(
   const signIn = await fresh.auth.signInWithPassword({ email, password: currentPassword })
   if (signIn.error) {
     const key = mapPasswordError('signIn', signIn.error)
-    if (key === 'wrongPassword') {
+    if (key === 'wrongPassword' && (await failureWorthLogging(email))) {
       await logQuietly('changePassword', () =>
         logAuthEvent('login_failed', { email, provider: 'password' }),
       )

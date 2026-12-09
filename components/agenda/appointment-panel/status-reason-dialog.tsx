@@ -36,6 +36,7 @@ export function StatusReasonDialog({
   time,
   pending = false,
   creating = false,
+  initialReasonId = '',
   onClose,
   onConfirm,
 }: {
@@ -48,6 +49,8 @@ export function StatusReasonDialog({
   pending?: boolean
   /** No Agendar ainda não há atendimento nem cobrança de que falar. */
   creating?: boolean
+  /** "Trocar motivo" (1.36-i): a janela abre com o motivo atual escolhido. */
+  initialReasonId?: string
   onClose: () => void
   onConfirm: (choice: ReasonChoice) => void
 }) {
@@ -58,7 +61,7 @@ export function StatusReasonDialog({
   const returnFocus = useReturnFocus(true)
   const id = useId()
   const [loaded, setLoaded] = useState<{ reasons: StatusReason[]; failed: boolean } | null>(null)
-  const [reasonId, setReasonId] = useState('')
+  const [reasonId, setReasonId] = useState(initialReasonId)
   const [note, setNote] = useState('')
 
   useEffect(() => {

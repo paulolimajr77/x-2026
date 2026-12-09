@@ -39,6 +39,8 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['patient_archived', 'patientArchived'],
   ['appointment_not_found', 'appointmentNotFound'],
   ['sale_not_found', 'saleUnavailable'],
+  ['pending_requires_package_only', 'pendingRequiresPackageOnly'],
+  ['invalid_status', 'invalidStatus'],
 ]
 
 export function dbKey(error: DbError, orgId: string): string {

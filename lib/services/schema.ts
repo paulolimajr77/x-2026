@@ -25,6 +25,8 @@ export type DraftTerm = { months: number; price: string }
 /** O que se digita. Tudo texto (valor e quantidade), para a tela editar sem perder o que digitou. */
 export type ServiceDraft = {
   id?: string
+  /** updated_at visto ao abrir o editor (1.36-f); nulo em serviço novo. */
+  updatedAt: string | null
   name: string
   durationMin: string
   description: string
@@ -49,6 +51,7 @@ export type ServiceDraft = {
 export function emptyDraft(country: CountryCode): ServiceDraft {
   void country
   return {
+    updatedAt: null,
     name: '',
     durationMin: '60',
     description: '',
@@ -282,6 +285,7 @@ export type ServiceRow = {
   vat_rate_bp: number | null
   vat_exemption_reason: string | null
   status: 'active' | 'inactive'
+  updated_at: string
 }
 
 export type ServiceWithPrices = ServiceRow & {
@@ -297,6 +301,7 @@ export function draftFromService(s: ServiceWithPrices): ServiceDraft {
   const money = (cents: number | null) => (cents === null ? '' : centsToInput(cents))
   return {
     id: s.id,
+    updatedAt: s.updated_at,
     name: s.name,
     durationMin: String(s.duration_min),
     description: s.description ?? '',

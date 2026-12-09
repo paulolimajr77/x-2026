@@ -2,15 +2,14 @@
 // Ações de servidor da autenticação: entrar (e-mail e senha / Google) e sair.
 // Limite de tentativas: fica com o Supabase Auth ([auth.rate_limit] em supabase/config.toml
 // e GOTRUE_RATE_LIMIT_* na VPS). Quando ele recusa por excesso (HTTP 429), a tela avisa.
-import { createHash } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { authForwardHeaders } from '@/lib/auth/client-ip'
 import { logAuthEvent } from '@/lib/auth/events'
+import { failureWorthLogging } from '@/lib/auth/failure-log'
 import { canonicalOrigin } from '@/lib/auth/origin'
 import { safeNextPath } from '@/lib/auth/redirect'
-import { createSupabaseAdminClient } from '@/lib/supabase/admin'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
 import { ACTIVE_ORG_COOKIE } from '@/lib/tenancy/active-org'
 
@@ -30,24 +29,6 @@ async function logQuietly(fn: () => Promise<void>): Promise<void> {
     await fn()
   } catch (err) {
     console.error(err instanceof Error ? err.message : 'falha ao registrar evento de sessão')
-  }
-}
-
-/**
- * A falha vira linha no registro? Pergunta ao contador do banco (1.32-E): 1ª do e-mail em 15 min e
- * teto global de 200 por hora. Vai só o sha256 do e-mail. Contador fora do ar: registra (lei 3).
- */
-async function failureWorthLogging(email: string): Promise<boolean> {
-  try {
-    const hash = createHash('sha256').update(email.trim().toLowerCase()).digest('hex')
-    const { data, error } = await createSupabaseAdminClient().rpc('auth_failure_note', {
-      p_email_sha256: hash,
-    })
-    if (error) throw new Error(error.message)
-    return data !== false
-  } catch (err) {
-    console.error(err instanceof Error ? err.message : 'falha no contador de login')
-    return true
   }
 }
 

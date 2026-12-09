@@ -200,7 +200,8 @@ set local role authenticated;
 
 select lives_ok(
   $$ select public.save_service(pg_temp.org('a'), pg_temp.fisio_json(), '[]', '[]',
-       '[{"sessions":5,"total_cents":30000,"sort":0}]', pg_temp.fisio_profs()) $$,
+       '[{"sessions":5,"total_cents":30000,"sort":0}]', pg_temp.fisio_profs(),
+       p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a1'))) $$,
   'save_service grava os packs e quem faz o serviço');
 select is(
   (select string_agg(sp.user_id::text || ':' || coalesce(sp.single_price_cents::text, '-'), ',' order by sp.user_id)
@@ -214,14 +215,16 @@ select ok(not app.service_priced_per_professional(pg_temp.org('a'), pg_temp.svc(
   'nenhum serviço tem preço por profissional');
 select throws_like(
   $$ select public.save_service(pg_temp.org('a'), pg_temp.fisio_json(), '[]', '[]', null,
-       '[{"user_id":"37000000-0000-4000-8000-000000000001","single_price_cents":null,"packs":[]}]') $$,
+       '[{"user_id":"37000000-0000-4000-8000-000000000001","single_price_cents":null,"packs":[]}]',
+       p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a1'))) $$,
   '%not_a_professional%', 'quem não é profissional de saúde não entra na lista');
 select throws_like(
   $$ insert into public.service_pack_prices (organization_id, pack_id, user_id, total_cents)
      values (pg_temp.org('a'), pg_temp.pack('a1', 5), pg_temp.u('05'), 20000) $$,
   '%professional_not_in_service%', 'preço de pack para quem não faz o serviço é recusado');
 select lives_ok(
-  $$ select public.save_service(pg_temp.org('a'), pg_temp.fisio_json(), '[]', '[]', null, null) $$,
+  $$ select public.save_service(pg_temp.org('a'), pg_temp.fisio_json(), '[]', '[]', null, null,
+       p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a1'))) $$,
   'save_service sem profissionais (nulo) não mexe na lista');
 select is(
   (select count(*)::int from public.service_professionals sp where sp.service_id = pg_temp.svc('a1')),
@@ -474,7 +477,8 @@ select pg_temp.act_as('01');
 set local role authenticated;
 select lives_ok(
   $$ select public.save_service(pg_temp.org('a'), pg_temp.fisio_json(), '[]', '[]', null,
-       pg_temp.fisio_profs()) $$,
+       pg_temp.fisio_profs(),
+       p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a1'))) $$,
   'serviço com profissional que saiu da clínica continua editável');
 select throws_like(
   $$ insert into public.service_professionals (organization_id, service_id, user_id)

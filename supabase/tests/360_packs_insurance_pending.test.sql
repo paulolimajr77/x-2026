@@ -198,7 +198,8 @@ select is(
 -- ===========================================================================
 select lives_ok(
   $$ select public.save_service(pg_temp.org('a'), pg_temp.pilates_json(), '[]', '[]',
-       '[{"sessions":5,"total_cents":30000,"sort":0},{"sessions":10,"total_cents":55000,"sort":1}]') $$,
+       '[{"sessions":5,"total_cents":30000,"sort":0},{"sessions":10,"total_cents":55000,"sort":1}]',
+       p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a2'))) $$,
   'save_service grava os packs junto com o serviço');
 select is(
   (select string_agg(p.sessions || ':' || p.total_cents || ':' || p.active, ',' order by p.sort)
@@ -208,7 +209,8 @@ select is(
 -- de 10 sobe para 950 € (acima de 70 € x 10) e é aceito; o "religar" mais abaixo o devolve a 550 €.
 select lives_ok(
   $$ select public.save_service(pg_temp.org('a'), pg_temp.pilates_json(), '[]', '[]',
-       '[{"sessions":5,"total_cents":30000,"sort":0},{"sessions":10,"total_cents":95000,"sort":1}]') $$,
+       '[{"sessions":5,"total_cents":30000,"sort":0},{"sessions":10,"total_cents":95000,"sort":1}]',
+       p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a2'))) $$,
   'pack mais caro que avulso x sessões é aceito (sem o teto)');
 select throws_like(
   $$ insert into public.service_packs (organization_id, service_id, sessions, total_cents)
@@ -217,17 +219,20 @@ select throws_like(
 select throws_like(
   $$ select public.save_service(pg_temp.org('a'), pg_temp.pilates_json(), '[]', '[]',
        (select jsonb_agg(jsonb_build_object('sessions', n, 'total_cents', n * 6000, 'sort', n))
-          from generate_series(2, 12) n)) $$,
+          from generate_series(2, 12) n),
+       p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a2'))) $$,
   '%too_many_packs%', 'o 11.º pack ativo é recusado');
 select lives_ok(
-  $$ select public.save_service(pg_temp.org('a'), pg_temp.pilates_json(), '[]', '[]', null) $$,
+  $$ select public.save_service(pg_temp.org('a'), pg_temp.pilates_json(), '[]', '[]', null,
+       p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a2'))) $$,
   'save_service sem packs (nulo) não mexe neles');
 select is(
   (select count(*)::int from public.service_packs p where p.service_id = pg_temp.svc('a2') and p.active),
   2, 'packs continuam ativos quando a lista vem nula');
 select lives_ok(
   $$ select public.save_service(pg_temp.org('a'), pg_temp.pilates_json(), '[]', '[]',
-       '[{"sessions":5,"total_cents":30000,"sort":0}]') $$,
+       '[{"sessions":5,"total_cents":30000,"sort":0}]',
+       p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a2'))) $$,
   'save_service com um pack a menos');
 select is(
   (select string_agg(p.sessions || ':' || p.active, ',' order by p.sessions)
@@ -235,7 +240,8 @@ select is(
   '5:true,10:false', 'pack sumido da lista fica desligado, nunca apagado');
 select lives_ok(
   $$ select public.save_service(pg_temp.org('a'), pg_temp.pilates_json(), '[]', '[]',
-       '[{"sessions":5,"total_cents":30000,"sort":0},{"sessions":10,"total_cents":55000,"sort":1}]') $$,
+       '[{"sessions":5,"total_cents":30000,"sort":0},{"sessions":10,"total_cents":55000,"sort":1}]',
+       p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a2'))) $$,
   'religar o pack de 10 pela lista');
 select is(
   (select count(*)::int from public.service_packs p where p.service_id = pg_temp.svc('a2') and p.active),
@@ -336,7 +342,17 @@ select lives_ok(
   'cortesia resolve a cobrança a definir');
 select is(pg_temp.charge('04'), '', 'cortesia não cria lançamento');
 
-select lives_ok($$ select pg_temp.mk('05', 'pending', 'a1') $$, 'atendimento a definir de serviço que vende avulso');
+-- 1.36 (a): quem marca à mão não deixa "a definir" em serviço que vende avulso; só a IA (lei 5).
+select throws_ok($$ select pg_temp.mk('05', 'pending', 'a1') $$,
+  '23514', 'pending_requires_package_only', 'atendimento a definir de serviço que vende avulso é recusado');
+-- O "a definir" do avulso vem da IA; quem tem agenda.edit resolve.
+reset role;
+select set_config('request.jwt.claims', '', true);
+select app.set_audit_context('ai_agent', null, null);
+select pg_temp.mk('05', 'pending', 'a1');
+select app.set_audit_context('ui', null, null);
+select pg_temp.act_as('01');
+set local role authenticated;
 select lives_ok(
   $$ update public.appointments set charge_kind = 'single', price_cents = 6000 where id = pg_temp.appt('05') $$,
   'avulso resolve quando o serviço vende avulso');
