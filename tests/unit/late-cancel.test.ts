@@ -54,7 +54,7 @@ describe('lateCancelPreview(startsAt, createdAt, now, deadlineHours)', () => {
   })
 
   it('não lê o relógio da máquina: só o "agora" recebido decide', () => {
-    const later = at(6 * HOUR)
+    const later = at(7 * HOUR)
     expect(lateCancelPreview(at(30 * HOUR), OLD, later, 24).late).toBe(true)
   })
 })

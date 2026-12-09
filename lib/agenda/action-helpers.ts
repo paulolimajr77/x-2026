@@ -42,6 +42,10 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['sale_not_found', 'saleUnavailable'],
   ['pending_requires_package_only', 'pendingRequiresPackageOnly'],
   ['invalid_status', 'invalidStatus'],
+  ['cancel_requester_required', 'cancelRequesterRequired'],
+  ['waive_not_allowed', 'waiveNotAllowed'],
+  ['late_reschedule_needs_choice', 'lateRescheduleNeedsChoice'],
+  ['invalid_waiver_note', 'invalidWaiverNote'],
 ]
 
 export function dbKey(error: DbError, orgId: string): string {

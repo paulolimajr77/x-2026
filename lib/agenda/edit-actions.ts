@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
 import { isCivilDay } from '@/lib/finance/schema'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import {
   dbKey,
@@ -16,7 +17,12 @@ import {
 import { courtesyRefused } from './charge'
 import type { MoveTarget } from './grid-move'
 import { localParts } from './range'
-import { readAppointmentEditForm, type AppointmentState } from './schema'
+import {
+  readAppointmentEditForm,
+  rescheduleSchema,
+  type AppointmentState,
+  type RescheduleChoice,
+} from './schema'
 import { loadSlotContext } from './slot-context'
 import { slotIssues, type SlotIssue } from './slots'
 import { needsReason } from './status-reason'
@@ -32,6 +38,30 @@ type Current = {
   charge_kind: string
   sale_id: string | null
   updated_at: string
+}
+
+/**
+ * Mudar a hora com a resposta de "Quem pediu?" (1.34). A pedido do paciente e fora do prazo, o banco
+ * desmarca a original e cria outra; senão só move. Devolve o id da marcação que ficou no horário.
+ */
+function reschedule(
+  client: AppSupabaseClient,
+  orgId: string,
+  appointmentId: string,
+  to: { startsAt: string; professionalId: string; roomId: string | null; seenUpdatedAt: string },
+  choice: RescheduleChoice,
+) {
+  return client.rpc('reschedule_appointment', {
+    p_org: orgId,
+    p_id: appointmentId,
+    p_new_starts_at: to.startsAt,
+    p_new_professional: to.professionalId,
+    p_new_room: to.roomId,
+    p_requested_by: choice.requestedBy,
+    p_waiver_note: choice.waiverNote ?? null,
+    p_expected_updated_at: to.seenUpdatedAt,
+    p_reason_id: choice.reasonId ?? undefined,
+  })
 }
 
 /**
@@ -164,7 +194,26 @@ export async function updateAppointment(
     if (issues.length > 0) return refuse(null, { issues })
   }
 
-  const { data, error } = await client
+  // Com "Quem pediu?" respondido, a hora muda pela função do banco; o resto da edição vai para a
+  // marcação que ficou no horário novo.
+  let targetId = appointmentId
+  const requestedBy =
+    moved && current.status === 'scheduled' && !statusChanged ? input.requestedBy : undefined
+  if (requestedBy) {
+    const result = await reschedule(
+      client,
+      org.id,
+      appointmentId,
+      { ...input, startsAt },
+      { requestedBy, waiverNote: input.waiverNote, reasonId: input.rescheduleReasonId },
+    )
+    if (result.error) return refuse(dbKey(result.error, org.id))
+    targetId = result.data
+    // shortcut: duas gravações; se a de baixo falhar, a hora já mudou. Juntar no banco se acontecer.
+    revalidateAppointments()
+  }
+
+  const update = client
     .from('appointments')
     .update({
       service_id: input.serviceId,
@@ -182,11 +231,19 @@ export async function updateAppointment(
             status_reason: input.statusNote,
           }
         : {}),
+      ...(statusChanged && input.status === 'cancelled'
+        ? {
+            cancel_requested_by: input.requestedBy ?? null,
+            late_cancel_waiver_note: input.waiverNote ?? null,
+          }
+        : {}),
     })
-    .eq('id', appointmentId)
+    .eq('id', targetId)
     .eq('organization_id', org.id)
-    .eq('updated_at', input.seenUpdatedAt)
-    .select('id')
+  // Depois de remarcar, o updated_at que a tela viu já ficou para trás (a função o conferiu).
+  const { data, error } = await (
+    requestedBy ? update : update.eq('updated_at', input.seenUpdatedAt)
+  ).select('id')
   if (error) return refuse(dbKey(error, org.id))
   if (data?.length !== 1) return refuse('appointmentChanged')
   revalidateAppointments()
@@ -197,6 +254,8 @@ export type MoveInput = MoveTarget & {
   /** O updated_at que a grade mostrava. */
   seenUpdatedAt: string
   confirmIssues: boolean
+  /** A resposta de "Quem pediu?", depois de a ação devolver lateRescheduleNeedsChoice (1.34). */
+  reschedule?: RescheduleChoice
 }
 
 export type MoveResult = { ok: boolean; error: string | null; issues: SlotIssue[] }
@@ -208,6 +267,7 @@ const moveSchema = z.object({
   roomId: z.uuid().nullable(),
   seenUpdatedAt: z.string().regex(INSTANT),
   confirmIssues: z.boolean(),
+  reschedule: rescheduleSchema.optional(),
 })
 
 /**
@@ -288,6 +348,24 @@ export async function moveAppointment(
       loaded.context,
     )
     if (issues.length > 0) return stop(null, issues)
+  }
+
+  if (input.reschedule && moved && current.status === 'scheduled') {
+    const result = await reschedule(
+      client,
+      org.id,
+      appointmentId,
+      {
+        startsAt: startsAt.toISOString(),
+        professionalId,
+        roomId: input.roomId,
+        seenUpdatedAt: input.seenUpdatedAt,
+      },
+      input.reschedule,
+    )
+    if (result.error) return stop(dbKey(result.error, org.id))
+    revalidateAppointments()
+    return { ok: true, error: null, issues: [] }
   }
 
   const { data, error } = await client

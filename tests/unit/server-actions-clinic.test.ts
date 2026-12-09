@@ -146,6 +146,7 @@ const PROTECTED: Record<string, Record<string, Call>> = {
   'lib/clinic/hours-actions.ts': {
     saveBusinessHours: (o) => hours.saveBusinessHours(o, ANY, form()),
     confirmBusinessHours: (o) => hours.confirmBusinessHours(o),
+    setCancelDeadline: (o) => hours.setCancelDeadline(o, 24),
     addCustomHoliday: (o) =>
       hours.addCustomHoliday(o, ANY, form({ name: 'Dia da casa', day: '3', month: '5' })),
     deleteCustomHoliday: (o) => hours.deleteCustomHoliday(o, ID),

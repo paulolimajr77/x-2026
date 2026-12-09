@@ -55,6 +55,19 @@ export const appointmentSchema = z
 
 export type AppointmentInput = z.infer<typeof appointmentSchema>
 
+/** Desmarcar (1.34): quem pediu e, para perdoar a perda, a justificativa. O banco exige e confere. */
+export const cancelChoiceSchema = z.object({
+  requestedBy: z.enum(['patient', 'clinic']).optional(),
+  waiverNote: z.string().trim().min(5).max(200).nullish(),
+})
+
+/** Remarcar dentro do prazo (1.34). O motivo só vale quando a original vira desmarcada. */
+export const rescheduleSchema = cancelChoiceSchema.required({ requestedBy: true }).extend({
+  reasonId: uuid.nullish(),
+})
+
+export type RescheduleChoice = z.input<typeof rescheduleSchema>
+
 /** Campo do esquema -> [campo da tela, chave do erro]. */
 const FIELD_ERRORS: Record<string, [string, string]> = {
   patientId: ['patient', 'pickPatient'],
@@ -71,6 +84,9 @@ const FIELD_ERRORS: Record<string, [string, string]> = {
   notes: ['notes', 'notesTooLong'],
   statusReasonId: ['reason', 'pickReason'],
   statusNote: ['reason', 'noteTooLong'],
+  requestedBy: ['requested_by', 'cancelRequesterRequired'],
+  waiverNote: ['waiver_note', 'invalidWaiverNote'],
+  rescheduleReasonId: ['reschedule_reason', 'pickReason'],
 }
 
 export function readAppointmentForm(
@@ -168,6 +184,9 @@ const editSchema = z.object({
   notes,
   salesOwnerId,
   confirmIssues,
+  /** Desmarcar, ou mudar a hora dentro do prazo (1.34). */
+  ...cancelChoiceSchema.shape,
+  rescheduleReasonId: uuid.optional(),
 })
 
 export type AppointmentEditInput = z.infer<typeof editSchema>
@@ -197,6 +216,9 @@ export function readAppointmentEditForm(
     notes: text('notes') || null,
     salesOwnerId: text('sales_owner_id') || null,
     confirmIssues: text('confirm_issues') === '1',
+    requestedBy: text('requested_by') || undefined,
+    waiverNote: text('waiver_note') || undefined,
+    rescheduleReasonId: text('reschedule_reason_id') || undefined,
   })
   if (parsed.success) return { ok: true, value: parsed.data }
   return { ok: false, fieldErrors: fieldErrorsOf(parsed.error.issues) }
