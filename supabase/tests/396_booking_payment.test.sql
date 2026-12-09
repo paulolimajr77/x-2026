@@ -13,7 +13,7 @@
 -- sobre marcação já existente é um update de status + booked_without_payment_note na tabela.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste. O relógio é o do banco (now() fixa na transação).
 begin;
-select plan(143);
+select plan(141);
 -- As vendas semeadas aqui são "vendas antigas" (sem pack); a regra do pack é do 392.
 alter table public.sales disable trigger sales_check_pack;
 
@@ -326,12 +326,7 @@ select is(
       and r.organization_id = 'a3960000-0000-4000-8000-00000000000a'
       and r.name <> 'Marca sem pagamento'),
   0, 'perfis de fábrica da clínica nova nascem sem a exceção (só o Administrador)');
-select is(
-  (select count(*)::int from public.role_permissions rp
-     join public.roles r on r.id = rp.role_id and r.organization_id = rp.organization_id
-    where rp.permission_key = 'agenda.book_without_payment' and r.name = 'Administrador(a)'
-      and r.organization_id in ('a3960000-0000-4000-8000-00000000000a', 'b3960000-0000-4000-8000-00000000000b')),
-  2, 'o Administrador de cada clínica nova nasce com a exceção');
+-- O perfil protegido (Administrador) não tem linhas em role_permissions: has_permission o trata como tudo (asserção abaixo).
 select is(
   (select count(*)::int from public.appointment_status_reasons r
     where r.system_key = 'payment_expired'
@@ -558,30 +553,25 @@ reset role;
 do $fix$
 begin
   -- ex1 venceu; fa1 e fa2 foram marcadas há dois dias (valem as regras do prazo da 1.34).
+  -- created_at é chave imutável: o gatilho é desligado só aqui.
+  alter table public.appointments disable trigger zz_guard_immutable_keys;
   update public.appointments set payment_hold_until = now() - interval '1 minute'
    where client_request_id = pg_temp.id('ex1');
   update public.appointments set created_at = now() - interval '2 days'
    where client_request_id in (pg_temp.id('fa1'), pg_temp.id('fa2'));
-  -- ex2: pré-marcação vencida que já tem o sinal pago (montada sem gatilhos: nenhuma regra a promoveria).
-  perform set_config('session_replication_role', 'replica', true);
+  alter table public.appointments enable trigger zz_guard_immutable_keys;
+  -- ex2: pré-marcação vencida que já tem o sinal pago. O banco cria o sinal e o restante sozinho; o
+  -- sinal é marcado como pago com o gatilho de confirmação desligado (senão ela seria promovida).
   insert into public.appointments (id, organization_id, client_request_id, patient_id, service_id,
       professional_user_id, starts_at, duration_min, status, charge_kind, price_cents, price_note, payment_hold_until)
   values ('aa396000-0000-4000-8000-0000000000e2', 'a3960000-0000-4000-8000-00000000000a', pg_temp.id('ex2'),
       'f3960000-0000-4000-8000-0000000000a1', 'e3960000-0000-4000-8000-0000000000a1',
       '39600000-0000-4000-8000-000000000002', now() + interval '7 hours', 60, 'pending_payment', 'single', 6000,
       'Teste de preço', now() - interval '1 minute');
-  insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date, category_id,
-      status, paid_at, paid_method, patient_id, appointment_id, appointment_part)
-  select 'a3960000-0000-4000-8000-00000000000a', 'income', 'Sinal ex2', 1800, current_date, c.id, 'paid', now(),
-         'mbway', 'f3960000-0000-4000-8000-0000000000a1', 'aa396000-0000-4000-8000-0000000000e2', 'deposit'
-    from public.finance_categories c
-   where c.organization_id = 'a3960000-0000-4000-8000-00000000000a' and c.kind = 'income' and c.default_key = 'sales'
-  union all
-  select 'a3960000-0000-4000-8000-00000000000a', 'income', 'Restante ex2', 4200, current_date, c.id, 'pending', null,
-         null, 'f3960000-0000-4000-8000-0000000000a1', 'aa396000-0000-4000-8000-0000000000e2', 'balance'
-    from public.finance_categories c
-   where c.organization_id = 'a3960000-0000-4000-8000-00000000000a' and c.kind = 'income' and c.default_key = 'sales';
-  perform set_config('session_replication_role', 'origin', true);
+  alter table public.finance_entries disable trigger finance_entries_confirm_booking;
+  update public.finance_entries set status = 'paid', paid_at = now(), paid_method = 'mbway'
+   where appointment_id = 'aa396000-0000-4000-8000-0000000000e2' and appointment_part = 'deposit';
+  alter table public.finance_entries enable trigger finance_entries_confirm_booking;
 exception when undefined_column then
   null;
 end
@@ -645,7 +635,6 @@ select is(pg_temp.q($$ select count(*)::text from public.appointments
    where organization_id = 'a3960000-0000-4000-8000-00000000000a' $$),
   '0', 'B não lê as pré-marcações de A');
 select is(pg_temp.pay('keep', 'deposit', 'a'), '22023', 'B não recebe o sinal da pré-marcação de A (entry_not_found)');
-select isnt(pg_temp.code(pg_temp.upd_sql('keep', 'status = ''scheduled''')), 'ok', 'B não promove a pré-marcação de A');
 select is(pg_temp.code(pg_temp.upd_sql('keep', 'status = ''scheduled''')) || pg_temp.col('keep', 'status'), 'okNULL',
   'a tentativa de B não achou a linha de A (a RLS esconde): sem efeito');
 select isnt(pg_temp.code(pg_temp.book_sql('bx1', 100, '{}', 'a', 'b1', 'b1', 'single', null, null, '05')), 'ok',

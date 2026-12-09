@@ -154,7 +154,7 @@ select results_eq(
 select is(
   (select string_agg(system_key, ',' order by sort) from public.appointment_status_reasons
     where organization_id = pg_temp.org('a') and system_key is not null),
-  'patient_archived,sale_cancelled', 'clínica de Portugal mantém os dois motivos de sistema');
+  'patient_archived,sale_cancelled,payment_expired', 'clínica de Portugal mantém os três motivos de sistema');
 select is(
   (select label from public.appointment_status_reasons
     where organization_id = pg_temp.org('b') and sort = 2 and system_key is null),
@@ -180,7 +180,7 @@ select results_eq(
             count(*) filter (where label = 'Sem resposta ao telefone')::int,
             count(*) filter (where label like 'Não avisou%')::int
        from public.appointment_status_reasons where organization_id = pg_temp.org('a') $$,
-  $$ values (10, 1, 0) $$,
+  $$ values (11, 1, 0) $$,
   'rótulo editado pela clínica fica como está (semear de novo não o troca nem duplica)');
 
 -- ===========================================================================

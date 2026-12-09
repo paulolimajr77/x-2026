@@ -101,6 +101,8 @@ export type Database = {
       }
       appointments: {
         Row: {
+          booked_without_payment_by: string | null
+          booked_without_payment_note: string | null
           cancel_requested_by: string | null
           charge_kind: string
           client_request_id: string | null
@@ -115,6 +117,7 @@ export type Database = {
           notes: string | null
           organization_id: string
           patient_id: string
+          payment_hold_until: string | null
           price_cents: number | null
           price_changed_at: string | null
           price_changed_by: string | null
@@ -135,6 +138,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          booked_without_payment_by?: string | null
+          booked_without_payment_note?: string | null
           cancel_requested_by?: string | null
           charge_kind: string
           client_request_id?: string | null
@@ -149,6 +154,7 @@ export type Database = {
           notes?: string | null
           organization_id: string
           patient_id: string
+          payment_hold_until?: string | null
           price_cents?: number | null
           price_changed_at?: string | null
           price_changed_by?: string | null
@@ -168,6 +174,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          booked_without_payment_by?: string | null
+          booked_without_payment_note?: string | null
           cancel_requested_by?: string | null
           charge_kind?: string
           client_request_id?: string | null
@@ -182,6 +190,7 @@ export type Database = {
           notes?: string | null
           organization_id?: string
           patient_id?: string
+          payment_hold_until?: string | null
           price_cents?: number | null
           price_changed_at?: string | null
           price_changed_by?: string | null
@@ -507,6 +516,7 @@ export type Database = {
         Row: {
           amount_cents: number
           appointment_id: string | null
+          appointment_part: string
           category_id: string
           client_request_id: string | null
           created_at: string
@@ -543,6 +553,7 @@ export type Database = {
         Insert: {
           amount_cents: number
           appointment_id?: string | null
+          appointment_part?: string
           category_id: string
           client_request_id?: string | null
           created_at?: string
@@ -578,6 +589,7 @@ export type Database = {
         Update: {
           amount_cents?: number
           appointment_id?: string | null
+          appointment_part?: string
           category_id?: string
           client_request_id?: string | null
           created_at?: string
@@ -912,25 +924,37 @@ export type Database = {
       }
       org_settings: {
         Row: {
+          booking_deposit_percent: number | null
+          booking_hold_minutes: number
+          booking_payment_mode: string
           cancel_deadline_hours: number
           entry_reopen_days: number
           hours_confirmed_at: string | null
           import_skipped_at: string | null
+          late_cancel_forfeit: string
           organization_id: string
         }
         ComputedFields: never
         Insert: {
+          booking_deposit_percent?: number | null
+          booking_hold_minutes?: number
+          booking_payment_mode?: string
           cancel_deadline_hours?: number
           entry_reopen_days?: number
           hours_confirmed_at?: string | null
           import_skipped_at?: string | null
+          late_cancel_forfeit?: string
           organization_id: string
         }
         Update: {
+          booking_deposit_percent?: number | null
+          booking_hold_minutes?: number
+          booking_payment_mode?: string
           cancel_deadline_hours?: number
           entry_reopen_days?: number
           hours_confirmed_at?: string | null
           import_skipped_at?: string | null
+          late_cancel_forfeit?: string
           organization_id?: string
         }
         Relationships: [
@@ -2059,6 +2083,7 @@ export type Database = {
           valid_until: string
         }[]
       }
+      expire_payment_holds_for: { Args: { p_org: string }; Returns: number }
       finance_earlier_overdue: {
         Args: { p_month: string; p_org: string }
         Returns: {
@@ -2588,6 +2613,16 @@ export type Database = {
           p_requested_by?: string
           p_status: string
           p_waiver_note?: string
+        }
+        Returns: undefined
+      }
+      set_booking_payment: {
+        Args: {
+          p_forfeit: string
+          p_hold_minutes: number
+          p_mode: string
+          p_org: string
+          p_percent: number
         }
         Returns: undefined
       }

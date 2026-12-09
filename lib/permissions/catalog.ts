@@ -301,6 +301,14 @@ export const PERMISSIONS = {
     hasScope: false,
     levels: null,
   },
+  // 1.35 (dono, 07/12): marcar sem o pagamento exigido pela clínica, com justificativa (só o Administrador).
+  'agenda.book_without_payment': {
+    area: 'agenda',
+    dependsOn: ['agenda.create'],
+    restricted: false,
+    hasScope: false,
+    levels: null,
+  },
   'sales.first_paid': {
     area: 'sales',
     dependsOn: ['sales.create'],

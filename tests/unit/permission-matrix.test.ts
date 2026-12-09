@@ -28,9 +28,9 @@ describe('toggle', () => {
     expect(Object.keys(toggle(state, 'patients.finance_view', false))).toEqual(['patients.view'])
   })
 
-  it('desligar agenda.view tira as 11 de Agenda (com a do preço e a da cortesia, 1.32, e a do perdão, 1.34)', () => {
+  it('desligar agenda.view tira as 12 de Agenda (com a do preço e a da cortesia, 1.32, a do perdão, 1.34, e a de marcar sem pagamento, 1.35)', () => {
     const state = on(...keysOfArea('agenda'), 'patients.view')
-    expect(areaSummary(state, 'agenda')).toEqual({ granted: 11, total: 11 })
+    expect(areaSummary(state, 'agenda')).toEqual({ granted: 12, total: 12 })
     expect(Object.keys(toggle(state, 'agenda.view', false))).toEqual(['patients.view'])
   })
 
@@ -148,7 +148,7 @@ describe('alcance e nível', () => {
 
 describe('contagens', () => {
   it('areaSummary de Agenda só com agenda.view', () => {
-    expect(areaSummary(on('agenda.view'), 'agenda')).toEqual({ granted: 1, total: 11 })
+    expect(areaSummary(on('agenda.view'), 'agenda')).toEqual({ granted: 1, total: 12 })
   })
 
   it('grantedAreas conta áreas, não permissões', () => {

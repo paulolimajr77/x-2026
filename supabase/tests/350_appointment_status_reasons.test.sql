@@ -85,8 +85,9 @@ select results_eq(
             ('Desistiu do tratamento', true, true, null),
             ('Outro', true, true, null),
             ('Paciente excluído', false, true, 'patient_archived'),
-            ('Venda cancelada', false, true, 'sale_cancelled') $$,
-  'clínica nova recebe os 8 motivos e os 2 de sistema (o "Venda cancelada" veio na 1.32)'
+            ('Venda cancelada', false, true, 'sale_cancelled'),
+            ('Pagamento não confirmado a tempo', false, true, 'payment_expired') $$,
+  'clínica nova recebe os 8 motivos e os 3 de sistema (o "Venda cancelada" veio na 1.32, o "Pagamento não confirmado a tempo" na 1.35)'
 );
 update public.appointment_status_reasons set label = 'Esqueci-me'
  where id = pg_temp.reason('Esqueceu');
@@ -95,7 +96,7 @@ select results_eq(
   $$ select count(*)::int, count(*) filter (where label = 'Esqueceu')::int
        from public.appointment_status_reasons
       where organization_id = 'a3500000-0000-4000-8000-00000000000a' $$,
-  $$ values (10, 0) $$,
+  $$ values (11, 0) $$,
   'semear de novo não duplica nem devolve o motivo renomeado'
 );
 update public.appointment_status_reasons set label = 'Esqueceu'
@@ -180,7 +181,7 @@ select pg_temp.act_as('3');
 select is(
   (select count(*)::int from public.appointment_status_reasons
     where organization_id = 'a3500000-0000-4000-8000-00000000000a'),
-  10, 'ver a agenda basta para ler a lista');
+  11, 'ver a agenda basta para ler a lista');
 select throws_ok(
   $$ insert into public.appointment_status_reasons (organization_id, label, applies_no_show)
      values ('a3500000-0000-4000-8000-00000000000a', 'Meu motivo', true) $$,

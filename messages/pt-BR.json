@@ -155,7 +155,8 @@
       "blocks_delete": "Excluir bloqueios de horário",
       "price_override": "Alterar o preço do atendimento",
       "courtesy": "Marcar atendimento como cortesia",
-      "waive_late_cancel": "Perdoar desmarcação fora do prazo"
+      "waive_late_cancel": "Perdoar desmarcação fora do prazo",
+      "book_without_payment": "Marcar sem pagamento"
     },
     "patients": {
       "view": "Ver pacientes",
