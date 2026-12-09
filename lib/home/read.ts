@@ -11,5 +11,6 @@ export async function loadHomeOverview(
 ): Promise<HomeOverview> {
   const { data, error } = await db.rpc('home_overview', { p_org: orgId, p_scope: scope })
   if (error) throw new Error(`Início: falha ao ler o resumo: ${error.message}`)
+  // O banco devolve `jsonb` (tipo `Json`, sem forma); `HomeOverview` descreve o que `home_overview` monta.
   return (data ?? {}) as HomeOverview
 }
