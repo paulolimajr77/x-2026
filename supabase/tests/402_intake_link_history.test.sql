@@ -6,7 +6,7 @@
 -- o p_org da outra); alcance "só os meus"; filtro; GRANT; chave imutável.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(48);
+select plan(49);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -296,6 +296,8 @@ select lives_ok(
 );
 select is(pg_temp.hist(pg_temp.a(), pg_temp.pid('13'), 'status'), 'open',
   '"só os meus" lê o histórico do próprio paciente');
+select is(pg_temp.hist(pg_temp.a(), pg_temp.pid('13'), 'created_by_name'), 'u03',
+  'quem criou sem perfil gravado aparece como o org_directory mostra (a parte do e-mail antes do @)');
 select is(pg_temp.names(pg_temp.a(), 'intake_pending'), 'Meu Paciente',
   '"só os meus": o filtro só traz os próprios pacientes');
 

@@ -128,11 +128,17 @@ begin
              else 'open'
            end,
            l.created_at,
-           coalesce(nullif(btrim(up.preferred_name), ''), nullif(btrim(up.full_name), '')),
+           -- O mesmo nome que public.org_directory mostra (perfil, cadastro, parte do e-mail).
+           coalesce(nullif(btrim(up.preferred_name), ''),
+                    nullif(btrim(up.full_name), ''),
+                    nullif(btrim(u.raw_user_meta_data ->> 'full_name'), ''),
+                    nullif(btrim(u.raw_user_meta_data ->> 'name'), ''),
+                    split_part(u.email::text, '@', 1)),
            l.used_at,
            l.expires_at
       from public.patient_intake_links l
       left join public.user_profiles up on up.user_id = l.created_by
+      left join auth.users u on u.id = l.created_by
      where l.organization_id = p_org
        and l.patient_id = p_patient_id
      order by l.created_at desc, l.id desc;
