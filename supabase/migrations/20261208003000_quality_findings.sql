@@ -183,6 +183,11 @@ begin
      and new.paid_at is distinct from old.paid_at then
     raise exception using errcode = '23514', message = 'paid_entry_locked';
   end if;
+  -- Ligar um avulso a uma venda pela API também é recusado (a parcela só nasce pela venda).
+  if tg_op = 'UPDATE' and old.sale_id is null and new.sale_id is not null
+     and current_user in ('authenticated', 'anon') then
+    raise exception using errcode = '23514', message = 'sale_entry_locked';
+  end if;
   -- Valor igual e mesma venda: nada que travar aqui (mudar de venda é como mudar o valor).
   if tg_op = 'UPDATE' and new.amount_cents is not distinct from old.amount_cents
      and new.sale_id is not distinct from old.sale_id then

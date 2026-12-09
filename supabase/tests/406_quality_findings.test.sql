@@ -9,7 +9,7 @@
 -- Isolamento A x B em cada pedaço; um perfil que LÊ a linha e não tem a permissão em cada recusa.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(104);
+select plan(105);
 -- 1.33: as vendas de pacote semeadas aqui são "vendas antigas" (sem pack); a regra do pack é do 392.
 alter table public.sales disable trigger sales_check_pack;
 
@@ -326,6 +326,9 @@ select throws_ok(
 select throws_ok(
   $$ update public.finance_entries set reopen_reason = 'à mão' where id = pg_temp.eid('f1') $$,
   '23514', 'reopen_required', '4: o motivo da reabertura não se grava à mão');
+select throws_ok(
+  $$ update public.finance_entries set sale_id = (select sale_id from public.finance_entries where id = pg_temp.eid('a2')) where id = pg_temp.eid('f1') $$,
+  '23514', 'sale_entry_locked', '4: avulso não se liga a uma venda pela API (UPDATE)');
 select throws_ok(
   $$ update public.finance_entries set sale_id = null where id = pg_temp.eid('a2') $$,
   '23514', 'sale_entry_locked', '4: parcela de venda não se solta da venda pela API');
