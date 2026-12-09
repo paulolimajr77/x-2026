@@ -11,7 +11,7 @@
       "evening": "Boa noite, {name}"
     },
     "header": {
-      "myCount": "{count, plural, =0 {Você não tem atendimentos hoje} one {Você tem # atendimento hoje} other {Você tem # atendimentos hoje}}",
+      "myCount": "{count, plural, =0 {Não tem atendimentos hoje} one {Tem # atendimento hoje} other {Tem # atendimentos hoje}}",
       "teamCount": "{count, plural, =0 {A equipa não tem atendimentos hoje} one {A equipa tem # atendimento hoje} other {A equipa tem # atendimentos hoje}}"
     },
     "unknownPatient": "Paciente",
@@ -20,14 +20,14 @@
       "inHours": "em {hours}h{minutes}"
     },
     "guide": {
-      "title": "Configure sua clínica",
+      "title": "Configure a sua clínica",
       "collapse": "Recolher",
       "expand": "Abrir",
       "progress": "{done} de {total} concluídos",
       "todo": "Fazer",
       "review": "Revisar",
-      "skipImport": "Pular",
-      "skipGuide": "Pular guia",
+      "skipImport": "Saltar",
+      "skipGuide": "Saltar guia",
       "steps": {
         "clinic_profile": "Dados da clínica",
         "import": "Importar pacientes",
@@ -76,7 +76,7 @@
       "clinical": "Clínico",
       "overdue": "Receitas vencidas",
       "dueToday": "Receitas de hoje",
-      "unrecorded": "Atendimentos sem registro",
+      "unrecorded": "Atendimentos sem registo",
       "unpriced": "Cobrança a definir",
       "late": "Atrasado",
       "toReceive": "A receber"
@@ -104,8 +104,8 @@
     },
     "errors": {
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
-      "forbidden": "Você não tem permissão para isto.",
-      "generic": "Não foi possível gravar agora. Tente de novo."
+      "forbidden": "Não tem permissão para isto.",
+      "generic": "Não foi possível gravar agora. Tente novamente."
     }
   },
   "login": {
