@@ -766,6 +766,7 @@ export type Database = {
           job_title: string | null
           organization_id: string
           role_id: string | null
+          setup_guide_hidden: boolean
           specialty: string | null
           status: string
           user_id: string
@@ -786,6 +787,7 @@ export type Database = {
           job_title?: string | null
           organization_id: string
           role_id?: string | null
+          setup_guide_hidden?: boolean
           specialty?: string | null
           status?: string
           user_id: string
@@ -805,6 +807,7 @@ export type Database = {
           job_title?: string | null
           organization_id?: string
           role_id?: string | null
+          setup_guide_hidden?: boolean
           specialty?: string | null
           status?: string
           user_id?: string
@@ -2086,6 +2089,8 @@ export type Database = {
       }
       has_module: { Args: { p_key: string; p_org: string }; Returns: boolean }
       has_permission: { Args: { p_key: string; p_org: string }; Returns: boolean }
+      hide_setup_guide: { Args: { p_org: string }; Returns: undefined }
+      home_overview: { Args: { p_org: string; p_scope: string }; Returns: Json }
       import_existing_patients: { Args: { p_org: string; p_rows: Json }; Returns: Json }
       import_patients: { Args: { p_job: Json; p_org: string; p_rows: Json }; Returns: string }
       intake_link_lookup: {
@@ -2558,6 +2563,7 @@ export type Database = {
         Args: { p_day: string; p_org: string; p_patient_id: string }
         Returns: undefined
       }
+      skip_import_step: { Args: { p_org: string }; Returns: undefined }
       team_add_invited: {
         Args: {
           p_collaborator_type: string

@@ -25,6 +25,7 @@ import * as hours from '@/lib/clinic/hours-actions'
 import * as payments from '@/lib/clinic/payment-actions'
 import * as finance from '@/lib/finance/actions'
 import * as entryPanel from '@/lib/finance/entry-panel-actions'
+import * as home from '@/lib/home/actions'
 import * as importing from '@/lib/import/actions'
 import * as patients from '@/lib/patients/actions'
 import * as intake from '@/lib/patients/intake-actions'
@@ -160,6 +161,10 @@ const PROTECTED: Record<string, Record<string, Call>> = {
   'lib/finance/entry-panel-actions.ts': {
     getEntryPanelData: (o) => entryPanel.getEntryPanelData(o, ID),
   },
+  'lib/home/actions.ts': {
+    skipSetupGuide: (o) => home.skipSetupGuide(o),
+    skipImportStep: (o) => home.skipImportStep(o),
+  },
   'lib/finance/actions.ts': {
     createEntry: (o) => finance.createEntry(o, 'expense', ANY, form()),
     updateEntry: (o) => finance.updateEntry(o, ID, ANY, form()),
@@ -275,6 +280,7 @@ const EXEMPT_ACTIONS: Record<string, string> = {
 const ANY_MEMBER: Record<string, string> = {
   saveMyMembershipPrefs: 'a pessoa muda o PRÓPRIO vínculo; o banco confere que é membro ativo',
   setDefaultAgendaView: 'a visão inicial da agenda é do PRÓPRIO vínculo; o banco confere',
+  skipSetupGuide: 'esconder o guia é do PRÓPRIO vínculo; o banco confere que é membro ativo',
 }
 /** Ações protegidas só do Administrador(a): quem decide é o banco (is_clinic_admin), pelo cliente. */
 const ADMIN_ONLY = new Set([

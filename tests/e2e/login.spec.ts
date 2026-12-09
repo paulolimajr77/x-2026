@@ -38,9 +38,10 @@ test('admin.pt entra e vê o Início em pt-PT', async ({ page }) => {
   await login(page, 'admin.pt@teste.local')
 
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByRole('heading', { level: 1, name: ptPT.home.title })).toBeVisible()
-  await expect(page.getByText(ptPT.home.welcome)).toBeVisible()
-  await expect(page.getByText(ptBR.home.welcome)).toHaveCount(0)
+  // O título do Início é a saudação com o nome de quem entrou (o desenho não tem "Início" como h1).
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('admin.pt')
+  await expect(page.getByText(ptPT.home.myDay.title, { exact: true })).toBeVisible()
+  await expect(page.getByText(ptBR.home.myDay.title, { exact: true })).toHaveCount(0)
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-PT')
   await expect(page.getByTestId('active-clinic-name')).toHaveText(ORG_PT.name)
   // Uma clínica só: o cartão da clínica não vira botão de troca.
@@ -57,13 +58,13 @@ test('usuário de duas clínicas troca de clínica e o nome no menu muda', async
 
   await expect(page.getByTestId('active-clinic-name')).toHaveText(ORG_PT.name)
   // O idioma acompanha a clínica ativa.
-  await expect(page.getByText(ptPT.home.welcome)).toBeVisible()
+  await expect(page.getByText(ptPT.home.myDay.title, { exact: true })).toBeVisible()
 
   // E volta.
   await page.getByTestId('clinic-switcher').click()
   await page.getByRole('button', { name: ORG_BR.name }).click()
   await expect(page.getByTestId('active-clinic-name')).toHaveText(ORG_BR.name)
-  await expect(page.getByText(ptBR.home.welcome)).toBeVisible()
+  await expect(page.getByText(ptBR.home.myDay.title, { exact: true })).toBeVisible()
 })
 
 test('senha errada mostra o erro, não revela se o e-mail existe e gera login_failed', async ({
