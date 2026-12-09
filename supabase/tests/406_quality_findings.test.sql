@@ -9,7 +9,7 @@
 -- Isolamento A x B em cada pedaço; um perfil que LÊ a linha e não tem a permissão em cada recusa.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(77);
+select plan(81);
 -- 1.33: as vendas de pacote semeadas aqui são "vendas antigas" (sem pack); a regra do pack é do 392.
 alter table public.sales disable trigger sales_check_pack;
 
@@ -286,6 +286,18 @@ select throws_ok(
 select throws_ok(
   $$ update public.finance_entries set amount_cents = 3500 where id = pg_temp.eid('f2') $$,
   '23514', 'paid_entry_locked', '4: lançamento avulso pago não muda de valor');
+select throws_ok(
+  $$ update public.finance_entries set status = 'pending', paid_at = null where id = pg_temp.eid('f2') $$,
+  '23514', 'reopen_required', '4: voltar a pendente direto pela API (sem motivo nem prazo) é recusado');
+select throws_ok(
+  $$ update public.finance_entries set reopen_reason = 'à mão' where id = pg_temp.eid('f1') $$,
+  '23514', 'reopen_required', '4: o motivo da reabertura não se grava à mão');
+select throws_ok(
+  $$ update public.finance_entries set sale_id = null where id = pg_temp.eid('a2') $$,
+  '23514', 'sale_entry_locked', '4: parcela de venda não se solta da venda pela API');
+select throws_ok(
+  $$ update public.finance_entries set paid_at = now() + interval '30 days' where id = pg_temp.eid('f2') $$,
+  '23514', 'paid_entry_locked', '4: a data de um recebimento já pago não muda pela API');
 select pg_temp.act_as('1');
 select throws_ok(
   $$ update public.finance_entries set amount_cents = 3500 where id = pg_temp.eid('f2') $$,

@@ -140,7 +140,24 @@ begin
        in ('postgres', 'service_role', 'supabase_admin') then
     return case tg_op when 'DELETE' then old else new end;
   end if;
-  if tg_op = 'UPDATE' and new.amount_cents is not distinct from old.amount_cents then
+  -- Voltar um recebimento a pendente (e gravar o motivo da reabertura) só pela public.reopen_entry,
+  -- que confere motivo e prazo e liga este marcador; a API direta não contorna a regra (lei 2).
+  if tg_op = 'UPDATE'
+     and ((old.status = 'paid' and new.status is distinct from 'paid')
+          or new.reopen_reason is distinct from old.reopen_reason
+          or new.reopened_by is distinct from old.reopened_by
+          or new.reopened_at is distinct from old.reopened_at)
+     and current_setting('app.reopening_entry', true) is distinct from old.id::text then
+    raise exception using errcode = '23514', message = 'reopen_required';
+  end if;
+  -- Lançamento já pago não muda a data do recebimento pela API (o prazo de reabrir conta dela).
+  if tg_op = 'UPDATE' and old.status = 'paid' and new.status = 'paid'
+     and new.paid_at is distinct from old.paid_at then
+    raise exception using errcode = '23514', message = 'paid_entry_locked';
+  end if;
+  -- Valor igual e mesma venda: nada que travar aqui (mudar de venda é como mudar o valor).
+  if tg_op = 'UPDATE' and new.amount_cents is not distinct from old.amount_cents
+     and new.sale_id is not distinct from old.sale_id then
     return new;
   end if;
 
@@ -218,6 +235,7 @@ begin
     raise exception using errcode = '22023', message = 'reopen_window_closed';
   end if;
 
+  perform set_config('app.reopening_entry', p_entry_id::text, true);
   update public.finance_entries e
      set status = 'pending', paid_at = null, paid_method = null,
          reopen_reason = v_reason, reopened_by = auth.uid(), reopened_at = now()
