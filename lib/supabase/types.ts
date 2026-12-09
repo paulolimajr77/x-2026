@@ -19,9 +19,15 @@ type NullableArgs = {
   platform_set_ai_allowance: 'p_cents' // 20261208000200_ai_allowance_usd.sql:32
   platform_set_email_settings: 'p_api_key_ciphertext' | 'p_api_key_last4' // 20261202000550_platform_email.sql:77-78
   platform_set_module: 'p_allowance_cents' // 20261201000500_platform_admin.sql:264
+  reschedule_appointment:
+    | 'p_new_professional'
+    | 'p_new_room'
+    | 'p_requested_by'
+    | 'p_waiver_note'
+    | 'p_expected_updated_at' // 20261208003320_late_cancel.sql (nulo = não muda; sem pergunta fora da janela)
   save_role: 'p_role_id' // 20261202001650_role_audience.sql:211
   save_service: 'p_expected_updated_at' // 20261208002400_onda1_fixes_c.sql:76 (tem DEFAULT; serviço novo manda null)
-  set_appointment_status: 'p_reason_id' | 'p_note' // 20261208000800_appointment_status_reasons.sql:349
+  set_appointment_status: 'p_reason_id' | 'p_note' | 'p_requested_by' | 'p_waiver_note' // 20261208003320_late_cancel.sql (os dois últimos têm DEFAULT; a tela manda null fora de Desmarcado)
   set_my_membership_prefs: 'p_agenda_color' | 'p_agenda_default_view' // 20261202000800_my_profile.sql:264
   set_patient_next_contact: 'p_day' // 20261208000400_return_queue.sql:205
   team_add_invited: 'p_job_title' | 'p_message' // 20261202001150_team_admin_only.sql:123

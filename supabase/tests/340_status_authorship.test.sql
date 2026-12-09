@@ -139,7 +139,7 @@ select is((select status::text from public.appointments where id = 'd3400000-000
 -- Sem pessoa logada: o agente grava sem autor; o assistente, em nome de quem confirmou.
 select set_config('request.jwt.claims', '', true);
 select app.set_audit_context('ai_agent', null, null);
-update public.appointments set status = 'cancelled' where id = 'd3400000-0000-4000-8000-0000000000a1';
+update public.appointments set status = 'cancelled', cancel_requested_by = 'clinic' where id = 'd3400000-0000-4000-8000-0000000000a1';
 select results_eq($$ select * from pg_temp.change() $$,
   $$ values (null::uuid, 'ai_agent'::text, true) $$, 'agente: sem autor, com a origem');
 select app.set_audit_context('assistant', null, null,

@@ -398,7 +398,7 @@ update public.appointments set status = 'done'
  where sale_id = pg_temp.sid('s5') and starts_at = '2027-03-01 09:00:00+00';
 update public.appointments set status = 'no_show'
  where sale_id = pg_temp.sid('s5') and starts_at = '2027-03-02 09:00:00+00';
-update public.appointments set status = 'cancelled'
+update public.appointments set status = 'cancelled', cancel_requested_by = 'clinic'
  where sale_id = pg_temp.sid('s5') and starts_at = '2027-03-03 09:00:00+00';
 select is(pg_temp.balance('s5'), '5,2,2,3,1',
   'saldo: realizado e falta consomem (2), desmarcado devolve a sessão, 1 ainda sem agendar');
