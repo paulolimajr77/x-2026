@@ -66,7 +66,8 @@ export async function saveService(
 
   if (!z.uuid().optional().safeParse(draft.id).success) return fail('notFound')
   // Serviço existente: o banco só grava se ninguém gravou depois do que a tela viu (1.36-f).
-  if (!z.string().nullable().safeParse(draft.updatedAt).success) return fail('serviceChanged')
+  if (!z.iso.datetime({ offset: true }).nullable().safeParse(draft.updatedAt).success)
+    return fail('serviceChanged')
   const parsed = parseServiceDraft(draft, org.locale, org.country)
   if (!parsed.ok) return fail('invalidValue', parsed.fieldErrors)
 

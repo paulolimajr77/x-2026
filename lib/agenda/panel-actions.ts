@@ -104,6 +104,8 @@ export async function changeAppointmentStatusReason(
     p_reason: reasonId,
     p_note: cleaned,
   })
+  // O banco devolve exatamente `not_found` (atendimento de outra clínica ou inexistente).
+  if (error?.message === 'not_found') return no('appointmentNotFound')
   return error ? no(dbKey(error, ctx.org.id)) : done()
 }
 
