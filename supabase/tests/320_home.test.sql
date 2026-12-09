@@ -96,6 +96,8 @@ insert into public.services
   (id, organization_id, name, duration_min, sells_single, sells_package, sells_plan, single_price_cents)
 values
   ('e3200000-0000-4000-8000-0000000000a1', pg_temp.a(), 'Fisioterapia', 30, true, false, false, 5000),
+  -- "Cobrança a definir" só existe em serviço sem venda avulsa (regra 1.36).
+  ('e3200000-0000-4000-8000-0000000000a2', pg_temp.a(), 'Pilates em pacote', 30, false, true, false, null),
   ('e3200000-0000-4000-8000-0000000000b1', pg_temp.b(), 'Serviço B', 30, true, false, false, 5000);
 
 -- Hoje no profissional 2: 09:00 (realizado) e 14:00 (cobrança a definir, realizado).
@@ -105,7 +107,7 @@ insert into public.appointments (organization_id, patient_id, service_id, profes
 values
   (pg_temp.a(), pg_temp.pid('01'), 'e3200000-0000-4000-8000-0000000000a1', pg_temp.uid('2'),
    pg_temp.at_day(0, time '09:00'), 30, 'courtesy', 'done'),
-  (pg_temp.a(), pg_temp.pid('01'), 'e3200000-0000-4000-8000-0000000000a1', pg_temp.uid('2'),
+  (pg_temp.a(), pg_temp.pid('01'), 'e3200000-0000-4000-8000-0000000000a2', pg_temp.uid('2'),
    pg_temp.at_day(0, time '14:00'), 30, 'pending', 'done'),
   (pg_temp.a(), pg_temp.pid('02'), 'e3200000-0000-4000-8000-0000000000a1', pg_temp.uid('3'),
    pg_temp.at_day(0, time '10:00'), 30, 'courtesy', 'done'),
