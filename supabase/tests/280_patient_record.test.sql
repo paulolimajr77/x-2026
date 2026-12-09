@@ -138,7 +138,7 @@ select pg_temp.act_as('1');
 select throws_ok($$ update public.patients set archived_at = now() where organization_id = 'a2800000-0000-4000-8000-00000000000a' and id = 'f2800000-0000-4000-8000-0000000000a1' $$,
   '23514', 'patient_has_open_appointments', 'com atendimento em aberto não arquiva');
 reset role;
-update public.appointments set status = 'cancelled' where organization_id = 'a2800000-0000-4000-8000-00000000000a' and patient_id = 'f2800000-0000-4000-8000-0000000000a1';
+update public.appointments set status = 'cancelled', cancel_requested_by = 'clinic' where organization_id = 'a2800000-0000-4000-8000-00000000000a' and patient_id = 'f2800000-0000-4000-8000-0000000000a1';
 set local role authenticated;
 select pg_temp.act_as('1');
 select lives_ok($$ update public.patients set archived_at = now() where organization_id = 'a2800000-0000-4000-8000-00000000000a' and id = 'f2800000-0000-4000-8000-0000000000a1' $$,

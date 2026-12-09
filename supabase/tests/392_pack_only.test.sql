@@ -408,7 +408,7 @@ set local role authenticated;
 
 -- Desmarcar a 2.ª e marcar outra: a soma continua 500,00 €.
 select lives_ok(
-  $$ update public.appointments set status = 'cancelled' where id = pg_temp.appt(2) $$,
+  $$ update public.appointments set status = 'cancelled', cancel_requested_by = 'clinic' where id = pg_temp.appt(2) $$,
   'desmarcar a segunda sessão');
 select is(pg_temp.entries(pg_temp.k('S1')), '8333,8333,8333,8333,8335',
   'a cobrança da sessão desmarcada some');
@@ -635,7 +635,7 @@ select lives_ok($$ select pg_temp.mk_range(16, 16, 'a2', '02', pg_temp.k('S11'))
   'h) primeira sessão');
 select pg_temp.set_entry(pg_temp.appt(16), 8400);
 select pg_temp.pay_all(pg_temp.k('S11'));
-select lives_ok($$ update public.appointments set status = 'cancelled' where id = pg_temp.appt(16) $$,
+select lives_ok($$ update public.appointments set status = 'cancelled', cancel_requested_by = 'clinic' where id = pg_temp.appt(16) $$,
   'h) a primeira é desmarcada (a cobrança paga fica)');
 select lives_ok($$ select pg_temp.mk_range(17, 20, 'a2', '02', pg_temp.k('S11')) $$,
   'h) marcar outras quatro');

@@ -46,11 +46,13 @@ export function AppointmentCard({
   nowIso: string | null
 }) {
   const t = useTranslations('agenda')
-  const badge = nowIso ? cardBadge(a.status, a.endsAt, nowIso) : null
+  const badge = nowIso ? cardBadge(a.status, a.endsAt, nowIso, a.lateCancel) : null
   const time = clockTime(a.startMin)
   const faded = a.status === 'cancelled' || a.status === 'no_show'
-  const status = faded ? t(`status.${a.status}`) : null
-  const reason = reasonLine(a.status, a.reason, t)
+  const status = faded ? t(`status.${a.lateCancel ? 'late_cancelled' : a.status}`) : null
+  const reason = a.lateCancel
+    ? `${status} · ${a.reason ?? t('reason.none')}`
+    : reasonLine(a.status, a.reason, t)
   const charge = a.session
     ? t('charge.packageSession', { number: a.session.number, total: a.session.total })
     : t(`charge.${a.charge}`)

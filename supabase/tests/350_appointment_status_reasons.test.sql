@@ -59,7 +59,7 @@ $$;
 create function pg_temp.change(p_status text, p_reason uuid default null, p_note text default null, p_id text default 'a1')
 returns void language sql as $$
   select public.set_appointment_status('a3500000-0000-4000-8000-00000000000a',
-    ('d3500000-0000-4000-8000-0000000000' || p_id)::uuid, p_status, p_reason, p_note)
+    ('d3500000-0000-4000-8000-0000000000' || p_id)::uuid, p_status, p_reason, p_note, 'clinic')
 $$;
 create function pg_temp.row_of(p_id text default 'a1') returns table (status text, reason uuid, note text)
 language sql as $$
@@ -256,17 +256,17 @@ reset role;
 select set_config('request.jwt.claims', '', true);
 select app.set_audit_context('ai_agent', null, null);
 select throws_ok(
-  $$ update public.appointments set status = 'cancelled' where id = 'd3500000-0000-4000-8000-0000000000b1' $$,
+  $$ update public.appointments set status = 'cancelled', cancel_requested_by = 'patient' where id = 'd3500000-0000-4000-8000-0000000000b1' $$,
   '23514', 'status_reason_required', 'o agente não desmarca sem motivo');
 select lives_ok(
-  $$ update public.appointments set status = 'cancelled', status_reason_id = pg_temp.reason('Outro', 'b')
+  $$ update public.appointments set status = 'cancelled', cancel_requested_by = 'patient', status_reason_id = pg_temp.reason('Outro', 'b')
       where id = 'd3500000-0000-4000-8000-0000000000b1' $$,
   'o agente desmarca com um motivo da clínica');
 
 select hasnt_function('public', 'set_appointment_status', array['uuid', 'uuid', 'text', 'text'],
   'a função antiga, sem motivo, deixou de existir');
 select ok(
-  not has_function_privilege('anon', 'public.set_appointment_status(uuid, uuid, text, uuid, text)', 'execute'),
+  not has_function_privilege('anon', 'public.set_appointment_status(uuid, uuid, text, uuid, text, text, text)', 'execute'),
   'anon não executa a troca de situação');
 
 select * from finish();

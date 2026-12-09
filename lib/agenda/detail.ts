@@ -18,6 +18,7 @@ import type { PermissionGrant } from '@/lib/permissions/check'
 import type { SalePerson } from '@/lib/sales/read'
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import type { PriceChange } from './changed-price'
+import { loadCancelDeadlineHours } from './late-cancel'
 import { localParts } from './range'
 import type { ChargeKind } from './read'
 import { loadScheduleOptions, type ScheduleOptions } from './schedule-options'
@@ -34,6 +35,16 @@ export type AppointmentDetail = {
   statusChange: StatusChange | null
   /** Motivo e observação de Falta ou Desmarcado; nulos nas antigas (1.27). */
   statusReason: { id: string | null; label: string | null; note: string | null }
+  /** Instantes em UTC, para lateCancelPreview (1.34). */
+  startsAt: string
+  createdAt: string
+  /** O prazo da clínica em horas; 0 = sem prazo. */
+  cancelDeadlineHours: number
+  /** "Desmarcado fora do prazo": só com status cancelled. */
+  lateCancel: boolean
+  cancelRequestedBy: 'patient' | 'clinic' | null
+  /** Perda perdoada: quem e por quê. */
+  lateCancelWaiver: { byName: string; note: string } | null
   timezone: string
   /** Dia e hora no fuso da clínica. */
   date: string
@@ -74,6 +85,7 @@ export type AppointmentDetail = {
     receive: boolean
     reopen: boolean
     viewSale: boolean
+    waiveLateCancel: boolean
   }
   editOptions: ScheduleOptions | null
   /** Para os painéis do lançamento; nulo para quem não mexe nele. */
@@ -100,6 +112,11 @@ type Row = {
   status_reason: string | null
   status_reason_id: string | null
   reason: { label: string } | null
+  created_at: string
+  cancel_requested_by: 'patient' | 'clinic' | null
+  late_cancel: boolean
+  late_cancel_waived_by: string | null
+  late_cancel_waiver_note: string | null
 }
 
 /** Linha de public.appointment_prices (só volta para quem vê valores). */
@@ -114,7 +131,7 @@ type PriceRow = {
 type Person = { user_id: string; display_name: string | null; status: string }
 
 const COLUMNS =
-  'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, sales_owner_user_id, notes, updated_at, status_changed_at, status_changed_by, status_changed_origin, status_reason, status_reason_id, reason:appointment_status_reasons(label)'
+  'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, sales_owner_user_id, notes, updated_at, status_changed_at, status_changed_by, status_changed_origin, status_reason, status_reason_id, reason:appointment_status_reasons(label), created_at, cancel_requested_by, late_cancel, late_cancel_waived_by, late_cancel_waiver_note'
 
 function fail(what: string, error: { message: string }): never {
   throw new Error(`Atendimento: falha ao ler ${what}: ${error.message}`)
@@ -153,40 +170,51 @@ export async function loadAppointmentDetail(
     ? grants.get('agenda.change_status')?.level
     : undefined
 
-  const [labels, service, room, directory, chargeStatus, entryRead, options, sessionRead, prices] =
-    await Promise.all([
-      db.rpc('patient_labels', { p_org: org.id, p_ids: [row.patient_id] }),
-      db
-        .from('services')
-        .select('id, name, duration_min')
-        .eq('id', row.service_id)
-        .eq('organization_id', org.id)
-        .maybeSingle(),
-      row.room_id
-        ? db
-            .from('rooms')
-            .select('id, name')
-            .eq('id', row.room_id)
-            .eq('organization_id', org.id)
-            .maybeSingle()
-        : null,
-      db.rpc('org_directory', { p_org: org.id }),
-      db.rpc('appointment_charge_status', { p_org: org.id, p_appointment_id: row.id }),
-      seeMoney
-        ? db
-            .from('finance_entries')
-            .select(ENTRY_COLUMNS)
-            .eq('appointment_id', row.id)
-            .eq('organization_id', org.id)
-            .maybeSingle()
-        : null,
-      canEdit ? loadScheduleOptions(db, org, userId, grants, 'agenda.edit') : null,
-      row.charge_kind === 'package' && row.sale_id !== null
-        ? db.rpc('session_numbers', { p_org: org.id, p_appointment_ids: [row.id] })
-        : null,
-      // Só para quem vê valores: o preço e, se saiu da tabela, quem mudou e por quê (1.32-I).
-      seeMoney ? db.rpc('appointment_prices', { p_org: org.id, p_ids: [row.id] }) : null,
-    ])
+  const [
+    labels,
+    service,
+    room,
+    directory,
+    chargeStatus,
+    entryRead,
+    options,
+    sessionRead,
+    prices,
+    cancelDeadlineHours,
+  ] = await Promise.all([
+    db.rpc('patient_labels', { p_org: org.id, p_ids: [row.patient_id] }),
+    db
+      .from('services')
+      .select('id, name, duration_min')
+      .eq('id', row.service_id)
+      .eq('organization_id', org.id)
+      .maybeSingle(),
+    row.room_id
+      ? db
+          .from('rooms')
+          .select('id, name')
+          .eq('id', row.room_id)
+          .eq('organization_id', org.id)
+          .maybeSingle()
+      : null,
+    db.rpc('org_directory', { p_org: org.id }),
+    db.rpc('appointment_charge_status', { p_org: org.id, p_appointment_id: row.id }),
+    seeMoney
+      ? db
+          .from('finance_entries')
+          .select(ENTRY_COLUMNS)
+          .eq('appointment_id', row.id)
+          .eq('organization_id', org.id)
+          .maybeSingle()
+      : null,
+    canEdit ? loadScheduleOptions(db, org, userId, grants, 'agenda.edit') : null,
+    row.charge_kind === 'package' && row.sale_id !== null
+      ? db.rpc('session_numbers', { p_org: org.id, p_appointment_ids: [row.id] })
+      : null,
+    // Só para quem vê valores: o preço e, se saiu da tabela, quem mudou e por quê (1.32-I).
+    seeMoney ? db.rpc('appointment_prices', { p_org: org.id, p_ids: [row.id] }) : null,
+    loadCancelDeadlineHours(db, org.id),
+  ])
   if (labels.error) fail('o paciente', labels.error)
   if (service.error) fail('o serviço', service.error)
   if (room?.error) fail('a sala', room.error)
@@ -235,7 +263,9 @@ export async function loadAppointmentDetail(
   // Nomes de quem trocou a situação e de quem tirou o preço da tabela (1.32-I), inclusive de quem
   // já saiu da equipe; pelo leitor de nomes (memberships só mostra a própria linha).
   const priceAuthorId = price?.price_changed_at ? (price.price_changed_by ?? null) : null
-  const nameIds = [row.status_changed_by, priceAuthorId].filter((id): id is string => !!id)
+  const nameIds = [row.status_changed_by, priceAuthorId, row.late_cancel_waived_by].filter(
+    (id): id is string => !!id,
+  )
   const names = nameIds.length > 0 ? await readMemberNames(db, org.id, nameIds) : null
   const author = row.status_changed_by ? names?.get(row.status_changed_by) : undefined
   const priceAuthor = priceAuthorId ? names?.get(priceAuthorId) : undefined
@@ -284,6 +314,17 @@ export async function loadAppointmentDetail(
       label: row.reason?.label ?? null,
       note: row.status_reason,
     },
+    startsAt: row.starts_at,
+    createdAt: row.created_at,
+    cancelDeadlineHours,
+    lateCancel: row.late_cancel,
+    cancelRequestedBy: row.cancel_requested_by,
+    lateCancelWaiver: row.late_cancel_waived_by
+      ? {
+          byName: names?.get(row.late_cancel_waived_by)?.name ?? unknown.professional,
+          note: row.late_cancel_waiver_note ?? '',
+        }
+      : null,
     timezone: org.timezone,
     date: day,
     time: clockTime(minutes),
@@ -335,6 +376,7 @@ export async function loadAppointmentDetail(
       receive,
       reopen,
       viewSale: grants.has('sales.view') || grants.has('patients.packages_view'),
+      waiveLateCancel: grants.has('agenda.waive_late_cancel'),
     },
     editOptions,
     finance,

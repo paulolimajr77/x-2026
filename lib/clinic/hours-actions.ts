@@ -71,6 +71,26 @@ export async function confirmBusinessHours(renderedOrgId: string): Promise<Hours
   return done
 }
 
+const cancelDeadline = z.number().int().min(0).max(168)
+
+/** Prazo em horas para desmarcar sem perder a sessão (1.34); 0 desliga. */
+export async function setCancelDeadline(
+  renderedOrgId: string,
+  hours: number,
+): Promise<HoursFormState> {
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'clinic_settings.hours_edit')
+  if (ctx.refusal !== null) return fail(ctx.refusal)
+  const parsed = cancelDeadline.safeParse(hours)
+  if (!parsed.success) return fail('invalidValue')
+  const { error } = await ctx.client.rpc('set_cancel_deadline', {
+    p_org: ctx.org.id,
+    p_hours: parsed.data,
+  })
+  if (error) return mapError(error, ctx.org.id)
+  revalidatePath('/configuracoes/horarios')
+  return done
+}
+
 /** "Novo feriado": feriado próprio da clínica. */
 export async function addCustomHoliday(
   renderedOrgId: string,

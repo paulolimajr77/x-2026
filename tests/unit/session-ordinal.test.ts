@@ -40,6 +40,16 @@ describe('posição da sessão no pacote ("Pacote N de M")', () => {
     expect(sessionOrdinal(list, 'b')).toBe(2)
   })
 
+  it('desmarcada fora do prazo continua contando (1.34)', () => {
+    const list = [
+      appointment('a', '2026-12-01T11:00:00+00:00'),
+      appointment('x', '2026-12-08T11:00:00+00:00', { status: 'cancelled', lateCancel: true }),
+      appointment('b', '2026-12-15T11:00:00+00:00'),
+    ]
+    expect(sessionOrdinal(list, 'x')).toBe(2)
+    expect(sessionOrdinal(list, 'b')).toBe(3)
+  })
+
   it('a própria desmarcada não tem posição', () => {
     const list = [appointment('x', '2026-12-08T11:00:00+00:00', { status: 'cancelled' })]
     expect(sessionOrdinal(list, 'x')).toBeNull()

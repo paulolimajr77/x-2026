@@ -4,7 +4,7 @@
 // financeiro não recebe o valor atual: deixar o campo vazio o mantém. O avulso vem da tabela e fica
 // só para leitura; com "Alterar o preço do atendimento" abre o campo e a justificativa (1.32-I).
 import { useTranslations } from 'next-intl'
-import { useActionState, useCallback, useId, useState } from 'react'
+import { startTransition, useActionState, useCallback, useId, useState } from 'react'
 import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
@@ -42,6 +42,7 @@ import { needsReason, type ReasonStatus } from '@/lib/agenda/status-reason'
 import { clockTime } from '@/lib/agenda/view'
 import { centsToInput } from '@/lib/money'
 import { ChargeSection } from '../schedule-panel/charge-section'
+import { RescheduleDialog } from '../reschedule-dialog'
 import { WhenSection } from '../schedule-panel/when-section'
 import { ownerChoices } from './dialogs'
 import { usePanelError } from './shared'
@@ -104,6 +105,8 @@ export function EditPanel({
   const [notes, setNotes] = useState(original.notes ?? '')
   const [owner, setOwner] = useState(original.salesOwner?.id ?? '')
   const [section, setSection] = useState('')
+  // O envio que parou em "Quem pediu?" (1.34): volta igual, com a resposta.
+  const [asked, setAsked] = useState<FormData | null>(null)
 
   const sameService = serviceId === original.service.id
   const service = options.services.find((s) => s.id === serviceId) ?? null
@@ -147,6 +150,7 @@ export function EditPanel({
         result = { ...INITIAL_APPOINTMENT_STATE, error: 'generic' }
       }
       if (result.ok) onClose()
+      setAsked(result.error === 'lateRescheduleNeedsChoice' ? form : null)
       return { ...result, slot }
     },
     { ...INITIAL_APPOINTMENT_STATE, slot: '' },
@@ -180,11 +184,15 @@ export function EditPanel({
         <input type="hidden" name="status" value={status} />
         <input type="hidden" name="status_reason_id" value={reason?.reasonId ?? ''} />
         <input type="hidden" name="status_note" value={reason?.note ?? ''} />
+        <input type="hidden" name="requested_by" value={reason?.requestedBy ?? ''} />
+        <input type="hidden" name="waiver_note" value={reason?.waiverNote ?? ''} />
         <input type="hidden" name="notes" value={notes} />
         <input type="hidden" name="sales_owner_id" value={owner} />
         <input type="hidden" name="confirm_issues" value={issues.length > 0 ? '1' : ''} />
 
-        {state.error ? <Alert variant="danger">{errorText(state.error)}</Alert> : null}
+        {state.error && state.error !== 'lateRescheduleNeedsChoice' ? (
+          <Alert variant="danger">{errorText(state.error)}</Alert>
+        ) : null}
 
         <p className="text-sm">
           <span className="font-bold text-ink">{tf('patient')}: </span>
@@ -370,11 +378,27 @@ export function EditPanel({
           patient={original.patient.name}
           date={date}
           time={time}
+          cancel={original}
           onClose={() => setAsking(null)}
           onConfirm={(choice) => {
             setStatus(asking)
             setReason(choice)
             setAsking(null)
+          }}
+        />
+      ) : null}
+      {asked ? (
+        <RescheduleDialog
+          appointmentId={original.id}
+          to={{ date: String(asked.get('date')), time: String(asked.get('time')) }}
+          pending={pending}
+          onClose={() => setAsked(null)}
+          onConfirm={(choice) => {
+            asked.set('requested_by', choice.requestedBy)
+            asked.set('waiver_note', choice.waiverNote ?? '')
+            asked.set('reschedule_reason_id', choice.reasonId ?? '')
+            setAsked(null)
+            startTransition(() => dispatch(asked))
           }}
         />
       ) : null}

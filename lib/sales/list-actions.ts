@@ -5,6 +5,7 @@
 // app.sales_before_update aceita, e o responsável tem de ser membro ativo da clínica.
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import { appointmentOccupiesSale } from '@/lib/agenda/late-cancel'
 import { checkPermission } from '@/lib/auth/guards'
 import { isCivilDay } from '@/lib/finance/schema'
 import { logError } from '@/lib/observability/log-error'
@@ -159,6 +160,8 @@ export type SalePanelAppointment = {
   /** Instante do atendimento, ISO. */
   startsAt: string
   status: 'scheduled' | 'done' | 'cancelled' | 'no_show'
+  /** Desmarcado fora do prazo: a sessão conta como usada (1.34). */
+  lateCancel: boolean
   serviceName: string
 }
 
@@ -271,6 +274,7 @@ type AppointmentRow = {
   starts_at: string
   status: SalePanelAppointment['status']
   service_id: string
+  late_cancel: boolean
 }
 
 type DirectoryRow = { user_id: string; display_name: string | null; status: string }
@@ -307,7 +311,7 @@ export async function getSalePanelData(
       .maybeSingle(),
     client
       .from('appointments')
-      .select('id, starts_at, status, service_id')
+      .select('id, starts_at, status, service_id, late_cancel')
       .eq('organization_id', org.id)
       .eq('sale_id', saleId)
       .order('starts_at'),
@@ -437,6 +441,7 @@ export async function getSalePanelData(
         id: a.id,
         startsAt: a.starts_at,
         status: a.status,
+        lateCancel: a.late_cancel,
         serviceName: names.get(a.service_id) ?? '',
       })),
       members,
@@ -456,7 +461,9 @@ export async function getSalePanelData(
         reason: a.reason,
       })),
       quantity: row.quantity,
-      usedOrScheduled: appts.filter((a) => a.status !== 'cancelled').length,
+      usedOrScheduled: appts.filter((a) =>
+        appointmentOccupiesSale({ status: a.status, lateCancel: a.late_cancel }),
+      ).length,
       fullPriceCents: money ? Number(money.full_price_cents) : null,
       discountCents: money ? Number(money.discount_cents) : null,
       totalCents: money ? Number(money.total_cents) : null,

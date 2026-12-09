@@ -67,7 +67,9 @@ export function FinanceTab({
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="appointment-finance">
       {!paid && detail.status === 'cancelled' ? (
-        <Alert variant="warn">{t('finance.cancelledPending')}</Alert>
+        <Alert variant="warn">
+          {t(detail.lateCancel ? 'finance.lateCancelledPending' : 'finance.cancelledPending')}
+        </Alert>
       ) : null}
       <div className="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3.5">
         <p className="text-sm break-words text-muted-foreground">{entry.description}</p>

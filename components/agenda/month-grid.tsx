@@ -12,10 +12,10 @@ const PILL = 'max-w-full truncate rounded-full px-2 py-px font-bold max-tab:px-0
 
 type CountRow = {
   badge: string
-  count: keyof MonthCounts
+  count: keyof MonthCounts | 'lateCancelled'
   icon: string
   tone: string
-  label: 'countDone' | 'countNoShow' | 'countCancelled' | 'countUnrecorded'
+  label: 'countDone' | 'countNoShow' | 'countCancelled' | 'countLateCancelled' | 'countUnrecorded'
 }
 
 /** A ordem e a cor dos contadores do dia, como na legenda. */
@@ -34,6 +34,13 @@ const COUNT_ROWS: readonly CountRow[] = [
     icon: '⊘',
     tone: 'text-(--status-danger)',
     label: 'countCancelled',
+  },
+  {
+    badge: 'late_cancelled',
+    count: 'lateCancelled',
+    icon: '⊗',
+    tone: 'text-(--status-danger)',
+    label: 'countLateCancelled',
   },
   {
     badge: 'unrecorded',
@@ -88,9 +95,9 @@ export function MonthGrid({
         const number = Number(d.date.slice(8, 10))
         const dated = `${number} ${names.monthsShort[Number(d.date.slice(5, 7)) - 1]}`
         const counts = nowIso ? monthDayCounts(items, nowIso) : null
-        const rows = counts ? COUNT_ROWS.filter((r) => counts[r.count] > 0) : []
+        const rows = counts ? COUNT_ROWS.filter((r) => (counts[r.count] ?? 0) > 0) : []
         const countsText = counts
-          ? rows.map((r) => t(`badges.${r.label}`, { count: counts[r.count] })).join(', ')
+          ? rows.map((r) => t(`badges.${r.label}`, { count: counts[r.count] ?? 0 })).join(', ')
           : ''
         const summary = [
           d.holiday ? t('holidayNamed', { name: d.holiday }) : null,

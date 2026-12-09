@@ -218,3 +218,80 @@ describe('"Cobrança a definir" só em serviço sem venda avulsa (1.36-a)', () =
     known('pendingRequiresPackageOnly')
   })
 })
+
+describe('hora nova dentro do prazo sem remarcação possível (1.34)', () => {
+  // O banco recusa a hora direta; só Agendado sem trocar a situação tem a pergunta "Quem pediu?".
+  const refused = (status: string) => {
+    db.grants.add('agenda.change_status')
+    db.rows.appointments = [
+      {
+        service_id: ID,
+        professional_user_id: ID,
+        room_id: null,
+        starts_at: '2027-03-15T10:00:00+00:00',
+        duration_min: 60,
+        status,
+        charge_kind: 'courtesy',
+        sale_id: null,
+        updated_at: SEEN,
+      },
+    ]
+    db.writeError = { message: 'late_reschedule_needs_choice', code: '23514' }
+  }
+  const edit = (status: string) => {
+    const data = new FormData()
+    const values: Record<string, string> = {
+      updated_at: SEEN,
+      service_id: ID,
+      charge: 'courtesy',
+      price: '',
+      professional_id: ID,
+      date: '2027-03-16',
+      time: '10:00',
+      duration_min: '60',
+      room_id: '',
+      status,
+      status_reason_id: REASON,
+      requested_by: status === 'cancelled' ? 'patient' : '',
+      notes: '',
+      sales_owner_id: '',
+      confirm_issues: '1',
+    }
+    for (const [name, value] of Object.entries(values)) data.set(name, value)
+    return agendaEdit.updateAppointment(ORG, ID, INITIAL_APPOINTMENT_STATE, data)
+  }
+  const move = () =>
+    agendaEdit.moveAppointment(ORG, ID, {
+      date: '2027-03-16',
+      time: '10:00',
+      professionalId: null,
+      roomId: null,
+      seenUpdatedAt: SEEN,
+      confirmIssues: true,
+    })
+
+  it.each([
+    ['scheduled', 'done'],
+    ['scheduled', 'cancelled'],
+    ['done', 'done'],
+    ['cancelled', 'scheduled'],
+  ])('editar de %s para %s com hora nova: erro próprio, sem a pergunta', async (from, to) => {
+    refused(from)
+    expect((await edit(to)).error).toBe('lateRescheduleWithStatus')
+    known('lateRescheduleWithStatus')
+  })
+
+  it.each(['done', 'cancelled', 'no_show'])(
+    'arrastar marcação %s: erro próprio',
+    async (status) => {
+      refused(status)
+      expect((await move()).error).toBe('lateRescheduleWithStatus')
+    },
+  )
+
+  it('Agendado sem trocar a situação continua abrindo "Quem pediu?"', async () => {
+    refused('scheduled')
+    expect((await edit('scheduled')).error).toBe('lateRescheduleNeedsChoice')
+    expect((await move()).error).toBe('lateRescheduleNeedsChoice')
+  })
+})

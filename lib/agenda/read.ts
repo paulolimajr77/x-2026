@@ -39,6 +39,8 @@ export type AgendaAppointment = {
   status: AppointmentStatus
   /** Motivo de falta ou desmarcação; nulo nas outras situações e nas antigas (1.27). */
   reason: string | null
+  /** Desmarcado fora do prazo (1.34). */
+  lateCancel: boolean
   charge: ChargeKind
   professionalId: string
   serviceId: string
@@ -110,6 +112,7 @@ type Row = {
   charge_kind: ChargeKind
   updated_at: string
   reason: { label: string } | null
+  late_cancel: boolean
 }
 
 type BlockRow = {
@@ -191,7 +194,7 @@ export async function loadAgenda(
       const { data, error } = await db
         .from('appointments')
         .select(
-          'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, updated_at, reason:appointment_status_reasons(label)',
+          'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, updated_at, reason:appointment_status_reasons(label), late_cancel',
         )
         .eq('organization_id', org.id)
         .gte('starts_at', range.from.toISOString())
@@ -300,6 +303,7 @@ export async function loadAgenda(
       endsAt: new Date(new Date(r.starts_at).getTime() + r.duration_min * 60_000).toISOString(),
       status: r.status,
       reason: r.reason?.label ?? null,
+      lateCancel: r.late_cancel,
       charge: r.charge_kind,
       updatedAt: r.updated_at,
       professionalId: r.professional_user_id,

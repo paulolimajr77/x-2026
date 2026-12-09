@@ -206,7 +206,7 @@ test('cada situação tem o seu selo, com o nome acessível', async ({ page }) =
   )
 })
 
-test('o menu "…" abre a legenda dos quatro selos', async ({ page }) => {
+test('o menu "…" abre a legenda dos cinco selos', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await login(page, ADMIN.email)
   await page.goto(`/agenda?v=day&d=${BADGES_DAY}`)
@@ -215,9 +215,16 @@ test('o menu "…" abre a legenda dos quatro selos', async ({ page }) => {
   await page.getByRole('menuitem', { name: new RegExp(m.badges.legend) }).click()
   const legend = page.getByTestId('badge-legend')
   await expect(legend).toBeVisible()
-  await expect(legend.getByTestId('status-badge')).toHaveCount(4)
-  for (const name of [m.status.done, m.status.no_show, m.status.cancelled, m.badges.unrecorded]) {
-    await expect(legend.getByTestId('status-badge').filter({ hasText: name })).toHaveCount(1)
+  await expect(legend.getByTestId('status-badge')).toHaveCount(5)
+  // Pelo data-badge: "Desmarcado" também está dentro de "Desmarcado fora do prazo".
+  for (const [badge, name] of [
+    ['done', m.status.done],
+    ['no_show', m.status.no_show],
+    ['cancelled', m.status.cancelled],
+    ['late_cancelled', m.status.late_cancelled],
+    ['unrecorded', m.badges.unrecorded],
+  ]) {
+    await expect(legend.locator(`[data-badge="${badge}"]`)).toContainText(name)
   }
 })
 

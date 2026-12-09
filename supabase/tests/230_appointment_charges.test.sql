@@ -203,7 +203,7 @@ select is(pg_temp.charge('01'), '', 'cortesia apaga o pendente');
 update public.appointments set charge_kind = 'single', price_cents = 25000, price_note = 'Teste de preço' where id = pg_temp.appt('01');
 select is(pg_temp.charge('01'), '25000,2027-07-13,pending', 'voltar a avulso cria de novo');
 
-update public.appointments set status = 'cancelled' where id = pg_temp.appt('01');
+update public.appointments set status = 'cancelled', cancel_requested_by = 'clinic' where id = pg_temp.appt('01');
 select is(pg_temp.charge('01'), '', 'desmarcar apaga o pendente');
 update public.appointments set price_cents = 26000 where id = pg_temp.appt('01');
 select is(pg_temp.charge('01'), '', 'desmarcado não ganha cobrança ao mudar o preço');
@@ -269,7 +269,7 @@ select lives_ok(
   'paga: observação e horário mudam');
 select is(pg_temp.charge('20'), '25000,2027-03-12,paid', 'e o lançamento pago não é tocado');
 select lives_ok(
-  $$ update public.appointments set status = 'cancelled' where id = pg_temp.appt('20') $$,
+  $$ update public.appointments set status = 'cancelled', cancel_requested_by = 'clinic' where id = pg_temp.appt('20') $$,
   'paga: pode desmarcar');
 select is(pg_temp.charge('20'), '25000,2027-03-12,paid', 'o pago fica');
 select lives_ok(

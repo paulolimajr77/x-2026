@@ -659,7 +659,7 @@ select throws_ok(
 
 select pg_temp.act_as('10');
 select lives_ok(
-  $$ update public.appointments set status = 'cancelled', status_reason = 'pediu para desmarcar'
+  $$ update public.appointments set status = 'cancelled', cancel_requested_by = 'clinic', status_reason = 'pediu para desmarcar'
       where id = pg_temp.id('30') $$,
   'só com a situação: muda a situação e o motivo'
 );
@@ -736,7 +736,7 @@ select throws_ok(
   '42501', 'new row violates row-level security policy for table "appointments"', 'sem agenda.create, nem lançando como realizado'
 );
 select lives_ok(
-  $$ update public.appointments set status = 'cancelled' where id = pg_temp.id('14') $$,
+  $$ update public.appointments set status = 'cancelled', cancel_requested_by = 'clinic' where id = pg_temp.id('14') $$,
   'só com a situação: desmarca o que estava em falta'
 );
 select throws_ok(

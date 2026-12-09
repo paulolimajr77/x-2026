@@ -195,9 +195,12 @@ test('Editar: trocar para Desmarcado abre a janela e dá para trocar o motivo', 
   const form = page.getByTestId('side-panel').last()
   await form.getByRole('button', { name: a.schedule.more, exact: true }).click()
   await form.getByRole('radio', { name: a.status.cancelled, exact: true }).click()
+  // Desmarcar também pergunta quem pediu (1.34), inclusive ao trocar o motivo antes de salvar.
+  await option(page, a.late.clinic).click()
   await option(page, 'Outro').click()
   await accept(page, r.save)
   await form.getByRole('button', { name: r.change, exact: true }).click()
+  await option(page, a.late.clinic).click()
   await option(page, 'Problema de saúde').click()
   await accept(page, r.save)
   await form.getByRole('button', { name: a.panel.editForm.save, exact: true }).click()

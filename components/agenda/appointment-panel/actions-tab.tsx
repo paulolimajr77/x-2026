@@ -15,11 +15,12 @@ import { APPOINTMENT_STATUSES } from '@/lib/agenda/schema'
 import type { AppointmentStatus } from '@/lib/agenda/slots'
 import { statusAuthorLine } from '@/lib/agenda/status-author'
 import { needsReason, reasonLine } from '@/lib/agenda/status-reason'
+import { formatInstant } from '@/lib/dates'
 import { useDueText } from './finance-tab'
 import type { Open } from '.'
 import { Reminder } from './reminder'
 import { usePanelError } from './shared'
-import { StatusReasonDialog } from './status-reason-dialog'
+import { StatusReasonDialog, type ReasonChoice } from './status-reason-dialog'
 
 const ACTION = 'h-auto min-h-14 w-full justify-start gap-3 py-2.5 text-left whitespace-normal'
 
@@ -52,16 +53,21 @@ export function ActionsTab({
   const { entry } = detail
   const paid = detail.chargeStatus === 'paid'
   const free = detail.can.status === 'free'
-  const author = statusAuthorLine(
-    detail.statusChange,
-    detail.status,
-    detail.timezone,
-    detail.money.locale,
-    ta,
-  )
-  const reason = reasonLine(detail.status, detail.statusReason.label, ta)
+  const { statusChange, lateCancel, lateCancelWaiver, timezone } = detail
+  // "Desmarcado fora do prazo por Ana em 15/12 às 04:00 · pedido do paciente" (1.34).
+  const author =
+    lateCancel && statusChange?.byName
+      ? t('lateCancelBy', {
+          name: statusChange.byName,
+          date: formatInstant(statusChange.at, detail.money.locale, timezone, 'dayMonth'),
+          time: formatInstant(statusChange.at, detail.money.locale, timezone, 'time'),
+        })
+      : statusAuthorLine(statusChange, detail.status, timezone, detail.money.locale, ta)
+  const reason = lateCancel
+    ? `${ts('late_cancelled')} · ${detail.statusReason.label ?? ta('reason.none')}`
+    : reasonLine(detail.status, detail.statusReason.label, ta)
 
-  const change = (status: AppointmentStatus, choice?: { reasonId: string; note: string }) => {
+  const change = (status: AppointmentStatus, choice?: ReasonChoice) => {
     setResult(null)
     startSaving(async () => {
       let error: string | null
@@ -143,6 +149,7 @@ export function ActionsTab({
           date={detail.date}
           time={detail.time}
           pending={pending}
+          cancel={detail}
           onClose={() => setAsking(null)}
           onConfirm={(choice) => {
             setAsking(null)
@@ -214,6 +221,11 @@ export function ActionsTab({
         {author ? (
           <p className="text-xs text-muted-foreground" data-testid="appointment-status-author">
             {author}
+          </p>
+        ) : null}
+        {lateCancelWaiver ? (
+          <p className="text-xs break-words text-muted-foreground" data-testid="late-cancel-waiver">
+            {t('waivedBy', { name: lateCancelWaiver.byName, note: lateCancelWaiver.note })}
           </p>
         ) : null}
         {free ? null : (

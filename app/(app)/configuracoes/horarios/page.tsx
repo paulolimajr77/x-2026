@@ -1,10 +1,12 @@
 import { getLocale, getTranslations } from 'next-intl/server'
 import { notFound, redirect } from 'next/navigation'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
+import { CancelDeadlineCard } from '@/components/settings/hours/CancelDeadlineCard'
 import { HolidaysCard, type HolidayItem } from '@/components/settings/hours/HolidaysCard'
 import { HoursCard, type DayView } from '@/components/settings/hours/HoursCard'
 import { HoursHeader } from '@/components/settings/hours/HoursHeader'
 import { StatusReasonsCard } from '@/components/settings/hours/StatusReasonsCard'
+import { loadCancelDeadlineHours } from '@/lib/agenda/late-cancel'
 import { menuCan } from '@/lib/import/access'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { effectiveHolidays, type ClinicHolidayRow } from '@/lib/clinic/holidays'
@@ -61,6 +63,8 @@ export default async function HoursPage({
   for (const res of [hoursRes, holidaysRes, settingsRes, reasonsRes]) {
     if (res.error) throw new Error(`Horários: falha ao ler: ${res.error.message}`)
   }
+
+  const cancelDeadlineHours = await loadCancelDeadlineHours(db, org.id)
 
   const [t, th, locale] = await Promise.all([
     getTranslations('hours'),
@@ -142,6 +146,7 @@ export default async function HoursPage({
           canDelete={grants.has('clinic_settings.holidays_delete')}
         />
         {seeReasons ? <StatusReasonsCard reasons={reasons} canEdit={canEdit} /> : null}
+        <CancelDeadlineCard hours={cancelDeadlineHours} canEdit={canEdit} />
       </div>
     </ClinicScope>
   )

@@ -1,11 +1,12 @@
 'use client'
 // Janela de Falta e Desmarcado (1.27): o motivo é obrigatório e a observação, opcional. Usada pelo
 // painel do atendimento, pelo Editar e pelo Agendar. Substitui a confirmação simples nessas duas
-// situações: Esc e "Cancelar" não gravam e o foco volta a quem abriu.
+// situações: Esc e "Cancelar" não gravam e o foco volta a quem abriu. Ao desmarcar um atendimento
+// que já existe, pergunta quem pediu e diz o que acontece com a sessão ou a cobrança (1.34).
 import { useTranslations } from 'next-intl'
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
+import { money } from '@/components/finance/shared'
 import { useReturnFocus } from '@/components/layout/use-return-focus'
-import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,17 +18,45 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Textarea } from '@/components/ui/textarea'
+import type { AppointmentDetail } from '@/lib/agenda/detail'
+import { lateCancelPreview } from '@/lib/agenda/late-cancel'
+import { NOTE_MAX, type ReasonStatus } from '@/lib/agenda/status-reason'
 import {
-  NOTE_MAX,
-  reasonsFor,
-  type ReasonStatus,
-  type StatusReason,
-} from '@/lib/agenda/status-reason'
-import { listStatusReasons } from '@/lib/agenda/status-reasons'
+  ReasonRadios,
+  RequesterField,
+  useStatusReasons,
+  WaiverField,
+  waiverReady,
+  type Requester,
+} from '../cancel-fields'
+import { useNowIso } from '../use-now'
 
-export type ReasonChoice = { reasonId: string; label: string; note: string }
+export type ReasonChoice = {
+  reasonId: string
+  label: string
+  note: string
+  requestedBy?: Requester
+  waiverNote?: string | null
+}
+
+/** O que acontece com a sessão do pacote ou a cobrança avulsa, perdendo ou não. */
+function Consequence({ detail, lost }: { detail: AppointmentDetail; lost: boolean }) {
+  const t = useTranslations('agenda.late')
+  if (detail.chargeKind === 'package' && detail.session) {
+    return <p>{t(lost ? 'sessionLost' : 'sessionKept', detail.session)}</p>
+  }
+  if (detail.chargeKind !== 'single' || !detail.chargeStatus) return null
+  const key = lost ? 'chargeStays' : detail.chargeStatus === 'paid' ? 'paid' : 'chargeRemoved'
+  // Quem não vê valores lê a mesma frase sem a quantia.
+  return (
+    <p>
+      {detail.entry
+        ? t(key, { amount: money(detail.entry.amountCents, detail.money) })
+        : t(`${key}Hidden`)}
+    </p>
+  )
+}
 
 export function StatusReasonDialog({
   status,
@@ -37,6 +66,7 @@ export function StatusReasonDialog({
   pending = false,
   creating = false,
   initialReasonId = '',
+  cancel,
   onClose,
   onConfirm,
 }: {
@@ -51,39 +81,41 @@ export function StatusReasonDialog({
   creating?: boolean
   /** "Trocar motivo" (1.36-i): a janela abre com o motivo atual escolhido. */
   initialReasonId?: string
+  /** O atendimento que vai ser desmarcado agora; sem ele não se pergunta quem pediu. */
+  cancel?: AppointmentDetail
   onClose: () => void
   onConfirm: (choice: ReasonChoice) => void
 }) {
   const t = useTranslations('agenda.reason')
+  const tl = useTranslations('agenda.late')
   const tc = useTranslations('confirmations')
   const ts = useTranslations('shell')
-  const clinic = useRenderedClinic()
   const returnFocus = useReturnFocus(true)
   const id = useId()
-  const [loaded, setLoaded] = useState<{ reasons: StatusReason[]; failed: boolean } | null>(null)
+  const reasons = useStatusReasons(status)
   const [reasonId, setReasonId] = useState(initialReasonId)
   const [note, setNote] = useState('')
+  const [requestedBy, setRequestedBy] = useState<Requester | null>(null)
+  const [waiver, setWaiver] = useState<string | null>(null)
+  const nowIso = useNowIso()
 
-  useEffect(() => {
-    let stale = false
-    const load = async () => {
-      let next = { reasons: [] as StatusReason[], failed: true }
-      try {
-        const result = await listStatusReasons(clinic)
-        next = { reasons: result.reasons, failed: !result.ok }
-      } catch {
-        // Fica o aviso de falha; nada é gravado sem motivo.
-      }
-      if (!stale) setLoaded(next)
-    }
-    void load()
-    return () => {
-      stale = true
-    }
-  }, [clinic])
+  const cancelling = status === 'cancelled' ? cancel : undefined
+  const preview =
+    cancelling && nowIso
+      ? lateCancelPreview(
+          cancelling.startsAt,
+          cancelling.createdAt,
+          nowIso,
+          cancelling.cancelDeadlineHours,
+        )
+      : null
+  const late = requestedBy === 'patient' && preview?.late === true
+  const canWaive = late && cancelling?.can.waiveLateCancel === true
+  const waiverNote = canWaive ? waiver : null
+  const lost = late && waiverNote === null
 
-  const options = reasonsFor(loaded?.reasons ?? [], status)
-  const chosen = options.find((r) => r.id === reasonId)
+  const chosen = reasons.options.find((r) => r.id === reasonId)
+  const ready = chosen && (!cancelling || (requestedBy && waiverReady(waiverNote)))
   const day = date ? `${date.slice(8, 10)}/${date.slice(5, 7)}` : ''
   const summary =
     patient && day && time ? t('summary', { patient, date: day, time }) : (patient ?? '')
@@ -114,33 +146,29 @@ export function StatusReasonDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <fieldset className="flex min-w-0 flex-col gap-1">
-          <legend className="mb-1 text-sm font-bold text-ink">
-            {t('label')} <span className="font-normal">({t('required')})</span>
-          </legend>
-          {loaded === null ? (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t('loading')}
-            </p>
-          ) : loaded.failed ? (
-            <Alert variant="danger">{t('loadError')}</Alert>
-          ) : options.length === 0 ? (
-            <Alert variant="warn">{t('empty')}</Alert>
-          ) : (
-            <RadioGroup value={reasonId} onValueChange={setReasonId} className="gap-0">
-              {options.map((reason) => (
-                <label
-                  key={reason.id}
-                  htmlFor={`${id}-${reason.id}`}
-                  className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"
-                >
-                  <RadioGroupItem id={`${id}-${reason.id}`} value={reason.id} />
-                  {reason.label}
-                </label>
-              ))}
-            </RadioGroup>
-          )}
-        </fieldset>
+        {cancelling ? (
+          <>
+            <RequesterField value={requestedBy} onChange={setRequestedBy} />
+            {late && preview ? (
+              <Alert variant="warn" data-testid="late-cancel-warning">
+                <p>
+                  {tl('warning', {
+                    hours: preview.hoursLeft,
+                    deadline: cancelling.cancelDeadlineHours,
+                  })}
+                </p>
+                <Consequence detail={cancelling} lost={lost} />
+              </Alert>
+            ) : requestedBy ? (
+              <div className="text-sm" data-testid="cancel-consequence">
+                <Consequence detail={cancelling} lost={false} />
+              </div>
+            ) : null}
+            {canWaive ? <WaiverField value={waiver} onChange={setWaiver} /> : null}
+          </>
+        ) : null}
+
+        <ReasonRadios reasons={reasons} value={reasonId} onChange={setReasonId} />
 
         <Field>
           <FieldLabel htmlFor={`${id}-note`}>{t('note')}</FieldLabel>
@@ -162,10 +190,20 @@ export function StatusReasonDialog({
           <Button
             type="button"
             data-testid="appointment-status-confirm-yes"
-            disabled={pending || !chosen}
-            onClick={() => chosen && onConfirm({ reasonId: chosen.id, label: chosen.label, note })}
+            disabled={pending || !ready}
+            onClick={() => {
+              if (!chosen || !ready) return
+              onConfirm({
+                reasonId: chosen.id,
+                label: chosen.label,
+                note,
+                ...(cancelling && requestedBy
+                  ? { requestedBy, waiverNote: waiverNote?.trim() ?? null }
+                  : {}),
+              })
+            }}
           >
-            {t('save')}
+            {lost ? tl('cancelLate') : late ? tl('cancelNoLoss') : t('save')}
           </Button>
         </DialogFooter>
       </DialogContent>

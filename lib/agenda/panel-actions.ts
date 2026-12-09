@@ -9,7 +9,7 @@ import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/serve
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import { allowed, dbKey, done, INSTANT, no, writing, type PanelResult } from './action-helpers'
 import { loadAppointmentDetail, type AppointmentDetail } from './detail'
-import { APPOINTMENT_STATUSES } from './schema'
+import { APPOINTMENT_STATUSES, cancelChoiceSchema } from './schema'
 import { cleanNote, needsReason } from './status-reason'
 
 /** O que o painel mostra. Só lê. */
@@ -40,13 +40,19 @@ export async function getAppointmentDetail(
 
 /**
  * Agendado, Realizado, Desmarcado ou Falta. Desmarcado e Falta levam o motivo (e a observação
- * opcional). O nível, o alcance e a validade do motivo são do banco.
+ * opcional). Desmarcado leva também quem pediu e, se perdoar a perda, a justificativa (1.34). O
+ * nível, o alcance, a validade do motivo, o perdão e a marca de fora do prazo são do banco.
  */
 export async function setAppointmentStatus(
   renderedOrgId: string,
   appointmentId: string,
   status: string,
-  reason?: { reasonId: string; note: string },
+  reason?: {
+    reasonId: string
+    note: string
+    requestedBy?: 'patient' | 'clinic'
+    waiverNote?: string | null
+  },
 ): Promise<PanelResult> {
   const ctx = await writing(
     await getOrgForWrite(renderedOrgId),
@@ -65,12 +71,19 @@ export async function setAppointmentStatus(
     reasonId = reason.reasonId
     note = cleaned
   }
+  const choice = cancelChoiceSchema.safeParse(status === 'cancelled' ? reason : {})
+  if (!choice.success) {
+    const waiver = choice.error.issues[0].path[0] === 'waiverNote'
+    return no(waiver ? 'invalidWaiverNote' : 'cancelRequesterRequired')
+  }
   const { error } = await ctx.client.rpc('set_appointment_status', {
     p_org: ctx.org.id,
     p_id: appointmentId,
     p_status: status,
     p_reason_id: reasonId,
     p_note: note,
+    p_requested_by: choice.data.requestedBy,
+    p_waiver_note: choice.data.waiverNote,
   })
   return error ? no(dbKey(error, ctx.org.id)) : done()
 }

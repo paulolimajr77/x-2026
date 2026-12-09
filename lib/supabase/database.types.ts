@@ -101,6 +101,7 @@ export type Database = {
       }
       appointments: {
         Row: {
+          cancel_requested_by: string | null
           charge_kind: string
           client_request_id: string | null
           created_at: string
@@ -108,6 +109,9 @@ export type Database = {
           duration_min: number
           ends_at: string
           id: string
+          late_cancel: boolean
+          late_cancel_waived_by: string | null
+          late_cancel_waiver_note: string | null
           notes: string | null
           organization_id: string
           patient_id: string
@@ -131,6 +135,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          cancel_requested_by?: string | null
           charge_kind: string
           client_request_id?: string | null
           created_at?: string
@@ -138,6 +143,9 @@ export type Database = {
           duration_min: number
           ends_at: string
           id?: string
+          late_cancel?: boolean
+          late_cancel_waived_by?: string | null
+          late_cancel_waiver_note?: string | null
           notes?: string | null
           organization_id: string
           patient_id: string
@@ -160,6 +168,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          cancel_requested_by?: string | null
           charge_kind?: string
           client_request_id?: string | null
           created_at?: string
@@ -167,6 +176,9 @@ export type Database = {
           duration_min?: number
           ends_at?: string
           id?: string
+          late_cancel?: boolean
+          late_cancel_waived_by?: string | null
+          late_cancel_waiver_note?: string | null
           notes?: string | null
           organization_id?: string
           patient_id?: string
@@ -900,6 +912,7 @@ export type Database = {
       }
       org_settings: {
         Row: {
+          cancel_deadline_hours: number
           entry_reopen_days: number
           hours_confirmed_at: string | null
           import_skipped_at: string | null
@@ -907,12 +920,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          cancel_deadline_hours?: number
           entry_reopen_days?: number
           hours_confirmed_at?: string | null
           import_skipped_at?: string | null
           organization_id: string
         }
         Update: {
+          cancel_deadline_hours?: number
           entry_reopen_days?: number
           hours_confirmed_at?: string | null
           import_skipped_at?: string | null
@@ -2374,6 +2389,20 @@ export type Database = {
         Args: { p_entry_id: string; p_org: string; p_reason: string; p_seen_updated_at: string }
         Returns: undefined
       }
+      reschedule_appointment: {
+        Args: {
+          p_expected_updated_at: string
+          p_id: string
+          p_new_professional: string
+          p_new_room: string
+          p_new_starts_at: string
+          p_org: string
+          p_reason_id?: string
+          p_requested_by: string
+          p_waiver_note: string
+        }
+        Returns: string
+      }
       return_queue: {
         Args: {
           p_chip?: string
@@ -2551,9 +2580,18 @@ export type Database = {
         }[]
       }
       set_appointment_status: {
-        Args: { p_id: string; p_note: string; p_org: string; p_reason_id: string; p_status: string }
+        Args: {
+          p_id: string
+          p_note: string
+          p_org: string
+          p_reason_id: string
+          p_requested_by?: string
+          p_status: string
+          p_waiver_note?: string
+        }
         Returns: undefined
       }
+      set_cancel_deadline: { Args: { p_hours: number; p_org: string }; Returns: undefined }
       set_entry_reopen_days: { Args: { p_days: number; p_org: string }; Returns: undefined }
       set_my_membership_prefs: {
         Args: { p_agenda_color: string; p_agenda_default_view: string; p_org: string }

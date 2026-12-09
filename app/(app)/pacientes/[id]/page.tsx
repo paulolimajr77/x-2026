@@ -159,7 +159,7 @@ export default async function PatientRecordPage({
       db
         .from('appointments')
         .select(
-          'id, starts_at, status, charge_kind, sale_id, professional_user_id, service:services(name), room:rooms(name), reason:appointment_status_reasons(label)',
+          'id, starts_at, status, late_cancel, charge_kind, sale_id, professional_user_id, service:services(name), room:rooms(name), reason:appointment_status_reasons(label)',
           { count: 'exact' },
         )
         .eq('organization_id', org.id)
@@ -198,7 +198,7 @@ export default async function PatientRecordPage({
         a.service?.name ?? '—',
         a.room?.name ?? '—',
       ],
-      status: a.status as string,
+      status: a.late_cancel ? 'late_cancelled' : (a.status as string),
       hint: chargeHint(a),
       reason: needsReason(a.status as string) ? (a.reason?.label ?? noReason) : undefined,
     }))

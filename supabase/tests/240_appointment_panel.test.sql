@@ -222,7 +222,7 @@ set local role authenticated;
 -- Situação
 -- ===========================================================================
 select pg_temp.act_as('01');
-select lives_ok($$ select public.set_appointment_status(pg_temp.org('a'), pg_temp.appt('01'), 'cancelled', null, '  Viajou  ') $$,
+select lives_ok($$ select public.set_appointment_status(pg_temp.org('a'), pg_temp.appt('01'), 'cancelled', null, '  Viajou  ', 'clinic') $$,
   'desmarcar pela função');
 select is(pg_temp.charge('01'), '', 'desmarcado: a receita avulsa pendente some');
 select is((select status_reason from public.appointments where id = pg_temp.appt('01')), 'Viajou',
@@ -330,7 +330,7 @@ select throws_ok($$ select pg_temp.reg_link('24000000-0000-4000-8000-00000000e00
 select is(pg_temp.sale_count('24000000-0000-4000-8000-00000000e003'), 0, 'e a venda inteira é desfeita');
 select throws_ok($$ select pg_temp.reg_link('24000000-0000-4000-8000-00000000e004', '12', 'upfront', 'a2') $$,
   'sale_patient_mismatch', 'venda para outro paciente não leva o atendimento');
-select public.set_appointment_status(pg_temp.org('a'), pg_temp.appt('12'), 'cancelled', null, null);
+select public.set_appointment_status(pg_temp.org('a'), pg_temp.appt('12'), 'cancelled', null, null, 'clinic');
 select throws_ok($$ select pg_temp.reg_link('24000000-0000-4000-8000-00000000e005', '12') $$,
   'appointment_cancelled', 'atendimento desmarcado não vira 1ª sessão');
 select pg_temp.act_as('05');

@@ -150,7 +150,9 @@ export function AppointmentPanel({
       >
         <div className="flex min-w-0 flex-col gap-4" data-testid="appointment-panel">
           <div className="flex items-center justify-between gap-2">
-            <Badge data-testid="appointment-status">{ts(detail.status)}</Badge>
+            <Badge data-testid="appointment-status">
+              {ts(detail.lateCancel ? 'late_cancelled' : detail.status)}
+            </Badge>
             <MoreMenu items={menu} />
           </div>
 

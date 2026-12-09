@@ -29,7 +29,7 @@ export async function readSaleSessions(
   while (quantities.size > 0) {
     const page = await db
       .from('appointments')
-      .select('id, sale_id, status, starts_at, created_at', { count: 'exact' })
+      .select('id, sale_id, status, late_cancel, starts_at, created_at', { count: 'exact' })
       .eq('organization_id', orgId)
       .eq('patient_id', patientId)
       .not('sale_id', 'is', null)
@@ -39,7 +39,8 @@ export async function readSaleSessions(
     const rows = (page.data ?? []) as {
       id: string
       sale_id: string
-      status: string
+      status: SessionAppointment['status']
+      late_cancel: boolean
       starts_at: string
       created_at: string
     }[]
@@ -48,6 +49,7 @@ export async function readSaleSessions(
         id: a.id,
         saleId: a.sale_id,
         status: a.status,
+        lateCancel: a.late_cancel,
         startsAt: a.starts_at,
         createdAt: a.created_at,
       })),
