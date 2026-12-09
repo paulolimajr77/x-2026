@@ -177,7 +177,8 @@ test('Desmarcado tira a receita do financeiro; o lembrete não cita o serviço',
   await dismiss(page)
   await expect(page.getByTestId('appointment-status')).not.toHaveText(a.status.cancelled)
   await panel.getByRole('radio', { name: a.status.cancelled, exact: true }).click()
-  // Desmarcar pede o motivo (1.27).
+  // Desmarcar pede o motivo (1.27) e quem pediu (1.34).
+  await confirmModal(page).getByRole('radio', { name: a.late.clinic, exact: true }).click()
   await confirmModal(page).getByRole('radio', { name: 'Outro', exact: true }).click()
   await accept(page, a.reason.save)
   await expect(page.getByTestId('appointment-status-result')).toContainText(a.status.cancelled)
