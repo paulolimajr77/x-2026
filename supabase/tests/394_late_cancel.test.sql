@@ -10,7 +10,7 @@
 -- O relógio é o do banco: as horas dos atendimentos são relativas a now(), que fixa na transação.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(169);
+select plan(171);
 -- As vendas de pacote semeadas aqui são "vendas antigas" (sem pack); a regra do pack é do 392.
 alter table public.sales disable trigger sales_check_pack;
 
@@ -273,6 +273,7 @@ select pg_temp.mk('r6', 5);   -- hora mudada direto na tabela, dentro da janela
 select pg_temp.mk('r7', 30);  -- hora mudada direto na tabela, fora da janela
 select pg_temp.mk('r8', 5);   -- perfil sem agenda.edit
 select pg_temp.mk('r9', 5);   -- versão velha
+select pg_temp.mk('r10', 5);  -- perfil que edita e não cria (04)
 -- Situação junto com a hora: t1 a t4 a 5 h; t5 há 3 dias; t6 fora da janela.
 select pg_temp.mk('t1', 5);
 select pg_temp.mk('t2', 5);
@@ -688,6 +689,13 @@ select pg_temp.act_as('02');
 select throws_ok(pg_temp.resched('r5', 290, 'patient', 'Paciente com internação urgente'),
   '42501', 'waive_not_allowed', 'perdão na remarcação sem a permissão é recusado');
 select is(pg_temp.col('r5', 'status'), 'scheduled', 'a marcação recusada não mudou');
+
+-- Perfil que edita mas não cria (04): remarcar fora do prazo cria outra marcação, então exige agenda.create.
+select pg_temp.act_as('04');
+select throws_ok(pg_temp.resched('r10', 320, 'patient'), '42501', 'forbidden',
+  'quem edita mas não cria não gera a marcação nova pela remarcação');
+select is(pg_temp.col('r10', 'status') || ',' || (select count(*)::int from public.appointments
+    where starts_at = now() + interval '320 hours'), 'scheduled,0', 'a recusa não mexeu em nada');
 
 -- Perfil sem agenda.edit não remarca.
 select pg_temp.act_as('07');

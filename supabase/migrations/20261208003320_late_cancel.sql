@@ -1956,6 +1956,7 @@ as $$
 declare
   v_a public.appointments;
   v_scope text;
+  v_create text;
   v_pro uuid;
   v_deadline integer;
   v_note text := nullif(btrim(p_waiver_note), '');
@@ -2011,6 +2012,13 @@ begin
 
   if v_in_window and p_requested_by = 'patient' and v_note is null
      and now() - v_a.created_at > interval '15 minutes' then
+    -- Nasce outra marcação: a função é definer e passa por cima do RLS, então confere aqui o que a
+    -- política appointments_insert_creator conferiria (agenda.create, mesmo alcance).
+    v_create := app.permission_scope(p_org, 'agenda.create');
+    if not coalesce(v_create = 'team' or (v_create = 'own' and v_pro = auth.uid()), false) then
+      raise exception using errcode = '42501', message = 'forbidden';
+    end if;
+
     -- A original perde a sessão (o gatilho calcula a marca; o motivo é obrigatório como na 1.27).
     update public.appointments a
        set status = 'cancelled', status_reason_id = p_reason_id, cancel_requested_by = 'patient'
