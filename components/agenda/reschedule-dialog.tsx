@@ -98,7 +98,7 @@ export function RescheduleDialog({
     if (!detail) return null
     if (detail.chargeKind === 'package' && detail.session) {
       const { number, total } = detail.session
-      return t('usedSession', { from, to: next, number, total, next: number + 1 })
+      return t('usedSession', { from, to: next, number, total })
     }
     return t(detail.chargeKind === 'single' ? 'usedCharge' : 'usedOther', { from, to: next })
   }

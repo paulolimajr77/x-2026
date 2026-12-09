@@ -10,7 +10,7 @@
 -- O relógio é o do banco: as horas dos atendimentos são relativas a now(), que fixa na transação.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(164);
+select plan(169);
 -- As vendas de pacote semeadas aqui são "vendas antigas" (sem pack); a regra do pack é do 392.
 alter table public.sales disable trigger sales_check_pack;
 
@@ -671,6 +671,17 @@ select lives_ok(pg_temp.resched('r4', 280, 'patient', 'Paciente com internação
 select is(pg_temp.late('r4') || ',' || pg_temp.col('r4', 'status') || ',' ||
           (select count(*)::int from public.appointments where starts_at = now() + interval '280 hours'),
   'false,scheduled,1', 'remarcação perdoada: só move');
+select is(pg_temp.col('r4', 'late_cancel_waived_by'), '39400000-0000-4000-8000-000000000001',
+  'remarcação perdoada: o banco grava quem perdoou');
+select is(pg_temp.col('r4', 'late_cancel_waiver_note'), 'Paciente com internação urgente',
+  'remarcação perdoada: a justificativa fica gravada');
+select lives_ok($$ update public.appointments set status = 'done' where id = pg_temp.id('r4') $$,
+  'a marcação perdoada pode ser realizada');
+select is(pg_temp.col('r4', 'late_cancel_waiver_note'), 'Paciente com internação urgente',
+  'o perdão da remarcação não some quando a situação muda para Realizado');
+select is(pg_temp.q(format('select (late_cancel_waived_by is null)::text from public.appointments where id = %L',
+    pg_temp.id('r3'))), 'true',
+  'remarcação sem perdão não grava perdoador');
 
 -- Sem a permissão de perdoar (perfil comum dono da marcação) a função recusa.
 select pg_temp.act_as('02');

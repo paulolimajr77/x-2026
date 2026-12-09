@@ -187,16 +187,29 @@ begin
     end if;
     new.cancel_requested_by := old.cancel_requested_by;
     new.late_cancel := old.late_cancel;
-    new.late_cancel_waived_by := old.late_cancel_waived_by;
-    new.late_cancel_waiver_note := old.late_cancel_waiver_note;
+    -- Só a remarcação com perdão (public.reschedule_appointment, com o token) grava o perdão numa
+    -- marcação Agendada; o banco grava quem perdoou. Qualquer outra gravação mantém o que havia.
+    if new.late_cancel_waiver_note is distinct from old.late_cancel_waiver_note
+       and current_setting('app.rescheduling', true) is not distinct from old.id::text then
+      new.late_cancel_waived_by := auth.uid();
+    else
+      new.late_cancel_waived_by := old.late_cancel_waived_by;
+      new.late_cancel_waiver_note := old.late_cancel_waiver_note;
+    end if;
     return new;
   end if;
 
   if new.status <> 'cancelled' then
     new.cancel_requested_by := null;
     new.late_cancel := false;
-    new.late_cancel_waived_by := null;
-    new.late_cancel_waiver_note := null;
+    -- O perdão gravado na remarcação continua como registro; só sair de Desmarcado zera.
+    if old.status = 'cancelled' then
+      new.late_cancel_waived_by := null;
+      new.late_cancel_waiver_note := null;
+    else
+      new.late_cancel_waived_by := old.late_cancel_waived_by;
+      new.late_cancel_waiver_note := old.late_cancel_waiver_note;
+    end if;
     return new;
   end if;
 
@@ -2014,9 +2027,12 @@ begin
   end if;
 
   perform set_config('app.rescheduling', p_id::text, true);
+  -- Perdão fora do prazo: a justificativa fica na marcação (o gatilho grava quem perdoou).
   update public.appointments a
      set starts_at = p_new_starts_at, professional_user_id = v_pro,
-         room_id = coalesce(p_new_room, a.room_id)
+         room_id = coalesce(p_new_room, a.room_id),
+         late_cancel_waiver_note = case when v_in_window then coalesce(v_note, a.late_cancel_waiver_note)
+                                        else a.late_cancel_waiver_note end
    where a.id = p_id and a.organization_id = p_org;
   perform set_config('app.rescheduling', '', true);
   return p_id;
