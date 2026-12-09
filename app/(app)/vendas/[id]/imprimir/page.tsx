@@ -66,7 +66,7 @@ export default async function PrintSale({ params }: { params: Promise<{ id: stri
     db.rpc('sale_installments', { p_org: org.id, p_sale_id: id }),
     db
       .from('appointments')
-      .select('starts_at, status')
+      .select('starts_at, status, late_cancel')
       .eq('organization_id', org.id)
       .eq('sale_id', id)
       .order('starts_at'),
@@ -90,7 +90,7 @@ export default async function PrintSale({ params }: { params: Promise<{ id: stri
   const listed = (
     (status.data ?? []) as { sale_id: string; status: string; remaining: number }[]
   ).find((s) => s.sale_id === id)
-  const appts = (appointments.data ?? []) as { starts_at: string; status: string }[]
+  const appts = appointments.data ?? []
   const facts: [string, string][] = [
     [t('list.panel.patient'), patientName],
     [t('list.panel.kind'), t(`panel.kinds.${sale.data.kind}` as never)],
@@ -150,7 +150,10 @@ export default async function PrintSale({ params }: { params: Promise<{ id: stri
           ) : (
             <PrintTable
               heads={[tp('record.colDate'), tp('record.colStatus')]}
-              rows={appts.map((a) => [dateTime(a.starts_at), ta(`status.${a.status}` as never)])}
+              rows={appts.map((a) => [
+                dateTime(a.starts_at),
+                ta(`status.${a.late_cancel ? 'late_cancelled' : a.status}` as never),
+              ])}
             />
           )}
         </section>

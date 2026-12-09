@@ -2551,7 +2551,8 @@
         "cancelRequesterRequired": "Escolha quem pediu: paciente ou clínica.",
         "waiveNotAllowed": "Você não tem permissão para perdoar a perda.",
         "lateRescheduleNeedsChoice": "Fora do prazo: escolha quem pediu a remarcação.",
-        "invalidWaiverNote": "A justificativa precisa ter de 5 a 200 caracteres."
+        "invalidWaiverNote": "A justificativa precisa ter de 5 a 200 caracteres.",
+        "lateRescheduleWithStatus": "Perto da hora da consulta não dá para mudar o horário junto com a situação. Deixe como Agendado, sem mudar a hora, e depois remarque."
       }
     },
     "reminder": {

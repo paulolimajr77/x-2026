@@ -65,6 +65,15 @@ function reschedule(
 }
 
 /**
+ * O banco pede "Quem pediu?" para qualquer hora nova dentro do prazo, mas a resposta só serve para
+ * Agendado sem trocar a situação (`canAsk`). Nos outros casos a janela não abre.
+ */
+function writeKey(error: { message: string; code?: string }, orgId: string, canAsk: boolean) {
+  const key = dbKey(error, orgId)
+  return key === 'lateRescheduleNeedsChoice' && !canAsk ? 'lateRescheduleWithStatus' : key
+}
+
+/**
  * Edita o atendimento (o paciente está travado). Trocar serviço ou cobrança atualiza o lançamento
  * pendente (no banco). Só grava se o atendimento é o que a tela viu.
  */
@@ -197,8 +206,8 @@ export async function updateAppointment(
   // Com "Quem pediu?" respondido, a hora muda pela função do banco; o resto da edição vai para a
   // marcação que ficou no horário novo.
   let targetId = appointmentId
-  const requestedBy =
-    moved && current.status === 'scheduled' && !statusChanged ? input.requestedBy : undefined
+  const canAsk = current.status === 'scheduled' && !statusChanged
+  const requestedBy = moved && canAsk ? input.requestedBy : undefined
   if (requestedBy) {
     const result = await reschedule(
       client,
@@ -244,7 +253,7 @@ export async function updateAppointment(
   const { data, error } = await (
     requestedBy ? update : update.eq('updated_at', input.seenUpdatedAt)
   ).select('id')
-  if (error) return refuse(dbKey(error, org.id))
+  if (error) return refuse(writeKey(error, org.id, canAsk))
   if (data?.length !== 1) return refuse('appointmentChanged')
   revalidateAppointments()
   return SAVED
@@ -375,7 +384,7 @@ export async function moveAppointment(
     .eq('organization_id', org.id)
     .eq('updated_at', input.seenUpdatedAt)
     .select('id')
-  if (error) return stop(dbKey(error, org.id))
+  if (error) return stop(writeKey(error, org.id, current.status === 'scheduled'))
   if (data?.length !== 1) return stop('appointmentChanged')
   revalidateAppointments()
   return { ok: true, error: null, issues: [] }
