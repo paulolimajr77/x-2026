@@ -931,7 +931,8 @@
       "pack_invalid_total": "Indique o valor de cada pack.",
       "package_needs_pack": "Cadastre pelo menos um pack",
       "too_many_packs": "No máximo 10 packs ligados por serviço.",
-      "notAProfessional": "Só profissional de saúde ativo da equipe pode fazer o serviço. Atualize a página."
+      "notAProfessional": "Só profissional de saúde ativo da equipe pode fazer o serviço. Atualize a página.",
+      "serviceChanged": "Outra pessoa alterou este serviço. Feche e abra de novo para ver a versão atual."
     },
     "rowEdit": "Editar",
     "vatExemptShort": "Isento",
@@ -1264,6 +1265,10 @@
     "agenda": {
       "appears": "Aparece",
       "administrative": "Administrativo"
+    },
+    "pending": {
+      "title": "Convites pendentes",
+      "badge": "Convite enviado"
     }
   },
   "appearance": {
@@ -2374,7 +2379,9 @@
         "roomArchived": "Esta sala está arquivada. Nada foi mudado: solte o atendimento numa sala ativa.",
         "priceNotAllowed": "Só quem pode alterar o preço do atendimento muda o valor de tabela.",
         "courtesyNotAllowed": "Só quem pode marcar atendimento como cortesia escolhe esta opção.",
-        "priceNoteRequired": "Escreva a justificativa do preço."
+        "priceNoteRequired": "Escreva a justificativa do preço.",
+        "pendingRequiresPackageOnly": "\"Cobrança a definir\" só vale para serviço vendido só em pacote ou plano. Escolha avulso, cortesia ou um pacote.",
+        "invalidStatus": "O motivo só se troca em atendimento com Falta ou Desmarcado."
       }
     },
     "reminder": {
@@ -2499,7 +2506,9 @@
       "statusBy": "{status} por {name} em {date} às {time}",
       "statusByAgent": "{status} pelo agente em {date} às {time}",
       "statusByAssistant": "{status} pelo assistente (confirmado por {name}) em {date} às {time}",
-      "priceChanged": "Preço alterado por {name} em {date} às {time}: {note}"
+      "priceChanged": "Preço alterado por {name} em {date} às {time}: {note}",
+      "changeReason": "Trocar motivo",
+      "reasonSaved": "Motivo trocado."
     },
     "cardHint": "Abrir o atendimento",
     "blocks": {

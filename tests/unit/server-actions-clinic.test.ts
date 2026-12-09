@@ -101,6 +101,8 @@ const PROTECTED: Record<string, Record<string, Call>> = {
   'lib/agenda/panel-actions.ts': {
     getAppointmentDetail: (o) => agendaPanel.getAppointmentDetail(o, ID),
     setAppointmentStatus: (o) => agendaPanel.setAppointmentStatus(o, ID, 'done'),
+    changeAppointmentStatusReason: (o) =>
+      agendaPanel.changeAppointmentStatusReason(o, { appointmentId: ID, reasonId: ID, note: '' }),
     setAppointmentSalesOwner: (o) => agendaPanel.setAppointmentSalesOwner(o, ID, ANY, null),
     deleteAppointment: (o) => agendaPanel.deleteAppointment(o, ID, ANY),
   },

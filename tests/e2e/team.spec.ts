@@ -90,7 +90,7 @@ test('admin.pt convida recepcao: linha "Convidado", e-mail com a mensagem e o co
   await expect(page.getByTestId('side-panel')).toHaveCount(0)
 
   const row = page.getByTestId('team-row').filter({ hasText: NEW_EMAIL })
-  await expect(row.getByTestId('team-status')).toHaveText(T.status.invited)
+  await expect(row.getByTestId('team-status')).toHaveText(T.pending.badge) // 1.36-l: convidado em "Convites pendentes"
   await expect(page.getByTestId('team-usage-count')).toHaveText('4 de 5 em uso')
 
   const [mail] = await newMails(NEW_EMAIL, before, 1)

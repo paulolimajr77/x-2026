@@ -77,7 +77,7 @@ select results_eq(
        from public.appointment_status_reasons
       where organization_id = 'a3500000-0000-4000-8000-00000000000a' order by sort $$,
   $$ values ('Esqueceu'::text, true, false, null::text),
-            ('Não avisou / sem contato', true, false, null),
+            ('Não avisou / sem contacto', true, false, null), -- 1.36: clínica A é pt-PT
             ('Imprevisto pessoal ou familiar', true, true, null),
             ('Problema de saúde', true, true, null),
             ('Trabalho ou compromisso', true, true, null),

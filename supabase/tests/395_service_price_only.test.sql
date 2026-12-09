@@ -267,7 +267,8 @@ select lives_ok(
          jsonb_build_object('user_id', pg_temp.u('02'), 'single_price_cents', 7000,
            'packs', jsonb_build_array(jsonb_build_object('sessions', 5, 'total_cents', 31000))),
          jsonb_build_object('user_id', pg_temp.u('04'), 'single_price_cents', 12000,
-           'packs', jsonb_build_array(jsonb_build_object('sessions', 5, 'total_cents', 40000))))) $$,
+           'packs', jsonb_build_array(jsonb_build_object('sessions', 5, 'total_cents', 40000)))),
+       p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a1'))) $$,
   'save_service aceita a lista mesmo com preços (ignorados)');
 select is(
   (select string_agg(sp.user_id::text, ',' order by sp.user_id)
@@ -291,7 +292,8 @@ select lives_ok(
   $$ select public.save_service(pg_temp.org('a'),
        jsonb_build_object('id', pg_temp.svc('a1'), 'name', 'Fisio', 'duration_min', 30,
          'sells_single', true, 'sells_package', true, 'sells_plan', false, 'single_price_cents', 6000),
-       '[]', '[]', null, jsonb_build_array(jsonb_build_object('user_id', pg_temp.u('02')))) $$,
+       '[]', '[]', null, jsonb_build_array(jsonb_build_object('user_id', pg_temp.u('02'))),
+       p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a1'))) $$,
   'guardar de novo com a sobra de preço passa');
 select is(
   (select count(*)::int from public.service_professionals sp
@@ -348,7 +350,7 @@ select is(
 select ok(not has_function_privilege('anon',
     'public.change_sale_professional(uuid, uuid, uuid, bigint, text, timestamptz)', 'execute')
   and not has_function_privilege('anon',
-    'public.save_service(uuid, jsonb, jsonb, jsonb, jsonb, jsonb)', 'execute'),
+    'public.save_service(uuid, jsonb, jsonb, jsonb, jsonb, jsonb, timestamptz)', 'execute'),
   'sem login ninguém chama a troca nem o save_service');
 
 select * from finish();

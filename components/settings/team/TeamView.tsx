@@ -135,7 +135,9 @@ function MemberRow({
         )}
       </TableCell>
       <TableCell data-label={t('table.status')} data-testid="team-status">
-        <Badge variant={STATUS_BADGE[member.status]}>{t(`status.${member.status}`)}</Badge>
+        <Badge variant={STATUS_BADGE[member.status]}>
+          {invited ? t('pending.badge') : t(`status.${member.status}`)}
+        </Badge>
       </TableCell>
       {canManage ? (
         <TableCell data-actions data-label={t('table.actions')}>
@@ -214,6 +216,62 @@ function MemberRow({
   )
 }
 
+/** Uma tabela da equipe com título (a equipe e, à parte, os convites pendentes: 1.36-l). */
+function MembersCard({
+  id,
+  title,
+  testId,
+  rows,
+  currentUserId,
+  canManage,
+  onEdit,
+  onMessage,
+}: {
+  id: string
+  title: string
+  testId: string
+  rows: TeamRow[]
+  currentUserId: string
+  canManage: boolean
+  onEdit: (member: TeamRow) => void
+  onMessage: (message: Message) => void
+}) {
+  const t = useTranslations('team')
+  return (
+    <section aria-labelledby={id}>
+      <Card className="gap-0 py-0">
+        <h2 id={id} className="border-b px-[18px] py-4 text-[1.1em] font-semibold max-tab:px-3.5">
+          {title}
+        </h2>
+        <Table className="table-cards" aria-label={title} data-testid={testId}>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('table.person')}</TableHead>
+              <TableHead>{t('table.jobTitle')}</TableHead>
+              <TableHead>{t('table.role')}</TableHead>
+              <TableHead>{t('table.agenda')}</TableHead>
+              <TableHead>{t('table.status')}</TableHead>
+              {canManage ? <TableHead data-actions>{t('table.actions')}</TableHead> : null}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((m) => (
+              <MemberRow
+                key={m.membership_id}
+                member={m}
+                isSelf={m.user_id === currentUserId}
+                canManage={canManage}
+                onEdit={() => onEdit(m)}
+                onMessage={onMessage}
+              />
+            ))}
+          </TableBody>
+        </Table>
+      </Card>
+    </section>
+  )
+}
+
 export function TeamView({
   members,
   usage,
@@ -252,6 +310,15 @@ export function TeamView({
   ) : null
   // Só a própria pessoa na lista: estado vazio do desenho.
   const alone = members.every((m) => m.user_id === currentUserId)
+  // Convidado só entra na equipe ao aceitar (1.36-l): até lá fica em "Convites pendentes".
+  const joined = members.filter((m) => m.status !== 'invited')
+  const pending = members.filter((m) => m.status === 'invited')
+  const rowProps = {
+    currentUserId,
+    canManage,
+    onEdit: (member: TeamRow) => setPanel({ mode: 'edit', member }),
+    onMessage: setMessage,
+  }
 
   return (
     <>
@@ -279,35 +346,24 @@ export function TeamView({
             action={inviteButton}
           />
         ) : (
-          <Card className="gap-0 py-0">
-            <h2 className="border-b px-[18px] py-4 text-[1.1em] font-semibold max-tab:px-3.5">
-              {t('table.title')}
-            </h2>
-            <Table className="table-cards" aria-label={t('table.label')} data-testid="team-table">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('table.person')}</TableHead>
-                  <TableHead>{t('table.jobTitle')}</TableHead>
-                  <TableHead>{t('table.role')}</TableHead>
-                  <TableHead>{t('table.agenda')}</TableHead>
-                  <TableHead>{t('table.status')}</TableHead>
-                  {canManage ? <TableHead data-actions>{t('table.actions')}</TableHead> : null}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {members.map((m) => (
-                  <MemberRow
-                    key={m.membership_id}
-                    member={m}
-                    isSelf={m.user_id === currentUserId}
-                    canManage={canManage}
-                    onEdit={() => setPanel({ mode: 'edit', member: m })}
-                    onMessage={setMessage}
-                  />
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
+          <>
+            <MembersCard
+              id="team-title"
+              title={t('table.title')}
+              testId="team-table"
+              rows={joined}
+              {...rowProps}
+            />
+            {pending.length ? (
+              <MembersCard
+                id="team-pending-title"
+                title={t('pending.title')}
+                testId="team-pending-table"
+                rows={pending}
+                {...rowProps}
+              />
+            ) : null}
+          </>
         )}
       </TeamTabs>
       {panel?.mode === 'invite' ? (

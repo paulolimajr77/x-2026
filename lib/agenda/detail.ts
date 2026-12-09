@@ -33,7 +33,7 @@ export type AppointmentDetail = {
   /** Quem trocou a situação por último; nulo = nasceu Agendado e nunca mudou. */
   statusChange: StatusChange | null
   /** Motivo e observação de Falta ou Desmarcado; nulos nas antigas (1.27). */
-  statusReason: { label: string | null; note: string | null }
+  statusReason: { id: string | null; label: string | null; note: string | null }
   timezone: string
   /** Dia e hora no fuso da clínica. */
   date: string
@@ -98,6 +98,7 @@ type Row = {
   status_changed_by: string | null
   status_changed_origin: string | null
   status_reason: string | null
+  status_reason_id: string | null
   reason: { label: string } | null
 }
 
@@ -113,7 +114,7 @@ type PriceRow = {
 type Person = { user_id: string; display_name: string | null; status: string }
 
 const COLUMNS =
-  'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, sales_owner_user_id, notes, updated_at, status_changed_at, status_changed_by, status_changed_origin, status_reason, reason:appointment_status_reasons(label)'
+  'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, sales_owner_user_id, notes, updated_at, status_changed_at, status_changed_by, status_changed_origin, status_reason, status_reason_id, reason:appointment_status_reasons(label)'
 
 function fail(what: string, error: { message: string }): never {
   throw new Error(`Atendimento: falha ao ler ${what}: ${error.message}`)
@@ -278,7 +279,11 @@ export async function loadAppointmentDetail(
           origin: row.status_changed_origin,
         }
       : null,
-    statusReason: { label: row.reason?.label ?? null, note: row.status_reason },
+    statusReason: {
+      id: row.status_reason_id,
+      label: row.reason?.label ?? null,
+      note: row.status_reason,
+    },
     timezone: org.timezone,
     date: day,
     time: clockTime(minutes),

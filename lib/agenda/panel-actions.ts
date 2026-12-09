@@ -75,6 +75,38 @@ export async function setAppointmentStatus(
   return error ? no(dbKey(error, ctx.org.id)) : done()
 }
 
+const reasonChange = z.object({ appointmentId: z.string(), reasonId: z.string(), note: z.string() })
+
+/**
+ * "Trocar motivo" (1.36-i) de Falta ou Desmarcado: troca só o motivo e a observação. A situação, a
+ * cobrança e o preço não mudam; o banco confere a situação e o motivo, e o registro fica no gatilho.
+ */
+export async function changeAppointmentStatusReason(
+  renderedOrgId: string,
+  input: { appointmentId: string; reasonId: string; note: string },
+): Promise<PanelResult> {
+  const parsed = reasonChange.safeParse(input)
+  const ctx = await writing(
+    await getOrgForWrite(renderedOrgId),
+    'agenda.edit',
+    parsed.success && z.uuid().safeParse(parsed.data.appointmentId).success,
+  )
+  if (ctx.refusal !== null) return no(ctx.refusal)
+  if (!parsed.success) return no('appointmentNotFound')
+  const { appointmentId, reasonId, note } = parsed.data
+  if (!reasonId) return no('reasonRequired')
+  if (!z.uuid().safeParse(reasonId).success) return no('reasonInvalid')
+  const cleaned = cleanNote(note)
+  if (cleaned === undefined) return no('invalidValue')
+  const { error } = await ctx.client.rpc('change_appointment_status_reason', {
+    p_org: ctx.org.id,
+    p_appointment: appointmentId,
+    p_reason: reasonId,
+    p_note: cleaned,
+  })
+  return error ? no(dbKey(error, ctx.org.id)) : done()
+}
+
 /** "Atribuir responsável pela venda": quem recebe a comissão de venda. */
 export async function setAppointmentSalesOwner(
   renderedOrgId: string,

@@ -1955,6 +1955,10 @@ export type Database = {
         Args: { p_org: string; p_reason: string; p_sale_id: string }
         Returns: undefined
       }
+      change_appointment_status_reason: {
+        Args: { p_appointment: string; p_note: string; p_org: string; p_reason: string }
+        Returns: undefined
+      }
       change_sale_professional: {
         Args: {
           p_expected_updated_at: string
@@ -2483,6 +2487,7 @@ export type Database = {
       }
       save_service: {
         Args: {
+          p_expected_updated_at?: string
           p_org: string
           p_packs?: Json
           p_professionals?: Json

@@ -283,6 +283,7 @@ describe('parseServiceDraft: profissionais (só quem faz, 1.33 parte 2)', () => 
       vat_rate_bp: null,
       vat_exemption_reason: null,
       status: 'active' as const,
+      updated_at: '2027-03-01T09:00:00+00:00',
       tiers: [],
       terms: [],
       packs: [{ id: 'p5', sessions: 5, totalCents: 30000, active: true, sort: 0 }],

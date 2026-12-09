@@ -271,7 +271,9 @@ select lives_ok(
          'sells_single', true, 'sells_package', true, 'single_price_cents', 15000,
          'package_discount_enabled', true, 'vat_mode', 'exempt', 'vat_exemption_reason', 'Isento de IVA (saúde)'),
        '[{"min_qty":5,"unit_price_cents":13000}]'::jsonb, '[]'::jsonb,
-       '[{"sessions":5,"total_cents":60000,"sort":0}]'::jsonb) $$,
+       '[{"sessions":5,"total_cents":60000,"sort":0}]'::jsonb,
+       p_expected_updated_at => (select updated_at from public.services
+                                  where id = (select id from _ids where k = 'fisio'))) $$,
   'save_service de novo, com 1 faixa na lista (ignorada)'
 );
 select is(
@@ -288,7 +290,9 @@ select lives_ok(
          'sells_single', true, 'sells_package', true, 'single_price_cents', 15000,
          'package_discount_enabled', true),
        '[{"min_qty":5,"unit_price_cents":13000}]'::jsonb, '[]'::jsonb,
-       '[{"sessions":5,"total_cents":60000,"sort":0}]'::jsonb) $$,
+       '[{"sessions":5,"total_cents":60000,"sort":0}]'::jsonb,
+       p_expected_updated_at => (select updated_at from public.services
+                                  where id = (select id from _ids where k = 'fisio'))) $$,
   'faixas na lista não dão mais erro (tiers_require_discount saiu; a lista é ignorada)'
 );
 select is(
@@ -332,7 +336,9 @@ select lives_ok(
        'b1400000-0000-4000-8000-00000000000b',
        jsonb_build_object('id', (select id from _ids where k = 'plano'), 'name', 'Pilates', 'duration_min', 50,
          'sells_plan', true, 'plan_sessions_per_week', 2),
-       '[]'::jsonb, '[{"months":1,"monthly_price_cents":48000}]'::jsonb) $$,
+       '[]'::jsonb, '[{"months":1,"monthly_price_cents":48000}]'::jsonb,
+       p_expected_updated_at => (select updated_at from public.services
+                                  where id = (select id from _ids where k = 'plano'))) $$,
   'save_service troca as vigências'
 );
 select is(
