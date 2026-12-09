@@ -6,7 +6,7 @@
 -- o p_org da outra); alcance "só os meus"; filtro; GRANT; chave imutável.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(49);
+select plan(50);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -20,14 +20,19 @@ select app.seed_default_roles(id) from public.organizations where slug like 'tes
 
 insert into auth.users (id, email)
 select ('40200000-0000-4000-8000-0000000000' || n)::uuid, 'u' || n || '@teste402.local'
-  from unnest(array['01','02','03','07']) as n;
+  from unnest(array['01','02','03','07','08']) as n;
 insert into public.user_profiles (user_id, full_name)
 values ('40200000-0000-4000-8000-000000000001', 'Ana Admin');
 
 insert into public.roles (id, organization_id, name) values
+  ('c4020000-0000-4000-8000-000000000003', 'a4020000-0000-4000-8000-00000000000a', 'Edita sem equipe'),
   ('c4020000-0000-4000-8000-000000000001', 'a4020000-0000-4000-8000-00000000000a', 'Só vê'),
   ('c4020000-0000-4000-8000-000000000002', 'a4020000-0000-4000-8000-00000000000a', 'Só os meus');
 insert into public.role_permissions (role_id, organization_id, permission_key, scope, level) values
+  ('c4020000-0000-4000-8000-000000000003', 'a4020000-0000-4000-8000-00000000000a',
+   'patients.view', 'team', null),
+  ('c4020000-0000-4000-8000-000000000003', 'a4020000-0000-4000-8000-00000000000a',
+   'patients.edit', null, null),
   ('c4020000-0000-4000-8000-000000000001', 'a4020000-0000-4000-8000-00000000000a',
    'patients.view', 'team', null),
   ('c4020000-0000-4000-8000-000000000002', 'a4020000-0000-4000-8000-00000000000a',
@@ -43,6 +48,7 @@ select v.org, ('40200000-0000-4000-8000-0000000000' || v.n)::uuid, v.kind, 'acti
     ('a4020000-0000-4000-8000-00000000000a'::uuid, '01', 'administrative', 'Administrador(a)'),
     ('a4020000-0000-4000-8000-00000000000a'::uuid, '02', 'administrative', 'Só vê'),
     ('a4020000-0000-4000-8000-00000000000a'::uuid, '03', 'health_professional', 'Só os meus'),
+    ('a4020000-0000-4000-8000-00000000000a'::uuid, '08', 'administrative', 'Edita sem equipe'),
     ('b4020000-0000-4000-8000-00000000000b'::uuid, '07', 'health_professional', 'Administrador(a)')
   ) as v(org, n, kind, role_name);
 
@@ -298,6 +304,10 @@ select is(pg_temp.hist(pg_temp.a(), pg_temp.pid('13'), 'status'), 'open',
   '"só os meus" lê o histórico do próprio paciente');
 select is(pg_temp.hist(pg_temp.a(), pg_temp.pid('13'), 'created_by_name'), 'u03',
   'quem criou sem perfil gravado aparece como o org_directory mostra (a parte do e-mail antes do @)');
+select pg_temp.act_as('08');
+select is(pg_temp.hist(pg_temp.a(), pg_temp.pid('13'), 'created_by_name'), '-',
+  'quem lê sem clinic_settings.team_view não vê a parte do e-mail de um colega (1.32-J2)');
+select pg_temp.act_as('03');
 select is(pg_temp.names(pg_temp.a(), 'intake_pending'), 'Meu Paciente',
   '"só os meus": o filtro só traz os próprios pacientes');
 

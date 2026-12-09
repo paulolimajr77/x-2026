@@ -102,6 +102,7 @@ as $$
 #variable_conflict use_column
 declare
   v_view text;
+  v_team boolean := app.has_permission(p_org, 'clinic_settings.team_view');
 begin
   if p_org is null or (p_org in (select app.user_org_ids())) is not true
      or not app.has_permission(p_org, 'patients.edit') then
@@ -133,7 +134,9 @@ begin
                     nullif(btrim(up.full_name), ''),
                     nullif(btrim(u.raw_user_meta_data ->> 'full_name'), ''),
                     nullif(btrim(u.raw_user_meta_data ->> 'name'), ''),
-                    split_part(u.email::text, '@', 1)),
+                    -- a parte do e-mail só para quem vê a equipe ou é a própria pessoa (1.32-J2)
+                    case when v_team or l.created_by = auth.uid()
+                         then split_part(u.email::text, '@', 1) end),
            l.used_at,
            l.expires_at
       from public.patient_intake_links l
