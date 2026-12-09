@@ -38,7 +38,8 @@ test('admin.pt entra e vê o Início em pt-PT', async ({ page }) => {
   await login(page, 'admin.pt@teste.local')
 
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByRole('heading', { level: 1, name: ptPT.home.title })).toBeVisible()
+  // O título do Início é a saudação com o nome de quem entrou (o desenho não tem "Início" como h1).
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('admin.pt')
   await expect(page.getByText(ptPT.home.myDay.title, { exact: true })).toBeVisible()
   await expect(page.getByText(ptBR.home.myDay.title, { exact: true })).toHaveCount(0)
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-PT')

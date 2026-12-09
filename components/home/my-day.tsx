@@ -88,7 +88,12 @@ export function MyDay({
           <Counter label={t('counters.noShow')} value={counts.no_show} />
           <Counter label={t('counters.cancelled')} value={counts.cancelled} />
         </dl>
-        <Progress value={counts.done} max={total} aria-label={t('progress')} className="mt-2.5" />
+        <Progress
+          value={counts.done}
+          max={Math.max(total, 1)}
+          aria-label={t('progress')}
+          className="mt-2.5"
+        />
 
         {items.length === 0 ? (
           <p className="mt-4 text-sm text-muted-foreground">{t('empty')}</p>
