@@ -184,6 +184,7 @@ test('receber, recibo, voltar para pendente e o grupo Recebidos recolhido', asyn
   await item(page, f.item.reopen).click()
   const dialog = page.getByTestId('center-dialog')
   await expect(dialog).toContainText(/recebimento de \d{2}\/\d{2}\/\d{4} é desfeito/)
+  await dialog.getByLabel(f.reopen.reason).fill('Valor lançado errado')
   await dialog.getByRole('button', { name: f.reopen.confirm, exact: true }).click()
   await expect(dialog).toHaveCount(0)
 
@@ -243,6 +244,7 @@ test('quem já mudou o lançamento não é desfeito por uma tela velha', async (
   await db(`update public.finance_entries set description = 'Sessão corrigida' where id = $1`, [
     E_PAID,
   ])
+  await page.getByTestId('center-dialog').getByLabel(f.reopen.reason).fill('Valor lançado errado')
   await page
     .getByTestId('center-dialog')
     .getByRole('button', { name: f.reopen.confirm, exact: true })
@@ -387,6 +389,7 @@ test('quem criou e quem recebeu aparecem na lista e no painel', async ({ page })
 
   await row.getByTestId('entry-menu').click()
   await item(page, f.item.reopen).click()
+  await page.getByTestId('center-dialog').getByLabel(f.reopen.reason).fill('Valor lançado errado')
   await page
     .getByTestId('center-dialog')
     .getByRole('button', { name: f.reopen.confirm, exact: true })

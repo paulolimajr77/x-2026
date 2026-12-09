@@ -107,7 +107,7 @@ select lives_ok(
   $$ select public.reopen_entry('a2160000-0000-4000-8000-00000000000a',
        'f2160000-0000-4000-8000-000000000001',
        (select updated_at from public.finance_entries
-         where id = 'f2160000-0000-4000-8000-000000000001')) $$,
+         where id = 'f2160000-0000-4000-8000-000000000001'), 'Motivo de teste') $$,
   'volta para pendente');
 
 select results_eq(

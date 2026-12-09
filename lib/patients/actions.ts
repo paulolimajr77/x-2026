@@ -48,6 +48,23 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['patient_changed', 'patientChanged'],
 ]
 
+/** 0 linhas gravadas: o paciente ainda existe na clínica = a versão mudou (1.41-6); senão, sumiu. */
+async function refuseNoRows(
+  client: AppSupabaseClient,
+  orgId: string,
+  patientId: string,
+): Promise<PatientFormState> {
+  const { data, error } = await client
+    .from('patients')
+    .select('id')
+    .eq('id', patientId)
+    .eq('organization_id', orgId)
+    .is('archived_at', null)
+    .maybeSingle()
+  if (error) return refuse(mapDbError(error, orgId))
+  return refuse(data ? 'patientChanged' : 'notFound')
+}
+
 function mapDbError(error: DbError, orgId: string): string {
   for (const [needle, key] of DB_ERRORS) if (error.message.includes(needle)) return key
   if (error.message?.includes('patient_has_open_appointments')) return 'patientHasOpenAppointments'
@@ -394,7 +411,7 @@ export async function updatePatient(
     }
     return refuse(mapDbError(error, org.id))
   }
-  if (!data || data.length !== 1) return refuse('notFound')
+  if (!data || data.length !== 1) return refuseNoRows(client, org.id, patientId)
 
   revalidatePath('/pacientes')
   return { ok: true, error: null, fieldErrors: {} }
@@ -458,7 +475,7 @@ export async function setPatientStatus(
     .eq('updated_at', seen)
   const { data, error } = await query.select('id')
   if (error) return refuse(mapDbError(error, org.id))
-  if (!data || data.length !== 1) return refuse('notFound')
+  if (!data || data.length !== 1) return refuseNoRows(client, org.id, id)
 
   revalidatePath('/pacientes')
   return { ok: true, error: null, fieldErrors: {} }
@@ -494,7 +511,7 @@ export async function archivePatient(
     .eq('updated_at', seen)
   const { data, error } = await query.select('id')
   if (error) return refuse(mapDbError(error, org.id))
-  if (!data || data.length !== 1) return refuse('notFound')
+  if (!data || data.length !== 1) return refuseNoRows(client, org.id, id)
 
   revalidatePath('/pacientes')
   return { ok: true, error: null, fieldErrors: {} }

@@ -5,46 +5,9 @@ import { keepValues } from '@/components/forms/keep-values'
 import { Card } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import {
-  AGENDA_VIEWS,
-  PANEL_MODES,
-  PANEL_STORAGE_KEY,
-  type AgendaView,
-  type PanelMode,
-} from '@/lib/account/schema'
+import { readPanel, subscribe, writePanel } from '@/lib/account/panel-preference'
+import { AGENDA_VIEWS, PANEL_MODES, type AgendaView, type PanelMode } from '@/lib/account/schema'
 import { formStatus, type FormBinding } from './FormStatus'
-
-// Preferência deste aparelho. Sem armazenamento (janela privativa, bloqueio), vale só até
-// recarregar a página.
-const listeners = new Set<() => void>()
-let memory: PanelMode | null = null
-
-function readPanel(): PanelMode {
-  if (memory) return memory
-  try {
-    const stored = window.localStorage.getItem(PANEL_STORAGE_KEY) as PanelMode
-    return PANEL_MODES.includes(stored) ? stored : 'auto'
-  } catch {
-    return 'auto'
-  }
-}
-
-function writePanel(mode: PanelMode) {
-  memory = mode
-  try {
-    window.localStorage.setItem(PANEL_STORAGE_KEY, mode)
-  } catch {
-    // Só deixa de ser lembrado.
-  }
-  for (const listener of listeners) listener()
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
 
 export function PreferencesTab({ form, view: saved }: { form: FormBinding; view: AgendaView }) {
   const t = useTranslations('myProfile')

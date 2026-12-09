@@ -51,15 +51,19 @@ export default async function FinanceEntriesPage({
     }
   }
 
-  const [rows, summary, earlier, categories, methods] = await Promise.all([
+  const [rows, summary, earlier, categories, methods, settings, admin] = await Promise.all([
     readEntries(),
     db.rpc('finance_month_summary', { p_org: org.id, p_month: `${month}-01` }),
     db.rpc('finance_earlier_overdue', { p_org: org.id, p_month: `${month}-01` }),
     loadCategoryOptions(db, org.id),
     loadMethodOptions(db, org),
+    db.from('org_settings').select('entry_reopen_days').eq('organization_id', org.id).maybeSingle(),
+    db.rpc('is_clinic_admin', { p_org: org.id }),
   ])
   if (summary.error) fail('o resumo', summary.error.message)
   if (earlier.error) fail('os vencidos anteriores', earlier.error.message)
+  if (settings.error) fail('o prazo para voltar a pendente', settings.error.message)
+  if (admin.error) fail('o perfil de Administrador', admin.error.message)
 
   const [names, members] = await Promise.all([
     readPatientNames(
@@ -122,6 +126,8 @@ export default async function FinanceEntriesPage({
           methods={methods}
           money={{ currency: org.currency, locale: org.locale }}
           clinicName={org.name}
+          // Sem linha da clínica em org_settings vale o padrão de fábrica (7 dias).
+          reopen={{ days: settings.data?.entry_reopen_days ?? 7, admin: admin.data === true }}
           // Só decide o que se mostra: cada ação confere de novo no servidor e no banco.
           can={{
             create: grants.has('finance.create'),

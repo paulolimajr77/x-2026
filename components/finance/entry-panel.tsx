@@ -116,6 +116,7 @@ export function EntryPanel({
   canManageCategories,
   canPickPatient,
   forSale,
+  onViewSale,
   onClose,
 }: {
   kind: EntryKind
@@ -129,6 +130,8 @@ export function EntryPanel({
   canPickPatient: boolean
   /** "Novo lançamento" do painel da venda (1.29): paciente e venda fixos, descrição sugerida. */
   forSale?: { saleId: string; patientId: string; patientName: string; description: string }
+  /** Abre a venda de uma parcela (o valor dela só muda pelo ajuste da venda). */
+  onViewSale?: (saleId: string) => void
   onClose: () => void
 }) {
   const t = useTranslations('finance')
@@ -199,6 +202,7 @@ export function EntryPanel({
   }
 
   const installments = recurrence === 'installments'
+  const saleId = entry?.saleId ?? null
   const total = parseMoneyInput(amount, format.locale)
   const parts = Number(count)
   const preview =
@@ -292,8 +296,19 @@ export function EntryPanel({
                 inputMode="decimal"
                 autoComplete="off"
                 value={amount}
+                readOnly={saleId !== null}
                 onChange={(e) => setAmount(e.target.value)}
               />
+            ),
+            saleId === null ? undefined : (
+              <>
+                {t('panel.saleLocked')}
+                {onViewSale ? (
+                  <Button type="button" variant="link" onClick={() => onViewSale(saleId)}>
+                    {t('item.viewSale')}
+                  </Button>
+                ) : null}
+              </>
             ),
           )}
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   ACTIVE_ORG_COOKIE,
   applyActiveOrgChoice,
@@ -8,6 +8,21 @@ import {
   type ActiveOrgDb,
 } from '@/lib/tenancy/active-org'
 import { signActiveOrgCookie } from '@/lib/tenancy/cookie'
+
+// 1.41-7: o usuário da sessão vem de getSessionUser() (uma conferência por requisição, guardada), e
+// não de um auth.getUser() próprio, que faria uma segunda ida ao servidor de autenticação.
+const session = vi.hoisted(() => ({
+  user: null as { id: string } | null,
+  sessionCalls: 0,
+  dbCalls: 0,
+}))
+vi.mock('@/lib/supabase/server', () => ({
+  createSupabaseServerClient: vi.fn(),
+  getSessionUser: async () => {
+    session.sessionCalls += 1
+    return session.user
+  },
+}))
 
 // Segredo FALSO, só deste teste.
 const SECRET = 'segredo-falso-do-teste-active-org-0123456789'
@@ -37,9 +52,15 @@ type Query = { table: string; select?: string; filters: [string, unknown][]; ord
 /** Supabase simulado: auth.getUser e a consulta de memberships (encadeada, como o supabase-js). */
 function fakeDb(userId: string | null, orgs: ActiveOrg[], error: string | null = null) {
   const queries: Query[] = []
+  session.user = userId ? { id: userId } : null
+  session.sessionCalls = 0
+  session.dbCalls = 0
   const db = {
     auth: {
-      getUser: async () => ({ data: { user: userId ? { id: userId } : null }, error: null }),
+      getUser: async () => {
+        session.dbCalls += 1
+        return { data: { user: userId ? { id: userId } : null }, error: null }
+      },
     },
     from(table: string) {
       const q: Query = { table, filters: [], orders: [] }
@@ -217,6 +238,32 @@ describe('loadActiveOrg (getActiveOrg)', () => {
     await expect(loadActiveOrg({ db, cookies: cookies.store, secret: 'curto' })).rejects.toThrow(
       /AUTH_COOKIE_SECRET/,
     )
+  })
+})
+
+describe('usuário da sessão (1.41-7)', () => {
+  it('ler a clínica ativa usa getSessionUser() uma vez e não chama auth.getUser() de novo', async () => {
+    const { db } = fakeDb(USER, [ORG_BR, ORG_PT])
+    const cookies = fakeCookies(signActiveOrgCookie(USER, ORG_PT.id, SECRET))
+    await expect(loadActiveOrg({ db, cookies: cookies.store, secret: SECRET })).resolves.toEqual(
+      ORG_PT,
+    )
+    expect(session.sessionCalls).toBe(1)
+    expect(session.dbCalls).toBe(0)
+  })
+
+  it('trocar de clínica também: sem auth.getUser() próprio', async () => {
+    const { db } = fakeDb(USER, [ORG_BR, ORG_PT])
+    await applyActiveOrgChoice({ db, cookies: fakeCookies().store, secret: SECRET }, ORG_PT.id)
+    expect(session.dbCalls).toBe(0)
+  })
+
+  it('sem sessão: nenhuma clínica', async () => {
+    const { db } = fakeDb(null, [ORG_BR])
+    await expect(
+      loadActiveOrg({ db, cookies: fakeCookies().store, secret: SECRET }),
+    ).resolves.toBeNull()
+    expect(session.dbCalls).toBe(0)
   })
 })
 

@@ -52,6 +52,7 @@ export function ScheduleSection({
   slots,
   onSlot,
   issues,
+  missingHour,
   expected,
   professionals,
   rooms,
@@ -62,6 +63,8 @@ export function ScheduleSection({
   onSlot: (index: number, change: Partial<SlotDraft>) => void
   /** Avisos de cada atendimento da lista (na mesma ordem), quando já conferidos. */
   issues: SlotIssue[][] | null
+  /** Linhas cuja hora não existe nesse dia (mudança de hora), na mesma ordem da lista. */
+  missingHour: boolean[]
   /** Quantos atendimentos a venda tem (a lista pode ter menos, num plano). */
   expected: number
   professionals: SalePerson[]
@@ -224,6 +227,11 @@ export function ScheduleSection({
                     </NativeSelect>
                   ) : null}
                 </div>
+                {missingHour[index] ? (
+                  <p role="status" className="text-xs font-semibold text-warn">
+                    {t('slotMissingHour')}
+                  </p>
+                ) : null}
                 {(issues?.[index] ?? []).map((issue) => (
                   <p key={issue} role="status" className="text-xs font-semibold text-warn">
                     {t(`issues.${issue}`)}

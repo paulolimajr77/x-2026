@@ -440,7 +440,7 @@ describe('moveAppointment', () => {
     expect(saved()).toBeUndefined()
   })
 
-  describe('trocar de profissional (1.32-F)', () => {
+  describe('trocar de profissional (1.41-1: o preço não muda)', () => {
     const single = (extra: Record<string, unknown> = {}) => {
       db.rows.appointments = [
         appointment({ charge_kind: 'single', price_cents: 9000, price_note: 'Desconto', ...extra }),
@@ -449,26 +449,24 @@ describe('moveAppointment', () => {
       db.rows.service_professionals = [{ single_price_cents: 7000 }]
     }
 
-    it('avulso: o preço vira o do serviço, mesmo que sobre preço do novo profissional', async () => {
-      single() // service_professionals ainda traz 7000 (sobra da 1.10d): não vale mais
+    it('avulso trocando de profissional: preço e justificativa não são tocados (1.41-1)', async () => {
+      single()
       expect((await move({ professionalId: OTHER, confirmIssues: true })).ok).toBe(true)
-      expect(saved().values).toMatchObject({
+      expect(saved().values).toEqual({
+        starts_at: '2027-03-15T11:00:00.000Z',
         professional_user_id: OTHER,
-        price_cents: 5000,
-        price_note: null,
       })
-      for (const q of queries('services')) {
-        expect(q.filters).toContainEqual(['eq', 'organization_id', ORG])
-      }
+      expect(queries('services')).toHaveLength(0)
     })
 
-    it('serviço sem preço avulso: não grava, o preço do profissional não substitui', async () => {
+    it('serviço sem preço avulso: trocar o profissional grava igual, sem ler preço', async () => {
       single()
       db.rows.services = [{ ...db.rows.services[0], single_price_cents: null }]
-      expect((await move({ professionalId: OTHER, confirmIssues: true })).error).toBe(
-        'invalidPrice',
-      )
-      expect(saved()).toBeUndefined()
+      expect((await move({ professionalId: OTHER, confirmIssues: true })).ok).toBe(true)
+      expect(saved().values).toEqual({
+        starts_at: '2027-03-15T11:00:00.000Z',
+        professional_user_id: OTHER,
+      })
     })
 
     it('avulso mudando só a hora: o preço não é tocado', async () => {

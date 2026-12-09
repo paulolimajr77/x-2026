@@ -63,6 +63,10 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['receipt_unavailable', 'receiptUnavailable'],
   ['sale_patient_mismatch', 'salePatientMismatch'],
   ['sale_cancelled', 'saleCancelled'],
+  ['sale_entry_locked', 'saleEntryLocked'],
+  ['paid_entry_locked', 'paidEntryLocked'],
+  ['reopen_window_closed', 'reopenWindowClosed'],
+  ['reason_required', 'reasonRequired'],
 ]
 
 function dbFailure(error: DbError, orgId: string): FinanceState {
@@ -163,7 +167,7 @@ export async function updateEntry(
 
   const found = await client
     .from('finance_entries')
-    .select('kind, status, paid_at, paid_method')
+    .select('kind, status, paid_at, paid_method, sale_id')
     .eq('id', entryId)
     .eq('organization_id', org.id)
     .maybeSingle()
@@ -174,6 +178,7 @@ export async function updateEntry(
     status: EntryStatus
     paid_at: string | null
     paid_method: string | null
+    sale_id: string | null
   }
 
   const now = new Date()
@@ -184,9 +189,14 @@ export async function updateEntry(
   )
   if (!read.ok) return refuse('review', read.fieldErrors)
 
+  // Parcela de venda: o valor só muda pelo ajuste da venda (o banco recusa também).
+  const { amount_cents, ...rest } = entryChanges(read.data, current, {
+    timeZone: org.timezone,
+    now,
+  })
   const { data, error } = await client
     .from('finance_entries')
-    .update(entryChanges(read.data, current, { timeZone: org.timezone, now }))
+    .update(current.sale_id === null ? { amount_cents, ...rest } : rest)
     .eq('id', entryId)
     .eq('organization_id', org.id)
     .eq('updated_at', seen)
@@ -201,6 +211,15 @@ export async function deleteEntry(renderedOrgId: string, entryId: string): Promi
   if (ctx.refusal !== null) return refuse(ctx.refusal)
   const { org, client } = ctx
   if (!z.uuid().safeParse(entryId).success) return refuse('notFound')
+  // Parcela de venda não se elimina aqui: some pelo ajuste ou pelo cancelamento da venda.
+  const found = await client
+    .from('finance_entries')
+    .select('sale_id')
+    .eq('id', entryId)
+    .eq('organization_id', org.id)
+    .maybeSingle()
+  if (found.error) return dbFailure(found.error, org.id)
+  if (found.data?.sale_id) return refuse('saleEntryLocked')
   const { data, error } = await client
     .from('finance_entries')
     .delete()
@@ -314,13 +333,14 @@ export async function setCategoryArchived(
 
 /**
  * "Voltar para pendente": desfaz o recebimento ou o pagamento. A tela manda o updated_at que viu:
- * se o lançamento mudou desde então, nada é gravado. Quem fez e quando fica no registro de
- * atividades (antes e depois), pelo gatilho do banco.
+ * se o lançamento mudou desde então, nada é gravado. O motivo é obrigatório e o prazo é da
+ * clínica (o banco confere). Quem fez, quando e por quê fica no registro de atividades.
  */
 export async function reopenEntry(
   renderedOrgId: string,
   entryId: string,
   seenUpdatedAt: string,
+  reason: string,
 ): Promise<FinanceState> {
   const ctx = await contextAny(await getOrgForWrite(renderedOrgId), [
     'finance.edit',
@@ -330,10 +350,13 @@ export async function reopenEntry(
   const { org, client } = ctx
   if (!z.uuid().safeParse(entryId).success) return refuse('notFound')
   if (!INSTANT_RE.test(seenUpdatedAt)) return refuse('entryChanged')
+  const why = z.string().trim().min(1).max(200).safeParse(reason)
+  if (!why.success) return refuse('reasonRequired')
   const { error } = await client.rpc('reopen_entry', {
     p_org: org.id,
     p_entry_id: entryId,
     p_seen_updated_at: seenUpdatedAt,
+    p_reason: why.data,
   })
   return error ? dbFailure(error, org.id) : done()
 }

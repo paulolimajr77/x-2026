@@ -1,6 +1,22 @@
 // Leitura e validação do formulário de horários (tarefa 1.3).
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { HOURS_SHORTCUTS, parseHoursForm, trimTime, validateHoliday } from '@/lib/clinic/hours'
+import { saveBusinessHours } from '@/lib/clinic/hours-actions'
+
+const ORG = 'b0000000-0000-4000-8000-00000000000b'
+const spies = vi.hoisted(() => ({ permission: vi.fn(), rpc: vi.fn(), from: vi.fn() }))
+vi.mock('@/lib/tenancy/write-org', () => ({
+  getOrgForWrite: async () => ({
+    org: { id: 'b0000000-0000-4000-8000-00000000000b', country: 'PT', locale: 'pt-PT' },
+    refusal: null,
+  }),
+}))
+vi.mock('@/lib/auth/guards', () => ({ checkPermission: spies.permission }))
+vi.mock('@/lib/supabase/server', () => ({
+  createAuditedServerClient: async () => ({ rpc: spies.rpc, from: spies.from }),
+}))
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+vi.mock('@/lib/observability/log-error', () => ({ logError: vi.fn() }))
 
 function form(days: Record<number, [boolean, string, string]>): FormData {
   const f = new FormData()
@@ -108,5 +124,57 @@ describe('validateHoliday', () => {
       fieldErrors: { name: 'invalidValue' },
     })
     expect(validateHoliday({ name: 'x'.repeat(61), month: '4', day: '3' }).ok).toBe(false)
+  })
+})
+
+// 1.41-5: os 7 dias saem numa chamada só ao banco (uma transação), não em 7 gravações soltas.
+describe('saveBusinessHours (ação)', () => {
+  const PREV = { ok: false, error: null, fieldErrors: {} }
+  beforeEach(() => {
+    vi.resetAllMocks()
+    spies.permission.mockResolvedValue({ allowed: true })
+    spies.rpc.mockResolvedValue({ data: null, error: null })
+  })
+
+  it('manda os 7 dias para public.save_business_hours, na clínica ativa, e não grava dia a dia', async () => {
+    const result = await saveBusinessHours(ORG, PREV, form(base()))
+    expect(result).toEqual({ ok: true, error: null, fieldErrors: {} })
+    expect(spies.permission).toHaveBeenCalledWith('clinic_settings.hours_edit')
+    expect(spies.rpc).toHaveBeenCalledTimes(1)
+    const [name, args] = spies.rpc.mock.calls[0]
+    expect(name).toBe('save_business_hours')
+    expect(args.p_org).toBe(ORG)
+    expect(args.p_days).toHaveLength(7)
+    expect(args.p_days[0]).toEqual({
+      weekday: 1,
+      is_open: true,
+      opens_at: '08:00',
+      closes_at: '18:00',
+    })
+    expect(args.p_days[6]).toEqual({ weekday: 7, is_open: false, opens_at: null, closes_at: null })
+    expect(spies.from).not.toHaveBeenCalled()
+  })
+
+  it('formulário inválido não chega ao banco', async () => {
+    const days = base()
+    days[3] = [true, '18:00', '08:00']
+    const result = await saveBusinessHours(ORG, PREV, form(days))
+    expect(result).toMatchObject({ ok: false, error: 'invalidValue' })
+    expect(spies.rpc).not.toHaveBeenCalled()
+  })
+
+  it('sem clinic_settings.hours_edit nada é gravado', async () => {
+    spies.permission.mockResolvedValue({ allowed: false })
+    expect((await saveBusinessHours(ORG, PREV, form(base()))).error).toBe('forbidden')
+    expect(spies.rpc).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['23514', 'new row violates check constraint', 'invalidValue'],
+    ['22023', 'invalid_days', 'invalidValue'],
+    ['42501', 'forbidden', 'forbidden'],
+  ])('erro %s (%s) do banco vira %s', async (code, message, key) => {
+    spies.rpc.mockResolvedValue({ data: null, error: { code, message } })
+    expect((await saveBusinessHours(ORG, PREV, form(base()))).error).toBe(key)
   })
 })

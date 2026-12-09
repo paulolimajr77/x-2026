@@ -17,6 +17,7 @@ import { checkSaleSlots, registerSale } from '@/lib/sales/actions'
 import {
   generateSlots,
   previewSale,
+  slotHourMissing,
   slotToAppointment,
   submitBlock,
   type RuleDraft,
@@ -450,6 +451,7 @@ export function NewSalePanel({
                   slots={slots}
                   onSlot={changeSlot}
                   issues={issues}
+                  missingHour={slots.map((slot) => slotHourMissing(slot, tz))}
                   expected={sale?.quantity ?? 0}
                   professionals={serviceProfessionals}
                   rooms={options.rooms}

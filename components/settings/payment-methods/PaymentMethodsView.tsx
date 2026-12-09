@@ -18,6 +18,7 @@ import {
   type ClinicPaymentMethod,
 } from '@/lib/payment-methods'
 import { PaymentMethodPanel } from './PaymentMethodPanel'
+import { ReopenDaysCard } from './ReopenDaysCard'
 
 type Panel = { method: ClinicPaymentMethod | null } | null
 
@@ -28,9 +29,11 @@ type Panel = { method: ClinicPaymentMethod | null } | null
 export function PaymentMethodsView({
   methods,
   canEdit,
+  reopenDays,
 }: {
   methods: readonly ClinicPaymentMethod[]
   canEdit: boolean
+  reopenDays: number
 }) {
   const t = useTranslations('paymentSettings')
   const tm = useTranslations('paymentMethods')
@@ -179,6 +182,7 @@ export function PaymentMethodsView({
             ))}
           </CardContent>
         </Card>
+        <ReopenDaysCard days={reopenDays} canEdit={canEdit} />
       </div>
       {panel ? (
         <PaymentMethodPanel

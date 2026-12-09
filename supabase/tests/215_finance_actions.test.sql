@@ -175,7 +175,7 @@ select pg_temp.add('a3', 'a', 'income', '2099-06-01', 21668, 'pending', pg_temp.
 -- ===========================================================================
 -- Estrutura
 -- ===========================================================================
-select has_function('public', 'reopen_entry', array['uuid', 'uuid', 'timestamp with time zone'], 'reopen_entry existe');
+select has_function('public', 'reopen_entry', array['uuid', 'uuid', 'timestamp with time zone', 'text'], 'reopen_entry existe');
 select has_function('public', 'finance_entry_contact', array['uuid', 'uuid'], 'finance_entry_contact existe');
 select has_function('public', 'finance_receipt', array['uuid', 'uuid'], 'finance_receipt existe');
 select has_function('public', 'sale_summary', array['uuid', 'uuid'], 'sale_summary existe');
@@ -183,7 +183,7 @@ select ok(
   not has_function_privilege('anon', 'public.finance_receipt(uuid, uuid)', 'execute')
   and not has_function_privilege('anon', 'public.finance_entry_contact(uuid, uuid)', 'execute')
   and not has_function_privilege('anon', 'public.sale_summary(uuid, uuid)', 'execute')
-  and not has_function_privilege('anon', 'public.reopen_entry(uuid, uuid, timestamptz)', 'execute'),
+  and not has_function_privilege('anon', 'public.reopen_entry(uuid, uuid, timestamptz, text)', 'execute'),
   'anon não executa nenhuma das quatro'
 );
 
@@ -198,7 +198,7 @@ select pg_temp.act_as('01');
 
 select lives_ok(
   $$ select public.reopen_entry(pg_temp.org('a'), pg_temp.id('02'),
-       (select updated_at from seen where id = pg_temp.id('02'))) $$,
+       (select updated_at from seen where id = pg_temp.id('02')), 'Motivo de teste') $$,
   'receita paga volta para pendente'
 );
 select results_eq(
@@ -213,15 +213,15 @@ select ok(
   'o instante de atualização avança'
 );
 select throws_ok(
-  $$ select public.reopen_entry(pg_temp.org('a'), pg_temp.id('02'), now()) $$,
+  $$ select public.reopen_entry(pg_temp.org('a'), pg_temp.id('02'), now(), 'Motivo de teste') $$,
   '22023', 'entry_not_paid', 'o que já está pendente não volta de novo'
 );
 select throws_ok(
-  $$ select public.reopen_entry(pg_temp.org('a'), pg_temp.id('04'), now()) $$,
+  $$ select public.reopen_entry(pg_temp.org('a'), pg_temp.id('04'), now(), 'Motivo de teste') $$,
   '22023', 'entry_not_paid', 'despesa pendente: entry_not_paid'
 );
 select throws_ok(
-  $$ select public.reopen_entry(pg_temp.org('a'), pg_temp.id('03'), '2000-01-01T00:00:00Z') $$,
+  $$ select public.reopen_entry(pg_temp.org('a'), pg_temp.id('03'), '2000-01-01T00:00:00Z', 'Motivo de teste') $$,
   '22023', 'entry_changed', 'instante velho: entry_changed'
 );
 select is(
@@ -230,12 +230,12 @@ select is(
 );
 select throws_ok(
   $$ select public.reopen_entry(pg_temp.org('a'), 'ee215000-0000-4000-8000-0000000000ff',
-       '2000-01-01T00:00:00Z') $$,
+       '2000-01-01T00:00:00Z', 'Motivo de teste') $$,
   '22023', 'entry_not_found', 'id que não existe: entry_not_found'
 );
 select lives_ok(
   $$ select public.reopen_entry(pg_temp.org('a'), pg_temp.id('03'),
-       (select updated_at from seen where id = pg_temp.id('03'))) $$,
+       (select updated_at from seen where id = pg_temp.id('03')), 'Motivo de teste') $$,
   'despesa paga também volta'
 );
 select results_eq(
@@ -249,37 +249,37 @@ select results_eq(
 select pg_temp.act_as('02');
 select throws_ok(
   $$ select public.reopen_entry(pg_temp.org('a'), pg_temp.id('11'),
-       (select updated_at from seen where id = pg_temp.id('11'))) $$,
+       (select updated_at from seen where id = pg_temp.id('11')), 'Motivo de teste') $$,
   '22023', 'entry_not_found', 'Profissional sem financeiro: entry_not_found'
 );
 -- Só ver (patients.finance_view) não basta para voltar.
 select pg_temp.act_as('03');
 select throws_ok(
   $$ select public.reopen_entry(pg_temp.org('a'), pg_temp.id('11'),
-       (select updated_at from seen where id = pg_temp.id('11'))) $$,
+       (select updated_at from seen where id = pg_temp.id('11')), 'Motivo de teste') $$,
   '22023', 'entry_not_found', 'quem só vê pela ficha não volta lançamento'
 );
 -- Pela ficha com edição: só receita de paciente.
 select pg_temp.act_as('04');
 select lives_ok(
   $$ select public.reopen_entry(pg_temp.org('a'), pg_temp.id('11'),
-       (select updated_at from seen where id = pg_temp.id('11'))) $$,
+       (select updated_at from seen where id = pg_temp.id('11')), 'Motivo de teste') $$,
   'patients.finance_edit volta a receita de paciente'
 );
 select throws_ok(
-  $$ select public.reopen_entry(pg_temp.org('a'), pg_temp.id('04'), now()) $$,
+  $$ select public.reopen_entry(pg_temp.org('a'), pg_temp.id('04'), now(), 'Motivo de teste') $$,
   '22023', 'entry_not_found', 'patients.finance_edit não alcança despesa'
 );
 -- Clínica B não reabre lançamento de A, nem escolhendo A, nem escolhendo B.
 select pg_temp.act_as('07');
 select throws_ok(
   $$ select public.reopen_entry(pg_temp.org('a'), pg_temp.id('10'),
-       (select updated_at from seen where id = pg_temp.id('10'))) $$,
+       (select updated_at from seen where id = pg_temp.id('10')), 'Motivo de teste') $$,
   '22023', 'entry_not_found', 'admin de B não reabre lançamento de A (clínica A)'
 );
 select throws_ok(
   $$ select public.reopen_entry(pg_temp.org('b'), pg_temp.id('10'),
-       (select updated_at from seen where id = pg_temp.id('10'))) $$,
+       (select updated_at from seen where id = pg_temp.id('10')), 'Motivo de teste') $$,
   '22023', 'entry_not_found', 'admin de B não reabre lançamento de A (clínica B)'
 );
 reset role;
