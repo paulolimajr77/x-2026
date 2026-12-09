@@ -108,6 +108,7 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['invalid_sales_owner', 'invalidOwner'],
   ['invalid_professional', 'invalidProfessional'],
   ['room_full', 'roomFull'],
+  ['group_requires_room', 'groupRequiresRoom'],
   ['sale_not_found', 'notFound'],
   ['sale_already_cancelled', 'saleCancelled'],
   ['patient_locked', 'patientLocked'],

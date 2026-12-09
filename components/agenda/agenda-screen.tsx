@@ -10,6 +10,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useViewport } from '@/hooks/use-viewport'
 import { moveAppointment, type MoveResult } from '@/lib/agenda/edit-actions'
+import { groupAppointments } from '@/lib/agenda/groups'
 import { setDefaultAgendaView, type AgendaActionError } from '@/lib/agenda/view-actions'
 import { blocksOn, moveTarget, type MoveTarget } from '@/lib/agenda/grid-move'
 import type { AgendaView } from '@/lib/agenda/range'
@@ -27,6 +28,7 @@ import { AppointmentPanel } from './appointment-panel'
 import { BadgeLegend } from './badge-legend'
 import { BlockPanel, type BlockPanelState } from './block-panel'
 import { DayGrid } from './day-grid'
+import { GroupPanel } from './group-panel'
 import { MiniCalendar } from './mini-calendar'
 import { MonthGrid } from './month-grid'
 import { ProfessionalFilter } from './professional-filter'
@@ -117,6 +119,8 @@ export function AgendaScreen({
   const [created, setCreated] = useState(false)
   // O painel do atendimento: o id do cartão clicado.
   const [opened, setOpened] = useState<string | null>(null)
+  // O painel da turma (1.18): a chave da turma clicada.
+  const [openedGroup, setOpenedGroup] = useState<string | null>(null)
   // A legenda dos selos, aberta pelo menu "…".
   const [legend, setLegend] = useState(false)
   // Bloqueio: painel aberto e o aviso do que foi feito.
@@ -264,7 +268,14 @@ export function AgendaScreen({
       .flatMap((d) => blocksOn(data.blocks, d.date, everyone))
       .filter((b) => b.startMin > 0 && b.endMin < 24 * 60),
   ])
+  const groupServiceIds = new Set(data.groupServiceIds)
+  const roomsById = new Map(data.rooms.map((r) => [r.id, r]))
   const gridActions: GridActions = {
+    group: {
+      serviceIds: groupServiceIds,
+      capacityOf: (roomId) => (roomId ? (roomsById.get(roomId)?.capacity ?? null) : null),
+      onOpen: setOpenedGroup,
+    },
     onBlock: access.blocks.edit || access.blocks.remove ? openExistingBlock : undefined,
     canMove: (a) => covers(access.move, a.professionalId),
     onMove: access.move ? move : undefined,
@@ -347,6 +358,14 @@ export function AgendaScreen({
     )
   }
 
+  // Lida de todos os atendimentos: o filtro de profissionais não fecha a turma aberta.
+  const groupItems = openedGroup
+    ? groupAppointments(data.appointments, groupServiceIds).flatMap((e) =>
+        e.kind === 'group' && e.key === openedGroup ? [e.items] : [],
+      )[0]
+    : undefined
+  const groupProfessional = groupItems ? byId.get(groupItems[0].professionalId) : undefined
+
   return (
     <>
       {header}
@@ -421,6 +440,29 @@ export function AgendaScreen({
       </div>
       {opened ? (
         <AppointmentPanel key={opened} appointmentId={opened} onClose={() => setOpened(null)} />
+      ) : null}
+      {groupItems && groupProfessional ? (
+        <GroupPanel
+          key={openedGroup}
+          items={groupItems}
+          professional={groupProfessional}
+          roomName={roomsById.get(groupItems[0].roomId ?? '')?.name ?? ''}
+          capacity={roomsById.get(groupItems[0].roomId ?? '')?.capacity ?? null}
+          allowedProfessionalIds={
+            schedule?.services.find((s) => s.id === groupItems[0].serviceId)?.professionalIds ??
+            null
+          }
+          canSchedule={schedule !== null}
+          onOpenStudent={(id) => {
+            setOpenedGroup(null)
+            setOpened(id)
+          }}
+          onAdd={(prefill) => {
+            setOpenedGroup(null)
+            openSchedule(prefill)
+          }}
+          onClose={() => setOpenedGroup(null)}
+        />
       ) : null}
       {legend ? <BadgeLegend onClose={() => setLegend(false)} /> : null}
       {confirming ? (

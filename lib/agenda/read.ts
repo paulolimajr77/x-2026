@@ -41,6 +41,7 @@ export type AgendaAppointment = {
   reason: string | null
   charge: ChargeKind
   professionalId: string
+  serviceId: string
   roomId: string | null
   /** Fim do atendimento em UTC: o selo "Sem registro" compara com o agora. */
   endsAt: string
@@ -91,6 +92,8 @@ export type AgendaData = {
   blocks: AgendaBlock[]
   professionals: Professional[]
   rooms: AgendaRoom[]
+  /** Serviços que são aula em grupo (a grade junta a turma num cartão). */
+  groupServiceIds: string[]
   hours: BusinessHours[]
   miniDays: AgendaMiniDay[]
 }
@@ -174,58 +177,68 @@ export async function loadAgenda(
   const monthStart = `${query.month}-01`
   const monthEnd = addDaysISO(`${monthShift(query.month, 1)}-01`, -1)
 
-  const [allRows, blockRows, hoursRes, holidaysRes, directoryRes, roomsRes, countsRes] =
-    await Promise.all([
-      collectPages<Row>(async (from, to) => {
-        const { data, error } = await db
-          .from('appointments')
-          .select(
-            'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, updated_at, reason:appointment_status_reasons(label)',
-          )
-          .eq('organization_id', org.id)
-          .gte('starts_at', range.from.toISOString())
-          .lt('starts_at', range.to.toISOString())
-          .order('starts_at')
-          .order('id')
-          .range(from, to)
-        if (error) fail('os atendimentos', error)
-        return data as Row[]
-      }),
-      collectPages<BlockRow>(async (from, to) => {
-        const { data, error } = await db
-          .from('agenda_blocks')
-          .select('id, professional_user_id, starts_at, ends_at, reason, series_id, updated_at')
-          .eq('organization_id', org.id)
-          .gt('ends_at', range.from.toISOString())
-          .lt('starts_at', range.to.toISOString())
-          .order('starts_at')
-          .order('id')
-          .range(from, to)
-        if (error) fail('os bloqueios', error)
-        return data as BlockRow[]
-      }),
-      db
-        .from('business_hours')
-        .select('weekday, is_open, opens_at, closes_at')
-        .eq('organization_id', org.id),
-      db
-        .from('clinic_holidays')
-        .select('kind, holiday_key, name, month, day')
-        .eq('organization_id', org.id),
-      db.rpc('org_directory', { p_org: org.id }),
-      db
-        .from('rooms')
-        .select('id, name, capacity, archived_at')
+  const [
+    allRows,
+    blockRows,
+    hoursRes,
+    holidaysRes,
+    directoryRes,
+    roomsRes,
+    countsRes,
+    groupServicesRes,
+  ] = await Promise.all([
+    collectPages<Row>(async (from, to) => {
+      const { data, error } = await db
+        .from('appointments')
+        .select(
+          'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, updated_at, reason:appointment_status_reasons(label)',
+        )
         .eq('organization_id', org.id)
-        .order('name')
-        .order('id'),
-      db.rpc('agenda_day_counts', { p_org: org.id, p_from: monthStart, p_to: monthEnd }),
-    ])
+        .gte('starts_at', range.from.toISOString())
+        .lt('starts_at', range.to.toISOString())
+        .order('starts_at')
+        .order('id')
+        .range(from, to)
+      if (error) fail('os atendimentos', error)
+      return data as Row[]
+    }),
+    collectPages<BlockRow>(async (from, to) => {
+      const { data, error } = await db
+        .from('agenda_blocks')
+        .select('id, professional_user_id, starts_at, ends_at, reason, series_id, updated_at')
+        .eq('organization_id', org.id)
+        .gt('ends_at', range.from.toISOString())
+        .lt('starts_at', range.to.toISOString())
+        .order('starts_at')
+        .order('id')
+        .range(from, to)
+      if (error) fail('os bloqueios', error)
+      return data as BlockRow[]
+    }),
+    db
+      .from('business_hours')
+      .select('weekday, is_open, opens_at, closes_at')
+      .eq('organization_id', org.id),
+    db
+      .from('clinic_holidays')
+      .select('kind, holiday_key, name, month, day')
+      .eq('organization_id', org.id),
+    db.rpc('org_directory', { p_org: org.id }),
+    db
+      .from('rooms')
+      .select('id, name, capacity, archived_at')
+      .eq('organization_id', org.id)
+      .order('name')
+      .order('id'),
+    db.rpc('agenda_day_counts', { p_org: org.id, p_from: monthStart, p_to: monthEnd }),
+    db.from('services').select('id').eq('organization_id', org.id).eq('is_group_class', true),
+  ])
   if (hoursRes.error) fail('os horários', hoursRes.error)
   if (holidaysRes.error) fail('os feriados', holidaysRes.error)
   if (directoryRes.error) fail('a equipe', directoryRes.error)
   if (roomsRes.error) fail('as salas', roomsRes.error)
   if (countsRes.error) fail('as contagens', countsRes.error)
+  if (groupServicesRes.error) fail('as aulas em grupo', groupServicesRes.error)
 
   // Paciente excluído (arquivado): o desmarcado dele some da agenda (1.11-fix).
   const cancelledPatients = [
@@ -290,6 +303,7 @@ export async function loadAgenda(
       charge: r.charge_kind,
       updatedAt: r.updated_at,
       professionalId: r.professional_user_id,
+      serviceId: r.service_id,
       roomId: r.room_id,
       patient: name,
       patientShort: patient?.preferred_name?.trim() || name.split(/\s+/)[0],
@@ -400,6 +414,7 @@ export async function loadAgenda(
       capacity: r.capacity,
       archived: r.archived_at !== null,
     })),
+    groupServiceIds: groupServicesRes.data.map((s) => s.id),
     hours,
     miniDays,
   }

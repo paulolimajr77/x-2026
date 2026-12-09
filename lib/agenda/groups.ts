@@ -1,5 +1,7 @@
 // Aula em grupo na agenda: junta os atendimentos da mesma turma num cartão só. Módulo puro.
+import { cardBadge, type CardBadge } from './badges'
 import type { AppointmentStatus } from './slots'
+import { clockTime } from './view'
 
 export type GroupItem = {
   id: string
@@ -51,4 +53,57 @@ export function groupAppointments<T extends GroupItem>(
   }
 
   return entries
+}
+
+/** Quem ocupa vaga: Agendado e Realizado, a mesma conta de `app.check_room_capacity`. */
+export function groupSummary(
+  items: readonly { status: AppointmentStatus }[],
+  capacity: number | null,
+) {
+  const enrolled = items.filter((i) => i.status === 'scheduled' || i.status === 'done').length
+  return { enrolled, capacity, full: capacity !== null && enrolled >= capacity }
+}
+
+/** O selo da turma: só quando todos os alunos dão o mesmo selo. */
+export function groupBadge(
+  items: readonly { status: AppointmentStatus; endsAt: string }[],
+  nowIso: string,
+): CardBadge {
+  const badges = new Set(items.map((i) => cardBadge(i.status, i.endsAt, nowIso)))
+  const [only] = badges
+  return badges.size === 1 ? only : null
+}
+
+/** O que o "Agendar" abre preenchido em "Adicionar à turma". */
+export function groupPrefill(item: GroupItem) {
+  return {
+    serviceId: item.serviceId,
+    professionalId: item.professionalId,
+    roomId: item.roomId ?? undefined,
+    date: item.day,
+    time: clockTime(item.startMin),
+  }
+}
+
+export function joinState(input: {
+  used: number | null
+  capacity: number | null
+  allowedProfessionalIds: readonly string[] | null
+  professionalId: string
+}): 'ok' | 'professional' | 'unknown' | 'full' {
+  const { used, capacity, allowedProfessionalIds, professionalId } = input
+  if (allowedProfessionalIds && !allowedProfessionalIds.includes(professionalId))
+    return 'professional'
+  if (used === null) return 'unknown'
+  return capacity !== null && used >= capacity ? 'full' : 'ok'
+}
+
+/** O espaço que a entrada ocupa na coluna: a turma inteira conta como um bloco só. */
+export function entrySpan<T extends GroupItem & { durationMin: number }>(entry: AgendaEntry<T>) {
+  const items = entry.kind === 'group' ? entry.items : [entry.item]
+  return {
+    id: entry.kind === 'group' ? entry.key : entry.item.id,
+    startMin: Math.min(...items.map((i) => i.startMin)),
+    endMin: Math.max(...items.map((i) => i.startMin + i.durationMin)),
+  }
 }

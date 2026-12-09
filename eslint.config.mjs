@@ -81,7 +81,6 @@ export default defineConfig([
   {
     // exceções de 08/12: a lista só diminui
     files: [
-      'components/agenda/time-grid.tsx',
       'components/patients/patient-form.tsx',
       'components/sales/sale-panel.tsx',
       'lib/patients/actions.ts',
