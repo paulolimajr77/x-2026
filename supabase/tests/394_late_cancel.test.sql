@@ -10,7 +10,7 @@
 -- O relógio é o do banco: as horas dos atendimentos são relativas a now(), que fixa na transação.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(171);
+select plan(176);
 -- As vendas de pacote semeadas aqui são "vendas antigas" (sem pack); a regra do pack é do 392.
 alter table public.sales disable trigger sales_check_pack;
 
@@ -25,13 +25,14 @@ select app.seed_default_roles(id) from public.organizations where slug like 'tes
 
 insert into auth.users (id, email)
 select ('39400000-0000-4000-8000-0000000000' || n)::uuid, 'u' || n || '@teste394.local'
-  from unnest(array['01','02','03','04','05','06','07']) as n;
+  from unnest(array['01','02','03','04','05','06','07','08']) as n;
 
 insert into public.roles (id, organization_id, name) values
   ('c3940000-0000-4000-8000-000000000003', 'a3940000-0000-4000-8000-00000000000a', 'Só situação'),
   ('c3940000-0000-4000-8000-000000000004', 'a3940000-0000-4000-8000-00000000000a', 'Perdoa'),
   ('c3940000-0000-4000-8000-000000000006', 'a3940000-0000-4000-8000-00000000000a', 'Só horários'),
-  ('c3940000-0000-4000-8000-000000000007', 'a3940000-0000-4000-8000-00000000000a', 'Só ver');
+  ('c3940000-0000-4000-8000-000000000007', 'a3940000-0000-4000-8000-00000000000a', 'Só ver'),
+  ('c3940000-0000-4000-8000-000000000008', 'a3940000-0000-4000-8000-00000000000a', 'Cria só os seus');
 
 -- A ordem importa: a dependência (depends_on) precisa estar no mesmo perfil.
 insert into public.role_permissions (role_id, organization_id, permission_key, scope, level) values
@@ -42,7 +43,11 @@ insert into public.role_permissions (role_id, organization_id, permission_key, s
   ('c3940000-0000-4000-8000-000000000004', 'a3940000-0000-4000-8000-00000000000a', 'agenda.change_status', 'team', 'free'),
   ('c3940000-0000-4000-8000-000000000006', 'a3940000-0000-4000-8000-00000000000a', 'clinic_settings.hours_view', null, null),
   ('c3940000-0000-4000-8000-000000000006', 'a3940000-0000-4000-8000-00000000000a', 'clinic_settings.hours_edit', null, null),
-  ('c3940000-0000-4000-8000-000000000007', 'a3940000-0000-4000-8000-00000000000a', 'agenda.view', 'team', null);
+  ('c3940000-0000-4000-8000-000000000007', 'a3940000-0000-4000-8000-00000000000a', 'agenda.view', 'team', null),
+  ('c3940000-0000-4000-8000-000000000008', 'a3940000-0000-4000-8000-00000000000a', 'agenda.view', 'team', null),
+  ('c3940000-0000-4000-8000-000000000008', 'a3940000-0000-4000-8000-00000000000a', 'agenda.create', 'own', null),
+  ('c3940000-0000-4000-8000-000000000008', 'a3940000-0000-4000-8000-00000000000a', 'agenda.edit', 'team', null),
+  ('c3940000-0000-4000-8000-000000000008', 'a3940000-0000-4000-8000-00000000000a', 'agenda.change_status', 'team', 'free');
 
 -- A permissão nova entra à parte: sem a permissão no catálogo a chave estrangeira recusa, e o resto
 -- do arquivo deve falhar por asserção (cada uma pelo comportamento que falta), não pela preparação.
@@ -69,7 +74,8 @@ select v.org, ('39400000-0000-4000-8000-0000000000' || v.n)::uuid, v.kind, 'acti
     ('a3940000-0000-4000-8000-00000000000a'::uuid, '04', 'administrative', 'Perdoa'),
     ('b3940000-0000-4000-8000-00000000000b'::uuid, '05', 'health_professional', 'Administrador(a)'),
     ('a3940000-0000-4000-8000-00000000000a'::uuid, '06', 'administrative', 'Só horários'),
-    ('a3940000-0000-4000-8000-00000000000a'::uuid, '07', 'administrative', 'Só ver')
+    ('a3940000-0000-4000-8000-00000000000a'::uuid, '07', 'administrative', 'Só ver'),
+    ('a3940000-0000-4000-8000-00000000000a'::uuid, '08', 'health_professional', 'Cria só os seus')
   ) as v(org, n, kind, role_name);
 
 insert into public.patients (id, organization_id, full_name) values
@@ -106,6 +112,9 @@ insert into public.sales (id, organization_id, patient_id, service_id, kind, qua
    'e3940000-0000-4000-8000-0000000000a1', 'package', 3, null, null, null, 6000, 0, 6000, 2000,
    'per_session', current_date, gen_random_uuid()),
   ('5a394000-0000-4000-8000-0000000000c2', 'a3940000-0000-4000-8000-00000000000a', 'f3940000-0000-4000-8000-0000000000a2',
+   'e3940000-0000-4000-8000-0000000000a1', 'package', 1, null, null, null, 2000, 0, 2000, 2000,
+   'per_session', current_date, gen_random_uuid()),
+  ('5a394000-0000-4000-8000-0000000000c5', 'a3940000-0000-4000-8000-00000000000a', 'f3940000-0000-4000-8000-0000000000a5',
    'e3940000-0000-4000-8000-0000000000a1', 'package', 1, null, null, null, 2000, 0, 2000, 2000,
    'per_session', current_date, gen_random_uuid()),
   ('5a394000-0000-4000-8000-0000000000c3', 'a3940000-0000-4000-8000-00000000000a', 'f3940000-0000-4000-8000-0000000000a3',
@@ -257,6 +266,8 @@ select pg_temp.mk('k2', 5, 'package', 'c1');
 select pg_temp.mk('k3', 240, 'package', 'c1');
 -- Pacote S2 (1 sessão): m1 a 30 h.
 select pg_temp.mk('m1', 30, 'package', 'c2', p_patient => 'a2');
+-- Pacote S5 (1 sessão): x1 a 5 h.
+select pg_temp.mk('x1', 5, 'package', 'c5', p_patient => 'a5');
 -- Plano S3: p1 a 5 h.
 select pg_temp.mk('p1', 5, 'plan', 'c3', p_patient => 'a3');
 -- Pacote S4 (cancelado pela venda): y1 a 2 h. Paciente a6 (excluído): z1 a 2 h.
@@ -274,6 +285,8 @@ select pg_temp.mk('r7', 30);  -- hora mudada direto na tabela, fora da janela
 select pg_temp.mk('r8', 5);   -- perfil sem agenda.edit
 select pg_temp.mk('r9', 5);   -- versão velha
 select pg_temp.mk('r10', 5);  -- perfil que edita e não cria (04)
+select pg_temp.mk('r11', 5);  -- perfil que cria só os seus (08)
+select pg_temp.mk('r12', 5);  -- idem, para o profissional dele
 -- Situação junto com a hora: t1 a t4 a 5 h; t5 há 3 dias; t6 fora da janela.
 select pg_temp.mk('t1', 5);
 select pg_temp.mk('t2', 5);
@@ -610,6 +623,12 @@ select is(
 select is(pg_temp.charge('m1'), '', 'dentro do prazo: a cobrança por atendimento some');
 select lives_ok($$ select pg_temp.mk('m2', 100, 'package', 'c2', p_patient => 'a2') $$,
   'a sessão liberada pode ser marcada de novo');
+-- Pacote de saldo exato (S5, 1 sessão, só x1 a 5 h): remarcar fora do prazo deixaria a original
+-- ocupando a vaga e a nova seria a segunda, então a trava da venda recusa e nada muda.
+select throws_ok(pg_temp.resched('x1', 400, 'patient'), '23514', 'sale_exhausted',
+  'pacote de saldo exato: remarcar fora do prazo é recusado');
+select is(pg_temp.col('x1', 'status') || ',' || (select count(*)::int from public.appointments
+    where starts_at = now() + interval '400 hours'), 'scheduled,0', 'a recusa do pacote exato não mexeu em nada');
 
 -- ---------------------------------------------------------------------------
 -- O horário da marcação perdida fica livre (sala de 1 vaga e turma da 1.18)
@@ -697,7 +716,19 @@ select throws_ok(pg_temp.resched('r10', 320, 'patient'), '42501', 'forbidden',
 select is(pg_temp.col('r10', 'status') || ',' || (select count(*)::int from public.appointments
     where starts_at = now() + interval '320 hours'), 'scheduled,0', 'a recusa não mexeu em nada');
 
--- Perfil sem agenda.edit não remarca.
+-- Perfil que cria só os seus (08): a marcação nova só pode ser dele, como na política de inserção.
+select pg_temp.act_as('08');
+select throws_ok(pg_temp.resched('r11', 330, 'patient'), '42501', 'forbidden',
+  'quem cria só os seus não gera marcação nova para outro profissional pela remarcação');
+select is(pg_temp.col('r11', 'status') || ',' || (select count(*)::int from public.appointments
+    where starts_at = now() + interval '330 hours'), 'scheduled,0', 'a recusa do alcance own não mexeu em nada');
+select lives_ok(format('select public.reschedule_appointment(%L, %L, now() + interval ''340 hours'', %L, null, ''patient'', null, %L, %L)',
+    'a3940000-0000-4000-8000-00000000000a', pg_temp.id('r12'), '39400000-0000-4000-8000-000000000008',
+    (select a.updated_at from public.appointments a where a.id = pg_temp.id('r12')), pg_temp.reason('Outro')),
+  'quem cria só os seus remarca para si mesmo');
+select pg_temp.act_as('01');
+
+
 select pg_temp.act_as('07');
 select throws_ok(pg_temp.resched('r8', 300, 'clinic'), '42501', null,
   'quem só vê a agenda não remarca pela função');
