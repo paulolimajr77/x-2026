@@ -10,7 +10,7 @@
 -- O relógio é o do banco: as horas dos atendimentos são relativas a now(), que fixa na transação.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(152);
+select plan(164);
 -- As vendas de pacote semeadas aqui são "vendas antigas" (sem pack); a regra do pack é do 392.
 alter table public.sales disable trigger sales_check_pack;
 
@@ -166,6 +166,10 @@ language sql as $$
     p_extra, pg_temp.id(p_id))
 $$;
 
+create function pg_temp.set_sql(p_id text, p_set text) returns text language sql as $$
+  select format('update public.appointments set %s where id = %L', p_set, pg_temp.id(p_id))
+$$;
+
 -- Lê uma consulta de um valor só como texto; o erro volta como 'ERR <sqlstate> <mensagem>'.
 create function pg_temp.q(p_sql text) returns text language plpgsql as $$
 declare v text;
@@ -214,7 +218,8 @@ grant execute on function pg_temp.act_as(text), pg_temp.id(text),
   pg_temp.mk(text, numeric, text, text, text, integer, text, text, text, text),
   pg_temp.reason(text, text), pg_temp.cancel_sql(text, text, text), pg_temp.q(text),
   pg_temp.code(text), pg_temp.late(text), pg_temp.col(text, text), pg_temp.charge(text),
-  pg_temp.resched(text, numeric, text, text, text, timestamptz) to authenticated;
+  pg_temp.resched(text, numeric, text, text, text, timestamptz), pg_temp.set_sql(text, text)
+  to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Atendimentos (tudo aqui como postgres, para o created_at escolhido valer).
@@ -259,6 +264,7 @@ select pg_temp.mk('y1', 2, 'package', 'c4', p_patient => 'a7');
 select pg_temp.mk('z1', 2, p_patient => 'a6');
 -- Remarcações.
 select pg_temp.mk('r1', 5);   -- paciente, fora do prazo: original perde e nasce outra
+update public.appointments set notes = 'Trazer os exames' where id = pg_temp.id('r1');
 select pg_temp.mk('r2', 5);   -- clínica: só move
 select pg_temp.mk('r3', 30);  -- paciente, dentro do prazo: só move
 select pg_temp.mk('r4', 5);   -- paciente com perdão do administrador: só move
@@ -267,6 +273,13 @@ select pg_temp.mk('r6', 5);   -- hora mudada direto na tabela, dentro da janela
 select pg_temp.mk('r7', 30);  -- hora mudada direto na tabela, fora da janela
 select pg_temp.mk('r8', 5);   -- perfil sem agenda.edit
 select pg_temp.mk('r9', 5);   -- versão velha
+-- Situação junto com a hora: t1 a t4 a 5 h; t5 há 3 dias; t6 fora da janela.
+select pg_temp.mk('t1', 5);
+select pg_temp.mk('t2', 5);
+select pg_temp.mk('t3', 5);
+select pg_temp.mk('t4', 5);
+select pg_temp.mk('t5', -72);
+select pg_temp.mk('t6', 30);
 -- Horário liberado: sala de 1 vaga e turma de 2 vagas (1.18).
 select pg_temp.mk('rm', 5, p_room => 'a1');
 select pg_temp.mk('g1', 3, p_patient => 'a4', p_service => 'a2', p_room => 'a2');
@@ -635,6 +648,10 @@ select is(
                  join public.appointments a on a.id = e.appointment_id
                 where a.starts_at = now() + interval '250 hours' and e.status = 'pending' and e.amount_cents = 6000 $$),
   '1', 'a nova sessão tem a própria cobrança de 60,00 €');
+select is(
+  pg_temp.q($$ select notes from public.appointments
+                where patient_id = 'f3940000-0000-4000-8000-0000000000a1' and starts_at = now() + interval '250 hours' $$),
+  'Trazer os exames', 'a observação da original vai para a marcação nova');
 
 -- Clínica pediu: só move, sem perda e sem outra marcação.
 select lives_ok(pg_temp.resched('r2', 260, 'clinic'), 'a clínica remarca pela função');
@@ -683,6 +700,31 @@ select is(pg_temp.q(format('select (starts_at = now() + interval ''5 hours'')::t
 select lives_ok(
   $$ update public.appointments set starts_at = starts_at + interval '10 hours' where id = pg_temp.id('r7') $$,
   'mudar a hora direto fora da janela segue como hoje');
+
+-- Trocar a situação junto com a hora (ou em dois passos) não contorna a pergunta "quem pediu".
+select throws_ok(pg_temp.set_sql('t1', 'status = ''done'', starts_at = now() + interval ''400 hours'''),
+  '23514', 'late_reschedule_needs_choice', 'Agendado -> Realizado com hora nova, dentro da janela, é recusado');
+select throws_ok(pg_temp.cancel_sql('t2', 'clinic', ', starts_at = now() + interval ''400 hours'''),
+  '23514', 'late_reschedule_needs_choice', 'Agendado -> Desmarcado com hora nova, dentro da janela, é recusado');
+
+select lives_ok(pg_temp.set_sql('t3', 'status = ''done'''), 'marcar Realizado sem mudar a hora segue como hoje');
+select throws_ok(pg_temp.set_sql('t3', 'starts_at = now() + interval ''400 hours'''),
+  '23514', 'late_reschedule_needs_choice', 'dois passos: Realizado dentro da janela não vai para uma hora futura');
+select throws_ok(pg_temp.set_sql('t3', 'status = ''scheduled'', starts_at = now() + interval ''400 hours'''),
+  '23514', 'late_reschedule_needs_choice', 'dois passos: voltar a Agendado já com outra hora futura é recusado');
+
+select lives_ok(pg_temp.cancel_sql('t4', 'patient'), 't4 desmarcada fora do prazo, sem mudar a hora');
+select throws_ok(pg_temp.set_sql('t4', 'starts_at = now() + interval ''400 hours'''),
+  '23514', 'late_reschedule_needs_choice', 'dois passos: Desmarcado dentro da janela não vai para uma hora futura');
+select throws_ok(pg_temp.set_sql('t4', 'status = ''scheduled'', starts_at = now() + interval ''400 hours'''),
+  '23514', 'late_reschedule_needs_choice', 'dois passos: reativar a desmarcada já com outra hora futura é recusado');
+
+select lives_ok(pg_temp.set_sql('t5', 'status = ''done'''), 't5 (há 3 dias) marcada Realizada');
+select lives_ok(pg_temp.set_sql('t5', 'starts_at = starts_at + interval ''1 hour'''),
+  'corrigir a hora de um Realizado, ainda no passado, segue como hoje');
+
+select lives_ok(pg_temp.set_sql('t6', 'status = ''done'', starts_at = now() + interval ''400 hours'''),
+  'fora da janela, situação e hora juntas seguem como hoje');
 
 -- ---------------------------------------------------------------------------
 -- Prazo 0 desliga a perda (quem muda o prazo: perfil só de horários)

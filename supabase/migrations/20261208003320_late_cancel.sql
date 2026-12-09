@@ -126,8 +126,9 @@ revoke all on function app.appointment_occupies_sale(public.appointments)
 -- Antes de gravar (ordem alfabética: depois do guarda de permissão e antes de appointments_sale_usage
 -- e appointments_status_reason).
 --  - Insert: a sessão nunca grava a marca nem o perdão.
---  - Update sem mudar a situação: as quatro colunas não mudam; mudar a hora de Agendado dentro da
---    janela do prazo só passa por public.reschedule_appointment (token app.rescheduling).
+--  - Update com a hora atual dentro da janela do prazo: mudar a hora de Agendado (ou levar qualquer
+--    outra para uma hora futura) só passa por public.reschedule_appointment (token app.rescheduling).
+--  - Update sem mudar a situação: as quatro colunas não mudam.
 --  - Update que sai de Desmarcado: zera tudo.
 --  - Update para Desmarcado: motivo de sistema (excluir paciente, cancelar venda) nunca perde e não
 --    pede "quem pediu"; senão "quem pediu" é obrigatório; justificativa de perdão exige
@@ -169,6 +170,17 @@ begin
     return new;
   end if;
 
+  -- Vale mudando a situação junto ou não. Fora de Agendado só a hora futura é travada (senão
+  -- bastaria marcar Realizado ou Desmarcado, mudar a hora e voltar); corrigir no passado segue livre.
+  if not v_maintenance and new.starts_at is distinct from old.starts_at
+     and (old.status = 'scheduled' or new.starts_at > now())
+     and current_setting('app.rescheduling', true) is distinct from old.id::text then
+    v_deadline := app.cancel_deadline_hours(old.organization_id);
+    if v_deadline > 0 and now() > old.starts_at - make_interval(hours => v_deadline) then
+      raise exception using errcode = '23514', message = 'late_reschedule_needs_choice';
+    end if;
+  end if;
+
   if new.status is not distinct from old.status then
     if v_maintenance then
       return new;
@@ -177,13 +189,6 @@ begin
     new.late_cancel := old.late_cancel;
     new.late_cancel_waived_by := old.late_cancel_waived_by;
     new.late_cancel_waiver_note := old.late_cancel_waiver_note;
-    if old.status = 'scheduled' and new.starts_at is distinct from old.starts_at
-       and current_setting('app.rescheduling', true) is distinct from old.id::text then
-      v_deadline := app.cancel_deadline_hours(old.organization_id);
-      if v_deadline > 0 and now() > old.starts_at - make_interval(hours => v_deadline) then
-        raise exception using errcode = '23514', message = 'late_reschedule_needs_choice';
-      end if;
-    end if;
     return new;
   end if;
 
@@ -1919,7 +1924,8 @@ $$;
 -- 11. Remarcar com a pergunta "quem pediu".
 -- Dentro da janela do prazo, a pedido do paciente e sem perdão (e marcação com mais de 15 minutos):
 -- a original vira Desmarcada fora do prazo (sessão usada) e nasce outra marcação, outra sessão, com
--- o mesmo serviço, profissional, sala, venda e cobrança. Clínica, perdão ou fora da janela: só move.
+-- o mesmo serviço, profissional, sala, venda, cobrança e observação. Clínica, perdão ou fora da
+-- janela: só move.
 -- Security definer (como pede o plano): o alcance de agenda.edit é conferido aqui; os gatilhos da
 -- agenda (permissão de mudar a situação, preço, venda, cobrança) seguem valendo com a pessoa logada.
 -- p_new_professional e p_new_room nulos = não mudam. Devolve o id da marcação nova, ou o da movida.
@@ -2000,10 +2006,10 @@ begin
     v_new := gen_random_uuid();
     insert into public.appointments (
       id, organization_id, patient_id, service_id, room_id, professional_user_id, starts_at,
-      duration_min, status, charge_kind, price_cents, price_note, sale_id, sales_owner_user_id)
+      duration_min, status, charge_kind, price_cents, price_note, sale_id, sales_owner_user_id, notes)
     values (v_new, p_org, v_a.patient_id, v_a.service_id, coalesce(p_new_room, v_a.room_id), v_pro,
             p_new_starts_at, v_a.duration_min, 'scheduled', v_a.charge_kind, v_a.price_cents,
-            v_a.price_note, v_a.sale_id, v_a.sales_owner_user_id);
+            v_a.price_note, v_a.sale_id, v_a.sales_owner_user_id, v_a.notes);
     return v_new;
   end if;
 
