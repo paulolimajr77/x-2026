@@ -9,7 +9,7 @@
 -- Isolamento A x B em cada pedaço; um perfil que LÊ a linha e não tem a permissão em cada recusa.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(81);
+select plan(104);
 -- 1.33: as vendas de pacote semeadas aqui são "vendas antigas" (sem pack); a regra do pack é do 392.
 alter table public.sales disable trigger sales_check_pack;
 
@@ -145,6 +145,9 @@ values
   (pg_temp.sid('02'), pg_temp.a(), 'f4060000-0000-4000-8000-0000000000a1',
    'e4060000-0000-4000-8000-0000000000a1', 'package', 5, 10000, 0, 10000, 2000, 'installments',
    '2030-06-02', gen_random_uuid()),
+  (pg_temp.sid('03'), pg_temp.a(), 'f4060000-0000-4000-8000-0000000000a1',
+   'e4060000-0000-4000-8000-0000000000a1', 'package', 5, 5000, 0, 5000, 1000, 'upfront',
+   '2030-06-03', gen_random_uuid()),
   (pg_temp.sid('91'), pg_temp.b(), 'f4060000-0000-4000-8000-0000000000b1',
    'e4060000-0000-4000-8000-0000000000b1', 'package', 3, 6000, 0, 6000, 2000, 'upfront',
    '2030-06-01', gen_random_uuid());
@@ -183,7 +186,18 @@ values
   (pg_temp.eid('d5'), pg_temp.a(), 'income', 'Reabrir 5', 1000, '2030-06-08', pg_temp.cat(pg_temp.a()), 'paid',
    now() - interval '2 days', null, null),
   (pg_temp.eid('d6'), pg_temp.a(), 'income', 'Reabrir 6', 1000, '2030-06-08', pg_temp.cat(pg_temp.a()), 'paid',
-   now() - interval '30 days', null, null);
+   now() - interval '30 days', null, null),
+  -- d7: recebimento lançado com a data no futuro (registrado há 10 dias, ver o ajuste abaixo);
+  -- d8: lançado ontem com a data de um mês atrás (registrado há 1 dia); e1: pendente para pagar pela API;
+  -- b7: a única parcela, já paga, da venda 03 (o ajuste para mais cria a parcela do aumento).
+  (pg_temp.eid('d7'), pg_temp.a(), 'income', 'Reabrir 7', 1000, '2030-06-08', pg_temp.cat(pg_temp.a()), 'paid',
+   now() + interval '30 days', null, null),
+  (pg_temp.eid('d8'), pg_temp.a(), 'income', 'Reabrir 8', 1000, '2030-06-08', pg_temp.cat(pg_temp.a()), 'paid',
+   now() - interval '30 days', null, null),
+  (pg_temp.eid('e1'), pg_temp.a(), 'income', 'Receber pela API', 1000, '2030-06-08', pg_temp.cat(pg_temp.a()), 'pending',
+   null, null, null),
+  (pg_temp.eid('b7'), pg_temp.a(), 'income', 'Venda 03 inteira', 5000, '2030-06-03', pg_temp.cat(pg_temp.a()), 'paid',
+   now() - interval '1 day', 'f4060000-0000-4000-8000-0000000000a1', pg_temp.sid('03'));
 -- B: uma receita paga há 3 dias e uma parcela da venda 91.
 insert into public.finance_entries (
   id, organization_id, kind, description, amount_cents, due_date, category_id, status, paid_at,
@@ -193,6 +207,23 @@ values
    now() - interval '3 days', null, null),
   (pg_temp.eid('c2'), pg_temp.b(), 'income', 'Parcela de B', 6000, '2030-06-09', pg_temp.cat(pg_temp.b()), 'pending',
    null, 'f4060000-0000-4000-8000-0000000000b1', pg_temp.sid('91'));
+
+-- A hora real do registro (paid_recorded_at) dos pagos semeados: a mesma de paid_at, menos d7 (registrado há
+-- 10 dias, com a data no futuro) e d8 (registrado há 1 dia, com a data de 30 dias atrás). O papel de
+-- confiança (postgres) pode gravar a coluna; a API não. Bloco condicional só para o teste continuar
+-- rodando (e falhar pelo comportamento) enquanto a coluna não existe; pode virar um update simples.
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'finance_entries'
+                and column_name = 'paid_recorded_at') then
+    execute 'update public.finance_entries set paid_recorded_at = paid_at where status = ''paid''';
+    execute $q$update public.finance_entries set paid_recorded_at = now() - interval '10 days'
+                where id = 'ee406000-0000-4000-8000-0000000000d7'$q$;
+    execute $q$update public.finance_entries set paid_recorded_at = now() - interval '1 day'
+                where id = 'ee406000-0000-4000-8000-0000000000d8'$q$;
+  end if;
+end $$;
 
 -- ===========================================================================
 -- Objetos e permissões de execução
@@ -210,6 +241,9 @@ select has_column('public', 'org_settings', 'entry_reopen_days', 'org_settings.e
 select has_column('public', 'finance_entries', 'reopen_reason', 'finance_entries.reopen_reason existe');
 select has_column('public', 'finance_entries', 'reopened_by', 'finance_entries.reopened_by existe');
 select has_column('public', 'finance_entries', 'reopened_at', 'finance_entries.reopened_at existe');
+select has_column('public', 'finance_entries', 'paid_recorded_at', 'finance_entries.paid_recorded_at existe');
+select col_type_is('public', 'finance_entries', 'paid_recorded_at', 'timestamp with time zone',
+  'paid_recorded_at é timestamptz');
 select has_trigger('public', 'finance_entries', 'finance_entries_sale_lock',
   'finance_entries tem o gatilho da trava da parcela de venda');
 select has_trigger('public', 'org_settings', 'zz_guard_immutable_keys',
@@ -317,6 +351,82 @@ select is(
     where id in (pg_temp.eid('a2'), pg_temp.eid('a3'), pg_temp.eid('f3'))),
   2, '4: as recusas não apagaram nada; só o avulso pendente saiu');
 
+-- INSERT pela API: parcela de venda só nasce pela venda (sale_entry_locked); o que é do banco (motivo e
+-- autor da reabertura, hora real do registro) a API não grava: nesses casos o gatilho ZERA o valor
+-- enviado (o INSERT é aceito, o campo fica nulo ou vira o valor do banco).
+select pg_temp.act_as('2');
+set local role authenticated;
+select throws_ok(
+  $$ insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date,
+       category_id, patient_id, sale_id)
+     values (pg_temp.a(), 'income', 'Parcela inventada', 1000, '2030-09-01', pg_temp.cat(pg_temp.a()),
+       'f4060000-0000-4000-8000-0000000000a1', pg_temp.sid('01')) $$,
+  '23514', 'sale_entry_locked', '4: quem tem finance.create (sem ser Administrador) não cria parcela presa a uma venda pela API');
+select pg_temp.act_as('1');
+select throws_ok(
+  $$ insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date,
+       category_id, patient_id, sale_id)
+     values (pg_temp.a(), 'income', 'Parcela inventada', 1000, '2030-09-01', pg_temp.cat(pg_temp.a()),
+       'f4060000-0000-4000-8000-0000000000a1', pg_temp.sid('01')) $$,
+  '23514', 'sale_entry_locked', '4: nem o Administrador cria parcela presa a uma venda pela API');
+select pg_temp.act_as('3');
+select throws_ok(
+  $$ insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date, category_id)
+     values (pg_temp.a(), 'income', 'Sem permissão', 1000, '2030-09-01', pg_temp.cat(pg_temp.a())) $$,
+  '42501', null, '4: quem só vê o financeiro (lê as linhas) não cria lançamento');
+select pg_temp.act_as('8');
+select throws_ok(
+  $$ insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date, category_id)
+     values (pg_temp.a(), 'income', 'De fora', 1000, '2030-09-01', pg_temp.cat(pg_temp.a())) $$,
+  '42501', null, '4: a clínica B não cria lançamento na A (passando a organização dela)');
+select throws_ok(
+  $$ insert into public.finance_entries (organization_id, kind, description, amount_cents, due_date,
+       category_id, patient_id, sale_id)
+     values (pg_temp.b(), 'income', 'Parcela inventada B', 1000, '2030-09-01', pg_temp.cat(pg_temp.b()),
+       'f4060000-0000-4000-8000-0000000000b1', pg_temp.sid('91')) $$,
+  '23514', 'sale_entry_locked', '4: a trava de INSERT vale também na clínica B');
+select pg_temp.act_as('2');
+select lives_ok(
+  $$ insert into public.finance_entries (id, organization_id, kind, description, amount_cents, due_date,
+       category_id, reopen_reason, reopened_by, reopened_at)
+     values (pg_temp.eid('b5'), pg_temp.a(), 'income', 'Avulso com reabertura inventada', 1000, '2030-09-01',
+       pg_temp.cat(pg_temp.a()), 'à mão', pg_temp.u('4'), now()) $$,
+  '4: o avulso criado pela API é aceito, mesmo com motivo e autor de reabertura no pedido');
+select lives_ok(
+  $$ insert into public.finance_entries (id, organization_id, kind, description, amount_cents, due_date,
+       category_id, status, paid_at, paid_recorded_at)
+     values (pg_temp.eid('b6'), pg_temp.a(), 'income', 'Avulso pago com registro inventado', 1000, '2030-09-01',
+       pg_temp.cat(pg_temp.a()), 'paid', now() + interval '30 days', '2000-01-01 00:00+00') $$,
+  '4: o avulso criado já pago é aceito, mesmo com a hora do registro no pedido');
+select lives_ok(
+  $$ update public.finance_entries set status = 'paid', paid_at = now() + interval '5 days'
+      where id = pg_temp.eid('e1') $$,
+  '4: marcar pago pela API, com a data do recebimento no futuro, é aceito');
+select lives_ok(
+  $$ update public.finance_entries set description = 'Receita paga (editada)',
+       paid_recorded_at = '2000-01-01 00:00+00' where id = pg_temp.eid('f2') $$,
+  '4: o pedido de mudar a hora do registro de um pago, pela API, não derruba o resto da edição');
+reset role;
+select results_eq(
+  $$ select to_jsonb(f)->>'reopen_reason', to_jsonb(f)->>'reopened_by', to_jsonb(f)->>'reopened_at'
+       from public.finance_entries f where f.id = pg_temp.eid('b5') $$,
+  $$ values (null::text, null::text, null::text) $$,
+  '4: INSERT pela API zera o motivo, o autor e a data da reabertura');
+select results_eq(
+  $$ select (to_jsonb(f)->>'paid_recorded_at')::timestamptz between now() - interval '1 minute' and now() + interval '1 minute'
+       from public.finance_entries f where f.id = pg_temp.eid('b6') $$,
+  $$ values (true) $$,
+  '4: INSERT já pago: a hora do registro é a do banco (agora), não a enviada');
+select results_eq(
+  $$ select (to_jsonb(f)->>'paid_recorded_at')::timestamptz between now() - interval '1 minute' and now() + interval '1 minute'
+       from public.finance_entries f where f.id = pg_temp.eid('e1') $$,
+  $$ values (true) $$,
+  '4: ao passar a pago pela API, a hora do registro é agora, mesmo com paid_at no futuro');
+select is(
+  (select to_jsonb(f)->>'paid_recorded_at' from public.finance_entries f where f.id = pg_temp.eid('f2')),
+  (select to_jsonb(f)->>'paid_at' from public.finance_entries f where f.id = pg_temp.eid('f2')),
+  '4: UPDATE da API não muda a hora do registro de quem já estava pago (a coluna enviada é ignorada)');
+
 -- Ajuste da venda: refaz as parcelas pendentes e a soma continua igual ao total.
 select pg_temp.act_as('1');
 set local role authenticated;
@@ -344,6 +454,40 @@ select is(
 select is(
   (select total_cents::integer from public.sales where id = pg_temp.sid('01')),
   12000, '4: o total da venda é o que o ajuste pediu');
+
+-- Ajuste para mais de uma venda toda paga: a função cria a parcela do aumento (INSERT com sale_id feito pelo banco).
+select pg_temp.act_as('1');
+set local role authenticated;
+select lives_ok(
+  $$ select public.adjust_sale(pg_temp.a(), pg_temp.sid('03'), 7000, null, 'Aumento combinado', pg_temp.sver('03')) $$,
+  '4: o ajuste que precisa de parcela nova (tudo pago) cria a parcela pela função da venda');
+reset role;
+select results_eq(
+  $$ select count(*)::integer, sum(amount_cents)::integer from public.finance_entries
+      where sale_id = pg_temp.sid('03') $$,
+  $$ values (2, 7000) $$,
+  '4: a parcela do aumento existe e a soma das parcelas é o total novo (7 000)');
+
+-- Registrar a venda cria as parcelas (INSERT com sale_id feito pelo banco) e a soma bate o total.
+select pg_temp.act_as('1');
+set local role authenticated;
+select lives_ok(
+  $$ select public.register_sale(pg_temp.a(),
+       jsonb_build_object('client_request_id', 'ce406000-0000-4000-8000-0000000000d1'::uuid,
+         'patient_id', 'f4060000-0000-4000-8000-0000000000a1',
+         'service_id', 'e4060000-0000-4000-8000-0000000000a1', 'kind', 'package', 'quantity', 3,
+         'full_price_cents', 6000, 'discount_cents', 0, 'total_cents', 6000, 'unit_price_cents', 2000,
+         'payment_mode', 'installments'),
+       '[{"amount_cents":3000,"due_date":"2030-09-01"},{"amount_cents":3000,"due_date":"2030-10-01"}]'::jsonb,
+       '[]'::jsonb) $$,
+  '4: registrar a venda em duas parcelas passa pela trava de INSERT');
+reset role;
+select results_eq(
+  $$ select count(*)::integer, sum(f.amount_cents)::integer
+       from public.finance_entries f join public.sales s on s.id = f.sale_id
+      where s.client_request_id = 'ce406000-0000-4000-8000-0000000000d1' $$,
+  $$ values (2, 6000) $$,
+  '4: a venda registrada tem as 2 parcelas e a soma é o total (6 000)');
 
 -- Cancelar a venda continua apagando as parcelas pendentes e guardando as pagas.
 select pg_temp.act_as('1');
@@ -377,6 +521,13 @@ select lives_ok(
 select throws_ok(
   $$ select public.reopen_entry(pg_temp.a(), pg_temp.eid('d3'), pg_temp.ever('d3'), 'Passou do prazo') $$,
   '22023', 'reopen_window_closed', '4: pago há 10 dias, fora do prazo de 7: quem não é Administrador não reabre');
+select throws_ok(
+  $$ select public.reopen_entry(pg_temp.a(), pg_temp.eid('d7'), pg_temp.ever('d7'), 'Data no futuro') $$,
+  '22023', 'reopen_window_closed',
+  '4: recebimento lançado com paid_at no futuro, mas registrado há 10 dias (prazo de 7): fecha pelo registro real');
+select lives_ok(
+  $$ select public.reopen_entry(pg_temp.a(), pg_temp.eid('d8'), pg_temp.ever('d8'), 'Lançado ontem com data antiga') $$,
+  '4: recebimento lançado ontem com paid_at de 30 dias atrás ainda cabe no prazo (conta o registro, não a data digitada)');
 select pg_temp.act_as('3');
 select throws_ok(
   $$ select public.reopen_entry(pg_temp.a(), pg_temp.eid('d5'), pg_temp.ever('d5'), 'Sem permissão') $$,
@@ -392,6 +543,9 @@ select results_eq(
        from public.finance_entries f where f.id = pg_temp.eid('d1') $$,
   $$ values ('pending'::text, true, 'Valor lançado errado'::text, pg_temp.u('2'), true) $$,
   '4: o lançamento reaberto guarda o motivo (aparado), quem reabriu e quando');
+select is(
+  (select to_jsonb(f)->>'paid_recorded_at' from public.finance_entries f where f.id = pg_temp.eid('d1')),
+  null, '4: ao reabrir, a hora do registro do recebimento é zerada');
 select is(
   (select count(*)::integer from app.audit_log l
     where l.organization_id = pg_temp.a() and l.entity = 'public.finance_entries'
@@ -410,15 +564,20 @@ select throws_ok(
   $$ select public.set_entry_reopen_days(pg_temp.a(), 30) $$,
   '42501', 'forbidden', '4: quem só vê o financeiro não muda o prazo');
 select pg_temp.act_as('7');
+-- Mudança de 09/12: antes o perfil com payment_methods_edit mudava o prazo; agora só o Administrador.
+select throws_ok(
+  $$ select public.set_entry_reopen_days(pg_temp.a(), 30) $$,
+  '42501', 'forbidden', '4: quem tem clinic_settings.payment_methods_edit sem ser Administrador não muda o prazo');
+select pg_temp.act_as('1');
 select throws_ok(
   $$ select public.set_entry_reopen_days(pg_temp.a(), 91) $$,
-  '22023', 'invalid_days', '4: prazo acima de 90 dias é recusado');
+  '22023', 'invalid_days', '4: prazo acima de 90 dias é recusado (para o Administrador)');
 select throws_ok(
   $$ select public.set_entry_reopen_days(pg_temp.a(), -1) $$,
-  '22023', 'invalid_days', '4: prazo negativo é recusado');
+  '22023', 'invalid_days', '4: prazo negativo é recusado (para o Administrador)');
 select lives_ok(
   $$ select public.set_entry_reopen_days(pg_temp.a(), 30) $$,
-  '4: quem tem clinic_settings.payment_methods_edit muda o prazo');
+  '4: o Administrador muda o prazo');
 select is(
   (select (to_jsonb(o)->>'entry_reopen_days')::integer from public.org_settings o where o.organization_id = pg_temp.a()),
   30, '4: o prazo novo vale (lido pela sessão)');

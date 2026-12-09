@@ -174,27 +174,49 @@ describe('voltar para pendente (reopenEntry)', () => {
 })
 
 describe('prazo para reabrir (setEntryReopenDays)', () => {
-  it('manda o prazo pela função do banco, na clínica ativa', async () => {
-    spies.rpc.mockResolvedValue({ data: null, error: null })
+  // Só o Administrador muda o prazo (09/12): a ação pergunta ao banco quem é (is_clinic_admin) antes.
+  const asAdmin = (isAdmin: boolean) =>
+    spies.rpc.mockImplementation(async (name: string) => ({
+      data: name === 'is_clinic_admin' ? isAdmin : null,
+      error: null,
+    }))
+  const prazoSent = () => spies.rpc.mock.calls.some(([name]) => name === 'set_entry_reopen_days')
+
+  it('Administrador: manda o prazo pela função do banco, na clínica ativa', async () => {
+    asAdmin(true)
     expect(await setEntryReopenDays(ORG, 30)).toEqual({ ok: true })
-    expect(spies.permission).toHaveBeenCalledWith('clinic_settings.payment_methods_edit')
     expect(spies.rpc).toHaveBeenCalledWith('set_entry_reopen_days', { p_org: ORG, p_days: 30 })
   })
 
   it.each([-1, 91, 7.5, Number.NaN])('prazo %s não chega ao banco', async (days) => {
+    asAdmin(true)
     expect(await setEntryReopenDays(ORG, days)).toEqual({ ok: false, error: 'invalid_days' })
-    expect(spies.rpc).not.toHaveBeenCalled()
+    expect(prazoSent()).toBe(false)
   })
 
-  it('sem clinic_settings.payment_methods_edit, nada é gravado', async () => {
-    spies.permission.mockResolvedValue({ allowed: false })
+  it('com clinic_settings.payment_methods_edit mas sem ser Administrador, nada é gravado', async () => {
+    asAdmin(false)
     expect(await setEntryReopenDays(ORG, 30)).toEqual({ ok: false, error: 'forbidden' })
-    expect(spies.rpc).not.toHaveBeenCalled()
+    expect(spies.rpc).toHaveBeenCalledWith('is_clinic_admin', { p_org: ORG })
+    expect(prazoSent()).toBe(false)
   })
 
   it('erro do banco invalid_days vira o texto do prazo', async () => {
-    spies.rpc.mockResolvedValue({ data: null, error: { message: 'invalid_days', code: '22023' } })
+    spies.rpc.mockImplementation(async (name: string) =>
+      name === 'is_clinic_admin'
+        ? { data: true, error: null }
+        : { data: null, error: { message: 'invalid_days', code: '22023' } },
+    )
     expect(await setEntryReopenDays(ORG, 30)).toEqual({ ok: false, error: 'invalid_days' })
+  })
+
+  it('erro forbidden do banco (42501) vira forbidden, mesmo para quem a tela achou Administrador', async () => {
+    spies.rpc.mockImplementation(async (name: string) =>
+      name === 'is_clinic_admin'
+        ? { data: true, error: null }
+        : { data: null, error: { message: 'forbidden', code: '42501' } },
+    )
+    expect(await setEntryReopenDays(ORG, 30)).toEqual({ ok: false, error: 'forbidden' })
   })
 })
 

@@ -32,6 +32,17 @@ const FINANCE = {
   role: FINANCE_ROLE,
   fullName: 'Fábio Financeiro',
 }
+// Configura as formas de pagamento (clinic_settings.payment_methods_edit) sem ser Administrador:
+// o prazo de reabrir é só do Administrador (09/12).
+const PAYMENTS_ROLE = 'Pagamentos 1.41'
+const PAYMENTS = {
+  userId: '1a41b000-0000-4000-8000-000000000003',
+  orgId: ORG,
+  email: 'parcela-pagamentos.e2e@teste.local',
+  password: DEV_PASSWORD,
+  role: PAYMENTS_ROLE,
+  fullName: 'Paula Pagamentos',
+}
 const SERVICE = '1a41b000-0000-4000-8000-0000000000e1'
 const PATIENT = '1a41b000-0000-4000-8000-0000000000f1'
 const SALE = '1a41b000-0000-4000-8000-0000000000d1'
@@ -43,6 +54,7 @@ const E_OLD = '1a41b000-0000-4000-8000-0000000000c4'
 async function cleanup() {
   await removeTempMember(ADMIN)
   await db('delete from auth.users where id = $1', [FINANCE.userId])
+  await db('delete from auth.users where id = $1', [PAYMENTS.userId])
 }
 
 test.beforeAll(async () => {
@@ -57,6 +69,14 @@ test.beforeAll(async () => {
     [ORG, FINANCE_ROLE],
   )
   await addTempPerson(FINANCE)
+  await db(
+    `with r as (insert into public.roles (organization_id, name) values ($1, $2) returning id)
+     insert into public.role_permissions (role_id, organization_id, permission_key)
+     select r.id, $1, k from r,
+       unnest(array['clinic_settings.payment_methods_view', 'clinic_settings.payment_methods_edit']) k`,
+    [ORG, PAYMENTS_ROLE],
+  )
+  await addTempPerson(PAYMENTS)
   await db(
     `insert into public.services (id, organization_id, name, duration_min, sells_single,
        sells_package, single_price_cents) values ($1, $2, 'Fisio Parcela', 30, true, true, 2000)`,
@@ -223,4 +243,22 @@ test('o prazo é da clínica: o Administrador muda em Pagamentos e o financeiro 
   await dialog.getByRole('button', { name: f.reopen.confirm, exact: true }).click()
   await expect(dialog).toHaveCount(0)
   expect((await stored(E_OLD)).status).toBe('pending')
+})
+
+test('o prazo de reabrir só é editável para o Administrador: quem configura pagamentos vê só leitura', async ({
+  page,
+}) => {
+  const days = ptPT.paymentSettings.reopenDays
+  await login(page, PAYMENTS.email)
+  await page.goto('/configuracoes/pagamentos')
+  const card = page.getByTestId('reopen-days')
+  await expect(card.getByLabel(days.label)).toBeVisible()
+  await expect(card.getByLabel(days.label)).toBeDisabled()
+  await expect(card.getByRole('button', { name: days.save, exact: true })).toHaveCount(0)
+
+  await page.context().clearCookies()
+  await login(page, ADMIN.email)
+  await page.goto('/configuracoes/pagamentos')
+  await expect(card.getByLabel(days.label)).toBeEnabled()
+  await expect(card.getByRole('button', { name: days.save, exact: true })).toBeVisible()
 })

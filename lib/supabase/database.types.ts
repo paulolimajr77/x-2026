@@ -512,6 +512,7 @@ export type Database = {
           paid_by: string | null
           paid_method: string | null
           paid_origin: string | null
+          paid_recorded_at: string | null
           patient_id: string | null
           planned_method: string | null
           recurrence_group_id: string | null
@@ -547,6 +548,7 @@ export type Database = {
           paid_by?: string | null
           paid_method?: string | null
           paid_origin?: string | null
+          paid_recorded_at?: string | null
           patient_id?: string | null
           planned_method?: string | null
           recurrence_group_id?: string | null
@@ -581,6 +583,7 @@ export type Database = {
           paid_by?: string | null
           paid_method?: string | null
           paid_origin?: string | null
+          paid_recorded_at?: string | null
           patient_id?: string | null
           planned_method?: string | null
           recurrence_group_id?: string | null

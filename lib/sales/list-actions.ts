@@ -192,9 +192,8 @@ export type SalePanelData = {
   /** Pode ajustar sessões (sales.edit) e o total (sales.edit + sales.finance_view). */
   canAdjust: boolean
   canAdjustTotal: boolean
-  /** Receber a próxima parcela (finance.edit) e lançar uma receita nova na venda (finance.create). */
+  /** Receber a próxima parcela (finance.edit). */
   canReceive: boolean
-  canCreateEntry: boolean
   /** Serviço da venda ("Agendar" já vem com ele). */
   serviceId: string
 }
@@ -296,7 +295,6 @@ export async function getSalePanelData(
   const canEdit = (await checkPermission('sales.edit')).allowed
   const seesMoney = (await checkPermission('sales.finance_view')).allowed
   const canReceive = (await checkPermission('finance.edit')).allowed
-  const canCreateEntry = (await checkPermission('finance.create')).allowed
 
   const [sale, appointments, installments, directory, adjustments, amounts] = await Promise.all([
     client
@@ -468,7 +466,6 @@ export async function getSalePanelData(
       canAdjustTotal: canEdit && seesMoney && !cancelledSale,
       canReceive: canReceive && seesMoney && !cancelledSale,
       serviceId: row.service_id,
-      canCreateEntry: canCreateEntry && seesMoney && !cancelledSale,
     },
   }
 }

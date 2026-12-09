@@ -76,9 +76,14 @@ alter table public.org_settings
 alter table public.finance_entries
   add column reopen_reason text,
   add column reopened_by uuid,
-  add column reopened_at timestamptz;
+  add column reopened_at timestamptz,
+  -- Hora real em que o recebimento foi registrado (o prazo de reabrir conta daqui, não do paid_at
+  -- digitado). Só o gatilho grava; a API não.
+  add column paid_recorded_at timestamptz;
 
--- Só a sessão lê; quem grava é a função abaixo (a tabela não tem GRANT de escrita).
+update public.finance_entries set paid_recorded_at = updated_at where status = 'paid';
+
+-- Só a sessão lê; quem grava é a função abaixo (a tabela não tem GRANT de escrita), e só o Administrador.
 create or replace function public.set_entry_reopen_days(p_org uuid, p_days integer)
 returns void
 language plpgsql
@@ -88,7 +93,7 @@ as $$
 begin
   if p_org is null
      or p_org not in (select app.user_org_ids())
-     or not app.has_permission(p_org, 'clinic_settings.payment_methods_edit') then
+     or not app.is_clinic_admin(p_org) then
     raise exception using errcode = '42501', message = 'forbidden';
   end if;
   if p_days is null or p_days < 0 or p_days > 90 then
@@ -138,7 +143,25 @@ begin
   -- Papel de confiança (como app.is_trusted_db_role, que a sessão não executa).
   if coalesce(nullif(current_setting('role', true), 'none'), session_user::text)
        in ('postgres', 'service_role', 'supabase_admin') then
+    if tg_op <> 'DELETE' then
+      new.paid_recorded_at := case when new.status = 'paid'
+        then coalesce(new.paid_recorded_at, now()) end;
+    end if;
     return case tg_op when 'DELETE' then old else new end;
+  end if;
+  -- Parcela nova presa a uma venda só nasce pela venda: as funções do banco (security definer, como
+  -- create_sale_entries, redistribute_sale_pending e a cobrança do atendimento) rodam com outro
+  -- current_user; o da API é sempre authenticated/anon e não se troca (nada de marcador forjável).
+  -- O que é do banco (motivo e autor da reabertura, hora do registro) a API não grava: zera.
+  if tg_op = 'INSERT' then
+    if new.sale_id is not null and current_user in ('authenticated', 'anon') then
+      raise exception using errcode = '23514', message = 'sale_entry_locked';
+    end if;
+    new.reopen_reason := null;
+    new.reopened_by := null;
+    new.reopened_at := null;
+    new.paid_recorded_at := case when new.status = 'paid' then now() end;
+    return new;
   end if;
   -- Voltar um recebimento a pendente (e gravar o motivo da reabertura) só pela public.reopen_entry,
   -- que confere motivo e prazo e liga este marcador; a API direta não contorna a regra (lei 2).
@@ -149,6 +172,11 @@ begin
           or new.reopened_at is distinct from old.reopened_at)
      and current_setting('app.reopening_entry', true) is distinct from old.id::text then
     raise exception using errcode = '23514', message = 'reopen_required';
+  end if;
+  -- A hora do registro é do banco: nasce ao passar a pago, fica enquanto pago, some ao reabrir.
+  if tg_op = 'UPDATE' then
+    new.paid_recorded_at := case when new.status <> 'paid' then null
+      when old.status = 'paid' then old.paid_recorded_at else now() end;
   end if;
   -- Lançamento já pago não muda a data do recebimento pela API (o prazo de reabrir conta dela).
   if tg_op = 'UPDATE' and old.status = 'paid' and new.status = 'paid'
@@ -186,7 +214,7 @@ $$;
 revoke all on function app.finance_entries_sale_lock() from public, anon, authenticated, service_role;
 
 create trigger finance_entries_sale_lock
-  before update or delete on public.finance_entries
+  before insert or update or delete on public.finance_entries
   for each row execute function app.finance_entries_sale_lock();
 
 -- ---------------------------------------------------------------------------
@@ -206,7 +234,7 @@ as $$
 declare
   v_status text;
   v_updated_at timestamptz;
-  v_paid_at timestamptz;
+  v_recorded_at timestamptz;
   v_reason text := btrim(coalesce(p_reason, ''));
   v_days integer;
 begin
@@ -214,7 +242,8 @@ begin
     raise exception using errcode = '22023', message = 'reason_required';
   end if;
   -- A trava de linha passa pela política de update: só acha quem pode editar.
-  select e.status, e.updated_at, e.paid_at into v_status, v_updated_at, v_paid_at
+  select e.status, e.updated_at, coalesce(e.paid_recorded_at, e.updated_at)
+    into v_status, v_updated_at, v_recorded_at
     from public.finance_entries e
    where e.id = p_entry_id and e.organization_id = p_org
      for update;
@@ -231,13 +260,13 @@ begin
 
   select coalesce((select o.entry_reopen_days from public.org_settings o
                     where o.organization_id = p_org), 7) into v_days;
-  if v_paid_at < now() - make_interval(days => v_days) and not app.is_clinic_admin(p_org) then
+  if v_recorded_at < now() - make_interval(days => v_days) and not app.is_clinic_admin(p_org) then
     raise exception using errcode = '22023', message = 'reopen_window_closed';
   end if;
 
   perform set_config('app.reopening_entry', p_entry_id::text, true);
   update public.finance_entries e
-     set status = 'pending', paid_at = null, paid_method = null,
+     set status = 'pending', paid_at = null, paid_method = null, paid_recorded_at = null,
          reopen_reason = v_reason, reopened_by = auth.uid(), reopened_at = now()
    where e.id = p_entry_id and e.organization_id = p_org;
 end;

@@ -30,10 +30,12 @@ export function PaymentMethodsView({
   methods,
   canEdit,
   reopenDays,
+  canEditReopenDays,
 }: {
   methods: readonly ClinicPaymentMethod[]
   canEdit: boolean
   reopenDays: number
+  canEditReopenDays: boolean
 }) {
   const t = useTranslations('paymentSettings')
   const tm = useTranslations('paymentMethods')
@@ -182,7 +184,7 @@ export function PaymentMethodsView({
             ))}
           </CardContent>
         </Card>
-        <ReopenDaysCard days={reopenDays} canEdit={canEdit} />
+        <ReopenDaysCard days={reopenDays} canEdit={canEditReopenDays} />
       </div>
       {panel ? (
         <PaymentMethodPanel

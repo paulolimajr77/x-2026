@@ -2747,8 +2747,7 @@
       "notes": "Observações",
       "counter": "{count}/{max}",
       "saveIncome": "Guardar receita",
-      "saveExpense": "Guardar despesa",
-      "forSale": "Lançamento da venda de {patient}."
+      "saveExpense": "Guardar despesa"
     },
     "markPaid": {
       "method": "Forma de pagamento"
@@ -3027,7 +3026,6 @@
         "schedule": "Agendar",
         "register": "Registar {amount}",
         "newAppointment": "Novo atendimento",
-        "newEntry": "Novo lançamento",
         "paymentsEmpty": "Nenhum lançamento nesta venda.",
         "historyEmpty": "Nenhum ajuste nesta venda.",
         "adjusted": "Venda ajustada.",

@@ -5,6 +5,7 @@ import { menuCan } from '@/lib/import/access'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { clinicPaymentMethods } from '@/lib/payment-methods'
 import { visibleSettingsGroups } from '@/lib/settings-nav'
+import { isClinicAdmin } from '@/lib/roles/admin'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 // Formas de pagamento (doc 12 §32). Confere a clínica ativa e payment_methods_view no servidor;
@@ -40,6 +41,8 @@ export default async function PaymentMethodsPage() {
         canEdit={grants.has('clinic_settings.payment_methods_edit')}
         // Sem linha da clínica em org_settings vale o padrão de fábrica (7 dias).
         reopenDays={settings.data?.entry_reopen_days ?? 7}
+        // Só o Administrador muda o prazo (o banco confere de novo).
+        canEditReopenDays={await isClinicAdmin(db, org.id)}
       />
     </ClinicScope>
   )

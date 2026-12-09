@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
+import { isClinicAdmin } from '@/lib/roles/admin'
 import { getCountryConfig, type CountryCode } from '@/lib/country'
 import { logError } from '@/lib/observability/log-error'
 import {
@@ -140,7 +141,7 @@ export async function createPaymentMethod(
   return error ? dbFailure(error, org.id) : done()
 }
 
-/** Prazo (em dias) para reabrir um recebimento; fora de 0 a 90 nem chega ao banco. */
+/** Prazo (em dias) para reabrir um recebimento; só o Administrador muda, fora de 0 a 90 nem chega ao banco. */
 export async function setEntryReopenDays(
   renderedOrgId: string,
   days: number,
@@ -150,7 +151,7 @@ export async function setEntryReopenDays(
   const parsed = z.number().int().min(0).max(90).safeParse(days)
   if (!parsed.success) return fail('invalid_days')
   const client = await createAuditedServerClient()
-  if (!client) return fail('forbidden')
+  if (!client || !(await isClinicAdmin(client, org.id))) return fail('forbidden')
   const { error } = await client.rpc('set_entry_reopen_days', {
     p_org: org.id,
     p_days: parsed.data,

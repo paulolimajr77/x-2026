@@ -52,8 +52,6 @@ export type EntryInput = {
   paidMethod?: string | null
   /** Ausente = a tela não mandou o campo (não mexe no que está gravado). */
   patientId?: string | null
-  /** Venda ligada (1.29: "Novo lançamento" do painel da venda); só receita, com paciente. */
-  saleId?: string
   supplierName?: string | null
   notes: string | null
   recurrence:
@@ -96,11 +94,6 @@ const shape = z.object({
     .transform((v) => v || null)
     .optional(),
   patient_id: z
-    .string()
-    .trim()
-    .refine((v) => v === '' || UUID_RE.test(v), 'invalidReference')
-    .optional(),
-  sale_id: z
     .string()
     .trim()
     .refine((v) => v === '' || UUID_RE.test(v), 'invalidReference')
@@ -149,11 +142,6 @@ export function readEntryForm(
     fieldErrors.count ??= 'invalidInstallments'
   }
 
-  // Lançamento da venda é sempre do paciente dela (o banco confere que é o mesmo).
-  if (ctx.kind === 'income' && get('sale_id') !== '' && get('patient_id') === '') {
-    fieldErrors.patient_id ??= 'required'
-  }
-
   if (!parsed.success || Object.keys(fieldErrors).length > 0) return { ok: false, fieldErrors }
   const v = parsed.data
 
@@ -175,7 +163,6 @@ export function readEntryForm(
   }
   if (v.status === 'paid' && v.paid_method !== undefined) data.paidMethod = v.paid_method
   if (ctx.kind === 'income' && v.patient_id !== undefined) data.patientId = v.patient_id || null
-  if (ctx.kind === 'income' && v.sale_id) data.saleId = v.sale_id
   if (ctx.kind === 'expense' && v.supplier_name !== undefined) data.supplierName = v.supplier_name
   return { ok: true, data }
 }
@@ -207,7 +194,6 @@ export function newEntryRows(
       paid_at: paid ? paidAtFor(input.paidDay!, ctx.timeZone, ctx.now) : null,
       paid_method: paid ? input.plannedMethod : null,
       patient_id: input.patientId ?? null,
-      sale_id: input.saleId ?? null,
       supplier_name: input.supplierName ?? null,
       installment_number: recurrence.kind === 'installments' ? o.n : null,
       installment_count: recurrence.kind === 'installments' ? recurrence.count : null,
