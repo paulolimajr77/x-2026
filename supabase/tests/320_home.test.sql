@@ -5,7 +5,7 @@
 -- entre duas clínicas (inclusive p_org da outra); e os privilégios das três funções.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(41);
+select plan(44);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -82,12 +82,13 @@ select v.org, pg_temp.uid(v.n), v.kind, 'active',
     (pg_temp.b(), '4', 'administrative', 'Administrador(a)')
   ) as v(org, n, kind, role_name);
 
--- a1 e a3 são pacientes do profissional 2; a2 do 3; b1 da outra clínica.
+-- a1 e a3 são pacientes do profissional 2; a2 do 3; b1 da outra clínica. Ana e Bruno fazem
+-- aniversário no mês do teste (Bruno é do profissional 3: prova o alcance "só os meus").
 insert into public.patients (id, organization_id, full_name, birth_date, status)
 select pg_temp.pid(v.p), v.org, v.name, v.birth, v.status
   from (values
     ('01', pg_temp.a(), 'Ana Dois', (date_trunc('month', pg_temp.today()::timestamp) + interval '4 days')::date, 'active'),
-    ('02', pg_temp.a(), 'Bruno Três', null::date, 'active'),
+    ('02', pg_temp.a(), 'Bruno Três', (date_trunc('month', pg_temp.today()::timestamp) + interval '4 days')::date, 'active'),
     ('03', pg_temp.a(), 'Carla Inativa', (date_trunc('month', pg_temp.today()::timestamp) + interval '4 days')::date, 'inactive'),
     ('b1', pg_temp.b(), 'Bia Outra', (date_trunc('month', pg_temp.today()::timestamp) + interval '4 days')::date, 'active')
   ) as v(p, org, name, birth, status);
@@ -158,6 +159,9 @@ select is(pg_temp.val($$ select jsonb_array_length(public.home_overview(pg_temp.
   '1', 'aniversários: só o paciente dele no mês (inativo fica de fora)');
 select ok(pg_temp.val($$ select (public.home_overview(pg_temp.a(), 'mine')::text not like '%Carla Inativa%')::text $$) = 'true',
   'aniversariante inativo não aparece');
+select ok(pg_temp.val($$ select ((public.home_overview(pg_temp.a(), 'mine') -> 'birthdays')::text like '%Ana Dois%'
+                      and (public.home_overview(pg_temp.a(), 'mine') -> 'birthdays')::text not like '%Bruno Três%')::text $$) = 'true',
+  'aniversários: o profissional 2 vê Ana e não vê Bruno, paciente do profissional 3 (só os meus)');
 select throws_ok(
   $$ select public.skip_import_step(pg_temp.a()) $$,
   '42501', 'forbidden', 'pular importação sem profile_edit é recusado');
@@ -222,6 +226,11 @@ select ok(
                       and public.home_overview(pg_temp.a(), 'team')::text not like '%Carla Inativa%'
                       and public.home_overview(pg_temp.a(), 'team')::text not like '%Bia Outra%')::text $$) = 'true',
   'aniversários: o ativo da clínica entra; o inativo e o da outra clínica não');
+select is(pg_temp.val($$ select jsonb_array_length(public.home_overview(pg_temp.a(), 'team') -> 'birthdays')::text $$),
+  '2', 'aniversários: o administrador vê os dois ativos da clínica');
+select ok(pg_temp.val($$ select ((public.home_overview(pg_temp.a(), 'team') -> 'birthdays')::text like '%Ana Dois%'
+                      and (public.home_overview(pg_temp.a(), 'team') -> 'birthdays')::text like '%Bruno Três%')::text $$) = 'true',
+  'aniversários: o administrador vê Ana e Bruno');
 select throws_ok(
   $$ select public.home_overview(pg_temp.b(), 'mine') $$,
   '42501', 'forbidden', 'administrador de A não lê o Início de B passando o p_org dela');
