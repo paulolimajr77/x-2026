@@ -16,6 +16,7 @@ type DbError = { message: string; code?: string }
 // Mensagem do banco -> chave de agenda.schedule.errors.*
 const DB_ERRORS: [needle: string, key: string][] = [
   ['room_full', 'roomFull'],
+  ['group_requires_room', 'groupRequiresRoom'],
   ['sale_exhausted', 'saleExhausted'],
   ['sale_expired', 'saleExpired'],
   ['sale_out_of_period', 'saleOutOfPeriod'],

@@ -18,12 +18,14 @@ import {
   type KeyGrid,
   type KeyState,
 } from '@/lib/agenda/keyboard'
+import { entrySpan, groupAppointments } from '@/lib/agenda/groups'
 import { capOverlaps, layoutDay } from '@/lib/agenda/layout'
 import type { AgendaAppointment } from '@/lib/agenda/read'
 import { agendaHref, clockTime, type Professional } from '@/lib/agenda/view'
 import { cn } from '@/lib/utils'
 import { AppointmentCard } from './appointment-card'
 import { DndLayer, useDropColumn, type Dropped } from './dnd-layer'
+import { GroupCard } from './group-card'
 import { useNowIso } from './use-now'
 
 /** O que sobra à direita de um cartão que tapa um bloqueio, em pixels. */
@@ -67,7 +69,20 @@ export type GridActions = {
   onMove?: (id: string, slot: NonNullable<GridColumn['slot']>, startMin: number) => void
   /** Soltou numa coluna que não aceita: a tela avisa o motivo. */
   onRefused?: (refusal: DropRefusal) => void
+  /** Aula em grupo (1.18): os serviços de turma juntam os alunos num cartão só. */
+  group?: {
+    serviceIds: ReadonlySet<string>
+    /** Vagas da sala; nulo = sem limite. */
+    capacityOf: (roomId: string | null) => number | null
+    onOpen: (key: string) => void
+  }
 }
+
+const NO_GROUPS: ReadonlySet<string> = new Set()
+
+/** Os atendimentos da coluna, com cada turma já num item só. */
+const entriesOf = (items: AgendaAppointment[], group: GridActions['group']) =>
+  groupAppointments(items, group?.serviceIds ?? NO_GROUPS)
 
 const HATCH =
   'repeating-linear-gradient(135deg, var(--sf2) 0 6px, color-mix(in srgb, var(--ln) 80%, transparent) 6px 8px)'
@@ -170,6 +185,7 @@ function Column({
   cursor,
   movable,
   nowIso,
+  group,
 }: {
   column: GridColumn
   bounds: Bounds
@@ -182,13 +198,11 @@ function Column({
   movable: (appointment: AgendaAppointment) => boolean
   /** Nulo antes de o navegador saber a hora: os cartões ficam sem selo. */
   nowIso: string | null
+  group: GridActions['group']
 }) {
   const t = useTranslations('agenda')
-  const items = column.items.map((a) => ({
-    id: a.id,
-    startMin: a.startMin,
-    endMin: a.startMin + a.durationMin,
-  }))
+  const entries = entriesOf(column.items, group)
+  const items = entries.map(entrySpan)
   const layout = layoutDay(items)
   const max = column.capMax ?? 3
   const cap = column.capDay
@@ -284,27 +298,54 @@ function Column({
             : t('grid.hover', { time: clockTime(hoverAt) })}
         </div>
       ) : null}
-      {column.items
-        .filter((a) => shown.has(a.id))
-        .map((a) => {
-          const { col, cols } = layout[a.id]
-          const width = Math.min(cols, maxCols)
-          return (
-            <AppointmentCard
-              key={a.id}
-              appointment={a}
-              professional={professionals.get(a.professionalId)!}
-              narrow={width >= 3}
-              onOpen={onOpen}
-              movable={movable(a)}
-              nowIso={nowIso}
-              style={{
-                ...down(bounds, a.startMin, a.startMin + a.durationMin),
-                ...across(col, width, coversBlock(a, column.blocks ?? []) ? BLOCK_STRIP : 0),
-              }}
-            />
-          )
-        })}
+      {entries.map((entry, index) => {
+        const span = items[index]
+        if (!shown.has(span.id)) return null
+        const { col, cols } = layout[span.id]
+        const width = Math.min(cols, maxCols)
+        const first = entry.kind === 'group' ? entry.items[0] : entry.item
+        const place = {
+          ...down(bounds, span.startMin, span.endMin),
+          ...across(
+            col,
+            width,
+            coversBlock(
+              {
+                professionalId: first.professionalId,
+                startMin: span.startMin,
+                durationMin: span.endMin - span.startMin,
+              },
+              column.blocks ?? [],
+            )
+              ? BLOCK_STRIP
+              : 0,
+          ),
+        }
+        return entry.kind === 'group' ? (
+          <GroupCard
+            key={entry.key}
+            groupKey={entry.key}
+            items={entry.items}
+            professional={professionals.get(first.professionalId)!}
+            capacity={group?.capacityOf(first.roomId) ?? null}
+            narrow={width >= 3}
+            onOpen={(key) => group?.onOpen(key)}
+            nowIso={nowIso}
+            style={place}
+          />
+        ) : (
+          <AppointmentCard
+            key={first.id}
+            appointment={entry.item}
+            professional={professionals.get(first.professionalId)!}
+            narrow={width >= 3}
+            onOpen={onOpen}
+            movable={movable(entry.item)}
+            nowIso={nowIso}
+            style={place}
+          />
+        )
+      })}
       {cap.overflow.map((o) => (
         <li
           key={o.ids[0]}
@@ -357,6 +398,7 @@ export function TimeGrid({
   canMove,
   onMove,
   onRefused,
+  group,
 }: {
   columns: GridColumn[]
   bounds: Bounds
@@ -376,12 +418,7 @@ export function TimeGrid({
     startMin: bounds.startMin,
     endMin: bounds.endMin,
     cards: columns.flatMap((c, col) =>
-      c.items.map((a) => ({
-        id: a.id,
-        col,
-        startMin: a.startMin,
-        endMin: a.startMin + a.durationMin,
-      })),
+      entriesOf(c.items, group).map((entry) => ({ ...entrySpan(entry), col })),
     ),
   }
   const [stored, setKeys] = useState<KeyState>(() => initialKeyState(grid))
@@ -401,6 +438,10 @@ export function TimeGrid({
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [stored])
   const find = (id: string) => columns.flatMap((c) => c.items).find((a) => a.id === id)
+  const groupOf = (key: string) =>
+    columns
+      .flatMap((c) => entriesOf(c.items, group))
+      .find((entry) => entry.kind === 'group' && entry.key === key)
   const movable = (appointment: AgendaAppointment) => Boolean(onMove && canMove?.(appointment))
   const movableId = (id: string) => {
     const found = find(id)
@@ -431,7 +472,7 @@ export function TimeGrid({
     setKeys(next)
     const action = next.action
     if (!action) return
-    if (action.type === 'open') onOpen(action.id)
+    if (action.type === 'open') (groupOf(action.id) ? group?.onOpen : onOpen)?.(action.id)
     else if (action.type === 'schedule') {
       const slot = columns[action.col]?.slot
       if (slot) onSlot?.({ ...slot, time: clockTime(action.min) })
@@ -468,6 +509,10 @@ export function TimeGrid({
     event.currentTarget.focus()
   }
 
+  const groupNames = (key: string) => {
+    const entry = groupOf(key)
+    return entry?.kind === 'group' ? entry.items.map((a) => a.patientShort).join(', ') : ''
+  }
   const moving = keys.moving
   const movingCard = moving ? grid.cards.find((c) => c.id === moving.id) : undefined
   const cursorIn = (col: number) => {
@@ -499,7 +544,7 @@ export function TimeGrid({
     const card = cardAt(grid, keys.cursor.col, keys.cursor.min)
     const time = clockTime(keys.cursor.min)
     return card
-      ? t('busy', { time, column: where, patient: find(card.id)?.patient ?? '' })
+      ? t('busy', { time, column: where, patient: find(card.id)?.patient ?? groupNames(card.id) })
       : t('free', { time, column: where })
   }
   const hours: number[] = []
@@ -589,6 +634,7 @@ export function TimeGrid({
               onOpen={onOpen}
               movable={movable}
               nowIso={nowIso}
+              group={group}
             />
           ))}
         </div>
