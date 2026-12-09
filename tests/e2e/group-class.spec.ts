@@ -85,7 +85,8 @@ async function login(page: Page) {
   await page.locator('input[type="email"]').fill(ADMIN.email)
   await page.locator('input[type="password"]').fill(DEV_PASSWORD)
   await page.locator('button[type="submit"]').first().click()
-  await expect(page.getByTestId('active-clinic-name')).toBeVisible({ timeout: 20_000 })
+  // Em 440 px o nome da clínica não aparece: basta sair de /login.
+  await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30_000 })
 }
 
 const groupCard = (page: Page) => page.getByTestId('group-card')
@@ -101,8 +102,11 @@ async function openDay(page: Page) {
 }
 
 async function openGroup(page: Page) {
-  await groupCard(page).getByRole('button').first().click()
-  await expect(groupPanel(page)).toBeVisible()
+  // A página recém-carregada pode ainda não ter ligado o clique: repete até o painel abrir.
+  await expect(async () => {
+    await groupCard(page).getByRole('button').first().click()
+    await expect(groupPanel(page)).toBeVisible({ timeout: 2_000 })
+  }).toPass({ timeout: 20_000 })
 }
 
 test('três alunos no mesmo horário viram um cartão só, "Turma · 3/3", sem o quadro "+ Agendar"', async ({
@@ -137,7 +141,10 @@ test('o painel da turma lista os alunos e "Adicionar à turma" fica desabilitado
   await openGroup(page)
 
   const panel = groupPanel(page)
-  await expect(panel).toContainText('Pilates')
+  // O serviço vai no título do painel, que fica acima do corpo (group-panel).
+  await expect(
+    page.getByText(g.title.replace('{service}', 'Pilates'), { exact: true }),
+  ).toBeVisible()
   await expect(panel.getByTestId('group-student')).toHaveCount(3)
   for (const s of STUDENTS) await expect(panel).toContainText(s.name)
   await expect(panel.getByTestId('group-add')).toBeDisabled()
@@ -146,7 +153,10 @@ test('o painel da turma lista os alunos e "Adicionar à turma" fica desabilitado
   // Cada aluno abre o painel do atendimento dele.
   await panel.getByTestId('group-student').filter({ hasText: 'Lara Turma' }).click()
   await expect(page.getByTestId('appointment-panel')).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByTestId('appointment-panel')).toContainText('Lara Turma')
+  // O nome vai no título do painel (o side-panel que contém o corpo).
+  await expect(
+    page.getByTestId('side-panel').filter({ has: page.getByTestId('appointment-panel') }),
+  ).toContainText('Lara Turma')
 })
 
 test('Falta de um aluno pede o motivo, libera a vaga e tira o selo único', async ({ page }) => {
@@ -206,7 +216,8 @@ test('"Marcar todos como Realizado" pede confirmação e grava um por um', async
   await groupPanel(page).getByTestId('group-mark-all').click()
   await accept(page, g.markAllConfirm)
   await expect.poll(() => statusOf(1), { timeout: 20_000 }).toBe('done')
-  expect(await statusOf(3)).toBe('done')
+  // A tela grava um aluno por vez: o 3 pode chegar depois do 1.
+  await expect.poll(() => statusOf(3), { timeout: 20_000 }).toBe('done')
   // Quem faltou continua com a Falta.
   expect(await statusOf(2)).toBe('no_show')
 })
