@@ -34,7 +34,16 @@ const CARD_CHIPS = [
 const CHIP =
   'inline-flex min-h-[34px] items-center rounded-full border px-[13px] text-sm font-semibold max-desk:min-h-11'
 
-export function PatientFilters({ q, filter }: { q: string; filter: PatientFilter }) {
+export function PatientFilters({
+  q,
+  filter,
+  canRequestData,
+}: {
+  q: string
+  filter: PatientFilter
+  /** patients.edit: só quem pode pedir dados vê o filtro dos pedidos sem resposta. */
+  canRequestData: boolean
+}) {
   const t = useTranslations('patients')
   const router = useRouter()
   const input = useRef<HTMLInputElement>(null)
@@ -139,6 +148,7 @@ export function PatientFilters({ q, filter }: { q: string; filter: PatientFilter
       </div>
       <div className="flex flex-wrap gap-2.5 max-tab:contents">
         {APPOINTMENT_CHIPS.map(chip)}
+        {canRequestData ? chip({ key: 'intake_pending', label: 'filters.intakePending' }) : null}
         {CARD_CHIPS.filter((item) => item.key === filter).map(chip)}
       </div>
     </Form>

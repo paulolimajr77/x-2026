@@ -4,6 +4,7 @@
 import { useTranslations } from 'next-intl'
 import { useEffect, useId, useRef, useState, useTransition } from 'react'
 import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
+import { IntakeHistorySection } from '@/components/patients/intake-history'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
@@ -45,6 +46,7 @@ export function RequestDataPanel({
   const [url, setUrl] = useState<string | null>(null)
   const [notice, setNotice] = useState<'copied' | 'copyManually' | 'emailSent' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [history, setHistory] = useState(0)
   const [pending, startTransition] = useTransition()
 
   const errorText = (code: string) =>
@@ -110,7 +112,7 @@ export function RequestDataPanel({
             ? await emailIntakeLink(clinic, patientId, message)
             : url
               ? { ok: true as const, url }
-              : await createIntakeLink(clinic, patientId)
+              : await createIntakeLink(clinic, patientId, method)
         if (!res.ok) {
           tab?.close()
           setError(res.error)
@@ -129,6 +131,7 @@ export function RequestDataPanel({
         tab?.close()
         setError('generic')
       }
+      setHistory((n) => n + 1)
     })
   }
 
@@ -299,6 +302,8 @@ export function RequestDataPanel({
             {t(notice)}
           </Alert>
         ) : null}
+
+        <IntakeHistorySection patientId={patientId} reload={history} />
       </div>
     </SidePanel>
   )

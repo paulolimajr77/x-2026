@@ -42,6 +42,7 @@ import {
   type RecordRow,
 } from '@/components/patients/record/record-tabs'
 import type { FinanceEntryRow, FinanceGroupKey } from '@/lib/patients/finance-groups'
+import { IntakeSummaryButton } from '@/components/patients/intake-history'
 import { ReferralsDialog } from '@/components/patients/referrals-dialog'
 import { RequestDataPanel } from '@/components/patients/request-data-panel'
 import { Button } from '@/components/ui/button'
@@ -267,6 +268,13 @@ export function PatientRecordView({
               </div>
               <h1 className="text-2xl font-bold break-words text-ink">{patient.name}</h1>
               {patient.preferredName ? <p className={caption}>{patient.preferredName}</p> : null}
+              {canEdit ? (
+                <IntakeSummaryButton
+                  patientId={patient.id}
+                  reload={extra}
+                  onOpen={() => setExtra('request')}
+                />
+              ) : null}
             </div>
           </div>
           <div className="flex flex-wrap gap-2.5 tab:ml-auto max-tab:w-full">

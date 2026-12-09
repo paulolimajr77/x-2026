@@ -162,7 +162,7 @@ export function PatientsView({
       <PatientIndicators indicators={indicators} filter={filter} today={today} />
 
       <Card className="gap-0 py-0 max-tab:py-0">
-        <PatientFilters q={query} filter={filter} />
+        <PatientFilters q={query} filter={filter} canRequestData={canRequestData} />
 
         {beyondEnd ? (
           <div className="p-3.5">
