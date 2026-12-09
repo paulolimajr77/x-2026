@@ -435,15 +435,24 @@ begin
       end if;
       return new;
     end if;
-    -- Só reabrir um Desmarcado volta a exigir o pagamento (o que nunca foi pago não vira Agendado de graça).
-    if not (old.status = 'cancelled' and new.status = 'scheduled') then
+    -- Toda entrada em Agendado volta a exigir o pagamento (o que nunca foi pago não vira Agendado de
+    -- graça, nem por Desmarcado, nem por Realizado ou Falta). Realizado ou Falta que já foi confirmado
+    -- (pago, ou pela exceção) volta a Agendado sem nova cobrança; sem isso, é recusado.
+    if new.status <> 'scheduled' then
       return new;
+    end if;
+    if old.status in ('done', 'no_show') and v_note is null
+       and old.booked_without_payment_note is null and app.appointment_payment_due(new) then
+      raise exception using errcode = '23514', message = 'payment_required';
     end if;
   else
     new.payment_hold_until := null;
     new.booked_without_payment_by := null;
     new.booked_without_payment_note := null;
-    if new.status not in ('scheduled', 'pending_payment') then
+    -- Realizado ou Falta só passam sem a regra se já aconteceram ou se não há pagamento devido; numa
+    -- hora futura com pagamento devido valem como pedido (não seguram o horário sem pagar).
+    if new.status not in ('scheduled', 'pending_payment')
+       and (new.starts_at <= now() or not app.appointment_payment_due(new)) then
       return new;
     end if;
   end if;

@@ -13,7 +13,7 @@
 -- sobre marcação já existente é um update de status + booked_without_payment_note na tabela.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste. O relógio é o do banco (now() fixa na transação).
 begin;
-select plan(141);
+select plan(145);
 -- As vendas semeadas aqui são "vendas antigas" (sem pack); a regra do pack é do 392.
 alter table public.sales disable trigger sales_check_pack;
 
@@ -28,13 +28,14 @@ select app.seed_default_roles(id) from public.organizations where slug like 'tes
 
 insert into auth.users (id, email)
 select ('39600000-0000-4000-8000-0000000000' || n)::uuid, 'u' || n || '@teste396.local'
-  from unnest(array['01','02','03','04','05','06','07']) as n;
+  from unnest(array['01','02','03','04','05','06','07','08']) as n;
 
 insert into public.roles (id, organization_id, name) values
   ('c3960000-0000-4000-8000-000000000003', 'a3960000-0000-4000-8000-00000000000a', 'Cria sem exceção'),
   ('c3960000-0000-4000-8000-000000000004', 'a3960000-0000-4000-8000-00000000000a', 'Só horários'),
   ('c3960000-0000-4000-8000-000000000006', 'a3960000-0000-4000-8000-00000000000a', 'Edita sem criar'),
-  ('c3960000-0000-4000-8000-000000000007', 'a3960000-0000-4000-8000-00000000000a', 'Marca sem pagamento');
+  ('c3960000-0000-4000-8000-000000000007', 'a3960000-0000-4000-8000-00000000000a', 'Marca sem pagamento'),
+  ('c3960000-0000-4000-8000-000000000008', 'a3960000-0000-4000-8000-00000000000a', 'Cria e muda situação');
 
 -- A ordem importa: a dependência (depends_on) precisa estar no mesmo perfil.
 insert into public.role_permissions (role_id, organization_id, permission_key, scope, level) values
@@ -46,7 +47,11 @@ insert into public.role_permissions (role_id, organization_id, permission_key, s
   ('c3960000-0000-4000-8000-000000000006', 'a3960000-0000-4000-8000-00000000000a', 'agenda.view', 'team', null),
   ('c3960000-0000-4000-8000-000000000006', 'a3960000-0000-4000-8000-00000000000a', 'agenda.edit', 'team', null),
   ('c3960000-0000-4000-8000-000000000007', 'a3960000-0000-4000-8000-00000000000a', 'agenda.view', 'team', null),
-  ('c3960000-0000-4000-8000-000000000007', 'a3960000-0000-4000-8000-00000000000a', 'agenda.create', 'team', null);
+  ('c3960000-0000-4000-8000-000000000007', 'a3960000-0000-4000-8000-00000000000a', 'agenda.create', 'team', null),
+  ('c3960000-0000-4000-8000-000000000008', 'a3960000-0000-4000-8000-00000000000a', 'agenda.view', 'team', null),
+  ('c3960000-0000-4000-8000-000000000008', 'a3960000-0000-4000-8000-00000000000a', 'agenda.create', 'team', null),
+  ('c3960000-0000-4000-8000-000000000008', 'a3960000-0000-4000-8000-00000000000a', 'agenda.edit', 'team', null),
+  ('c3960000-0000-4000-8000-000000000008', 'a3960000-0000-4000-8000-00000000000a', 'agenda.change_status', 'team', 'free');
 
 -- A permissão nova entra à parte: sem ela no catálogo a chave estrangeira recusa, e o resto do
 -- arquivo deve falhar por asserção (cada uma pelo comportamento que falta), não pela preparação.
@@ -72,7 +77,8 @@ select v.org, ('39600000-0000-4000-8000-0000000000' || v.n)::uuid, v.kind, 'acti
     ('a3960000-0000-4000-8000-00000000000a'::uuid, '04', 'administrative', 'Só horários'),
     ('b3960000-0000-4000-8000-00000000000b'::uuid, '05', 'health_professional', 'Administrador(a)'),
     ('a3960000-0000-4000-8000-00000000000a'::uuid, '06', 'administrative', 'Edita sem criar'),
-    ('a3960000-0000-4000-8000-00000000000a'::uuid, '07', 'administrative', 'Marca sem pagamento')
+    ('a3960000-0000-4000-8000-00000000000a'::uuid, '07', 'administrative', 'Marca sem pagamento'),
+    ('a3960000-0000-4000-8000-00000000000a'::uuid, '08', 'administrative', 'Cria e muda situação')
   ) as v(org, n, kind, role_name);
 
 insert into public.patients (id, organization_id, full_name) values
@@ -418,6 +424,17 @@ select pg_temp.act_as('03');
 select isnt(pg_temp.code(pg_temp.ins_sql('sab2', 112, 'scheduled')), 'ok',
   'gravar Agendado direto na tabela, com a regra ligada e sem pagamento, é recusado');
 select is(pg_temp.has_row('sab2'), '0', 'e a marcação direta recusada não existe');
+-- Contornar por outra situação (perfil 08: cria e muda a situação, sem a exceção): gravar Realizado
+-- (futuro ou passado) e voltar a Agendado.
+select pg_temp.act_as('08');
+select ok(
+  pg_temp.code(pg_temp.ins_sql('sab3', 113, 'done')) <> 'ok' or pg_temp.col('sab3', 'status') <> 'done',
+  'gravar Realizado numa hora futura, sem pagamento, não guarda o horário como Realizado');
+select lives_ok(pg_temp.ins_sql('sab4', -5, 'done'), 'registrar um Realizado passado segue permitido');
+select isnt(pg_temp.code(pg_temp.upd_sql('sab4', 'status = ''scheduled''')), 'ok',
+  'voltar um Realizado a Agendado, sem pagamento, é recusado (a regra não tem atalho por Realizado)');
+select is(pg_temp.col('sab4', 'status'), 'done', 'o Realizado continua Realizado');
+select pg_temp.act_as('03');
 select isnt(pg_temp.code(pg_temp.upd_sql('d1', 'status = ''scheduled''')), 'ok',
   'promover Aguardando pagamento a Agendado pela tabela, sem pagar, é recusado (quem edita)');
 select is(pg_temp.col('d1', 'status'), 'pending_payment', 'a marcação continua Aguardando pagamento');
