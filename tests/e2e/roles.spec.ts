@@ -156,7 +156,7 @@ test('cria "Recepção", entrega a uma pessoa e ela passa a ver só Agenda e Pac
   )
   await toggle(page, 'agenda.view').click()
   await toggle(page, 'agenda.create').click()
-  await expect(area(page, 'agenda').getByTestId('area-badge')).toHaveText('2 de 11')
+  await expect(area(page, 'agenda').getByTestId('area-badge')).toHaveText('2 de 12')
   await openArea(page, 'patients')
   await page.getByRole('switch', { name: P.patients.view, exact: true }).click()
   await page.getByRole('switch', { name: P.patients.create, exact: true }).click()

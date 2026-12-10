@@ -55,12 +55,14 @@ export function groupAppointments<T extends GroupItem>(
   return entries
 }
 
-/** Quem ocupa vaga: Agendado e Realizado, a mesma conta de `app.check_room_capacity`. */
+/** Quem ocupa vaga: Agendado, Aguardando pagamento e Realizado, a mesma conta de `app.check_room_capacity`. */
 export function groupSummary(
   items: readonly { status: AppointmentStatus }[],
   capacity: number | null,
 ) {
-  const enrolled = items.filter((i) => i.status === 'scheduled' || i.status === 'done').length
+  const enrolled = items.filter(
+    (i) => i.status === 'scheduled' || i.status === 'pending_payment' || i.status === 'done',
+  ).length
   return { enrolled, capacity, full: capacity !== null && enrolled >= capacity }
 }
 

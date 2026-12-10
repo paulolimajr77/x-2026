@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
 import { getCountryConfig } from '@/lib/country'
+import { HOLD_MAX_MINUTES, HOLD_MIN_MINUTES } from '@/lib/agenda/booking-payment'
 import { logError } from '@/lib/observability/log-error'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 import { createAuditedServerClient } from '@/lib/supabase/server'
@@ -88,6 +89,45 @@ export async function setCancelDeadline(
   })
   if (error) return mapError(error, ctx.org.id)
   revalidatePath('/configuracoes/horarios')
+  return done
+}
+
+const bookingPayment = z
+  .object({
+    mode: z.enum(['off', 'deposit', 'full']),
+    percent: z.number().int().min(1).max(100).nullable(),
+    holdMinutes: z.number().int().min(HOLD_MIN_MINUTES).max(HOLD_MAX_MINUTES),
+    forfeit: z.enum(['deposit', 'full']),
+  })
+  .refine((value) => value.mode !== 'deposit' || value.percent !== null)
+
+/**
+ * Regra "Pagamento antes de marcar" (1.35): Desligado, Sinal (% do valor) ou Pagamento cheio, a
+ * espera pelo pagamento e o que se perde ao desmarcar fora do prazo. A porcentagem só vale no Sinal.
+ */
+export async function setBookingPayment(
+  renderedOrgId: string,
+  input: {
+    mode: 'off' | 'deposit' | 'full'
+    percent: number | null
+    holdMinutes: number
+    forfeit: 'deposit' | 'full'
+  },
+): Promise<HoursFormState> {
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'clinic_settings.hours_edit')
+  if (ctx.refusal !== null) return fail(ctx.refusal)
+  const parsed = bookingPayment.safeParse(input)
+  if (!parsed.success) return fail('invalidValue')
+  const { error } = await ctx.client.rpc('set_booking_payment', {
+    p_org: ctx.org.id,
+    p_mode: parsed.data.mode,
+    p_percent: parsed.data.mode === 'deposit' ? parsed.data.percent : null,
+    p_hold_minutes: parsed.data.holdMinutes,
+    p_forfeit: parsed.data.forfeit,
+  })
+  if (error) return mapError(error, ctx.org.id)
+  revalidatePath('/configuracoes/horarios')
+  revalidatePath('/agenda')
   return done
 }
 

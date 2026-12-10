@@ -3,7 +3,7 @@ import { useTranslations } from 'next-intl'
 import type { CardBadge } from '@/lib/agenda/badges'
 import { cn } from '@/lib/utils'
 
-export type ShownBadge = Exclude<CardBadge, null> | 'late_cancelled'
+export type ShownBadge = Exclude<CardBadge, null> | 'late_cancelled' | 'pending_payment'
 
 const ICON: Record<ShownBadge, string> = {
   done: '✓',
@@ -11,6 +11,7 @@ const ICON: Record<ShownBadge, string> = {
   cancelled: '⊘',
   late_cancelled: '⊗',
   unrecorded: '!',
+  pending_payment: '⏳',
 }
 
 const TONE: Record<ShownBadge, string> = {
@@ -19,6 +20,7 @@ const TONE: Record<ShownBadge, string> = {
   cancelled: 'text-(--status-danger)',
   late_cancelled: 'text-(--status-danger) ring-1 ring-current',
   unrecorded: 'text-(--status-warn)',
+  pending_payment: 'text-(--status-warn)',
 }
 
 /** O nome da situação: os do banco vêm de agenda.status; o sem registro tem nome próprio. */
@@ -37,7 +39,7 @@ export function StatusBadge({ badge, className }: { badge: ShownBadge; className
   const name = useBadgeName()(badge)
   return (
     <span
-      data-testid="status-badge"
+      data-testid={badge === 'pending_payment' ? 'pending-badge' : 'status-badge'}
       data-badge={badge}
       title={name}
       className={cn(

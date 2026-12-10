@@ -59,6 +59,13 @@ export async function createAppointment(
     return refuse('review', { fieldErrors: { charge: 'courtesyNotAllowed' } })
   }
 
+  // "Marcar sem pagamento" (1.35): só com a permissão; o banco confere de novo e grava quem usou.
+  if (input.withoutPaymentNote && !(await checkPermission('agenda.book_without_payment')).allowed) {
+    return refuse('review', {
+      fieldErrors: { without_payment_note: 'bookWithoutPaymentNotAllowed' },
+    })
+  }
+
   // Pedido que já gravou (clique repetido): não avisa do próprio atendimento nem grava outro.
   const previous = await client
     .from('appointments')
@@ -68,6 +75,10 @@ export async function createAppointment(
     .maybeSingle()
   if (previous.error) return refuse(dbKey(previous.error, org.id))
   if (previous.data) return SAVED
+
+  // Pré-marcação vencida libera o horário antes de avisar do horário e de marcar (1.35).
+  const expired = await client.rpc('expire_payment_holds_for', { p_org: org.id })
+  if (expired.error) return refuse(dbKey(expired.error, org.id))
 
   if (!input.confirmIssues) {
     const loaded = await loadSlotContext(client, org, {
@@ -140,6 +151,9 @@ export async function createAppointment(
       sale_id: input.saleId,
       sales_owner_user_id: salesOwner,
       notes: input.notes,
+      // A situação inicial é do banco; estes dois só entram quando a tela os pediu (1.35).
+      ...(input.paidNowMethod ? { paid_now_method: input.paidNowMethod } : {}),
+      ...(input.withoutPaymentNote ? { without_payment_note: input.withoutPaymentNote } : {}),
     },
   })
   if (error) {

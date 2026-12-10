@@ -30,7 +30,6 @@ import {
 } from '@/lib/agenda/changed-price'
 import type { AppointmentDetail } from '@/lib/agenda/detail'
 import {
-  APPOINTMENT_STATUSES,
   DURATION_MAX,
   DURATION_MIN,
   INITIAL_APPOINTMENT_STATE,
@@ -38,6 +37,7 @@ import {
   type AppointmentState,
 } from '@/lib/agenda/schema'
 import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
+import type { AppointmentStatus } from '@/lib/agenda/slots'
 import { needsReason, type ReasonStatus } from '@/lib/agenda/status-reason'
 import { clockTime } from '@/lib/agenda/view'
 import { centsToInput } from '@/lib/money'
@@ -46,6 +46,7 @@ import { RescheduleDialog } from '../reschedule-dialog'
 import { WhenSection } from '../schedule-panel/when-section'
 import { ownerChoices } from './dialogs'
 import { usePanelError } from './shared'
+import { offeredStatuses } from './actions-tab'
 import { StatusReasonDialog, type ReasonChoice } from './status-reason-dialog'
 
 const SLOT_FIELDS = ['service_id', 'professional_id', 'date', 'time', 'duration_min'] as const
@@ -95,7 +96,7 @@ export function EditPanel({
   // Trocar para Falta ou Desmarcado abre a janela do motivo; "Cancelar" mantém a situação.
   const [asking, setAsking] = useState<ReasonStatus | null>(null)
   const [reason, setReason] = useState<ReasonChoice | null>(null)
-  const chooseStatus = (next: (typeof APPOINTMENT_STATUSES)[number]) => {
+  const chooseStatus = (next: AppointmentStatus) => {
     if (next !== original.status && needsReason(next)) setAsking(next)
     else {
       setStatus(next)
@@ -332,7 +333,10 @@ export function EditPanel({
                   label={t('status')}
                   value={status}
                   onChange={chooseStatus}
-                  options={APPOINTMENT_STATUSES.map((value) => ({ value, label: ts(value) }))}
+                  options={offeredStatuses(original.status).map((value) => ({
+                    value,
+                    label: ts(value),
+                  }))}
                   hint={reason ? `${tr('label')}: ${reason.label}` : undefined}
                 />
               ) : null}

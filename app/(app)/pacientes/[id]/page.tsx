@@ -315,7 +315,7 @@ export default async function PatientRecordPage({
       .select('id', { count: 'exact', head: true })
       .eq('organization_id', org.id)
       .eq('patient_id', id)
-      .eq('status', 'scheduled')
+      .in('status', ['scheduled', 'pending_payment'])
     if (open.error) fail('os atendimentos em aberto', open.error.message)
     openAppointments = open.count ?? 0
   }

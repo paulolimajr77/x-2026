@@ -62,6 +62,7 @@ function fakeDb() {
         resolve({ data: ROWS[table] ?? [], error: null }),
     }
     for (const name of ['select', 'order', 'is']) chain[name] = () => chain
+    chain.maybeSingle = async () => ({ data: null, error: null })
     chain.eq = (column: string, value: unknown) => {
       if (column === 'organization_id') orgFilters.push(value)
       return chain

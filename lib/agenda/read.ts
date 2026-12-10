@@ -15,6 +15,7 @@ import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import type { BlockSpan } from './grid-move'
 import { localParts, viewRange, type AgendaView } from './range'
 import { hideCancelledOfArchived } from './hide-archived'
+import { loadBookingPayment, type BookingPaymentRule } from './booking-payment'
 import { chunk, loadSessionNumbers, type SessionNumber } from './sessions'
 import type { AppointmentStatus } from './slots'
 import {
@@ -41,6 +42,8 @@ export type AgendaAppointment = {
   reason: string | null
   /** Desmarcado fora do prazo (1.34). */
   lateCancel: boolean
+  /** Até quando o horário espera o pagamento (UTC); só em Aguardando pagamento (1.35). */
+  holdUntil: string | null
   charge: ChargeKind
   professionalId: string
   serviceId: string
@@ -98,6 +101,8 @@ export type AgendaData = {
   groupServiceIds: string[]
   hours: BusinessHours[]
   miniDays: AgendaMiniDay[]
+  /** A regra "Pagamento antes de marcar" da clínica (1.35): o Agendar avisa pelo valor do serviço. */
+  bookingPayment: BookingPaymentRule
 }
 
 type Row = {
@@ -113,6 +118,7 @@ type Row = {
   updated_at: string
   reason: { label: string } | null
   late_cancel: boolean
+  payment_hold_until: string | null
 }
 
 type BlockRow = {
@@ -180,6 +186,10 @@ export async function loadAgenda(
   const monthStart = `${query.month}-01`
   const monthEnd = addDaysISO(`${monthShift(query.month, 1)}-01`, -1)
 
+  // Pré-marcação vencida sai da agenda antes de ler (1.35); o cron da VPS faz o mesmo a cada 5 min.
+  const expired = await db.rpc('expire_payment_holds_for', { p_org: org.id })
+  if (expired.error) fail('as marcações vencidas', expired.error)
+
   const [
     allRows,
     blockRows,
@@ -189,12 +199,13 @@ export async function loadAgenda(
     roomsRes,
     countsRes,
     groupServicesRes,
+    bookingPayment,
   ] = await Promise.all([
     collectPages<Row>(async (from, to) => {
       const { data, error } = await db
         .from('appointments')
         .select(
-          'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, updated_at, reason:appointment_status_reasons(label), late_cancel',
+          'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, updated_at, reason:appointment_status_reasons(label), late_cancel, payment_hold_until',
         )
         .eq('organization_id', org.id)
         .gte('starts_at', range.from.toISOString())
@@ -235,6 +246,7 @@ export async function loadAgenda(
       .order('id'),
     db.rpc('agenda_day_counts', { p_org: org.id, p_from: monthStart, p_to: monthEnd }),
     db.from('services').select('id').eq('organization_id', org.id).eq('is_group_class', true),
+    loadBookingPayment(db, org.id),
   ])
   if (hoursRes.error) fail('os horários', hoursRes.error)
   if (holidaysRes.error) fail('os feriados', holidaysRes.error)
@@ -304,6 +316,7 @@ export async function loadAgenda(
       status: r.status,
       reason: r.reason?.label ?? null,
       lateCancel: r.late_cancel,
+      holdUntil: r.payment_hold_until,
       charge: r.charge_kind,
       updatedAt: r.updated_at,
       professionalId: r.professional_user_id,
@@ -421,5 +434,6 @@ export async function loadAgenda(
     groupServiceIds: groupServicesRes.data.map((s) => s.id),
     hours,
     miniDays,
+    bookingPayment,
   }
 }

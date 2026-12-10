@@ -159,7 +159,7 @@ export type SalePanelAppointment = {
   id: string
   /** Instante do atendimento, ISO. */
   startsAt: string
-  status: 'scheduled' | 'done' | 'cancelled' | 'no_show'
+  status: 'scheduled' | 'pending_payment' | 'done' | 'cancelled' | 'no_show'
   /** Desmarcado fora do prazo: a sessão conta como usada (1.34). */
   lateCancel: boolean
   serviceName: string

@@ -29,8 +29,8 @@ export function packageImpact(
   }
   if (before.unscheduled < 1) throw saleExhausted()
 
-  // Agendado só separa a sessão; atendido e falta consomem o pacote.
-  if (apptStatus === 'scheduled') {
+  // Agendado (e Aguardando pagamento) só separa a sessão; atendido e falta consomem o pacote.
+  if (apptStatus === 'scheduled' || apptStatus === 'pending_payment') {
     return {
       before,
       after: {

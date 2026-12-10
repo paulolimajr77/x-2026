@@ -3,7 +3,14 @@ import { useTranslations } from 'next-intl'
 import { CenterDialog } from '@/components/layout/CenterDialog'
 import { StatusBadge, type ShownBadge } from './status-badge'
 
-const ORDER: ShownBadge[] = ['done', 'no_show', 'cancelled', 'late_cancelled', 'unrecorded']
+const ORDER: ShownBadge[] = [
+  'done',
+  'no_show',
+  'cancelled',
+  'late_cancelled',
+  'pending_payment',
+  'unrecorded',
+]
 
 const HINT: Record<ShownBadge, string> = {
   done: 'badges.doneHint',
@@ -11,6 +18,7 @@ const HINT: Record<ShownBadge, string> = {
   cancelled: 'badges.cancelledHint',
   late_cancelled: 'badges.lateCancelledHint',
   unrecorded: 'badges.unrecordedHint',
+  pending_payment: 'badges.pendingPaymentHint',
 }
 
 /** O que cada selo do cartão quer dizer, aberto pelo menu "…" da agenda. */

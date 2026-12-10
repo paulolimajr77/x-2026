@@ -26,6 +26,12 @@ import type { AppointmentStatus } from './slots'
 import type { StatusChange } from './status-author'
 import { clockTime } from './view'
 
+/** Qual parte da cobrança o lançamento é: o cheio, o sinal ou o restante (1.35). */
+export type EntryPart = 'full' | 'deposit' | 'balance'
+const PART_ORDER: readonly EntryPart[] = ['full', 'deposit', 'balance']
+/** O mesmo select do financeiro, mais a parte do lançamento. */
+const ENTRY_WITH_PART = `${ENTRY_COLUMNS}, appointment_part` as const
+
 export type AppointmentDetail = {
   id: string
   /** Como o banco devolve: editar, vincular e excluir o mandam de volta. */
@@ -42,6 +48,10 @@ export type AppointmentDetail = {
   cancelDeadlineHours: number
   /** "Desmarcado fora do prazo": só com status cancelled. */
   lateCancel: boolean
+  /** Até quando o horário espera o pagamento (UTC); só em Aguardando pagamento (1.35). */
+  holdUntil: string | null
+  /** Marcado sem pagamento pela exceção (1.35): quem e por quê. */
+  bookedWithoutPayment: { byName: string; note: string } | null
   cancelRequestedBy: 'patient' | 'clinic' | null
   /** Perda perdoada: quem e por quê. */
   lateCancelWaiver: { byName: string; note: string } | null
@@ -68,7 +78,10 @@ export type AppointmentDetail = {
   ownPriceCents: number | null
   /** Preço fora da tabela (1.32-I): quem mudou, quando e por quê. Nulo para quem não vê valores. */
   priceChange: PriceChange | null
+  /** O primeiro lançamento (cheio, ou o sinal); com sinal, o restante está em `parts`. */
   entry: FinanceEntry | null
+  /** Todos os lançamentos do atendimento, na ordem cheio, sinal, restante (1.35). */
+  parts: { part: EntryPart; entry: FinanceEntry }[]
   salesOwner: SalePerson | null
   /** A equipe ativa (responsável pela venda); vazia para quem não edita. */
   members: SalePerson[]
@@ -86,6 +99,8 @@ export type AppointmentDetail = {
     reopen: boolean
     viewSale: boolean
     waiveLateCancel: boolean
+    /** Pode usar "Marcar sem pagamento" / "Confirmar sem pagamento" (1.35). */
+    bookWithoutPayment: boolean
   }
   editOptions: ScheduleOptions | null
   /** Para os painéis do lançamento; nulo para quem não mexe nele. */
@@ -117,6 +132,9 @@ type Row = {
   late_cancel: boolean
   late_cancel_waived_by: string | null
   late_cancel_waiver_note: string | null
+  payment_hold_until: string | null
+  booked_without_payment_note: string | null
+  booked_without_payment_by: string | null
 }
 
 /** Linha de public.appointment_prices (só volta para quem vê valores). */
@@ -131,7 +149,7 @@ type PriceRow = {
 type Person = { user_id: string; display_name: string | null; status: string }
 
 const COLUMNS =
-  'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, sales_owner_user_id, notes, updated_at, status_changed_at, status_changed_by, status_changed_origin, status_reason, status_reason_id, reason:appointment_status_reasons(label), created_at, cancel_requested_by, late_cancel, late_cancel_waived_by, late_cancel_waiver_note'
+  'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, sales_owner_user_id, notes, updated_at, status_changed_at, status_changed_by, status_changed_origin, status_reason, status_reason_id, reason:appointment_status_reasons(label), created_at, cancel_requested_by, late_cancel, late_cancel_waived_by, late_cancel_waiver_note, payment_hold_until, booked_without_payment_note, booked_without_payment_by'
 
 function fail(what: string, error: { message: string }): never {
   throw new Error(`Atendimento: falha ao ler ${what}: ${error.message}`)
@@ -202,10 +220,9 @@ export async function loadAppointmentDetail(
     seeMoney
       ? db
           .from('finance_entries')
-          .select(ENTRY_COLUMNS)
+          .select(ENTRY_WITH_PART)
           .eq('appointment_id', row.id)
           .eq('organization_id', org.id)
-          .maybeSingle()
       : null,
     canEdit ? loadScheduleOptions(db, org, userId, grants, 'agenda.edit') : null,
     row.charge_kind === 'package' && row.sale_id !== null
@@ -251,21 +268,26 @@ export async function loadAppointmentDetail(
     }[]
   )[0]
 
-  const entryRow = (entryRead?.data ?? null) as EntryRow | null
-  const entry = entryRow
-    ? toFinanceEntry(entryRow, {
-        patientName,
-        members: await readMemberNames(db, org.id, authorIds(entryRow)),
-        org,
-      })
-    : null
+  // Cheio, ou sinal e restante (1.35): em ordem fixa; o valor do atendimento é a soma deles.
+  const entryRows = (
+    (entryRead?.data ?? []) as (EntryRow & { appointment_part: EntryPart })[]
+  ).sort((a, b) => PART_ORDER.indexOf(a.appointment_part) - PART_ORDER.indexOf(b.appointment_part))
+  const entryMembers = await readMemberNames(db, org.id, entryRows.flatMap(authorIds))
+  const parts = entryRows.map((r) => ({
+    part: r.appointment_part,
+    entry: toFinanceEntry(r, { patientName, members: entryMembers, org }),
+  }))
+  const entry = parts[0]?.entry ?? null
 
   // Nomes de quem trocou a situação e de quem tirou o preço da tabela (1.32-I), inclusive de quem
   // já saiu da equipe; pelo leitor de nomes (memberships só mostra a própria linha).
   const priceAuthorId = price?.price_changed_at ? (price.price_changed_by ?? null) : null
-  const nameIds = [row.status_changed_by, priceAuthorId, row.late_cancel_waived_by].filter(
-    (id): id is string => !!id,
-  )
+  const nameIds = [
+    row.status_changed_by,
+    priceAuthorId,
+    row.late_cancel_waived_by,
+    row.booked_without_payment_by,
+  ].filter((id): id is string => !!id)
   const names = nameIds.length > 0 ? await readMemberNames(db, org.id, nameIds) : null
   const author = row.status_changed_by ? names?.get(row.status_changed_by) : undefined
   const priceAuthor = priceAuthorId ? names?.get(priceAuthorId) : undefined
@@ -318,6 +340,13 @@ export async function loadAppointmentDetail(
     createdAt: row.created_at,
     cancelDeadlineHours,
     lateCancel: row.late_cancel,
+    holdUntil: row.payment_hold_until,
+    bookedWithoutPayment: row.booked_without_payment_note
+      ? {
+          byName: names?.get(row.booked_without_payment_by ?? '')?.name ?? unknown.professional,
+          note: row.booked_without_payment_note,
+        }
+      : null,
     cancelRequestedBy: row.cancel_requested_by,
     lateCancelWaiver: row.late_cancel_waived_by
       ? {
@@ -346,7 +375,11 @@ export async function loadAppointmentDetail(
     saleId: row.sale_id,
     chargeStatus: (chargeStatus.data as EntryStatus | null) || null,
     seeMoney,
-    priceCents: seeMoney ? (entry?.amountCents ?? price?.price_cents ?? null) : null,
+    priceCents: seeMoney
+      ? parts.length > 0
+        ? parts.reduce((sum, p) => sum + p.entry.amountCents, 0)
+        : (price?.price_cents ?? null)
+      : null,
     ownPriceCents: price?.price_cents ?? null,
     priceChange: price?.price_changed_at
       ? {
@@ -356,6 +389,7 @@ export async function loadAppointmentDetail(
         }
       : null,
     entry,
+    parts,
     salesOwner: row.sales_owner_user_id
       ? { id: row.sales_owner_user_id, name: nameOf(row.sales_owner_user_id) }
       : null,
@@ -377,6 +411,7 @@ export async function loadAppointmentDetail(
       reopen,
       viewSale: grants.has('sales.view') || grants.has('patients.packages_view'),
       waiveLateCancel: grants.has('agenda.waive_late_cancel'),
+      bookWithoutPayment: grants.has('agenda.book_without_payment'),
     },
     editOptions,
     finance,

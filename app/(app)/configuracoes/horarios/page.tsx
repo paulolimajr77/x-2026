@@ -1,11 +1,13 @@
 import { getLocale, getTranslations } from 'next-intl/server'
 import { notFound, redirect } from 'next/navigation'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
+import { BookingPaymentCard } from '@/components/settings/hours/BookingPaymentCard'
 import { CancelDeadlineCard } from '@/components/settings/hours/CancelDeadlineCard'
 import { HolidaysCard, type HolidayItem } from '@/components/settings/hours/HolidaysCard'
 import { HoursCard, type DayView } from '@/components/settings/hours/HoursCard'
 import { HoursHeader } from '@/components/settings/hours/HoursHeader'
 import { StatusReasonsCard } from '@/components/settings/hours/StatusReasonsCard'
+import { loadBookingPayment } from '@/lib/agenda/booking-payment'
 import { loadCancelDeadlineHours } from '@/lib/agenda/late-cancel'
 import { menuCan } from '@/lib/import/access'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
@@ -64,7 +66,10 @@ export default async function HoursPage({
     if (res.error) throw new Error(`Horários: falha ao ler: ${res.error.message}`)
   }
 
-  const cancelDeadlineHours = await loadCancelDeadlineHours(db, org.id)
+  const [cancelDeadlineHours, bookingRule] = await Promise.all([
+    loadCancelDeadlineHours(db, org.id),
+    loadBookingPayment(db, org.id),
+  ])
 
   const [t, th, locale] = await Promise.all([
     getTranslations('hours'),
@@ -147,6 +152,7 @@ export default async function HoursPage({
         />
         {seeReasons ? <StatusReasonsCard reasons={reasons} canEdit={canEdit} /> : null}
         <CancelDeadlineCard hours={cancelDeadlineHours} canEdit={canEdit} />
+        <BookingPaymentCard rule={bookingRule} canEdit={canEdit} />
       </div>
     </ClinicScope>
   )
