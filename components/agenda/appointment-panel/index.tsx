@@ -22,14 +22,26 @@ import { getAppointmentDetail } from '@/lib/agenda/panel-actions'
 import { priceChangeLine } from '@/lib/agenda/changed-price'
 import type { AppointmentDetail } from '@/lib/agenda/detail'
 import { waChatLink } from '@/lib/finance/wa-link'
+import { useNowIso } from '../use-now'
 import { ActionsTab } from './actions-tab'
 import { DeleteDialog, OwnerDialog } from './dialogs'
 import { EditPanel } from './edit-panel'
 import { FinanceTab } from './finance-tab'
+import { FollowingDialog } from './following-dialog'
 import { PackagePanel } from './package-panel'
 import { dayText, endTime, usePanelError } from './shared'
 
-export type Open = 'edit' | 'pay' | 'entry' | 'reopen' | 'sale' | 'package' | 'owner' | 'delete'
+export type Open =
+  | 'edit'
+  | 'pay'
+  | 'entry'
+  | 'reopen'
+  | 'sale'
+  | 'package'
+  | 'owner'
+  | 'delete'
+  | 'followCancel'
+  | 'followShift'
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -51,6 +63,7 @@ export function AppointmentPanel({
   const ts = useTranslations('agenda.status')
   const tc = useTranslations('agenda.charge')
   const ta = useTranslations('agenda')
+  const tb = useTranslations('agenda.bulk')
   const clinic = useRenderedClinic()
   const router = useRouter()
   const errorText = usePanelError()
@@ -61,6 +74,7 @@ export function AppointmentPanel({
   const [version, setVersion] = useState(0)
   const [open, setOpen] = useState<Open | null>(null)
   const [tab, setTab] = useState('actions')
+  const nowIso = useNowIso()
   const reload = useCallback(() => setVersion((v) => v + 1), [])
   const close = () => {
     setOpen(null)
@@ -109,6 +123,31 @@ export function AppointmentPanel({
       onSelect: () => router.push(`/pacientes/${detail.patient.id}`),
     })
   }
+  // 1.42-i: só em marcação de pacote ou plano, Agendada e futura (o banco confere de novo).
+  const inSeries =
+    detail.saleId !== null &&
+    (detail.chargeKind === 'package' || detail.chargeKind === 'plan') &&
+    detail.status === 'scheduled' &&
+    nowIso !== null &&
+    detail.startsAt > nowIso
+  if (inSeries && detail.can.status === 'free') {
+    menu.push({
+      key: 'followCancel',
+      testId: 'follow-cancel',
+      label: tb('followingCancel'),
+      description: tb('followingCancelHint'),
+      onSelect: () => setOpen('followCancel'),
+    })
+  }
+  if (inSeries && detail.can.edit) {
+    menu.push({
+      key: 'followShift',
+      testId: 'follow-shift',
+      label: tb('followingShift'),
+      description: tb('followingShiftHint'),
+      onSelect: () => setOpen('followShift'),
+    })
+  }
   if (detail.can.delete) {
     menu.push({
       key: 'delete',
@@ -153,7 +192,7 @@ export function AppointmentPanel({
             <Badge data-testid="appointment-status">
               {ts(detail.lateCancel ? 'late_cancelled' : detail.status)}
             </Badge>
-            <MoreMenu items={menu} />
+            <MoreMenu items={menu} testId="appointment-more-actions" />
           </div>
 
           <dl className="flex flex-col gap-2 text-sm">
@@ -269,6 +308,14 @@ export function AppointmentPanel({
       ) : null}
       {open === 'package' ? <PackagePanel detail={detail} onClose={close} /> : null}
       {open === 'owner' ? <OwnerDialog detail={detail} onClose={close} /> : null}
+      {open === 'followCancel' || open === 'followShift' ? (
+        <FollowingDialog
+          detail={detail}
+          mode={open === 'followCancel' ? 'cancel' : 'shift'}
+          onClose={() => setOpen(null)}
+          onDone={close}
+        />
+      ) : null}
       {open === 'delete' ? (
         <DeleteDialog detail={detail} onClose={close} onDeleted={onClose} />
       ) : null}

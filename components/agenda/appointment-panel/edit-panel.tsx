@@ -6,6 +6,7 @@
 import { useTranslations } from 'next-intl'
 import { startTransition, useActionState, useCallback, useId, useState } from 'react'
 import { keepValues } from '@/components/forms/keep-values'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import {
@@ -37,6 +38,7 @@ import {
   type AppointmentState,
 } from '@/lib/agenda/schema'
 import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
+import { pickableServices } from '@/lib/agenda/service-options'
 import type { AppointmentStatus } from '@/lib/agenda/slots'
 import { needsReason, type ReasonStatus } from '@/lib/agenda/status-reason'
 import { clockTime } from '@/lib/agenda/view'
@@ -80,6 +82,11 @@ export function EditPanel({
         ? 'courtesy'
         : 'single'
 
+  // 1.42-l: marcação de pacote/plano tem o serviço travado até "Tirar do pacote"; a realizada, sempre.
+  const inPack = original.saleId !== null && ['package', 'plan'].includes(original.chargeKind)
+  const [removed, setRemoved] = useState(false)
+  const [askingRemoval, setAskingRemoval] = useState(false)
+  const serviceLocked = paid || original.status === 'done' || (inPack && !removed)
   const [serviceId, setServiceId] = useState(original.service.id)
   const [picked, setPicked] = useState<string>(originalCharge)
   // O valor digitado e o "Alterar preço" valem para o serviço e o profissional em que foram
@@ -111,6 +118,14 @@ export function EditPanel({
 
   const sameService = serviceId === original.service.id
   const service = options.services.find((s) => s.id === serviceId) ?? null
+  // Avulsa: o vendido avulso, o que o paciente tem em pacote/plano com saldo e o serviço atual.
+  const serviceChoices =
+    original.chargeKind === 'single' || removed
+      ? pickableServices(
+          options.services,
+          new Set([original.service.id, ...original.heldServiceIds]),
+        )
+      : options.services
   // "Continuar no pacote" só vale para o serviço em que a venda foi feita.
   const charge = picked === 'keep' && !sameService ? '' : picked
   // Mesmo avulso (serviço e profissional): o servidor mantém o preço gravado; senão, o de tabela.
@@ -202,20 +217,32 @@ export function EditPanel({
 
         <Field>
           <FieldLabel htmlFor={`${formId}-service`}>{tf('service')}</FieldLabel>
-          {paid ? <input type="hidden" name="service_id" value={serviceId} /> : null}
+          {serviceLocked ? <input type="hidden" name="service_id" value={serviceId} /> : null}
           <NativeSelect
             id={`${formId}-service`}
-            name={paid ? undefined : 'service_id'}
+            name={serviceLocked ? undefined : 'service_id'}
             value={serviceId}
-            disabled={paid}
+            disabled={serviceLocked}
+            data-testid={serviceLocked ? 'service-locked' : undefined}
             onChange={(e) => setServiceId(e.target.value)}
           >
-            {options.services.map((s) => (
+            {serviceChoices.map((s) => (
               <NativeSelectOption key={s.id} value={s.id}>
                 {s.name}
               </NativeSelectOption>
             ))}
           </NativeSelect>
+          {inPack && !removed && !paid && original.status !== 'done' ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="self-start max-desk:min-h-11"
+              data-testid="remove-from-package"
+              onClick={() => setAskingRemoval(true)}
+            >
+              {tp('removeFromPackage')}
+            </Button>
+          ) : null}
         </Field>
 
         {paid ? (
@@ -247,7 +274,7 @@ export function EditPanel({
               noteError: fieldError('price_note') ?? null,
             }}
             keep={
-              (original.saleId || pendingCharge) && sameService
+              (original.saleId || pendingCharge) && sameService && !removed
                 ? pendingCharge
                   ? { title: tf('charge.pending'), hint: tf('charge.pendingHint') }
                   : { title: t('keep'), hint: t('keepHint') }
@@ -389,6 +416,19 @@ export function EditPanel({
             setReason(choice)
             setAsking(null)
           }}
+        />
+      ) : null}
+      {askingRemoval ? (
+        <ConfirmDialog
+          title={tp('removeFromPackage')}
+          description={tp('removeFromPackageConfirm', { name: original.service.name })}
+          confirmLabel={tp('removeFromPackageAction')}
+          onConfirm={() => {
+            setRemoved(true)
+            setPicked('')
+            setAskingRemoval(false)
+          }}
+          onClose={() => setAskingRemoval(false)}
         />
       ) : null}
       {asked ? (

@@ -30,6 +30,7 @@ import { getSalePanelData, updateSaleDetails, type SalePanelResult } from '@/lib
 import { saleNumbers } from '@/lib/sales/sale-numbers'
 import { AdjustSaleDialog } from './adjust-sale-dialog'
 import { CancelSaleDialog } from './cancel-sale-dialog'
+import { RemoveAppointmentsButton } from './remove-appointments-button'
 import { RenewPlanButton } from './renew-plan-button'
 import type { SalesRow } from './sales-table'
 
@@ -366,6 +367,9 @@ export function SalePanel({
                   {t('panel.newAppointment')}
                 </Button>
               ) : null}
+              {cancelled ? null : (
+                <RemoveAppointmentsButton saleId={sale.saleId} version={reload} onDone={refresh} />
+              )}
             </TabsContent>
 
             <TabsContent value="payments" className="flex flex-col gap-2 pt-2">

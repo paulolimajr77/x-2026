@@ -24,6 +24,7 @@ export function ConfirmDialog({
   onConfirm,
   onClose,
   pending = false,
+  confirmDisabled = false,
   error = null,
   testId = 'confirm-dialog',
   returnFocusLabel,
@@ -37,6 +38,8 @@ export function ConfirmDialog({
   onConfirm: () => void
   onClose: () => void
   pending?: boolean
+  /** Trava só o botão da ação (por exemplo, motivo ainda não escolhido); "Cancelar" segue livre. */
+  confirmDisabled?: boolean
   error?: string | null
   testId?: string
   /**
@@ -81,7 +84,7 @@ export function ConfirmDialog({
             type="button"
             variant="destructive"
             onClick={onConfirm}
-            disabled={pending}
+            disabled={pending || confirmDisabled}
             data-testid={`${testId}-yes`}
           >
             {confirmLabel}

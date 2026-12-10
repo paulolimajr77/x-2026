@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
 import * as account from '@/lib/account/actions'
+import * as agendaBulk from '@/lib/agenda/bulk-actions'
 import * as agendaEdit from '@/lib/agenda/edit-actions'
 import * as agendaPanel from '@/lib/agenda/panel-actions'
 import * as agendaSale from '@/lib/agenda/sale-link-actions'
@@ -94,6 +95,26 @@ const PROTECTED: Record<string, Record<string, Call>> = {
   'lib/account/actions.ts': {
     saveMyMembershipPrefs: (o) =>
       account.saveMyMembershipPrefs(o, ID, ANY, form({ agendaColor: 'blue' })),
+  },
+  'lib/agenda/bulk-actions.ts': {
+    bulkUpdateAppointments: (o) =>
+      agendaBulk.bulkUpdateAppointments(o, {
+        action: 'delete',
+        items: [{ id: ID, seenUpdatedAt: '2027-03-01T09:00:00.123456+00:00' }],
+      }),
+    getFollowingAppointments: (o) => agendaBulk.getFollowingAppointments(o, ID),
+    cancelFollowingAppointments: (o) =>
+      agendaBulk.cancelFollowingAppointments(o, ID, '2027-03-01T09:00:00.123456+00:00', {
+        reasonId: ID,
+        note: '',
+      }),
+    shiftFollowingAppointments: (o) =>
+      agendaBulk.shiftFollowingAppointments(o, ID, '2027-03-01T09:00:00.123456+00:00', {
+        time: '10:00',
+      }),
+    checkFollowingShift: (o) => agendaBulk.checkFollowingShift(o, ID, { time: '10:00' }),
+    getSaleFutureAppointments: (o) => agendaBulk.getSaleFutureAppointments(o, ID),
+    removeSaleFutureAppointments: (o) => agendaBulk.removeSaleFutureAppointments(o, ID),
   },
   'lib/agenda/edit-actions.ts': {
     updateAppointment: (o) => agendaEdit.updateAppointment(o, ID, ANY, form()),

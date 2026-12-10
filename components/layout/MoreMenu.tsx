@@ -17,13 +17,14 @@ export type MoreMenuItem = {
   description: string
   href?: string
   onSelect?: () => void
+  testId?: string
 }
 
 /**
  * Botão "…" com as ações usadas de vez em quando, cada uma com nome e explicação. Sem itens,
  * não desenha nada. Esc e clique fora fecham, e o foco volta ao botão.
  */
-export function MoreMenu({ items }: { items: MoreMenuItem[] }) {
+export function MoreMenu({ items, testId }: { items: MoreMenuItem[]; testId?: string }) {
   const t = useTranslations('shell')
   const triggerRef = useRef<HTMLButtonElement>(null)
   // A ação escolhida só roda depois que o menu fechou e o foco voltou ao botão: assim um
@@ -35,7 +36,13 @@ export function MoreMenu({ items }: { items: MoreMenuItem[] }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button ref={triggerRef} variant="outline" size="icon" aria-label={t('moreActions')}>
+        <Button
+          ref={triggerRef}
+          variant="outline"
+          size="icon"
+          aria-label={t('moreActions')}
+          data-testid={testId}
+        >
           <EllipsisIcon aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
@@ -67,6 +74,7 @@ export function MoreMenu({ items }: { items: MoreMenuItem[] }) {
                 pending.current = item.onSelect
               }}
               className="items-start"
+              data-testid={item.testId}
             >
               {item.href ? <Link href={item.href}>{content}</Link> : content}
             </DropdownMenuItem>

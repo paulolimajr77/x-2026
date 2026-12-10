@@ -18,6 +18,7 @@ import type { PermissionGrant } from '@/lib/permissions/check'
 import type { SalePerson } from '@/lib/sales/read'
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import type { PriceChange } from './changed-price'
+import { heldServiceIds } from './held-services'
 import { loadCancelDeadlineHours } from './late-cancel'
 import { localParts } from './range'
 import type { ChargeKind } from './read'
@@ -103,6 +104,8 @@ export type AppointmentDetail = {
     bookWithoutPayment: boolean
   }
   editOptions: ScheduleOptions | null
+  /** Serviços que o paciente tem em pacote/plano ativo com saldo (1.42-l); vazio para quem não edita. */
+  heldServiceIds: string[]
   /** Para os painéis do lançamento; nulo para quem não mexe nele. */
   finance: { categories: CategoryOption[]; methods: MethodOption[] } | null
 }
@@ -158,6 +161,16 @@ function fail(what: string, error: { message: string }): never {
 /** O que o atendimento já usa continua na lista, mesmo inativo ou arquivado. */
 const including = <T extends { id: string }>(list: T[], item: T) =>
   list.some((x) => x.id === item.id) ? list : [...list, item]
+
+async function readHeldServiceIds(
+  db: AppSupabaseClient,
+  orgId: string,
+  patientId: string,
+): Promise<string[]> {
+  const held = await heldServiceIds(db, orgId, patientId)
+  if (held.error) fail(held.what, held.error)
+  return held.ids
+}
 
 /** Nulo = o atendimento não existe para quem pergunta (outra clínica ou fora do alcance). */
 export async function loadAppointmentDetail(
@@ -310,6 +323,8 @@ export async function loadAppointmentDetail(
       durationMin: serviceRow?.duration_min ?? row.duration_min,
       singlePriceCents: null,
       packageOnly: false,
+      // O serviço da própria marcação fica na lista de qualquer jeito (o painel o inclui).
+      sellsSingle: false,
       professionalIds: null,
     }),
     professionals: including(options.professionals, {
@@ -414,6 +429,7 @@ export async function loadAppointmentDetail(
       bookWithoutPayment: grants.has('agenda.book_without_payment'),
     },
     editOptions,
+    heldServiceIds: editOptions ? await readHeldServiceIds(db, org.id, row.patient_id) : [],
     finance,
   }
 }

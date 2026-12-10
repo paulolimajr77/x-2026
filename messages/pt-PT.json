@@ -2101,7 +2101,18 @@
       "printedAt": "Impresso em {when}",
       "status_sale_no_charge": "Sem cobrança",
       "status_late_cancelled": "Desmarcado fora do prazo",
-      "status_entry_cancelled": "Cancelado"
+      "status_entry_cancelled": "Cancelado",
+      "bulk": {
+        "selectAllFuture": "Selecionar todas as futuras",
+        "selectRow": "Selecionar a marcação",
+        "selected": "{count} selecionadas",
+        "cancel": "Desmarcar",
+        "delete": "Excluir",
+        "deleteConfirm": "Excluir {count} marcações? As sessões de pacote ou plano voltam ao saldo.",
+        "deleteAction": "Excluir",
+        "cancelConfirm": "Desmarcar {count} marcações?",
+        "cancelAction": "Desmarcar"
+      }
     },
     "return": {
       "breadcrumb": "Atendimento / Pacientes / Precisam de retorno",
@@ -2574,6 +2585,11 @@
         "chargeAlreadyPaid": "A cobrança desta marcação já foi paga: não muda e a marcação não se elimina. Para alterar, volte o movimento a pendente.",
         "appointmentChanged": "A marcação mudou enquanto o ecrã estava aberto. Feche e abra novamente.",
         "appointmentNotFound": "Marcação não encontrada. Recarregue a página.",
+        "bulkNotScheduled": "Só entram nesta ação marcações agendadas e futuras. Atualize o ecrã.",
+        "tooManyItems": "São marcações a mais de uma só vez (no máximo 1.000).",
+        "serviceNotAllowed": "Este serviço não é vendido avulso e o paciente não tem pacote ou plano com saldo dele.",
+        "doneServiceLocked": "O serviço de uma marcação realizada não muda.",
+        "notInSale": "Esta marcação não faz parte de um pacote ou plano.",
         "patientNotVisible": "Este profissional não tem acesso a este paciente.",
         "patientArchived": "Este paciente foi excluído (arquivado). Não é possível marcar nem reabrir marcações para ele.",
         "singleNotSold": "Este serviço não é vendido avulso: use um pacote ou cortesia.",
@@ -2754,7 +2770,10 @@
         "full": "Valor",
         "deposit": "Sinal",
         "balance": "Restante"
-      }
+      },
+      "removeFromPackage": "Tirar do pacote",
+      "removeFromPackageConfirm": "Volta 1 sessão ao saldo do {name}. A marcação passa a avulsa: escolha a cobrança.",
+      "removeFromPackageAction": "Tirar do pacote"
     },
     "cardHint": "Abrir a marcação",
     "blocks": {
@@ -2894,7 +2913,24 @@
       "loading": "A carregar a marcação…",
       "loadError": "Não foi possível carregar a marcação."
     },
-    "duration": "{hours, plural, =0 {} other {# h }}{minutes, plural, =0 {} other {# min}}"
+    "duration": "{hours, plural, =0 {} other {# h }}{minutes, plural, =0 {} other {# min}}",
+    "bulk": {
+      "moreActions": "Mais ações",
+      "followingCancel": "Desmarcar esta e as seguintes",
+      "followingCancelHint": "Desmarca esta marcação e as próximas da mesma venda; as sessões voltam ao saldo.",
+      "followingShift": "Mudar hora ou profissional desta e das seguintes",
+      "followingShiftHint": "Troca a hora ou o profissional desta marcação e das próximas da mesma venda, mantendo os dias.",
+      "cancelConfirm": "Desmarcar {count} marcações, de {from} a {to}? As sessões voltam ao saldo do plano.",
+      "cancelAction": "Desmarcar",
+      "shiftConfirm": "Mudar {count} marcações, de {from} a {to}?",
+      "shiftBusy": "{busy} ficam em horário ocupado ou fechado.",
+      "shiftAction": "Mudar",
+      "loading": "Contando as marcações…",
+      "none": "Não há marcações agendadas a partir desta.",
+      "time": "Nova hora",
+      "professional": "Profissional",
+      "keepProfessional": "Manter o profissional"
+    }
   },
   "finance": {
     "breadcrumb": "Financeiro",
@@ -3459,7 +3495,10 @@
         "option": "{sessions} sessões · {total}",
         "other": "Outra quantidade",
         "outsidePack": "Valor pela tabela de faixas (fora do pack)"
-      }
+      },
+      "removeAppointments": "Tirar as marcações futuras ({count})",
+      "removeAppointmentsConfirm": "Tirar {count} marcações desta venda? As sessões voltam ao saldo; a cobrança não muda.",
+      "removeAppointmentsAction": "Tirar"
     },
     "errors": {
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",

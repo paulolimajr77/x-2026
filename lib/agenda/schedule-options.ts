@@ -22,6 +22,8 @@ export type ScheduleService = {
   singlePriceCents: number | null
   /** Vende-se só em pacote ou plano (sem avulso): sem venda, o Agendar avisa e oferece vender (1.10c). */
   packageOnly: boolean
+  /** Vende-se avulso (1.42-l): decide a lista de serviço da marcação avulsa. */
+  sellsSingle: boolean
   /** Quem faz o serviço (1.10d); nulo = todos os profissionais. */
   professionalIds: string[] | null
 }
@@ -165,6 +167,7 @@ export async function loadScheduleOptions(
       singlePriceCents:
         s.sells_single && s.single_price_cents !== null ? Number(s.single_price_cents) : null,
       packageOnly: (s.sells_package || s.sells_plan) && !s.sells_single,
+      sellsSingle: s.sells_single,
       professionalIds: professionalIdsOf(listed, s.id),
     })),
     professionals,
