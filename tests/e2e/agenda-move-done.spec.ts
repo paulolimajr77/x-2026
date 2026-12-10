@@ -102,6 +102,10 @@ test('arrastar o Realizado não muda o horário; arrastar o Agendado muda', asyn
   await page.waitForTimeout(800)
   expect(await startsAt(DONE)).toBe('2027-03-15T09:00:00.000Z')
   await expect(page.getByTestId('agenda-notice')).toHaveCount(0)
+  // A tela nem tenta mover: sem a trava dela o servidor recusaria e este erro apareceria.
+  await expect(page.getByTestId('agenda-move-error')).toHaveCount(0)
+  // Soltar sobre a grade abre o Agendar naquele horário (comportamento de todo cartão fixo): fecha.
+  await page.keyboard.press('Escape')
 
   // Controle: o Agendado, no mesmo dia, move duas horas para baixo.
   await dragCard(page, 'Marta Agendada', 128)
