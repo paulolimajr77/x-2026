@@ -59,7 +59,7 @@ test.beforeAll(async () => {
     `insert into public.appointments (id, organization_id, patient_id, service_id,
        professional_user_id, starts_at, duration_min, charge_kind, price_cents, status) values
        ($1, $3, $4, $5, $6, '2027-03-15T09:00:00Z', 60, 'single', 6000, 'done'),
-       ($2, $3, $7, $5, $6, '2027-03-15T13:00:00Z', 60, 'single', 6000, 'scheduled')`,
+       ($2, $3, $7, $5, $6, '2027-03-15T11:00:00Z', 60, 'single', 6000, 'scheduled')`,
     [DONE, OPEN, ORG, PATIENT_DONE, SERVICE, PAULO.userId, PATIENT_OPEN],
   )
 })
@@ -81,6 +81,7 @@ const startsAt = (id: string) =>
 
 async function dragCard(page: Page, name: string, dy: number) {
   const card = page.getByTestId('appointment-card').filter({ hasText: name })
+  await card.scrollIntoViewIfNeeded()
   const box = (await card.boundingBox())!
   const x = box.x + box.width / 2
   const y = box.y + 12
@@ -105,7 +106,7 @@ test('arrastar o Realizado não muda o horário; arrastar o Agendado muda', asyn
   // Controle: o Agendado, no mesmo dia, move duas horas para baixo.
   await dragCard(page, 'Marta Agendada', 128)
   await expect(page.getByTestId('agenda-notice')).toHaveText(ptPT.agenda.move.moved)
-  expect(await startsAt(OPEN)).toBe('2027-03-15T15:00:00.000Z')
+  expect(await startsAt(OPEN)).toBe('2027-03-15T13:00:00.000Z')
 })
 
 test('em 440 px o cartão Realizado também não se move', async ({ page }) => {
