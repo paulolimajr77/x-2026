@@ -46,10 +46,21 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['waive_not_allowed', 'waiveNotAllowed'],
   ['late_reschedule_needs_choice', 'lateRescheduleNeedsChoice'],
   ['invalid_waiver_note', 'invalidWaiverNote'],
+  // Marcar só com pagamento (1.35). payment_pending_locked antes de payment_pending (um contém o outro).
+  ['payment_pending_locked', 'paymentPendingLocked'],
+  ['payment_pending', 'paymentPending'],
+  ['payment_required', 'paymentRequired'],
+  ['pending_charge_needs_exception', 'pendingChargeNeedsException'],
+  ['invalid_payment_method', 'invalidPaymentMethod'],
+  ['invalid_payment_note', 'invalidPaymentNote'],
+  ['payment_not_received', 'paymentNotReceived'],
 ]
 
 export function dbKey(error: DbError, orgId: string): string {
   for (const [needle, key] of DB_ERRORS) if (error.message.includes(needle)) return key
+  // "Marcar sem pagamento" sem a permissão (1.35): o banco responde exatamente not_allowed.
+  if (error.code === '42501' && error.message === 'not_allowed')
+    return 'bookWithoutPaymentNotAllowed'
   if (error.code === '42501') return 'forbidden'
   if (error.code === '23503') return 'invalidReference'
   logError(new Error(`agenda: ${error.code ?? ''} ${error.message}`), { route: 'agenda', orgId })

@@ -3,13 +3,13 @@
 // excluir.
 import { getTranslations } from 'next-intl/server'
 import { z } from 'zod'
-import { getMyPermissions } from '@/lib/auth/guards'
+import { checkPermission, getMyPermissions } from '@/lib/auth/guards'
 import { logError } from '@/lib/observability/log-error'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import { allowed, dbKey, done, INSTANT, no, writing, type PanelResult } from './action-helpers'
 import { loadAppointmentDetail, type AppointmentDetail } from './detail'
-import { APPOINTMENT_STATUSES, cancelChoiceSchema } from './schema'
+import { cancelChoiceSchema, PICKABLE_STATUSES } from './schema'
 import { cleanNote, needsReason } from './status-reason'
 
 /** O que o painel mostra. Só lê. */
@@ -60,7 +60,7 @@ export async function setAppointmentStatus(
     z.uuid().safeParse(appointmentId).success,
   )
   if (ctx.refusal !== null) return no(ctx.refusal)
-  if (!(APPOINTMENT_STATUSES as readonly string[]).includes(status)) return no('invalidValue')
+  if (!(PICKABLE_STATUSES as readonly string[]).includes(status)) return no('invalidValue')
   let reasonId: string | null = null
   let note: string | null = null
   if (needsReason(status)) {
@@ -86,6 +86,43 @@ export async function setAppointmentStatus(
     p_waiver_note: choice.data.waiverNote,
   })
   return error ? no(dbKey(error, ctx.org.id)) : done()
+}
+
+const withoutPaymentNote = z.string().trim().min(5).max(200)
+
+/**
+ * "Confirmar sem pagamento" (1.35): a pré-marcação vira Agendada pela exceção. Só com a permissão
+ * "Marcar sem pagamento" e a justificativa (5 a 200); o banco confere de novo e grava quem usou.
+ * Recebendo o sinal (ou o cheio) pelo "Receber", é o banco que confirma, sem esta ação.
+ */
+export async function confirmWithoutPayment(
+  renderedOrgId: string,
+  appointmentId: string,
+  seenUpdatedAt: string,
+  note: string,
+): Promise<PanelResult> {
+  const ctx = await writing(
+    await getOrgForWrite(renderedOrgId),
+    'agenda.change_status',
+    z.uuid().safeParse(appointmentId).success,
+  )
+  if (ctx.refusal !== null) return no(ctx.refusal)
+  if (!INSTANT.test(seenUpdatedAt)) return no('appointmentChanged')
+  const parsed = withoutPaymentNote.safeParse(note)
+  if (!parsed.success) return no('invalidPaymentNote')
+  if (!(await checkPermission('agenda.book_without_payment')).allowed) {
+    return no('bookWithoutPaymentNotAllowed')
+  }
+  const { data, error } = await ctx.client
+    .from('appointments')
+    .update({ status: 'scheduled', booked_without_payment_note: parsed.data })
+    .eq('id', appointmentId)
+    .eq('organization_id', ctx.org.id)
+    .eq('status', 'pending_payment')
+    .eq('updated_at', seenUpdatedAt)
+    .select('id')
+  if (error) return no(dbKey(error, ctx.org.id))
+  return data?.length === 1 ? done() : no('appointmentChanged')
 }
 
 const reasonChange = z.object({ appointmentId: z.string(), reasonId: z.string(), note: z.string() })

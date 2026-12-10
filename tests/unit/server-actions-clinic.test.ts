@@ -106,6 +106,8 @@ const PROTECTED: Record<string, Record<string, Call>> = {
       agendaPanel.changeAppointmentStatusReason(o, { appointmentId: ID, reasonId: ID, note: '' }),
     setAppointmentSalesOwner: (o) => agendaPanel.setAppointmentSalesOwner(o, ID, ANY, null),
     deleteAppointment: (o) => agendaPanel.deleteAppointment(o, ID, ANY),
+    confirmWithoutPayment: (o) =>
+      agendaPanel.confirmWithoutPayment(o, ID, ANY, 'Combinado com a gerência'),
   },
   'lib/agenda/sale-link-actions.ts': {
     getAppointmentSaleOptions: (o) => agendaSale.getAppointmentSaleOptions(o, ID),
@@ -147,6 +149,8 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     saveBusinessHours: (o) => hours.saveBusinessHours(o, ANY, form()),
     confirmBusinessHours: (o) => hours.confirmBusinessHours(o),
     setCancelDeadline: (o) => hours.setCancelDeadline(o, 24),
+    setBookingPayment: (o) =>
+      hours.setBookingPayment(o, { mode: 'off', percent: null, holdMinutes: 120, forfeit: 'full' }),
     addCustomHoliday: (o) =>
       hours.addCustomHoliday(o, ANY, form({ name: 'Dia da casa', day: '3', month: '5' })),
     deleteCustomHoliday: (o) => hours.deleteCustomHoliday(o, ID),

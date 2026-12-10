@@ -9,7 +9,16 @@ import { cleanNote, needsReason } from './status-reason'
 
 /** 'pending' = "Cobrança a definir" (1.10c): sem preço nem venda; resolve-se no painel. */
 export const CHARGE_KINDS = ['single', 'courtesy', 'package', 'plan', 'pending'] as const
-export const APPOINTMENT_STATUSES = ['scheduled', 'done', 'cancelled', 'no_show'] as const
+/** Todas as situações do banco. 'pending_payment' = Aguardando pagamento (1.35): nasce e sai só pelo banco. */
+export const APPOINTMENT_STATUSES = [
+  'scheduled',
+  'pending_payment',
+  'done',
+  'cancelled',
+  'no_show',
+] as const
+/** As que uma tela pode pedir: quem decide Agendado ou Aguardando pagamento é o banco (1.35). */
+export const PICKABLE_STATUSES = ['scheduled', 'done', 'cancelled', 'no_show'] as const
 
 export const NOTES_MAX = 1000
 export const DURATION_MIN = 5
@@ -35,12 +44,16 @@ export const appointmentSchema = z
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
     durationMin: z.number().int().min(DURATION_MIN).max(DURATION_MAX),
     roomId: uuid.nullable(),
-    initialStatus: z.enum(APPOINTMENT_STATUSES),
+    initialStatus: z.enum(PICKABLE_STATUSES),
     /** Motivo e observação: só em Falta e Desmarcado (1.27). */
     statusReasonId: uuid.nullable(),
     statusNote: z.string().nullable(),
     notes: z.string().max(NOTES_MAX).nullable(),
     salesOwnerId: uuid.nullable(),
+    /** "Receber agora" (1.35): a forma de pagamento do sinal (ou do valor cheio) recebido ao marcar. */
+    paidNowMethod: z.string().max(40).optional(),
+    /** "Marcar sem pagamento" (1.35): a justificativa; o banco exige a permissão e grava quem. */
+    withoutPaymentNote: z.string().min(5).max(200).optional(),
     /** "Agendar mesmo assim": os avisos do horário já foram vistos. */
     confirmIssues: z.boolean(),
   })
@@ -50,6 +63,9 @@ export const appointmentSchema = z
     }
     if (needsReason(value.initialStatus) && !value.statusReasonId) {
       ctx.addIssue({ code: 'custom', path: ['statusReasonId'], message: 'pickReason' })
+    }
+    if (value.paidNowMethod && value.withoutPaymentNote) {
+      ctx.addIssue({ code: 'custom', path: ['paymentChoice'], message: 'paymentChoice' })
     }
   })
 
@@ -87,6 +103,9 @@ const FIELD_ERRORS: Record<string, [string, string]> = {
   requestedBy: ['requested_by', 'cancelRequesterRequired'],
   waiverNote: ['waiver_note', 'invalidWaiverNote'],
   rescheduleReasonId: ['reschedule_reason', 'pickReason'],
+  paidNowMethod: ['paid_now', 'invalidPaymentMethod'],
+  withoutPaymentNote: ['without_payment_note', 'invalidPaymentNote'],
+  paymentChoice: ['without_payment_note', 'paymentChoiceConflict'],
 }
 
 export function readAppointmentForm(
@@ -119,6 +138,9 @@ export function readAppointmentForm(
     ...reason,
     notes: text('notes') || null,
     salesOwnerId: text('sales_owner_id') || null,
+    paidNowMethod: text('paid_now_method') || undefined,
+    // Preenchido mas fora de 5 a 200 caracteres: o esquema recusa (não vira "sem justificativa").
+    withoutPaymentNote: text('without_payment_note') || undefined,
     confirmIssues: text('confirm_issues') === '1',
   })
   if (parsed.success) return { ok: true, value: parsed.data }

@@ -28,6 +28,7 @@ type NullableArgs = {
   save_role: 'p_role_id' // 20261202001650_role_audience.sql:211
   save_service: 'p_expected_updated_at' // 20261208002400_onda1_fixes_c.sql:76 (tem DEFAULT; serviço novo manda null)
   set_appointment_status: 'p_reason_id' | 'p_note' | 'p_requested_by' | 'p_waiver_note' // 20261208003320_late_cancel.sql (os dois últimos têm DEFAULT; a tela manda null fora de Desmarcado)
+  set_booking_payment: 'p_percent' // 20261208003330_payment_required.sql (só vale no modo Sinal; nos outros vai null)
   set_my_membership_prefs: 'p_agenda_color' | 'p_agenda_default_view' // 20261202000800_my_profile.sql:264
   set_patient_next_contact: 'p_day' // 20261208000400_return_queue.sql:205
   team_add_invited: 'p_job_title' | 'p_message' // 20261202001150_team_admin_only.sql:123

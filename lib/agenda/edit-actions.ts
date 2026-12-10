@@ -159,6 +159,8 @@ export async function updateAppointment(
 
   // Trocar para Falta ou Desmarcado pede o motivo; sem trocar, o que está gravado fica.
   const statusChanged = input.status !== current.status
+  // Aguardando pagamento é do banco: a tela não manda uma marcação para lá (1.35).
+  if (statusChanged && input.status === 'pending_payment') return refuse('invalidStatus')
   if (statusChanged && needsReason(input.status) && !input.statusReasonId) {
     return refuse('review', { fieldErrors: { reason: 'pickReason' } })
   }

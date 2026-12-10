@@ -8,7 +8,8 @@ import {
   type EffectiveHoliday,
 } from '@/lib/clinic/holidays'
 
-export type AppointmentStatus = 'scheduled' | 'done' | 'cancelled' | 'no_show'
+/** 'pending_payment' = Aguardando pagamento (1.35): guarda o horário como o Agendado. */
+export type AppointmentStatus = 'scheduled' | 'pending_payment' | 'done' | 'cancelled' | 'no_show'
 
 export type SlotIssue =
   'clinic_closed' | 'holiday' | 'outside_hours' | 'professional_busy' | 'blocked'
