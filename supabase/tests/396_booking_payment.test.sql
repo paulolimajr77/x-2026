@@ -13,7 +13,7 @@
 -- sobre marcação já existente é um update de status + booked_without_payment_note na tabela.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste. O relógio é o do banco (now() fixa na transação).
 begin;
-select plan(150);
+select plan(152);
 -- As vendas semeadas aqui são "vendas antigas" (sem pack); a regra do pack é do 392.
 alter table public.sales disable trigger sales_check_pack;
 
@@ -638,6 +638,21 @@ select lives_ok(pg_temp.book_sql('ex1c', 5, '{}', 'a', 'a2', 'a1', 'single', nul
   'vencida: o horário da sala fica livre para outra marcação');
 select is(pg_temp.q(format('select public.expire_payment_holds_for(%L)', pg_temp.org('a'))), '0',
   'expirar de novo não faz nada (nada vencido sobrou)');
+
+-- O cron varre todas as clínicas: uma sem o motivo de sistema é pulada, não derruba a rodada das outras.
+reset role;
+update public.appointments set payment_hold_until = now() - interval '1 minute'
+ where client_request_id = pg_temp.id('keep');
+alter table public.appointment_status_reasons disable trigger zz_guard_immutable_keys;
+update public.appointment_status_reasons set system_key = null
+ where organization_id = pg_temp.org('a') and system_key = 'payment_expired';
+select lives_ok('select app.expire_payment_holds()', 'sem o motivo de sistema, o cron não falha (pula a clínica)');
+update public.appointment_status_reasons set system_key = 'payment_expired'
+ where organization_id = pg_temp.org('a') and system_key is null and label like 'Pagamento não confirmado a tempo%';
+alter table public.appointment_status_reasons enable trigger zz_guard_immutable_keys;
+set local role authenticated;
+select pg_temp.act_as('01');
+select is(pg_temp.col('keep', 'status'), 'pending_payment', 'a clínica sem o motivo ficou como estava');
 
 -- ---------------------------------------------------------------------------
 -- Desmarcar fora do prazo (1.34) com sinal: o administrador escolhe o que se perde

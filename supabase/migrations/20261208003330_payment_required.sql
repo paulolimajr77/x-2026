@@ -854,9 +854,8 @@ begin
     select r.id into v_reason
       from public.appointment_status_reasons r
      where r.organization_id = v_a.organization_id and r.system_key = 'payment_expired';
-    if v_reason is null then
-      raise exception using errcode = '22023', message = 'payment_expired_reason_missing';
-    end if;
+    -- Clínica sem o motivo de sistema: pula, para não derrubar a rodada das outras (o cron varre todas).
+    continue when v_reason is null;
     insert into app.payment_system_tokens (appointment_id, txid) values (v_a.id, txid_current())
     on conflict do nothing;
     update public.appointments a
