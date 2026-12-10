@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import {
   cancelFollowingAppointments,
+  checkFollowingShift,
   getFollowingAppointments,
   shiftFollowingAppointments,
 } from '@/lib/agenda/bulk-actions'
@@ -39,6 +40,7 @@ export function FollowingDialog({
   const [reasonId, setReasonId] = useState('')
   const [time, setTime] = useState('')
   const [professionalId, setProfessionalId] = useState('')
+  const [busy, setBusy] = useState(0)
   const [found, setFound] = useState<Count | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, start] = useTransition()
@@ -56,6 +58,23 @@ export function FollowingDialog({
       stale = true
     }
   }, [clinic, detail.id])
+
+  useEffect(() => {
+    if (cancelling || (!time && !professionalId)) return
+    let stale = false
+    checkFollowingShift(clinic, detail.id, {
+      time: time || null,
+      professionalId: professionalId || null,
+    })
+      .then((r) => (r.ok ? r.busy : 0))
+      .catch(() => 0)
+      .then((next) => {
+        if (!stale) setBusy(next)
+      })
+    return () => {
+      stale = true
+    }
+  }, [cancelling, clinic, detail.id, time, professionalId])
 
   const ready = found !== null && found.error === null && found.count > 0
   const filled = cancelling ? reasonId !== '' : time !== '' || professionalId !== ''
@@ -127,6 +146,11 @@ export function FollowingDialog({
               ))}
             </NativeSelect>
           </Field>
+          {busy > 0 && (time !== '' || professionalId !== '') && (
+            <p role="status" className="text-sm text-amber-700" data-testid="follow-busy">
+              {t('shiftBusy', { busy })}
+            </p>
+          )}
         </div>
       )}
     </ConfirmDialog>

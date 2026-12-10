@@ -112,6 +112,7 @@ const PROTECTED: Record<string, Record<string, Call>> = {
       agendaBulk.shiftFollowingAppointments(o, ID, '2027-03-01T09:00:00.123456+00:00', {
         time: '10:00',
       }),
+    checkFollowingShift: (o) => agendaBulk.checkFollowingShift(o, ID, { time: '10:00' }),
     getSaleFutureAppointments: (o) => agendaBulk.getSaleFutureAppointments(o, ID),
     removeSaleFutureAppointments: (o) => agendaBulk.removeSaleFutureAppointments(o, ID),
   },

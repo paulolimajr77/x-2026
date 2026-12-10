@@ -7,7 +7,10 @@ import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { dbKey, done, INSTANT, no, writing, type PanelResult } from './action-helpers'
 import { localParts } from './range'
+import { loadSlotContext } from './slot-context'
+import { slotIssues } from './slots'
 import { cleanNote } from './status-reason'
+import { toUtc } from './time'
 
 const MAX_ITEMS = 1000
 const PERMISSION = {
@@ -102,6 +105,9 @@ type Found = {
   sale_id: string | null
   status: string
   starts_at: string
+  ends_at: string
+  service_id: string
+  professional_user_id: string
   updated_at: string
 }
 
@@ -113,7 +119,7 @@ async function readFollowing(
 ): Promise<{ error: string | null; current: Found | null; rows: Found[] }> {
   const found = await client
     .from('appointments')
-    .select('id, sale_id, status, starts_at, updated_at')
+    .select('id, sale_id, status, starts_at, ends_at, service_id, professional_user_id, updated_at')
     .eq('organization_id', orgId)
     .eq('id', appointmentId)
     .maybeSingle()
@@ -123,7 +129,7 @@ async function readFollowing(
   if (!current.sale_id) return { error: 'notInSale', current, rows: [] }
   const list = await client
     .from('appointments')
-    .select('id, sale_id, status, starts_at, updated_at')
+    .select('id, sale_id, status, starts_at, ends_at, service_id, professional_user_id, updated_at')
     .eq('organization_id', orgId)
     .eq('sale_id', current.sale_id)
     .eq('status', 'scheduled')
@@ -223,6 +229,55 @@ export async function shiftFollowingAppointments(
   const lot = await followingLot(ctx.client, ctx.org.id, appointmentId, seenUpdatedAt)
   if (lot.error !== null) return no(lot.error)
   return callBulk(ctx.client, ctx.org.id, { action: 'shift', items: lot.items, ...parsed.data })
+}
+
+/** Aviso da janela "Mudar desta e das seguintes": quantas ficam em horário ocupado ou fechado. */
+export async function checkFollowingShift(
+  renderedOrgId: string,
+  appointmentId: string,
+  change: { time?: string | null; professionalId?: string | null },
+): Promise<{ ok: boolean; error: string | null; busy: number }> {
+  const none = (error: string) => ({ ok: false, error, busy: 0 })
+  const ctx = await writing(
+    await getOrgForWrite(renderedOrgId),
+    'agenda.edit',
+    z.uuid().safeParse(appointmentId).success,
+  )
+  if (ctx.refusal !== null) return none(ctx.refusal)
+  const parsed = shiftSchema.safeParse(change)
+  if (!parsed.success) return none('invalidValue')
+  const { time, professionalId } = parsed.data
+  const read = await readFollowing(ctx.client, ctx.org.id, appointmentId)
+  if (read.error !== null) return none(read.error)
+  const first = read.rows[0]
+  if (!first) return { ok: true, error: null, busy: 0 }
+  const tz = ctx.org.timezone
+  const starts = read.rows.map((row) =>
+    time ? toUtc(localParts(new Date(row.starts_at), tz).day, time, tz) : new Date(row.starts_at),
+  )
+  // shortcut: o contexto vem do serviço da primeira marcação, serve para venda de um serviço só.
+  const loaded = await loadSlotContext(ctx.client, ctx.org, {
+    serviceId: first.service_id,
+    professionalIds: professionalId
+      ? [professionalId]
+      : read.rows.map((r) => r.professional_user_id),
+    starts,
+    excludeAppointmentId: read.rows.map((row) => row.id),
+  })
+  if (!loaded.ok) return none(loaded.error ? dbKey(loaded.error, ctx.org.id) : 'invalidReference')
+  const busy = read.rows.filter(
+    (row, index) =>
+      slotIssues(
+        {
+          startsAt: starts[index],
+          durationMin: (Date.parse(row.ends_at) - Date.parse(row.starts_at)) / 60_000,
+          professionalId: professionalId ?? row.professional_user_id,
+          serviceId: row.service_id,
+        },
+        loaded.context,
+      ).length > 0,
+  ).length
+  return { ok: true, error: null, busy }
 }
 
 /** As Agendadas futuras da venda, lidas do banco. */

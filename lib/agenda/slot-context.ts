@@ -40,8 +40,8 @@ export async function loadSlotContext(
     serviceId: string
     professionalIds: string[]
     starts: Date[]
-    /** Na remarcação, o próprio atendimento não conta como ocupação. */
-    excludeAppointmentId?: string
+    /** Na remarcação, o próprio atendimento (ou, no lote, todos os do lote) não conta como ocupação. */
+    excludeAppointmentId?: string | string[]
   },
 ): Promise<SlotContextResult> {
   const times = starts.map((start) => start.getTime())
@@ -56,8 +56,13 @@ export async function loadSlotContext(
       .in('professional_user_id', [...new Set(professionalIds)])
       .gte('starts_at', from.toISOString())
       .lt('starts_at', to.toISOString())
+    const excluded = [excludeAppointmentId ?? []].flat()
     const { data, error } = await (
-      excludeAppointmentId ? base.neq('id', excludeAppointmentId) : base
+      excluded.length === 0
+        ? base
+        : excluded.length === 1
+          ? base.neq('id', excluded[0])
+          : base.not('id', 'in', `(${excluded.join(',')})`)
     )
       .order('starts_at')
       .order('id')
