@@ -6,7 +6,7 @@
 --     ajuste da venda só com sales.finance_view.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(103);
+select plan(104);
 -- 1.33: as vendas de pacote semeadas aqui são "vendas antigas" (sem pack); a regra do pack (pack_required, pack_mismatch,
 -- pack_price_mismatch) é provada no 392. O gatilho volta ao normal no rollback.
 alter table public.sales disable trigger sales_check_pack;
@@ -149,7 +149,9 @@ select ok(exists (select 1 from public.permission_catalog where key = 'agenda.pr
 -- 2 = Profissional: agenda.create, sem agenda.price_override.
 select pg_temp.act_as('2');
 set local role authenticated;
-select lives_ok($$select pg_temp.appt(5000)$$, 'preço de tabela sem a permissão: grava');
+select throws_like($$select pg_temp.appt(5000)$$, '%price_not_allowed%',
+  'preço (mesmo o de tabela) sem ver valores: recusa');
+select lives_ok($$select pg_temp.appt(null)$$, 'preço nulo sem ver valores: nasce com o de tabela');
 select throws_like($$select pg_temp.appt(4000, 'Desconto')$$, '%price_not_allowed%',
   'preço diferente sem a permissão: recusa (mesmo com justificativa)');
 select pg_temp.act_as('1');

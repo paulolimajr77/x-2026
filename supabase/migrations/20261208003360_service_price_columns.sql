@@ -350,6 +350,8 @@ set search_path = ''
 as $$
 declare
   v_table bigint;
+  v_sees boolean;
+  v_copy record;
 begin
   -- Quem mudou é sempre o banco que diz.
   if tg_op = 'UPDATE' then
@@ -377,8 +379,53 @@ begin
   end if;
 
   v_table := app.table_single_price(new.organization_id, new.service_id, new.professional_user_id);
-  -- Avulso sem preço (quem agenda não vê valores): nasce com o preço de tabela do serviço
-  -- (o preço por profissional acabou na 1.33). Preço enviado diferente do de tabela segue abaixo.
+  v_sees := app.has_permission(new.organization_id, 'finance.view')
+            or app.has_permission(new.organization_id, 'patients.finance_view');
+  -- Atualização sem mudar serviço nem tipo de cobrança que zera o preço (ou, para quem não vê
+  -- valores, não o mexe): mantém o preço e o registro de quem alterou, não vira preço de tabela
+  -- por cima de um preço combinado.
+  if tg_op = 'UPDATE' and old.charge_kind = 'single' and old.service_id = new.service_id
+     and old.price_cents is not null
+     and (new.price_cents is null
+          or (not v_sees and new.price_cents is not distinct from old.price_cents)) then
+    new.price_cents := old.price_cents;
+    new.price_note := old.price_note;
+    new.price_changed_by := old.price_changed_by;
+    new.price_changed_at := old.price_changed_at;
+    return new;
+  end if;
+  -- Quem não vê valores nunca manda preço: qualquer preço enviado é recusado, certo ou errado
+  -- (senão daria para descobrir o de tabela por tentativa). Avulso novo, ou com serviço trocado,
+  -- nasce com o preço de tabela do serviço (o preço por profissional acabou na 1.33).
+  if not v_sees then
+    -- Remarcar fora do prazo cria uma cópia: reschedule_appointment marca (app.price_copy_of) a
+    -- original e a cópia ganha o preço dela, sem que quem remarca o veja nem o escolha. O preço
+    -- enviado é ignorado (nunca comparado), então a marca não serve para adivinhar preço.
+    if tg_op = 'INSERT' and nullif(current_setting('app.price_copy_of', true), '') is not null then
+      select a.price_cents, a.price_note, a.price_changed_by, a.price_changed_at
+        into v_copy
+        from public.appointments a
+       where a.id = nullif(current_setting('app.price_copy_of', true), '')::uuid
+         and a.organization_id = new.organization_id and a.patient_id = new.patient_id
+         and a.service_id = new.service_id and a.charge_kind = 'single';
+      if found then
+        new.price_cents := v_copy.price_cents;
+        new.price_note := v_copy.price_note;
+        new.price_changed_by := v_copy.price_changed_by;
+        new.price_changed_at := v_copy.price_changed_at;
+        return new;
+      end if;
+    end if;
+    if new.price_cents is not null
+       and (tg_op = 'INSERT' or new.price_cents is distinct from old.price_cents) then
+      raise exception using errcode = '42501', message = 'price_not_allowed';
+    end if;
+    new.price_cents := v_table;
+    new.price_note := null;
+    new.price_changed_by := null;
+    new.price_changed_at := null;
+    return new;
+  end if;
   if new.price_cents is null then
     new.price_cents := v_table;
     new.price_note := null;
@@ -406,6 +453,123 @@ end;
 $$;
 
 revoke all on function app.appointments_price_guard() from public, anon, authenticated, service_role;
+
+-- O gatilho de preço roda ANTES do de pagamento ao marcar (appointments_booking_payment): senão,
+-- com preço nulo (quem não vê valores), a regra "pagar para marcar" não via valor nenhum e deixava
+-- marcar sem pagar. 'appointments_bo_price_guard' ordena (byte a byte) antes de 'appointments_booking_payment'.
+drop trigger appointments_price_guard on public.appointments;
+create trigger appointments_bo_price_guard
+  before insert or update on public.appointments
+  for each row execute function app.appointments_price_guard();
+
+-- Remarcar (cópia da versão de 20261208003330_payment_required.sql:2561; só entra a marca
+-- app.price_copy_of em volta do insert da cópia). CREATE OR REPLACE mantém os grants.
+create or replace function public.reschedule_appointment(
+  p_org uuid, p_id uuid, p_new_starts_at timestamptz, p_new_professional uuid, p_new_room uuid,
+  p_requested_by text, p_waiver_note text, p_expected_updated_at timestamptz,
+  p_reason_id uuid default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_a public.appointments;
+  v_scope text;
+  v_create text;
+  v_pro uuid;
+  v_deadline integer;
+  v_note text := nullif(btrim(p_waiver_note), '');
+  v_in_window boolean;
+  v_new uuid;
+begin
+  if p_org is null or p_id is null or p_new_starts_at is null
+     or (p_org in (select app.user_org_ids())) is not true
+     or not app.has_permission(p_org, 'agenda.edit') then
+    raise exception using errcode = '42501', message = 'forbidden';
+  end if;
+
+  select a.* into v_a
+    from public.appointments a
+   where a.id = p_id and a.organization_id = p_org
+     for update;
+  if not found then
+    raise exception using errcode = '22023', message = 'appointment_not_found';
+  end if;
+
+  v_scope := app.permission_scope(p_org, 'agenda.edit');
+  v_pro := coalesce(p_new_professional, v_a.professional_user_id);
+  if not coalesce(v_scope = 'team'
+                  or (v_scope = 'own' and v_a.professional_user_id = auth.uid()
+                      and v_pro = auth.uid()), false) then
+    raise exception using errcode = '42501', message = 'forbidden';
+  end if;
+
+  if p_expected_updated_at is not null and v_a.updated_at is distinct from p_expected_updated_at then
+    raise exception using errcode = '22023', message = 'appointment_changed';
+  end if;
+  if v_a.status not in ('scheduled', 'pending_payment') then
+    raise exception using errcode = '22023', message = 'invalid_status';
+  end if;
+  if p_requested_by is not null and p_requested_by not in ('patient', 'clinic') then
+    raise exception using errcode = '22023', message = 'invalid_requested_by';
+  end if;
+
+  if v_note is not null then
+    if not app.has_permission(p_org, 'agenda.waive_late_cancel') then
+      raise exception using errcode = '42501', message = 'waive_not_allowed';
+    end if;
+    if length(v_note) not between 5 and 200 then
+      raise exception using errcode = '23514', message = 'invalid_waiver_note';
+    end if;
+  end if;
+
+  v_deadline := app.cancel_deadline_hours(p_org);
+  v_in_window := v_a.status = 'scheduled' and v_deadline > 0 and now() > v_a.starts_at - make_interval(hours => v_deadline);
+  if v_in_window and p_requested_by is null then
+    raise exception using errcode = '23514', message = 'cancel_requester_required';
+  end if;
+
+  if v_in_window and p_requested_by = 'patient' and v_note is null
+     and now() - v_a.created_at > interval '15 minutes' then
+    -- Nasce outra marcação: a função é definer e passa por cima do RLS, então confere aqui o que a
+    -- política appointments_insert_creator conferiria (agenda.create, mesmo alcance).
+    v_create := app.permission_scope(p_org, 'agenda.create');
+    if not coalesce(v_create = 'team' or (v_create = 'own' and v_pro = auth.uid()), false) then
+      raise exception using errcode = '42501', message = 'forbidden';
+    end if;
+
+    -- A original perde a sessão (o gatilho calcula a marca; o motivo é obrigatório como na 1.27).
+    update public.appointments a
+       set status = 'cancelled', status_reason_id = p_reason_id, cancel_requested_by = 'patient'
+     where a.id = p_id and a.organization_id = p_org;
+
+    v_new := gen_random_uuid();
+    -- A cópia leva o preço da marcação original, mesmo para quem não vê valores (ver o gatilho de preço).
+    perform set_config('app.price_copy_of', p_id::text, true);
+    insert into public.appointments (
+      id, organization_id, patient_id, service_id, room_id, professional_user_id, starts_at,
+      duration_min, status, charge_kind, price_cents, price_note, sale_id, sales_owner_user_id, notes)
+    values (v_new, p_org, v_a.patient_id, v_a.service_id, coalesce(p_new_room, v_a.room_id), v_pro,
+            p_new_starts_at, v_a.duration_min, 'scheduled', v_a.charge_kind, v_a.price_cents,
+            v_a.price_note, v_a.sale_id, v_a.sales_owner_user_id, v_a.notes);
+    perform set_config('app.price_copy_of', '', true);
+    return v_new;
+  end if;
+
+  perform set_config('app.rescheduling', p_id::text, true);
+  -- Perdão fora do prazo: a justificativa fica na marcação (o gatilho grava quem perdoou).
+  update public.appointments a
+     set starts_at = p_new_starts_at, professional_user_id = v_pro,
+         room_id = coalesce(p_new_room, a.room_id),
+         late_cancel_waiver_note = case when v_in_window then coalesce(v_note, a.late_cancel_waiver_note)
+                                        else a.late_cancel_waiver_note end
+   where a.id = p_id and a.organization_id = p_org;
+  perform set_config('app.rescheduling', '', true);
+  return p_id;
+end;
+$$;
 
 -- ---------------------------------------------------------------------------
 -- 4. Leitura das 6 tabelas: a sessão não lê mais as colunas de preço

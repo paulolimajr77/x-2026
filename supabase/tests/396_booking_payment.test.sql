@@ -51,7 +51,12 @@ insert into public.role_permissions (role_id, organization_id, permission_key, s
   ('c3960000-0000-4000-8000-000000000008', 'a3960000-0000-4000-8000-00000000000a', 'agenda.view', 'team', null),
   ('c3960000-0000-4000-8000-000000000008', 'a3960000-0000-4000-8000-00000000000a', 'agenda.create', 'team', null),
   ('c3960000-0000-4000-8000-000000000008', 'a3960000-0000-4000-8000-00000000000a', 'agenda.edit', 'team', null),
-  ('c3960000-0000-4000-8000-000000000008', 'a3960000-0000-4000-8000-00000000000a', 'agenda.change_status', 'team', 'free');
+  ('c3960000-0000-4000-8000-000000000008', 'a3960000-0000-4000-8000-00000000000a', 'agenda.change_status', 'team', 'free'),
+  -- 1.43: quem manda preço precisa ver valores (finance.view); estes perfis testam a regra de pagamento
+  -- ao marcar, não a visibilidade de valores.
+  ('c3960000-0000-4000-8000-000000000003', 'a3960000-0000-4000-8000-00000000000a', 'finance.view', null, null),
+  ('c3960000-0000-4000-8000-000000000007', 'a3960000-0000-4000-8000-00000000000a', 'finance.view', null, null),
+  ('c3960000-0000-4000-8000-000000000008', 'a3960000-0000-4000-8000-00000000000a', 'finance.view', null, null);
 
 -- A permissão nova entra à parte: sem ela no catálogo a chave estrangeira recusa, e o resto do
 -- arquivo deve falhar por asserção (cada uma pelo comportamento que falta), não pela preparação.

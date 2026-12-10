@@ -181,13 +181,13 @@ select pg_temp.act_as('05');
 set local role authenticated;
 select ok(not app.service_priced_per_professional(pg_temp.org('a'), pg_temp.svc('a1')),
   'mesmo com linhas antigas de preço, o serviço não é "por profissional"');
-select lives_ok($$ select pg_temp.mk('01', '02', 'single', 6000) $$,
-  'Ana: preço do serviço, sem "Alterar preço"');
-select lives_ok($$ select pg_temp.mk('02', '03', 'single', 6000) $$,
-  'Rui: o mesmo preço do serviço, sem "Alterar preço"');
+select lives_ok($$ select pg_temp.mk('01', '02', 'single', null) $$,
+  'Ana: preço nulo, nasce com o do serviço, sem "Alterar preço"');
+select lives_ok($$ select pg_temp.mk('02', '03', 'single', null) $$,
+  'Rui: o mesmo preço do serviço (nulo, nasce com o de tabela), sem "Alterar preço"');
 select throws_like($$ select pg_temp.mk('03', '03', 'single', 12000) $$,
   '%price_not_allowed%', 'o antigo preço próprio do Rui agora é preço fora da tabela');
-select throws_like($$ select pg_temp.mk('04', '04', 'single', 6000) $$,
+select throws_like($$ select pg_temp.mk('04', '04', 'single', null) $$,
   '%professional_not_in_service%', 'quem não está na lista não agenda o serviço');
 select is(
   (select count(*)::int from public.appointments

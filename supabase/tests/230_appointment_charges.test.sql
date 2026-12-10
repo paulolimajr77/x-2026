@@ -252,7 +252,7 @@ select public.mark_entry_paid(pg_temp.org('a'),
   (select id from public.finance_entries where appointment_id = pg_temp.appt('20')), now(), null);
 
 select throws_ok(
-  $$ update public.appointments set price_cents = 30000 where id = pg_temp.appt('20') $$,
+  $$ update public.appointments set price_cents = 30000, price_note = 'ajuste' where id = pg_temp.appt('20') $$,
   '23514', 'charge_already_paid', 'paga: o preço não muda');
 select throws_ok(
   $$ update public.appointments set charge_kind = 'courtesy', price_cents = null where id = pg_temp.appt('20') $$,
@@ -288,7 +288,7 @@ reset role;
 select pg_temp.act_as('02');
 set local role authenticated;
 
-select lives_ok($$ select pg_temp.mk('30', '2027-03-17T10:00:00Z') $$, 'o Profissional agenda um avulso');
+select lives_ok($$ select pg_temp.mk('30', '2027-03-17T10:00:00Z', p_price => null) $$, 'o Profissional agenda um avulso (preço nulo: nasce com o de tabela)');
 select is(pg_temp.charge('30'), '25000,2027-03-17,pending', 'a receita existe');
 select is(
   (select count(*)::int from public.finance_entries where appointment_id = pg_temp.appt('30')), 0,
@@ -347,7 +347,7 @@ returns jsonb language sql immutable as $$
     'room_id', 'd2300000-0000-4000-8000-0000000000a1',
     'professional_user_id', '23000000-0000-4000-8000-000000000002',
     'starts_at', '2027-04-05T10:00:00Z', 'duration_min', 60, 'status', 'scheduled',
-    'charge_kind', 'single', 'price_cents', 25000) || p_extra
+    'charge_kind', 'single') || p_extra
 $$;
 grant execute on function pg_temp.payload(text, jsonb) to authenticated;
 

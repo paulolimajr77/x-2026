@@ -5,7 +5,7 @@
 -- passa a exigir sales.finance_view (sales.create depende dela).
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(43);
+select plan(72);
 alter table public.sales disable trigger sales_check_pack;
 
 -- ---------------------------------------------------------------------------
@@ -18,13 +18,13 @@ select app.seed_default_roles(id) from public.organizations where slug like 'tes
 
 insert into auth.users (id, email)
 select ('41400000-0000-4000-8000-0000000000' || n)::uuid, 'u' || n || '@teste414.local'
-  from unnest(array['01','02','03','04','05','06','07','08','09','10']) as n;
+  from unnest(array['01','02','03','04','05','06','07','08','09','10','11']) as n;
 
 -- Perfis próprios de A:
 --  c2 finance.view; c3 patients.finance_view; c4 só clinic_settings.services_edit;
 --  c5 só clinic_settings.services_view; c6 vendas SEM sales.finance_view (inserido com os gatilhos
 --  de dependência desligados: é o resto de antes da regra); c7 vendas COM sales.finance_view;
---  c9 só sales.finance_view; c10 agenda sem valores.
+--  c9 só sales.finance_view; c10 agenda sem valores; c12 agenda com valores e agenda.price_override.
 insert into public.roles (id, organization_id, name) values
   ('c4140000-0000-4000-8000-000000000002', 'a4140000-0000-4000-8000-00000000000a', 'Financeiro'),
   ('c4140000-0000-4000-8000-000000000003', 'a4140000-0000-4000-8000-00000000000a', 'Valores do paciente'),
@@ -33,7 +33,8 @@ insert into public.roles (id, organization_id, name) values
   ('c4140000-0000-4000-8000-000000000006', 'a4140000-0000-4000-8000-00000000000a', 'Vende sem valores'),
   ('c4140000-0000-4000-8000-000000000007', 'a4140000-0000-4000-8000-00000000000a', 'Vende com valores'),
   ('c4140000-0000-4000-8000-000000000009', 'a4140000-0000-4000-8000-00000000000a', 'Só valores de venda'),
-  ('c4140000-0000-4000-8000-000000000010', 'a4140000-0000-4000-8000-00000000000a', 'Agenda sem valores');
+  ('c4140000-0000-4000-8000-000000000010', 'a4140000-0000-4000-8000-00000000000a', 'Agenda sem valores'),
+  ('c4140000-0000-4000-8000-000000000012', 'a4140000-0000-4000-8000-00000000000a', 'Agenda com valores e ajuste');
 insert into public.role_permissions (role_id, organization_id, permission_key, scope, level)
 select ('c4140000-0000-4000-8000-0000000000' || v.r)::uuid, 'a4140000-0000-4000-8000-00000000000a', v.k, v.s, null
   from (values
@@ -43,8 +44,13 @@ select ('c4140000-0000-4000-8000-0000000000' || v.r)::uuid, 'a4140000-0000-4000-
     ('07', 'sales.view', null), ('07', 'sales.finance_view', null), ('07', 'sales.create', null),
     ('07', 'patients.view', 'team'),
     ('09', 'sales.view', null), ('09', 'sales.finance_view', null),
-    ('10', 'agenda.view', 'team'), ('10', 'agenda.create', 'team')
+    ('10', 'agenda.view', 'team'), ('10', 'agenda.create', 'team'), ('10', 'agenda.edit', 'team'),
+    ('12', 'agenda.view', 'team'), ('12', 'agenda.create', 'team'), ('12', 'agenda.edit', 'team'),
+    ('12', 'finance.view', null), ('12', 'agenda.price_override', null)
   ) as v(r, k, s);
+-- c10 também muda a situação (desmarcar), para a remarcação fora do prazo (R).
+insert into public.role_permissions (role_id, organization_id, permission_key, scope, level) values
+  ('c4140000-0000-4000-8000-000000000010', 'a4140000-0000-4000-8000-00000000000a', 'agenda.change_status', 'team', 'free');
 set local session_replication_role = replica;
 insert into public.role_permissions (role_id, organization_id, permission_key, scope, level) values
   ('c4140000-0000-4000-8000-000000000006', 'a4140000-0000-4000-8000-00000000000a', 'sales.view', null, null),
@@ -53,7 +59,8 @@ insert into public.role_permissions (role_id, organization_id, permission_key, s
 set local session_replication_role = origin;
 
 -- 01 Profissional de fábrica; 02 financeiro; 03 valores do paciente; 04 edita serviços; 05 vê serviços;
--- 06 vende sem valores; 07 vende com valores; 08 admin de B; 09 só valores de venda; 10 agenda sem valores.
+-- 06 vende sem valores; 07 vende com valores; 08 admin de B; 09 só valores de venda; 10 agenda sem valores;
+-- 11 agenda com valores e com ajuste de preço.
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
 select v.org, ('41400000-0000-4000-8000-0000000000' || v.n)::uuid, v.kind, 'active',
        coalesce(v.role_id, (select r.id from public.roles r where r.organization_id = v.org and r.name = v.role_name))
@@ -67,7 +74,8 @@ select v.org, ('41400000-0000-4000-8000-0000000000' || v.n)::uuid, v.kind, 'acti
     ('a4140000-0000-4000-8000-00000000000a'::uuid, '07', 'administrative', null, 'c4140000-0000-4000-8000-000000000007'::uuid),
     ('b4140000-0000-4000-8000-00000000000b'::uuid, '08', 'administrative', 'Administrador(a)', null),
     ('a4140000-0000-4000-8000-00000000000a'::uuid, '09', 'administrative', null, 'c4140000-0000-4000-8000-000000000009'::uuid),
-    ('a4140000-0000-4000-8000-00000000000a'::uuid, '10', 'health_professional', null, 'c4140000-0000-4000-8000-000000000010'::uuid)
+    ('a4140000-0000-4000-8000-00000000000a'::uuid, '10', 'health_professional', null, 'c4140000-0000-4000-8000-000000000010'::uuid),
+    ('a4140000-0000-4000-8000-00000000000a'::uuid, '11', 'health_professional', null, 'c4140000-0000-4000-8000-000000000012'::uuid)
   ) as v(org, n, kind, role_name, role_id);
 
 insert into public.patients (id, organization_id, full_name) values
@@ -265,6 +273,84 @@ select throws_ok($$insert into public.appointments (organization_id, patient_id,
   'A: preço diferente do de tabela continua exigindo agenda.price_override');
 reset role;
 
+-- A2. Quem não vê valores nunca manda preço (certo ou errado); o preço combinado não se perde
+insert into public.services (id, organization_id, name, duration_min, sells_single, sells_package,
+    sells_plan, single_price_cents) values
+  ('e4140000-0000-4000-8000-0000000000a2', 'a4140000-0000-4000-8000-00000000000a', 'Massagem', 30,
+   true, false, false, 7000);
+set local role authenticated;
+select pg_temp.act_as('10');
+select throws_ok($$insert into public.appointments (organization_id, patient_id, service_id,
+    professional_user_id, starts_at, duration_min, charge_kind, price_cents)
+  values ('a4140000-0000-4000-8000-00000000000a', 'f4140000-0000-4000-8000-0000000000a1',
+    'e4140000-0000-4000-8000-0000000000a1', '41400000-0000-4000-8000-000000000010',
+    '2030-03-05 13:00+00', 30, 'single', 5000)$$, '42501', 'price_not_allowed',
+  'A2: sem ver valores, mandar o preço IGUAL ao de tabela também é recusado');
+select throws_ok($$insert into public.appointments (organization_id, patient_id, service_id,
+    professional_user_id, starts_at, duration_min, charge_kind, price_cents)
+  values ('a4140000-0000-4000-8000-00000000000a', 'f4140000-0000-4000-8000-0000000000a1',
+    'e4140000-0000-4000-8000-0000000000a1', '41400000-0000-4000-8000-000000000010',
+    '2030-03-05 13:00+00', 30, 'single', 4000)$$, '42501', 'price_not_allowed',
+  'A2: sem ver valores, mandar preço diferente é recusado');
+select pg_temp.act_as('11');
+select lives_ok($$insert into public.appointments (id, organization_id, patient_id, service_id,
+    professional_user_id, starts_at, duration_min, charge_kind, price_cents)
+  values ('aa414000-0000-4000-8000-0000000000a3', 'a4140000-0000-4000-8000-00000000000a',
+    'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a1',
+    '41400000-0000-4000-8000-000000000010', '2030-03-05 14:00+00', 30, 'single', 5000)$$,
+  'A2: quem vê valores manda o preço igual ao de tabela e grava');
+select lives_ok($$insert into public.appointments (id, organization_id, patient_id, service_id,
+    professional_user_id, starts_at, duration_min, charge_kind, price_cents, price_note)
+  values ('aa414000-0000-4000-8000-0000000000a4', 'a4140000-0000-4000-8000-00000000000a',
+    'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a1',
+    '41400000-0000-4000-8000-000000000010', '2030-03-05 15:00+00', 30, 'single', 4000, 'Desconto combinado')$$,
+  'A2: quem vê valores e ajusta preço cria o atendimento com preço combinado');
+select pg_temp.act_as('10');
+select lives_ok($$update public.appointments set notes = 'Trazer exames'
+   where id = 'aa414000-0000-4000-8000-0000000000a4'$$,
+  'A2: quem não vê valores muda só as observações do atendimento com preço combinado');
+reset role;
+select is((select row(a.price_cents, a.price_note, a.price_changed_by)::text from public.appointments a
+            where a.id = 'aa414000-0000-4000-8000-0000000000a4'),
+  row(4000::bigint, 'Desconto combinado'::text, '41400000-0000-4000-8000-000000000011'::uuid)::text,
+  'A2: o preço combinado, a nota e quem o mudou ficaram como estavam (só observações)');
+set local role authenticated;
+select pg_temp.act_as('10');
+select lives_ok($$update public.appointments set price_cents = null, notes = 'Outra observação'
+   where id = 'aa414000-0000-4000-8000-0000000000a4'$$,
+  'A2: quem não vê valores manda preço nulo no update: aceito');
+reset role;
+select is((select row(a.price_cents, a.price_note, a.price_changed_by)::text from public.appointments a
+            where a.id = 'aa414000-0000-4000-8000-0000000000a4'),
+  row(4000::bigint, 'Desconto combinado'::text, '41400000-0000-4000-8000-000000000011'::uuid)::text,
+  'A2: preço nulo no update não apaga o preço combinado nem o registro de quem o mudou');
+set local role authenticated;
+select pg_temp.act_as('10');
+select throws_ok($$update public.appointments set price_cents = 1
+   where id = 'aa414000-0000-4000-8000-0000000000a4'$$, '42501', 'price_not_allowed',
+  'A2: quem não vê valores não muda o preço para outro valor');
+select pg_temp.act_as('11');
+select lives_ok($$update public.appointments set price_cents = null
+   where id = 'aa414000-0000-4000-8000-0000000000a4'$$,
+  'A2: quem vê valores e ajusta preço manda nulo no update: aceito');
+reset role;
+select is((select row(a.price_cents, a.price_note, a.price_changed_by)::text from public.appointments a
+            where a.id = 'aa414000-0000-4000-8000-0000000000a4'),
+  row(4000::bigint, 'Desconto combinado'::text, '41400000-0000-4000-8000-000000000011'::uuid)::text,
+  'A2: nulo de quem vê valores também mantém o preço combinado');
+set local role authenticated;
+select pg_temp.act_as('10');
+select lives_ok($$update public.appointments set service_id = 'e4140000-0000-4000-8000-0000000000a2',
+     price_cents = null where id = 'aa414000-0000-4000-8000-0000000000a4'$$,
+  'A2: quem não vê valores troca o serviço com preço nulo');
+reset role;
+select is((select row(a.price_cents, a.price_note, a.price_changed_by)::text from public.appointments a
+            where a.id = 'aa414000-0000-4000-8000-0000000000a4'),
+  row(7000::bigint, null::text, null::uuid)::text,
+  'A2: serviço trocado: o preço vira o de tabela do novo serviço (70 €), sem nota nem autor');
+select is((select price_cents from public.appointments where id = 'aa414000-0000-4000-8000-0000000000a3'),
+  5000::bigint, 'A2: o avulso de quem vê valores gravou o preço de tabela (50 €)');
+
 -- ---------------------------------------------------------------------------
 -- S. Venda "não vende": sales.create depende de sales.finance_view
 -- ---------------------------------------------------------------------------
@@ -305,6 +391,143 @@ select lives_ok($$select public.register_sale(pg_temp.a(), pg_temp.sale_json('02
 reset role;
 select is((select count(*)::integer from public.sales where organization_id = pg_temp.a()), 1,
   'S: só a venda de quem vê valores foi gravada');
+
+-- ---------------------------------------------------------------------------
+-- R. Remarcar fora do prazo: a cópia leva o preço combinado, sem que quem não vê valores o escolha
+-- ---------------------------------------------------------------------------
+insert into public.patients (id, organization_id, full_name) values
+  ('f4140000-0000-4000-8000-0000000000a2', 'a4140000-0000-4000-8000-00000000000a', 'Paciente A2'),
+  ('f4140000-0000-4000-8000-0000000000b1', 'b4140000-0000-4000-8000-00000000000b', 'Paciente B');
+-- Originais criados como postgres, com mais de 15 min de vida (a remarcação exige): b1 a 5 h (dentro
+-- do prazo de 24 h, vai gerar a cópia); b2 do mesmo paciente e serviço (a marca vale); b3 de outro
+-- paciente; b4 de outro serviço; b5 da clínica B. Todos com o preço combinado de 40 € e nota.
+insert into public.appointments (id, organization_id, patient_id, service_id, professional_user_id,
+    starts_at, duration_min, charge_kind, price_cents, price_note, created_at) values
+  ('aa414000-0000-4000-8000-0000000000b1', 'a4140000-0000-4000-8000-00000000000a',
+   'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a1',
+   '41400000-0000-4000-8000-000000000010', now() + interval '5 hours', 30, 'single', 4000,
+   'Desconto combinado', now() - interval '1 day'),
+  ('aa414000-0000-4000-8000-0000000000b2', 'a4140000-0000-4000-8000-00000000000a',
+   'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a1',
+   '41400000-0000-4000-8000-000000000010', '2030-04-01 10:00+00', 30, 'single', 4000,
+   'Desconto combinado', now() - interval '1 day'),
+  ('aa414000-0000-4000-8000-0000000000b3', 'a4140000-0000-4000-8000-00000000000a',
+   'f4140000-0000-4000-8000-0000000000a2', 'e4140000-0000-4000-8000-0000000000a1',
+   '41400000-0000-4000-8000-000000000010', '2030-04-01 11:00+00', 30, 'single', 4000,
+   'Desconto combinado', now() - interval '1 day'),
+  ('aa414000-0000-4000-8000-0000000000b4', 'a4140000-0000-4000-8000-00000000000a',
+   'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a2',
+   '41400000-0000-4000-8000-000000000010', '2030-04-01 12:00+00', 30, 'single', 4000,
+   'Desconto combinado', now() - interval '1 day');
+-- O gatilho grava created_at = agora; a remarcação exige mais de 15 min de vida, então envelhecemos a linha.
+set local session_replication_role = replica;
+update public.appointments set created_at = now() - interval '1 day'
+ where id = 'aa414000-0000-4000-8000-0000000000b1';
+-- B não tem profissional de saúde; só a linha importa
+insert into public.appointments (id, organization_id, patient_id, service_id, professional_user_id,
+    starts_at, ends_at, duration_min, charge_kind, price_cents, price_note, created_at) values
+  ('aa414000-0000-4000-8000-0000000000b5', 'b4140000-0000-4000-8000-00000000000b',
+   'f4140000-0000-4000-8000-0000000000b1', 'e4140000-0000-4000-8000-0000000000b1',
+   '41400000-0000-4000-8000-000000000008', '2030-04-01 13:00+00', '2030-04-01 13:30+00', 30, 'single', 4000,
+   'Desconto combinado', now() - interval '1 day');
+set local session_replication_role = origin;
+select is((select row(price_cents, price_note)::text from public.appointments
+            where id = 'aa414000-0000-4000-8000-0000000000b1'),
+  row(4000::bigint, 'Desconto combinado'::text)::text, 'R: o original ficou com o preço combinado (40 €)');
+
+insert into public.org_settings (organization_id, cancel_deadline_hours)
+values ('a4140000-0000-4000-8000-00000000000a', 24)
+on conflict (organization_id) do update set cancel_deadline_hours = 24;
+set local role authenticated;
+select pg_temp.act_as('10');
+select lives_ok($$select public.reschedule_appointment('a4140000-0000-4000-8000-00000000000a',
+    'aa414000-0000-4000-8000-0000000000b1', '2030-04-02 10:00+00', null, null, 'patient', null,
+    (select a.updated_at from public.appointments a where a.id = 'aa414000-0000-4000-8000-0000000000b1'),
+    (select r.id from public.appointment_status_reasons r
+      where r.organization_id = 'a4140000-0000-4000-8000-00000000000a' and r.label = 'Outro'))$$,
+  'R: quem não vê valores remarca fora do prazo (nasce a cópia)');
+reset role;
+select is((select row(a.price_cents, a.price_note)::text from public.appointments a
+            where a.patient_id = 'f4140000-0000-4000-8000-0000000000a1' and a.starts_at = '2030-04-02 10:00+00'
+              and a.id <> 'aa414000-0000-4000-8000-0000000000b1'),
+  row(4000::bigint, 'Desconto combinado'::text)::text,
+  'R: a cópia leva o MESMO preço combinado (40 €, não o de tabela) e a mesma nota');
+select is((select count(*)::integer from public.appointments a
+            where a.patient_id = 'f4140000-0000-4000-8000-0000000000a1' and a.starts_at = '2030-04-02 10:00+00'
+              and a.id <> 'aa414000-0000-4000-8000-0000000000b1'), 1,
+  'R: nasceu uma cópia (outra marcação, não a original movida)');
+select is((select status from public.appointments where id = 'aa414000-0000-4000-8000-0000000000b1'),
+  'cancelled', 'R: a original ficou Desmarcada fora do prazo');
+
+-- A marca não é adivinhador: o preço enviado é ignorado, e marca de outro paciente, serviço ou clínica não vale.
+set local role authenticated;
+select pg_temp.act_as('10');
+select set_config('app.price_copy_of', 'aa414000-0000-4000-8000-0000000000b2', true);
+select lives_ok($$insert into public.appointments (id, organization_id, patient_id, service_id,
+    professional_user_id, starts_at, duration_min, charge_kind, price_cents)
+  values ('aa414000-0000-4000-8000-0000000000c1', 'a4140000-0000-4000-8000-00000000000a',
+    'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a1',
+    '41400000-0000-4000-8000-000000000010', '2030-04-03 10:00+00', 30, 'single', 5000)$$,
+  'R: com a marca certa, mandar o preço de tabela (50 €) não é recusado');
+select lives_ok($$insert into public.appointments (id, organization_id, patient_id, service_id,
+    professional_user_id, starts_at, duration_min, charge_kind, price_cents)
+  values ('aa414000-0000-4000-8000-0000000000c2', 'a4140000-0000-4000-8000-00000000000a',
+    'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a1',
+    '41400000-0000-4000-8000-000000000010', '2030-04-03 11:00+00', 30, 'single', 1)$$,
+  'R: com a marca certa, mandar outro preço também não é recusado');
+select set_config('app.price_copy_of', 'aa414000-0000-4000-8000-0000000000b3', true);
+select throws_ok($$insert into public.appointments (id, organization_id, patient_id, service_id,
+    professional_user_id, starts_at, duration_min, charge_kind, price_cents)
+  values ('aa414000-0000-4000-8000-0000000000d1', 'a4140000-0000-4000-8000-00000000000a',
+    'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a1',
+    '41400000-0000-4000-8000-000000000010', '2030-04-03 11:00+00', 30, 'single', 5000)$$,
+  '42501', 'price_not_allowed', 'R: marca de atendimento de outro paciente não vale: recusada');
+select set_config('app.price_copy_of', 'aa414000-0000-4000-8000-0000000000b4', true);
+select throws_ok($$insert into public.appointments (id, organization_id, patient_id, service_id,
+    professional_user_id, starts_at, duration_min, charge_kind, price_cents)
+  values ('aa414000-0000-4000-8000-0000000000d2', 'a4140000-0000-4000-8000-00000000000a',
+    'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a1',
+    '41400000-0000-4000-8000-000000000010', '2030-04-03 12:00+00', 30, 'single', 5000)$$,
+  '42501', 'price_not_allowed', 'R: marca de atendimento de outro serviço não vale: recusada');
+select set_config('app.price_copy_of', 'aa414000-0000-4000-8000-0000000000b5', true);
+select throws_ok($$insert into public.appointments (id, organization_id, patient_id, service_id,
+    professional_user_id, starts_at, duration_min, charge_kind, price_cents)
+  values ('aa414000-0000-4000-8000-0000000000d3', 'a4140000-0000-4000-8000-00000000000a',
+    'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a1',
+    '41400000-0000-4000-8000-000000000010', '2030-04-03 13:00+00', 30, 'single', 5000)$$,
+  '42501', 'price_not_allowed', 'R: marca de atendimento da outra clínica não vale: recusada');
+reset role;
+select is((select array_agg(price_cents order by id) from public.appointments
+            where id in ('aa414000-0000-4000-8000-0000000000c1', 'aa414000-0000-4000-8000-0000000000c2')),
+  array[4000, 4000]::bigint[], 'R: com a marca certa, o preço enviado (50 € ou 0,01 €) é ignorado: as duas cópias ficam com 40 €');
+select is((select count(*) from public.appointments
+            where id in ('aa414000-0000-4000-8000-0000000000d1', 'aa414000-0000-4000-8000-0000000000d2',
+                         'aa414000-0000-4000-8000-0000000000d3')),
+  0::bigint, 'R: com marca que não confere, nenhuma marcação nasce');
+
+-- ---------------------------------------------------------------------------
+-- P2. Pagar para marcar com quem não vê valores: preço nulo não escapa da regra
+-- ---------------------------------------------------------------------------
+insert into public.org_settings (organization_id, booking_payment_mode)
+values ('a4140000-0000-4000-8000-00000000000a', 'full')
+on conflict (organization_id) do update set booking_payment_mode = 'full';
+select set_config('app.price_copy_of', '', true);
+set local role authenticated;
+select pg_temp.act_as('10');
+select lives_ok($$select public.create_appointment('a4140000-0000-4000-8000-00000000000a', jsonb_build_object(
+    'client_request_id', 'ce414000-0000-4000-8000-0000000000f1',
+    'patient_id', 'f4140000-0000-4000-8000-0000000000a1',
+    'service_id', 'e4140000-0000-4000-8000-0000000000a1',
+    'professional_user_id', '41400000-0000-4000-8000-000000000010',
+    'starts_at', '2030-05-01 10:00+00'::timestamptz, 'duration_min', 30, 'charge_kind', 'single'))$$,
+  'P2: quem não vê valores marca o avulso sem preço, com pagar para marcar ligado');
+reset role;
+select is((select a.status from public.appointments a
+            where a.client_request_id = 'ce414000-0000-4000-8000-0000000000f1'),
+  'pending_payment', 'P2: nasce Aguardando pagamento, nunca Agendado sem pagamento');
+select is((select a.price_cents from public.appointments a
+            where a.client_request_id = 'ce414000-0000-4000-8000-0000000000f1'),
+  5000::bigint, 'P2: com o preço de tabela (50 €) já preenchido');
 
 select * from finish();
 rollback;
