@@ -176,6 +176,8 @@ test('Renovar plano abre a Nova venda no plano, com a mesma duração e início 
   await page.goto('/vendas')
   await page.getByTestId('sale-row').first().click()
   await page.getByTestId('renew-plan').click()
+  // A Nova venda abre por cima do painel da venda (as opções vêm do servidor ao clicar).
+  await expect(page.getByTestId('side-panel')).toHaveCount(2, { timeout: 30_000 })
   const nova = top(page)
   await expect(nova.getByText('Maria Plano Teste')).toBeVisible()
   await expect(nova.getByLabel(s.service, { exact: true })).toHaveValue(PLANO)

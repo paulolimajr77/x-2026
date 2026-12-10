@@ -978,7 +978,6 @@
       "termMonth": "{months, plural, one {# mês} other {# meses}}",
       "termLocked": "Mensal é sempre incluída",
       "termPrice": "Preço por mês com {months} meses",
-      "termSummary": "{months, plural, one {# mês} other {# meses}} · {monthly}/mês · {total} no total · cerca de {sessions} sessões",
       "termsSuggest": "Sugerir descontos para 3, 6 e 12 meses",
       "vatTitle": "IVA",
       "vatMode": "Tratamento do IVA",
@@ -1027,7 +1026,7 @@
       "rangeClosed": "{from} a {to} atendimentos",
       "rangeOpen": "{from} ou mais atendimentos",
       "plan": "Plano: {sessions, plural, one {# atendimento} other {# atendimentos}} por semana",
-      "term": "{months, plural, one {# mês} other {# meses}}: {price} por mês",
+      "term": "{months, plural, one {# mês} other {# meses}} · {price}/mês · {total} no total · cerca de {sessions} sessões",
       "vatRate": "IVA: {rate}%",
       "vatExempt": "IVA: isento ({reason})"
     },

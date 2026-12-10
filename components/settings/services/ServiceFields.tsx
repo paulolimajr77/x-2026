@@ -333,27 +333,6 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
                 ))}
               </div>
             ) : null}
-            <ul
-              className="mt-3 flex flex-col gap-1 text-xs text-muted-foreground"
-              data-testid="term-summary"
-            >
-              {[{ months: 1, price: draft.monthlyPrice }, ...draft.terms]
-                .map((term) => ({
-                  months: term.months,
-                  cents: parseMoneyInput(term.price, locale),
-                }))
-                .filter((term) => term.cents !== null && term.cents > 0)
-                .map((term) => (
-                  <li key={term.months}>
-                    {t('fields.termSummary', {
-                      months: term.months,
-                      monthly: money(term.cents!),
-                      total: money(term.cents! * term.months),
-                      sessions: planSessionsApprox(draft.planSessionsPerWeek, term.months),
-                    })}
-                  </li>
-                ))}
-            </ul>
             {error('terms') ? (
               <p role="alert" className="mt-1 text-xs text-destructive">
                 {error('terms')}
@@ -440,15 +419,24 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
             {draft.sellsPlan && monthlyCents && monthlyCents > 0 ? (
               <>
                 <li>{t('summary.plan', { sessions: draft.planSessionsPerWeek })}</li>
-                <li>{t('summary.term', { months: 1, price: money(monthlyCents) })}</li>
-                {draft.terms.map((term) => {
-                  const cents = parseMoneyInput(term.price, locale)
-                  return cents && cents > 0 ? (
+                {[
+                  { months: 1, cents: monthlyCents },
+                  ...draft.terms.map((x) => ({
+                    months: x.months,
+                    cents: parseMoneyInput(x.price, locale),
+                  })),
+                ].map((term) =>
+                  term.cents && term.cents > 0 ? (
                     <li key={term.months}>
-                      {t('summary.term', { months: term.months, price: money(cents) })}
+                      {t('summary.term', {
+                        months: term.months,
+                        price: money(term.cents),
+                        total: money(term.cents * term.months),
+                        sessions: planSessionsApprox(draft.planSessionsPerWeek, term.months),
+                      })}
                     </li>
-                  ) : null
-                })}
+                  ) : null,
+                )}
               </>
             ) : null}
           </ul>
