@@ -251,7 +251,7 @@ export const PERMISSIONS = {
   'sales.view': { area: 'sales', dependsOn: [], restricted: false, hasScope: false, levels: null },
   'sales.create': {
     area: 'sales',
-    dependsOn: ['sales.view'],
+    dependsOn: ['sales.view', 'sales.finance_view'],
     restricted: false,
     hasScope: false,
     levels: null,

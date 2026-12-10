@@ -190,11 +190,25 @@ create function pg_temp.sale(p_req text, p_first_paid boolean) returns uuid lang
     '[{"amount_cents":4000,"due_date":"2030-03-04"}]'::jsonb, '[]'::jsonb)
 $$;
 grant execute on function pg_temp.sale(text, boolean) to authenticated;
+-- O Profissional de fábrica nasce sem sales.create (1.43; vender exige sales.finance_view): só para estes
+-- dois testes ele ganha as duas, e devolve logo depois (o resto do arquivo o quer sem valores).
+insert into public.role_permissions (role_id, organization_id, permission_key)
+select r.id, r.organization_id, k
+  from public.roles r, unnest(array['sales.finance_view', 'sales.create']) as k
+ where r.organization_id = 'a3900000-0000-4000-8000-00000000000a' and r.name = 'Profissional';
 select pg_temp.act_as('2');
 set local role authenticated;
 select throws_like($$select pg_temp.sale('01', true)$$, '%forbidden_first_paid%',
   'sem a permissão: venda com a 1ª parcela paga é recusada');
 select lives_ok($$select pg_temp.sale('02', false)$$, 'sem a permissão: venda normal grava');
+reset role;
+delete from public.role_permissions rp using public.roles r
+ where rp.role_id = r.id and r.organization_id = 'a3900000-0000-4000-8000-00000000000a'
+   and r.name = 'Profissional' and rp.permission_key = 'sales.create';
+delete from public.role_permissions rp using public.roles r
+ where rp.role_id = r.id and r.organization_id = 'a3900000-0000-4000-8000-00000000000a'
+   and r.name = 'Profissional' and rp.permission_key = 'sales.finance_view';
+set local role authenticated;
 select pg_temp.act_as('1');
 select lives_ok($$select pg_temp.sale('03', true)$$, 'Administrador: 1ª parcela paga grava');
 reset role;

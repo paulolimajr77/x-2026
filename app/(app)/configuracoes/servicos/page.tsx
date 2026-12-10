@@ -8,16 +8,6 @@ import { visibleSettingsGroups } from '@/lib/settings-nav'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { withMemberNames } from '@/lib/team/member-name'
 
-type TierRow = { service_id: string; min_qty: number; unit_price_cents: number }
-type PackRow = {
-  id: string
-  service_id: string
-  sessions: number
-  total_cents: number
-  active: boolean
-  sort: number
-}
-type TermRow = { service_id: string; months: number; monthly_price_cents: number }
 type ProfessionalRow = { service_id: string; user_id: string }
 type DirectoryRow = {
   user_id: string
@@ -41,49 +31,59 @@ export default async function ServicesPage() {
   }
 
   const db = await createSupabaseServerClient()
-  const [services, tiers, terms, packs, professionals, directory] = await Promise.all([
-    db.from('services').select('*').eq('organization_id', org.id).order('name'),
+  // As colunas de preço não são legíveis pela sessão (1.43): os preços vêm de service_price_list,
+  // que só devolve linhas a quem vê valores ou edita serviços. Sem elas, os campos de preço ficam vazios.
+  const [services, packs, professionals, directory, prices] = await Promise.all([
     db
-      .from('service_package_tiers')
-      .select('service_id, min_qty, unit_price_cents')
-      .eq('organization_id', org.id),
-    db
-      .from('service_plan_terms')
-      .select('service_id, months, monthly_price_cents')
-      .eq('organization_id', org.id),
+      .from('services')
+      .select(
+        'id, name, duration_min, description, is_group_class, sells_single, sells_package, sells_plan, package_discount_enabled, plan_sessions_per_week, vat_mode, vat_rate_bp, vat_exemption_reason, status, updated_at',
+      )
+      .eq('organization_id', org.id)
+      .order('name'),
     db
       .from('service_packs')
-      .select('id, service_id, sessions, total_cents, active, sort')
+      .select('id, service_id, sessions, active, sort')
       .eq('organization_id', org.id),
     db.from('service_professionals').select('service_id, user_id').eq('organization_id', org.id),
     db.rpc('org_directory', { p_org: org.id }),
+    db.rpc('service_price_list', { p_org: org.id }),
   ])
   const failure =
-    services.error ??
-    tiers.error ??
-    terms.error ??
-    packs.error ??
-    professionals.error ??
-    directory.error
+    services.error ?? packs.error ?? professionals.error ?? directory.error ?? prices.error
   if (failure) throw new Error(`Serviços: falha ao ler: ${failure.message}`)
 
-  const list: ServiceWithPrices[] = ((services.data ?? []) as ServiceRow[]).map((s) => ({
+  const priceRows = prices.data ?? []
+  const cents = (kind: string, serviceId: string) =>
+    priceRows.find((x) => x.kind === kind && x.service_id === serviceId)?.cents ?? null
+  const list: ServiceWithPrices[] = (
+    (services.data ?? []) as Omit<ServiceRow, 'single_price_cents'>[]
+  ).map((s) => ({
     ...s,
-    tiers: ((tiers.data ?? []) as TierRow[])
-      .filter((x) => x.service_id === s.id)
-      .map((x) => ({ minQty: x.min_qty, unitCents: Number(x.unit_price_cents) })),
-    terms: ((terms.data ?? []) as TermRow[])
-      .filter((x) => x.service_id === s.id)
-      .map((x) => ({ months: x.months, monthlyCents: Number(x.monthly_price_cents) })),
-    packs: ((packs.data ?? []) as PackRow[])
-      .filter((x) => x.service_id === s.id)
-      .map((x) => ({
-        id: x.id,
-        sessions: x.sessions,
-        totalCents: Number(x.total_cents),
-        active: x.active,
-        sort: x.sort,
-      })),
+    single_price_cents: cents('single', s.id),
+    tiers: priceRows
+      .filter((x) => x.kind === 'tier' && x.service_id === s.id)
+      .map((x) => ({ minQty: x.min_qty ?? 0, unitCents: Number(x.cents) })),
+    terms: priceRows
+      .filter((x) => x.kind === 'plan' && x.service_id === s.id)
+      .map((x) => ({ months: x.months ?? 0, monthlyCents: Number(x.cents) })),
+    // Sem permissão de ver valores não há linha de preço: os packs somem junto (o valor é o pack).
+    packs: priceRows
+      .filter((x) => x.kind === 'pack' && x.service_id === s.id)
+      .flatMap((x) => {
+        const pack = (packs.data ?? []).find((p) => p.id === x.pack_id)
+        return pack
+          ? [
+              {
+                id: pack.id,
+                sessions: pack.sessions,
+                totalCents: Number(x.cents),
+                active: pack.active,
+                sort: pack.sort,
+              },
+            ]
+          : []
+      }),
     professionals: ((professionals.data ?? []) as ProfessionalRow[])
       .filter((x) => x.service_id === s.id)
       .map((x) => ({ userId: x.user_id })),

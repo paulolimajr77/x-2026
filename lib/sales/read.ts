@@ -62,7 +62,6 @@ type ServiceRow = {
   is_group_class: boolean
   sells_package: boolean
   sells_plan: boolean
-  single_price_cents: number | null
   package_discount_enabled: boolean
   plan_sessions_per_week: number | null
 }
@@ -97,8 +96,6 @@ export async function loadSaleOptions(
   const permissions = await getMyPermissions()
   const [
     services,
-    tiers,
-    terms,
     methods,
     directory,
     rooms,
@@ -106,6 +103,7 @@ export async function loadSaleOptions(
     insurances,
     tm,
     packs,
+    priced,
     serviceProfessionals,
     hours,
     holidays,
@@ -113,19 +111,11 @@ export async function loadSaleOptions(
     db
       .from('services')
       .select(
-        'id, name, duration_min, is_group_class, sells_package, sells_plan, single_price_cents, package_discount_enabled, plan_sessions_per_week',
+        'id, name, duration_min, is_group_class, sells_package, sells_plan, package_discount_enabled, plan_sessions_per_week',
       )
       .eq('organization_id', org.id)
       .eq('status', 'active')
       .order('name'),
-    db
-      .from('service_package_tiers')
-      .select('service_id, min_qty, unit_price_cents')
-      .eq('organization_id', org.id),
-    db
-      .from('service_plan_terms')
-      .select('service_id, months, monthly_price_cents')
-      .eq('organization_id', org.id),
     db
       .from('org_payment_methods')
       .select('method_key, accepted, name')
@@ -150,9 +140,11 @@ export async function loadSaleOptions(
     getTranslations('paymentMethods'),
     db
       .from('service_packs')
-      .select('id, service_id, sessions, total_cents, active, sort')
+      .select('id, service_id, sessions, active, sort')
       .eq('organization_id', org.id)
       .eq('active', true),
+    // Os preços não saem das tabelas de serviço (1.43): quem cria venda tem sales.finance_view.
+    db.rpc('service_price_list', { p_org: org.id }),
     db.from('service_professionals').select('service_id, user_id').eq('organization_id', org.id),
     db
       .from('business_hours')
@@ -164,30 +156,23 @@ export async function loadSaleOptions(
       .eq('organization_id', org.id),
   ])
   if (services.error) fail('os serviços', services.error)
-  if (tiers.error) fail('as faixas', tiers.error)
-  if (terms.error) fail('as vigências', terms.error)
+  if (priced.error) fail('os preços', priced.error)
   if (packs.error) fail('os packs', packs.error)
   if (hours.error) fail('o horário de funcionamento', hours.error)
   if (holidays.error) fail('os feriados', holidays.error)
   if (serviceProfessionals.error) fail('quem faz cada serviço', serviceProfessionals.error)
   const listed = (serviceProfessionals.data ?? []) as { service_id: string; user_id: string }[]
-  const packRows = (packs.data ?? []) as PackRow[]
+  const priceRows = priced.data ?? []
+  const packRows: PackRow[] = (packs.data ?? []).map((p) => ({
+    ...p,
+    total_cents: Number(priceRows.find((x) => x.kind === 'pack' && x.pack_id === p.id)?.cents ?? 0),
+  }))
   if (methods.error) fail('as formas de pagamento', methods.error)
   if (directory.error) fail('a equipe', directory.error)
   if (rooms.error) fail('as salas', rooms.error)
   if (channels?.error) fail('os canais', channels.error)
   if (insurances?.error) fail('os convênios', insurances.error)
 
-  const tierRows = (tiers.data ?? []) as {
-    service_id: string
-    min_qty: number
-    unit_price_cents: number
-  }[]
-  const termRows = (terms.data ?? []) as {
-    service_id: string
-    months: number
-    monthly_price_cents: number
-  }[]
   // Colega sem nome: texto de reserva (o banco não manda parte do e-mail sem "Ver equipe").
   const people = (
     await withMemberNames(
@@ -206,17 +191,19 @@ export async function loadSaleOptions(
       name: s.name,
       durationMin: s.duration_min,
       isGroupClass: s.is_group_class,
-      singlePriceCents: Number(s.single_price_cents ?? 0),
+      singlePriceCents: Number(
+        priceRows.find((x) => x.kind === 'single' && x.service_id === s.id)?.cents ?? 0,
+      ),
       packageDiscountEnabled: s.package_discount_enabled,
       sellsPackage: s.sells_package,
       sellsPlan: s.sells_plan,
       planSessionsPerWeek: s.plan_sessions_per_week,
-      tiers: tierRows
-        .filter((x) => x.service_id === s.id)
-        .map((x) => ({ minQty: x.min_qty, unitCents: Number(x.unit_price_cents) })),
-      terms: termRows
-        .filter((x) => x.service_id === s.id)
-        .map((x) => ({ months: x.months, monthlyPriceCents: Number(x.monthly_price_cents) }))
+      tiers: priceRows
+        .filter((x) => x.kind === 'tier' && x.service_id === s.id)
+        .map((x) => ({ minQty: x.min_qty ?? 0, unitCents: Number(x.cents) })),
+      terms: priceRows
+        .filter((x) => x.kind === 'plan' && x.service_id === s.id)
+        .map((x) => ({ months: x.months ?? 0, monthlyPriceCents: Number(x.cents) }))
         .sort((a, b) => a.months - b.months),
       packs: packRows
         .filter((x) => x.service_id === s.id)

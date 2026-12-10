@@ -82,15 +82,37 @@ export const refuse = (
   ...extra,
 })
 
-/** Preço do avulso (1.32-I): o de tabela, ou outro com a permissão e a justificativa. */
+/** Vê valores (finance.view ou patients.finance_view): só quem vê lê o preço de tabela (1.43). */
+export async function canSeeMoney(): Promise<boolean> {
+  return (
+    (await checkPermission('finance.view')).allowed ||
+    (await checkPermission('patients.finance_view')).allowed
+  )
+}
+
+/**
+ * Preço do avulso (1.32-I, 1.43): o de tabela, ou outro com a permissão e a justificativa. Quem não
+ * vê valores não lê a tabela: sem preço enviado o preço sai nulo e o banco põe o de tabela
+ * (app.appointments_price_guard); com preço enviado o banco decide (recusa se for diferente e a
+ * pessoa não tiver agenda.price_override).
+ */
 export async function decidePrice(
   client: AppSupabaseClient,
   orgId: string,
-  input: { serviceId: string; sent: number | null; note: string | null },
+  input: { serviceId: string; sent: number | null; note: string | null; seeMoney: boolean },
 ): Promise<
-  | { ok: true; value: { price_cents: number; price_note: string | null } }
+  | { ok: true; value: { price_cents: number | null; price_note: string | null } }
   | { ok: false; refusal: AppointmentState }
 > {
+  if (!input.seeMoney) {
+    return {
+      ok: true,
+      value: {
+        price_cents: input.sent,
+        price_note: input.sent === null ? null : input.note?.trim() || null,
+      },
+    }
+  }
   const table = await readTablePrice(client, orgId, input.serviceId)
   if (!table.ok) return { ok: false, refusal: refuse(dbKey(table.error, orgId)) }
   const canOverride =

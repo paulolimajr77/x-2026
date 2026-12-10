@@ -11,6 +11,7 @@ import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import {
   allowed,
   dbKey,
+  canSeeMoney,
   decidePrice,
   refuse,
   revalidateAppointments,
@@ -128,6 +129,7 @@ export async function createAppointment(
       serviceId: input.serviceId,
       sent: input.priceCents,
       note: input.priceNote,
+      seeMoney: await canSeeMoney(),
     })
     if (!decided.ok) return decided.refusal
     price = decided.value

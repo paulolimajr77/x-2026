@@ -51,12 +51,19 @@ select ('c2200000-0000-4000-8000-0000000000' || v.n)::uuid, 'a2200000-0000-4000-
 insert into public.role_permissions (role_id, organization_id, permission_key)
 select ('c2200000-0000-4000-8000-0000000000' || v.n)::uuid, 'a2200000-0000-4000-8000-00000000000a', v.key
   from (values
-    ('03', 'sales.view'), ('03', 'sales.create'),
+    ('03', 'sales.view'), ('03', 'sales.finance_view'), ('03', 'sales.create'),
     ('04', 'sales.view'),
     ('05', 'sales.view'), ('05', 'sales.edit'),
     ('06', 'sales.view'), ('06', 'sales.cancel'),
     ('08', 'patients.packages_view')
   ) as v(n, key);
+
+-- O Profissional de fábrica nasce sem sales.create (1.43); aqui ele ganha venda com valores para provar
+-- o alcance "só os meus" e que os lançamentos continuam fechados.
+insert into public.role_permissions (role_id, organization_id, permission_key)
+select r.id, r.organization_id, k
+  from public.roles r, unnest(array['sales.finance_view', 'sales.create']) as k
+ where r.organization_id = 'a2200000-0000-4000-8000-00000000000a' and r.name = 'Profissional';
 
 -- 01 admin A; 02 e 10 Profissional A (saúde); 03..06, 08, 09 perfis de teste em A; 07 admin de B.
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)

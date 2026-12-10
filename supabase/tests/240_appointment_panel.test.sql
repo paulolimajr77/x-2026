@@ -52,6 +52,7 @@ select ('c2400000-0000-4000-8000-0000000000' || v.n)::uuid, 'a2400000-0000-4000-
     ('04', 'agenda.edit', 'team', null),
     ('04', 'agenda.change_status', 'team', 'via_record'),
     ('05', 'sales.view', null, null),
+    ('05', 'sales.finance_view', null, null),
     ('05', 'sales.create', null, null),
     ('05', 'agenda.view', 'team', null),
     ('06', 'agenda.view', 'team', null),

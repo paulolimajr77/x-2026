@@ -2609,6 +2609,18 @@ export type Database = {
           preferred_name: string
         }[]
       }
+      service_price_list: {
+        Args: { p_org: string }
+        Returns: {
+          cents: number
+          kind: string
+          min_qty: number
+          months: number
+          pack_id: string
+          service_id: string
+          user_id: string
+        }[]
+      }
       session_numbers: {
         Args: { p_appointment_ids: string[]; p_org: string }
         Returns: {

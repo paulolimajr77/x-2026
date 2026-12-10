@@ -39,20 +39,26 @@ const ROWS: Record<string, unknown[]> = {
       sells_single: true,
       sells_package: true,
       sells_plan: false,
-      single_price_cents: 6000,
       package_discount_enabled: false,
       plan_sessions_per_week: null,
     },
   ],
-  service_packs: [
-    { id: 'p5', service_id: 's1', sessions: 5, total_cents: 30000, active: true, sort: 0 },
-  ],
+  service_packs: [{ id: 'p5', service_id: 's1', sessions: 5, active: true, sort: 0 }],
   service_professionals: [
     { service_id: 's1', user_id: 'ana', single_price_cents: null },
     { service_id: 's1', user_id: 'rui', single_price_cents: 12000 },
   ],
   service_pack_prices: [{ pack_id: 'p5', user_id: 'rui', total_cents: 50000 }],
 }
+
+// Preços só saem pela função service_price_list (1.43), com as sobras por profissional que ela ainda
+// devolve (kind professional e pack_user) e que a tela não pode usar.
+const PRICES = [
+  { kind: 'single', service_id: 's1', user_id: null, pack_id: null, cents: 6000 },
+  { kind: 'pack', service_id: 's1', user_id: null, pack_id: 'p5', cents: 30000 },
+  { kind: 'professional', service_id: 's1', user_id: 'rui', pack_id: null, cents: 12000 },
+  { kind: 'pack_user', service_id: 's1', user_id: 'rui', pack_id: 'p5', cents: 50000 },
+]
 
 function fakeDb() {
   const orgFilters: unknown[] = []
@@ -69,7 +75,13 @@ function fakeDb() {
     }
     return chain
   }
-  const client = { from, rpc: async () => ({ data: [], error: null }) }
+  const client = {
+    from,
+    rpc: async (name: string) => ({
+      data: name === 'service_price_list' ? PRICES : [],
+      error: null,
+    }),
+  }
   return { client: client as unknown as SupabaseClient, orgFilters }
 }
 
@@ -78,6 +90,7 @@ describe('o que a tela recebe do servidor', () => {
     const { client, orgFilters } = fakeDb()
     const grants = new Map<PermissionKey, PermissionGrant>([
       ['agenda.create', { scope: 'team' } as PermissionGrant],
+      ['finance.view', { scope: 'team', level: null }],
     ])
     const options = await loadScheduleOptions(client, ORG, 'ana', grants)
     expect(options?.services[0]).toMatchObject({

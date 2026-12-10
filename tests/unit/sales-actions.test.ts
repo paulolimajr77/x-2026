@@ -21,6 +21,17 @@ const spies = vi.hoisted(() => ({
   >(async () => ({ error: null })),
 }))
 type DbError = { message: string; code?: string }
+// Preços de tabela só saem pela função service_price_list (1.43): avulso de 150 € e pack de 650 €.
+const priceList = {
+  data: [
+    { kind: 'single', service_id: SALE, cents: 15000 },
+    { kind: 'pack', service_id: SALE, pack_id: PACK, cents: 65000 },
+  ],
+  error: null,
+}
+// Resposta do banco às demais funções (a lista de preços é sempre a de cima).
+const answer = (name: string, reply: { data?: unknown; error: DbError | null }) =>
+  name === 'service_price_list' ? priceList : reply
 vi.mock('@/lib/tenancy/active-org', () => ({
   getActiveOrg: async () => ({
     id: 'b0000000-0000-4000-8000-00000000000b',
@@ -39,7 +50,6 @@ vi.mock('@/lib/supabase/server', () => ({
     from: (table: string) => {
       const service = {
         id: 'c0000000-0000-4000-8000-00000000000c',
-        single_price_cents: 15000,
         package_discount_enabled: false,
         sells_package: true,
         sells_plan: false,
@@ -52,7 +62,7 @@ vi.mock('@/lib/supabase/server', () => ({
           resolve({
             data:
               table === 'service_packs'
-                ? [{ id: PACK, sessions: 5, total_cents: 65000, active: true, sort: 0 }]
+                ? [{ id: PACK, sessions: 5, active: true, sort: 0 }]
                 : (spies.extra[table] ?? []),
             error: null,
           }),
@@ -68,7 +78,8 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('next/headers', () => ({ cookies: vi.fn(), headers: vi.fn() }))
 
 beforeEach(() => {
-  spies.rpc.mockClear()
+  spies.rpc.mockReset()
+  spies.rpc.mockImplementation(async (name) => answer(name, { error: null }))
   spies.denied.clear()
   spies.extra = {}
 })
@@ -254,7 +265,9 @@ describe('registerSale: vender um pacote a partir de um atendimento', () => {
     ['appointment_not_found', 'appointmentNotFound'],
     ['appointment_changed', 'appointmentChanged'],
   ])('erro do banco %s vira texto', async (message, key) => {
-    spies.rpc.mockResolvedValueOnce({ error: { message, code: '23514' } })
+    spies.rpc.mockImplementation(async (name) =>
+      answer(name, { error: { message, code: '23514' } }),
+    )
     expect(await sales.registerSale(ORG, linked)).toMatchObject({
       ok: false,
       error: key,
@@ -276,6 +289,6 @@ describe('registerSale: pack pronto (1.10c)', () => {
       paymentMode: 'upfront',
     })
     expect(result).toMatchObject({ ok: false, error: 'packMismatch' })
-    expect(spies.rpc).not.toHaveBeenCalled()
+    expect(spies.rpc.mock.calls.map(([name]) => name)).not.toContain('register_sale')
   })
 })

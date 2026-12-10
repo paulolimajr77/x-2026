@@ -7,6 +7,7 @@ import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import {
   dbKey,
+  canSeeMoney,
   decidePrice,
   INSTANT,
   refuse,
@@ -183,6 +184,7 @@ export async function updateAppointment(
         serviceId: input.serviceId,
         sent: input.priceCents,
         note: input.priceNote,
+        seeMoney: await canSeeMoney(),
       })
       if (!decided.ok) return decided.refusal
       charge = { charge_kind: 'single', sale_id: null, ...decided.value }

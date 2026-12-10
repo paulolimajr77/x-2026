@@ -148,8 +148,8 @@ select is(
 select is(
   (select count(*)::int from public.role_permissions rp join public.roles r on r.id = rp.role_id
     where r.organization_id = 'a3000000-0000-4000-8000-00000000000a' and r.name = 'Profissional'),
-  24,
-  'Profissional nasce com as 24 permissões do exemplo (com a cortesia, 1.32; não duplicou na segunda chamada)'
+  23,
+  'Profissional nasce com as 23 permissões do exemplo (com a cortesia, 1.32; não duplicou na segunda chamada)'
 );
 select results_eq(
   $$ select distinct split_part(rp.permission_key, '.', 1) from public.role_permissions rp
@@ -384,7 +384,7 @@ select throws_ok(
   'Profissional (sem roles_edit) não cria perfil'
 );
 update public.roles set name = 'Renomeado' where name = 'Profissional';
-delete from public.role_permissions where permission_key = 'sales.create';
+delete from public.role_permissions where permission_key = 'sales.view';
 reset role;
 set local request.jwt.claims = '';
 select is(
@@ -396,7 +396,7 @@ select is(
 select is(
   (select count(*)::int from public.role_permissions rp join public.roles r on r.id = rp.role_id
     where r.organization_id = 'a3000000-0000-4000-8000-00000000000a' and r.name = 'Profissional'
-      and rp.permission_key = 'sales.create'),
+      and rp.permission_key = 'sales.view'),
   1,
   'Profissional (sem roles_edit) não apaga permissão de perfil'
 );

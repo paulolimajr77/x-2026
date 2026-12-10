@@ -66,7 +66,15 @@ vi.mock('@/lib/supabase/server', () => {
     }
     return chain
   }
-  const client = { from, rpc: vi.fn() }
+  // Preço de tabela só sai pela função service_price_list (1.43), nunca da coluna de services.
+  const rpc = vi.fn(async (name: string) => {
+    db.read.add(name)
+    return {
+      data: name === 'service_price_list' ? (db.rows.service_price_list ?? []) : null,
+      error: null,
+    }
+  })
+  const client = { from, rpc }
   return {
     createAuditedServerClient: async () => client,
     createSupabaseServerClient: async () => client,
@@ -96,11 +104,14 @@ beforeEach(() => {
     services: [
       {
         id: ID,
-        single_price_cents: 8000,
         duration_min: 60,
         is_group_class: false,
         sells_single: true,
       },
+    ],
+    service_price_list: [
+      { kind: 'single', service_id: ID, cents: 8000 },
+      { kind: 'single', service_id: OTHER, cents: 8000 },
     ],
   }
 })
@@ -144,16 +155,18 @@ describe('arrastar (moveAppointment)', () => {
     expect(db.updates).toEqual([{ professional_user_id: OTHER }])
     // Nem lê a tabela de preços: não há o que recalcular.
     expect(db.read.has('services')).toBe(false)
+    expect(db.read.has('service_price_list')).toBe(false)
   })
 
   it('avulso mudando só o horário: o preço também não é tocado', async () => {
     expect((await move({ time: '11:00' })).ok).toBe(true)
     expect(db.updates).toEqual([{ starts_at: '2027-03-15T11:00:00.000Z' }])
     expect(db.read.has('services')).toBe(false)
+    expect(db.read.has('service_price_list')).toBe(false)
   })
 
   it('avulso num serviço sem preço de tabela também pode trocar de profissional', async () => {
-    db.rows.services = [{ id: ID, single_price_cents: null }]
+    db.rows.service_price_list = [{ kind: 'single', service_id: ID, cents: null }]
     expect((await move({ professionalId: OTHER })).ok).toBe(true)
     expect(db.updates).toEqual([{ professional_user_id: OTHER }])
   })

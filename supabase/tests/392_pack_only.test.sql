@@ -275,10 +275,12 @@ select lives_ok(
        pg_temp.svc_json(null, 'Só pacote', false, true, null), '[]', '[]',
        '[{"sessions":6,"total_cents":50000,"sort":0}]') $$,
   'serviço só de pacote, sem preço avulso, é aceito');
+reset role;
 select is(
   (select s.single_price_cents is null and s.sells_package and not s.sells_single
      from public.services s where s.id = pg_temp.k('solo')),
   true, 'o serviço só de pacote ficou sem preço avulso');
+set local role authenticated;
 select throws_ok(
   $$ select public.save_service(pg_temp.org('a'),
        pg_temp.svc_json(null, 'Avulso sem preço', true, false, null), '[]', '[]', null) $$,
@@ -652,8 +654,10 @@ select lives_ok(
        '[]', '[]', '[{"sessions":5,"total_cents":36000,"sort":0}]',
        p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a1'))) $$,
   'pack de 360 € para 5 sessões de avulso 60 € (acima de avulso x sessões) é aceito');
+reset role;
 select is((select p.total_cents from public.service_packs p where p.id = pg_temp.pack('a1', 5)),
   36000::bigint, 'o pack guardou 360 €');
+set local role authenticated;
 select lives_ok(
   $$ select public.save_service(pg_temp.org('a'), pg_temp.svc_json('a1', 'Fisio', true, true, 6000),
        '[]', '[]', null,
@@ -664,10 +668,12 @@ select lives_ok(
            'packs', jsonb_build_array(jsonb_build_object('sessions', 5, 'total_cents', 40000)))),
        p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a1'))) $$,
   'guardar com preços de pack por profissional não dá erro');
+reset role;
 select is(
   (select count(*)::int from public.service_pack_prices pp
     where pp.pack_id = pg_temp.pack('a1', 5) and pp.total_cents in (31000, 40000)),
   0, 'os preços por profissional mandados não são gravados');
+set local role authenticated;
 
 reset role;
 update public.services set package_discount_enabled = true

@@ -34,6 +34,7 @@ insert into public.role_permissions (role_id, organization_id, permission_key, s
   ('c3950000-0000-4000-8000-000000000005', 'a3950000-0000-4000-8000-00000000000a', 'agenda.edit', 'team'),
   ('c3950000-0000-4000-8000-000000000005', 'a3950000-0000-4000-8000-00000000000a', 'patients.view', 'team'),
   ('c3950000-0000-4000-8000-000000000005', 'a3950000-0000-4000-8000-00000000000a', 'sales.view', null),
+  ('c3950000-0000-4000-8000-000000000005', 'a3950000-0000-4000-8000-00000000000a', 'sales.finance_view', null),
   ('c3950000-0000-4000-8000-000000000005', 'a3950000-0000-4000-8000-00000000000a', 'sales.create', null);
 
 -- 01 admin A; 02 Ana, 03 Rui (na lista), 04 Bia (fora da lista); 05 Recepção; 06 admin de B.
@@ -275,10 +276,12 @@ select is(
      from public.service_professionals sp where sp.service_id = pg_temp.svc('a1')),
   pg_temp.u('02')::text || ',' || pg_temp.u('04')::text,
   'a lista de quem faz é a que foi mandada');
+reset role;
 select is(
   (select count(*)::int from public.service_professionals sp
     where sp.service_id = pg_temp.svc('a1') and sp.single_price_cents is not null),
   0, 'nenhum preço avulso por profissional é gravado');
+set local role authenticated;
 select is(
   (select count(*)::int from public.service_pack_prices pp where pp.pack_id = pg_temp.pack('a1')),
   0, 'nenhum preço de pack por profissional é gravado');
@@ -295,10 +298,12 @@ select lives_ok(
        '[]', '[]', null, jsonb_build_array(jsonb_build_object('user_id', pg_temp.u('02'))),
        p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a1'))) $$,
   'guardar de novo com a sobra de preço passa');
+reset role;
 select is(
   (select count(*)::int from public.service_professionals sp
     where sp.service_id = pg_temp.svc('a1') and sp.single_price_cents is not null),
   0, 'guardar de novo apaga a sobra de preço por profissional');
+set local role authenticated;
 
 -- ===========================================================================
 -- Isolamento A x B

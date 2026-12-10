@@ -203,11 +203,13 @@ select lives_ok(
        '[{"sessions":5,"total_cents":30000,"sort":0}]', pg_temp.fisio_profs(),
        p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a1'))) $$,
   'save_service grava os packs e quem faz o serviço');
+reset role;
 select is(
   (select string_agg(sp.user_id::text || ':' || coalesce(sp.single_price_cents::text, '-'), ',' order by sp.user_id)
      from public.service_professionals sp where sp.service_id = pg_temp.svc('a1')),
   pg_temp.u('02')::text || ':-,' || pg_temp.u('03')::text || ':-',
   'Ana e Rui na lista, sem preço avulso próprio (o mandado é ignorado)');
+set local role authenticated;
 select is(
   (select count(*)::int from public.service_pack_prices pp where pp.pack_id = pg_temp.pack('a1', 5)),
   0, 'o valor de pack por profissional mandado não é gravado');
