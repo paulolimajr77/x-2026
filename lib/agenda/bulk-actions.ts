@@ -136,6 +136,7 @@ async function readFollowing(
     .order('starts_at', { ascending: true })
     .limit(MAX_ITEMS + 1)
   if (list.error) return { error: dbKey(list.error, orgId), current, rows: [] }
+  // Cast: o select é por lista de colunas em texto, então o tipo gerado não infere a linha; Found é o mesmo formato.
   return { error: null, current, rows: (list.data ?? []) as Found[] }
 }
 

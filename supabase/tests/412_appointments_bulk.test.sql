@@ -9,7 +9,7 @@
 -- Códigos de erro: ver docs/agentes/contrato-1.42b.md.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(66);
+select plan(70);
 -- As vendas semeadas aqui são "vendas antigas" (sem pack/plano); a regra do pack/plano é do 392/408.
 alter table public.sales disable trigger sales_check_pack;
 
@@ -179,6 +179,10 @@ select pg_temp.mk('p1', -2);                                                    
 select pg_temp.mk('q1', 0, '02', 'plan', 'c1', p_at => timestamp '2027-03-26 10:00' at time zone 'Europe/Lisbon');
 select pg_temp.mk('q2', 0, '02', 'plan', 'c1', p_at => timestamp '2027-03-29 10:00' at time zone 'Europe/Lisbon');
 select pg_temp.mk('q3', 0, '02', 'plan', 'c1', p_at => timestamp '2027-03-29 00:30' at time zone 'Europe/Lisbon');
+-- A menos de 24 h (trocar a hora cai na regra de remarcação da 1.34) e dia da mudança de relógio.
+select pg_temp.mk('w1', 0.08);
+select pg_temp.mk('w2', 0.09);
+select pg_temp.mk('z1', 0, p_at => timestamp '2027-03-28 10:00' at time zone 'Europe/Lisbon');
 -- Plano S2 (4 sessões, 3 marcadas) para o saldo.
 select pg_temp.mk('r1', 25, '02', 'plan', 'c2', p_patient => 'a2');
 select pg_temp.mk('r2', 26, '02', 'plan', 'c2', p_patient => 'a2');
@@ -400,6 +404,23 @@ select throws_like(
     'e4120000-0000-4000-8000-0000000000a2', pg_temp.id('d1')),
   '%done_service_locked%', 'atendimento Realizado: trocar o serviço é recusado pelo banco (administrador)');
 select is(pg_temp.col('d1', 'service_id'), 'e4120000-0000-4000-8000-0000000000a1', 'o serviço do Realizado não mudou');
+
+-- ===========================================================================
+-- Regras provisórias do lote que não tinham teste (dono, 10/12)
+-- ===========================================================================
+-- Trocar a hora a menos de 24 h: o banco recusa (regra de remarcação da 1.34) e nada muda.
+select matches(pg_temp.q(pg_temp.call(pg_temp.items(array['w1', 'w2']), 'shift', null, '15:30')), 'late_reschedule_needs_choice',
+  'trocar a hora de marcações dentro do prazo de desmarcar da clínica (padrão 24 h) é recusado pela regra da 1.34');
+select is(
+  (select count(*)::int from public.appointments a where a.id in (pg_temp.id('w1'), pg_temp.id('w2'))
+      and a.starts_at > now() and a.starts_at < now() + interval '24 hours'),
+  2, 'as duas continuam no horário de antes (tudo ou nada)');
+-- Hora que não existe na mudança de relógio (01:30 em 28/03/2027, Lisboa): vai para a hora seguinte.
+select lives_ok(pg_temp.call(pg_temp.items(array['z1']), 'shift', null, '01:30'),
+  'trocar para 01:30 no dia em que o relógio adianta (hora inexistente) não dá erro');
+select is(
+  (select to_char(a.starts_at at time zone 'Europe/Lisbon', 'YYYY-MM-DD HH24:MI') from public.appointments a where a.id = pg_temp.id('z1')),
+  '2027-03-28 02:30', 'a hora inexistente 01:30 virou 02:30 locais (a hora seguinte)');
 
 select * from finish();
 rollback;
