@@ -195,11 +195,12 @@ describe('buildSalePayload: plano', () => {
       periodStart: '2026-12-01',
       periodEnd: '2027-02-28',
       validUntil: null,
-      quantity: 26,
+      // 90 dias = 12 semanas completas, 2 por semana (sem dia escolhido, semanas completas).
+      quantity: 24,
       fullPriceCents: 120000,
       discountCents: 6000,
       totalCents: 114000,
-      unitPriceCents: 4384,
+      unitPriceCents: 4750,
     })
     expect(installments).toEqual([{ amountCents: 114000, dueDate: '2026-12-01' }])
   })
@@ -244,6 +245,50 @@ describe('buildSalePayload: plano', () => {
     // 01/12 a 31/12 de 2026: 4 segundas (7, 14, 21, 28) e 5 quintas (3, 10, 17, 24, 31).
     expect(appointments).toHaveLength(9)
     expect(appointments.at(-1)?.startsAt).toBe('2026-12-31T09:00:00.000Z')
+  })
+})
+
+describe('buildSalePayload: plano fechado (1.42)', () => {
+  const plan = (extra: Partial<NewSaleInput> = {}): NewSaleInput => ({
+    clientRequestId: REQ,
+    patientId: PAT,
+    serviceId: SRV,
+    kind: 'plan',
+    planMonths: 1,
+    startDate: '2026-12-01',
+    paymentMode: 'upfront',
+    ...extra,
+  })
+  const mondayThursday = [
+    { weekday: 1, time: '09:00', professionalId: PRO },
+    { weekday: 4, time: '09:00', professionalId: PRO },
+  ]
+
+  it('com os horários escolhidos, as sessões são os dias que caem no período', () => {
+    const { sale, appointments } = buildSalePayload(plan({ schedule: mondayThursday }), ctx)
+    // 4 segundas e 5 quintas em dezembro de 2026.
+    expect(sale.quantity).toBe(9)
+    expect(appointments).toHaveLength(9)
+  })
+
+  it('sem horário, vezes por semana x semanas completas', () => {
+    expect(buildSalePayload(plan(), ctx).sale.quantity).toBe(8)
+  })
+
+  it('desconto à mão no plano é recusado (como no pacote); o padrão da duração continua', () => {
+    expect(() => buildSalePayload(plan({ planMonths: 3, discountCents: 1 }), ctx)).toThrow(
+      'discount_not_allowed',
+    )
+    expect(() => buildSalePayload(plan({ planMonths: 3, discountCents: 60000 }), ctx)).toThrow(
+      'discount_not_allowed',
+    )
+    const { sale } = buildSalePayload(plan({ planMonths: 3, discountCents: 6000 }), ctx)
+    expect(sale).toMatchObject({ discountCents: 6000, totalCents: 114000 })
+  })
+
+  it('mais horários fixos do que as vezes por semana do serviço: plan_rules_exceed', () => {
+    const three = [...mondayThursday, { weekday: 5, time: '09:00', professionalId: PRO }]
+    expect(() => buildSalePayload(plan({ schedule: three }), ctx)).toThrow('plan_rules_exceed')
   })
 })
 

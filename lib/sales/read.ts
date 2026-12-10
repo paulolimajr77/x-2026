@@ -6,7 +6,10 @@ import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { getTranslations } from 'next-intl/server'
 import type { MethodOption, Money } from '@/components/finance/shared'
 import { getMyPermissions } from '@/lib/auth/guards'
+import type { BusinessHours, ClinicHolidayRow } from '@/lib/clinic/holidays'
+import { addDaysTo } from '@/lib/finance/recurrence'
 import { todayIn } from '@/lib/dates'
+import { closedDaysBetween } from './closed-days'
 import { clinicPaymentMethods } from '@/lib/payment-methods'
 import type { CountryCode } from '@/lib/country'
 import type { Insurance, LeadChannel } from '@/lib/patients/schema'
@@ -37,6 +40,11 @@ export type SaleOptions = {
   members: SalePerson[]
   today: string
   tz: string
+  /**
+   * Feriados e dias sem expediente da clínica, de um mês antes de hoje a ~3 anos à frente (1.42):
+   * "Agendar agora" não marca sessão nesses dias. Fora da janela, nada é pulado.
+   */
+  closedDays: string[]
   money: Money
   /** Quem não pode agendar não vê "Agendar agora" (o banco recusaria). */
   canSchedule: boolean
@@ -99,6 +107,8 @@ export async function loadSaleOptions(
     tm,
     packs,
     serviceProfessionals,
+    hours,
+    holidays,
   ] = await Promise.all([
     db
       .from('services')
@@ -144,11 +154,21 @@ export async function loadSaleOptions(
       .eq('organization_id', org.id)
       .eq('active', true),
     db.from('service_professionals').select('service_id, user_id').eq('organization_id', org.id),
+    db
+      .from('business_hours')
+      .select('weekday, is_open, opens_at, closes_at')
+      .eq('organization_id', org.id),
+    db
+      .from('clinic_holidays')
+      .select('kind, holiday_key, name, month, day')
+      .eq('organization_id', org.id),
   ])
   if (services.error) fail('os serviços', services.error)
   if (tiers.error) fail('as faixas', tiers.error)
   if (terms.error) fail('as vigências', terms.error)
   if (packs.error) fail('os packs', packs.error)
+  if (hours.error) fail('o horário de funcionamento', hours.error)
+  if (holidays.error) fail('os feriados', holidays.error)
   if (serviceProfessionals.error) fail('quem faz cada serviço', serviceProfessionals.error)
   const listed = (serviceProfessionals.data ?? []) as { service_id: string; user_id: string }[]
   const packRows = (packs.data ?? []) as PackRow[]
@@ -225,6 +245,13 @@ export async function loadSaleOptions(
     members: people.map((d) => ({ id: d.user_id, name: d.display_name })),
     today,
     tz: org.timezone,
+    closedDays: closedDaysBetween(
+      addDaysTo(today, -31),
+      addDaysTo(today, 1100),
+      org.country,
+      (hours.data ?? []) as BusinessHours[],
+      (holidays.data ?? []) as ClinicHolidayRow[],
+    ),
     money: { currency: org.currency, locale: org.locale },
     canSchedule: can.schedule,
     canFirstPaid: permissions.has('sales.first_paid'),

@@ -26,6 +26,7 @@ export type SaleErrorCode =
   | 'pack_mismatch'
   | 'pack_required'
   | 'discount_not_allowed'
+  | 'plan_rules_exceed'
 
 export class SalePayloadError extends Error {
   constructor(readonly code: SaleErrorCode) {
@@ -46,6 +47,7 @@ export const SALE_ERROR_KEYS: Record<string, string> = {
   pack_mismatch: 'packMismatch',
   pack_required: 'packRequired',
   discount_not_allowed: 'discountNotAllowed',
+  plan_rules_exceed: 'planRulesExceed',
 }
 
 export type SaleService = {
@@ -178,14 +180,26 @@ function priceSale(input: NewSaleInput, ctx: SaleContext): Priced {
   const monthly = ctx.terms.find((t) => t.months === 1)
   if (!term || !monthly) return fail('term_not_offered')
   const period = planPeriod(input.startDate ?? ctx.today, months)
+  const rules = input.schedule ?? []
+  if (rules.length > service.planSessionsPerWeek) return fail('plan_rules_exceed')
   const fullCents = monthly.monthlyPriceCents * months
+  const defaultDiscountCents = fullCents - term.monthlyPriceCents * months
+  // 1.42: o plano não tem desconto à mão (o banco recusa outro valor); só o da duração.
+  if (input.discountCents !== undefined && input.discountCents !== defaultDiscountCents) {
+    return fail('discount_not_allowed')
+  }
   return {
-    quantity: planSessionCount(service.planSessionsPerWeek, period.start, period.end),
+    quantity: planSessionCount(
+      service.planSessionsPerWeek,
+      period.start,
+      period.end,
+      rules.map((r) => r.weekday),
+    ),
     planMonths: months,
     periodStart: period.start,
     periodEnd: period.end,
     fullCents,
-    defaultDiscountCents: fullCents - term.monthlyPriceCents * months,
+    defaultDiscountCents,
     packId: null,
   }
 }

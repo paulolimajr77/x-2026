@@ -294,9 +294,14 @@ export async function getSaleFutureAppointmentsCount(
   return { ok: true, error: null, count: typeof data === 'number' ? data : 0 }
 }
 
-/** O que o painel "Nova venda" precisa, pedido só quando alguém o abre a partir da agenda. */
+/**
+ * O que o painel "Nova venda" precisa, pedido só quando alguém o abre a partir da agenda.
+ * `schedule`: o Agendar (ainda sem atendimento) deixa a venda marcar as sessões ("Agendar agora",
+ * só com agenda.create); o painel de um atendimento que já existe não marca nada.
+ */
 export async function getSaleOptionsForAppointment(
   renderedOrgId: string,
+  { schedule = false }: { schedule?: boolean } = {},
 ): Promise<{ ok: boolean; error: string | null; options: SaleOptions | null }> {
   const none = (error: string) => ({ ok: false, error, options: null })
   const { org, refusal } = await getOrgForWrite(renderedOrgId)
@@ -305,9 +310,8 @@ export async function getSaleOptionsForAppointment(
   const client = await createSupabaseServerClient()
   if (!client) return none('forbidden')
   try {
-    // O atendimento já existe: nada se agenda aqui, e o paciente já é o dele.
     const options = await loadSaleOptions(client, org, {
-      schedule: false,
+      schedule: schedule && (await checkPermission('agenda.create')).allowed,
       createPatient: false,
       manageLists: false,
     })

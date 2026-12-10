@@ -88,7 +88,8 @@ export function SchedulePanel({
   options: ScheduleOptions
   prefill?: SchedulePrefill
   onClose: () => void
-  onCreated: () => void
+  /** `soldAppointments`: marcações criadas pela venda aberta daqui (o Agendar não marca em dobro). */
+  onCreated: (soldAppointments?: number) => void
 }) {
   const t = useTranslations('agenda.schedule')
   const clinic = useRenderedClinic()
@@ -409,7 +410,7 @@ export function SchedulePanel({
                     setSellError(null)
                     setOpeningSale(true)
                     try {
-                      const result = await getSaleOptionsForAppointment(clinic)
+                      const result = await getSaleOptionsForAppointment(clinic, { schedule: true })
                       if (result.ok && result.options) setSelling(result.options)
                       else setSellError(errorText(result.error))
                     } catch {
@@ -508,8 +509,19 @@ export function SchedulePanel({
           options={selling}
           patient={patient}
           serviceId={service.id}
+          slot={
+            DAY.test(date) && TIME.test(time) && effectiveProfessionalId
+              ? { date, time, professionalId: effectiveProfessionalId, roomId }
+              : undefined
+          }
           onClose={() => setSelling(null)}
-          onRegistered={() => {
+          onRegistered={({ appointments }) => {
+            // A venda já marcou as sessões (a daqui entre elas): o Agendar fecha sem marcar de novo.
+            if (appointments > 0) {
+              onCreated(appointments)
+              onClose()
+              return
+            }
             // A venda nova passa a ser a sugerida: some a escolha feita à mão antes dela.
             setPicked(null)
             setReload((n) => n + 1)

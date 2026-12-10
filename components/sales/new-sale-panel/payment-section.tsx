@@ -4,8 +4,7 @@
 import { useTranslations } from 'next-intl'
 import { money, type MethodOption, type Money } from '@/components/finance/shared'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Button } from '@/components/ui/button'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -24,10 +23,6 @@ export function PaymentSection({
   sessionAmounts,
   closedPack,
   canPerSession,
-  discountText,
-  defaultDiscountText,
-  onDiscountText,
-  discountError,
   mode,
   onMode,
   count,
@@ -54,11 +49,6 @@ export function PaymentSection({
   /** Pacote fechado (1.33): só o total, sem valor cheio nem desconto. */
   closedPack: boolean
   canPerSession: boolean
-  /** Nulo = o desconto padrão da faixa ou da vigência; texto = a pessoa está alterando. */
-  discountText: string | null
-  defaultDiscountText: string
-  onDiscountText: (text: string | null) => void
-  discountError: string | null
   mode: PaymentMode
   onMode: (mode: PaymentMode) => void
   count: number
@@ -107,19 +97,7 @@ export function PaymentSection({
             <dd className="text-right" data-testid="sale-full">
               {show(fullCents)}
             </dd>
-            <dt className="flex items-center gap-2 text-muted-foreground">
-              {t('discount')}
-              {discountText === null ? (
-                <Button
-                  type="button"
-                  variant="link"
-                  size="xs"
-                  onClick={() => onDiscountText(defaultDiscountText)}
-                >
-                  {t('changeDiscount')}
-                </Button>
-              ) : null}
-            </dt>
+            <dt className="text-muted-foreground">{t('discount')}</dt>
             <dd className="text-right" data-testid="sale-discount">
               {show(discountCents)}
             </dd>
@@ -130,23 +108,6 @@ export function PaymentSection({
           {show(totalCents)}
         </dd>
       </dl>
-      {!closedPack && discountText !== null ? (
-        <Field data-invalid={discountError ? true : undefined}>
-          <FieldLabel htmlFor="sale-discount-input">
-            {t('discountField', { currency: symbol })}
-          </FieldLabel>
-          <Input
-            id="sale-discount-input"
-            inputMode="decimal"
-            autoComplete="off"
-            value={discountText}
-            aria-invalid={discountError ? true : undefined}
-            onChange={(e) => onDiscountText(e.target.value)}
-          />
-          {discountError ? <FieldError>{discountError}</FieldError> : null}
-        </Field>
-      ) : null}
-
       <Choice<PaymentMode>
         label={t('mode')}
         value={mode}

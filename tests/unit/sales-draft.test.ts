@@ -72,6 +72,30 @@ describe('generateSlots', () => {
     expect(generateSlots([{ ...monday, time: '9:' }], '2027-03-01', 3, TZ, null)).toEqual([])
   })
 
+  it('no plano o dia fechado fica de fora e a sessão fica para marcar depois', () => {
+    // Segundas de 01/03 a 28/03/2027 (1, 8, 15, 22); a segunda 15 é feriado.
+    const closed = new Set(['2027-03-15'])
+    const slots = generateSlots([monday], '2027-03-01', 4, TZ, '2027-03-28', closed)
+    expect(slots.map((s) => s.day)).toEqual(['2027-03-01', '2027-03-08', '2027-03-22'])
+  })
+
+  it('no pacote o dia fechado passa para a mesma hora da semana seguinte, e as N sessões são marcadas', () => {
+    const closed = new Set(['2027-03-15'])
+    const slots = generateSlots([monday], '2027-03-01', 4, TZ, null, closed)
+    expect(slots.map((s) => s.day)).toEqual([
+      '2027-03-01',
+      '2027-03-08',
+      '2027-03-22',
+      '2027-03-29',
+    ])
+  })
+
+  it('no pacote duas semanas fechadas seguidas empurram duas semanas', () => {
+    const closed = new Set(['2027-03-08', '2027-03-15'])
+    const slots = generateSlots([monday], '2027-03-01', 3, TZ, null, closed)
+    expect(slots.map((s) => s.day)).toEqual(['2027-03-01', '2027-03-22', '2027-03-29'])
+  })
+
   it('guarda a sala escolhida', () => {
     const room = '19e19000-0000-4000-8000-0000000000f1'
     const [slot] = generateSlots([{ ...monday, roomId: room }], '2027-03-01', 1, TZ, null)
@@ -138,11 +162,7 @@ describe('previewSale', () => {
 })
 
 describe('submitBlock', () => {
-  const ok = { discountInvalid: false, scheduleNow: false, slots: [] as unknown[] }
-
-  it('desconto digitado que não vale impede o envio (campo vazio inclusive)', () => {
-    expect(submitBlock({ ...ok, discountInvalid: true })).toBe('invalid_discount')
-  })
+  const ok = { scheduleNow: false, slots: [] as unknown[] }
 
   it('"Agendar agora" sem nenhum atendimento gerado impede o envio', () => {
     expect(submitBlock({ ...ok, scheduleNow: true, slots: [] })).toBe('pick_professional')

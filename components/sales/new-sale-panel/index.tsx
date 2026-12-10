@@ -4,6 +4,7 @@
 // pelas mesmas funções puras. O painel nasce com um pedido novo (client_request_id): enviar duas
 // vezes não grava duas vendas.
 import { useTranslations } from 'next-intl'
+import { isoWeekday } from '@/lib/clinic/holidays'
 import { useEffect, useId, useMemo, useState, useTransition } from 'react'
 import { money } from '@/components/finance/shared'
 import { SidePanel } from '@/components/layout/SidePanel'
@@ -15,7 +16,8 @@ import { centsToInput, parseMoneyInput } from '@/lib/money'
 import type { PatientLabel } from '@/lib/patients/schema'
 import { checkSaleSlots, registerSale } from '@/lib/sales/actions'
 import {
-  generateSlots,
+  saleSlots,
+  usableRules,
   previewSale,
   slotHourMissing,
   slotToAppointment,
@@ -56,16 +58,20 @@ export function NewSalePanel({
   onRegistered,
   link,
   serviceId: initialServiceId,
+  slot,
 }: {
   options: SaleOptions
   /** Paciente já escolhido (vindo da lista de pacientes). */
   patient?: PatientLabel | null
   onClose: () => void
-  onRegistered: () => void
+  /** `appointments`: quantas marcações a própria venda criou ("Agendar agora"). */
+  onRegistered: (info: { appointments: number }) => void
   /** "Vender um pacote novo": o atendimento já marcado que vira a 1ª sessão. */
   link?: { appointmentId: string; serviceId: string; seenUpdatedAt: string }
   /** Serviço já escolhido (o "Vender pacote" do Agendar, 1.10c). */
   serviceId?: string
+  /** O horário que o Agendar estava marcando: vira o 1º horário fixo e o início (1.42). */
+  slot?: { date: string; time: string; professionalId: string; roomId: string }
 }) {
   const t = useTranslations('sales.panel')
   const te = useTranslations('sales.errors')
@@ -91,22 +97,28 @@ export function NewSalePanel({
       : null,
   )
   const [planMonths, setPlanMonths] = useState(1)
-  const [startDate, setStartDate] = useState(today)
+  const [startDate, setStartDate] = useState(slot?.date ?? today)
   const [when, setWhen] = useState<'later' | 'now'>('later')
   const [rules, setRules] = useState<RuleDraft[]>(() => [
-    {
-      weekday: 1,
-      time: '09:00',
-      professionalId: options.professionals.length === 1 ? options.professionals[0].id : '',
-      roomId: '',
-    },
+    slot
+      ? {
+          weekday: isoWeekday(slot.date),
+          time: slot.time,
+          professionalId: slot.professionalId,
+          roomId: slot.roomId,
+        }
+      : {
+          weekday: 1,
+          time: '09:00',
+          professionalId: options.professionals.length === 1 ? options.professionals[0].id : '',
+          roomId: '',
+        },
   ])
   const [slotEdits, setSlotEdits] = useState<SlotEdits>({ key: '', items: {} })
   const [mode, setMode] = useState<PaymentMode>('upfront')
   const [count, setCount] = useState(2)
   const [firstDue, setFirstDue] = useState(today)
   const [installmentEdit, setInstallmentEdit] = useState<InstallmentEdit | null>(null)
-  const [discountText, setDiscountText] = useState<string | null>(null)
   const [method, setMethod] = useState('')
   const [firstPaid, setFirstPaid] = useState(false)
   const [owner, setOwner] = useState('')
@@ -130,6 +142,8 @@ export function NewSalePanel({
   // Serviço de pacote sem nenhum pack ligado: não se vende; o aviso leva ao cadastro (1.33).
   const noPack = service !== null && sold && kind === 'package' && service.packs.length === 0
   const canSchedule = options.canSchedule
+  const usable = useMemo(() => usableRules(rules), [rules])
+  const closedSet = useMemo(() => new Set(options.closedDays), [options.closedDays])
   // Só quem faz o serviço (1.10d; sem lista, todos).
   const serviceProfessionals = useMemo(
     () =>
@@ -150,6 +164,8 @@ export function NewSalePanel({
             serviceId: service.id,
             kind,
             ...(kind === 'package' ? { quantity, packId } : { planMonths, startDate }),
+            // As sessões do plano são os dias dos horários fixos que caem no período (1.42).
+            ...(kind === 'plan' && when === 'now' && canSchedule ? { schedule: usable } : {}),
             validUntil: kind === 'package' && validUntil ? validUntil : null,
             paymentMode: kind === 'plan' && mode === 'per_session' ? 'upfront' : mode,
             installmentCount: count,
@@ -177,6 +193,9 @@ export function NewSalePanel({
       firstPaid,
       options.canFirstPaid,
       owner,
+      when,
+      canSchedule,
+      usable,
     ],
   )
   const context = useMemo(
@@ -194,25 +213,11 @@ export function NewSalePanel({
     [service, tz, today],
   )
 
-  // Valor cheio e desconto padrão (sem a edição do desconto).
-  const standard = useMemo(
+  const priced = useMemo(
     () => (baseInput && context ? previewSale(baseInput, context) : null),
     [baseInput, context],
   )
-  const typedDiscount = discountText === null ? undefined : parseAmount(discountText, format.locale)
-  const discountInvalid = discountText !== null && typedDiscount === null
-  const priced = useMemo(
-    () =>
-      baseInput && context
-        ? previewSale(
-            typedDiscount != null ? { ...baseInput, discountCents: typedDiscount } : baseInput,
-            context,
-          )
-        : null,
-    [baseInput, context, typedDiscount],
-  )
   const sale = priced?.ok ? priced.payload.sale : null
-  const standardSale = standard?.ok ? standard.payload.sale : null
   const totalCents = sale?.totalCents ?? null
 
   // ---- Parcelas ----------------------------------------------------------------------------
@@ -242,12 +247,12 @@ export function NewSalePanel({
     sale?.quantity,
     sale?.periodEnd,
   ])
-  const generated: SlotDraft[] = useMemo(
+  const { slots: generated, skipped: closedSkipped } = useMemo(
     () =>
       scheduling && sale
-        ? generateSlots(rules, sale.periodStart ?? today, sale.quantity, tz, sale.periodEnd)
-        : [],
-    [scheduling, sale, rules, today, tz],
+        ? saleSlots(rules, sale, sale.periodStart ?? slot?.date ?? today, tz, closedSet)
+        : { slots: [], skipped: 0 },
+    [scheduling, sale, rules, today, slot, tz, closedSet],
   )
   const slots: SlotDraft[] = generated.map((slot, i) =>
     slotEdits.key === slotsKey && slotEdits.items[i] ? { ...slot, ...slotEdits.items[i] } : slot,
@@ -291,11 +296,9 @@ export function NewSalePanel({
       return setError(t('checkInstallments'))
     }
     const block = submitBlock({
-      discountInvalid,
       scheduleNow: when === 'now' && canSchedule,
       slots: appointments,
     })
-    if (block === 'invalid_discount') return setError(te('invalidValue'))
     if (block === 'pick_professional') return setError(t('pickProfessional'))
     const draft = {
       ...baseInput,
@@ -303,7 +306,6 @@ export function NewSalePanel({
       ...(link
         ? { linkAppointmentId: link.appointmentId, linkSeenUpdatedAt: link.seenUpdatedAt }
         : {}),
-      ...(typedDiscount != null ? { discountCents: typedDiscount } : {}),
       ...(mode === 'installments' && edited
         ? {
             installments: rows.map((r, i) => ({
@@ -325,7 +327,7 @@ export function NewSalePanel({
     startSaving(async () => {
       const result = await registerSale(clinic, draft)
       if (result.ok) {
-        onRegistered()
+        onRegistered({ appointments: scheduling ? appointments.length : 0 })
         onClose()
       } else {
         setError(te.has(result.error as never) ? te(result.error as never) : te('generic'))
@@ -342,7 +344,6 @@ export function NewSalePanel({
     setServiceId(id)
     const next = services.find((s) => s.id === id)
     if (!next) return
-    setDiscountText(null)
     setInstallmentEdit(null)
     const pack = next.packs[0] ?? null
     setPackPick({ serviceId: id, id: pack?.id ?? null })
@@ -358,7 +359,6 @@ export function NewSalePanel({
   }
   const chooseKind = (next: SaleKind) => {
     setChosenKind(next)
-    setDiscountText(null)
     if (next === 'plan') setMode((m) => (m === 'per_session' ? 'upfront' : m))
   }
   const changeRow = (index: number, change: Partial<InstallmentRow>) =>
@@ -375,7 +375,6 @@ export function NewSalePanel({
       },
     })
 
-  const defaultDiscountText = centsToInput(standardSale?.discountCents ?? 0)
   const title = sale ? t('save', { total: money(sale.totalCents, format) }) : t('saveEmpty')
 
   return (
@@ -428,17 +427,13 @@ export function NewSalePanel({
                 onPack={(pack) => {
                   setPackPick({ serviceId, id: pack.id })
                   setQuantity(pack.sessions)
-                  setDiscountText(null)
                 }}
                 planMonths={planMonths}
-                onPlanMonths={(months) => {
-                  setPlanMonths(months)
-                  setDiscountText(null)
-                }}
+                onPlanMonths={setPlanMonths}
                 startDate={startDate}
                 onStartDate={setStartDate}
                 today={today}
-                standardSale={standardSale}
+                standardSale={sale}
                 format={format}
               />
 
@@ -453,6 +448,8 @@ export function NewSalePanel({
                   issues={issues}
                   missingHour={slots.map((slot) => slotHourMissing(slot, tz))}
                   expected={sale?.quantity ?? 0}
+                  closedSkipped={closedSkipped}
+                  ruleLimit={kind === 'plan' ? (service.planSessionsPerWeek ?? null) : null}
                   professionals={serviceProfessionals}
                   rooms={options.rooms}
                 />
@@ -461,7 +458,7 @@ export function NewSalePanel({
               <PaymentSection
                 format={format}
                 symbol={symbol}
-                fullCents={sale?.fullPriceCents ?? standardSale?.fullPriceCents ?? null}
+                fullCents={sale?.fullPriceCents ?? null}
                 discountCents={sale?.discountCents ?? null}
                 totalCents={totalCents}
                 sessionAmounts={
@@ -469,16 +466,6 @@ export function NewSalePanel({
                 }
                 closedPack={kind === 'package'}
                 canPerSession={kind === 'package'}
-                discountText={discountText}
-                defaultDiscountText={defaultDiscountText}
-                onDiscountText={setDiscountText}
-                discountError={
-                  discountInvalid
-                    ? te('invalidValue')
-                    : priced && !priced.ok && priced.code === 'discount_exceeds_total'
-                      ? te('discountExceedsTotal')
-                      : null
-                }
                 mode={mode}
                 onMode={setMode}
                 count={count}

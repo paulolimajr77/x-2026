@@ -19,13 +19,15 @@ const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/
 
 /**
  * Os `count` primeiros horários das regras, em ordem cronológica, a partir do dia de início
- * (inclusive). Regra inválida ou dia que não existe: RangeError.
+ * (inclusive). Regra inválida ou dia que não existe: RangeError. Os dias em `skipDays` (dia
+ * fechado) não geram horário: a sessão cai na mesma hora da semana seguinte (1.42).
  */
 export function weeklySlots(
   rules: readonly WeeklyRule[],
   startISO: string,
   count: number,
   tz: string,
+  skipDays: ReadonlySet<string> = new Set(),
 ): WeeklySlot[] {
   for (const rule of rules) {
     if (!Number.isInteger(rule.weekday) || rule.weekday < 1 || rule.weekday > 7) {
@@ -39,9 +41,12 @@ export function weeklySlots(
 
   const byTime = [...rules].sort((a, b) => a.time.localeCompare(b.time))
   const slots: WeeklySlot[] = []
-  // Cada regra cai uma vez por semana: count semanas bastam, mais a semana do dia de início.
-  for (let offset = 0; slots.length < count && offset < (count + 1) * 7; offset += 1) {
+  // Cada regra cai uma vez por semana: count semanas bastam, mais a semana do dia de início e
+  // mais uma por dia pulado.
+  const limit = (count + 1 + skipDays.size) * 7
+  for (let offset = 0; slots.length < count && offset < limit; offset += 1) {
     const day = addDaysTo(startISO, offset)
+    if (skipDays.has(day)) continue
     const weekday = isoWeekday(day)
     for (const rule of byTime) {
       if (rule.weekday !== weekday || slots.length >= count) continue

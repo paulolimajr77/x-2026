@@ -4,6 +4,7 @@
 // impedem a venda.
 import { Plus, Trash2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import { useState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
@@ -16,6 +17,8 @@ import type { SalePerson } from '@/lib/sales/read'
 import { Choice } from './shared'
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const
+/** A lista resumida mostra só as primeiras; "Ver todas" abre o resto (1.42). */
+const SLOTS_SHOWN = 20
 
 /** Dia civil 'AAAA-MM-DD' como data curta no idioma da clínica. */
 export const shortDate = (day: string, locale: string) => formatCivilDate(day, locale, 'short')
@@ -54,6 +57,8 @@ export function ScheduleSection({
   issues,
   missingHour,
   expected,
+  closedSkipped,
+  ruleLimit,
   professionals,
   rooms,
 }: {
@@ -67,6 +72,10 @@ export function ScheduleSection({
   missingHour: boolean[]
   /** Quantos atendimentos a venda tem (a lista pode ter menos, num plano). */
   expected: number
+  /** Sessões do plano que caem em feriado ou dia fechado e ficam para marcar depois (1.42). */
+  closedSkipped: number
+  /** Plano: quantos horários fixos o serviço aceita (vezes por semana); nulo = sem limite. */
+  ruleLimit: number | null
   professionals: SalePerson[]
   rooms: SalePerson[]
 }) {
@@ -74,6 +83,9 @@ export function ScheduleSection({
   const setRule = (index: number, change: Partial<RuleDraft>) =>
     onRules(rules.map((r, i) => (i === index ? { ...r, ...change } : r)))
   const anyIssue = issues?.some((list) => list.length > 0) ?? false
+  const [showAll, setShowAll] = useState(false)
+  const shown = showAll ? slots : slots.slice(0, SLOTS_SHOWN)
+  const full = ruleLimit !== null && rules.length >= ruleLimit
 
   if (professionals.length === 0) return <Alert variant="warn">{t('noProfessionals')}</Alert>
 
@@ -148,7 +160,10 @@ export function ScheduleSection({
           ) : null}
         </fieldset>
       ))}
-      {rules.length < MAX_SCHEDULE_RULES ? (
+      {full ? (
+        <p className="text-xs text-muted-foreground">{t('ruleLimit', { count: ruleLimit })}</p>
+      ) : null}
+      {rules.length < MAX_SCHEDULE_RULES && !full ? (
         <Button
           type="button"
           variant="outline"
@@ -173,13 +188,17 @@ export function ScheduleSection({
       {slots.length > 0 ? (
         <section aria-label={t('slotsTitle')} className="flex flex-col gap-3 border-t pt-3">
           <h3 className="text-sm font-bold text-ink">{t('slotsTitle')}</h3>
-          {slots.length < expected ? (
+          {closedSkipped > 0 ? (
+            <p className="text-xs text-muted-foreground" data-testid="slots-closed">
+              {t('slotsClosed', { total: expected, marked: slots.length, skipped: closedSkipped })}
+            </p>
+          ) : slots.length < expected ? (
             <p className="text-xs text-muted-foreground">
               {t('slotsPartial', { count: slots.length, total: expected })}
             </p>
           ) : null}
           <ol className="flex flex-col gap-3">
-            {slots.map((slot, index) => (
+            {shown.map((slot, index) => (
               <li
                 key={index}
                 data-testid="sale-slot"
@@ -240,6 +259,16 @@ export function ScheduleSection({
               </li>
             ))}
           </ol>
+          {slots.length > shown.length ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="self-start"
+              onClick={() => setShowAll(true)}
+            >
+              {t('slotsShowAll', { count: slots.length })}
+            </Button>
+          ) : null}
           {anyIssue ? <p className="text-xs text-muted-foreground">{t('issuesNote')}</p> : null}
         </section>
       ) : null}
