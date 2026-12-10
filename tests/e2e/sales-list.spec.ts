@@ -128,6 +128,8 @@ test.beforeAll(async () => {
        ($2, $3, 'Beto Colega', $5)`,
     [ANA, BETO, ORG, ADMIN.userId, PROF.userId],
   )
+  // As vendas de plano da fixture têm valores soltos: o gatilho de preço (1.42) não vale aqui.
+  await db('alter table public.sales disable trigger sales_check_pack')
   await db(
     `insert into public.sales (id, organization_id, patient_id, service_id, kind, quantity,
        plan_months, period_start, period_end, full_price_cents, discount_cents, total_cents,
@@ -155,6 +157,7 @@ test.beforeAll(async () => {
       await addPack(ORG, PACKAGE, 4, 30000),
     ],
   )
+  await db('alter table public.sales enable trigger sales_check_pack')
   const salesCategory = `(select c.id from public.finance_categories c
      where c.organization_id = $1 and c.kind = 'income' and c.default_key = 'sales')`
   await db(

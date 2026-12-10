@@ -32,18 +32,9 @@ export type RuleDraft = { weekday: number; time: string; professionalId: string;
 export const clampQuantity = (value: number): number =>
   Number.isFinite(value) ? Math.min(999, Math.max(1, Math.trunc(value))) : 1
 
-/**
- * Os atendimentos que as regras geram a partir do dia de início, no máximo `count` e, no plano,
- * só os que cabem até o fim do período. Regra sem profissional ou com hora inválida não gera.
- */
-export function generateSlots(
-  rules: readonly RuleDraft[],
-  startDay: string,
-  count: number,
-  tz: string,
-  periodEnd: string | null,
-): SlotDraft[] {
-  const usable: WeeklyRule[] = rules
+/** Os horários fixos completos (com profissional e hora válida): só eles geram atendimentos. */
+export function usableRules(rules: readonly RuleDraft[]): WeeklyRule[] {
+  return rules
     .filter((r) => r.professionalId && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time))
     .map((r) => ({
       weekday: r.weekday,
@@ -51,15 +42,52 @@ export function generateSlots(
       professionalId: r.professionalId,
       ...(r.roomId ? { roomId: r.roomId } : {}),
     }))
+}
+
+/**
+ * Os atendimentos que as regras geram a partir do dia de início, no máximo `count` e, no plano,
+ * só os que cabem até o fim do período. Regra sem profissional ou com hora inválida não gera.
+ * Dia fechado (`closed`, 1.42): no plano a sessão não é marcada (fica para depois); no pacote
+ * ela passa para a mesma hora da semana seguinte e as `count` sessões são marcadas.
+ */
+export function generateSlots(
+  rules: readonly RuleDraft[],
+  startDay: string,
+  count: number,
+  tz: string,
+  periodEnd: string | null,
+  closed: ReadonlySet<string> = new Set(),
+): SlotDraft[] {
+  const usable = usableRules(rules)
   if (usable.length === 0 || count < 1) return []
-  return weeklySlots(usable, startDay, count, tz)
+  const isPlan = periodEnd !== null
+  return weeklySlots(usable, startDay, count, tz, isPlan ? undefined : closed)
     .map((slot) => ({
       day: slot.day,
       time: slot.time,
       professionalId: slot.professionalId,
       roomId: slot.roomId ?? '',
     }))
-    .filter((slot) => periodEnd === null || slot.day <= periodEnd)
+    .filter((slot) => !isPlan || (slot.day <= periodEnd && !closed.has(slot.day)))
+}
+
+/**
+ * A lista de atendimentos de uma venda e, no plano, quantas sessões caem em dia fechado e ficam
+ * para marcar depois (1.42). `startDay`: o início do período, ou o dia em que a lista começa.
+ */
+export function saleSlots(
+  rules: readonly RuleDraft[],
+  sale: { quantity: number; periodEnd: string | null },
+  startDay: string,
+  tz: string,
+  closed: ReadonlySet<string>,
+): { slots: SlotDraft[]; skipped: number } {
+  const slots = generateSlots(rules, startDay, sale.quantity, tz, sale.periodEnd, closed)
+  const skipped =
+    sale.periodEnd === null
+      ? 0
+      : generateSlots(rules, startDay, sale.quantity, tz, sale.periodEnd).length - slots.length
+  return { slots, skipped }
 }
 
 /** Dia e hora completos, mas essa hora não existe nesse dia (mudança de hora): a linha avisa e não grava. */
@@ -106,19 +134,16 @@ export function previewSale(input: NewSaleInput, ctx: SaleContext): SalePreview 
   }
 }
 
-export type SubmitBlock = 'invalid_discount' | 'pick_professional' | null
+export type SubmitBlock = 'pick_professional' | null
 
 /**
- * O que impede de enviar, antes de falar com o servidor. Desconto digitado que não vale não é
- * ignorado (vender com outro valor); "Agendar agora" sem nenhum atendimento gerado (por exemplo,
- * horário sem profissional) também não vende "sem marcar".
+ * O que impede de enviar, antes de falar com o servidor: "Agendar agora" sem nenhum atendimento
+ * gerado (por exemplo, horário sem profissional) não vende "sem marcar".
  */
 export function submitBlock(state: {
-  discountInvalid: boolean
   scheduleNow: boolean
   slots: readonly (unknown | null)[]
 }): SubmitBlock {
-  if (state.discountInvalid) return 'invalid_discount'
   if (state.scheduleNow && (state.slots.length === 0 || state.slots.some((s) => s === null))) {
     return 'pick_professional'
   }

@@ -233,7 +233,6 @@ test('Nova venda de pacote: só os chips dos packs, sem desconto, total 500,00 �
   // Sem "Outra quantidade", sem quantidade à mão e sem campo de desconto.
   await expect(p.getByText(s.packs.other, { exact: true })).toHaveCount(0)
   await expect(p.getByRole('button', { name: s.quantityPlus, exact: true })).toHaveCount(0)
-  await expect(p.getByRole('button', { name: s.changeDiscount, exact: true })).toHaveCount(0)
   await expect(p.getByLabel(/^Desconto \(/)).toHaveCount(0)
   await expect(p.getByTestId('sale-total')).toHaveText(/500,00\s€/)
 

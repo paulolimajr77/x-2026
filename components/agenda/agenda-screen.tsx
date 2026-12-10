@@ -112,6 +112,8 @@ export function AgendaScreen({
   // O formulário "Agendar atendimento": nulo = fechado.
   const [scheduling, setScheduling] = useState<SchedulePrefill | null>(null)
   const [created, setCreated] = useState(false)
+  // Venda aberta pelo Agendar que já marcou as sessões: quantas (0 = marcação comum).
+  const [soldCount, setSoldCount] = useState(0)
   // O painel do atendimento: o id do cartão clicado.
   const [opened, setOpened] = useState<string | null>(null)
   // O painel da turma (1.18): a chave da turma clicada.
@@ -135,6 +137,7 @@ export function AgendaScreen({
   // Ação nova tira os avisos da anterior: fica um de cada vez.
   const clearNotices = () => {
     setCreated(false)
+    setSoldCount(0)
     setNotice(null)
     setMoveError(null)
   }
@@ -386,7 +389,9 @@ export function AgendaScreen({
       ) : null}
       {created ? (
         <Alert variant="ok" role="status" className="mb-4" data-testid="appointment-created">
-          {t('schedule.created')}
+          {soldCount > 0
+            ? t('schedule.createdWithSale', { count: soldCount })
+            : t('schedule.created')}
         </Alert>
       ) : null}
       {notice ? (
@@ -510,7 +515,10 @@ export function AgendaScreen({
           options={schedule}
           prefill={scheduling}
           onClose={() => setScheduling(null)}
-          onCreated={() => setCreated(true)}
+          onCreated={(sold) => {
+            setCreated(true)
+            setSoldCount(sold ?? 0)
+          }}
         />
       ) : null}
     </>

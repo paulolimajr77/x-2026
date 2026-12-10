@@ -231,6 +231,7 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     getSaleFutureAppointmentsCount: (o) => sales.getSaleFutureAppointmentsCount(o, ID),
     checkSaleSlots: (o) => sales.checkSaleSlots(o, ANY),
     getSaleOptionsForAppointment: (o) => sales.getSaleOptionsForAppointment(o),
+    getPlanRenewal: (o) => sales.getPlanRenewal(o, ID),
   },
   'lib/sales/list-actions.ts': {
     updateSaleDetails: (o) =>

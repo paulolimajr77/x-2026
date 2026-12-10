@@ -30,6 +30,7 @@ import { getSalePanelData, updateSaleDetails, type SalePanelResult } from '@/lib
 import { saleNumbers } from '@/lib/sales/sale-numbers'
 import { AdjustSaleDialog } from './adjust-sale-dialog'
 import { CancelSaleDialog } from './cancel-sale-dialog'
+import { RenewPlanButton } from './renew-plan-button'
 import type { SalesRow } from './sales-table'
 
 const ERROR_KEYS: Record<
@@ -112,6 +113,7 @@ export function SalePanel({
   format,
   canEdit,
   canCancel,
+  canRenew = false,
   scheduleOptions = null,
   onClose,
   onSaved,
@@ -123,6 +125,8 @@ export function SalePanel({
   format: Money
   canEdit: boolean
   canCancel: boolean
+  /** "Renovar plano": plano não cancelado, para quem pode vender (1.42). */
+  canRenew?: boolean
   /** Para "Agendar" e "Novo atendimento" (só com agenda.create); nulo esconde os botões. */
   scheduleOptions?: ScheduleOptions | null
   onClose: () => void
@@ -234,6 +238,9 @@ export function SalePanel({
 
   const footer = (
     <>
+      {canRenew && patientLabel && sale.kind === 'plan' && !cancelled ? (
+        <RenewPlanButton saleId={sale.saleId} patient={patientLabel} />
+      ) : null}
       {canSchedule ? (
         <Button type="button" variant="outline" onClick={() => setSub({ kind: 'schedule' })}>
           {t('panel.schedule')}

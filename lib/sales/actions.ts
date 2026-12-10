@@ -15,6 +15,7 @@ import { slotIssues, type SlotIssue } from '@/lib/agenda/slots'
 import { createAuditedServerClient, createSupabaseServerClient } from '@/lib/supabase/server'
 import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import { todayIn } from '@/lib/dates'
+import { renewalStart, type PlanRenewal } from './renew'
 import { buildSalePayload, SALE_ERROR_KEYS, SalePayloadError, salePayloadToRpc } from './payload'
 import { loadSaleOptions, toPack, type PackRow, type SaleOptions } from './read'
 
@@ -294,26 +295,83 @@ export async function getSaleFutureAppointmentsCount(
   return { ok: true, error: null, count: typeof data === 'number' ? data : 0 }
 }
 
-/** O que o painel "Nova venda" precisa, pedido só quando alguém o abre a partir da agenda. */
+/**
+ * O que o painel "Nova venda" precisa, pedido só quando alguém o abre a partir da agenda.
+ * `schedule`: o Agendar (ainda sem atendimento) deixa a venda marcar as sessões ("Agendar agora",
+ * só com agenda.create); o painel de um atendimento que já existe não marca nada.
+ */
 export async function getSaleOptionsForAppointment(
   renderedOrgId: string,
+  input?: unknown,
 ): Promise<{ ok: boolean; error: string | null; options: SaleOptions | null }> {
   const none = (error: string) => ({ ok: false, error, options: null })
+  const parsed = z.object({ schedule: z.boolean().optional() }).safeParse(input ?? {})
+  if (!parsed.success) return none('invalidValue')
   const { org, refusal } = await getOrgForWrite(renderedOrgId)
   if (!org) return none(refusal)
   if (!(await checkPermission('sales.create')).allowed) return none('forbidden')
   const client = await createSupabaseServerClient()
   if (!client) return none('forbidden')
   try {
-    // O atendimento já existe: nada se agenda aqui, e o paciente já é o dele.
     const options = await loadSaleOptions(client, org, {
-      schedule: false,
+      schedule: parsed.data.schedule === true && (await checkPermission('agenda.create')).allowed,
       createPatient: false,
       manageLists: false,
     })
     return { ok: true, error: null, options }
   } catch (error) {
     logError(error, { route: 'getSaleOptionsForAppointment', orgId: org.id })
+    return none('generic')
+  }
+}
+
+/** "Renovar plano": as opções da Nova venda e a renovação (serviço, vigência e início) do plano. */
+export async function getPlanRenewal(
+  renderedOrgId: string,
+  saleId: string,
+): Promise<{
+  ok: boolean
+  error: string | null
+  options: SaleOptions | null
+  serviceId: string | null
+  renewal: PlanRenewal | null
+}> {
+  const none = (error: string) => ({
+    ok: false,
+    error,
+    options: null,
+    serviceId: null,
+    renewal: null,
+  })
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'sales.create')
+  if (ctx.refusal !== null) return none(ctx.refusal)
+  if (!uuid.safeParse(saleId).success) return none('notFound')
+  const { data, error } = await ctx.client
+    .from('sales')
+    .select('service_id, plan_months, period_end, kind, cancelled_at')
+    .eq('id', saleId)
+    .eq('organization_id', ctx.org.id)
+    .maybeSingle()
+  if (error) return none(dbFailure(error, ctx.org.id).error ?? 'generic')
+  if (!data || data.kind !== 'plan' || data.cancelled_at !== null) return none('notFound')
+  try {
+    const options = await loadSaleOptions(ctx.client, ctx.org, {
+      schedule: (await checkPermission('agenda.create')).allowed,
+      createPatient: false,
+      manageLists: false,
+    })
+    return {
+      ok: true,
+      error: null,
+      options,
+      serviceId: data.service_id,
+      renewal: {
+        months: data.plan_months,
+        startDate: renewalStart(data.period_end, options.today),
+      },
+    }
+  } catch (failure) {
+    logError(failure, { route: 'getPlanRenewal', orgId: ctx.org.id })
     return none('generic')
   }
 }

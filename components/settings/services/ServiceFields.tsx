@@ -13,6 +13,7 @@ import {
   type MoneyLocale,
 } from '@/lib/money'
 import type { CountryCode } from '@/lib/country'
+import { planSessionsApprox } from '@/lib/sales/plan'
 import { suggestPlanTerms } from '@/lib/services/pricing'
 import type { ServiceDraft } from '@/lib/services/schema'
 import { Switch, TextArea, TextInput } from './Inputs'
@@ -418,15 +419,24 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
             {draft.sellsPlan && monthlyCents && monthlyCents > 0 ? (
               <>
                 <li>{t('summary.plan', { sessions: draft.planSessionsPerWeek })}</li>
-                <li>{t('summary.term', { months: 1, price: money(monthlyCents) })}</li>
-                {draft.terms.map((term) => {
-                  const cents = parseMoneyInput(term.price, locale)
-                  return cents && cents > 0 ? (
+                {[
+                  { months: 1, cents: monthlyCents },
+                  ...draft.terms.map((x) => ({
+                    months: x.months,
+                    cents: parseMoneyInput(x.price, locale),
+                  })),
+                ].map((term) =>
+                  term.cents && term.cents > 0 ? (
                     <li key={term.months}>
-                      {t('summary.term', { months: term.months, price: money(cents) })}
+                      {t('summary.term', {
+                        months: term.months,
+                        price: money(term.cents),
+                        total: money(term.cents * term.months),
+                        sessions: planSessionsApprox(draft.planSessionsPerWeek, term.months),
+                      })}
                     </li>
-                  ) : null
-                })}
+                  ) : null,
+                )}
               </>
             ) : null}
           </ul>

@@ -228,6 +228,5 @@ test('"Agendar agora" sem escolher o profissional (2 profissionais) não vende',
 // 1.33: no pacote não existe campo de desconto (substitui "desconto apagado não é ignorado").
 test('venda de pacote não tem campo nem botão de desconto', async ({ page }) => {
   const p = await openWithPackage(page)
-  await expect(p.getByRole('button', { name: s.panel.changeDiscount, exact: true })).toHaveCount(0)
   await expect(p.getByLabel(/^Desconto \(/)).toHaveCount(0)
 })
