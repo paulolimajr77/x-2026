@@ -1,7 +1,6 @@
 'use client'
-// "Seu dia" (1.22): contadores, barra de progresso, lista por hora e a alternância Meus/Equipe.
-// A escolha vai no endereço (escopo=equipe) e é o servidor quem respeita o alcance: quem só tem
-// "só os meus" nunca recebe a equipe, mesmo pedindo.
+// "Seu dia" (1.22): contadores, barra de progresso e lista por hora. O alcance (só os meus ou a
+// clínica toda) vem da permissão, resolvido no servidor; não há botão para trocar (1.22b).
 import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import { Badge } from '@/components/ui/badge'
@@ -23,14 +22,12 @@ export function MyDay({
   items,
   counts,
   scope,
-  teamScope,
   nowIso,
   timezone,
 }: {
   items: HomeItem[]
   counts: HomeCounts
   scope: HomeScope
-  teamScope: boolean
   nowIso: string
   timezone: string
 }) {
@@ -59,26 +56,8 @@ export function MyDay({
 
   return (
     <Card className="min-w-0 gap-0 py-0 max-tab:py-0" data-testid="my-day">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-[18px] max-tab:px-3.5">
+      <div className="px-5 pt-[18px] max-tab:px-3.5">
         <h2 className="text-[1.1em] font-semibold text-ink">{t('title')}</h2>
-        {teamScope ? (
-          <div className="inline-flex rounded-lg bg-muted p-[3px]" role="group">
-            <Link
-              href="/"
-              aria-current={scope === 'mine' ? 'page' : undefined}
-              className={tabClass(scope === 'mine')}
-            >
-              {t('mine')}
-            </Link>
-            <Link
-              href="/?escopo=equipe"
-              aria-current={scope === 'team' ? 'page' : undefined}
-              className={tabClass(scope === 'team')}
-            >
-              {t('team')}
-            </Link>
-          </div>
-        ) : null}
       </div>
 
       <CardContent className="pt-3 pb-[18px] max-tab:px-3.5">
@@ -152,10 +131,4 @@ function Counter({ label, value }: { label: string; value: number }) {
       <dd className="order-1 text-sm font-bold text-ink">{value}</dd>
     </div>
   )
-}
-
-function tabClass(active: boolean): string {
-  return active
-    ? 'inline-flex min-h-10 items-center rounded-md bg-card px-3 text-sm font-semibold text-foreground shadow-sm max-desk:min-h-11'
-    : 'inline-flex min-h-10 items-center rounded-md px-3 text-sm font-semibold text-muted-foreground hover:text-foreground max-desk:min-h-11'
 }

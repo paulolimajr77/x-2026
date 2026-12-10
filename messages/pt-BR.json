@@ -54,8 +54,6 @@
     },
     "myDay": {
       "title": "Seu dia",
-      "mine": "Meus",
-      "team": "Equipe",
       "counters": {
         "done": "realizados",
         "scheduled": "agendados",

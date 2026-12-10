@@ -36,7 +36,6 @@ export function HomeView({
   nowIso,
   hour,
   scope,
-  teamScope,
   overview,
   setup,
 }: {
@@ -47,7 +46,6 @@ export function HomeView({
   nowIso: string
   hour: number
   scope: HomeScope
-  teamScope: boolean
   overview: HomeOverview
   setup: { steps: SetupStep[]; done: number } | null
 }) {
@@ -143,8 +141,8 @@ export function HomeView({
         <div
           className={
             overview.today
-              ? 'grid min-w-0 gap-3.5 desk:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]'
-              : 'grid min-w-0 gap-3.5 desk:grid-cols-2'
+              ? 'grid min-w-0 items-start gap-3.5 desk:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]'
+              : 'grid min-w-0 items-start gap-3.5 desk:grid-cols-2'
           }
         >
           {overview.today ? (
@@ -152,7 +150,6 @@ export function HomeView({
               items={overview.today.items}
               counts={overview.today.counts}
               scope={scope}
-              teamScope={teamScope}
               nowIso={nowIso}
               timezone={org.timezone}
             />

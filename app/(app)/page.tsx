@@ -11,22 +11,16 @@ import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/serve
 import { loadMyProfileName } from '@/lib/tenancy/shell-data'
 
 // Início (1.22). A página só junta o que o banco já calculou com a permissão de quem pede; o
-// "hoje" e a hora da saudação são os da clínica. O alternador Meus/Equipe vai no endereço e o
-// banco recusa a equipe para quem só tem "só os meus".
-export default async function HomePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ escopo?: string | string[] }>
-}) {
+// "hoje" e a hora da saudação são os da clínica. Quem vê a agenda de toda a equipe abre na agenda
+// da clínica (decisão do dono, 09/12); o banco recusa a equipe para quem só tem "só os meus".
+export default async function HomePage() {
   const org = await getActiveOrg()
   if (!org) notFound()
   const user = await getSessionUser()
   if (!user) notFound()
 
   const grants = await getMyPermissions()
-  const teamScope = grants.get('agenda.view')?.scope === 'team'
-  const requested = (await searchParams).escopo
-  const scope: HomeScope = teamScope && requested === 'equipe' ? 'team' : 'mine'
+  const scope: HomeScope = grants.get('agenda.view')?.scope === 'team' ? 'team' : 'mine'
 
   const db = await createSupabaseServerClient()
   const now = new Date()
@@ -52,7 +46,6 @@ export default async function HomePage({
           nowIso={now.toISOString()}
           hour={hour}
           scope={scope}
-          teamScope={teamScope}
           overview={overview}
           setup={facts ? setupProgress(facts) : null}
         />
