@@ -178,8 +178,11 @@ test('Renovar plano abre a Nova venda no plano, com a mesma duração e início 
   await page.getByTestId('renew-plan').click()
   // A Nova venda abre por cima do painel da venda (as opções vêm do servidor ao clicar).
   await expect(page.getByTestId('side-panel')).toHaveCount(2, { timeout: 30_000 })
-  const nova = top(page)
-  await expect(nova.getByText('Maria Plano Teste')).toBeVisible()
+  // O painel novo é o que tem o campo Serviço (a ordem no DOM não é garantida).
+  const nova = page
+    .getByTestId('side-panel')
+    .filter({ has: page.getByLabel(s.service, { exact: true }) })
+  await expect(nova.getByText('Maria Plano Teste', { exact: true })).toBeVisible()
   await expect(nova.getByLabel(s.service, { exact: true })).toHaveValue(PLANO)
   await expect(nova.getByRole('radio', { name: /3 meses/ })).toHaveAttribute('aria-checked', 'true')
   await expect(nova.getByLabel(s.startDate, { exact: true })).toHaveValue('2027-06-15')
