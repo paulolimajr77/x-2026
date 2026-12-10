@@ -281,13 +281,15 @@ describe('hora nova dentro do prazo sem remarcação possível (1.34)', () => {
     known('lateRescheduleWithStatus')
   })
 
-  it.each(['done', 'cancelled', 'no_show'])(
-    'arrastar marcação %s: erro próprio',
-    async (status) => {
-      refused(status)
-      expect((await move()).error).toBe('lateRescheduleWithStatus')
-    },
-  )
+  it.each(['cancelled', 'no_show'])('arrastar marcação %s: erro próprio', async (status) => {
+    refused(status)
+    expect((await move()).error).toBe('lateRescheduleWithStatus')
+  })
+
+  it('arrastar marcação done: recusada antes (1.44)', async () => {
+    refused('done')
+    expect((await move()).error).toBe('doneNotMovable')
+  })
 
   it('Agendado sem trocar a situação continua abrindo "Quem pediu?"', async () => {
     refused('scheduled')

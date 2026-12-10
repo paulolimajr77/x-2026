@@ -282,7 +282,7 @@ export function AgendaScreen({
       onOpen: setOpenedGroup,
     },
     onBlock: access.blocks.edit || access.blocks.remove ? openExistingBlock : undefined,
-    canMove: (a) => covers(access.move, a.professionalId),
+    canMove: (a) => a.status !== 'done' && covers(access.move, a.professionalId),
     onMove: access.move ? move : undefined,
     onRefused: (refusal) => {
       clearNotices()

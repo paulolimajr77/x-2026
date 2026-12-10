@@ -338,6 +338,8 @@ export async function moveAppointment(
     ...(input.roomId && input.roomId !== current.room_id ? { room_id: input.roomId } : {}),
   }
   if (Object.keys(changes).length === 0) return { ok: true, error: null, issues: [] }
+  // Realizado não se arrasta: mover levaria o vencimento da cobrança junto (decisão 8, 1.44).
+  if (current.status === 'done') return stop('doneNotMovable')
 
   if ((moved || swapped) && current.status !== 'cancelled' && !input.confirmIssues) {
     const loaded = await loadSlotContext(client, org, {
