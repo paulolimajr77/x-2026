@@ -11,6 +11,10 @@ export function planPeriod(startISO: string, months: number): { start: string; e
   return { start: startISO, end: addDaysTo(addMonthsClamped(startISO, months), -1) }
 }
 
+/** Sessões de uma duração por semanas completas ("cerca de": o número certo depende dos dias escolhidos). */
+export const planSessionsApprox = (perWeek: number, months: number): number =>
+  perWeek * Math.floor((months * 365) / 12 / 7)
+
 /**
  * Sessões do período (1.42): cada horário fixo escolhido conta quantas vezes o seu dia da semana
  * cai de verdade entre o início e o fim (os dois contam); o que falta para chegar às vezes por

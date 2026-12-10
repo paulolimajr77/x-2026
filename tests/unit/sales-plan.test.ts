@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { planPeriod, planSessionCount } from '@/lib/sales/plan'
+import { planPeriod, planSessionCount, planSessionsApprox } from '@/lib/sales/plan'
 
 describe('planPeriod', () => {
   it('o fim é o início mais os meses, menos um dia', () => {
@@ -56,5 +56,13 @@ describe('planSessionCount', () => {
     expect(() => planSessionCount(0, '2026-12-01', '2026-12-31')).toThrow(RangeError)
     expect(() => planSessionCount(2, '2026-12-31', '2026-12-01')).toThrow(RangeError)
     expect(() => planSessionCount(2, '2026-12-01', '2026-12-31', [8])).toThrow(RangeError)
+  })
+})
+
+describe('planSessionsApprox', () => {
+  it('semanas completas da duração x vezes por semana (resumo do cadastro)', () => {
+    expect(planSessionsApprox(2, 1)).toBe(8)
+    expect(planSessionsApprox(2, 12)).toBe(104)
+    expect(planSessionsApprox(3, 3)).toBe(39)
   })
 })

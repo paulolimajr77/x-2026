@@ -13,6 +13,7 @@ import {
   type MoneyLocale,
 } from '@/lib/money'
 import type { CountryCode } from '@/lib/country'
+import { planSessionsApprox } from '@/lib/sales/plan'
 import { suggestPlanTerms } from '@/lib/services/pricing'
 import type { ServiceDraft } from '@/lib/services/schema'
 import { Switch, TextArea, TextInput } from './Inputs'
@@ -332,6 +333,27 @@ export function ValuesSection({ draft, patch, error, ctx }: SectionProps) {
                 ))}
               </div>
             ) : null}
+            <ul
+              className="mt-3 flex flex-col gap-1 text-xs text-muted-foreground"
+              data-testid="term-summary"
+            >
+              {[{ months: 1, price: draft.monthlyPrice }, ...draft.terms]
+                .map((term) => ({
+                  months: term.months,
+                  cents: parseMoneyInput(term.price, locale),
+                }))
+                .filter((term) => term.cents !== null && term.cents > 0)
+                .map((term) => (
+                  <li key={term.months}>
+                    {t('fields.termSummary', {
+                      months: term.months,
+                      monthly: money(term.cents!),
+                      total: money(term.cents! * term.months),
+                      sessions: planSessionsApprox(draft.planSessionsPerWeek, term.months),
+                    })}
+                  </li>
+                ))}
+            </ul>
             {error('terms') ? (
               <p role="alert" className="mt-1 text-xs text-destructive">
                 {error('terms')}
