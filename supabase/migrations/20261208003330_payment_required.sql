@@ -416,14 +416,19 @@ begin
     new.payment_hold_until := old.payment_hold_until;
     new.booked_without_payment_note := old.booked_without_payment_note;
     new.booked_without_payment_by := old.booked_without_payment_by;
+    -- Realizado ou Falta que acaba no futuro seguraria o horário sem pagar (a trava de hora da 1.34 não
+    -- vale com o prazo desligado): vale a regra do pagamento sobre o estado final, seja pela hora, pela
+    -- duração ou pela troca de situação (de Agendado e Aguardando pagamento não se conta: já passaram
+    -- pelo pagamento ou pela exceção).
+    if new.status in ('done', 'no_show') and old.status <> 'pending_payment'
+       and old.booked_without_payment_note is null
+       and ((new.status is distinct from old.status and old.status <> 'scheduled' and new.starts_at > now())
+         or (new.status is not distinct from old.status and new.ends_at > now()
+             and (new.starts_at is distinct from old.starts_at or new.duration_min is distinct from old.duration_min)))
+       and app.appointment_payment_due(new) then
+      raise exception using errcode = '23514', message = 'payment_required';
+    end if;
     if new.status is not distinct from old.status then
-      -- Mover um Realizado ou Falta para o futuro seguraria o horário sem pagar (a trava de hora da
-      -- 1.34 não vale com o prazo desligado): vale a regra do pagamento.
-      if new.status in ('done', 'no_show') and new.starts_at > now()
-         and new.starts_at is distinct from old.starts_at
-         and old.booked_without_payment_note is null and app.appointment_payment_due(new) then
-        raise exception using errcode = '23514', message = 'payment_required';
-      end if;
       return new;
     end if;
     if new.status = 'pending_payment' then

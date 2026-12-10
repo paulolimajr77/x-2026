@@ -13,7 +13,7 @@
 -- sobre marcação já existente é um update de status + booked_without_payment_note na tabela.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste. O relógio é o do banco (now() fixa na transação).
 begin;
-select plan(148);
+select plan(150);
 -- As vendas semeadas aqui são "vendas antigas" (sem pack); a regra do pack é do 392.
 alter table public.sales disable trigger sales_check_pack;
 
@@ -440,6 +440,13 @@ select lives_ok(format('select public.set_cancel_deadline(%L, 0)', pg_temp.org('
 select pg_temp.act_as('08');
 select isnt(pg_temp.code(pg_temp.upd_sql('sab4', 'starts_at = now() + interval ''300 hours''')), 'ok',
   'mover um Realizado para o futuro, sem pagamento, é recusado mesmo com o prazo da 1.34 desligado');
+-- Outros dois caminhos do mesmo furo (revisão de segurança automática): trocar a situação e a hora juntas, e
+-- esticar a duração até o futuro.
+select isnt(pg_temp.code(pg_temp.upd_sql('sab4',
+    format('status = ''no_show'', status_reason_id = %L, starts_at = now() + interval ''300 hours''', pg_temp.reason('Outro')))), 'ok',
+  'trocar Realizado por Falta e mover para o futuro, sem pagamento, é recusado');
+select isnt(pg_temp.code(pg_temp.upd_sql('sab4', 'duration_min = 480')), 'ok',
+  'esticar um Realizado sem pagamento até o futuro (duração) é recusado');
 select pg_temp.act_as('01');
 select lives_ok(format('select public.set_cancel_deadline(%L, 24)', pg_temp.org('a')), 'prazo da 1.34 volta a 24');
 select pg_temp.act_as('03');
