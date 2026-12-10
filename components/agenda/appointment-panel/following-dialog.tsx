@@ -1,0 +1,134 @@
+'use client'
+// "Esta e as seguintes" (1.42-i): desmarcar ou mudar hora/profissional de todas as Agendadas da mesma
+// venda a partir desta marcação. A janela conta quantas são e de que dia a que dia, lendo do banco.
+import { useTranslations } from 'next-intl'
+import { useEffect, useId, useState, useTransition } from 'react'
+import { ReasonRadios, useStatusReasons } from '@/components/agenda/cancel-fields'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
+import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import {
+  cancelFollowingAppointments,
+  getFollowingAppointments,
+  shiftFollowingAppointments,
+} from '@/lib/agenda/bulk-actions'
+import type { AppointmentDetail } from '@/lib/agenda/detail'
+import { usePanelError } from './shared'
+
+type Count = { error: string | null; count: number; from: string; to: string }
+const brDate = (day: string) => day.split('-').reverse().join('/')
+
+export function FollowingDialog({
+  detail,
+  mode,
+  onClose,
+  onDone,
+}: {
+  detail: AppointmentDetail
+  mode: 'cancel' | 'shift'
+  onClose: () => void
+  onDone: () => void
+}) {
+  const t = useTranslations('agenda.bulk')
+  const clinic = useRenderedClinic()
+  const errorText = usePanelError()
+  const id = useId()
+  const reasons = useStatusReasons('cancelled')
+  const [reasonId, setReasonId] = useState('')
+  const [time, setTime] = useState('')
+  const [professionalId, setProfessionalId] = useState('')
+  const [found, setFound] = useState<Count | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [pending, start] = useTransition()
+  const cancelling = mode === 'cancel'
+
+  useEffect(() => {
+    let stale = false
+    getFollowingAppointments(clinic, detail.id)
+      .then((r) => ({ error: r.ok ? null : r.error, count: r.count, from: r.from, to: r.to }))
+      .catch(() => ({ error: 'generic', count: 0, from: '', to: '' }))
+      .then((next) => {
+        if (!stale) setFound(next)
+      })
+    return () => {
+      stale = true
+    }
+  }, [clinic, detail.id])
+
+  const ready = found !== null && found.error === null && found.count > 0
+  const filled = cancelling ? reasonId !== '' : time !== '' || professionalId !== ''
+
+  const run = () =>
+    start(async () => {
+      let result: { ok: boolean; error: string | null }
+      try {
+        result = cancelling
+          ? await cancelFollowingAppointments(clinic, detail.id, detail.updatedAt, { reasonId })
+          : await shiftFollowingAppointments(clinic, detail.id, detail.updatedAt, {
+              time: time || null,
+              professionalId: professionalId || null,
+            })
+      } catch {
+        result = { ok: false, error: 'generic' }
+      }
+      if (result.ok) onDone()
+      else setError(errorText(result.error))
+    })
+
+  const values = found
+    ? { count: found.count, from: brDate(found.from), to: brDate(found.to) }
+    : null
+  return (
+    <ConfirmDialog
+      title={t(cancelling ? 'followingCancel' : 'followingShift')}
+      description={
+        found === null
+          ? t('loading')
+          : values && ready
+            ? t(cancelling ? 'cancelConfirm' : 'shiftConfirm', values)
+            : (errorText(found.error) ?? t('none'))
+      }
+      confirmLabel={t(cancelling ? 'cancelAction' : 'shiftAction')}
+      confirmDisabled={!ready || !filled}
+      pending={pending}
+      error={error}
+      onConfirm={run}
+      onClose={onClose}
+    >
+      {cancelling ? (
+        <ReasonRadios reasons={reasons} value={reasonId} onChange={setReasonId} />
+      ) : (
+        <div className="flex flex-col gap-3">
+          <Field>
+            <FieldLabel htmlFor={`${id}-time`}>{t('time')}</FieldLabel>
+            <Input
+              id={`${id}-time`}
+              type="time"
+              data-testid="follow-time"
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${id}-professional`}>{t('professional')}</FieldLabel>
+            <NativeSelect
+              id={`${id}-professional`}
+              data-testid="follow-professional"
+              value={professionalId}
+              onChange={(e) => setProfessionalId(e.target.value)}
+            >
+              <NativeSelectOption value="">{t('keepProfessional')}</NativeSelectOption>
+              {(detail.editOptions?.professionals ?? []).map((p) => (
+                <NativeSelectOption key={p.id} value={p.id}>
+                  {p.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </Field>
+        </div>
+      )}
+    </ConfirmDialog>
+  )
+}

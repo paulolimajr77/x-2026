@@ -12,6 +12,7 @@ import type { Money } from '@/components/finance/shared'
 import { SalePanel } from '@/components/sales/sale-panel'
 import type { SalesRow } from '@/components/sales/sales-table'
 import { Badge } from '@/components/ui/badge'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Table,
   TableBody,
@@ -23,6 +24,7 @@ import {
 import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
 import type { FinanceEntryRow, FinanceGroupKey } from '@/lib/patients/finance-groups'
 import type { PatientRecordTab } from '@/lib/patients/record'
+import { BulkBar } from './bulk-bar'
 import { FinanceGroups } from './finance-groups'
 import { ActionsMenu } from './record-actions'
 import { recordLabel } from './record-facts'
@@ -34,11 +36,15 @@ export type RecordRow = {
   status: string
   hint?: string
   reason?: string
+  /** Só nas Agendadas futuras (1.42-j): a versão que a tela viu, para o lote conferir. */
+  bulk?: { updatedAt: string }
 }
 
 /** O que cada aba abre ao tocar na linha (1.29); sem permissão, a linha não abre. */
 export type RecordOpening = {
   appointments: boolean
+  /** Seleção em lote na aba Atendimentos; nulo/ausente = sem permissão de desmarcar nem excluir. */
+  bulk?: { canCancel: boolean; canDelete: boolean } | null
   finance: boolean
   sales: {
     rows: Record<string, SalesRow>
@@ -101,6 +107,17 @@ export function RecordTabs({
   const label = (key: string) => recordLabel(t, key)
   // Linha aberta: o painel do atendimento, do lançamento ou da venda, por cima da ficha.
   const [opened, setOpened] = useState<string | null>(null)
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const bulk = tab === 'appointments' ? (opening.bulk ?? null) : null
+  const futureRows = bulk ? rows.filter((row) => row.bulk) : []
+  const chosen = futureRows.filter((row) => selected.has(row.id))
+  const toggle = (id: string, on: boolean) =>
+    setSelected((now) => {
+      const next = new Set(now)
+      if (on) next.add(id)
+      else next.delete(id)
+      return next
+    })
 
   const canOpen =
     tab === 'appointments'
@@ -124,90 +141,126 @@ export function RecordTabs({
   function table(name: string, heads: string[], list: RecordRow[]) {
     // No celular, a primeira coluna é o título do cartão (a data, em Atendimentos e em Vendas).
     const titleFirst = heads[0] === 'colDate' || heads[0] === 'colSold'
+    const selectable = bulk !== null && futureRows.length > 0
     if (list.length === 0)
       return <p className={titleFirst ? 'border-t p-4 text-sm' : 'text-sm'}>{label('empty')}</p>
     return (
-      <Table className="table-cards" aria-label={name}>
-        <TableHeader>
-          <TableRow>
-            {heads.map((head) => {
-              const sortable = head === 'colDate' || head === 'colSold'
-              return (
-                <TableHead
-                  key={head}
-                  aria-sort={sortable ? (order === 'asc' ? 'ascending' : 'descending') : undefined}
-                >
-                  {sortable ? (
-                    <Link
-                      href={`/pacientes/${patientId}?aba=${head === 'colSold' ? 'sales' : 'appointments'}&ordem=${order === 'asc' ? 'desc' : 'asc'}`}
-                      className="underline"
-                    >
-                      {label(head)} <span aria-hidden="true">{order === 'asc' ? '↑' : '↓'}</span>
-                    </Link>
-                  ) : (
-                    label(head)
-                  )}
+      <>
+        {selectable ? (
+          <label className="flex min-h-11 items-center gap-2 px-4 py-2 text-sm">
+            <Checkbox
+              data-testid="record-select-all-future"
+              checked={chosen.length === futureRows.length}
+              onCheckedChange={(on) =>
+                setSelected(on === true ? new Set(futureRows.map((r) => r.id)) : new Set())
+              }
+            />
+            {t('record.bulk.selectAllFuture')}
+          </label>
+        ) : null}
+        <Table className="table-cards" aria-label={name}>
+          <TableHeader>
+            <TableRow>
+              {selectable ? (
+                <TableHead className="w-12">
+                  <span className="sr-only">{t('record.bulk.selectRow')}</span>
                 </TableHead>
-              )
-            })}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {list.map((row) => (
-            <TableRow
-              key={row.id}
-              data-testid="record-row"
-              {...(canOpen
-                ? {
-                    tabIndex: 0,
-                    'aria-label': t('record.openRow', { what: row.cells.join(' · ') }),
-                    className:
-                      'cursor-pointer hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2',
-                    onClick: () => setOpened(row.id),
-                    onKeyDown: (event: React.KeyboardEvent) => {
-                      if (event.key !== 'Enter') return
-                      // Sem isto, o mesmo Enter "aperta" o botão que recebe o foco no painel
-                      // aberto (o fechar) e o painel fecha na hora.
-                      event.preventDefault()
-                      setOpened(row.id)
-                    },
-                  }
-                : {})}
-            >
-              {row.cells.map((cell, i) => {
-                const title = titleFirst && i === 0
+              ) : null}
+              {heads.map((head) => {
+                const sortable = head === 'colDate' || head === 'colSold'
                 return (
-                  <TableCell
-                    key={heads[i]}
-                    data-label={title ? undefined : label(heads[i])}
-                    className={`whitespace-normal ${title ? titleCell : titleFirst ? valueCell : ''}`}
+                  <TableHead
+                    key={head}
+                    aria-sort={
+                      sortable ? (order === 'asc' ? 'ascending' : 'descending') : undefined
+                    }
                   >
-                    <div className="min-w-0">
-                      {cell}
-                      {heads[i] === 'colService' && row.hint ? (
-                        <span className="block text-xs text-muted-foreground">{row.hint}</span>
-                      ) : null}
-                    </div>
-                  </TableCell>
+                    {sortable ? (
+                      <Link
+                        href={`/pacientes/${patientId}?aba=${head === 'colSold' ? 'sales' : 'appointments'}&ordem=${order === 'asc' ? 'desc' : 'asc'}`}
+                        className="underline"
+                      >
+                        {label(head)} <span aria-hidden="true">{order === 'asc' ? '↑' : '↓'}</span>
+                      </Link>
+                    ) : (
+                      label(head)
+                    )}
+                  </TableHead>
                 )
               })}
-              <TableCell
-                data-label={label('colStatus')}
-                className={titleFirst ? valueCell : undefined}
-              >
-                <div className="min-w-0">
-                  <Badge variant={STATUS_VARIANT[row.status] ?? 'neutral'}>
-                    {label(`status_${row.status}`)}
-                  </Badge>
-                  {row.reason ? (
-                    <span className="block text-xs text-muted-foreground">{row.reason}</span>
-                  ) : null}
-                </div>
-              </TableCell>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {list.map((row) => (
+              <TableRow
+                key={row.id}
+                data-testid="record-row"
+                {...(canOpen
+                  ? {
+                      tabIndex: 0,
+                      'aria-label': t('record.openRow', { what: row.cells.join(' · ') }),
+                      className:
+                        'cursor-pointer hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2',
+                      onClick: () => setOpened(row.id),
+                      onKeyDown: (event: React.KeyboardEvent) => {
+                        if (event.key !== 'Enter') return
+                        // Sem isto, o mesmo Enter "aperta" o botão que recebe o foco no painel
+                        // aberto (o fechar) e o painel fecha na hora.
+                        event.preventDefault()
+                        setOpened(row.id)
+                      },
+                    }
+                  : {})}
+              >
+                {selectable ? (
+                  <TableCell className="max-tab:block! max-tab:before:hidden!">
+                    {row.bulk ? (
+                      <Checkbox
+                        data-testid="record-select"
+                        aria-label={t('record.bulk.selectRow')}
+                        checked={selected.has(row.id)}
+                        onCheckedChange={(on) => toggle(row.id, on === true)}
+                        onClick={(event) => event.stopPropagation()}
+                        onKeyDown={(event) => event.stopPropagation()}
+                      />
+                    ) : null}
+                  </TableCell>
+                ) : null}
+                {row.cells.map((cell, i) => {
+                  const title = titleFirst && i === 0
+                  return (
+                    <TableCell
+                      key={heads[i]}
+                      data-label={title ? undefined : label(heads[i])}
+                      className={`whitespace-normal ${title ? titleCell : titleFirst ? valueCell : ''}`}
+                    >
+                      <div className="min-w-0">
+                        {cell}
+                        {heads[i] === 'colService' && row.hint ? (
+                          <span className="block text-xs text-muted-foreground">{row.hint}</span>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                  )
+                })}
+                <TableCell
+                  data-label={label('colStatus')}
+                  className={titleFirst ? valueCell : undefined}
+                >
+                  <div className="min-w-0">
+                    <Badge variant={STATUS_VARIANT[row.status] ?? 'neutral'}>
+                      {label(`status_${row.status}`)}
+                    </Badge>
+                    {row.reason ? (
+                      <span className="block text-xs text-muted-foreground">{row.reason}</span>
+                    ) : null}
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </>
     )
   }
   const caption = 'text-xs text-muted-foreground'
@@ -267,6 +320,14 @@ export function RecordTabs({
             ['colDate', 'colNumber', 'colProfessional', 'colService', 'colRoom', 'colStatus'],
             rows,
           )}
+          {bulk ? (
+            <BulkBar
+              items={chosen.map((row) => ({ id: row.id, updatedAt: row.bulk!.updatedAt }))}
+              canCancel={bulk.canCancel}
+              canDelete={bulk.canDelete}
+              onDone={() => setSelected(new Set())}
+            />
+          ) : null}
         </RecordTabCard>
       ) : tab === 'finance' ? (
         <RecordTabCard
