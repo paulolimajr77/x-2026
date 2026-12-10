@@ -92,12 +92,12 @@ const balance = (remaining: number, unscheduled: number) => ({
   ],
   error: null,
 })
-const edit = (serviceId: string) => {
+const edit = (serviceId: string, charge = 'single') => {
   const data = new FormData()
   const values = {
     updated_at: SEEN,
     service_id: serviceId,
-    charge: 'single',
+    charge,
     price: '',
     professional_id: ID,
     date: '2027-03-15',
@@ -169,5 +169,46 @@ describe('updateAppointment: avulsa trocando de serviço (service_not_allowed)',
   it('manter o serviço que a marcação já tem não é conferido de novo', async () => {
     db.rows.services = [{ id: CURRENT, sells_single: false, single_price_cents: 5000 }]
     expect((await edit(CURRENT)).fieldErrors).not.toHaveProperty('service')
+  })
+})
+
+describe('updateAppointment: marcação de pacote virando avulsa (service_not_allowed)', () => {
+  const fromPackage = (serviceId: string) => {
+    db.rows.appointments[0] = {
+      ...db.rows.appointments[0],
+      service_id: serviceId,
+      charge_kind: 'package',
+      sale_id: SALE,
+    }
+  }
+
+  it('troca serviço e cobrança para avulsa, serviço só de pacote sem saldo: recusado, nada gravado', async () => {
+    fromPackage(CURRENT)
+    const result = await edit(PACK_ONLY)
+    expect(result).toMatchObject({ ok: false, fieldErrors: { service: 'serviceNotAllowed' } })
+    expect(db.written).toHaveLength(0)
+  })
+
+  it('"Tirar do pacote" mantendo o mesmo serviço só de pacote: passa (o paciente o tem pela venda de origem)', async () => {
+    fromPackage(PACK_ONLY)
+    expect((await edit(PACK_ONLY)).fieldErrors).not.toHaveProperty('service')
+  })
+
+  it('tira do pacote mantendo o serviço, e o paciente tem venda com saldo: passa', async () => {
+    fromPackage(PACK_ONLY)
+    db.rows.sales = [{ id: SALE, service_id: PACK_ONLY }]
+    db.rpc.mockResolvedValue(balance(8, 5))
+    expect((await edit(PACK_ONLY)).fieldErrors).not.toHaveProperty('service')
+  })
+
+  it('troca para serviço vendido avulso: passa', async () => {
+    fromPackage(CURRENT)
+    db.rows.services = [{ id: PACK_ONLY, sells_single: true, single_price_cents: 5000 }]
+    expect((await edit(PACK_ONLY)).fieldErrors).not.toHaveProperty('service')
+  })
+
+  it('troca de serviço mantendo a cobrança do pacote não cai nesta regra', async () => {
+    fromPackage(CURRENT)
+    expect((await edit(PACK_ONLY, 'keep')).fieldErrors).not.toHaveProperty('service')
   })
 })

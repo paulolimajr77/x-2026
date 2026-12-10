@@ -145,7 +145,7 @@ export async function updateAppointment(
   if (current.updated_at !== input.seenUpdatedAt) return refuse('appointmentChanged')
 
   const sameService = input.serviceId === current.service_id
-  if (!sameService && current.charge_kind === 'single') {
+  if (!sameService && (current.charge_kind === 'single' || input.charge === 'single')) {
     const refused = await serviceRefusal(client, org.id, current.patient_id, input.serviceId)
     if (refused === 'serviceNotAllowed') {
       return refuse('review', { fieldErrors: { service: refused } })
