@@ -302,9 +302,11 @@ export async function getSaleFutureAppointmentsCount(
  */
 export async function getSaleOptionsForAppointment(
   renderedOrgId: string,
-  { schedule = false }: { schedule?: boolean } = {},
+  input?: unknown,
 ): Promise<{ ok: boolean; error: string | null; options: SaleOptions | null }> {
   const none = (error: string) => ({ ok: false, error, options: null })
+  const parsed = z.object({ schedule: z.boolean().optional() }).safeParse(input ?? {})
+  if (!parsed.success) return none('invalidValue')
   const { org, refusal } = await getOrgForWrite(renderedOrgId)
   if (!org) return none(refusal)
   if (!(await checkPermission('sales.create')).allowed) return none('forbidden')
@@ -312,7 +314,7 @@ export async function getSaleOptionsForAppointment(
   if (!client) return none('forbidden')
   try {
     const options = await loadSaleOptions(client, org, {
-      schedule: schedule && (await checkPermission('agenda.create')).allowed,
+      schedule: parsed.data.schedule === true && (await checkPermission('agenda.create')).allowed,
       createPatient: false,
       manageLists: false,
     })
