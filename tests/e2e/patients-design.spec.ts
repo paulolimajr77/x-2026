@@ -348,7 +348,8 @@ test('quem só vê a própria agenda lê só "Pacote", sem "N de M"', async ({ p
   await page.goto(`/pacientes/${MARINA}`)
   await expect(page.getByText(r.partial)).toBeVisible()
   const service = page.getByTestId('record-row').filter({ hasText: 'Pacote' }).first()
-  await expect(service.getByRole('cell').nth(3)).toContainText('Pacote')
+  // Por texto, não por posição: a ficha ganhou a coluna da caixa de seleção (1.42, só em quem pode desmarcar).
+  await expect(service.getByRole('cell').filter({ hasText: 'Pacote' })).toHaveCount(1)
   await expect(page.getByTestId('record-row').filter({ hasText: /de 10/ })).toHaveCount(0)
 })
 
