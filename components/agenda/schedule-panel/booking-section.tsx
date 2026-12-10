@@ -3,25 +3,19 @@
 // pagamento. Aqui a pessoa pode receber agora (escolher a forma já é receber) ou, com a permissão,
 // marcar sem pagamento com justificativa; os dois nunca juntos. Quem decide a situação é o banco.
 import { useTranslations } from 'next-intl'
-import { methodChoices, money, type MethodOption, type Money } from '@/components/finance/shared'
+import { methodChoices, money, type Money } from '@/components/finance/shared'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
-import { depositFor, type BookingPaymentRule } from '@/lib/agenda/booking-payment'
+import { depositFor } from '@/lib/agenda/booking-payment'
+import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
 import { formatInstant } from '@/lib/dates'
 import { useNowIso } from '../use-now'
 
-/** O que a clínica configurou e o que quem agenda pode fazer. */
-export type BookingOptions = {
-  rule: BookingPaymentRule
-  /** Pode usar "Marcar sem pagamento" (agenda.book_without_payment). */
-  canBookWithoutPayment: boolean
-  /** Formas de pagamento da clínica (só as aceitas se oferecem). */
-  methods: MethodOption[]
-  timezone: string
-}
+/** O que a clínica configurou e o que quem agenda pode fazer (vem do servidor). */
+export type BookingOptions = NonNullable<ScheduleOptions['booking']>
 
 export type BookingChoice = { method: string; without: boolean; note: string }
 export const NO_BOOKING_CHOICE: BookingChoice = { method: '', without: false, note: '' }
