@@ -30,6 +30,7 @@ import { toUtc } from './time'
 import { clockTime } from './view'
 
 type Current = {
+  patient_id: string
   service_id: string
   professional_user_id: string
   starts_at: string
@@ -74,6 +75,41 @@ function writeKey(error: { message: string; code?: string }, orgId: string, canA
 }
 
 /**
+ * Marcação avulsa trocando de serviço (1.42-l): serve o vendido avulso ou o que o paciente tem em
+ * venda ativa com saldo (`unscheduled > 0`). Devolve a chave do erro, ou null se pode.
+ */
+async function serviceRefusal(
+  client: AppSupabaseClient,
+  orgId: string,
+  patientId: string,
+  serviceId: string,
+): Promise<string | null> {
+  const service = await client
+    .from('services')
+    .select('sells_single')
+    .eq('id', serviceId)
+    .eq('organization_id', orgId)
+    .maybeSingle()
+  if (service.error) return dbKey(service.error, orgId)
+  if (service.data?.sells_single) return null
+  const sales = await client
+    .from('sales')
+    .select('id')
+    .eq('organization_id', orgId)
+    .eq('patient_id', patientId)
+    .eq('service_id', serviceId)
+    .is('cancelled_at', null)
+  if (sales.error) return dbKey(sales.error, orgId)
+  const saleIds = (sales.data ?? []).map((sale) => sale.id)
+  if (saleIds.length === 0) return 'serviceNotAllowed'
+  const balances = await client.rpc('sale_balances', { p_org: orgId, p_sale_ids: saleIds })
+  if (balances.error) return dbKey(balances.error, orgId)
+  return (balances.data ?? []).some((balance) => balance.unscheduled > 0)
+    ? null
+    : 'serviceNotAllowed'
+}
+
+/**
  * Edita o atendimento (o paciente está travado). Trocar serviço ou cobrança atualiza o lançamento
  * pendente (no banco). Só grava se o atendimento é o que a tela viu.
  */
@@ -98,7 +134,7 @@ export async function updateAppointment(
   const found = await client
     .from('appointments')
     .select(
-      'service_id, professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, updated_at',
+      'patient_id, service_id, professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, updated_at',
     )
     .eq('id', appointmentId)
     .eq('organization_id', org.id)
@@ -109,6 +145,13 @@ export async function updateAppointment(
   if (current.updated_at !== input.seenUpdatedAt) return refuse('appointmentChanged')
 
   const sameService = input.serviceId === current.service_id
+  if (!sameService && current.charge_kind === 'single') {
+    const refused = await serviceRefusal(client, org.id, current.patient_id, input.serviceId)
+    if (refused === 'serviceNotAllowed') {
+      return refuse('review', { fieldErrors: { service: refused } })
+    }
+    if (refused) return refuse(refused)
+  }
   let charge: {
     charge_kind: string
     price_cents?: number | null
