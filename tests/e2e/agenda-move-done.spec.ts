@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
-import { createTempMember, removeTempMember } from './helpers/temp-member'
+import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(120_000)
@@ -20,6 +20,19 @@ const ADMIN = {
   role: 'admin' as const,
   fullName: 'Gestora Realizado',
 }
+const PAULO = {
+  userId: '1a44a000-0000-4000-8000-000000000002',
+  orgId: ORG,
+  email: 'move-done-2.e2e@teste.local',
+  password: DEV_PASSWORD,
+  role: 'Profissional' as const,
+  fullName: 'Dr. Paulo Realizado',
+  collaboratorType: 'health_professional' as const,
+}
+async function cleanup() {
+  await removeTempMember(ADMIN)
+  await db('delete from auth.users where id = $1', [PAULO.userId])
+}
 const SERVICE = '1a44a000-0000-4000-8000-0000000000e1'
 const PATIENT_DONE = '1a44a000-0000-4000-8000-0000000000f1'
 const PATIENT_OPEN = '1a44a000-0000-4000-8000-0000000000f2'
@@ -27,8 +40,10 @@ const DONE = '1a44a000-0000-4000-8000-0000000000b1'
 const OPEN = '1a44a000-0000-4000-8000-0000000000b2'
 
 test.beforeAll(async () => {
-  await removeTempMember(ADMIN)
+  await cleanup()
   await createTempMember(ADMIN)
+  await db('update public.organizations set max_users = 10 where id = $1', [ORG])
+  await addTempPerson(PAULO)
   await db(
     `insert into public.services (id, organization_id, name, duration_min, sells_single,
        single_price_cents) values ($1, $2, 'Osteopatia Realizado', 60, true, 6000)`,
@@ -45,10 +60,10 @@ test.beforeAll(async () => {
        professional_user_id, starts_at, duration_min, charge_kind, price_cents, status) values
        ($1, $3, $4, $5, $6, '2027-03-15T09:00:00Z', 60, 'single', 6000, 'done'),
        ($2, $3, $7, $5, $6, '2027-03-15T13:00:00Z', 60, 'single', 6000, 'scheduled')`,
-    [DONE, OPEN, ORG, PATIENT_DONE, SERVICE, ADMIN.userId, PATIENT_OPEN],
+    [DONE, OPEN, ORG, PATIENT_DONE, SERVICE, PAULO.userId, PATIENT_OPEN],
   )
 })
-test.afterAll(() => removeTempMember(ADMIN))
+test.afterAll(cleanup)
 
 async function login(page: Page) {
   await page.goto('/login')
