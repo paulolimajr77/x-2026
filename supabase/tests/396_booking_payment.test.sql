@@ -13,7 +13,7 @@
 -- sobre marcação já existente é um update de status + booked_without_payment_note na tabela.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste. O relógio é o do banco (now() fixa na transação).
 begin;
-select plan(145);
+select plan(148);
 -- As vendas semeadas aqui são "vendas antigas" (sem pack); a regra do pack é do 392.
 alter table public.sales disable trigger sales_check_pack;
 
@@ -434,6 +434,14 @@ select lives_ok(pg_temp.ins_sql('sab4', -5, 'done'), 'registrar um Realizado pas
 select isnt(pg_temp.code(pg_temp.upd_sql('sab4', 'status = ''scheduled''')), 'ok',
   'voltar um Realizado a Agendado, sem pagamento, é recusado (a regra não tem atalho por Realizado)');
 select is(pg_temp.col('sab4', 'status'), 'done', 'o Realizado continua Realizado');
+-- Com o prazo da 1.34 desligado (0), mover um Realizado para o futuro também não guarda horário sem pagar.
+select pg_temp.act_as('01');
+select lives_ok(format('select public.set_cancel_deadline(%L, 0)', pg_temp.org('a')), 'prazo da 1.34 desligado para o teste');
+select pg_temp.act_as('08');
+select isnt(pg_temp.code(pg_temp.upd_sql('sab4', 'starts_at = now() + interval ''300 hours''')), 'ok',
+  'mover um Realizado para o futuro, sem pagamento, é recusado mesmo com o prazo da 1.34 desligado');
+select pg_temp.act_as('01');
+select lives_ok(format('select public.set_cancel_deadline(%L, 24)', pg_temp.org('a')), 'prazo da 1.34 volta a 24');
 select pg_temp.act_as('03');
 select isnt(pg_temp.code(pg_temp.upd_sql('d1', 'status = ''scheduled''')), 'ok',
   'promover Aguardando pagamento a Agendado pela tabela, sem pagar, é recusado (quem edita)');
