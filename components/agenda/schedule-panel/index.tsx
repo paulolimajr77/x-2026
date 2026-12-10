@@ -14,19 +14,11 @@ import {
 import { PatientForm } from '@/components/patients/patient-form'
 import { PatientPicker } from '@/components/patients/patient-picker'
 import { NewSalePanel } from '@/components/sales/new-sale-panel'
-import { Choice } from '@/components/sales/new-sale-panel/shared'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { Textarea } from '@/components/ui/textarea'
 import {
   createAppointment,
   getChargeOptions,
@@ -41,22 +33,28 @@ import {
   type PriceOverrideAction,
 } from '@/lib/agenda/changed-price'
 import {
-  APPOINTMENT_STATUSES,
   DURATION_MAX,
   DURATION_MIN,
   INITIAL_APPOINTMENT_STATE,
-  NOTES_MAX,
+  PICKABLE_STATUSES,
   type AppointmentState,
 } from '@/lib/agenda/schema'
 import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
 import { needsReason, type ReasonStatus } from '@/lib/agenda/status-reason'
 import { clockTime } from '@/lib/agenda/view'
 import { formatCivilDate } from '@/lib/dates'
-import { centsToInput } from '@/lib/money'
+import { centsToInput, parseMoneyInput } from '@/lib/money'
 import type { PatientLabel } from '@/lib/patients/schema'
 import { getSaleOptionsForAppointment } from '@/lib/sales/actions'
 import type { SaleOptions } from '@/lib/sales/read'
+import {
+  BookingSection,
+  NO_BOOKING_CHOICE,
+  bookingBlocks,
+  type BookingChoice,
+} from './booking-section'
 import { ChargeSection, saleValue } from './charge-section'
+import { MoreSection } from './more-section'
 import { WhenSection } from './when-section'
 
 /** O que já se sabe ao abrir: pelo horário clicado ou pela lista de pacientes. */
@@ -86,14 +84,13 @@ export function SchedulePanel({
   onClose,
   onCreated,
 }: {
+  /** `booking`: a regra de pagamento para marcar (1.35); ausente = sem a regra. */
   options: ScheduleOptions
   prefill?: SchedulePrefill
   onClose: () => void
   onCreated: () => void
 }) {
   const t = useTranslations('agenda.schedule')
-  const ts = useTranslations('agenda.status')
-  const tr = useTranslations('agenda.reason')
   const clinic = useRenderedClinic()
   const formId = useId()
   const { services, professionals, rooms, money: format } = options
@@ -114,11 +111,11 @@ export function SchedulePanel({
   const [time, setTime] = useState(prefill.time ?? '')
   const [duration, setDuration] = useState('')
   const [roomId, setRoomId] = useState(prefill.roomId ?? '')
-  const [status, setStatus] = useState<(typeof APPOINTMENT_STATUSES)[number]>('scheduled')
+  const [status, setStatus] = useState<(typeof PICKABLE_STATUSES)[number]>('scheduled')
   // Falta ou Desmarcado abre a janela do motivo; "Cancelar" mantém a situação anterior.
   const [asking, setAsking] = useState<ReasonStatus | null>(null)
   const [reason, setReason] = useState<ReasonChoice | null>(null)
-  const chooseStatus = (next: (typeof APPOINTMENT_STATUSES)[number]) => {
+  const chooseStatus = (next: (typeof PICKABLE_STATUSES)[number]) => {
     if (needsReason(next)) setAsking(next)
     else {
       setStatus(next)
@@ -126,7 +123,8 @@ export function SchedulePanel({
     }
   }
   const [notes, setNotes] = useState('')
-  const [section, setSection] = useState('')
+  // Receber agora ou Marcar sem pagamento (1.35): os dois nunca juntos.
+  const [bookingChoice, setBookingChoice] = useState<BookingChoice>(NO_BOOKING_CHOICE)
   // A cobrança escolhida à mão vale para o paciente e o serviço em que foi escolhida.
   const [picked, setPicked] = useState<{ key: string; value: string } | null>(() =>
     prefill.saleId && prefill.patient && prefill.serviceId
@@ -219,6 +217,8 @@ export function SchedulePanel({
       priceOverrideStep(priceOverrideStep(s, { type: 'key', key: priceKey }), action),
     )
   const price = priceState.text ?? defaultPrice
+  const typed = priceState.open ? parseMoneyInput(price, format.locale) : singleCents
+  const bookingCents = options.seeMoney ? typed || null : null
 
   // ---- Ocupação das salas no horário ---------------------------------------------------------
   const occupancyKey =
@@ -304,7 +304,9 @@ export function SchedulePanel({
         subtitle={subtitle || undefined}
         actionLabel={issues.length > 0 ? t('submitAnyway') : t('submit')}
         actionFormId={formId}
-        actionDisabled={pending || loadingCharges}
+        actionDisabled={
+          pending || loadingCharges || bookingBlocks(options.booking, chargeKind, bookingChoice)
+        }
       >
         <form
           id={formId}
@@ -420,6 +422,17 @@ export function SchedulePanel({
             }
           />
 
+          <BookingSection
+            booking={options.booking}
+            chargeKind={chargeKind}
+            priceCents={bookingCents}
+            format={format}
+            choice={bookingChoice}
+            onChoice={setBookingChoice}
+            methodError={errorText(state.fieldErrors.paid_now)}
+            noteError={errorText(state.fieldErrors.without_payment_note)}
+          />
+
           <WhenSection
             professionals={serviceProfessionals}
             professionalId={effectiveProfessionalId}
@@ -443,45 +456,17 @@ export function SchedulePanel({
             }}
           />
 
-          <Accordion type="single" collapsible value={section} onValueChange={setSection}>
-            <AccordionItem value="more">
-              <AccordionTrigger>{t('more')}</AccordionTrigger>
-              <AccordionContent className="flex flex-col gap-4">
-                {options.canSetStatus ? (
-                  <Choice
-                    label={t('status')}
-                    value={status}
-                    onChange={chooseStatus}
-                    options={APPOINTMENT_STATUSES.map((value) => ({ value, label: ts(value) }))}
-                    hint={reason ? `${tr('label')}: ${reason.label}` : undefined}
-                  />
-                ) : null}
-                {reason && needsReason(status) ? (
-                  <Button
-                    type="button"
-                    variant="link"
-                    className="self-start max-desk:min-h-11"
-                    onClick={() => setAsking(status)}
-                  >
-                    {tr('change')}
-                  </Button>
-                ) : null}
-                {state.fieldErrors.reason ? (
-                  <FieldError>{errorText(state.fieldErrors.reason)}</FieldError>
-                ) : null}
-                <Field>
-                  <FieldLabel htmlFor={`${formId}-notes`}>{t('notes')}</FieldLabel>
-                  <Textarea
-                    id={`${formId}-notes`}
-                    value={notes}
-                    maxLength={NOTES_MAX}
-                    onChange={(e) => setNotes(e.target.value)}
-                  />
-                  <FieldDescription>{t('notesHint')}</FieldDescription>
-                </Field>
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
+          <MoreSection
+            formId={formId}
+            canSetStatus={options.canSetStatus}
+            status={status}
+            onStatus={chooseStatus}
+            reasonLabel={reason?.label ?? null}
+            onChangeReason={() => setAsking(status as ReasonStatus)}
+            reasonError={errorText(state.fieldErrors.reason)}
+            notes={notes}
+            onNotes={setNotes}
+          />
 
           {/* No fim do formulário, junto do botão que passa a ser "Agendar mesmo assim". */}
           {issues.length > 0 ? (

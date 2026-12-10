@@ -46,10 +46,17 @@ export function AppointmentCard({
   nowIso: string | null
 }) {
   const t = useTranslations('agenda')
-  const badge = nowIso ? cardBadge(a.status, a.endsAt, nowIso, a.lateCancel) : null
+  // Aguardando pagamento (1.35) tem o selo ⏳ próprio; o relógio só liga os outros selos.
+  const awaiting = a.status === 'pending_payment'
+  const badge = nowIso
+    ? awaiting
+      ? 'pending_payment'
+      : cardBadge(a.status, a.endsAt, nowIso, a.lateCancel)
+    : null
   const time = clockTime(a.startMin)
   const faded = a.status === 'cancelled' || a.status === 'no_show'
-  const status = faded ? t(`status.${a.lateCancel ? 'late_cancelled' : a.status}`) : null
+  const status =
+    faded || awaiting ? t(`status.${a.lateCancel ? 'late_cancelled' : a.status}`) : null
   const reason = a.lateCancel
     ? `${status} · ${a.reason ?? t('reason.none')}`
     : reasonLine(a.status, a.reason, t)

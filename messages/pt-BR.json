@@ -822,6 +822,26 @@
       "hint": "Horas antes da consulta, de 0 a 168 (0 = sem prazo).",
       "save": "Salvar",
       "saved": "Prazo salvo."
+    },
+    "bookingPayment": {
+      "title": "Pagamento para marcar",
+      "intro": "Define se a marcação só vale com o pagamento recebido. Vale para a clínica toda.",
+      "mode": "Para marcar, receber",
+      "modes": {
+        "off": "Desligado",
+        "deposit": "Sinal",
+        "full": "Pagamento cheio"
+      },
+      "offHint": "Desligado: a marcação fica Agendada na hora, sem cobrar antes.",
+      "percent": "Sinal, em % do valor",
+      "percentHint": "De 1 a 100. O restante fica a receber no dia da consulta.",
+      "hold": "Tempo de espera pelo pagamento (minutos)",
+      "holdHint": "De 15 a 4320 minutos (72 horas). Passado o tempo, a marcação é desmarcada e o horário fica livre.",
+      "forfeit": "Se desmarcar fora do prazo, o paciente perde",
+      "forfeitDeposit": "Só o sinal",
+      "forfeitFull": "A consulta inteira",
+      "save": "Salvar",
+      "saved": "Regra salva."
     }
   },
   "services": {
@@ -2356,7 +2376,8 @@
       "done": "Realizado",
       "cancelled": "Desmarcado",
       "no_show": "Falta",
-      "late_cancelled": "Desmarcado fora do prazo"
+      "late_cancelled": "Desmarcado fora do prazo",
+      "pending_payment": "Aguardando pagamento"
     },
     "grid": {
       "hover": "+ Agendar {time}",
@@ -2377,7 +2398,9 @@
       "countCancelled": "{count, plural, one {# desmarcado} other {# desmarcados}}",
       "countUnrecorded": "{count, plural, one {# sem registro} other {# sem registros}}",
       "lateCancelledHint": "O paciente desmarcou depois do prazo: a sessão conta como usada e a cobrança continua.",
-      "countLateCancelled": "{count, plural, one {# desmarcado fora do prazo} other {# desmarcados fora do prazo}}"
+      "countLateCancelled": "{count, plural, one {# desmarcado fora do prazo} other {# desmarcados fora do prazo}}",
+      "pendingPaymentHint": "A marcação guarda o horário e espera o pagamento. Sem ele no prazo, é desmarcada sozinha.",
+      "countPendingPayment": "{count, plural, one {# aguardando pagamento} other {# aguardando pagamento}}"
     },
     "professionals": {
       "title": "Profissionais",
@@ -2491,6 +2514,22 @@
         "roomUse": "{name} · {used} de {capacity} ocupadas",
         "roomUnlimited": "{name} · {used} neste horário · sem limite"
       },
+      "booking": {
+        "title": "Pagamento para marcar",
+        "depositNotice": "Para marcar: sinal {amount} ({percent}% de {total}).",
+        "fullNotice": "Para marcar: pagamento de {amount}.",
+        "noAmountNotice": "Para marcar é preciso receber o pagamento antes.",
+        "now": "Receber agora",
+        "method": "Forma de pagamento",
+        "noMethod": "Nenhuma forma de pagamento aceita. Ligue uma em Configurações › Formas de pagamento.",
+        "without": "Marcar sem pagamento",
+        "withoutHint": "A marcação fica Agendada sem receber. A justificativa fica registrada com o seu nome.",
+        "note": "Justificativa (de 5 a 200 caracteres)",
+        "notePlaceholder": "Ex.: paciente antigo, paga na consulta",
+        "holdNotice": "A marcação fica Aguardando pagamento até {time}. Sem o pagamento, é desmarcada e o horário volta a ficar livre.",
+        "nowNone": "Não receber agora",
+        "holdNoticeNoTime": "A marcação fica Aguardando pagamento. Sem o pagamento, é desmarcada e o horário volta a ficar livre."
+      },
       "more": "Mais opções",
       "status": "Situação inicial",
       "notes": "Observações",
@@ -2553,7 +2592,16 @@
         "waiveNotAllowed": "Você não tem permissão para perdoar a perda.",
         "lateRescheduleNeedsChoice": "Fora do prazo: escolha quem pediu a remarcação.",
         "invalidWaiverNote": "A justificativa precisa ter de 5 a 200 caracteres.",
-        "lateRescheduleWithStatus": "Perto da hora da consulta não dá para mudar o horário junto com a situação. Deixe como Agendado, sem mudar a hora, e depois remarque."
+        "lateRescheduleWithStatus": "Perto da hora da consulta não dá para mudar o horário junto com a situação. Deixe como Agendado, sem mudar a hora, e depois remarque.",
+        "paymentRequired": "Esta marcação só fica Agendada com o pagamento recebido.",
+        "paymentPending": "Aguardando pagamento: receba o sinal ou o valor para realizar ou marcar falta.",
+        "paymentPendingLocked": "Não é possível voltar uma marcação para Aguardando pagamento.",
+        "pendingChargeNeedsException": "Cobrança a definir só marca com a opção Marcar sem pagamento.",
+        "invalidPaymentMethod": "Escolha uma forma de pagamento válida.",
+        "invalidPaymentNote": "A justificativa precisa ter de 5 a 200 caracteres.",
+        "paymentNotReceived": "Não foi possível receber o pagamento. A marcação não foi feita.",
+        "bookWithoutPaymentNotAllowed": "Você não tem permissão para marcar sem pagamento.",
+        "paymentChoiceConflict": "Escolha entre receber agora e marcar sem pagamento."
       }
     },
     "reminder": {
@@ -2623,7 +2671,12 @@
         "paidOn": "Recebido em {date}",
         "editEntry": "Editar lançamento",
         "reopen": "Voltar para pendente",
-        "viewSale": "Ver venda"
+        "viewSale": "Ver venda",
+        "parts": {
+          "full": "Valor",
+          "deposit": "Sinal",
+          "balance": "Restante"
+        }
       },
       "package": {
         "title": "Usar em um pacote",
@@ -2683,7 +2736,25 @@
       "changeReason": "Trocar motivo",
       "reasonSaved": "Motivo trocado.",
       "lateCancelBy": "Desmarcado fora do prazo por {name} em {date} às {time} · pedido do paciente",
-      "waivedBy": "Perda perdoada por {name}: {note}"
+      "waivedBy": "Perda perdoada por {name}: {note}",
+      "holdUntil": "Aguardando pagamento até {time} · faltam {left}",
+      "holdExpired": "Prazo vencido",
+      "receiveDeposit": "Receber sinal {amount}",
+      "confirmWithoutPayment": "Confirmar sem pagamento",
+      "confirmWithoutPaymentHint": "Marca como Agendado sem receber. A justificativa fica registrada.",
+      "confirmedBy": "Confirmado por {name} em {date} às {time}",
+      "bookedWithoutPayment": "Marcado sem pagamento por {name}: {note}",
+      "withoutPayment": {
+        "title": "Confirmar sem pagamento?",
+        "text": "A marcação de {patient} em {date} às {time} fica Agendada sem receber o pagamento. Escreva a justificativa: ela fica registrada com o seu nome.",
+        "note": "Justificativa (de 5 a 200 caracteres)",
+        "yes": "Confirmar sem pagamento"
+      },
+      "parts": {
+        "full": "Valor",
+        "deposit": "Sinal",
+        "balance": "Restante"
+      }
     },
     "cardHint": "Abrir o atendimento",
     "blocks": {
@@ -2822,7 +2893,8 @@
       "usedOther": "A de {from} fica desmarcada fora do prazo e a de {to} é um atendimento novo.",
       "loading": "Carregando o atendimento…",
       "loadError": "Não foi possível carregar o atendimento."
-    }
+    },
+    "duration": "{hours, plural, =0 {} other {# h }}{minutes, plural, =0 {} other {# min}}"
   },
   "finance": {
     "breadcrumb": "Financeiro",

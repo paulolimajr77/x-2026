@@ -12,10 +12,16 @@ const PILL = 'max-w-full truncate rounded-full px-2 py-px font-bold max-tab:px-0
 
 type CountRow = {
   badge: string
-  count: keyof MonthCounts | 'lateCancelled'
+  count: keyof MonthCounts | 'lateCancelled' | 'pendingPayment'
   icon: string
   tone: string
-  label: 'countDone' | 'countNoShow' | 'countCancelled' | 'countLateCancelled' | 'countUnrecorded'
+  label:
+    | 'countDone'
+    | 'countNoShow'
+    | 'countCancelled'
+    | 'countLateCancelled'
+    | 'countPendingPayment'
+    | 'countUnrecorded'
 }
 
 /** A ordem e a cor dos contadores do dia, como na legenda. */
@@ -41,6 +47,13 @@ const COUNT_ROWS: readonly CountRow[] = [
     icon: '⊗',
     tone: 'text-(--status-danger)',
     label: 'countLateCancelled',
+  },
+  {
+    badge: 'pending_payment',
+    count: 'pendingPayment',
+    icon: '⏳',
+    tone: 'text-(--status-warn)',
+    label: 'countPendingPayment',
   },
   {
     badge: 'unrecorded',

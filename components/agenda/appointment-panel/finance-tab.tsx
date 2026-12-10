@@ -72,6 +72,11 @@ export function FinanceTab({
         </Alert>
       ) : null}
       <div className="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3.5">
+        {detail.parts.length > 1 ? (
+          <p className="text-xs font-bold text-ink" data-testid="finance-part">
+            {t(`finance.parts.${detail.parts[0].part}`)}
+          </p>
+        ) : null}
         <p className="text-sm break-words text-muted-foreground">{entry.description}</p>
         <p className="flex flex-wrap items-center gap-2">
           <strong className="text-[1.4em] text-ink">
@@ -124,6 +129,22 @@ export function FinanceTab({
           ) : null}
         </div>
       </div>
+      {detail.parts.slice(1).map(({ part, entry: other }) => (
+        <div
+          key={other.id}
+          className="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3.5"
+          data-testid="finance-part"
+        >
+          <p className="text-xs font-bold text-ink">{t(`finance.parts.${part}`)}</p>
+          <p className="flex flex-wrap items-center gap-2">
+            <strong className="text-[1.4em] text-ink">
+              {money(other.amountCents, detail.money)}
+            </strong>
+            <Badge>{t(other.status)}</Badge>
+          </p>
+          <p className="text-sm">{dueText(other, detail)}</p>
+        </div>
+      ))}
     </div>
   )
 }

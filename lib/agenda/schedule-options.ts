@@ -3,8 +3,10 @@
 // de novo). O servidor e o banco conferem tudo de novo ao gravar.
 import 'server-only'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
-import type { Money } from '@/components/finance/shared'
+import type { MethodOption, Money } from '@/components/finance/shared'
 import { todayIn } from '@/lib/dates'
+import { loadBookingPayment, type BookingPaymentRule } from '@/lib/agenda/booking-payment'
+import { loadMethodOptions } from '@/lib/finance/options'
 import { sortChannels, type Insurance, type LeadChannel } from '@/lib/patients/schema'
 import type { PermissionGrant } from '@/lib/permissions/check'
 import type { PermissionKey } from '@/lib/permissions/catalog'
@@ -42,6 +44,13 @@ export type ScheduleOptions = {
   /** Vê valores (finance.view ou patients.finance_view): sem isso o valor só leitura some (1.32-I). */
   seeMoney: boolean
   patientForm: SalePatientForm | null
+  /** Pagamento para marcar (1.35); só no Agendar (agenda.create). */
+  booking?: {
+    rule: BookingPaymentRule
+    canBookWithoutPayment: boolean
+    methods: MethodOption[]
+    timezone: string
+  }
 }
 
 /** Quem faz o serviço (lista vazia = todos). */
@@ -126,6 +135,15 @@ export async function loadScheduleOptions(
     .filter((d) => grant.scope === 'team' || d.user_id === userId)
     .map((d) => ({ id: d.user_id, name: d.display_name }))
   const status = grants.get('agenda.change_status')
+  const booking =
+    permission === 'agenda.create'
+      ? {
+          rule: await loadBookingPayment(db, org.id),
+          canBookWithoutPayment: grants.has('agenda.book_without_payment'),
+          methods: await loadMethodOptions(db, org),
+          timezone: org.timezone,
+        }
+      : undefined
 
   return {
     services: (
@@ -155,6 +173,7 @@ export async function loadScheduleOptions(
     canOverridePrice: grants.has('agenda.price_override'),
     canCourtesy: grants.has('agenda.courtesy'),
     seeMoney: grants.has('finance.view') || grants.has('patients.finance_view'),
+    booking,
     patientForm: createPatient
       ? {
           country: org.country,
