@@ -2589,6 +2589,7 @@
         "cancelRequesterRequired": "Escolha quem pediu: paciente ou clínica.",
         "waiveNotAllowed": "Você não tem permissão para perdoar a perda.",
         "lateRescheduleNeedsChoice": "Fora do prazo: escolha quem pediu a remarcação.",
+        "doneNotMovable": "Atendimento realizado não pode ser arrastado. Para mudar a data, abra o atendimento e edite.",
         "invalidWaiverNote": "A justificativa precisa ter de 5 a 200 caracteres.",
         "lateRescheduleWithStatus": "Perto da hora da consulta não dá para mudar o horário junto com a situação. Deixe como Agendado, sem mudar a hora, e depois remarque.",
         "paymentRequired": "Esta marcação só fica Agendada com o pagamento recebido.",
