@@ -69,17 +69,15 @@ async function callBulk(client: AppSupabaseClient, orgId: string, lot: Lot): Pro
     note = cleaned
   }
   const shift = lot.action === 'shift'
-  // O tipo gerado do rpc não aceita null nos parâmetros opcionais (sem default no SQL); o banco os lê como nulos.
-  const orNull = <T>(value: T | null | undefined) => (value ?? null) as never
   const { error } = await client.rpc('bulk_update_appointments', {
     p_org: orgId,
     p_items: lot.items.map((item) => ({ id: item.id, seen_updated_at: item.seenUpdatedAt })),
     p_action: lot.action,
-    p_reason_id: orNull(reasonId),
-    p_reason_note: orNull(note),
-    p_time: orNull(shift ? lot.time : null),
-    p_professional: orNull(shift ? lot.professionalId : null),
-    p_room: orNull(shift ? lot.roomId : null),
+    p_reason_id: reasonId ?? undefined,
+    p_reason_note: note ?? undefined,
+    p_time: shift ? (lot.time ?? undefined) : undefined,
+    p_professional: shift ? (lot.professionalId ?? undefined) : undefined,
+    p_room: shift ? (lot.roomId ?? undefined) : undefined,
   })
   if (error) return no(dbKey(error, orgId))
   return done()
@@ -124,6 +122,7 @@ async function readFollowing(
     .eq('id', appointmentId)
     .maybeSingle()
   if (found.error) return { error: dbKey(found.error, orgId), current: null, rows: [] }
+  // Cast: o select é uma lista de colunas escrita à mão; `Found` repete essa lista (o tipo gerado traz mais colunas anuláveis).
   const current = found.data as Found | null
   if (!current) return { error: 'appointmentNotFound', current, rows: [] }
   if (!current.sale_id) return { error: 'notInSale', current, rows: [] }

@@ -34,11 +34,11 @@ create function public.bulk_update_appointments(
   p_org uuid,
   p_items jsonb,
   p_action text,
-  p_reason_id uuid,
-  p_reason_note text,
-  p_time text,
-  p_professional uuid,
-  p_room uuid
+  p_reason_id uuid default null,
+  p_reason_note text default null,
+  p_time text default null,
+  p_professional uuid default null,
+  p_room uuid default null
 )
 returns integer
 language plpgsql

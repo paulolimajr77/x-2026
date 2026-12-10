@@ -87,11 +87,11 @@ const known = (key: string) => {
 }
 const params = (over: Record<string, unknown>) => ({
   p_org: ORG,
-  p_reason_id: null,
-  p_reason_note: null,
-  p_time: null,
-  p_professional: null,
-  p_room: null,
+  p_reason_id: undefined,
+  p_reason_note: undefined,
+  p_time: undefined,
+  p_professional: undefined,
+  p_room: undefined,
   ...over,
 })
 

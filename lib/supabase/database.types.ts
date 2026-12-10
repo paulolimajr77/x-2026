@@ -2016,11 +2016,11 @@ export type Database = {
           p_action: string
           p_items: Json
           p_org: string
-          p_professional: string
-          p_reason_id: string
-          p_reason_note: string
-          p_room: string
-          p_time: string
+          p_professional?: string
+          p_reason_id?: string
+          p_reason_note?: string
+          p_room?: string
+          p_time?: string
         }
         Returns: number
       }

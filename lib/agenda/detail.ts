@@ -18,6 +18,7 @@ import type { PermissionGrant } from '@/lib/permissions/check'
 import type { SalePerson } from '@/lib/sales/read'
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import type { PriceChange } from './changed-price'
+import { heldServiceIds } from './held-services'
 import { loadCancelDeadlineHours } from './late-cancel'
 import { localParts } from './range'
 import type { ChargeKind } from './read'
@@ -161,28 +162,14 @@ function fail(what: string, error: { message: string }): never {
 const including = <T extends { id: string }>(list: T[], item: T) =>
   list.some((x) => x.id === item.id) ? list : [...list, item]
 
-/** Mesma regra de `serviceRefusal` (edit-actions): venda não cancelada com `unscheduled > 0`. */
 async function readHeldServiceIds(
   db: AppSupabaseClient,
   orgId: string,
   patientId: string,
 ): Promise<string[]> {
-  const sales = await db
-    .from('sales')
-    .select('id, service_id')
-    .eq('organization_id', orgId)
-    .eq('patient_id', patientId)
-    .is('cancelled_at', null)
-  if (sales.error) fail('as vendas do paciente', sales.error)
-  const list = sales.data ?? []
-  if (list.length === 0) return []
-  const balances = await db.rpc('sale_balances', {
-    p_org: orgId,
-    p_sale_ids: list.map((s) => s.id),
-  })
-  if (balances.error) fail('o saldo das vendas', balances.error)
-  const open = new Set((balances.data ?? []).filter((b) => b.unscheduled > 0).map((b) => b.sale_id))
-  return [...new Set(list.filter((s) => open.has(s.id)).map((s) => s.service_id))]
+  const held = await heldServiceIds(db, orgId, patientId)
+  if (held.error) fail(held.what, held.error)
+  return held.ids
 }
 
 /** Nulo = o atendimento não existe para quem pergunta (outra clínica ou fora do alcance). */

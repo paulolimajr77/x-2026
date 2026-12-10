@@ -1,7 +1,7 @@
 'use client'
 // "Esta e as seguintes" (1.42-i): desmarcar ou mudar hora/profissional de todas as Agendadas da mesma
 // venda a partir desta marcação. A janela conta quantas são e de que dia a que dia, lendo do banco.
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useId, useState, useTransition } from 'react'
 import { ReasonRadios, useStatusReasons } from '@/components/agenda/cancel-fields'
 import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
@@ -16,10 +16,10 @@ import {
   shiftFollowingAppointments,
 } from '@/lib/agenda/bulk-actions'
 import type { AppointmentDetail } from '@/lib/agenda/detail'
+import { formatCivilDate } from '@/lib/dates'
 import { usePanelError } from './shared'
 
 type Count = { error: string | null; count: number; from: string; to: string }
-const brDate = (day: string) => day.split('-').reverse().join('/')
 
 export function FollowingDialog({
   detail,
@@ -33,6 +33,7 @@ export function FollowingDialog({
   onDone: () => void
 }) {
   const t = useTranslations('agenda.bulk')
+  const locale = useLocale()
   const clinic = useRenderedClinic()
   const errorText = usePanelError()
   const id = useId()
@@ -40,7 +41,9 @@ export function FollowingDialog({
   const [reasonId, setReasonId] = useState('')
   const [time, setTime] = useState('')
   const [professionalId, setProfessionalId] = useState('')
-  const [busy, setBusy] = useState(0)
+  // O aviso vale só para a hora/profissional com que foi contado; mudou ou esvaziou, some.
+  const [busy, setBusy] = useState({ key: '', count: 0 })
+  const busyKey = `${time}|${professionalId}`
   const [found, setFound] = useState<Count | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, start] = useTransition()
@@ -62,6 +65,7 @@ export function FollowingDialog({
   useEffect(() => {
     if (cancelling || (!time && !professionalId)) return
     let stale = false
+    const key = `${time}|${professionalId}`
     checkFollowingShift(clinic, detail.id, {
       time: time || null,
       professionalId: professionalId || null,
@@ -69,7 +73,7 @@ export function FollowingDialog({
       .then((r) => (r.ok ? r.busy : 0))
       .catch(() => 0)
       .then((next) => {
-        if (!stale) setBusy(next)
+        if (!stale) setBusy({ key, count: next })
       })
     return () => {
       stale = true
@@ -97,7 +101,11 @@ export function FollowingDialog({
     })
 
   const values = found
-    ? { count: found.count, from: brDate(found.from), to: brDate(found.to) }
+    ? {
+        count: found.count,
+        from: formatCivilDate(found.from, locale, 'dayMonthYear'),
+        to: formatCivilDate(found.to, locale, 'dayMonthYear'),
+      }
     : null
   return (
     <ConfirmDialog
@@ -146,9 +154,9 @@ export function FollowingDialog({
               ))}
             </NativeSelect>
           </Field>
-          {busy > 0 && (time !== '' || professionalId !== '') && (
+          {busy.key === busyKey && busy.count > 0 && (
             <p role="status" className="text-sm text-amber-700" data-testid="follow-busy">
-              {t('shiftBusy', { busy })}
+              {t('shiftBusy', { busy: busy.count })}
             </p>
           )}
         </div>

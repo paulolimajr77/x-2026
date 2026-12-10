@@ -16,6 +16,7 @@ import {
 } from './action-helpers'
 import { courtesyRefused } from './charge'
 import type { MoveTarget } from './grid-move'
+import { heldServiceIds } from './held-services'
 import { localParts } from './range'
 import {
   readAppointmentEditForm,
@@ -92,21 +93,9 @@ async function serviceRefusal(
     .maybeSingle()
   if (service.error) return dbKey(service.error, orgId)
   if (service.data?.sells_single) return null
-  const sales = await client
-    .from('sales')
-    .select('id')
-    .eq('organization_id', orgId)
-    .eq('patient_id', patientId)
-    .eq('service_id', serviceId)
-    .is('cancelled_at', null)
-  if (sales.error) return dbKey(sales.error, orgId)
-  const saleIds = (sales.data ?? []).map((sale) => sale.id)
-  if (saleIds.length === 0) return 'serviceNotAllowed'
-  const balances = await client.rpc('sale_balances', { p_org: orgId, p_sale_ids: saleIds })
-  if (balances.error) return dbKey(balances.error, orgId)
-  return (balances.data ?? []).some((balance) => balance.unscheduled > 0)
-    ? null
-    : 'serviceNotAllowed'
+  const held = await heldServiceIds(client, orgId, patientId)
+  if (held.error) return dbKey(held.error, orgId)
+  return held.ids.includes(serviceId) ? null : 'serviceNotAllowed'
 }
 
 /**
