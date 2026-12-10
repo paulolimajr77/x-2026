@@ -81,10 +81,15 @@ const startsAt = (id: string) =>
 
 async function dragCard(page: Page, name: string, dy: number) {
   const card = page.getByTestId('appointment-card').filter({ hasText: name })
-  await card.scrollIntoViewIfNeeded()
-  const box = (await card.boundingBox())!
-  const x = box.x + box.width / 2
-  const y = box.y + 12
+  // A página pode recriar o cartão logo depois de abrir: tenta de novo até ele ficar estável.
+  let box: Awaited<ReturnType<typeof card.boundingBox>> = null
+  await expect(async () => {
+    await card.scrollIntoViewIfNeeded({ timeout: 2000 })
+    box = await card.boundingBox()
+    expect(box).not.toBeNull()
+  }).toPass()
+  const x = box!.x + box!.width / 2
+  const y = box!.y + 12
   await page.mouse.move(x, y)
   await page.mouse.down()
   await page.mouse.move(x + 8, y + 8, { steps: 4 })
