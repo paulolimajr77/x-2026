@@ -103,6 +103,8 @@ export type AppointmentDetail = {
     bookWithoutPayment: boolean
   }
   editOptions: ScheduleOptions | null
+  /** Serviços que o paciente tem em pacote/plano ativo com saldo (1.42-l); vazio para quem não edita. */
+  heldServiceIds: string[]
   /** Para os painéis do lançamento; nulo para quem não mexe nele. */
   finance: { categories: CategoryOption[]; methods: MethodOption[] } | null
 }
@@ -158,6 +160,30 @@ function fail(what: string, error: { message: string }): never {
 /** O que o atendimento já usa continua na lista, mesmo inativo ou arquivado. */
 const including = <T extends { id: string }>(list: T[], item: T) =>
   list.some((x) => x.id === item.id) ? list : [...list, item]
+
+/** Mesma regra de `serviceRefusal` (edit-actions): venda não cancelada com `unscheduled > 0`. */
+async function readHeldServiceIds(
+  db: AppSupabaseClient,
+  orgId: string,
+  patientId: string,
+): Promise<string[]> {
+  const sales = await db
+    .from('sales')
+    .select('id, service_id')
+    .eq('organization_id', orgId)
+    .eq('patient_id', patientId)
+    .is('cancelled_at', null)
+  if (sales.error) fail('as vendas do paciente', sales.error)
+  const list = sales.data ?? []
+  if (list.length === 0) return []
+  const balances = await db.rpc('sale_balances', {
+    p_org: orgId,
+    p_sale_ids: list.map((s) => s.id),
+  })
+  if (balances.error) fail('o saldo das vendas', balances.error)
+  const open = new Set((balances.data ?? []).filter((b) => b.unscheduled > 0).map((b) => b.sale_id))
+  return [...new Set(list.filter((s) => open.has(s.id)).map((s) => s.service_id))]
+}
 
 /** Nulo = o atendimento não existe para quem pergunta (outra clínica ou fora do alcance). */
 export async function loadAppointmentDetail(
@@ -310,6 +336,8 @@ export async function loadAppointmentDetail(
       durationMin: serviceRow?.duration_min ?? row.duration_min,
       singlePriceCents: null,
       packageOnly: false,
+      // O serviço da própria marcação fica na lista de qualquer jeito (o painel o inclui).
+      sellsSingle: false,
       professionalIds: null,
     }),
     professionals: including(options.professionals, {
@@ -414,6 +442,7 @@ export async function loadAppointmentDetail(
       bookWithoutPayment: grants.has('agenda.book_without_payment'),
     },
     editOptions,
+    heldServiceIds: editOptions ? await readHeldServiceIds(db, org.id, row.patient_id) : [],
     finance,
   }
 }

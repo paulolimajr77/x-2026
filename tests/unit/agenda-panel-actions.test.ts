@@ -134,7 +134,15 @@ beforeEach(() => {
   db.writeError = null
   db.rows = {
     appointments: [appointment()],
-    services: [{ id: ID, name: 'Fisioterapia', duration_min: 60, is_group_class: false }],
+    services: [
+      {
+        id: ID,
+        name: 'Fisioterapia',
+        duration_min: 60,
+        is_group_class: false,
+        sells_single: true,
+      },
+    ],
     rooms: [],
     business_hours: [1, 2, 3, 4, 5].map((weekday) => ({
       weekday,

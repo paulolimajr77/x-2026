@@ -118,13 +118,12 @@ export function EditPanel({
 
   const sameService = serviceId === original.service.id
   const service = options.services.find((s) => s.id === serviceId) ?? null
-  // Avulsa: só o que se vende avulso e o serviço atual. O que o paciente tem em pacote/plano com saldo
-  // ainda não vem nas opções (precisa de lib/agenda/schedule-options.ts); o servidor confere a regra.
+  // Avulsa: o vendido avulso, o que o paciente tem em pacote/plano com saldo e o serviço atual.
   const serviceChoices =
     original.chargeKind === 'single' || removed
       ? pickableServices(
-          options.services.map((s) => ({ ...s, sellsSingle: !s.packageOnly })),
-          new Set([original.service.id]),
+          options.services,
+          new Set([original.service.id, ...original.heldServiceIds]),
         )
       : options.services
   // "Continuar no pacote" só vale para o serviço em que a venda foi feita.

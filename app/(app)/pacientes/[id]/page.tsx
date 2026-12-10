@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server'
 import { PatientEditPanel } from '@/components/patients/record/patient-edit'
 import { RecordQuickActions } from '@/components/patients/record/quick-actions'
 import { PatientRecordView } from '@/components/patients/record/patient-record-view'
+import type { RecordRow } from '@/components/patients/record/record-tabs'
 import type { SalesRow } from '@/components/sales/sales-table'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { needsReason } from '@/lib/agenda/status-reason'
@@ -144,7 +145,7 @@ export default async function PatientRecordPage({
   }
 
   let notice: string | null = null
-  let rows: { id: string; cells: string[]; status: string; hint?: string; reason?: string }[] = []
+  let rows: RecordRow[] = []
   // Contagem mostrada no topo da aba; nula quando a lista é parcial.
   let total: number | null = null
   // Totais e contagens das faixas vêm do banco inteiro, não das linhas mostradas.
@@ -159,7 +160,7 @@ export default async function PatientRecordPage({
       db
         .from('appointments')
         .select(
-          'id, starts_at, status, late_cancel, charge_kind, sale_id, professional_user_id, service:services(name), room:rooms(name), reason:appointment_status_reasons(label)',
+          'id, starts_at, updated_at, status, late_cancel, charge_kind, sale_id, professional_user_id, service:services(name), room:rooms(name), reason:appointment_status_reasons(label)',
           { count: 'exact' },
         )
         .eq('organization_id', org.id)
@@ -201,6 +202,10 @@ export default async function PatientRecordPage({
       status: a.late_cancel ? 'late_cancelled' : (a.status as string),
       hint: chargeHint(a),
       reason: needsReason(a.status as string) ? (a.reason?.label ?? noReason) : undefined,
+      bulk:
+        a.status === 'scheduled' && new Date(a.starts_at as string) > new Date()
+          ? { updatedAt: a.updated_at as string }
+          : undefined,
     }))
   } else if (tab === 'finance') {
     const entries = () =>
@@ -491,6 +496,13 @@ export default async function PatientRecordPage({
           saleOptions={saleOptions}
           opening={{
             appointments: grants.has('agenda.view'),
+            bulk:
+              grants.has('agenda.change_status') || grants.has('agenda.delete')
+                ? {
+                    canCancel: grants.has('agenda.change_status'),
+                    canDelete: grants.has('agenda.delete'),
+                  }
+                : null,
             finance: grants.has('finance.view') || grants.has('patients.finance_view'),
             sales:
               tab === 'sales'
