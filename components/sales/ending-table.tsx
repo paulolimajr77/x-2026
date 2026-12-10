@@ -12,6 +12,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { fullDay, type Money } from '@/components/finance/shared'
+import { RenewPlanButton } from './renew-plan-button'
 
 export type EndingRow = {
   saleId: string
@@ -25,7 +26,16 @@ export type EndingRow = {
   validUntil: string | null
 }
 
-export function EndingTable({ rows, format }: { rows: EndingRow[]; format: Money }) {
+export function EndingTable({
+  rows,
+  format,
+  canRenew,
+}: {
+  rows: EndingRow[]
+  format: Money
+  /** "Renovar plano" só para quem pode vender (1.42). */
+  canRenew: boolean
+}) {
   const t = useTranslations('sales.list')
   const ts = useTranslations('sales')
 
@@ -38,6 +48,7 @@ export function EndingTable({ rows, format }: { rows: EndingRow[]; format: Money
           <TableHead>{t('table.kind')}</TableHead>
           <TableHead>{t('table.remaining')}</TableHead>
           <TableHead>{t('ending.ends')}</TableHead>
+          {canRenew ? <TableHead className="w-0" /> : null}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -69,6 +80,22 @@ export function EndingTable({ rows, format }: { rows: EndingRow[]; format: Money
                   ? t('ending.endsOn', { date: fullDay(end, format.locale) })
                   : t('ending.noDate')}
               </TableCell>
+              {canRenew ? (
+                <TableCell>
+                  {row.kind === 'plan' && row.patientId && row.patientName ? (
+                    <RenewPlanButton
+                      saleId={row.saleId}
+                      size="sm"
+                      patient={{
+                        id: row.patientId,
+                        full_name: row.patientName,
+                        preferred_name: null,
+                        phone_last4: null,
+                      }}
+                    />
+                  ) : null}
+                </TableCell>
+              ) : null}
             </TableRow>
           )
         })}

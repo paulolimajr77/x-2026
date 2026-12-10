@@ -226,6 +226,7 @@ export function SalesView({
           format={format}
           canEdit={canEdit}
           canCancel={canCancel}
+          canRenew={options !== null}
           scheduleOptions={scheduleOptions}
           onClose={() => setOpenId(null)}
           onSaved={() => router.refresh()}

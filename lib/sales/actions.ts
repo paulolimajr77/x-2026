@@ -15,6 +15,7 @@ import { slotIssues, type SlotIssue } from '@/lib/agenda/slots'
 import { createAuditedServerClient, createSupabaseServerClient } from '@/lib/supabase/server'
 import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import { todayIn } from '@/lib/dates'
+import { renewalStart, type PlanRenewal } from './renew'
 import { buildSalePayload, SALE_ERROR_KEYS, SalePayloadError, salePayloadToRpc } from './payload'
 import { loadSaleOptions, toPack, type PackRow, type SaleOptions } from './read'
 
@@ -318,6 +319,57 @@ export async function getSaleOptionsForAppointment(
     return { ok: true, error: null, options }
   } catch (error) {
     logError(error, { route: 'getSaleOptionsForAppointment', orgId: org.id })
+    return none('generic')
+  }
+}
+
+/** "Renovar plano": as opções da Nova venda e a renovação (serviço, vigência e início) do plano. */
+export async function getPlanRenewal(
+  renderedOrgId: string,
+  saleId: string,
+): Promise<{
+  ok: boolean
+  error: string | null
+  options: SaleOptions | null
+  serviceId: string | null
+  renewal: PlanRenewal | null
+}> {
+  const none = (error: string) => ({
+    ok: false,
+    error,
+    options: null,
+    serviceId: null,
+    renewal: null,
+  })
+  const ctx = await context(await getOrgForWrite(renderedOrgId), 'sales.create')
+  if (ctx.refusal !== null) return none(ctx.refusal)
+  if (!uuid.safeParse(saleId).success) return none('notFound')
+  const { data, error } = await ctx.client
+    .from('sales')
+    .select('service_id, plan_months, period_end, kind, cancelled_at')
+    .eq('id', saleId)
+    .eq('organization_id', ctx.org.id)
+    .maybeSingle()
+  if (error) return none(dbFailure(error, ctx.org.id).error ?? 'generic')
+  if (!data || data.kind !== 'plan' || data.cancelled_at !== null) return none('notFound')
+  try {
+    const options = await loadSaleOptions(ctx.client, ctx.org, {
+      schedule: (await checkPermission('agenda.create')).allowed,
+      createPatient: false,
+      manageLists: false,
+    })
+    return {
+      ok: true,
+      error: null,
+      options,
+      serviceId: data.service_id,
+      renewal: {
+        months: data.plan_months,
+        startDate: renewalStart(data.period_end, options.today),
+      },
+    }
+  } catch (failure) {
+    logError(failure, { route: 'getPlanRenewal', orgId: ctx.org.id })
     return none('generic')
   }
 }

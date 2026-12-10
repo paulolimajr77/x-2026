@@ -82,7 +82,11 @@ export default async function EndingSalesPage() {
               />
             </div>
           ) : (
-            <EndingTable rows={rows} format={{ currency: org.currency, locale: org.locale }} />
+            <EndingTable
+              rows={rows}
+              format={{ currency: org.currency, locale: org.locale }}
+              canRenew={grants.has('sales.create')}
+            />
           )}
         </Card>
       </ClinicScope>

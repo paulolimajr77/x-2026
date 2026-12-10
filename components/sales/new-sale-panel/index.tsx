@@ -15,6 +15,7 @@ import type { SlotIssue } from '@/lib/agenda/slots'
 import { centsToInput, parseMoneyInput } from '@/lib/money'
 import type { PatientLabel } from '@/lib/patients/schema'
 import { checkSaleSlots, registerSale } from '@/lib/sales/actions'
+import type { PlanRenewal } from '@/lib/sales/renew'
 import {
   saleSlots,
   usableRules,
@@ -59,6 +60,7 @@ export function NewSalePanel({
   link,
   serviceId: initialServiceId,
   slot,
+  renewal,
 }: {
   options: SaleOptions
   /** Paciente já escolhido (vindo da lista de pacientes). */
@@ -72,6 +74,8 @@ export function NewSalePanel({
   serviceId?: string
   /** O horário que o Agendar estava marcando: vira o 1º horário fixo e o início (1.42). */
   slot?: { date: string; time: string; professionalId: string; roomId: string }
+  /** "Renovar plano" (1.42): abre no plano, com a mesma duração (se ainda oferecida) e o início. */
+  renewal?: PlanRenewal
 }) {
   const t = useTranslations('sales.panel')
   const te = useTranslations('sales.errors')
@@ -87,7 +91,7 @@ export function NewSalePanel({
   const [createdName, setCreatedName] = useState<string | null>(null)
   const startService = link?.serviceId ?? initialServiceId ?? ''
   const [serviceId, setServiceId] = useState(startService)
-  const [chosenKind, setChosenKind] = useState<SaleKind>('package')
+  const [chosenKind, setChosenKind] = useState<SaleKind>(renewal ? 'plan' : 'package')
   // O pack pronto do serviço (1.10c): o primeiro ligado vem marcado. Desde a 1.33 o pacote só se
   // vende por pack cadastrado (sem outra quantidade e sem desconto).
   const [quantity, setQuantity] = useState(() => firstPack(services, startService)?.sessions ?? 5)
@@ -96,8 +100,12 @@ export function NewSalePanel({
       ? { serviceId: startService, id: firstPack(services, startService)?.id ?? null }
       : null,
   )
-  const [planMonths, setPlanMonths] = useState(1)
-  const [startDate, setStartDate] = useState(slot?.date ?? today)
+  const [planMonths, setPlanMonths] = useState(() =>
+    services.find((s) => s.id === startService)?.terms.some((x) => x.months === renewal?.months)
+      ? renewal!.months!
+      : 1,
+  )
+  const [startDate, setStartDate] = useState(renewal?.startDate ?? slot?.date ?? today)
   const [when, setWhen] = useState<'later' | 'now'>('later')
   const [rules, setRules] = useState<RuleDraft[]>(() => [
     slot

@@ -3333,6 +3333,7 @@
     },
     "panel": {
       "title": "Nova venda",
+      "renew": "Renovar plano",
       "subtitle": "Pacote de atendimentos ou plano mensal",
       "patient": "Paciente",
       "newPatient": "Cadastrar novo paciente",
