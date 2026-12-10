@@ -569,15 +569,24 @@ test('aba Atendimentos: contagem, "Novo atendimento", colunas na ordem e pacote 
 
   await expect(
     page.getByRole('table', { name: r.tab_appointments }).getByRole('columnheader'),
-  ).toHaveText([/^Data e hora/, /^N\.?º$/, 'Profissional', 'Serviço', 'Sala', 'Estado'])
+  ).toHaveText([
+    /^Selecionar/,
+    /^Data e hora/,
+    /^N\.?º$/,
+    'Profissional',
+    'Serviço',
+    'Sala',
+    'Estado',
+  ])
 
   const rows = page.getByTestId('record-row')
   await expect(rows).toHaveCount(3)
   // Da mais nova para a mais antiga.
-  await expect(rows.nth(0).getByRole('cell').nth(3)).toContainText('Avulso')
-  await expect(rows.nth(1).getByRole('cell').nth(3)).toContainText('Pacote 2 de 10')
-  await expect(rows.nth(2).getByRole('cell').nth(3)).toContainText('Pacote 1 de 10')
-  await expect(rows.nth(0).getByRole('cell').first()).toHaveText(/^\d{2}\/\d{2}.*\d{2}:\d{2}$/)
+  // A 1.ª coluna é a da caixa de seleção (1.42): quem pode desmarcar a vê nas linhas futuras.
+  await expect(rows.nth(0).getByRole('cell').nth(4)).toContainText('Avulso')
+  await expect(rows.nth(1).getByRole('cell').nth(4)).toContainText('Pacote 2 de 10')
+  await expect(rows.nth(2).getByRole('cell').nth(4)).toContainText('Pacote 1 de 10')
+  await expect(rows.nth(0).getByRole('cell').nth(1)).toHaveText(/^\d{2}\/\d{2}.*\d{2}:\d{2}$/)
 
   await page.getByRole('button', { name: 'Novo atendimento', exact: true }).click()
   await expect(page.getByTestId('side-panel').first()).toContainText('Marina Desenho')
@@ -617,12 +626,16 @@ test('ficha no celular: quadros em duas colunas, folha de baixo e cartões sem r
 
   // Cada atendimento é um cartão com a data e hora como título (sem o nome da coluna).
   const first = page.getByTestId('record-row').first()
-  const title = first.locator('td').first()
+  // O título é a célula da data (a caixa de seleção da 1.42 vem antes, em célula própria).
+  const title = first
+    .locator('td')
+    .filter({ hasText: /^\d{2}\/\d{2}/ })
+    .first()
   await expect(title).toHaveText(/^\d{2}\/\d{2}.*\d{2}:\d{2}$/)
   expect(await title.evaluate((el) => getComputedStyle(el, '::before').content)).not.toContain(
     'Data e hora',
   )
-  const cells = await boxes(first.locator('td'))
+  const cells = await boxes(first.locator('td').filter({ hasNotText: /^$/ }))
   expect(cells[1].y).toBeGreaterThan(cells[0].y)
 
   await moreOfRecord(page).click()
