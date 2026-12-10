@@ -2011,6 +2011,19 @@ export type Database = {
       }
       archived_patient_ids: { Args: { p_ids: string[]; p_org: string }; Returns: string[] }
       auth_failure_note: { Args: { p_email_sha256: string }; Returns: boolean }
+      bulk_update_appointments: {
+        Args: {
+          p_action: string
+          p_items: Json
+          p_org: string
+          p_professional: string
+          p_reason_id: string
+          p_reason_note: string
+          p_room: string
+          p_time: string
+        }
+        Returns: number
+      }
       cancel_sale: {
         Args: { p_org: string; p_reason: string; p_sale_id: string }
         Returns: undefined
