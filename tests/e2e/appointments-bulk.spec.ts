@@ -55,7 +55,7 @@ const RECEPTION = {
   fullName: 'Rita Recepção',
 }
 const id = (kind: string, n: number) =>
-  `1b42b000-0000-4000-8000-${kind}${String(n).padStart(8, '0')}`
+  `1b42b000-0000-4000-8000-${kind}${String(n).padStart(11, '0')}`
 const SINGLE = id('e', 1) // avulso, com pacote
 const PLANO = id('e', 2) // só plano
 const SO_PACOTE = id('e', 3) // só pacote
@@ -145,7 +145,8 @@ test.beforeAll(async () => {
   await db(
     `with r as (insert into public.roles (organization_id, name) values ($1, $2) returning id)
      insert into public.role_permissions (role_id, organization_id, permission_key, scope, level)
-     select r.id, $1, k, 'team', case when k = 'agenda.change_status' then 'free' end
+     select r.id, $1, k, case when k <> 'patients.appointments_view' then 'team' end,
+            case when k = 'agenda.change_status' then 'free' end
        from r, unnest(array['agenda.view', 'agenda.edit', 'agenda.change_status',
                             'patients.view', 'patients.appointments_view']) k`,
     [ORG, RECEPTION.role],
@@ -272,7 +273,14 @@ test('desmarcar esta e as seguintes: a janela conta, pede o motivo e as anterior
     )
     .toBe('4')
   const after = await rowsOf(P_CANCEL.n)
-  expect(after.map((r) => r.status)).toEqual(['scheduled', 'scheduled'])
+  expect(after.map((r) => r.status)).toEqual([
+    'scheduled',
+    'scheduled',
+    'cancelled',
+    'cancelled',
+    'cancelled',
+    'cancelled',
+  ])
   // Desmarcada pela clínica, 3 semanas antes: nenhuma perde a sessão.
   const lost = await db<{ n: string }>(
     `select count(*)::text as n from public.appointments
@@ -395,8 +403,9 @@ test('Tirar do pacote: serviço travado, janela diz o que volta ao saldo e a mar
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await login(page)
-  const opened = await openNth(page, P_PACK, 0)
-  await opened.getByRole('button', { name: panel.edit, exact: true }).click()
+  await openNth(page, P_PACK, 0)
+  await page.getByRole('button', { name: panel.edit, exact: true }).click()
+  const opened = page.getByTestId('side-panel').last()
   const service = opened.getByTestId('service-locked')
   await expect(service).toBeDisabled()
   await opened.getByTestId('remove-from-package').click()
@@ -425,8 +434,9 @@ test('marcação avulsa: a lista de serviços não traz o que é só de pacote o
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await login(page)
-  const opened = await openNth(page, P_PLAIN, 0)
-  await opened.getByRole('button', { name: panel.edit, exact: true }).click()
+  await openNth(page, P_PLAIN, 0)
+  await page.getByRole('button', { name: panel.edit, exact: true }).click()
+  const opened = page.getByTestId('side-panel').last()
   const options = opened.getByLabel(sc.service, { exact: true }).locator('option')
   await expect(options.filter({ hasText: 'Fisioterapia' })).toHaveCount(1)
   await expect(options.filter({ hasText: 'Só pacote' })).toHaveCount(0)
