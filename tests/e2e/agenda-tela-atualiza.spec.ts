@@ -244,7 +244,7 @@ test('ficha: desmarcar sessão de pacote fora do prazo atualiza o selo e a linha
   )
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto(`/pacientes/${PACK_PAT}`)
-  const row = page.getByTestId('record-row').first()
+  const row = page.getByTestId('record-row').filter({ hasNotText: '20/04' })
   await row.click()
   const panel = page.getByTestId('appointment-panel')
   await expect(panel).toBeVisible({ timeout: 20_000 })
