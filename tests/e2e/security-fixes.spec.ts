@@ -215,7 +215,7 @@ test.describe('1.32 PR 2: permissões cobradas no banco', () => {
       `with r as (insert into public.roles (organization_id, name) values ($1, $2) returning id)
        insert into public.role_permissions (role_id, organization_id, permission_key, scope)
        select r.id, $1, k, case when k = 'patients.view' then 'team' end
-         from r, unnest(array['sales.view', 'sales.create', 'patients.view']) k`,
+         from r, unnest(array['sales.view', 'sales.finance_view', 'sales.create', 'patients.view']) k`,
       [ORG, SELLER_ROLE],
     )
     // Vê a agenda de toda a equipe, sem clinic_settings.team_view.
