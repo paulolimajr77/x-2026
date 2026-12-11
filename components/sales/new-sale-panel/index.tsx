@@ -129,7 +129,12 @@ export function NewSalePanel({
   const [installmentEdit, setInstallmentEdit] = useState<InstallmentEdit | null>(null)
   const [method, setMethod] = useState('')
   const [firstPaid, setFirstPaid] = useState(false)
-  const [owner, setOwner] = useState('')
+  // Abre com quem está logado, se ele está na equipe ativa (1.46).
+  const [owner, setOwner] = useState(
+    options.members.some((m) => m.id === options.currentUserId)
+      ? (options.currentUserId ?? '')
+      : '',
+  )
   const [validUntil, setValidUntil] = useState('')
   const [section, setSection] = useState('')
   const [error, setError] = useState<string | null>(null)

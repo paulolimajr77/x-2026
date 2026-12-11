@@ -18,6 +18,7 @@ import ptPT from '@/messages/pt-PT.json'
 vi.mock('@/lib/auth/guards', () => ({ getMyPermissions: async () => new Map() }))
 vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }))
 vi.mock('@/lib/team/member-name', () => ({ withMemberNames: async (rows: unknown[]) => rows }))
+vi.mock('@/lib/supabase/server', () => ({ getSessionUser: async () => ({ id: 'ana' }) }))
 
 const ORG = {
   id: 'b0000000-0000-4000-8000-00000000000b',

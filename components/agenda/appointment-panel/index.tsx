@@ -21,6 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getAppointmentDetail } from '@/lib/agenda/panel-actions'
 import { priceChangeLine } from '@/lib/agenda/changed-price'
 import type { AppointmentDetail } from '@/lib/agenda/detail'
+import { formatInstant } from '@/lib/dates'
 import { waChatLink } from '@/lib/finance/wa-link'
 import { useNowIso } from '../use-now'
 import { ActionsTab } from './actions-tab'
@@ -256,6 +257,13 @@ export function AppointmentPanel({
                 ) : null}
               </span>
             </Row>
+            {detail.bookedBy ? (
+              <Row label={t('bookedBy')}>
+                <span data-testid="appointment-booked-by">
+                  {`${detail.bookedBy.byName} · ${formatInstant(detail.bookedBy.at, detail.money.locale, detail.timezone, 'dateTime')}`}
+                </span>
+              </Row>
+            ) : null}
             {detail.notes ? <Row label={t('notes')}>{detail.notes}</Row> : null}
           </dl>
 

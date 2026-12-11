@@ -275,6 +275,11 @@ export function SalePanel({
             </p>
             <MoreMenu items={menu} />
           </div>
+          {detail?.createdBy ? (
+            <p className="text-sm break-words text-muted-foreground" data-testid="sale-sold-by">
+              {t('panel.soldBy')} {detail.createdBy.byName} · {when(detail.createdBy.at)}
+            </p>
+          ) : null}
 
           <div className="grid grid-cols-2 gap-2" data-testid="sale-numbers">
             {showMoney ? (
@@ -544,8 +549,19 @@ export function SalePanel({
             </TabsContent>
 
             <TabsContent value="history" className="flex flex-col gap-2 pt-2">
-              {detail && detail.adjustments.length === 0 ? (
+              {detail && detail.adjustments.length === 0 && !detail.createdBy ? (
                 <p className="text-sm text-muted-foreground">{t('panel.historyEmpty')}</p>
+              ) : null}
+              {detail?.createdBy ? (
+                <p
+                  className="flex flex-col gap-0.5 rounded-lg border p-2.5 text-sm"
+                  data-testid="sale-registered-by"
+                >
+                  <span className="text-xs text-muted-foreground">{when(detail.createdBy.at)}</span>
+                  <span className="break-words">
+                    {t('panel.registeredBy', { name: detail.createdBy.byName })}
+                  </span>
+                </p>
               ) : null}
               {detail && detail.adjustments.length > 0 ? (
                 <ul className="flex flex-col gap-2 text-sm" data-testid="sale-adjustments">

@@ -4,6 +4,7 @@ import type { SalesSummary } from '@/components/sales/summary-cards'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
+import { readMemberNames } from '@/lib/finance/read'
 import { loadSaleOptions } from '@/lib/sales/read'
 import { monthBounds, parseSalesParams, SALES_LIST_LIMIT } from '@/lib/sales/list-view'
 import { loadScheduleOptions } from '@/lib/agenda/schedule-options'
@@ -62,7 +63,27 @@ export default async function SalesPage({
   const failure = rowsResult.error ?? summaryResult.error
   if (failure) throw new Error(`Vendas: falha ao ler a lista: ${failure.message}`)
 
-  const sales: SalesRow[] = ((rowsResult.data ?? []) as SalesMonthRpcRow[]).map((row) => ({
+  const monthRows = (rowsResult.data ?? []) as SalesMonthRpcRow[]
+  // Quem registrou cada venda (1.46): o RPC só devolve o responsável.
+  const authors = new Map<string, string>()
+  if (monthRows.length > 0) {
+    const created = await db
+      .from('sales')
+      .select('id, created_by')
+      .eq('organization_id', org.id)
+      .in(
+        'id',
+        monthRows.map((row) => row.sale_id),
+      )
+    if (created.error) {
+      throw new Error(`Vendas: falha ao ler quem registrou: ${created.error.message}`)
+    }
+    for (const sale of created.data ?? [])
+      if (sale.created_by) authors.set(sale.id, sale.created_by)
+  }
+  const authorNames = await readMemberNames(db, org.id, [...authors.values()])
+
+  const sales: SalesRow[] = monthRows.map((row) => ({
     saleId: row.sale_id,
     patientId: row.patient_id,
     patientName: row.patient_name,
@@ -76,6 +97,7 @@ export default async function SalesPage({
     status: row.status,
     soldOn: row.sold_on,
     ownerName: row.owner_name,
+    registeredByName: authorNames.get(authors.get(row.sale_id) ?? '')?.name ?? null,
   }))
 
   const totals = ((summaryResult.data ?? []) as SalesSummaryRpcRow[])[0]
