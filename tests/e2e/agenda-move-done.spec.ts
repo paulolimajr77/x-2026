@@ -109,8 +109,8 @@ test('arrastar o Realizado não muda o horário; arrastar o Agendado muda', asyn
   await expect(page.getByTestId('agenda-notice')).toHaveCount(0)
   // A tela nem tenta mover: sem a trava dela o servidor recusaria e este erro apareceria.
   await expect(page.getByTestId('agenda-move-error')).toHaveCount(0)
-  // Soltar sobre a grade abre o Agendar naquele horário (comportamento de todo cartão fixo): fecha.
-  await page.keyboard.press('Escape')
+  // 1.47 C2: soltar o cartão sobre a grade não abre o Agendar (o clique do soltar é descartado).
+  await expect(page.locator('input[name="client_request_id"]')).toHaveCount(0)
 
   // Controle: o Agendado, no mesmo dia, move duas horas para baixo.
   await dragCard(page, 'Marta Agendada', 128)

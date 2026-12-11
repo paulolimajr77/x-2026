@@ -85,7 +85,7 @@ type Pt = { x: number; y: number }
 // Um dedo só, numa sessão só (o Chrome guarda o toque em andamento por sessão).
 async function finger(page: Page) {
   const cdp = await page.context().newCDPSession(page)
-  const send = (type: string, p?: Pt) =>
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: Pt) =>
     cdp.send('Input.dispatchTouchEvent', {
       type,
       touchPoints: p ? [{ x: p.x, y: p.y, id: 1 }] : [],

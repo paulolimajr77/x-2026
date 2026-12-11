@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { coversBlock, type GridBlock } from '@/lib/agenda/grid-move'
 import { hoverTone, PX_PER_MIN, SLOT, slotMinuteAt, slotWarning } from '@/lib/agenda/grid-hover'
 import { entrySpan, groupAppointments } from '@/lib/agenda/groups'
@@ -145,10 +145,16 @@ export function Column({
   const { setNode, over, dragging } = useDropColumn(column.key, Boolean(slot || column.refusal))
   // Clique no fundo da coluna (não num cartão): o horário em passos de 30 minutos. Quem usa o
   // teclado agenda pelo botão "Agendar" do topo.
+  // O clique só vale se o botão desceu aqui, no fundo: o clique que sobra de fechar um painel ou
+  // de soltar um cartão arrastado (o botão desceu noutro lugar) não escolhe horário.
+  const pressedOnFree = useRef(false)
   const pick =
     onSlot && slot
       ? (event: React.MouseEvent<HTMLUListElement>) => {
-          if (event.target !== event.currentTarget) return
+          const pressed = pressedOnFree.current
+          pressedOnFree.current = false
+          // detail 0: clique sem ponteiro (tecnologia assistiva), que não tem "botão descendo".
+          if (event.target !== event.currentTarget || (event.detail > 0 && !pressed)) return
           const offset = event.clientY - event.currentTarget.getBoundingClientRect().top
           onSlot({ ...slot, time: clockTime(slotMinuteAt(bounds, offset)) })
         }
@@ -174,6 +180,12 @@ export function Column({
     <ul
       ref={setNode}
       onClick={pick}
+      onPointerDown={(event) => {
+        pressedOnFree.current = event.target === event.currentTarget
+      }}
+      onPointerCancel={() => {
+        pressedOnFree.current = false
+      }}
       onPointerMove={trackHover}
       onPointerLeave={() => setHoverMin(null)}
       // Clicar no fundo não leva o foco à grade: sem o quadro do teclado nem rolagem ao fechar.
@@ -187,7 +199,7 @@ export function Column({
         'relative min-w-0 border-l',
         !dragging && 'overflow-hidden',
         over && slot && 'bg-primary-soft/40',
-        pick && 'cursor-pointer',
+        canPick && 'cursor-pointer',
       )}
       style={{
         height: (bounds.endMin - bounds.startMin) * PX_PER_MIN,
