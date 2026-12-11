@@ -107,8 +107,9 @@ beforeEach(() => {
   db.denied = new Set()
   db.rows = {
     appointments: [],
-    // Preço avulso de tabela de 150 €: o que a tela manda (1.32-I).
-    services: [{ duration_min: 60, is_group_class: false, single_price_cents: 15000 }],
+    services: [{ duration_min: 60, is_group_class: false }],
+    // Preço avulso de tabela de 150 €, lido pela função service_price_list (1.43; 1.32-I).
+    service_price_list: [{ kind: 'single', service_id: ID, cents: 15000 }],
     business_hours: [1, 2, 3, 4, 5].map((weekday) => ({
       weekday,
       is_open: true,
@@ -119,9 +120,10 @@ beforeEach(() => {
   }
   created = { data: ID, error: null }
   options = []
-  db.rpc.mockImplementation(async (name: string) =>
-    name === 'charge_options' ? { data: options, error: null } : created,
-  )
+  db.rpc.mockImplementation(async (name: string) => {
+    if (name === 'service_price_list') return { data: db.rows.service_price_list, error: null }
+    return name === 'charge_options' ? { data: options, error: null } : created
+  })
 })
 
 describe('createAppointment', () => {
@@ -165,6 +167,16 @@ describe('createAppointment', () => {
       expect(await create(form())).toMatchObject({ ok: true })
       expect(rpcCalls('create_appointment')[0][1].p_appointment).toMatchObject({
         price_cents: 15000,
+        price_note: null,
+      })
+    })
+
+    it('quem não vê valores: sem preço enviado, o preço sai nulo (o banco põe o de tabela) e a tabela não é lida', async () => {
+      db.denied = new Set(['agenda.price_override', 'finance.view', 'patients.finance_view'])
+      expect(await create(form({ price: '' }))).toMatchObject({ ok: true })
+      expect(rpcCalls('service_price_list')).toHaveLength(0)
+      expect(rpcCalls('create_appointment')[0][1].p_appointment).toMatchObject({
+        price_cents: null,
         price_note: null,
       })
     })

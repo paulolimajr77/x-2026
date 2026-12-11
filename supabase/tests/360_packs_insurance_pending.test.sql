@@ -201,10 +201,12 @@ select lives_ok(
        '[{"sessions":5,"total_cents":30000,"sort":0},{"sessions":10,"total_cents":55000,"sort":1}]',
        p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a2'))) $$,
   'save_service grava os packs junto com o serviço');
+reset role;
 select is(
   (select string_agg(p.sessions || ':' || p.total_cents || ':' || p.active, ',' order by p.sort)
      from public.service_packs p where p.service_id = pg_temp.svc('a2')),
   '5:30000:true,10:55000:true', 'os dois packs ficam ativos, na ordem');
+set local role authenticated;
 -- 1.33: o teto "pack <= avulso x sessões" saiu (o pack é o preço; o avulso pode nem existir). O pack
 -- de 10 sobe para 950 € (acima de 70 € x 10) e é aceito; o "religar" mais abaixo o devolve a 550 €.
 select lives_ok(

@@ -128,7 +128,7 @@ select throws_ok(
   'sem agenda.courtesy não marca atendimento como cortesia'
 );
 select lives_ok(
-  pg_temp.ins_a('11', '2027-03-15T11:00:00Z', 'single', 5000),
+  pg_temp.ins_a('11', '2027-03-15T11:00:00Z', 'single'),
   'sem a cortesia, o avulso de tabela continua'
 );
 select throws_ok(
@@ -151,7 +151,7 @@ select lives_ok(
   'regravar a mesma cortesia não muda a cobrança e passa'
 );
 select lives_ok(
-  $$ update public.appointments set charge_kind = 'single', price_cents = 5000 where id = pg_temp.id('01') $$,
+  $$ update public.appointments set charge_kind = 'single', price_cents = null where id = pg_temp.id('01') $$,
   'sair da cortesia não depende da permissão'
 );
 select is(

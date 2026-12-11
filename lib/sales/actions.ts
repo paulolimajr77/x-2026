@@ -17,7 +17,7 @@ import { getOrgForWrite, type OrgForWrite } from '@/lib/tenancy/write-org'
 import { todayIn } from '@/lib/dates'
 import { renewalStart, type PlanRenewal } from './renew'
 import { buildSalePayload, SALE_ERROR_KEYS, SalePayloadError, salePayloadToRpc } from './payload'
-import { loadSaleOptions, toPack, type PackRow, type SaleOptions } from './read'
+import { loadSaleOptions, toPack, type SaleOptions } from './read'
 
 export type SaleState = {
   ok: boolean
@@ -162,33 +162,24 @@ export async function registerSale(renderedOrgId: string, draft: unknown): Promi
   const seenAt = input.linkSeenUpdatedAt
   if (input.linkAppointmentId && !seenAt) return refuse('invalidValue')
 
-  const [service, tiers, terms, packs] = await Promise.all([
+  // Os preços não saem das tabelas de serviço (1.43): vêm de service_price_list (quem vende sempre
+  // tem sales.finance_view).
+  const [service, packs, priced] = await Promise.all([
     client
       .from('services')
-      .select(
-        'id, single_price_cents, package_discount_enabled, sells_package, sells_plan, plan_sessions_per_week',
-      )
+      .select('id, package_discount_enabled, sells_package, sells_plan, plan_sessions_per_week')
       .eq('id', input.serviceId)
       .eq('organization_id', org.id)
       .maybeSingle(),
     client
-      .from('service_package_tiers')
-      .select('min_qty, unit_price_cents')
-      .eq('service_id', input.serviceId)
-      .eq('organization_id', org.id),
-    client
-      .from('service_plan_terms')
-      .select('months, monthly_price_cents')
-      .eq('service_id', input.serviceId)
-      .eq('organization_id', org.id),
-    client
       .from('service_packs')
-      .select('id, sessions, total_cents, active, sort')
+      .select('id, sessions, active, sort')
       .eq('service_id', input.serviceId)
       .eq('organization_id', org.id),
+    client.rpc('service_price_list', { p_org: org.id }),
   ])
-  for (const read of [service, tiers, terms, packs])
-    if (read.error) return dbFailure(read.error, org.id)
+  for (const read of [service, packs, priced]) if (read.error) return dbFailure(read.error, org.id)
+  const prices = (priced.data ?? []).filter((x) => x.service_id === input.serviceId)
   if (!service.data) return refuse('notFound')
   const svc = service.data
 
@@ -207,21 +198,26 @@ export async function registerSale(renderedOrgId: string, draft: unknown): Promi
         {
           service: {
             id: svc.id,
-            singlePriceCents: Number(svc.single_price_cents ?? 0),
+            singlePriceCents: Number(prices.find((x) => x.kind === 'single')?.cents ?? 0),
             packageDiscountEnabled: svc.package_discount_enabled,
             sellsPackage: svc.sells_package,
             sellsPlan: svc.sells_plan,
             planSessionsPerWeek: svc.plan_sessions_per_week,
           },
-          tiers: (tiers.data ?? []).map((t) => ({
-            minQty: t.min_qty,
-            unitCents: Number(t.unit_price_cents),
-          })),
-          terms: (terms.data ?? []).map((t) => ({
-            months: t.months,
-            monthlyPriceCents: Number(t.monthly_price_cents),
-          })),
-          packs: ((packs.data ?? []) as PackRow[]).map(toPack),
+          tiers: prices
+            .filter((x) => x.kind === 'tier')
+            .map((x) => ({ minQty: x.min_qty ?? 0, unitCents: Number(x.cents) })),
+          terms: prices
+            .filter((x) => x.kind === 'plan')
+            .map((x) => ({ months: x.months ?? 0, monthlyPriceCents: Number(x.cents) })),
+          packs: (packs.data ?? []).map((p) =>
+            toPack({
+              ...p,
+              total_cents: Number(
+                prices.find((x) => x.kind === 'pack' && x.pack_id === p.id)?.cents ?? 0,
+              ),
+            }),
+          ),
           tz: org.timezone,
           today: todayIn(org.timezone),
         },

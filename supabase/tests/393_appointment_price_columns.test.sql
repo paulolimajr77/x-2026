@@ -4,7 +4,7 @@
 -- A escrita (marcar, mover, mudar a situação) continua como antes.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(37);
+select plan(38);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -255,6 +255,16 @@ reset role;
 -- ---------------------------------------------------------------------------
 select pg_temp.act_as('1');
 set local role authenticated;
+select throws_like(
+  $$select public.create_appointment(pg_temp.a(), jsonb_build_object(
+      'client_request_id', 'c3930000-0000-4000-8000-000000000002',
+      'patient_id', 'f3930000-0000-4000-8000-0000000000a1',
+      'service_id', 'e3930000-0000-4000-8000-0000000000a1',
+      'professional_user_id', '39300000-0000-4000-8000-000000000005',
+      'starts_at', '2030-03-07 10:00+00', 'duration_min', 30,
+      'charge_kind', 'single', 'price_cents', 5000))$$,
+  '%price_not_allowed%',
+  'H: marcar avulso mandando preço (mesmo o de tabela) sem ver valores: recusa');
 select lives_ok(
   $$select public.create_appointment(pg_temp.a(), jsonb_build_object(
       'client_request_id', 'c3930000-0000-4000-8000-000000000001',
@@ -262,8 +272,8 @@ select lives_ok(
       'service_id', 'e3930000-0000-4000-8000-0000000000a1',
       'professional_user_id', '39300000-0000-4000-8000-000000000005',
       'starts_at', '2030-03-06 10:00+00', 'duration_min', 30,
-      'charge_kind', 'single', 'price_cents', 5000))$$,
-  'H: marcar avulso com preço (de tabela) sem ver valores: grava');
+      'charge_kind', 'single'))$$,
+  'H: marcar avulso sem preço, sem ver valores: grava (nasce com o de tabela)');
 select is(
   public.create_appointment(pg_temp.a(), jsonb_build_object(
       'client_request_id', 'c3930000-0000-4000-8000-000000000001',
@@ -271,7 +281,7 @@ select is(
       'service_id', 'e3930000-0000-4000-8000-0000000000a1',
       'professional_user_id', '39300000-0000-4000-8000-000000000005',
       'starts_at', '2030-03-06 10:00+00', 'duration_min', 30,
-      'charge_kind', 'single', 'price_cents', 5000)),
+      'charge_kind', 'single')),
   (select a.id from public.appointments a where a.client_request_id = 'c3930000-0000-4000-8000-000000000001'),
   'H: reenviar o mesmo pedido devolve o mesmo atendimento');
 select lives_ok(

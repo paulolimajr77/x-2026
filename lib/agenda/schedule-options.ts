@@ -82,14 +82,14 @@ export async function loadScheduleOptions(
   const grant = grants.get(permission)
   if (!grant) return null
   const createPatient = permission === 'agenda.create' && grants.has('patients.create')
+  // O preço de tabela só sai pela função, para quem vê valores (1.43).
+  const seeMoney = grants.has('finance.view') || grants.has('patients.finance_view')
   const today = todayIn(org.timezone)
-  const [services, directory, rooms, channels, insurances, serviceProfessionals] =
+  const [services, directory, rooms, channels, insurances, serviceProfessionals, prices] =
     await Promise.all([
       db
         .from('services')
-        .select(
-          'id, name, duration_min, sells_single, sells_package, sells_plan, single_price_cents',
-        )
+        .select('id, name, duration_min, sells_single, sells_package, sells_plan')
         .eq('organization_id', org.id)
         .eq('status', 'active')
         .order('name'),
@@ -115,6 +115,7 @@ export async function loadScheduleOptions(
             .order('name')
         : null,
       db.from('service_professionals').select('service_id, user_id').eq('organization_id', org.id),
+      seeMoney ? db.rpc('service_price_list', { p_org: org.id }) : null,
     ])
   if (services.error) fail('os serviços', services.error)
   if (directory.error) fail('a equipe', directory.error)
@@ -122,6 +123,10 @@ export async function loadScheduleOptions(
   if (channels?.error) fail('os canais', channels.error)
   if (insurances?.error) fail('os convênios', insurances.error)
   if (serviceProfessionals.error) fail('quem faz cada serviço', serviceProfessionals.error)
+  if (prices?.error) fail('os preços', prices.error)
+  const singlePrice = new Map(
+    (prices?.data ?? []).filter((p) => p.kind === 'single').map((p) => [p.service_id, p.cents]),
+  )
   const listed = (serviceProfessionals.data ?? []) as { service_id: string; user_id: string }[]
 
   // Colega sem nome: texto de reserva (o banco não manda parte do e-mail sem "Ver equipe").
@@ -158,14 +163,12 @@ export async function loadScheduleOptions(
         sells_single: boolean
         sells_package: boolean
         sells_plan: boolean
-        single_price_cents: number | null
       }[]
     ).map((s) => ({
       id: s.id,
       name: s.name,
       durationMin: s.duration_min,
-      singlePriceCents:
-        s.sells_single && s.single_price_cents !== null ? Number(s.single_price_cents) : null,
+      singlePriceCents: s.sells_single ? (singlePrice.get(s.id) ?? null) : null,
       packageOnly: (s.sells_package || s.sells_plan) && !s.sells_single,
       sellsSingle: s.sells_single,
       professionalIds: professionalIdsOf(listed, s.id),
@@ -178,7 +181,7 @@ export async function loadScheduleOptions(
     canSell: grants.has('sales.create'),
     canOverridePrice: grants.has('agenda.price_override'),
     canCourtesy: grants.has('agenda.courtesy'),
-    seeMoney: grants.has('finance.view') || grants.has('patients.finance_view'),
+    seeMoney,
     booking,
     patientForm: createPatient
       ? {

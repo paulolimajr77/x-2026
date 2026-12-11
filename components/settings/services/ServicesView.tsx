@@ -77,7 +77,7 @@ export function ServicesView({
   const summaryOf = (s: ServiceWithPrices) =>
     [
       t('minutes', { min: s.duration_min }),
-      s.sells_single && s.single_price_cents !== null ? t('fields.sell.single.title') : null,
+      s.sells_single ? t('fields.sell.single.title') : null,
       s.sells_package ? t('fields.sell.package.title') : null,
       s.sells_plan ? t('fields.sell.plan.title') : null,
     ]

@@ -34,6 +34,21 @@ const scopedLater = (): Set<string> =>
       .map((m) => m[1]),
   )
 
+// Dependências que uma migration posterior mudou (1.43: sales.create passa a exigir sales.finance_view):
+// `update public.permission_catalog set depends_on = '{...}' where key = '...';`
+const dependsLater = (): Map<string, string[]> =>
+  new Map(
+    readdirSync(MIGRATIONS)
+      .filter((name) => name.endsWith('.sql'))
+      .sort()
+      .flatMap((name) => [
+        ...readFileSync(MIGRATIONS + name, 'utf8').matchAll(
+          /^update public\.permission_catalog set depends_on = '(\{[a-z_.,]*\})'\s+where key = '([a-z_.]+)';/gm,
+        ),
+      ])
+      .map((m): [string, string[]] => [m[2], parseArray(m[1])]),
+  )
+
 const parseArray = (literal: string): string[] =>
   literal === '{}' ? [] : literal.replace(/^\{|\}$/g, '').split(',')
 
@@ -83,13 +98,14 @@ function readCatalogFromMigration(): CatalogRow[] {
   const row =
     /\('([a-z_]+\.[a-z_]+)',\s*'([a-z_]+)',\s*'([a-z_.]+)',\s*'(\{[a-z_.,]*\})',\s*(true|false),\s*(true|false),\s*(null|'\{[a-z_,]*\}'),\s*\d+\)/g
   const later = scopedLater()
+  const depsLater = dependsLater()
   return [...block.matchAll(row)]
     .filter((m) => !removed.has(m[1]))
     .map((m) => ({
       key: m[1],
       area: m[2],
       labelKey: m[3],
-      dependsOn: parseArray(m[4]),
+      dependsOn: depsLater.get(m[1]) ?? parseArray(m[4]),
       restricted: m[5] === 'true',
       hasScope: m[6] === 'true' || later.has(m[1]),
       levels: m[7] === 'null' ? null : parseArray(m[7].slice(1, -1)),

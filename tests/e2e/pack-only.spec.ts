@@ -73,7 +73,7 @@ test.beforeAll(async () => {
     `with r as (insert into public.roles (organization_id, name) values ($1, 'Vende sem serviços') returning id)
      insert into public.role_permissions (role_id, organization_id, permission_key, scope)
      select r.id, $1, k, case when k = 'patients.view' then 'team' end
-       from r, unnest(array['sales.view', 'sales.create', 'patients.view']) k`,
+       from r, unnest(array['sales.view', 'sales.finance_view', 'sales.create', 'patients.view']) k`,
     [ORG],
   )
   await addTempPerson(VERA)

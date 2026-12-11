@@ -34,6 +34,7 @@ insert into public.role_permissions (role_id, organization_id, permission_key, s
   ('c3950000-0000-4000-8000-000000000005', 'a3950000-0000-4000-8000-00000000000a', 'agenda.edit', 'team'),
   ('c3950000-0000-4000-8000-000000000005', 'a3950000-0000-4000-8000-00000000000a', 'patients.view', 'team'),
   ('c3950000-0000-4000-8000-000000000005', 'a3950000-0000-4000-8000-00000000000a', 'sales.view', null),
+  ('c3950000-0000-4000-8000-000000000005', 'a3950000-0000-4000-8000-00000000000a', 'sales.finance_view', null),
   ('c3950000-0000-4000-8000-000000000005', 'a3950000-0000-4000-8000-00000000000a', 'sales.create', null);
 
 -- 01 admin A; 02 Ana, 03 Rui (na lista), 04 Bia (fora da lista); 05 Recepção; 06 admin de B.
@@ -180,13 +181,13 @@ select pg_temp.act_as('05');
 set local role authenticated;
 select ok(not app.service_priced_per_professional(pg_temp.org('a'), pg_temp.svc('a1')),
   'mesmo com linhas antigas de preço, o serviço não é "por profissional"');
-select lives_ok($$ select pg_temp.mk('01', '02', 'single', 6000) $$,
-  'Ana: preço do serviço, sem "Alterar preço"');
-select lives_ok($$ select pg_temp.mk('02', '03', 'single', 6000) $$,
-  'Rui: o mesmo preço do serviço, sem "Alterar preço"');
+select lives_ok($$ select pg_temp.mk('01', '02', 'single', null) $$,
+  'Ana: preço nulo, nasce com o do serviço, sem "Alterar preço"');
+select lives_ok($$ select pg_temp.mk('02', '03', 'single', null) $$,
+  'Rui: o mesmo preço do serviço (nulo, nasce com o de tabela), sem "Alterar preço"');
 select throws_like($$ select pg_temp.mk('03', '03', 'single', 12000) $$,
   '%price_not_allowed%', 'o antigo preço próprio do Rui agora é preço fora da tabela');
-select throws_like($$ select pg_temp.mk('04', '04', 'single', 6000) $$,
+select throws_like($$ select pg_temp.mk('04', '04', 'single', null) $$,
   '%professional_not_in_service%', 'quem não está na lista não agenda o serviço');
 select is(
   (select count(*)::int from public.appointments
@@ -275,10 +276,12 @@ select is(
      from public.service_professionals sp where sp.service_id = pg_temp.svc('a1')),
   pg_temp.u('02')::text || ',' || pg_temp.u('04')::text,
   'a lista de quem faz é a que foi mandada');
+reset role;
 select is(
   (select count(*)::int from public.service_professionals sp
     where sp.service_id = pg_temp.svc('a1') and sp.single_price_cents is not null),
   0, 'nenhum preço avulso por profissional é gravado');
+set local role authenticated;
 select is(
   (select count(*)::int from public.service_pack_prices pp where pp.pack_id = pg_temp.pack('a1')),
   0, 'nenhum preço de pack por profissional é gravado');
@@ -295,10 +298,12 @@ select lives_ok(
        '[]', '[]', null, jsonb_build_array(jsonb_build_object('user_id', pg_temp.u('02'))),
        p_expected_updated_at => (select updated_at from public.services where id = pg_temp.svc('a1'))) $$,
   'guardar de novo com a sobra de preço passa');
+reset role;
 select is(
   (select count(*)::int from public.service_professionals sp
     where sp.service_id = pg_temp.svc('a1') and sp.single_price_cents is not null),
   0, 'guardar de novo apaga a sobra de preço por profissional');
+set local role authenticated;
 
 -- ===========================================================================
 -- Isolamento A x B

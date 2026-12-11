@@ -43,11 +43,11 @@ vi.mock('@/lib/supabase/server', () => {
     const chain: Record<string, unknown> = {
       then: (resolve: (v: unknown) => unknown) =>
         resolve({
-          data: table === 'services' ? [{ duration_min: 60, single_price_cents: 15000 }] : [],
+          data: table === 'services' ? [{ duration_min: 60 }] : [],
           error: null,
         }),
       maybeSingle: async () => ({
-        data: table === 'services' ? { single_price_cents: 15000 } : null,
+        data: table === 'services' ? {} : null,
         error: null,
       }),
       update: (values: unknown) => {
@@ -68,11 +68,7 @@ vi.mock('@/lib/supabase/server', () => {
     }
     // O resultado do update é a lista de linhas escolhida pelo teste.
     chain.then = (resolve: (v: unknown) => unknown) =>
-      resolve(
-        update.values
-          ? { data: db.updateRows, error: null }
-          : { data: table === 'services' ? [{ single_price_cents: 15000 }] : [], error: null },
-      )
+      resolve(update.values ? { data: db.updateRows, error: null } : { data: [], error: null })
     return chain
   }
   const client = { rpc: db.rpc, from }
@@ -106,6 +102,8 @@ function form(extra: Record<string, string> = {}) {
 }
 const create = (extra: Record<string, string> = {}) =>
   createAppointment(ORG, INITIAL_APPOINTMENT_STATE, form(extra))
+// Preço de tabela de 150 € pela função service_price_list (1.43); o resto responde o id.
+const priceList = { data: [{ kind: 'single', service_id: ID, cents: 15000 }], error: null }
 const calls = (name: string) => db.rpc.mock.calls.filter(([fn]) => fn === name)
 
 beforeEach(() => {
@@ -113,7 +111,9 @@ beforeEach(() => {
   db.denied = new Set()
   db.updates = []
   db.updateRows = [{ id: 'x' }]
-  db.rpc.mockImplementation(async () => ({ data: ID, error: null }))
+  db.rpc.mockImplementation(async (fn: string) =>
+    fn === 'service_price_list' ? priceList : { data: ID, error: null },
+  )
 })
 
 describe('createAppointment com a regra de pagamento', () => {
@@ -174,11 +174,12 @@ describe('createAppointment com a regra de pagamento', () => {
     ['payment_not_received', '42501', 'paymentNotReceived'],
     ['invalid_payment_method', '22023', 'invalidPaymentMethod'],
   ])('erro %s do banco vira a chave %s', async (message, code, key) => {
-    db.rpc.mockImplementation(async (fn: string) =>
-      fn === 'create_appointment'
+    db.rpc.mockImplementation(async (fn: string) => {
+      if (fn === 'service_price_list') return priceList
+      return fn === 'create_appointment'
         ? { data: null, error: { message, code } }
-        : { data: 1, error: null },
-    )
+        : { data: 1, error: null }
+    })
     expect((await create()).error).toBe(key)
   })
 })

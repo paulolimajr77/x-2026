@@ -296,6 +296,8 @@ describe('updateAppointment', () => {
   })
 
   it('trocar o serviço pede o valor', async () => {
+    // 1.43: só quem vê valores lê o preço de tabela (service_price_list); sem preço de tabela, pede o valor.
+    grant('agenda.view', 'agenda.edit', 'finance.view')
     const result = await edit({ service_id: OTHER })
     expect(result.fieldErrors).toEqual({ price: 'invalidPrice' })
     expect(queries('appointments', 'update')).toHaveLength(0)
