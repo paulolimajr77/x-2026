@@ -253,7 +253,9 @@ export function ScheduleSection({
                 ) : null}
                 {(issues?.[index] ?? []).map((issue) => (
                   <p key={issue} role="status" className="text-xs font-semibold text-warn">
-                    {t(`issues.${issue}`)}
+                    {t(`issues.${issue}`, {
+                      name: professionals.find((p) => p.id === slot.professionalId)?.name ?? '',
+                    })}
                   </p>
                 ))}
               </li>

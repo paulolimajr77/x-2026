@@ -173,6 +173,8 @@ export function EditPanel({
   )
   const slot = [serviceId, professionalId, date, time, duration].join('|')
   const issues = state.slot === slot ? state.issues : []
+  // Fora do horário do profissional não se força.
+  const canForce = issues.length > 0 && !issues.includes('professional_off')
   const fieldError = (name: string) => errorText(state.fieldErrors[name]) ?? undefined
   const reveal = useCallback((el: HTMLDivElement | null) => {
     el?.scrollIntoView({ block: 'nearest' })
@@ -184,7 +186,7 @@ export function EditPanel({
       onClose={onClose}
       title={t('title')}
       subtitle={original.patient.name}
-      actionLabel={t(issues.length > 0 ? 'saveAnyway' : 'save')}
+      actionLabel={t(canForce ? 'saveAnyway' : 'save')}
       actionFormId={formId}
       actionDisabled={pending}
     >
@@ -204,7 +206,7 @@ export function EditPanel({
         <input type="hidden" name="waiver_note" value={reason?.waiverNote ?? ''} />
         <input type="hidden" name="notes" value={notes} />
         <input type="hidden" name="sales_owner_id" value={owner} />
-        <input type="hidden" name="confirm_issues" value={issues.length > 0 ? '1' : ''} />
+        <input type="hidden" name="confirm_issues" value={canForce ? '1' : ''} />
 
         {state.error && state.error !== 'lateRescheduleNeedsChoice' ? (
           <Alert variant="danger">{errorText(state.error)}</Alert>
@@ -397,7 +399,11 @@ export function EditPanel({
             <p className="font-bold">{t('issuesTitle')}</p>
             <ul className="list-disc pl-5">
               {issues.map((issue) => (
-                <li key={issue}>{tf(`issues.${issue}`)}</li>
+                <li key={issue}>
+                  {tf(`issues.${issue}`, {
+                    name: options.professionals.find((p) => p.id === professionalId)?.name ?? '',
+                  })}
+                </li>
               ))}
             </ul>
           </Alert>

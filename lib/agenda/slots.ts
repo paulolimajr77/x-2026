@@ -1,4 +1,5 @@
-// O que há de errado com um horário. Módulo puro. Na tela é AVISO (a recepção pode "Agendar
+// O que há de errado com um horário. Módulo puro. 'professional_off' (fora do horário do
+// profissional) bloqueia na tela; os outros são AVISO (a recepção pode "Agendar
 // mesmo assim"); para a IA (Onda 2) será trava. A lotação da sala não entra aqui: é do banco.
 import { localParts } from './range'
 import {
@@ -12,7 +13,12 @@ import {
 export type AppointmentStatus = 'scheduled' | 'pending_payment' | 'done' | 'cancelled' | 'no_show'
 
 export type SlotIssue =
-  'clinic_closed' | 'holiday' | 'outside_hours' | 'professional_busy' | 'blocked'
+  | 'clinic_closed'
+  | 'holiday'
+  | 'outside_hours'
+  | 'professional_off'
+  | 'professional_busy'
+  | 'blocked'
 
 export type ExistingAppt = {
   startsAt: Date
@@ -41,7 +47,11 @@ export type SlotContext = {
   blocks: Block[]
   /** Serviços marcados como aula em grupo. */
   groupServiceIds: Set<string>
+  /** Períodos por profissional. Chave ausente = só o horário da clínica; vazia = não atende. */
+  professionalHours?: Record<string, ProfessionalPeriod[]>
 }
+
+export type ProfessionalPeriod = { weekday: number; opens_at: string; closes_at: string }
 
 /** 'HH:MM' ou 'HH:MM:SS' em minutos. */
 const toMinutes = (time: string) => {
@@ -59,6 +69,34 @@ function outsideHours(startsAt: Date, endsAt: Date, tz: string, hours: BusinessH
     start.minutes < toMinutes(day.opens_at) ||
     end.day !== start.day ||
     end.minutes > toMinutes(day.closes_at)
+  )
+}
+
+export const professionalPeriodsOn = (periods: ProfessionalPeriod[], weekday: number) =>
+  periods.filter((p) => p.weekday === weekday)
+
+/** Cabe inteiro num único período do dia (bordas incluídas). */
+export const fitsPeriods = (
+  periods: ProfessionalPeriod[],
+  weekday: number,
+  startMin: number,
+  endMin: number,
+): boolean =>
+  professionalPeriodsOn(periods, weekday).some(
+    (p) => startMin >= toMinutes(p.opens_at) && endMin <= toMinutes(p.closes_at),
+  )
+
+function professionalOff(
+  startsAt: Date,
+  endsAt: Date,
+  tz: string,
+  periods: ProfessionalPeriod[],
+): boolean {
+  const start = localParts(startsAt, tz)
+  const end = localParts(endsAt, tz)
+  return (
+    end.day !== start.day ||
+    !fitsPeriods(periods, isoWeekday(start.day), start.minutes, end.minutes)
   )
 }
 
@@ -86,6 +124,8 @@ export function slotIssues(input: SlotInput, ctx: SlotContext): SlotIssue[] {
         a.startsAt.getTime() === startsAt.getTime()
       ),
   )
+  const periods = ctx.professionalHours?.[professionalId]
+  if (periods && professionalOff(startsAt, endsAt, ctx.tz, periods)) issues.push('professional_off')
   if (busy) issues.push('professional_busy')
   if (ctx.blocks.some((b) => b.professionalId === professionalId && overlaps(b))) {
     issues.push('blocked')

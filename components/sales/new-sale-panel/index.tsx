@@ -298,6 +298,8 @@ export function NewSalePanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkKey, scheduling, service, clinic, slotsComplete])
   const issues = checked?.key === checkKey ? checked.issues : null
+  // Fora do horário do profissional não se força: a venda só segue com outro horário.
+  const offHours = issues?.some((list) => list.includes('professional_off')) ?? false
 
   // ---- Envio ---------------------------------------------------------------------------------
   const submit = () => {
@@ -399,7 +401,7 @@ export function NewSalePanel({
         subtitle={t(link ? 'linkHint' : 'subtitle')}
         actionLabel={title}
         actionFormId={formId}
-        actionDisabled={pending || noPack}
+        actionDisabled={pending || noPack || offHours}
       >
         <form
           id={formId}

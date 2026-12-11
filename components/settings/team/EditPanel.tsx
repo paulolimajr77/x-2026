@@ -24,6 +24,7 @@ import {
 } from '@/lib/team/schema'
 import { CollaboratorTypeField } from './CollaboratorTypeField'
 import { MemberAvatar } from './MemberAvatar'
+import { ProfessionalHoursSection, type HoursData } from './ProfessionalHoursSection'
 import { RoleField, useRoleByType } from './RoleField'
 
 export function EditPanel({
@@ -33,6 +34,7 @@ export function EditPanel({
   usedByOthers,
   canDeactivate,
   isSelf,
+  hours,
   onClose,
 }: {
   member: TeamRow
@@ -44,6 +46,8 @@ export function EditPanel({
   canDeactivate: boolean
   /** A ficha é de quem está logado: perfil (e, fora o Administrador(a), o tipo) só leitura. */
   isSelf: boolean
+  /** Horário de atendimento (só profissional de saúde ativo). */
+  hours?: HoursData
   onClose: () => void
 }) {
   const t = useTranslations('team')
@@ -165,6 +169,12 @@ export function EditPanel({
           </Alert>
         ) : null}
       </form>
+
+      {hours ? (
+        <div className="mt-5">
+          <ProfessionalHoursSection userId={member.user_id} name={name} {...hours} />
+        </div>
+      ) : null}
 
       {canDeactivate ? (
         <div className="mt-5 flex flex-col items-start gap-3">

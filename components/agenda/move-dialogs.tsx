@@ -36,6 +36,8 @@ export function MoveDialogs({
   ) => void
 }) {
   const t = useTranslations('agenda')
+  // Fora do horário do profissional não se força: sem o botão de confirmar.
+  const refused = confirming?.issues.includes('professional_off') ?? false
   return (
     <>
       {confirming ? (
@@ -47,19 +49,27 @@ export function MoveDialogs({
               <Button type="button" variant="outline" onClick={onCloseConfirm}>
                 {t('move.cancel')}
               </Button>
-              <Button
-                type="button"
-                disabled={pending}
-                onClick={() => onRun(confirming.appointment, confirming.target, true)}
-              >
-                {t('move.confirm')}
-              </Button>
+              {refused ? null : (
+                <Button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => onRun(confirming.appointment, confirming.target, true)}
+                >
+                  {t('move.confirm')}
+                </Button>
+              )}
             </>
           }
         >
           <ul className="list-disc pl-5" data-testid="agenda-move-issues">
             {confirming.issues.map((issue) => (
-              <li key={issue}>{t(`schedule.issues.${issue}`)}</li>
+              <li key={issue}>
+                {t(
+                  issue === 'professional_off'
+                    ? 'schedule.errors.outsideProfessionalHours'
+                    : `schedule.issues.${issue}`,
+                )}
+              </li>
             ))}
           </ul>
         </CenterDialog>

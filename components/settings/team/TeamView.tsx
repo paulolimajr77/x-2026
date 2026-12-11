@@ -23,28 +23,40 @@ import {
 } from '@/components/ui/table'
 import { cancelInvite, resendInvite, setMemberStatus } from '@/lib/team/actions'
 import { nextAgendaColor } from '@/lib/agenda/colors'
+import type { DayView } from '@/components/settings/hours/HoursCard'
+import type { ProfessionalHoursByUser } from '@/lib/clinic/professional-hours'
 import type { TeamFormState, TeamRole, TeamRow } from '@/lib/team/schema'
 import { EditPanel } from './EditPanel'
 import { InvitePanel } from './InvitePanel'
 import { MemberAvatar } from './MemberAvatar'
+import { ProfessionalHoursPanel, type HoursData } from './ProfessionalHoursSection'
 import { TeamTabs, type TeamTab } from './TeamTabs'
 import { UsageCard } from './UsageCard'
 
-type Panel = { mode: 'invite' } | { mode: 'edit'; member: TeamRow } | null
+type Panel =
+  { mode: 'invite' } | { mode: 'edit'; member: TeamRow } | { mode: 'hours'; member: TeamRow } | null
 type Message = { kind: 'ok' | 'error'; text: string }
+/** Horário de atendimento: só profissional de saúde ativo. */
+const hasHoursButton = (m: TeamRow) =>
+  m.status === 'active' && m.collaborator_type === 'health_professional'
 const STATUS_BADGE = { active: 'ok', invited: 'warn', inactive: 'neutral' } as const
 
 function MemberRow({
   member,
   isSelf,
   canManage,
+  showActions,
   onEdit,
+  onHours,
   onMessage,
 }: {
   member: TeamRow
   isSelf: boolean
   canManage: boolean
+  /** A coluna de ações existe (gerente da equipe ou há profissional com botão "Horário"). */
+  showActions: boolean
   onEdit: () => void
+  onHours: () => void
   onMessage: (m: Message) => void
 }) {
   const t = useTranslations('team')
@@ -61,6 +73,7 @@ function MemberRow({
   const invited = member.status === 'invited'
   // "…" só quando há o que fazer: a própria pessoa ativa não tem ações.
   const hasMenu = invited || member.status === 'inactive' || !isSelf
+  const hasHours = hasHoursButton(member)
 
   const errorText = (code: string | null) =>
     code && t.has(`errors.${code}` as never) ? t(`errors.${code}` as never) : t('errors.generic')
@@ -139,10 +152,10 @@ function MemberRow({
           {invited ? t('pending.badge') : t(`status.${member.status}`)}
         </Badge>
       </TableCell>
-      {canManage ? (
+      {showActions ? (
         <TableCell data-actions data-label={t('table.actions')}>
           <div className="flex flex-wrap items-center gap-2">
-            {invited ? (
+            {!canManage ? null : invited ? (
               <Button
                 type="button"
                 variant="outline"
@@ -156,7 +169,12 @@ function MemberRow({
                 {t('actions.edit')}
               </Button>
             )}
-            {hasMenu ? (
+            {hasHours ? (
+              <Button type="button" variant="outline" data-testid="team-hours" onClick={onHours}>
+                {t('hours.button')}
+              </Button>
+            ) : null}
+            {canManage && hasMenu ? (
               <RowMenu
                 label={t('actions.open', { name })}
                 testId="team-menu"
@@ -224,7 +242,9 @@ function MembersCard({
   rows,
   currentUserId,
   canManage,
+  showActions,
   onEdit,
+  onHours,
   onMessage,
 }: {
   id: string
@@ -233,7 +253,9 @@ function MembersCard({
   rows: TeamRow[]
   currentUserId: string
   canManage: boolean
+  showActions: boolean
   onEdit: (member: TeamRow) => void
+  onHours: (member: TeamRow) => void
   onMessage: (message: Message) => void
 }) {
   const t = useTranslations('team')
@@ -251,7 +273,7 @@ function MembersCard({
               <TableHead>{t('table.role')}</TableHead>
               <TableHead>{t('table.agenda')}</TableHead>
               <TableHead>{t('table.status')}</TableHead>
-              {canManage ? <TableHead data-actions>{t('table.actions')}</TableHead> : null}
+              {showActions ? <TableHead data-actions>{t('table.actions')}</TableHead> : null}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -261,7 +283,9 @@ function MembersCard({
                 member={m}
                 isSelf={m.user_id === currentUserId}
                 canManage={canManage}
+                showActions={showActions}
                 onEdit={() => onEdit(m)}
+                onHours={() => onHours(m)}
                 onMessage={onMessage}
               />
             ))}
@@ -279,6 +303,9 @@ export function TeamView({
   currentUserId,
   canManage,
   allowedTabs,
+  professionalHours,
+  clinicDays,
+  canEditHours,
 }: {
   members: TeamRow[]
   usage: { used: number; max: number }
@@ -286,6 +313,11 @@ export function TeamView({
   currentUserId: string
   canManage: boolean
   allowedTabs: TeamTab[]
+  /** user_id -> períodos; chave ausente = horário próprio desligado. */
+  professionalHours: ProfessionalHoursByUser
+  clinicDays: DayView[]
+  /** clinic_settings.professional_hours_edit (o banco confere de novo). */
+  canEditHours: boolean
 }) {
   const t = useTranslations('team')
   const [panel, setPanel] = useState<Panel>(null)
@@ -313,10 +345,17 @@ export function TeamView({
   // Convidado só entra na equipe ao aceitar (1.36-l): até lá fica em "Convites pendentes".
   const joined = members.filter((m) => m.status !== 'invited')
   const pending = members.filter((m) => m.status === 'invited')
+  const hoursFor = (member: TeamRow): HoursData => ({
+    saved: professionalHours[member.user_id],
+    clinicDays,
+    canEdit: canEditHours,
+  })
   const rowProps = {
     currentUserId,
     canManage,
+    showActions: canManage || members.some(hasHoursButton),
     onEdit: (member: TeamRow) => setPanel({ mode: 'edit', member }),
+    onHours: (member: TeamRow) => setPanel({ mode: 'hours', member }),
     onMessage: setMessage,
   }
 
@@ -395,6 +434,16 @@ export function TeamView({
             .map((m) => m.agenda_color)}
           canDeactivate={panel.member.status === 'active' && panel.member.user_id !== currentUserId}
           isSelf={panel.member.user_id === currentUserId}
+          hours={hasHoursButton(panel.member) ? hoursFor(panel.member) : undefined}
+          onClose={close}
+        />
+      ) : null}
+      {panel?.mode === 'hours' ? (
+        <ProfessionalHoursPanel
+          key={panel.member.membership_id}
+          userId={panel.member.user_id}
+          name={panel.member.full_name ?? panel.member.email}
+          hours={hoursFor(panel.member)}
           onClose={close}
         />
       ) : null}

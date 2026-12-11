@@ -269,6 +269,8 @@ export function SchedulePanel({
   )
   const slot = [serviceId, effectiveProfessionalId, date, time, duration].join('|')
   const issues = state.slot === slot ? state.issues : []
+  // Fora do horário do profissional não se força: o botão não vira "Agendar mesmo assim".
+  const canForce = issues.length > 0 && !issues.includes('professional_off')
   const errorText = (key: string | undefined | null) =>
     key
       ? t.has(`errors.${key}` as never)
@@ -303,7 +305,7 @@ export function SchedulePanel({
         onClose={onClose}
         title={t('title')}
         subtitle={subtitle || undefined}
-        actionLabel={issues.length > 0 ? t('submitAnyway') : t('submit')}
+        actionLabel={canForce ? t('submitAnyway') : t('submit')}
         actionFormId={formId}
         actionDisabled={
           pending || loadingCharges || bookingBlocks(options.booking, chargeKind, bookingChoice)
@@ -323,7 +325,7 @@ export function SchedulePanel({
           <input type="hidden" name="status_reason_id" value={reason?.reasonId ?? ''} />
           <input type="hidden" name="status_note" value={reason?.note ?? ''} />
           <input type="hidden" name="notes" value={notes} />
-          <input type="hidden" name="confirm_issues" value={issues.length > 0 ? '1' : ''} />
+          <input type="hidden" name="confirm_issues" value={canForce ? '1' : ''} />
 
           {state.error ? <Alert variant="danger">{errorText(state.error)}</Alert> : null}
 
@@ -475,7 +477,7 @@ export function SchedulePanel({
               <p className="font-bold">{t('issuesTitle')}</p>
               <ul className="list-disc pl-5">
                 {issues.map((issue) => (
-                  <li key={issue}>{t(`issues.${issue}`)}</li>
+                  <li key={issue}>{t(`issues.${issue}`, { name: professional?.name ?? '' })}</li>
                 ))}
               </ul>
             </Alert>

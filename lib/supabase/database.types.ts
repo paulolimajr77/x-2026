@@ -1339,6 +1339,66 @@ export type Database = {
         }
         Relationships: []
       }
+      professional_hours: {
+        Row: {
+          closes_at: string
+          id: string
+          opens_at: string
+          organization_id: string
+          user_id: string
+          weekday: number
+        }
+        ComputedFields: never
+        Insert: {
+          closes_at: string
+          id?: string
+          opens_at: string
+          organization_id: string
+          user_id: string
+          weekday: number
+        }
+        Update: {
+          closes_at?: string
+          id?: string
+          opens_at?: string
+          organization_id?: string
+          user_id?: string
+          weekday?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'professional_hours_organization_id_user_id_fkey'
+            columns: ['organization_id', 'user_id']
+            isOneToOne: false
+            referencedRelation: 'professional_schedules'
+            referencedColumns: ['organization_id', 'user_id']
+          },
+        ]
+      }
+      professional_schedules: {
+        Row: {
+          organization_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          organization_id: string
+          user_id: string
+        }
+        Update: {
+          organization_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'professional_schedules_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       role_permissions: {
         Row: {
           created_at: string
@@ -2058,6 +2118,7 @@ export type Database = {
           valid_until: string
         }[]
       }
+      clear_professional_hours: { Args: { p_org: string; p_user: string }; Returns: undefined }
       confirm_business_hours: { Args: { p_org: string }; Returns: undefined }
       create_agenda_blocks: { Args: { p_blocks: Json; p_org: string }; Returns: number }
       create_appointment: { Args: { p_appointment: Json; p_org: string }; Returns: string }
@@ -2577,6 +2638,10 @@ export type Database = {
         }[]
       }
       save_business_hours: { Args: { p_days: Json; p_org: string }; Returns: undefined }
+      save_professional_hours: {
+        Args: { p_org: string; p_periods: Json; p_user: string }
+        Returns: undefined
+      }
       save_role: {
         Args: {
           p_audience: string
