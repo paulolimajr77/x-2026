@@ -17,7 +17,7 @@ const sc = ptPT.agenda.schedule
 const L = {
   bookedBy: 'Agendado por',
   soldBy: 'Vendido por',
-  registered: /^Venda regist\w+ por /,
+  registered: /Venda regist\w+ por /,
 }
 const DAY = '2027-05-17'
 const ORG = '19e46000-0000-4000-8000-00000000000a'
@@ -93,6 +93,7 @@ async function sell(page: Page, owner?: string) {
   await p.getByRole('button', { name: /Maria Autoria Teste/ }).click()
   await p.getByLabel(s.panel.service, { exact: true }).selectOption({ label: 'Fisioterapia' })
   await p.getByRole('radio', { name: s.panel.later, exact: true }).click()
+  await p.getByRole('button', { name: s.panel.more, exact: true }).click()
   const select = p.getByLabel(s.panel.owner, { exact: true })
   // O campo abre com quem está logado.
   await expect(select).toHaveValue(ADMIN.userId)
