@@ -31,6 +31,8 @@ export type SalesRow = {
   status: 'cancelled' | 'paid' | 'open' | 'no_charge'
   soldOn: string
   ownerName: string | null
+  /** Quem registrou a venda (1.46); ausente na ficha do paciente. */
+  registeredByName?: string | null
 }
 
 const STATUS_VARIANT = {
@@ -97,6 +99,7 @@ export function SalesTable({
             <TableHead>{t('table.remaining')}</TableHead>
             {showMoney ? <TableHead>{t('table.total')}</TableHead> : null}
             <TableHead>{t('table.soldOn')}</TableHead>
+            <TableHead>{t('table.registeredBy')}</TableHead>
             {showMoney ? <TableHead>{t('table.open')}</TableHead> : null}
             <TableHead>{t('table.status')}</TableHead>
             <TableHead>
@@ -149,6 +152,9 @@ export function SalesTable({
               ) : null}
               <TableCell data-label={t('table.soldOn')}>
                 {fullDay(sale.soldOn, format.locale)}
+              </TableCell>
+              <TableCell data-label={t('table.registeredBy')} data-testid="sale-registered-by-cell">
+                {sale.registeredByName ?? '—'}
               </TableCell>
               {showMoney ? (
                 <TableCell data-label={t('table.open')}>

@@ -9,6 +9,8 @@ import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { needsReason } from '@/lib/agenda/status-reason'
 import { loadScheduleOptions } from '@/lib/agenda/schedule-options'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
+import { authorshipOf } from '@/lib/authorship'
+import { readMemberNames } from '@/lib/finance/read'
 import {
   formatCivilDate,
   formatInstant,
@@ -83,7 +85,7 @@ export default async function PatientRecordPage({
   const { data: patient, error } = await db
     .from('patients')
     .select(
-      'id, full_name, preferred_name, phone_e164, status, birth_date, tax_id, created_at, updated_at, origin_channel_id, insurance_id, insurance_number, responsible_patient_id, responsible_relationship',
+      'id, full_name, preferred_name, phone_e164, status, birth_date, tax_id, created_at, updated_at, origin_channel_id, insurance_id, insurance_number, responsible_patient_id, responsible_relationship, created_by',
     )
     .eq('organization_id', org.id)
     .eq('id', id)
@@ -104,7 +106,6 @@ export default async function PatientRecordPage({
       ? await readPatientEdit(db, org.id, id, (await getTranslations('patients'))('record.hidden'))
       : null
   const tab = allowedTabs.includes(state.tab) ? state.tab : null
-
   const instant = (at: Date | string, preset: InstantPreset) =>
     formatInstant(at, org.locale, org.timezone, preset)
   const today = todayIn(org.timezone)
@@ -120,11 +121,9 @@ export default async function PatientRecordPage({
   const fail = (what: string, message: string) => {
     throw new Error(`Ficha: falha ao ler ${what}: ${message}`)
   }
-
   const summaryResult = await db.rpc('patient_summary', { p_org: org.id, p_id: id })
   if (summaryResult.error) fail('o resumo', summaryResult.error.message)
   const summary = (summaryResult.data ?? {}) as Summary
-
   const scope = await db.rpc('permission_scope', { p_org: org.id, p_key: 'agenda.view' })
   if (scope.error) fail('o alcance da agenda', scope.error.message)
   const wholeAgenda = scope.data === 'team'
@@ -336,7 +335,11 @@ export default async function PatientRecordPage({
       })
     : null
 
+  const by = patient.created_by ? [patient.created_by] : []
+  const authors = await readMemberNames(db, org.id, by)
+  const made = authorshipOf(patient.created_by, patient.created_at, authors)
   const facts = {
+    createdBy: made && { byName: made.byName, date: instant(made.at, 'dayMonthYear') },
     origin: links.origin
       ? links.origin.key
         ? t(`channels.keys.${links.origin.key}` as 'channels.keys.referral')

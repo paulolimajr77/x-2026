@@ -6,6 +6,7 @@
 import 'server-only'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
 import type { CategoryOption, MethodOption, Money } from '@/components/finance/shared'
+import { authorshipOf, type Authorship } from '@/lib/authorship'
 import { todayIn } from '@/lib/dates'
 import { authorIds, ENTRY_COLUMNS, toFinanceEntry, type EntryRow } from '@/lib/finance/entry-row'
 import { loadCategoryOptions, loadMethodOptions } from '@/lib/finance/options'
@@ -45,6 +46,8 @@ export type AppointmentDetail = {
   /** Instantes em UTC, para lateCancelPreview (1.34). */
   startsAt: string
   createdAt: string
+  /** Quem agendou e quando (1.46); nulo sem autor conhecido. */
+  bookedBy: Authorship | null
   /** O prazo da clínica em horas; 0 = sem prazo. */
   cancelDeadlineHours: number
   /** "Desmarcado fora do prazo": só com status cancelled. */
@@ -138,6 +141,7 @@ type Row = {
   payment_hold_until: string | null
   booked_without_payment_note: string | null
   booked_without_payment_by: string | null
+  created_by: string | null
 }
 
 /** Linha de public.appointment_prices (só volta para quem vê valores). */
@@ -152,7 +156,7 @@ type PriceRow = {
 type Person = { user_id: string; display_name: string | null; status: string }
 
 const COLUMNS =
-  'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, sales_owner_user_id, notes, updated_at, status_changed_at, status_changed_by, status_changed_origin, status_reason, status_reason_id, reason:appointment_status_reasons(label), created_at, cancel_requested_by, late_cancel, late_cancel_waived_by, late_cancel_waiver_note, payment_hold_until, booked_without_payment_note, booked_without_payment_by'
+  'id, patient_id, service_id, room_id, professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, sales_owner_user_id, notes, updated_at, status_changed_at, status_changed_by, status_changed_origin, status_reason, status_reason_id, reason:appointment_status_reasons(label), created_at, cancel_requested_by, late_cancel, late_cancel_waived_by, late_cancel_waiver_note, payment_hold_until, booked_without_payment_note, booked_without_payment_by, created_by'
 
 function fail(what: string, error: { message: string }): never {
   throw new Error(`Atendimento: falha ao ler ${what}: ${error.message}`)
@@ -300,6 +304,7 @@ export async function loadAppointmentDetail(
     priceAuthorId,
     row.late_cancel_waived_by,
     row.booked_without_payment_by,
+    row.created_by,
   ].filter((id): id is string => !!id)
   const names = nameIds.length > 0 ? await readMemberNames(db, org.id, nameIds) : null
   const author = row.status_changed_by ? names?.get(row.status_changed_by) : undefined
@@ -353,6 +358,7 @@ export async function loadAppointmentDetail(
     },
     startsAt: row.starts_at,
     createdAt: row.created_at,
+    bookedBy: names ? authorshipOf(row.created_by, row.created_at, names) : null,
     cancelDeadlineHours,
     lateCancel: row.late_cancel,
     holdUntil: row.payment_hold_until,

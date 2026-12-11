@@ -6,6 +6,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { appointmentOccupiesSale } from '@/lib/agenda/late-cancel'
+import { authorshipOf, type Authorship } from '@/lib/authorship'
 import { checkPermission } from '@/lib/auth/guards'
 import { isCivilDay } from '@/lib/finance/schema'
 import { logError } from '@/lib/observability/log-error'
@@ -172,6 +173,8 @@ export type SalePanelData = {
   validUntil: string | null
   periodEnd: string | null
   ownerUserId: string | null
+  /** Quem registrou a venda e quando (1.46); nulo sem autor conhecido. */
+  createdBy: Authorship | null
   cancelled: boolean
   /** Atendimentos que a pessoa pode ver (a RLS da agenda decide). */
   appointments: SalePanelAppointment[]
@@ -249,6 +252,8 @@ type SaleRow = {
   quantity: number
   payment_mode: PaymentMode
   payment_method: string | null
+  created_by: string | null
+  created_at: string
 }
 
 /** public.sale_amounts: só com sales.finance_view (sem a permissão, nenhuma linha). */
@@ -304,7 +309,7 @@ export async function getSalePanelData(
     client
       .from('sales')
       .select(
-        'id, kind, sold_on, valid_until, period_end, sales_owner_user_id, cancelled_at, updated_at, service_id, quantity, payment_mode, payment_method',
+        'id, kind, sold_on, valid_until, period_end, sales_owner_user_id, cancelled_at, updated_at, service_id, quantity, payment_mode, payment_method, created_by, created_at',
       )
       .eq('id', saleId)
       .eq('organization_id', org.id)
@@ -374,6 +379,7 @@ export async function getSalePanelData(
   // Nomes de quem ajustou e dos profissionais do histórico (inclusive de quem já saiu da equipe).
   const adjustmentRows = (adjustments.data ?? []) as AdjustmentRow[]
   const idsForNames = new Set<string>()
+  if (row.created_by) idsForNames.add(row.created_by)
   for (const a of adjustmentRows) {
     if (a.actor_user_id) idsForNames.add(a.actor_user_id)
     for (const side of [a.before, a.after]) {
@@ -436,6 +442,11 @@ export async function getSalePanelData(
       validUntil: row.valid_until,
       periodEnd: row.period_end,
       ownerUserId: row.sales_owner_user_id,
+      createdBy: authorshipOf(
+        row.created_by,
+        row.created_at,
+        new Map([...people].map(([id, name]) => [id, { name }])),
+      ),
       cancelled: row.cancelled_at !== null,
       appointments: appts.map((a) => ({
         id: a.id,

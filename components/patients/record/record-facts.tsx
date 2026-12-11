@@ -13,6 +13,8 @@ export const recordLabel = (t: PatientsT, key: string) =>
   t.has(`record.${key}` as never) ? t(`record.${key}` as never) : key
 
 export type RecordFactsData = {
+  /** Quem cadastrou o paciente e o dia, já formatado (1.46); nulo sem autor conhecido. */
+  createdBy: { byName: string; date: string } | null
   origin: string | null
   responsible: { id: string; name: string } | null
   dependents: { id: string; name: string }[]
@@ -95,6 +97,14 @@ export function RecordFacts({
           {patient.age !== null ? ` · ${t('record.age', { age: patient.age })}` : ''}
         </dd>
       </div>
+      {facts.createdBy ? (
+        <div className="min-w-0" data-testid="record-created-by">
+          <dt className={caption}>{label('createdByLabel')}</dt>
+          <dd className={factValue}>
+            {t('record.createdBy', { name: facts.createdBy.byName, date: facts.createdBy.date })}
+          </dd>
+        </div>
+      ) : null}
       {facts.origin ? (
         <div className="min-w-0">
           <dt className={caption}>{label('origin')}</dt>

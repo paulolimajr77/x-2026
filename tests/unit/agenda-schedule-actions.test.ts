@@ -67,6 +67,7 @@ vi.mock('@/lib/supabase/server', () => {
   }
   const client = { rpc: db.rpc, from: query }
   return {
+    getSessionUser: async () => ({ id: '00000000-0000-4000-8000-0000000000a1' }),
     createAuditedServerClient: async () => client,
     createSupabaseServerClient: async () => client,
   }
@@ -147,7 +148,7 @@ describe('createAppointment', () => {
         price_cents: 15000,
         price_note: null,
         sale_id: null,
-        sales_owner_user_id: null,
+        sales_owner_user_id: '00000000-0000-4000-8000-0000000000a1',
         notes: null,
       },
     })

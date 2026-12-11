@@ -4,9 +4,14 @@
 // cobrança escolhida é conferida no servidor e o lançamento nasce no banco. Erro do banco vira
 // chave de agenda.schedule.errors.*; o desconhecido vira "generic" e vai para o registro de erros.
 import { z } from 'zod'
+import { defaultSalesOwner } from '@/lib/authorship'
 import { checkPermission } from '@/lib/auth/guards'
 import { isCivilDay } from '@/lib/finance/schema'
-import { createAuditedServerClient, createSupabaseServerClient } from '@/lib/supabase/server'
+import {
+  createAuditedServerClient,
+  createSupabaseServerClient,
+  getSessionUser,
+} from '@/lib/supabase/server'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import {
   allowed,
@@ -102,7 +107,9 @@ export async function createAppointment(
     if (issues.length > 0) return refuse(null, { issues })
   }
 
-  let salesOwner = input.salesOwnerId
+  // Sem venda ligada, o responsável é o pedido ou quem está logado (1.46).
+  const currentUserId = (await getSessionUser())?.id ?? null
+  let saleOwnerId: string | null = null
   if (input.saleId) {
     const { data, error } = await client.rpc('charge_options', {
       p_org: org.id,
@@ -116,8 +123,14 @@ export async function createAppointment(
     )
     if (!sale) return refuse('saleUnavailable')
     // Atendimento de pacote leva o responsável da venda, como os marcados na própria venda.
-    salesOwner = sale.sales_owner_user_id
+    saleOwnerId = sale.sales_owner_user_id
   }
+  const salesOwner = defaultSalesOwner({
+    hasSale: !!input.saleId,
+    saleOwnerId,
+    requested: input.salesOwnerId,
+    currentUserId,
+  })
 
   // Avulso: o preço é o de tabela; diferente só com a permissão e a justificativa (1.32-I).
   let price: { price_cents: number | null; price_note: string | null } = {

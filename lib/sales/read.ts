@@ -14,6 +14,7 @@ import { clinicPaymentMethods } from '@/lib/payment-methods'
 import type { CountryCode } from '@/lib/country'
 import type { Insurance, LeadChannel } from '@/lib/patients/schema'
 import { sortChannels } from '@/lib/patients/schema'
+import { getSessionUser } from '@/lib/supabase/server'
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import type { ServicePack } from '@/lib/services/packs'
 import { withMemberNames } from '@/lib/team/member-name'
@@ -38,6 +39,8 @@ export type SaleOptions = {
   rooms: SalePerson[]
   /** A equipe ativa (para "responsável pela venda"). */
   members: SalePerson[]
+  /** Quem está logado: o "responsável pela venda" abre com ele (1.46). */
+  currentUserId: string | null
   today: string
   tz: string
   /**
@@ -230,6 +233,7 @@ export async function loadSaleOptions(
       name: r.name,
     })),
     members: people.map((d) => ({ id: d.user_id, name: d.display_name })),
+    currentUserId: (await getSessionUser())?.id ?? null,
     today,
     tz: org.timezone,
     closedDays: closedDaysBetween(
