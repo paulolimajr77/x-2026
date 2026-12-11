@@ -42,7 +42,7 @@ select is_empty(
 -- 4. As tabelas desta tarefa existem (os testes acima não passam "por vazio").
 select tables_are(
   'public',
-  array['organizations', 'memberships', 'org_modules', 'permission_catalog', 'roles', 'role_permissions', 'platform_admins', 'clinic_profiles', 'rooms', 'business_hours', 'org_settings', 'clinic_holidays', 'services', 'service_package_tiers', 'service_plan_terms', 'service_packs', 'service_professionals', 'service_pack_prices', 'org_payment_methods', 'clinic_appearance', 'user_profiles', 'patients', 'lead_channels', 'insurances', 'appointments', 'finance_categories', 'finance_entries', 'sales', 'agenda_blocks', 'import_jobs', 'patient_contact_logs', 'appointment_status_reasons', 'sale_adjustments', 'patient_intake_links'],
+  array['organizations', 'memberships', 'org_modules', 'permission_catalog', 'roles', 'role_permissions', 'platform_admins', 'clinic_profiles', 'rooms', 'business_hours', 'org_settings', 'clinic_holidays', 'services', 'service_package_tiers', 'service_plan_terms', 'service_packs', 'service_professionals', 'service_pack_prices', 'org_payment_methods', 'clinic_appearance', 'user_profiles', 'patients', 'lead_channels', 'insurances', 'appointments', 'finance_categories', 'finance_entries', 'sales', 'agenda_blocks', 'import_jobs', 'patient_contact_logs', 'appointment_status_reasons', 'sale_adjustments', 'patient_intake_links', 'professional_schedules', 'professional_hours'],
   'public tem exatamente as tabelas esperadas'
 );
 

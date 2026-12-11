@@ -45,6 +45,64 @@ export function parseHoursForm(form: FormData): HoursParse {
   return Object.keys(fieldErrors).length > 0 ? { ok: false, fieldErrors } : { ok: true, days }
 }
 
+export const MAX_PERIODS_PER_DAY = 8
+
+export type ProfessionalPeriodInput = { weekday: number; opens: string; closes: string }
+export type ProfessionalHoursParse =
+  | { ok: true; periods: ProfessionalPeriodInput[] }
+  | { ok: false; fieldErrors: Record<string, string> }
+
+/** Horário do profissional: campo `periods` = JSON [{weekday, opens, closes}]. Lista vazia vale. */
+export function parseProfessionalHoursForm(form: FormData): ProfessionalHoursParse {
+  const bad = { ok: false, fieldErrors: { periods: 'invalidValue' } } as const
+  let raw: unknown
+  try {
+    raw = JSON.parse(String(form.get('periods') ?? ''))
+  } catch {
+    return bad
+  }
+  if (!Array.isArray(raw)) return bad
+  const periods: ProfessionalPeriodInput[] = []
+  for (const item of raw) {
+    const { weekday, opens, closes } = (item ?? {}) as Partial<ProfessionalPeriodInput>
+    if (
+      !WEEKDAYS.some((d) => d === weekday) ||
+      typeof opens !== 'string' ||
+      typeof closes !== 'string'
+    ) {
+      return bad
+    }
+    periods.push({ weekday: weekday as number, opens, closes })
+  }
+
+  const fieldErrors: Record<string, string> = {}
+  for (const weekday of WEEKDAYS) {
+    const day = periods.filter((p) => p.weekday === weekday)
+    if (day.length > MAX_PERIODS_PER_DAY) {
+      fieldErrors[`periods_${weekday}`] = 'tooManyPeriods'
+      continue
+    }
+    let dayOk = true
+    day.forEach((p, i) => {
+      const okOpens = TIME.test(p.opens)
+      const okCloses = TIME.test(p.closes)
+      if (!okOpens) fieldErrors[`opens_${weekday}_${i}`] = 'invalidValue'
+      if (!okCloses) fieldErrors[`closes_${weekday}_${i}`] = 'invalidValue'
+      if (okOpens && okCloses && p.closes <= p.opens) {
+        fieldErrors[`closes_${weekday}_${i}`] = 'endBeforeStart'
+      }
+      dayOk &&= okOpens && okCloses && p.closes > p.opens
+    })
+    if (!dayOk) continue
+    const sorted = [...day].sort((a, b) => a.opens.localeCompare(b.opens))
+    // Encostar (fim == início do próximo) conta como sobreposição.
+    if (sorted.some((p, i) => i > 0 && p.opens <= sorted[i - 1].closes)) {
+      fieldErrors[`periods_${weekday}`] = 'periodsOverlap'
+    }
+  }
+  return Object.keys(fieldErrors).length > 0 ? { ok: false, fieldErrors } : { ok: true, periods }
+}
+
 export type HolidayInput = { name: string; month: number; day: number }
 export type HolidayParse =
   { ok: true; value: HolidayInput } | { ok: false; fieldErrors: Record<string, string> }

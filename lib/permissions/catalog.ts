@@ -463,6 +463,13 @@ export const PERMISSIONS = {
     hasScope: false,
     levels: null,
   },
+  'clinic_settings.professional_hours_edit': {
+    area: 'clinic_settings',
+    dependsOn: ['clinic_settings.team_view'],
+    restricted: false,
+    hasScope: false,
+    levels: null,
+  },
   'clinic_settings.roles_view': {
     area: 'clinic_settings',
     dependsOn: [],

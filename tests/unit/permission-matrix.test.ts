@@ -173,7 +173,7 @@ describe('chaves fora da matriz (só o administrador gerencia equipe e perfis)',
     expect(keys).not.toContain('clinic_settings.roles_view')
     expect(keys).not.toContain('clinic_settings.team_manage')
     expect(keys).toContain('clinic_settings.team_view')
-    expect(areaSummary(fullState(), 'clinic_settings')).toEqual({ granted: 15, total: 15 })
+    expect(areaSummary(fullState(), 'clinic_settings')).toEqual({ granted: 16, total: 16 })
   })
 
   it('perfil que já a tem é salvo sem perdê-la', () => {

@@ -25,6 +25,7 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['sale_service_mismatch', 'saleUnavailable'],
   ['sale_charge_mismatch', 'saleUnavailable'],
   ['invalid_professional', 'invalidProfessional'],
+  ['outside_professional_hours', 'outsideProfessionalHours'],
   ['professional_not_in_service', 'professionalNotInService'],
   ['price_not_allowed', 'priceNotAllowed'],
   ['price_note_required', 'priceNoteRequired'],

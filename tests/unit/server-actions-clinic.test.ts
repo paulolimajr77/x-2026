@@ -24,6 +24,7 @@ import { saveAppearance } from '@/lib/appearance/actions'
 import * as clinic from '@/lib/clinic/actions'
 import * as hours from '@/lib/clinic/hours-actions'
 import * as payments from '@/lib/clinic/payment-actions'
+import * as professionalHours from '@/lib/clinic/professional-hours-actions'
 import * as finance from '@/lib/finance/actions'
 import * as entryPanel from '@/lib/finance/entry-panel-actions'
 import * as home from '@/lib/home/actions'
@@ -165,6 +166,10 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     saveSocial: (o) => clinic.saveSocial(o, ANY, form()),
     saveAddress: (o) => clinic.saveAddress(o, ANY, form()),
     saveSegments: (o) => clinic.saveSegments(o, ANY, form()),
+  },
+  'lib/clinic/professional-hours-actions.ts': {
+    saveProfessionalHours: (o) => professionalHours.saveProfessionalHours(o, ID, ANY, form()),
+    clearProfessionalHours: (o) => professionalHours.clearProfessionalHours(o, ID),
   },
   'lib/clinic/hours-actions.ts': {
     saveBusinessHours: (o) => hours.saveBusinessHours(o, ANY, form()),
