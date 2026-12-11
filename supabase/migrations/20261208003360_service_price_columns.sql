@@ -592,6 +592,8 @@ begin
     values (v_new, p_org, v_a.patient_id, v_a.service_id, coalesce(p_new_room, v_a.room_id), v_pro,
             p_new_starts_at, v_a.duration_min, 'scheduled', v_a.charge_kind, v_a.price_cents,
             v_a.price_note, v_a.sale_id, v_a.sales_owner_user_id, v_a.notes);
+    -- A marca é de uso único; quem vê valores não passa pelo gatilho que a consome.
+    delete from app.price_copies where new_id = v_new;
     return v_new;
   end if;
 

@@ -462,7 +462,8 @@ select is((select count(*)::integer from public.appointments a
 select is((select status from public.appointments where id = 'aa414000-0000-4000-8000-0000000000b1'),
   'cancelled', 'R: a original ficou Desmarcada fora do prazo');
 
--- A marca não é adivinhador: o preço enviado é ignorado, e marca de outro paciente, serviço ou clínica não vale.
+-- A marca da remarcação é uma linha em app.price_copies, que só o banco escreve: forjar um GUC
+-- (a marca antiga) não faz nada, e o preço enviado continua recusado.
 set local role authenticated;
 select pg_temp.act_as('10');
 select set_config('app.price_copy_of', 'aa414000-0000-4000-8000-0000000000b2', true);
@@ -478,35 +479,41 @@ select throws_ok($$insert into public.appointments (id, organization_id, patient
     'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a1',
     '41400000-0000-4000-8000-000000000010', '2030-04-03 11:00+00', 30, 'single', 1)$$,
   '42501', 'price_not_allowed', 'R: forjar a marca com set_config não vale: outro preço também é recusado');
-select set_config('app.price_copy_of', 'aa414000-0000-4000-8000-0000000000b3', true);
-select throws_ok($$insert into public.appointments (id, organization_id, patient_id, service_id,
-    professional_user_id, starts_at, duration_min, charge_kind, price_cents)
-  values ('aa414000-0000-4000-8000-0000000000d1', 'a4140000-0000-4000-8000-00000000000a',
-    'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a1',
-    '41400000-0000-4000-8000-000000000010', '2030-04-03 11:00+00', 30, 'single', 5000)$$,
-  '42501', 'price_not_allowed', 'R: marca de atendimento de outro paciente não vale: recusada');
-select set_config('app.price_copy_of', 'aa414000-0000-4000-8000-0000000000b4', true);
-select throws_ok($$insert into public.appointments (id, organization_id, patient_id, service_id,
-    professional_user_id, starts_at, duration_min, charge_kind, price_cents)
-  values ('aa414000-0000-4000-8000-0000000000d2', 'a4140000-0000-4000-8000-00000000000a',
-    'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a1',
-    '41400000-0000-4000-8000-000000000010', '2030-04-03 12:00+00', 30, 'single', 5000)$$,
-  '42501', 'price_not_allowed', 'R: marca de atendimento de outro serviço não vale: recusada');
-select set_config('app.price_copy_of', 'aa414000-0000-4000-8000-0000000000b5', true);
-select throws_ok($$insert into public.appointments (id, organization_id, patient_id, service_id,
-    professional_user_id, starts_at, duration_min, charge_kind, price_cents)
-  values ('aa414000-0000-4000-8000-0000000000d3', 'a4140000-0000-4000-8000-00000000000a',
-    'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a1',
-    '41400000-0000-4000-8000-000000000010', '2030-04-03 13:00+00', 30, 'single', 5000)$$,
-  '42501', 'price_not_allowed', 'R: marca de atendimento da outra clínica não vale: recusada');
 reset role;
 select is((select count(*) from public.appointments
             where id in ('aa414000-0000-4000-8000-0000000000c1', 'aa414000-0000-4000-8000-0000000000c2')),
   0::bigint, 'R: com a marca forjada, nenhuma marcação nasce');
-select is((select count(*) from public.appointments
+-- Marca real (linha em app.price_copies) apontando para atendimento de outro paciente (b3), de outro
+-- serviço (b4) e da outra clínica (b5): a cópia NÃO leva o preço deles, nasce com o de tabela (50 €).
+insert into app.price_copies (new_id, from_id) values
+  ('aa414000-0000-4000-8000-0000000000d1', 'aa414000-0000-4000-8000-0000000000b3'),
+  ('aa414000-0000-4000-8000-0000000000d2', 'aa414000-0000-4000-8000-0000000000b4'),
+  ('aa414000-0000-4000-8000-0000000000d3', 'aa414000-0000-4000-8000-0000000000b5');
+set local role authenticated;
+select pg_temp.act_as('10');
+select lives_ok($$insert into public.appointments (id, organization_id, patient_id, service_id,
+    professional_user_id, starts_at, duration_min, charge_kind, price_cents)
+  values ('aa414000-0000-4000-8000-0000000000d1', 'a4140000-0000-4000-8000-00000000000a',
+    'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a1',
+    '41400000-0000-4000-8000-000000000010', '2030-04-03 11:00+00', 30, 'single', null)$$,
+  'R: marca de atendimento de outro paciente: a cópia não leva o preço dele');
+select lives_ok($$insert into public.appointments (id, organization_id, patient_id, service_id,
+    professional_user_id, starts_at, duration_min, charge_kind, price_cents)
+  values ('aa414000-0000-4000-8000-0000000000d2', 'a4140000-0000-4000-8000-00000000000a',
+    'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a1',
+    '41400000-0000-4000-8000-000000000010', '2030-04-03 12:00+00', 30, 'single', null)$$,
+  'R: marca de atendimento de outro serviço: a cópia não leva o preço dele');
+select lives_ok($$insert into public.appointments (id, organization_id, patient_id, service_id,
+    professional_user_id, starts_at, duration_min, charge_kind, price_cents)
+  values ('aa414000-0000-4000-8000-0000000000d3', 'a4140000-0000-4000-8000-00000000000a',
+    'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a1',
+    '41400000-0000-4000-8000-000000000010', '2030-04-03 13:00+00', 30, 'single', null)$$,
+  'R: marca de atendimento de a outra clínica: a cópia não leva o preço dele');
+reset role;
+select is((select array_agg(price_cents order by id) from public.appointments
             where id in ('aa414000-0000-4000-8000-0000000000d1', 'aa414000-0000-4000-8000-0000000000d2',
                          'aa414000-0000-4000-8000-0000000000d3')),
-  0::bigint, 'R: com marca que não confere, nenhuma marcação nasce');
+  array[5000, 5000, 5000]::bigint[], 'R: com marca que não confere, a cópia nasce com o preço de tabela (50 €)');
 
 -- ---------------------------------------------------------------------------
 -- P2. Pagar para marcar com quem não vê valores: preço nulo não escapa da regra
