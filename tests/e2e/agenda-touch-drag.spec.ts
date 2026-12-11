@@ -165,3 +165,35 @@ test('no celular a grade diz "Segure e arraste para mover"', async ({ page }) =>
   await expect(hint).toBeVisible()
   await expect(hint).toHaveText(ptPT.agenda.touchHint)
 })
+
+test('cartão arrastável não seleciona texto e não abre menu ao segurar (Android)', async ({
+  page,
+}) => {
+  const card = page.getByTestId('appointment-card')
+  await expect(card).toHaveCount(1)
+  const r = await card.evaluate((el) => {
+    const inner = el.querySelector('span') as HTMLElement
+    const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+    inner.dispatchEvent(ev)
+    return {
+      card: getComputedStyle(el).userSelect,
+      inner: getComputedStyle(inner).userSelect,
+      prevented: ev.defaultPrevented,
+    }
+  })
+  expect(r).toEqual({ card: 'none', inner: 'none', prevented: true })
+})
+
+test('cartão que não se move continua selecionável e com o menu normal', async ({ page }) => {
+  await db('update public.appointments set status = $2 where id = $1', [APPT, 'done'])
+  await page.reload()
+  const card = page.getByTestId('appointment-card')
+  await expect(card).toHaveCount(1)
+  const prevented = await card.evaluate((el) => {
+    const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+    el.querySelector('span')!.dispatchEvent(ev)
+    return ev.defaultPrevented
+  })
+  expect(prevented).toBe(false)
+  expect(await card.evaluate((el) => getComputedStyle(el).userSelect)).not.toBe('none')
+})
