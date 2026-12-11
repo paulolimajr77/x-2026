@@ -2943,9 +2943,9 @@
       "title": "Reagendar marcação",
       "move": "Mover {service} de {from} para {to}",
       "window": "Fora do prazo (faltam {hours} h; prazo {deadline} h).",
-      "usedSession": "A de {from} conta como usada (sessão {number} de {total}) e a de {to} usará mais uma sessão do pacote.",
-      "usedCharge": "A de {from} continua a ser cobrada e a de {to} terá uma nova cobrança.",
-      "usedOther": "A de {from} fica desmarcada fora do prazo e a de {to} é uma marcação nova.",
+      "usedSession": "A de {from} às {fromTime} conta como usada (sessão {number} de {total}) e a de {to} às {toTime} usará mais uma sessão do pacote.",
+      "usedCharge": "A de {from} às {fromTime} continua a ser cobrada e a de {to} às {toTime} terá uma nova cobrança.",
+      "usedOther": "A de {from} às {fromTime} fica desmarcada fora do prazo e a de {to} às {toTime} é uma marcação nova.",
       "loading": "A carregar a marcação…",
       "loadError": "Não foi possível carregar a marcação."
     },
@@ -3413,8 +3413,6 @@
       "newPatient": "Registar novo paciente",
       "service": "Serviço",
       "chooseService": "Escolha o serviço",
-      "singleOnly": "{name} (só avulso)",
-      "singleOnlyHint": "Serviços marcados «só avulso» não se vendem aqui. Para vender pacote ou plano, ative em Configurações › Serviços.",
       "noServices": "Nenhum serviço ativo. Registe um em Definições › Serviços.",
       "kind": "O que vender",
       "kinds": {

@@ -103,11 +103,9 @@ test('vender Fisioterapia x 5 parcelado em 3, marcando às segundas, grava venda
   // Paciente pela busca.
   await p.getByPlaceholder(ptPT.patients.picker.placeholder).fill('Maria')
   await p.getByRole('button', { name: /Maria Venda Teste/ }).click()
-  // O serviço só avulso vem desabilitado, com o aviso.
+  // O serviço só avulso não aparece na lista (nem desabilitado).
   const service = p.getByLabel(s.panel.service, { exact: true })
-  await expect(
-    service.locator('option', { hasText: s.panel.singleOnly.replace('{name}', 'Consulta avulsa') }),
-  ).toBeDisabled()
+  await expect(service.locator('option', { hasText: 'Consulta avulsa' })).toHaveCount(0)
   await service.selectOption({ label: 'Fisioterapia' })
 
   // 1.33: só o pack cadastrado, já marcado; o total é o valor do pack e não há "Outra quantidade".
