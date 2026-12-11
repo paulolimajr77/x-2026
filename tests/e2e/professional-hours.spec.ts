@@ -132,9 +132,12 @@ test.afterAll(cleanup)
 
 async function login(page: Page, email: string) {
   await page.goto('/login')
-  await page.locator('input[type="email"]').fill(email)
-  await page.locator('input[type="password"]').fill(PASSWORD)
-  await page.locator('button[type="submit"]').first().click()
+  // Já entrou (reabrir a tela depois de recarregar): o /login redireciona e não pede senha.
+  if (page.url().includes('/login')) {
+    await page.locator('input[type="email"]').fill(email)
+    await page.locator('input[type="password"]').fill(PASSWORD)
+    await page.locator('button[type="submit"]').first().click()
+  }
   await expect(page.getByTestId('active-clinic-name')).toBeVisible()
 }
 
