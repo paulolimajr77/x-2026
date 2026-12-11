@@ -301,6 +301,7 @@ export function ActionsTab({
           time={detail.time}
           pending={pending}
           initialReasonId={detail.statusReason.id ?? ''}
+          mode="swap"
           onClose={() => setChangingReason(false)}
           onConfirm={(choice) => {
             setChangingReason(false)

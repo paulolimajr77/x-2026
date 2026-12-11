@@ -2914,7 +2914,10 @@
       "loading": "A carregar os motivos…",
       "empty": "Não há motivos ativos para este estado. Registe-os em Definições › Horários.",
       "loadError": "Não foi possível carregar os motivos.",
-      "change": "Mudar o motivo"
+      "change": "Mudar o motivo",
+      "titleSwap": "Trocar motivo",
+      "swapText": "O estado da marcação não muda; só o motivo.",
+      "swapAction": "Trocar motivo"
     },
     "late": {
       "whoAsked": "Quem pediu?",

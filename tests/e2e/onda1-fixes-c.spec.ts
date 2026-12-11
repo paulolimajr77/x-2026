@@ -182,6 +182,12 @@ test('Falta: "Trocar motivo" abre com o atual, Cancelar não grava, Guardar troc
   await change.click()
   await expect(confirmModal(page)).toBeVisible()
   await expect(option(page, 'Esqueceu')).toBeChecked()
+  // 1.47 C4: janela própria; não fala em desmarcar nem em cobrança.
+  await expect(confirmModal(page).getByRole('heading')).toHaveText('Trocar motivo')
+  await expect(confirmModal(page)).toContainText('O estado da marcação não muda; só o motivo.')
+  await expect(confirmModal(page)).not.toContainText(/desmarcad/i)
+  await expect(confirmModal(page)).not.toContainText(/cobrança/i)
+  await expect(confirmModal(page).getByRole('button', { name: 'Trocar motivo' })).toBeVisible()
 
   // Cancelar: nada muda.
   await option(page, 'Problema de saúde').click()
@@ -196,7 +202,7 @@ test('Falta: "Trocar motivo" abre com o atual, Cancelar não grava, Guardar troc
   await expect(option(page, 'Esqueceu')).toBeChecked()
   await option(page, 'Problema de saúde').click()
   await confirmModal(page).getByLabel(r.note, { exact: true }).fill('ligou a avisar')
-  await accept(page, r.save)
+  await accept(page, 'Trocar motivo')
   await expect(page.getByTestId('appointment-status-reason')).toContainText(
     `${a.status.no_show} · Problema de saúde`,
     { timeout: 20_000 },
