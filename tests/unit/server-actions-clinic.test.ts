@@ -237,6 +237,8 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     listIntakeHistory: (o) => intake.listIntakeHistory(o, ID),
     emailIntakeLink: (o) => intake.emailIntakeLink(o, ID, 'Olá {link}'),
     listReferrals: (o) => intake.listReferrals(o, ID),
+    revokeConsent: (o) => intake.revokeConsent(o, ID, 'Pediu para retirar'),
+    getConsentDetail: (o) => intake.getConsentDetail(o, ID),
   },
   'lib/patients/return-actions.ts': {
     logContact: (o) => returns.logContact(o, ANY, form({ patient_id: ID, channel: 'whatsapp' })),

@@ -17,9 +17,23 @@ export function readIntakeLink(tokenSha256: string) {
   return createSupabaseAdminClient().rpc('intake_link_lookup', { p_token_sha256: tokenSha256 })
 }
 
-export function submitIntakeData(tokenSha256: string, data: Record<string, string>) {
+/** Prova do aceite: o texto exato mostrado, a versão, o idioma, o IP e o navegador. */
+export type IntakeConsent = {
+  text_version: string
+  text_shown: string
+  locale: string
+  ip: string | null
+  user_agent: string | null
+}
+
+export function submitIntakeData(
+  tokenSha256: string,
+  data: Record<string, string>,
+  consent: IntakeConsent,
+) {
   return createSupabaseAdminClient().rpc('intake_link_submit', {
     p_token_sha256: tokenSha256,
     p_data: data,
+    p_consent: consent,
   })
 }

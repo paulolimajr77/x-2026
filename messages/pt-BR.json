@@ -2338,7 +2338,31 @@
         },
         "summaryFilled": "Pedidos de dados: {count} · último preenchido em {date}",
         "summaryOpen": "Pedidos de dados: {count} · último aberto até {date}",
-        "summaryNoReply": "Pedidos de dados: {count} · último sem resposta"
+        "summaryNoReply": "Pedidos de dados: {count} · último sem resposta",
+        "consent": {
+          "line": "Concordou com o termo em {date} (versão {version})",
+          "revoked": "Revogado em {date} por {name} · {reason}",
+          "revokedNoName": "Revogado em {date} · {reason}",
+          "view": "Ver o termo aceito",
+          "viewTitle": "Termo aceito pelo paciente",
+          "text": "Texto mostrado",
+          "version": "Versão",
+          "acceptedAt": "Data do aceite",
+          "ip": "Endereço IP",
+          "userAgent": "Navegador",
+          "unknown": "não registrado",
+          "revokedAt": "Revogado em",
+          "revokeReason": "Motivo da revogação",
+          "loading": "Carregando…",
+          "close": "Fechar",
+          "revoke": "Revogar consentimento",
+          "revokeTitle": "Revogar o consentimento?",
+          "revokeText": "O paciente pediu à clínica para retirar o consentimento. Nada é apagado: o termo aceito e esta revogação ficam guardados no registro de atividades.",
+          "reason": "Motivo",
+          "reasonHint": "De 5 a 200 letras. Ex.: o paciente pediu para retirar o consentimento.",
+          "confirm": "Revogar",
+          "cancel": "Cancelar"
+        }
       },
       "errors": {
         "invalidChannel": "Canal de envio inválido.",
@@ -2348,6 +2372,9 @@
         "emailFailed": "O e-mail não foi enviado. Copie o link ou tente de novo.",
         "forbidden": "Você não tem permissão para fazer isto.",
         "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+        "consentNotFound": "Consentimento não encontrado. Recarregue a página.",
+        "alreadyRevoked": "Este consentimento já foi revogado.",
+        "invalidReason": "Escreva o motivo, entre 5 e 200 letras.",
         "generic": "Não foi possível concluir. Tente novamente."
       },
       "replaceTitle": "Criar um link novo?",
@@ -2630,6 +2657,7 @@
         "noteTooLong": "A observação passa de 200 caracteres.",
         "reasonRequired": "Escolha o motivo.",
         "reasonInvalid": "Esse motivo não vale mais. Escolha outro.",
+        "invalidReason": "Escreva o motivo, entre 5 e 200 letras.",
         "roomArchived": "Esta sala está arquivada. Nada foi mudado: solte o atendimento numa sala ativa.",
         "priceNotAllowed": "Só quem pode alterar o preço do atendimento muda o valor de tabela.",
         "courtesyNotAllowed": "Só quem pode marcar atendimento como cortesia escolhe esta opção.",
@@ -2777,7 +2805,9 @@
         "text": "O atendimento de {patient} em {date} às {time} é apagado, junto com a cobrança pendente dele. Não dá para desfazer.",
         "paid": "A cobrança deste atendimento já foi paga: ele não se exclui. Para excluir, volte o lançamento para pendente.",
         "cancel": "Cancelar",
-        "confirm": "Excluir atendimento"
+        "confirm": "Excluir atendimento",
+        "reason": "Motivo",
+        "reasonHint": "Obrigatório para atendimento realizado, de 5 a 200 letras. Fica no registro de atividades."
       },
       "statusBy": "{status} por {name} em {date} às {time}",
       "statusByAgent": "{status} pelo agente em {date} às {time}",

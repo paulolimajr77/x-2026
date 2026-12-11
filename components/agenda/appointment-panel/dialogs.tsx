@@ -8,10 +8,14 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Textarea } from '@/components/ui/textarea'
 import type { PanelResult } from '@/lib/agenda/action-helpers'
 import { deleteAppointment, setAppointmentSalesOwner } from '@/lib/agenda/panel-actions'
 import type { AppointmentDetail } from '@/lib/agenda/detail'
 import { dayText, usePanelError } from './shared'
+
+const REASON_MIN = 5
+const REASON_MAX = 200
 
 function useSave(run: () => Promise<PanelResult>, onDone: () => void) {
   const [error, setError] = useState<string | null>(null)
@@ -100,9 +104,13 @@ export function DeleteDialog({
   const t = useTranslations('agenda.panel.remove')
   const clinic = useRenderedClinic()
   const errorText = usePanelError()
+  const id = useId()
   const paid = detail.chargeStatus === 'paid'
+  // Marcação Realizada só se elimina com motivo (o banco confere de novo).
+  const needsReason = detail.status === 'done'
+  const [reason, setReason] = useState('')
   const { error, pending, save } = useSave(
-    () => deleteAppointment(clinic, detail.id, detail.updatedAt),
+    () => deleteAppointment(clinic, detail.id, detail.updatedAt, needsReason ? reason : undefined),
     onDeleted,
   )
   return (
@@ -115,7 +123,13 @@ export function DeleteDialog({
             {t('cancel')}
           </Button>
           {paid ? null : (
-            <Button type="button" variant="destructive" disabled={pending} onClick={save}>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={pending || (needsReason && reason.trim().length < REASON_MIN)}
+              onClick={save}
+              data-testid="appointment-remove-confirm"
+            >
               {t('confirm')}
             </Button>
           )}
@@ -129,6 +143,19 @@ export function DeleteDialog({
             ? t('paid')
             : t('text', { patient: detail.patient.name, date: dayText(detail), time: detail.time })}
         </p>
+        {needsReason && !paid ? (
+          <Field>
+            <FieldLabel htmlFor={id}>{t('reason')}</FieldLabel>
+            <Textarea
+              id={id}
+              value={reason}
+              maxLength={REASON_MAX}
+              onChange={(e) => setReason(e.target.value)}
+              data-testid="appointment-remove-reason"
+            />
+            <FieldDescription>{t('reasonHint')}</FieldDescription>
+          </Field>
+        ) : null}
       </div>
     </CenterDialog>
   )

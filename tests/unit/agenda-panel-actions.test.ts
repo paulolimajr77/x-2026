@@ -384,18 +384,55 @@ describe('responsável pela venda e exclusão', () => {
     expect(saved().filters).toContainEqual(['eq', 'updated_at', SEEN])
   })
 
-  it('excluir filtra pela clínica e pelo que a tela viu', async () => {
+  it('excluir passa pela função do banco, com a clínica e o que a tela viu', async () => {
+    db.rpc.mockResolvedValue({ data: true, error: null })
     expect((await deleteAppointment(ORG, ID, SEEN)).ok).toBe(true)
-    expect(queries('appointments', 'delete')[0].filters).toEqual(
-      expect.arrayContaining([
-        ['eq', 'organization_id', ORG],
-        ['eq', 'updated_at', SEEN],
-      ]),
-    )
-    db.written = []
+    expect(db.rpc).toHaveBeenCalledWith('delete_appointment', {
+      p_org: ORG,
+      p_appointment_id: ID,
+      p_seen_updated_at: SEEN,
+      p_reason: null,
+    })
+    expect(queries('appointments', 'delete')).toHaveLength(0)
+    db.rpc.mockResolvedValue({ data: false, error: null })
     expect((await deleteAppointment(ORG, ID, SEEN)).error).toBe('appointmentChanged')
-    db.writeError = { message: 'charge_already_paid', code: '23514' }
+    db.rpc.mockResolvedValue({
+      data: null,
+      error: { message: 'charge_already_paid', code: '23514' },
+    })
     expect((await deleteAppointment(ORG, ID, SEEN)).error).toBe('chargeAlreadyPaid')
+  })
+
+  it('o motivo da exclusão vai aparado ao banco', async () => {
+    db.rpc.mockResolvedValue({ data: true, error: null })
+    expect((await deleteAppointment(ORG, ID, SEEN, '  lançado por engano  ')).ok).toBe(true)
+    expect(db.rpc).toHaveBeenCalledWith('delete_appointment', {
+      p_org: ORG,
+      p_appointment_id: ID,
+      p_seen_updated_at: SEEN,
+      p_reason: 'lançado por engano',
+    })
+  })
+
+  it.each(['abc', '    abc  ', 'x'.repeat(201)])(
+    'motivo %j fora de 5 a 200 caracteres não chega ao banco',
+    async (reason) => {
+      expect((await deleteAppointment(ORG, ID, SEEN, reason)).error).toBe('invalidReason')
+      expect(db.rpc).not.toHaveBeenCalled()
+      known('invalidReason')
+    },
+  )
+
+  it('motivo de exatamente 5 e de 200 caracteres passa', async () => {
+    db.rpc.mockResolvedValue({ data: true, error: null })
+    expect((await deleteAppointment(ORG, ID, SEEN, 'abcde')).ok).toBe(true)
+    expect((await deleteAppointment(ORG, ID, SEEN, 'x'.repeat(200))).ok).toBe(true)
+  })
+
+  it('banco pede motivo (marcação Realizada): vira reasonRequired', async () => {
+    db.rpc.mockResolvedValue({ data: null, error: { message: 'reason_required', code: '23514' } })
+    expect((await deleteAppointment(ORG, ID, SEEN)).error).toBe('reasonRequired')
+    known('reasonRequired')
   })
 
   it('sem a permissão nada é gravado', async () => {
