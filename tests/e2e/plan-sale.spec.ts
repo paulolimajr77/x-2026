@@ -187,3 +187,44 @@ test('Renovar plano abre a Nova venda no plano, com a mesma duração e início 
   await expect(nova.getByRole('radio', { name: /3 meses/ })).toHaveAttribute('aria-checked', 'true')
   await expect(nova.getByLabel(s.startDate, { exact: true })).toHaveValue('2027-06-15')
 })
+
+for (const width of [390, 440]) {
+  test(`painel da venda de plano: rodapé inteiro dentro da tela em ${width} px (1.47)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 })
+    // A venda do 1.º teste não deixou parcela a receber: sem ela o rodapé não tem o "Registar".
+    await db(
+      `insert into public.finance_entries
+         (organization_id, kind, description, amount_cents, due_date, category_id, patient_id, sale_id)
+       select s.organization_id, 'income', 'Parcela E2E 1.47', 18000, '2027-06-20',
+              (select id from public.finance_categories
+                where organization_id = s.organization_id and kind = 'income' limit 1),
+              s.patient_id, s.id
+         from public.sales s
+        where s.organization_id = $1
+          and not exists (select 1 from public.finance_entries f where f.sale_id = s.id)`,
+      [ORG],
+    )
+    await login(page)
+    await page.goto('/vendas')
+    await page.getByTestId('sale-row').first().click()
+    const panel = top(page)
+    await expect(panel.getByTestId('renew-plan')).toBeVisible()
+    await expect(panel.getByRole('button', { name: /^Registar/ })).toBeVisible()
+    await expect(
+      panel.getByRole('button', { name: ptPT.sales.list.panel.schedule, exact: true }),
+    ).toBeVisible()
+    const buttons = panel.locator('[data-slot="sheet-footer"] button')
+    const count = await buttons.count()
+    expect(count).toBeGreaterThanOrEqual(4) // Fechar, Renovar plano, Marcar, Registar
+    for (let i = 0; i < count; i++) {
+      const box = await buttons.nth(i).boundingBox()
+      const name = (await buttons.nth(i).innerText()).trim()
+      expect(box, name).not.toBeNull()
+      expect(box!.x, name).toBeGreaterThanOrEqual(0)
+      expect(box!.x + box!.width, name).toBeLessThanOrEqual(width)
+      expect(box!.height, name).toBeGreaterThanOrEqual(44)
+    }
+  })
+}
