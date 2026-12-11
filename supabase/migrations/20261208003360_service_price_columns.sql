@@ -398,17 +398,20 @@ begin
   -- (senão daria para descobrir o de tabela por tentativa). Avulso novo, ou com serviço trocado,
   -- nasce com o preço de tabela do serviço (o preço por profissional acabou na 1.33).
   if not v_sees then
-    -- Remarcar fora do prazo cria uma cópia: reschedule_appointment marca (app.price_copy_of) a
-    -- original e a cópia ganha o preço dela, sem que quem remarca o veja nem o escolha. O preço
-    -- enviado é ignorado (nunca comparado), então a marca não serve para adivinhar preço.
-    if tg_op = 'INSERT' and nullif(current_setting('app.price_copy_of', true), '') is not null then
+    -- Remarcar fora do prazo cria uma cópia: reschedule_appointment registra, em app.price_copies
+    -- (tabela interna que só as funções do banco escrevem), qual atendimento a nova linha copia. A
+    -- cópia ganha o preço da original, sem que quem remarca o veja nem o escolha; o preço enviado
+    -- é ignorado (nunca comparado). Quem chama não consegue forjar a marca: não escreve na tabela.
+    if tg_op = 'INSERT' then
       select a.price_cents, a.price_note, a.price_changed_by, a.price_changed_at
         into v_copy
-        from public.appointments a
-       where a.id = nullif(current_setting('app.price_copy_of', true), '')::uuid
+        from app.price_copies c
+        join public.appointments a on a.id = c.from_id
+       where c.new_id = new.id
          and a.organization_id = new.organization_id and a.patient_id = new.patient_id
          and a.service_id = new.service_id and a.charge_kind = 'single';
       if found then
+        delete from app.price_copies where new_id = new.id;
         new.price_cents := v_copy.price_cents;
         new.price_note := v_copy.price_note;
         new.price_changed_by := v_copy.price_changed_by;
@@ -454,6 +457,41 @@ $$;
 
 revoke all on function app.appointments_price_guard() from public, anon, authenticated, service_role;
 
+-- Marca interna da remarcação: quem a escreve é só reschedule_appointment (security definer). Sem
+-- grant para nenhum papel de sessão e fora do esquema exposto: o cliente não forja a marca.
+create table if not exists app.price_copies (
+  new_id uuid primary key,
+  from_id uuid not null
+);
+revoke all on table app.price_copies from public, anon, authenticated, service_role;
+alter table app.price_copies enable row level security;
+
+-- Quem não vê valores não pode mandar preço nem na atualização: aceitar um preço igual ao atual e
+-- recusar o diferente deixaria descobrir o preço de um atendimento por tentativa. "UPDATE OF
+-- price_cents" dispara quando a coluna está no SET, mesmo com o valor igual ao de antes.
+create or replace function app.appointments_price_noprobe()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.price_cents is not null and not app.is_trusted_db_role()
+     and not (app.has_permission(new.organization_id, 'finance.view')
+              or app.has_permission(new.organization_id, 'patients.finance_view')) then
+    raise exception using errcode = '42501', message = 'price_not_allowed';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function app.appointments_price_noprobe() from public, anon, authenticated, service_role;
+
+-- 'appointments_bn_...' ordena antes de 'appointments_bo_price_guard'.
+create trigger appointments_bn_price_noprobe
+  before update of price_cents on public.appointments
+  for each row execute function app.appointments_price_noprobe();
+
 -- O gatilho de preço roda ANTES do de pagamento ao marcar (appointments_booking_payment): senão,
 -- com preço nulo (quem não vê valores), a regra "pagar para marcar" não via valor nenhum e deixava
 -- marcar sem pagar. 'appointments_bo_price_guard' ordena (byte a byte) antes de 'appointments_booking_payment'.
@@ -463,7 +501,7 @@ create trigger appointments_bo_price_guard
   for each row execute function app.appointments_price_guard();
 
 -- Remarcar (cópia da versão de 20261208003330_payment_required.sql:2561; só entra a marca
--- app.price_copy_of em volta do insert da cópia). CREATE OR REPLACE mantém os grants.
+-- app.price_copies antes do insert da cópia). CREATE OR REPLACE mantém os grants.
 create or replace function public.reschedule_appointment(
   p_org uuid, p_id uuid, p_new_starts_at timestamptz, p_new_professional uuid, p_new_room uuid,
   p_requested_by text, p_waiver_note text, p_expected_updated_at timestamptz,
@@ -547,14 +585,13 @@ begin
 
     v_new := gen_random_uuid();
     -- A cópia leva o preço da marcação original, mesmo para quem não vê valores (ver o gatilho de preço).
-    perform set_config('app.price_copy_of', p_id::text, true);
+    insert into app.price_copies (new_id, from_id) values (v_new, p_id);
     insert into public.appointments (
       id, organization_id, patient_id, service_id, room_id, professional_user_id, starts_at,
       duration_min, status, charge_kind, price_cents, price_note, sale_id, sales_owner_user_id, notes)
     values (v_new, p_org, v_a.patient_id, v_a.service_id, coalesce(p_new_room, v_a.room_id), v_pro,
             p_new_starts_at, v_a.duration_min, 'scheduled', v_a.charge_kind, v_a.price_cents,
             v_a.price_note, v_a.sale_id, v_a.sales_owner_user_id, v_a.notes);
-    perform set_config('app.price_copy_of', '', true);
     return v_new;
   end if;
 

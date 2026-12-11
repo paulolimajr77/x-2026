@@ -5,7 +5,7 @@
 -- passa a exigir sales.finance_view (sales.create depende dela).
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(72);
+select plan(73);
 alter table public.sales disable trigger sales_check_pack;
 
 -- ---------------------------------------------------------------------------
@@ -329,6 +329,9 @@ select pg_temp.act_as('10');
 select throws_ok($$update public.appointments set price_cents = 1
    where id = 'aa414000-0000-4000-8000-0000000000a4'$$, '42501', 'price_not_allowed',
   'A2: quem não vê valores não muda o preço para outro valor');
+select throws_ok($$update public.appointments set price_cents = 4000
+   where id = 'aa414000-0000-4000-8000-0000000000a4'$$, '42501', 'price_not_allowed',
+  'A2: mandar o preço IGUAL ao atual no update também é recusado (não dá para sondar o preço)');
 select pg_temp.act_as('11');
 select lives_ok($$update public.appointments set price_cents = null
    where id = 'aa414000-0000-4000-8000-0000000000a4'$$,
@@ -463,18 +466,18 @@ select is((select status from public.appointments where id = 'aa414000-0000-4000
 set local role authenticated;
 select pg_temp.act_as('10');
 select set_config('app.price_copy_of', 'aa414000-0000-4000-8000-0000000000b2', true);
-select lives_ok($$insert into public.appointments (id, organization_id, patient_id, service_id,
+select throws_ok($$insert into public.appointments (id, organization_id, patient_id, service_id,
     professional_user_id, starts_at, duration_min, charge_kind, price_cents)
   values ('aa414000-0000-4000-8000-0000000000c1', 'a4140000-0000-4000-8000-00000000000a',
     'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a1',
     '41400000-0000-4000-8000-000000000010', '2030-04-03 10:00+00', 30, 'single', 5000)$$,
-  'R: com a marca certa, mandar o preço de tabela (50 €) não é recusado');
-select lives_ok($$insert into public.appointments (id, organization_id, patient_id, service_id,
+  '42501', 'price_not_allowed', 'R: forjar a marca com set_config não vale: preço de tabela (50 €) continua recusado');
+select throws_ok($$insert into public.appointments (id, organization_id, patient_id, service_id,
     professional_user_id, starts_at, duration_min, charge_kind, price_cents)
   values ('aa414000-0000-4000-8000-0000000000c2', 'a4140000-0000-4000-8000-00000000000a',
     'f4140000-0000-4000-8000-0000000000a1', 'e4140000-0000-4000-8000-0000000000a1',
     '41400000-0000-4000-8000-000000000010', '2030-04-03 11:00+00', 30, 'single', 1)$$,
-  'R: com a marca certa, mandar outro preço também não é recusado');
+  '42501', 'price_not_allowed', 'R: forjar a marca com set_config não vale: outro preço também é recusado');
 select set_config('app.price_copy_of', 'aa414000-0000-4000-8000-0000000000b3', true);
 select throws_ok($$insert into public.appointments (id, organization_id, patient_id, service_id,
     professional_user_id, starts_at, duration_min, charge_kind, price_cents)
@@ -497,9 +500,9 @@ select throws_ok($$insert into public.appointments (id, organization_id, patient
     '41400000-0000-4000-8000-000000000010', '2030-04-03 13:00+00', 30, 'single', 5000)$$,
   '42501', 'price_not_allowed', 'R: marca de atendimento da outra clínica não vale: recusada');
 reset role;
-select is((select array_agg(price_cents order by id) from public.appointments
+select is((select count(*) from public.appointments
             where id in ('aa414000-0000-4000-8000-0000000000c1', 'aa414000-0000-4000-8000-0000000000c2')),
-  array[4000, 4000]::bigint[], 'R: com a marca certa, o preço enviado (50 € ou 0,01 €) é ignorado: as duas cópias ficam com 40 €');
+  0::bigint, 'R: com a marca forjada, nenhuma marcação nasce');
 select is((select count(*) from public.appointments
             where id in ('aa414000-0000-4000-8000-0000000000d1', 'aa414000-0000-4000-8000-0000000000d2',
                          'aa414000-0000-4000-8000-0000000000d3')),
