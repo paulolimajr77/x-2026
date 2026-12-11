@@ -30,9 +30,28 @@ describe('mensagens de tela', () => {
   it('pt-PT não usa palavras do português do Brasil', () => {
     // admin.* é sempre pt-BR (AdminLocale); chaves terminadas em .BR são texto do Brasil de propósito.
     const banned = [
-      'você', 'vocês', 'salvar', 'salvando', 'salvo', 'cadastro', 'cadastrar', 'cadastrado',
-      'equipe', 'senha', 'excluir', 'excluído', 'excluída', 'registrado', 'registrada',
-      'registrar', 'usuário', 'usuários', 'tela', 'celular', 'arquivo', 'agendar',
+      'você',
+      'vocês',
+      'salvar',
+      'salvando',
+      'salvo',
+      'cadastro',
+      'cadastrar',
+      'cadastrado',
+      'equipe',
+      'senha',
+      'excluir',
+      'excluído',
+      'excluída',
+      'registrado',
+      'registrada',
+      'registrar',
+      'usuário',
+      'usuários',
+      'tela',
+      'celular',
+      'arquivo',
+      'agendar',
     ]
     const regex = new RegExp(`(?<!\\p{L})(${banned.join('|')})(?!\\p{L})`, 'iu')
     const leaves = (node: object, prefix = ''): [string, string][] =>
