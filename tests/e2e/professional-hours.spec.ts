@@ -138,7 +138,8 @@ async function login(page: Page, email: string) {
     await page.locator('input[type="password"]').fill(PASSWORD)
     await page.locator('button[type="submit"]').first().click()
   }
-  await expect(page.getByTestId('active-clinic-name')).toBeVisible()
+  // No celular o nome da clínica fica escondido no cabeçalho: espera sair do /login.
+  await page.waitForURL((url) => !url.pathname.includes('/login'))
 }
 
 async function openPaulo(page: Page, by = ADMIN.email, via = 'team-edit') {
