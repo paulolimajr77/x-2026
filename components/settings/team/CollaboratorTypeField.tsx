@@ -49,7 +49,7 @@ export function CollaboratorTypeField({
             key={option}
             value={option}
             data-testid={`type-${option}`}
-            className="min-w-0 flex-1"
+            className="min-w-max flex-1 max-desk:min-w-max"
           >
             {t(`collaborator.${option}.label`)}
           </ToggleGroupItem>

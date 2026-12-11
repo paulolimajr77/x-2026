@@ -204,7 +204,7 @@ export function RoleEditor({
                       key={option}
                       value={option}
                       data-testid={`audience-${option}`}
-                      className="min-w-0 flex-1"
+                      className="min-w-max flex-1 max-desk:min-w-max"
                     >
                       {t(`audience.${option}`)}
                     </ToggleGroupItem>
