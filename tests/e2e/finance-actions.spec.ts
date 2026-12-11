@@ -386,8 +386,15 @@ test('quem criou e quem recebeu aparecem na lista e no painel', async ({ page })
   await expect(history).toContainText('Recebido por ')
   await expect(history).not.toContainText(f.authorship.unknown)
   await page.keyboard.press('Escape')
+  await expect(page.getByTestId('side-panel')).toHaveCount(0)
 
-  await row.getByTestId('entry-menu').click()
+  // O clique no menu "…" pode se perder se o foco ainda está sendo devolvido ao
+  // botão que abriu o painel (returnFocus do SidePanel). Clica de novo só com o menu fechado
+  // (um 2.º clique com ele aberto o fecharia).
+  await expect(async () => {
+    if ((await item(page, f.item.reopen).count()) === 0) await row.getByTestId('entry-menu').click()
+    await expect(item(page, f.item.reopen)).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 10_000 })
   await item(page, f.item.reopen).click()
   await page.getByTestId('center-dialog').getByLabel(f.reopen.reason).fill('Valor lançado errado')
   await page
