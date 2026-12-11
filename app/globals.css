@@ -319,6 +319,10 @@
   .table-cards > thead [data-actions] {
     background: var(--sf2);
   }
+  /* Cada célula sticky abre a sua camada: a que tem o menu aberto sobe acima das linhas de baixo. */
+  .table-cards [data-actions]:has([data-state='open']) {
+    z-index: 3;
+  }
 }
 
 /* No tablet as colunas ficam mais juntas. */
