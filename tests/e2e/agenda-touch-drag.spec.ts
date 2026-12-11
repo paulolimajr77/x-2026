@@ -143,3 +143,19 @@ test('tocar rápido abre o painel', async ({ page }) => {
   await page.touchscreen.tap(from.x, from.y)
   await expect(page.getByTestId('side-panel')).toBeVisible()
 })
+
+test('dedo que treme 10 px ao segurar (aparelho lento) ainda arrasta', async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  const from = await cardCenter(page)
+  const f = await finger(page)
+  await f.down(from)
+  for (let i = 0; i < 6; i++) {
+    await f.move({ x: from.x + (i % 2 ? 10 : -10), y: from.y + (i % 2 ? -10 : 10) })
+    await page.waitForTimeout(80)
+  }
+  for (let dy = 10; dy <= 128; dy += 10) await f.move({ x: from.x, y: from.y + dy })
+  await f.up()
+  await expect(page.getByTestId('agenda-notice')).toHaveText(ptPT.agenda.move.moved)
+  expect(await startsAt()).toBe('2027-03-15T13:00:00.000Z')
+})
