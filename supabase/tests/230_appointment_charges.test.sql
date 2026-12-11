@@ -277,6 +277,8 @@ select lives_ok(
   'e voltar para Agendado');
 select is(pg_temp.charge('20'), '25000,2027-03-12,paid', 'sem cobrar duas vezes');
 
+-- 1.47: a 03 é Realizada; apagar Realizada pede motivo (a regra é provada no 420).
+select set_config('app.audit_note', 'motivo de teste', true);
 select lives_ok($$ delete from public.appointments where id = pg_temp.appt('03') $$,
   'excluir com cobrança pendente');
 select is(pg_temp.charge('03'), '', 'apaga o lançamento pendente junto');
