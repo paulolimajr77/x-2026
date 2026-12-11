@@ -146,3 +146,7 @@ test('controle: clicar numa hora livre da grade continua abrindo o Agendar', asy
   await page.mouse.click(box.x + 40, box.y + 64 * 6)
   await expect(scheduleForm(page)).toHaveCount(1)
 })
+
+test('no computador (mouse) a dica de arrastar com o dedo não aparece', async ({ page }) => {
+  await expect(page.getByTestId('agenda-touch-hint')).toBeHidden()
+})

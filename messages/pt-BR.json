@@ -2892,6 +2892,7 @@
       "cancel": "Manter onde estava",
       "moved": "Atendimento remarcado."
     },
+    "touchHint": "Segure e arraste para mover",
     "keyboard": {
       "grid": "Grade de horários. Setas escolhem o horário; Enter agenda ou abre; Espaço pega o atendimento para mover; Esc cancela.",
       "free": "{time}, {column}: livre",

@@ -159,3 +159,9 @@ test('dedo que treme 10 px ao segurar (aparelho lento) ainda arrasta', async ({ 
   await expect(page.getByTestId('agenda-notice')).toHaveText(ptPT.agenda.move.moved)
   expect(await startsAt()).toBe('2027-03-15T13:00:00.000Z')
 })
+
+test('no celular a grade diz "Segure e arraste para mover"', async ({ page }) => {
+  const hint = page.getByTestId('agenda-touch-hint')
+  await expect(hint).toBeVisible()
+  await expect(hint).toHaveText(ptPT.agenda.touchHint)
+})

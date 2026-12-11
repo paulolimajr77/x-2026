@@ -2892,6 +2892,7 @@
       "cancel": "Manter onde estava",
       "moved": "Marcação reagendada."
     },
+    "touchHint": "Segure e arraste para mover",
     "keyboard": {
       "grid": "Grelha de horários. As setas escolhem o horário; Enter marca ou abre; Espaço pega na marcação para a mover; Esc cancela.",
       "free": "{time}, {column}: livre",
