@@ -14,7 +14,7 @@ const TXT = {
   off: 'Desligado, segue o horário da clínica',
   notAttend: 'Não atende',
   add: '+ Adicionar período',
-  save: 'Salvar horário',
+  save: 'Guardar horário',
   confirmOff: (name: string) =>
     `${name} volta a seguir o horário da clínica. Marcações já feitas não mudam.`,
   cancel: 'Cancelar',

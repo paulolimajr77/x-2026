@@ -2107,7 +2107,7 @@
       "noPackages": "Nenhum pacote ativo",
       "openValue": "{value} em aberto",
       "overdueBadge": "Vencido",
-      "parcels": "{count, plural, one {# parcela} other {# parcelas}}",
+      "parcels": "{count, plural, one {# parcela vencida} other {# parcelas vencidas}}",
       "nothingOverdue": "Nada vencido",
       "nextWith": "{service} com {professional}",
       "visitOn": "em {date}",
@@ -2143,7 +2143,8 @@
         "deleteAction": "Excluir",
         "cancelConfirm": "Desmarcar {count} marcações?",
         "cancelAction": "Desmarcar"
-      }
+      },
+      "status_pending_payment": "Aguardando pagamento"
     },
     "return": {
       "breadcrumb": "Atendimento / Pacientes / Precisam de retorno",
