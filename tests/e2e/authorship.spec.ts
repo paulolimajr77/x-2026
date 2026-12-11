@@ -131,7 +131,7 @@ test('agendar avulso: o painel mostra "Agendado por" e o responsável é quem ag
     await expect(side).toBeVisible({ timeout: 2000 })
   }).toPass()
   const booked = side.getByTestId('appointment-booked-by')
-  await expect(booked).toContainText(L.bookedBy)
+  await expect(booked.locator('xpath=ancestor::div[1]')).toContainText(L.bookedBy)
   await expect(booked).toContainText(ADMIN.fullName)
   await expect(booked).toContainText(' · ')
   await expect(booked).toContainText(/\d{2}:\d{2}/)
@@ -197,13 +197,13 @@ test('lista de Vendas: coluna "Registrado por" no computador e a mesma informaç
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
-test('ficha do paciente: "Cadastrado por <nome> em <dia>"', async ({ page }) => {
+test('ficha do paciente: "Registado por <nome> em <dia>"', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await login(page)
   await page.goto(`/pacientes/${PATIENT}`)
   const by = page.getByTestId('record-facts').getByTestId('record-created-by')
   await expect(by).toBeVisible()
-  await expect(by).toContainText('Cadastrado por')
+  await expect(by).toContainText('Registado por')
   await expect(by).toContainText(ADMIN.fullName)
   await expect(by).toContainText(/ em \d{2}\/\d{2}\/\d{4}/)
 })

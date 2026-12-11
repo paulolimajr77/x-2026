@@ -2018,7 +2018,7 @@
       "dependentOf": "Dependente de",
       "dependentName": "{name} (dependente)",
       "createdByLabel": "Registo",
-      "createdBy": "Cadastrado por {name} em {date}",
+      "createdBy": "Registado por {name} em {date}",
       "todayAt": "Hoje, {time}",
       "tomorrowAt": "Amanhã, {time}",
       "packageOf": "Pacote {position} de {quantity}",
