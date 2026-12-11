@@ -340,7 +340,8 @@ test('eliminar uma marcação Realizada pede o motivo e o grava no registro', as
   await confirm.click()
   await expect(page.getByTestId('side-panel')).toHaveCount(0)
   expect(await rowOf(20)).toEqual([])
-  expect(await deleteLog()).toEqual([{ note: 'Lançada por engano' }])
+  // O registro de rodadas antigas (limpeza do afterAll, como postgres, sem motivo) pode estar junto.
+  expect(await deleteLog()).toContainEqual({ note: 'Lançada por engano' })
 })
 
 test('eliminar uma marcação Agendada não pede motivo', async ({ page }) => {
