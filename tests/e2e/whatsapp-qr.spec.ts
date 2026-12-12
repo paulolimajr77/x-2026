@@ -1,6 +1,7 @@
 // WhatsApp por QR code (2.2) contra o Supabase LOCAL, com um WAHA de mentira em 127.0.0.1.
 // app.waha_servers é global: só este arquivo grava nela e apaga o que gravou. Telefones fictícios.
 import { expect, test, type Page } from '@playwright/test'
+import ptBR from '../../messages/pt-BR.json' with { type: 'json' }
 import { startWahaFake } from '../fixtures/waha-fake'
 import { confirmModal } from './helpers/confirm'
 import { db } from './helpers/db'
@@ -117,6 +118,16 @@ test('plataforma cadastra o servidor WAHA', async ({ page }) => {
   await page.getByTestId('waha-server-save').click()
   const row = page.getByTestId('waha-server-row').filter({ hasText: SERVER })
   await expect(row).toContainText('7788')
+
+  // Exigir assinatura num servidor salvo: só pelo cartão, e nada grava antes de confirmar.
+  const signs = row.getByRole('switch', { name: ptBR.adminWaha.signsCard })
+  await signs.click()
+  await page.getByTestId('confirm-dialog').getByRole('button', { name: ptBR.shell.cancel }).click()
+  await expect(signs).not.toBeChecked()
+  await row.getByTestId('waha-server-menu').click()
+  await page.getByRole('menuitem', { name: ptBR.adminWaha.edit }).click()
+  await expect(page.getByTestId('waha-server-name')).toHaveValue(SERVER)
+  await expect(page.getByTestId('waha-server-signs')).toHaveCount(0)
   await page.reload()
   expect(await page.content()).not.toContain(API_KEY)
 

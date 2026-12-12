@@ -122,11 +122,18 @@ export function ServerForm({
               defaultValue: server?.maxSessions ?? DEFAULT_MAX,
             })}
           </div>
-          {/* Ligar e desligar um servidor salvo é pelo interruptor do cartão, que pede confirmação. */}
-          {server
-            ? server.enabled && <input type="hidden" name="enabled" value="on" />
-            : check('enabled', true)}
-          {check('signs', server?.signs ?? false, 'waha-server-signs')}
+          {/* Num servidor salvo, os dois são pelo interruptor do cartão, que pede confirmação. */}
+          {server ? (
+            <>
+              {server.enabled && <input type="hidden" name="enabled" value="on" />}
+              {server.signs && <input type="hidden" name="signs" value="on" />}
+            </>
+          ) : (
+            <>
+              {check('enabled', true)}
+              {check('signs', false, 'waha-server-signs')}
+            </>
+          )}
           <TestResult {...connection} />
           <div className="flex flex-wrap justify-end gap-2">
             <Button
