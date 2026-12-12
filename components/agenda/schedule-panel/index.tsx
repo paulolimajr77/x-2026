@@ -308,7 +308,10 @@ export function SchedulePanel({
         actionLabel={canForce ? t('submitAnyway') : t('submit')}
         actionFormId={formId}
         actionDisabled={
-          pending || loadingCharges || bookingBlocks(options.booking, chargeKind, bookingChoice)
+          pending ||
+          loadingCharges ||
+          issues.includes('professional_off') ||
+          bookingBlocks(options.booking, chargeKind, bookingChoice)
         }
       >
         <form

@@ -164,6 +164,15 @@ test('parcela de venda: valor só leitura, aviso, "Ver venda" e sem eliminar', a
   const panel = page.getByTestId('side-panel')
   await expect(panel.locator('input[name="amount"]')).not.toBeEditable()
   await expect(panel).toContainText(f.panel.saleLocked)
+  // Aparência e acessibilidade de campo travado: readonly, aria-readonly, fundo apagado e ajuda ligada.
+  const amount = panel.locator('input[name="amount"]')
+  await expect(amount).toHaveAttribute('readonly', '')
+  await expect(amount).toHaveAttribute('aria-readonly', 'true')
+  await expect(amount).toHaveClass(/bg-muted/)
+  const describedBy = await amount.getAttribute('aria-describedby')
+  expect(describedBy).toBeTruthy()
+  const help = panel.locator(`[id="${describedBy!.split(' ')[0]}"]`)
+  await expect(help).toContainText(f.panel.saleLocked)
   expect(Number((await stored(E_SALE)).amount_cents)).toBe(3000)
 })
 

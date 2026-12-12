@@ -221,8 +221,8 @@ test('Nova venda de pacote: só os chips dos packs, sem desconto, total 500,00 �
   await page.setViewportSize({ width: 1440, height: 900 })
   await login(page)
   const p = await openNewSale(page)
-  // Dica "só avulso": aparece sem serviço escolhido, com o texto novo, e some ao escolher.
-  await expect(p.getByText(T.singleOnlyHint)).toBeVisible()
+  // Serviço "só avulso" sai da lista: a dica deixou de existir, antes e depois de escolher.
+  await expect(p.getByText(T.singleOnlyHint)).toHaveCount(0)
   await p.getByLabel(s.service, { exact: true }).selectOption({ label: 'Pilates 6' })
   await expect(p.getByText(T.singleOnlyHint)).toHaveCount(0)
 

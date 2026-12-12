@@ -358,6 +358,9 @@ test('arrastar fora do prazo pergunta quem pediu; "Paciente" cria a nova marcaç
   const confirm = dialog.getByTestId('reschedule-confirm')
   await expect(confirm).toBeDisabled()
   await requester(dialog, 'patient').click()
+  // A frase da cobrança traz a hora das duas marcações (09:00 → 11:00, no fuso de Lisboa).
+  await expect(dialog).toContainText('às 09:00')
+  await expect(dialog).toContainText('às 11:00')
   await expect(confirm).toHaveText(late.rescheduleLate)
   // A original vira desmarcada: pede o motivo.
   await expect(confirm).toBeDisabled()

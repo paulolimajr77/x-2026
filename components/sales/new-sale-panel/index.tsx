@@ -424,7 +424,6 @@ export function NewSalePanel({
             createdName={createdName}
             services={services}
             serviceId={serviceId}
-            hasService={service !== null}
             onService={chooseService}
           />
 
