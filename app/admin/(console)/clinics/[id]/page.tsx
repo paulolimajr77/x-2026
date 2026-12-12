@@ -50,6 +50,7 @@ const ADMIN_ERRORS = [
   'emailNotConfigured',
   'invalidMaxUsers',
   'belowCurrentUsage',
+  'invalidMaxChannels',
   'generic',
 ]
 

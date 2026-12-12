@@ -10,6 +10,7 @@ import {
   createWithFreeSlug,
   newClinicSchema,
   readAllowance,
+  readMaxChannels,
   readNewClinicAi,
   slugify,
 } from '@/lib/admin/clinic-form'
@@ -46,6 +47,7 @@ const KNOWN_ERRORS: Record<string, string> = {
   invalid_allowance: 'invalidAllowance',
   invalid_max_users: 'invalidMaxUsers',
   below_current_usage: 'belowCurrentUsage',
+  invalid_max_channels: 'invalidMaxChannels',
 }
 
 const errorKey = (message: string | undefined) => KNOWN_ERRORS[message ?? ''] ?? 'generic'
@@ -166,6 +168,9 @@ export async function createClinic(_prev: AdminFormState, fd: FormData): Promise
   // Cota escrita errado: recusa antes de criar qualquer coisa.
   const ai = readNewClinicAi(fd)
   if ('error' in ai) return { error: ai.error }
+  // Sem o campo vale o padrão do banco (1).
+  const maxChannels = fd.has('maxChannels') ? readMaxChannels(text(fd, 'maxChannels')) : 1
+  if (maxChannels === null) return { error: 'invalidMaxChannels' }
 
   // E-mail que já tem conta não pode receber o convite: recusa ANTES de criar a clínica.
   const account = await client.rpc('platform_email_has_account', { p_email: input.adminEmail })
@@ -185,10 +190,20 @@ export async function createClinic(_prev: AdminFormState, fd: FormData): Promise
   if (error || typeof data !== 'string') return createFailure(error)
 
   const aiError = await saveNewClinicAi(client, data, ai)
+  let channelsError: 'invalidMaxChannels' | null = null
+  if (maxChannels !== 1) {
+    const res = await client.rpc('platform_set_max_channels', { p_org: data, p_max: maxChannels })
+    if (res.error) {
+      logError(new Error(`createClinic canais: ${res.error.code ?? ''} ${res.error.message}`), {
+        route: 'admin.createClinic',
+      })
+      channelsError = 'invalidMaxChannels'
+    }
+  }
   const inviteError = await inviteFirstAdmin(client, data, input.adminEmail)
   revalidatePath('/admin', 'layout')
-  // A clínica já existe; o que falhou depois (IA, convite) a tela dela mostra e deixa refazer.
-  const errors = [aiError, inviteError].filter((e): e is string => e !== null)
+  // A clínica já existe; o que falhou depois (IA, limite, convite) a tela dela mostra e deixa refazer.
+  const errors = [aiError, channelsError, inviteError].filter((e): e is string => e !== null)
   const query = errors.map((e) => `erro=${e}`).join('&')
   redirect(`/admin/clinics/${data}${query ? `?${query}` : ''}`)
 }
@@ -267,6 +282,18 @@ export async function setMaxUsers(orgId: string, fd: FormData): Promise<AdminFor
     p_org: orgId,
     p_max: Number(max.data),
   })
+  if (error) return { error: errorKey(error.message) }
+  revalidatePath(`/admin/clinics/${orgId}`)
+  return { error: null }
+}
+
+/** Máximo de números de WhatsApp do plano da clínica. O banco confere tudo de novo. */
+export async function setMaxChannels(orgId: string, fd: FormData): Promise<AdminFormState> {
+  const client = await db()
+  if (!z.uuid().safeParse(orgId).success) return { error: 'generic' }
+  const max = readMaxChannels(text(fd, 'maxChannels'))
+  if (max === null) return { error: 'invalidMaxChannels' }
+  const { error } = await client.rpc('platform_set_max_channels', { p_org: orgId, p_max: max })
   if (error) return { error: errorKey(error.message) }
   revalidatePath(`/admin/clinics/${orgId}`)
   return { error: null }

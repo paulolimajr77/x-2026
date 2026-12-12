@@ -439,6 +439,45 @@ export type Database = {
           },
         ]
       }
+      channel_pauses: {
+        Row: {
+          cancelled_at: string | null
+          created_at: string
+          created_by: string | null
+          ends_at: string
+          id: string
+          organization_id: string
+          starts_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          cancelled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          ends_at: string
+          id?: string
+          organization_id: string
+          starts_at: string
+        }
+        Update: {
+          cancelled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string
+          id?: string
+          organization_id?: string
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'channel_pauses_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       channels: {
         Row: {
           ai_test_mode: boolean
@@ -1433,6 +1472,7 @@ export type Database = {
           currency_locked_at: string | null
           id: string
           locale: string
+          max_channels: number
           max_users: number
           name: string
           slug: string
@@ -1448,6 +1488,7 @@ export type Database = {
           currency_locked_at?: string | null
           id?: string
           locale: string
+          max_channels?: number
           max_users?: number
           name: string
           slug: string
@@ -1462,6 +1503,7 @@ export type Database = {
           currency_locked_at?: string | null
           id?: string
           locale?: string
+          max_channels?: number
           max_users?: number
           name?: string
           slug?: string
@@ -2662,6 +2704,7 @@ export type Database = {
         }
         Returns: number
       }
+      cancel_channel_pause: { Args: { p_org: string; p_pause_id: string }; Returns: undefined }
       cancel_sale: {
         Args: { p_org: string; p_reason: string; p_sale_id: string }
         Returns: undefined
@@ -3037,6 +3080,13 @@ export type Database = {
           base_url: string
         }[]
       }
+      platform_channel_usage: {
+        Args: { p_org: string }
+        Returns: {
+          max: number
+          used: number
+        }[]
+      }
       platform_check_invite: { Args: { p_org: string }; Returns: undefined }
       platform_clinic_counts: {
         Args: Record<PropertyKey, never>
@@ -3192,6 +3242,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      platform_set_max_channels: { Args: { p_max: number; p_org: string }; Returns: undefined }
       platform_set_max_users: { Args: { p_max: number; p_org: string }; Returns: undefined }
       platform_set_module: {
         Args: { p_allowance_cents: number; p_enabled: boolean; p_key: string; p_org: string }
@@ -3432,6 +3483,10 @@ export type Database = {
         }
         Returns: string
       }
+      schedule_channel_pause: {
+        Args: { p_ends_at: string; p_org: string; p_starts_at: string }
+        Returns: string
+      }
       search_patient_labels: {
         Args: { p_limit?: number; p_only_holders?: boolean; p_org: string; p_query: string }
         Returns: {
@@ -3494,6 +3549,10 @@ export type Database = {
       set_cancel_deadline: { Args: { p_hours: number; p_org: string }; Returns: undefined }
       set_channel_paused: {
         Args: { p_channel_id: string; p_org: string; p_paused: boolean }
+        Returns: undefined
+      }
+      set_channel_protection: {
+        Args: { p_channel_id: string; p_org: string; p_protection: Json }
         Returns: undefined
       }
       set_channel_secret: {
@@ -3584,6 +3643,7 @@ export type Database = {
         Args: { p_blocks: Json; p_org: string; p_series?: string }
         Returns: number
       }
+      waha_available: { Args: Record<PropertyKey, never>; Returns: boolean }
       waha_channel_runtime: {
         Args: { p_channel_id: string }
         Returns: {
@@ -3592,6 +3652,13 @@ export type Database = {
           organization_id: string
           server_id: string
           session: string
+        }[]
+      }
+      waha_server_runtime: {
+        Args: { p_server_id: string }
+        Returns: {
+          api_key_ciphertext: string
+          base_url: string
         }[]
       }
       waha_webhook_context: {

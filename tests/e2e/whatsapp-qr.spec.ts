@@ -76,6 +76,32 @@ const counts = async () =>
     )
   )[0]
 
+// Aqui porque este arquivo é o dono de app.waha_servers: antes do cadastro não há servidor nenhum.
+test('sem servidor, /admin/waha mostra os passos e o formulário já vem preenchido', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  await ensurePlatformAdmin(PLATFORM_ID, PLATFORM_EMAIL)
+  await platformLoginWithMfa(page, PLATFORM_ID, PLATFORM_EMAIL)
+  await page.goto('/admin/waha')
+  await expect(page.getByTestId('waha-steps')).toBeVisible({ timeout: 60_000 })
+  await page.getByTestId('waha-new').click()
+  await expect(page.getByTestId('waha-server-name')).toHaveValue('Servidor 1')
+  await expect(page.getByTestId('waha-server-url')).toHaveValue('http://clinic-ai-waha:3000')
+  await expect(page.getByTestId('waha-server-max')).toHaveValue('20')
+  await expect(page.getByTestId('waha-server-key')).toHaveValue('')
+  for (const width of [1440, 834, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(page.getByTestId('waha-steps')).toBeVisible()
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+      `${width}px`,
+    ).toBeLessThanOrEqual(0)
+  }
+})
+
 test('plataforma cadastra o servidor WAHA', async ({ page }) => {
   test.setTimeout(180_000)
   await ensurePlatformAdmin(PLATFORM_ID, PLATFORM_EMAIL)
@@ -83,6 +109,7 @@ test('plataforma cadastra o servidor WAHA', async ({ page }) => {
   await page.getByTestId('admin-nav-waha').click()
   await expect(page).toHaveURL(/\/admin\/waha$/, { timeout: 60_000 })
 
+  await page.getByTestId('waha-new').click()
   await page.getByTestId('waha-server-name').fill(SERVER)
   await page.getByTestId('waha-server-url').fill(waha.url)
   await page.getByTestId('waha-server-key').fill(API_KEY)
@@ -109,6 +136,7 @@ test('admin conecta por QR, recebe mensagens e desconecta', async ({ page, baseU
 
   await page.getByTestId('connect-whatsapp').click()
   await page.getByTestId('connect-qr').click()
+  await page.getByTestId('connect-continue').click()
   // O contrato não dá testid ao campo do nome: este é o que o teste pede.
   await page.getByTestId('channel-name').fill(CHANNEL)
   await expect(page.getByTestId('connect-submit')).toBeDisabled()
@@ -193,10 +221,10 @@ test('profissional sem permissão recebe 404', async ({ page }) => {
   expect((await page.goto(URL_PATH))?.status()).toBe(404)
 })
 
-test('clínica sem módulo de canal não vê o item nem a tela', async ({ page }) => {
+test('clínica sem nenhum módulo vê o item e a tela de Canais', async ({ page }) => {
   test.setTimeout(120_000)
   await login(page, NO_MODULE.email)
-  await expect(page.getByTestId('sidebar-desktop').getByTestId('nav-home')).toBeVisible()
-  await expect(page.getByTestId('nav-channels')).toHaveCount(0)
-  expect((await page.goto(URL_PATH))?.status()).toBe(404)
+  await expect(page.getByTestId('sidebar-desktop').getByTestId('nav-channels')).toBeVisible()
+  expect((await page.goto(URL_PATH))?.status()).toBe(200)
+  await expect(page.getByTestId('connect-whatsapp')).toBeVisible()
 })

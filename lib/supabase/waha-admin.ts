@@ -28,6 +28,19 @@ export async function loadWahaRuntime(channelId: string) {
   }
 }
 
+/** Endereço e chave GRAVADOS de um servidor (tela da plataforma, depois de requirePlatformAdmin). */
+export async function loadWahaServerRuntime(serverId: string) {
+  const rows = check(
+    await createSupabaseAdminClient().rpc('waha_server_runtime', { p_server_id: serverId }),
+  )
+  const row = rows?.[0]
+  if (!row) return null
+  return {
+    baseUrl: row.base_url,
+    apiKey: decryptSecret(row.api_key_ciphertext, masterKey(), `waha:${serverId}`),
+  }
+}
+
 export async function saveChannelSecret(channelId: string, orgId: string, plain: string) {
   check(
     await createSupabaseAdminClient().rpc('set_channel_secret', {

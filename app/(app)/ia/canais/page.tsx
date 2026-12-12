@@ -2,26 +2,21 @@ import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { ChannelsList } from '@/components/channels/ChannelsList'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
-import { getActiveOrg, getMyPermissions, hasModule } from '@/lib/auth/guards'
+import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { formatInstant } from '@/lib/dates'
-import { NAV, neededModules, visibleNav } from '@/lib/nav'
+import { NAV, visibleNav } from '@/lib/nav'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
-// Canais (2.2). Mesma regra do item do menu (permissão + um dos módulos); o banco confere de novo.
+// Canais (2.2). Mesma regra do item do menu (só permissão, sem módulo); o banco confere de novo.
 export default async function ChannelsPage() {
   const org = await getActiveOrg()
   if (!org) notFound()
-  const item = NAV.filter((i) => i.key === 'channels')
-  const modules = neededModules(item)
-  const [grants, enabled] = await Promise.all([
-    getMyPermissions(),
-    Promise.all(modules.map((m) => hasModule(m))),
-  ])
+  const grants = await getMyPermissions()
   const visible = visibleNav(
-    item,
+    NAV.filter((i) => i.key === 'channels'),
     (k) => grants.has(k),
-    (m) => enabled[modules.indexOf(m)] === true,
+    () => false,
   )
   if (visible.length === 0) notFound()
 

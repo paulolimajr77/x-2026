@@ -92,6 +92,12 @@ export function readAllowance(
   return cents === null ? { error: 'invalidAllowance' } : { cents }
 }
 
+/** Máximo de números de WhatsApp do plano (1 a 50); null = inválido. */
+export function readMaxChannels(raw: string): number | null {
+  const max = /^\d{1,2}$/.test(raw) ? Number(raw) : 0
+  return max >= 1 && max <= 50 ? max : null
+}
+
 /**
  * A seção "Inteligência artificial" da nova clínica: módulos de IA marcados e a cota única.
  * Sem módulo marcado o campo da cota nem aparece na tela: o que vier nele é ignorado.

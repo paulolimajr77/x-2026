@@ -595,7 +595,8 @@
       "rateLimited": "Demasiados convites para este e-mail. Tente novamente dentro de uma hora.",
       "emailNotConfigured": "O convite foi criado, mas o e-mail não saiu: configure o e-mail da plataforma em E-mail e reenvie.",
       "invalidMaxUsers": "Informe um número inteiro de 1 a 500.",
-      "belowCurrentUsage": "O máximo não pode ficar abaixo de quem já está na equipa. Inative alguém antes.",
+      "belowCurrentUsage": "O limite não pode ficar abaixo do que já está em uso. Antes, inative alguém da equipa ou desligue um número.",
+      "invalidMaxChannels": "Informe um número inteiro de 1 a 50.",
       "notSaved": "Não foi possível guardar. Verifique a ligação e tente de novo; se continuar, atualize a página."
     },
     "platform": "Plataforma",
@@ -4101,7 +4102,7 @@
     "sourceEnv": "Origem: ficheiro do servidor"
   },
   "whatsappChannels": {
-    "breadcrumb": "IA / Canais",
+    "breadcrumb": "Atendimento / Canais",
     "title": "Canais",
     "subtitle": "Os números de WhatsApp por onde a clínica conversa.",
     "connect": "Ligar WhatsApp",
@@ -4167,7 +4168,11 @@
     "errors": {
       "forbidden": "Não tem permissão para isso.",
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
-      "moduleOff": "Nenhum módulo que usa canais está ligado na clínica.",
+      "channel_limit_reached": "O seu plano já está no limite de números. Fale com o suporte para ligar mais.",
+      "invalid_protection": "Confira os valores da proteção de envio.",
+      "invalid_pause": "Confira as datas: o fim tem de ser depois do início e no futuro.",
+      "pause_not_found": "Essa pausa já não existe. Recarregue a página.",
+      "channel_not_found": "Este canal já não existe. Recarregue a página.",
       "noCapacity": "Não há vaga para um novo número agora. Fale com o suporte.",
       "wahaUnreachable": "Não foi possível falar com o servidor do WhatsApp. Tente de novo em instantes.",
       "sessionLost": "A sessão deste número já não existe. Desligue o canal e ligue de novo.",
@@ -4207,6 +4212,8 @@
       "invalidKey": "Chave inválida.",
       "invalidMax": "Informe um número de 1 a 500.",
       "encryptionKey": "A cifra das chaves não está disponível no servidor. Fale com o suporte.",
+      "keyRefused": "O servidor responde, mas recusou a chave.",
+      "noAnswer": "O servidor não responde.",
       "generic": "Não foi possível concluir agora. Tente novamente."
     }
   }

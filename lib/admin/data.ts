@@ -69,3 +69,9 @@ export async function getClinicUsage(id: string): Promise<ClinicUsage> {
   const rows = await rpc<ClinicUsage[]>('platform_clinic_usage', { p_org: id })
   return rows[0] ?? { used: 0, max: 0 }
 }
+
+/** Números de WhatsApp não desligados e o máximo do plano. */
+export async function getChannelUsage(id: string): Promise<ClinicUsage> {
+  const rows = await rpc<ClinicUsage[]>('platform_channel_usage', { p_org: id })
+  return rows[0] ?? { used: 0, max: 0 }
+}

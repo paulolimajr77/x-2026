@@ -6,7 +6,9 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { asPlatform } from '@/lib/admin/platform-action'
 import { encryptSecret } from '@/lib/crypto/aes-gcm'
+import { createWahaClient, WahaError } from '@/lib/channels/waha-client'
 import { logError } from '@/lib/observability/log-error'
+import { loadWahaServerRuntime } from '@/lib/supabase/waha-admin'
 
 export type WahaActionResult = { ok: boolean; error?: string }
 
@@ -72,6 +74,32 @@ export async function saveWahaServer(_prev: unknown, fd: FormData) {
       p_signs: data.signs === 'on',
     })
     return finish(error)
+  })
+}
+
+const testSchema = serverSchema.pick({ id: true, baseUrl: true, apiKey: true })
+
+/**
+ * "Testar ligação". Chave digitada vai para o endereço digitado; sem ela, testa o servidor salvo
+ * com o endereço e a chave GRAVADOS. A chave gravada nunca vai para endereço digitado.
+ */
+export async function testWahaServer(_prev: unknown, fd: FormData) {
+  return asPlatform(testSchema.safeParse(Object.fromEntries(fd)), async (data) => {
+    let server: { baseUrl: string; apiKey: string } | null = null
+    try {
+      if (data.apiKey) server = data
+      else if (data.id) server = await loadWahaServerRuntime(data.id)
+    } catch {
+      return fail('generic')
+    }
+    if (!server) return fail('keyRequired')
+    try {
+      await createWahaClient(server).ping()
+      return { ok: true }
+    } catch (error) {
+      const code = error instanceof WahaError ? error.code : ''
+      return fail(/^waha_http_40[13]$/.test(code) ? 'keyRefused' : 'noAnswer')
+    }
   })
 }
 
