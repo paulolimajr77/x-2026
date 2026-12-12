@@ -50,7 +50,9 @@ select is(
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.proname like 'platform\_%'
       and (has_function_privilege('anon', p.oid, 'EXECUTE')
-           or not has_function_privilege('authenticated', p.oid, 'EXECUTE')
+           -- exceção: devolve o texto cifrado, é só do servidor (service_role); ver 510
+           or (p.proname <> 'platform_ai_credential_secret'
+               and not has_function_privilege('authenticated', p.oid, 'EXECUTE'))
            or not p.prosecdef)),
   null,
   'toda função public.platform_* é security definer, sem anon e com authenticated'

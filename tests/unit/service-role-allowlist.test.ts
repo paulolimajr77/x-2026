@@ -15,6 +15,8 @@ const ALLOWED: Record<string, string> = {
   'lib/auth/recover.ts': 'recuperação de senha, sem sessão',
   'lib/email/settings.ts': 'segredo do e-mail da plataforma, lido só pelo servidor',
   'lib/supabase/admin.ts': 'a fábrica do cliente service_role',
+  'lib/supabase/ai-secrets.ts':
+    'leitura da chave de IA cifrada (2.6): só as duas funções de segredo',
   'lib/supabase/channels-admin.ts': 'banco de canais do webhook (2.1)',
   'lib/supabase/intake-link.ts': 'link público do paciente: três funções pelo hash do token',
   'lib/team/actions.ts': 'convite de equipe no Auth',

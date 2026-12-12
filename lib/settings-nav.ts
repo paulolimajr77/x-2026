@@ -1,5 +1,7 @@
 // Menu interno de Configurações (doc 12 §35). O grupo "Modelos" só ganha itens nas Ondas 2 e 3.
 // Esconder o item é só conforto: cada página confere de novo no servidor e o banco aplica a RLS.
+import { AI_MODULES } from '@/lib/ai/currency'
+import type { ModuleKey } from '@/lib/modules/catalog'
 import { visibleNav, type NavItem } from '@/lib/nav'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 
@@ -14,6 +16,8 @@ export type SettingsNavItem = {
   permission: NavItem['permission'] & {}
   /** Só o Administrador(a) da clínica vê o item (a permissão não vale: fica só no tipo). */
   adminOnly?: true
+  /** Só com o módulo na clínica: basta UM. */
+  modules?: readonly ModuleKey[]
   group: SettingsNavGroup
 }
 
@@ -72,6 +76,14 @@ export const SETTINGS_NAV: readonly SettingsNavItem[] = [
     group: 'clinic',
   },
   {
+    key: 'ai',
+    href: '/configuracoes/ia',
+    labelKey: 'settingsNav.ai',
+    permission: 'ai_channels.agents_view',
+    modules: AI_MODULES,
+    group: 'clinic',
+  },
+  {
     key: 'appearance',
     href: '/configuracoes/aparencia',
     labelKey: 'settingsNav.appearance',
@@ -92,9 +104,12 @@ export const SETTINGS_NAV: readonly SettingsNavItem[] = [
 export function visibleSettingsGroups(
   can: (key: PermissionKey) => boolean,
   isAdmin = false,
+  has: (module: ModuleKey) => boolean = () => false,
 ): { group: SettingsNavGroup; items: SettingsNavItem[] }[] {
-  const shown = SETTINGS_NAV.filter((item) =>
-    item.adminOnly ? isAdmin : visibleNav([item], can, () => true).length > 0,
+  const shown = SETTINGS_NAV.filter(
+    (item) =>
+      (!item.modules || item.modules.some(has)) &&
+      (item.adminOnly ? isAdmin : visibleNav([item], can, () => true).length > 0),
   )
   return SETTINGS_GROUPS.map((group) => ({
     group,
@@ -119,10 +134,12 @@ export type SettingsMenuItem = Omit<SettingsNavItem, 'permission'>
 export function settingsMenuGroups(
   can: (key: PermissionKey) => boolean,
   isAdmin = false,
+  has?: (module: ModuleKey) => boolean,
 ): { group: SettingsNavGroup; items: SettingsMenuItem[] }[] {
   const groups: { group: SettingsNavGroup; items: SettingsMenuItem[] }[] = visibleSettingsGroups(
     can,
     isAdmin,
+    has,
   )
   if (groups.length === 0) return []
   let account = groups.find((g) => g.group === 'account')

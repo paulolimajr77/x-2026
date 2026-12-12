@@ -49,6 +49,11 @@ export default defineConfig({
       // O CI sobe o app com `pnpm start` (NODE_ENV=production): sem isto o modo log é recusado.
       EMAIL_ALLOW_LOG_IN_PRODUCTION: '1',
       EMAIL_OUTBOX_FILE: process.env.EMAIL_OUTBOX_FILE ?? DEFAULT_OUTBOX_FILE,
+      // IA de mentira: "Testar" não sai pela internet; só passa chave que começa com "chave-ok".
+      AI_TRANSPORT: 'fake',
+      // Chave FALSA: só para a tela mostrar a reserva do arquivo do servidor.
+      OPENAI_API_KEY: 'reserva-falsa-dos-testes',
+      AI_ALLOW_FAKE_IN_PRODUCTION: '1',
       // Contatos FALSOS de "Ajuda e suporte", só dos testes.
       SUPPORT_EMAIL: 'suporte@teste.local',
       SUPPORT_WHATSAPP: '+351 912 000 000',

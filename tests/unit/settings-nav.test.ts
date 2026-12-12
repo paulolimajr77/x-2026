@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { ModuleKey } from '@/lib/modules/catalog'
 import { PERMISSIONS, type PermissionKey } from '@/lib/permissions/catalog'
 import {
   SETTINGS_GROUPS,
@@ -9,6 +10,7 @@ import {
 import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
 
+const AI: ModuleKey[] = ['ai_agent', 'internal_assistant', 'ai_records']
 const all = () => true
 const none = () => false
 const flat = (g: ReturnType<typeof settingsMenuGroups>) =>
@@ -91,6 +93,36 @@ describe('menu de Configurações', () => {
 
   it('sem nenhuma permissão de Configurações não há submenu (chega-se pelo menu do usuário)', () => {
     expect(settingsMenuGroups(none)).toEqual([])
+  })
+
+  it('"Inteligência artificial" some sem módulo de IA', () => {
+    expect(flat(visibleSettingsGroups(all, true))).not.toContain('ai')
+    expect(flat(visibleSettingsGroups(all, true, (m) => !AI.includes(m)))).not.toContain('ai')
+    expect(flat(settingsMenuGroups(all, true))).not.toContain('ai')
+  })
+
+  it.each(AI)('com o módulo %s o item aparece e os demais não mudam', (module) => {
+    const has = (m: ModuleKey) => m === module
+    const shown = flat(settingsMenuGroups(all, true, has))
+    expect(shown).toContain('ai')
+    expect(shown.filter((k) => k !== 'ai')).toEqual(flat(settingsMenuGroups(all, true)))
+    expect(flat(visibleSettingsGroups(all, true, has))).toContain('ai')
+  })
+
+  it('com módulo mas sem agents_view o item não aparece', () => {
+    const can = (k: PermissionKey) => k !== 'ai_channels.agents_view'
+    expect(flat(visibleSettingsGroups(can, true, () => true))).not.toContain('ai')
+  })
+
+  it('o item de IA é da Clínica, pede agents_view e um dos três módulos', () => {
+    const item = SETTINGS_NAV.find((i) => i.key === 'ai')
+    expect(item).toMatchObject({
+      href: '/configuracoes/ia',
+      labelKey: 'settingsNav.ai',
+      permission: 'ai_channels.agents_view',
+      group: 'clinic',
+    })
+    expect([...(item?.modules ?? [])].sort()).toEqual([...AI].sort())
   })
 
   it('rotas únicas, permissões no catálogo e texto nos dois idiomas', () => {

@@ -816,12 +816,13 @@ test('a administração tem a casca da plataforma, em pt-BR, e cabe no tablet e 
       'href',
       '/',
     )
-    // Só o que funciona: Painel, Clínicas e E-mail.
+    // Só o que funciona: Painel, Clínicas, E-mail e IA.
     const menu = page.getByTestId('sidebar-desktop')
     await expect(menu.getByRole('link')).toHaveText([
       ptBR.admin.dashboard,
       ptBR.admin.clinics,
       ptBR.adminEmail.nav,
+      ptBR.adminAi.nav,
     ])
 
     await menu.getByTestId('admin-nav-clinics').click()

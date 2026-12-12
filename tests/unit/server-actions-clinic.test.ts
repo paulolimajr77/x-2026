@@ -18,6 +18,7 @@ import * as agendaPanel from '@/lib/agenda/panel-actions'
 import * as agendaSale from '@/lib/agenda/sale-link-actions'
 import * as agendaSchedule from '@/lib/agenda/schedule-actions'
 import * as agendaView from '@/lib/agenda/view-actions'
+import * as ai from '@/lib/ai/actions'
 import * as blocks from '@/lib/agenda/block-actions'
 import * as statusReasons from '@/lib/agenda/status-reasons'
 import { saveAppearance } from '@/lib/appearance/actions'
@@ -156,6 +157,24 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     updateBlock: (o) => blocks.updateBlock(o, ID, ANY, form()),
     deleteBlock: (o) => blocks.deleteBlock(o, ID, 'one'),
   },
+  'lib/ai/actions.ts': {
+    saveAiCredential: (o) =>
+      ai.saveAiCredential(
+        o,
+        ANY,
+        form({ provider: 'openai', apiKey: 'chave-ok-1234567890', baseUrl: '', terms: 'on' }),
+      ),
+    setAiCredentialEnabled: (o) => ai.setAiCredentialEnabled(o, 'openai', false),
+    deleteAiCredential: (o) => ai.deleteAiCredential(o, 'openai'),
+    testAiCredential: (o) => ai.testAiCredential(o, 'openai'),
+    setAiPointModel: (o) =>
+      ai.setAiPointModel(
+        o,
+        ANY,
+        form({ point: 'attendance', provider: 'openai', model: 'modelo-teste' }),
+      ),
+    resetAiPointModel: (o) => ai.resetAiPointModel(o, 'attendance'),
+  },
   'lib/appearance/actions.ts': {
     saveAppearance: (o) => saveAppearance(o, ANY, appearanceForm()),
   },
@@ -293,6 +312,7 @@ const EXEMPT_FILES: Record<string, string> = {
   'lib/admin/mfa-actions.ts':
     '/admin/mfa: segundo fator do administrador da plataforma, sem clínica',
   'lib/email/actions.ts': '/admin/email: configuração da plataforma, sem clínica',
+  'lib/admin/ai-actions.ts': '/admin/ia: configuração da plataforma, sem clínica',
   'lib/auth/accept.ts': 'aceite do link de e-mail: a clínica vem do link e o banco confere',
   'lib/auth/actions.ts': 'entrar e sair: sem clínica',
   'lib/auth/invite.ts': 'senha do convidado: a clínica vem do link e o banco confere',
@@ -405,6 +425,7 @@ describe('formas de pagamento: sem a permissão nada é gravado', () => {
 describe('texto do aviso', () => {
   const NAMESPACES = [
     'agenda',
+    'aiSettings',
     'appearance',
     'clinicProfile',
     'finance',

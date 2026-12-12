@@ -49,7 +49,7 @@ select is_empty(
 -- 4. As tabelas desta tarefa existem (os testes acima não passam "por vazio").
 select tables_are(
   'public',
-  array['organizations', 'memberships', 'org_modules', 'permission_catalog', 'roles', 'role_permissions', 'platform_admins', 'clinic_profiles', 'rooms', 'business_hours', 'org_settings', 'clinic_holidays', 'services', 'service_package_tiers', 'service_plan_terms', 'service_packs', 'service_professionals', 'service_pack_prices', 'org_payment_methods', 'clinic_appearance', 'user_profiles', 'patients', 'lead_channels', 'insurances', 'appointments', 'finance_categories', 'finance_entries', 'sales', 'agenda_blocks', 'import_jobs', 'patient_contact_logs', 'appointment_status_reasons', 'sale_adjustments', 'patient_intake_links', 'professional_schedules', 'professional_hours', 'patient_consents', 'channels', 'contacts', 'conversations', 'messages', 'channel_events'],
+  array['organizations', 'memberships', 'org_modules', 'permission_catalog', 'roles', 'role_permissions', 'platform_admins', 'clinic_profiles', 'rooms', 'business_hours', 'org_settings', 'clinic_holidays', 'services', 'service_package_tiers', 'service_plan_terms', 'service_packs', 'service_professionals', 'service_pack_prices', 'org_payment_methods', 'clinic_appearance', 'user_profiles', 'patients', 'lead_channels', 'insurances', 'appointments', 'finance_categories', 'finance_entries', 'sales', 'agenda_blocks', 'import_jobs', 'patient_contact_logs', 'appointment_status_reasons', 'sale_adjustments', 'patient_intake_links', 'professional_schedules', 'professional_hours', 'patient_consents', 'channels', 'contacts', 'conversations', 'messages', 'channel_events', 'ai_credentials', 'ai_point_models'],
   'public tem exatamente as tabelas esperadas'
 );
 
@@ -90,6 +90,8 @@ select is_empty(
 -- sale_adjustments fica só com SELECT: quem grava é public.change_sale_professional (1.10d).
 -- patient_intake_links também: quem grava é public.create_intake_link e o envio pelo link (1.12);
 -- o isolamento entre clínicas dela e o que o envio grava na faturação estão no teste 290.
+-- ai_credentials e ai_point_models (2.6) ficam só com SELECT: quem grava são as funções de IA;
+-- o isolamento entre clínicas delas está no teste 510.
 -- app.sale_adjust_tokens (senha da troca, 1.10d) entra no teste de RLS do esquema app, sem grant.
 select is_empty(
   $$ select c.relname::text || ':' || p.priv

@@ -633,6 +633,7 @@
     "rooms": "Salas",
     "hours": "Horários e feriados",
     "payments": "Formas de pagamento",
+    "ai": "Inteligência artificial",
     "appearance": "Aparência",
     "import": "Importar dados",
     "openMenu": "Menu de configurações",
@@ -3913,6 +3914,26 @@
       "title": "Reativar motivo",
       "text": "O motivo «{name}» volta a aparecer ao marcar Falta ou Desmarcado.",
       "yes": "Reativar"
+    },
+    "aiPointReset": {
+      "title": "Voltar ao padrão?",
+      "text": "{point} deixa de usar o modelo escolhido pela clínica e volta ao padrão da plataforma.",
+      "yes": "Voltar ao padrão"
+    },
+    "aiDefaultRemove": {
+      "title": "Remover o padrão?",
+      "text": "As clínicas sem modelo próprio em {point} deixam de ter o padrão da plataforma.",
+      "yes": "Remover padrão"
+    },
+    "aiKeyOff": {
+      "title": "Desligar chave",
+      "text": "A chave de {name} continua salva, mas deixa de ser usada.",
+      "yes": "Desligar"
+    },
+    "aiKeyDelete": {
+      "title": "Excluir chave",
+      "text": "A chave de {name} será apagada. Para voltar a usar, será preciso digitar de novo.",
+      "yes": "Excluir"
     }
   },
   "statusReasons": {
@@ -3981,5 +4002,82 @@
       "invalid_data": "Não foi possível gravar esses dados. Confira o que preencheu ou fale com a clínica.",
       "generic": "Não foi possível enviar agora. Tente de novo."
     }
+  },
+  "aiSettings": {
+    "title": "Inteligência artificial",
+    "subtitle": "Chaves dos provedores e o modelo usado em cada função.",
+    "keysTitle": "Chaves próprias",
+    "keysHint": "Opcional. Depois de salva, a chave nunca volta a aparecer: só os 4 últimos caracteres.",
+    "pointsTitle": "Modelo de cada uso",
+    "pointsHint": "Sem escolha própria, vale o padrão da plataforma.",
+    "providers": {
+      "anthropic": "Anthropic",
+      "openai": "OpenAI",
+      "google": "Google",
+      "openrouter": "OpenRouter",
+      "deepseek": "DeepSeek",
+      "custom": "Próprio compatível com OpenAI"
+    },
+    "points": {
+      "attendance": "Atendimento",
+      "followup": "Follow-up",
+      "assistant": "Assistente interno",
+      "records": "Prontuário",
+      "classifier": "Classificação de conversas",
+      "embeddings": "Base de conhecimento"
+    },
+    "destination": "O texto vai para: {country}",
+    "countryUndeclared": "não declarado",
+    "apiKey": "Chave da API",
+    "apiKeyPlaceholder": "Cole a chave da API",
+    "replaceKey": "Substituir",
+    "keepKey": "Manter a chave atual",
+    "baseUrl": "Endereço do provedor",
+    "terms": "Confirmo que a clínica tem um contrato com este provedor que permite tratar dados de pacientes (texto provisório).",
+    "save": "Salvar",
+    "saved": "Salvo.",
+    "test": "Testar",
+    "tested": "Chave aceita pelo provedor.",
+    "on": "Ligada",
+    "off": "Desligada",
+    "turnOn": "Ligar",
+    "turnOff": "Desligar",
+    "delete": "Excluir",
+    "pointProvider": "Provedor",
+    "pointModel": "Modelo",
+    "reset": "Voltar ao padrão",
+    "usingOwn": "Chave própria",
+    "usingPlatform": "Padrão da plataforma",
+    "notConfigured": "Ainda não configurado",
+    "noOwnKey": "Para escolher o modelo, ligue antes uma chave própria.",
+    "errors": {
+      "forbidden": "Você não tem permissão para isto.",
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+      "keyRequired": "Digite a chave.",
+      "invalidKey": "Chave recusada.",
+      "invalidBaseUrl": "Endereço recusado. Use um endereço https público.",
+      "invalidModel": "Modelo inválido para este uso.",
+      "termsRequired": "Aceite o aviso de contrato para salvar a chave.",
+      "credentialInUse": "Esta chave está em uso. Volte esses usos ao padrão antes.",
+      "credentialDisabled": "Esta chave está desligada.",
+      "credentialNotFound": "Chave não encontrada. Recarregue a página.",
+      "moduleOff": "O módulo deste uso está desligado na clínica.",
+      "unreachable": "Não foi possível falar com o provedor. Tente de novo em instantes.",
+      "testLimit": "Muitos testes em uma hora. Tente mais tarde.",
+      "encryptionKey": "A cifra das chaves não está disponível no servidor. Fale com o suporte.",
+      "generic": "Não foi possível concluir agora. Tente novamente."
+    }
+  },
+  "adminAi": {
+    "nav": "IA",
+    "title": "IA da plataforma",
+    "description": "Chaves e modelos padrão usados pelas clínicas sem chave própria. As chaves ficam cifradas e nunca são exibidas por inteiro.",
+    "ptNotice": "Para clínica de Portugal, use um provedor com contrato de tratamento de dados, sem treino com os dados e, de preferência, com processamento na União Europeia.",
+    "keysTitle": "Chaves da plataforma",
+    "defaultsTitle": "Modelo padrão por uso",
+    "defaultsHint": "Sem provedor, o uso fica sem padrão.",
+    "noDefault": "Sem padrão",
+    "tested": "Chave aceita pelo provedor.",
+    "sourceEnv": "Origem: arquivo do servidor"
   }
 }

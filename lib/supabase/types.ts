@@ -20,6 +20,8 @@ type NullableArgs = {
   mark_outbound_result_by_external: 'p_error_code' // 20261212000100_channels_core.sql
   patient_list: 'p_query' // 20261208002200_patient_list_badges.sql:221
   platform_set_ai_allowance: 'p_cents' // 20261208000200_ai_allowance_usd.sql:32
+  platform_set_ai_credential: 'p_ciphertext' | 'p_last4' | 'p_base_url' // 20261212000300_ai_providers.sql (nulo = mantém a chave; endereço só no próprio)
+  platform_set_ai_point_default: 'p_provider' | 'p_model' // 20261212000300_ai_providers.sql (nulo remove o padrão)
   platform_set_email_settings: 'p_api_key_ciphertext' | 'p_api_key_last4' // 20261202000550_platform_email.sql:77-78
   platform_set_module: 'p_allowance_cents' // 20261201000500_platform_admin.sql:264
   record_channel_event: 'p_external_id' | 'p_error_code' // 20261212000100_channels_core.sql
@@ -29,6 +31,7 @@ type NullableArgs = {
     | 'p_requested_by'
     | 'p_waiver_note'
     | 'p_expected_updated_at' // 20261208003320_late_cancel.sql (nulo = não muda; sem pergunta fora da janela)
+  save_ai_credential: 'p_ciphertext' | 'p_last4' | 'p_base_url' // 20261212000300_ai_providers.sql (nulo = mantém a chave; endereço só no próprio)
   save_role: 'p_role_id' // 20261202001650_role_audience.sql:211
   save_service: 'p_expected_updated_at' // 20261208002400_onda1_fixes_c.sql:76 (tem DEFAULT; serviço novo manda null)
   set_appointment_status: 'p_reason_id' | 'p_note' | 'p_requested_by' | 'p_waiver_note' // 20261208003320_late_cancel.sql (os dois últimos têm DEFAULT; a tela manda null fora de Desmarcado)

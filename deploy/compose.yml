@@ -137,6 +137,8 @@ services:
       # Chave mestra da cifragem de segredos (AES-256-GCM, 32 bytes em base64). Vazia = a tela
       # /admin/email não consegue gravar a chave do Resend. Nunca troque depois de gravar.
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
+      # Opcional: chave de IA reserva da plataforma (a tela /admin/ia tem prioridade).
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       # Opcionais: e-mail pelo ambiente (a tela /admin/email tem prioridade).
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
