@@ -139,12 +139,8 @@ const entry = (page: Page, text: string) =>
   page.getByTestId('finance-entry').filter({ hasText: text })
 const menuOf = (page: Page, text: string) => entry(page, text).getByTestId('entry-menu')
 const item = (page: Page, name: string) => page.getByRole('menuitem', { name, exact: true })
-/** Os recebidos começam recolhidos: abre o grupo. */
-const openReceived = (page: Page) =>
-  page
-    .getByTestId('column-income')
-    .getByRole('button', { name: /Recebidos/ })
-    .click()
+/** Os recebidos ficam na aba Recebidas: abre a aba. */
+const openReceived = (page: Page) => page.getByTestId('tab-income-paid').click()
 const stored = (id: string) =>
   db<{ status: string; amount_cents: string; reason: string | null }>(
     `select status, amount_cents, to_jsonb(e)->>'reopen_reason' as reason

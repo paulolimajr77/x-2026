@@ -132,7 +132,7 @@ test('cobrar pelo WhatsApp: abre wa.me com o telefone e sem a descrição', asyn
   await popup.close()
 })
 
-test('receber, recibo, voltar para pendente e o grupo Recebidos recolhido', async ({ page }) => {
+test('receber, recibo, voltar para pendente e a aba Recebidas', async ({ page }) => {
   await login(page, OWNER.email)
   await page.goto('/financeiro/lancamentos?mes=2026-01')
 
@@ -143,13 +143,12 @@ test('receber, recibo, voltar para pendente e o grupo Recebidos recolhido', asyn
   await panel.getByRole('button', { name: f.item.confirmReceipt, exact: true }).click()
   await expect(panel).toHaveCount(0)
 
-  // O grupo de recebidos começa recolhido, com a contagem e o total.
-  const toggle = column(page, 'income').getByRole('button', { name: /Recebidos · 1 · 900,00/ })
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  // A aba Recebidas mostra a contagem e o total; o lançamento só aparece ao abri-la.
+  const paidTab = page.getByTestId('tab-income-paid')
+  await expect(paidTab).toContainText(/1 · 900,00/)
   await expect(entries(page, 'income')).toHaveCount(0)
   await expect(column(page, 'income')).toContainText(f.columns.upToDate)
-  await toggle.click()
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await paidTab.click()
   await expect(entries(page, 'income')).toHaveCount(1)
 
   await menu(page, 'income').click()
@@ -177,9 +176,7 @@ test('receber, recibo, voltar para pendente e o grupo Recebidos recolhido', asyn
   await page.emulateMedia({ media: 'screen' })
 
   await page.goBack()
-  await column(page, 'income')
-    .getByRole('button', { name: /Recebidos/ })
-    .click()
+  await page.getByTestId('tab-income-paid').click()
   await menu(page, 'income').click()
   await item(page, f.item.reopen).click()
   const dialog = page.getByTestId('center-dialog')
@@ -188,11 +185,12 @@ test('receber, recibo, voltar para pendente e o grupo Recebidos recolhido', asyn
   await dialog.getByRole('button', { name: f.reopen.confirm, exact: true }).click()
   await expect(dialog).toHaveCount(0)
 
-  // Voltou para "Precisam de atenção", vencida, e o grupo de recebidos sumiu (vazio).
+  // Voltou para a aba Vencidas, vencida, e a aba Recebidas ficou com zero.
+  await page.getByTestId('tab-income-attention').click()
   await expect(entries(page, 'income')).toHaveCount(1)
   await expect(entries(page, 'income').first()).toContainText(/Venceu há \d+ dias?/)
-  await expect(column(page, 'income').getByRole('button', { name: /Recebidos/ })).toHaveCount(0)
-  await expect(column(page, 'income')).toContainText(f.columns.attention)
+  await expect(page.getByTestId('tab-income-paid')).toContainText(/0 ·/)
+  await expect(column(page, 'income')).toContainText(f.columns.tabOverdue)
   const row = (
     await db<{ status: string; paid_at: string | null; paid_method: string | null }>(
       'select status, paid_at::text, paid_method from public.finance_entries where id = $1',
@@ -210,7 +208,7 @@ test('despesa com sinal de menos e coluna em dia; despesa paga só volta para pe
   const col = column(page, 'expense')
   await expect(entries(page, 'expense')).toHaveCount(1)
   await expect(entries(page, 'expense').first()).toContainText('-800,00')
-  await expect(col).toContainText(/A vencer · 1 · -800,00/)
+  await expect(page.getByTestId('tab-expense-upcoming')).toContainText(/1 · -800,00/)
   await expect(col).toContainText(f.columns.upToDate)
 
   await menu(page, 'expense').click()
@@ -227,7 +225,7 @@ test('despesa com sinal de menos e coluna em dia; despesa paga só volta para pe
     [E_EXPENSE],
   )
   await page.reload()
-  await col.getByRole('button', { name: /Pagos/ }).click()
+  await page.getByTestId('tab-expense-paid').click()
   await menu(page, 'expense').click()
   await expect(page.getByRole('menuitem')).toHaveText([f.item.reopen, f.item.edit, f.item.delete])
 })
@@ -235,9 +233,7 @@ test('despesa com sinal de menos e coluna em dia; despesa paga só volta para pe
 test('quem já mudou o lançamento não é desfeito por uma tela velha', async ({ page }) => {
   await login(page, OWNER.email)
   await page.goto('/financeiro/lancamentos?mes=2026-02')
-  await column(page, 'income')
-    .getByRole('button', { name: /Recebidos/ })
-    .click()
+  await page.getByTestId('tab-income-paid').click()
   await menu(page, 'income').click()
   await item(page, f.item.reopen).click()
   // Enquanto o diálogo está aberto, outra pessoa corrige o lançamento.
@@ -374,9 +370,7 @@ test('quem criou e quem recebeu aparecem na lista e no painel', async ({ page })
   await page.getByRole('dialog').getByRole('button', { name: f.item.confirmReceipt }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
 
-  await column(page, 'income')
-    .getByRole('button', { name: /Recebidos/ })
-    .click()
+  await page.getByTestId('tab-income-paid').click()
   await expect(row.getByTestId('entry-paid-by')).toContainText(/^Recebido por .+ · \d{2}\/\d{2}/)
 
   await row.getByTestId('entry-menu').click()

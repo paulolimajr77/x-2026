@@ -3,14 +3,14 @@
 // foi recebido ou pago.
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import { ChevronDownIcon } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { RowMenu } from '@/components/layout/RowMenu'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { dueLabel } from '@/lib/finance/due-label'
 import { entryMenu, type MenuItem, type MenuPermissions } from '@/lib/finance/menu'
 import type { EntryKind } from '@/lib/finance/schema'
@@ -255,19 +255,19 @@ export function EntriesColumn({
   const income = kind === 'income'
   const byId = new Map(categories.map((c) => [c.id, c]))
   const title = t(income ? 'columns.income' : 'columns.expense')
-  // Recebidos/Pagos começam recolhidos: é o que já foi resolvido.
-  const [paidOpen, setPaidOpen] = useState(false)
-  const paidListId = useId()
+  type TabValue = 'attention' | 'upcoming' | 'paid'
+  // Abre na primeira aba com lançamentos, só na montagem (a tela remonta ao mudar de mês).
+  // Coluna vazia na montagem não fixa aba: o primeiro lançamento criado já aparece.
+  const first: TabValue = column.attention.length
+    ? 'attention'
+    : column.upcoming.length
+      ? 'upcoming'
+      : 'paid'
+  const [chosen, setTab] = useState<TabValue | null>(column.count === 0 ? null : first)
+  const tab = chosen ?? first
 
-  const heading = (label: string, entries: FinanceEntry[], cents: number) =>
-    t('columns.groupTotal', {
-      label,
-      count: entries.length,
-      amount: money(signedCents(kind, cents), format),
-    })
-
-  const list = (label: string, entries: FinanceEntry[], id?: string) => (
-    <ul id={id} aria-label={`${title}: ${label}`} className="flex flex-col gap-2">
+  const list = (label: string, entries: FinanceEntry[]) => (
+    <ul aria-label={`${title}: ${label}`} className="flex flex-col gap-2">
       {entries.map((entry) => (
         <EntryItem
           key={entry.id}
@@ -281,18 +281,26 @@ export function EntriesColumn({
     </ul>
   )
 
-  const group = (label: string, entries: FinanceEntry[], cents: number, note?: string) =>
-    entries.length === 0 ? null : (
-      <div className="flex flex-col gap-2">
-        <h3 className="text-xs font-bold text-muted-foreground uppercase">
-          {heading(label, entries, cents)}
-          {note ? <span className="font-normal normal-case"> — {note}</span> : null}
-        </h3>
-        {list(label, entries)}
-      </div>
-    )
-
-  const paidLabel = t(income ? 'columns.received' : 'columns.paid')
+  const tabs: { value: TabValue; label: string; entries: FinanceEntry[]; cents: number }[] = [
+    {
+      value: 'attention',
+      label: t('columns.tabOverdue'),
+      entries: column.attention,
+      cents: column.attentionCents,
+    },
+    {
+      value: 'upcoming',
+      label: t('columns.tabUpcoming'),
+      entries: column.upcoming,
+      cents: column.upcomingCents,
+    },
+    {
+      value: 'paid',
+      label: t(income ? 'columns.tabReceived' : 'columns.tabPaid'),
+      entries: column.paid,
+      cents: column.paidCents,
+    },
+  ]
 
   return (
     <Card className="min-w-0 gap-4 px-[18px] py-4 max-tab:px-3.5">
@@ -323,37 +331,38 @@ export function EntriesColumn({
               ? t('columns.noResults')
               : t(income ? 'columns.emptyIncome' : 'columns.emptyExpense')}
           </p>
-        ) : null}
-        {group(
-          t('columns.attention'),
-          column.attention,
-          column.attentionCents,
-          column.dueTodayCount > 0
-            ? t('columns.dueToday', { count: column.dueTodayCount })
-            : undefined,
-        )}
-        {group(t('columns.upcoming'), column.upcoming, column.upcomingCents)}
-        {column.paid.length === 0 ? null : (
-          <div className="flex flex-col gap-2">
-            <h3 className="text-xs font-bold text-muted-foreground uppercase">
-              <button
-                type="button"
-                aria-expanded={paidOpen}
-                aria-controls={paidOpen ? paidListId : undefined}
-                onClick={() => setPaidOpen(!paidOpen)}
-                className="flex w-full items-center justify-between gap-2 rounded-md py-1 text-left uppercase focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-desk:min-h-11"
-              >
-                <span className="min-w-0 break-words">
-                  {heading(paidLabel, column.paid, column.paidCents)}
-                </span>
-                <ChevronDownIcon
-                  aria-hidden="true"
-                  className={`size-4 flex-none transition-transform ${paidOpen ? 'rotate-180' : ''}`}
-                />
-              </button>
-            </h3>
-            {paidOpen ? list(paidLabel, column.paid, paidListId) : null}
-          </div>
+        ) : (
+          <Tabs value={tab} onValueChange={(v) => setTab(v as TabValue)}>
+            <TabsList variant="default" className="h-auto w-full">
+              {tabs.map(({ value, label, entries, cents }) => (
+                <TabsTrigger
+                  key={value}
+                  value={value}
+                  data-testid={`tab-${kind}-${value}`}
+                  className="h-auto flex-1 flex-col gap-0 px-1 text-center whitespace-normal"
+                >
+                  <span>{label}</span>
+                  <span className="text-xs font-normal">
+                    {entries.length} · {money(signedCents(kind, cents), format)}
+                  </span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {tabs.map(({ value, label, entries }) => (
+              <TabsContent key={value} value={value} className="flex flex-col gap-2">
+                {value === 'attention' && column.dueTodayCount > 0 ? (
+                  <p data-testid="due-today-note" className="text-xs text-muted-foreground">
+                    {t('columns.dueToday', { count: column.dueTodayCount })}
+                  </p>
+                ) : null}
+                {entries.length === 0 ? (
+                  <p className="py-4 text-center text-muted-foreground">{t('columns.tabEmpty')}</p>
+                ) : (
+                  list(label, entries)
+                )}
+              </TabsContent>
+            ))}
+          </Tabs>
         )}
       </section>
     </Card>
