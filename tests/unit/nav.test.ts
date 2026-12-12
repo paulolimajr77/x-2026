@@ -62,6 +62,16 @@ describe('menu lateral', () => {
     expect(neededModules(NAV.filter((i) => i.key === 'channels'))).toEqual([])
   })
 
+  it('sem permissão de canal o item não aparece, mesmo com todos os módulos', () => {
+    const channelKeys: PermissionKey[] = [
+      'ai_channels.channels_connect',
+      'ai_channels.channels_disconnect',
+      'automations.whatsapp_view',
+    ]
+    const shown = visibleNav(NAV, (k) => !channelKeys.includes(k), allModules)
+    expect(keys(shown)).not.toContain('channels')
+  })
+
   it('a migalha da tela de Canais fica em Atendimento, nos dois idiomas', () => {
     for (const messages of [ptBR, ptPT]) {
       expect(messages.whatsappChannels.breadcrumb).toBe('Atendimento / Canais')
