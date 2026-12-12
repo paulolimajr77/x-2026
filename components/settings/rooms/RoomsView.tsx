@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { agendaColorHex } from '@/lib/agenda/colors'
 import { archiveRoom, createRoom, updateRoom } from '@/lib/rooms-actions'
 import { capacityLabelParts, type Room, type RoomFormState } from '@/lib/rooms'
 import { ROOM_ICON_COMPONENTS } from './room-icons'
@@ -66,7 +67,11 @@ function RoomCard({ room, canEdit, onEdit }: { room: Room; canEdit: boolean; onE
       <Card className="h-full">
         <CardContent className="flex h-full flex-col items-start gap-3">
           <div className="flex w-full flex-wrap items-start justify-between gap-2">
-            <span className="flex size-12 items-center justify-center rounded-lg bg-primary-soft text-primary-ink">
+            <span
+              data-testid="room-icon"
+              style={{ color: agendaColorHex(room.color) }}
+              className="flex size-12 items-center justify-center rounded-lg bg-primary-soft"
+            >
               <Icon aria-hidden="true" className="size-5" />
             </span>
             <Badge variant="brand" data-testid="room-capacity">
