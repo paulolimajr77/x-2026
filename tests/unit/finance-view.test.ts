@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { formatMoney } from '@/lib/money'
 import { buildColumn, filterEntries, signedCents, type FinanceEntry } from '@/lib/finance/view'
 
 const entry = (id: string, over: Partial<FinanceEntry> = {}): FinanceEntry => ({
@@ -87,5 +88,13 @@ describe('signedCents', () => {
   it('despesa vai com sinal de menos; receita não muda', () => {
     expect(signedCents('expense', 80000)).toBe(-80000)
     expect(signedCents('income', 80000)).toBe(80000)
+  })
+  it('despesa de 3333 vai como -3333', () => {
+    expect(signedCents('expense', 3333)).toBe(-3333)
+  })
+  it('zero de despesa é 0 (não -0) e a tela não mostra "-0,00"', () => {
+    expect(Object.is(signedCents('expense', 0), 0)).toBe(true)
+    expect(signedCents('income', 0)).toBe(0)
+    expect(formatMoney(signedCents('expense', 0), 'EUR', 'pt-PT')).toMatch(/^0,00/)
   })
 })

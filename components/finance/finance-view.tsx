@@ -336,7 +336,7 @@ export function FinanceView({
         <div className="grid items-start gap-3.5 desk:grid-cols-2">
           {(['income', 'expense'] as const).map((kind) => (
             <EntriesColumn
-              key={kind}
+              key={`${kind}-${month}`}
               kind={kind}
               column={buildColumn(filtered, kind, today, order)}
               earlier={earlierOverdue[kind]}

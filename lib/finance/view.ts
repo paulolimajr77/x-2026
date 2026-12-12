@@ -71,7 +71,8 @@ export type Column = {
 }
 
 /** O valor com o sinal da natureza: despesa sai negativa, receita não muda. */
-export const signedCents = (kind: EntryKind, cents: number) => (kind === 'expense' ? -cents : cents)
+export const signedCents = (kind: EntryKind, cents: number) =>
+  kind === 'expense' && cents !== 0 ? -cents : cents
 
 export function buildColumn(
   entries: readonly FinanceEntry[],
