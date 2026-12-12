@@ -620,6 +620,8 @@ select is_empty(
   $$ delete from public.appointments where id = pg_temp.id('30') returning id $$,
   'profissional não apaga o de outro'
 );
+-- 1.47: a marcação 32 é Realizada; apagar Realizada pede motivo (a regra é provada no 420).
+select set_config('app.audit_note', 'motivo de teste', true);
 select isnt_empty(
   $$ delete from public.appointments where id = pg_temp.id('32') returning id $$,
   'profissional apaga o seu'

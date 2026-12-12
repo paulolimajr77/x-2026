@@ -139,7 +139,7 @@ test('o quadro segue o mouse, mostra 11:30 às 11:40 e o clique agenda às 11:30
 
   const paulo = column(page, PAULO.userId)
   await paulo.hover({ position: { x: 60, y: y(11 * 60 + 40) } })
-  await expect(hoverSlot(page)).toHaveText('+ Agendar 11:30')
+  await expect(hoverSlot(page)).toHaveText('+ Marcar 11:30')
 
   // O clique no mesmo ponto abre o formulário com o horário que o quadro prometeu.
   await paulo.click({ position: { x: 60, y: y(11 * 60 + 40) } })
@@ -161,7 +161,7 @@ test('sobre um cartão o quadro some', async ({ page }) => {
   // Saiu do cartão para o fundo da coluna: o quadro volta.
   const paulo = column(page, PAULO.userId)
   await paulo.hover({ position: { x: 60, y: y(14 * 60 + 5) } })
-  await expect(hoverSlot(page)).toHaveText('+ Agendar 14:00')
+  await expect(hoverSlot(page)).toHaveText('+ Marcar 14:00')
 })
 
 test('fora do horário de funcionamento o quadro aparece em cinza com o aviso', async ({ page }) => {
@@ -173,7 +173,7 @@ test('fora do horário de funcionamento o quadro aparece em cinza com o aviso', 
   const joana = column(page, JOANA.userId)
   await joana.hover({ position: { x: 60, y: y(19 * 60 + 10) } })
   const slot = hoverSlot(page)
-  await expect(slot).toHaveText(`+ Agendar 19:00 · ${m.grid.outsideHours}`)
+  await expect(slot).toHaveText(`+ Marcar 19:00 · ${m.grid.outsideHours}`)
   await expect(slot).toHaveAttribute('data-warning', 'outside')
 })
 

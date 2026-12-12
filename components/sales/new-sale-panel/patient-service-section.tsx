@@ -18,7 +18,6 @@ export function PatientServiceSection({
   createdName,
   services,
   serviceId,
-  hasService,
   onService,
 }: {
   formId: string
@@ -31,7 +30,6 @@ export function PatientServiceSection({
   createdName: string | null
   services: SaleOptions['services']
   serviceId: string
-  hasService: boolean
   onService: (id: string) => void
 }) {
   const t = useTranslations('sales.panel')
@@ -73,16 +71,15 @@ export function PatientServiceSection({
           onChange={(e) => onService(e.target.value)}
         >
           <NativeSelectOption value="">{t('chooseService')}</NativeSelectOption>
-          {services.map((s) => (
-            <NativeSelectOption key={s.id} value={s.id} disabled={!s.sellsPackage && !s.sellsPlan}>
-              {s.sellsPackage || s.sellsPlan ? s.name : t('singleOnly', { name: s.name })}
-            </NativeSelectOption>
-          ))}
+          {services
+            .filter((s) => s.sellsPackage || s.sellsPlan)
+            .map((s) => (
+              <NativeSelectOption key={s.id} value={s.id}>
+                {s.name}
+              </NativeSelectOption>
+            ))}
         </NativeSelect>
         {services.length === 0 ? <FieldDescription>{t('noServices')}</FieldDescription> : null}
-        {!hasService && services.some((s) => !s.sellsPackage && !s.sellsPlan) ? (
-          <FieldDescription>{t('singleOnlyHint')}</FieldDescription>
-        ) : null}
       </Field>
     </>
   )

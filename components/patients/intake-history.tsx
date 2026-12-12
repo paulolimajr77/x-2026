@@ -4,6 +4,7 @@
 import { useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
+import { IntakeConsent } from './intake-consent'
 import { listIntakeHistory, type IntakeHistoryResult } from '@/lib/patients/intake-actions'
 
 type Loaded = Extract<IntakeHistoryResult, { ok: true }>
@@ -26,7 +27,9 @@ function useIntakeHistory(patientId: string, reload: unknown): Loaded | null {
 
 export function IntakeHistorySection({ patientId, reload }: { patientId: string; reload: number }) {
   const t = useTranslations('patients.intake.history')
-  const data = useIntakeHistory(patientId, reload)
+  // `again` muda quando o aceite é revogado: a lista é lida de novo.
+  const [again, setAgain] = useState(0)
+  const data = useIntakeHistory(patientId, `${String(reload)}:${again}`)
   if (!data) return null
   return (
     <section className="flex min-w-0 flex-col gap-2" data-testid="intake-history">
@@ -52,6 +55,9 @@ export function IntakeHistorySection({ patientId, reload }: { patientId: string;
                 {[row.createdAtText, row.createdByName].filter(Boolean).join(' · ')}
               </p>
               <p>{t(`status.${row.status}`, { date: row.statusDateText ?? '' })}</p>
+              {row.status === 'filled' ? (
+                <IntakeConsent row={row} onChanged={() => setAgain((n) => n + 1)} />
+              ) : null}
             </li>
           ))}
         </ul>

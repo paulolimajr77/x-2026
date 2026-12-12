@@ -88,7 +88,7 @@ export async function setAppointmentStatus(
   return error ? no(dbKey(error, ctx.org.id)) : done()
 }
 
-const withoutPaymentNote = z.string().trim().min(5).max(200)
+const reasonText = z.string().trim().min(5).max(200)
 
 /**
  * "Confirmar sem pagamento" (1.35): a pré-marcação vira Agendada pela exceção. Só com a permissão
@@ -108,7 +108,7 @@ export async function confirmWithoutPayment(
   )
   if (ctx.refusal !== null) return no(ctx.refusal)
   if (!INSTANT.test(seenUpdatedAt)) return no('appointmentChanged')
-  const parsed = withoutPaymentNote.safeParse(note)
+  const parsed = reasonText.safeParse(note)
   if (!parsed.success) return no('invalidPaymentNote')
   if (!(await checkPermission('agenda.book_without_payment')).allowed) {
     return no('bookWithoutPaymentNotAllowed')
@@ -185,11 +185,15 @@ export async function setAppointmentSalesOwner(
   return data?.length === 1 ? done() : no('appointmentChanged')
 }
 
-/** Exclui o atendimento e o lançamento pendente dele. Com a cobrança paga o banco recusa. */
+/**
+ * Exclui o atendimento e o lançamento pendente dele. Com a cobrança paga o banco recusa; de
+ * atendimento Realizado, o banco exige o motivo (5 a 200), que fica no registro de atividades.
+ */
 export async function deleteAppointment(
   renderedOrgId: string,
   appointmentId: string,
   seenUpdatedAt: string,
+  reason?: string,
 ): Promise<PanelResult> {
   const ctx = await writing(
     await getOrgForWrite(renderedOrgId),
@@ -198,13 +202,15 @@ export async function deleteAppointment(
   )
   if (ctx.refusal !== null) return no(ctx.refusal)
   if (!INSTANT.test(seenUpdatedAt)) return no('appointmentChanged')
-  const { data, error } = await ctx.client
-    .from('appointments')
-    .delete()
-    .eq('id', appointmentId)
-    .eq('organization_id', ctx.org.id)
-    .eq('updated_at', seenUpdatedAt)
-    .select('id')
+  const trimmed = reason?.trim() || null
+  if (trimmed !== null && !reasonText.safeParse(trimmed).success) return no('invalidReason')
+  const { data, error } = await ctx.client.rpc('delete_appointment', {
+    p_org: ctx.org.id,
+    p_appointment_id: appointmentId,
+    p_seen_updated_at: seenUpdatedAt,
+    // O banco aceita nulo (decide se a situação exige motivo); o tipo gerado não marca como nulável.
+    p_reason: trimmed as string,
+  })
   if (error) return no(dbKey(error, ctx.org.id))
-  return data?.length === 1 ? done() : no('appointmentChanged')
+  return data ? done() : no('appointmentChanged')
 }

@@ -14,7 +14,7 @@ const TXT = {
   off: 'Desligado, segue o horário da clínica',
   notAttend: 'Não atende',
   add: '+ Adicionar período',
-  save: 'Salvar horário',
+  save: 'Guardar horário',
   confirmOff: (name: string) =>
     `${name} volta a seguir o horário da clínica. Marcações já feitas não mudam.`,
   cancel: 'Cancelar',
@@ -293,6 +293,15 @@ test('agendar na quarta é recusado, sem "Agendar mesmo assim"; na terça dentro
   const p = panel(page)
   await expect(p).toContainText(TXT.refused('Dr. Paulo'))
   await expect(p.getByRole('button', { name: s.submitAnyway, exact: true })).toHaveCount(0)
+  // O botão Marcar fica desligado enquanto o dia/horário é recusado; dentro do expediente religa.
+  const submit = p.getByRole('button', { name: s.submit, exact: true })
+  await expect(submit).toBeDisabled()
+  await p.getByLabel(s.when.date, { exact: true }).fill(TUESDAY)
+  await p.getByLabel(s.when.start, { exact: true }).fill('09:00')
+  await expect(submit).toBeEnabled()
+  await p.getByLabel(s.when.date, { exact: true }).fill(WEDNESDAY)
+  await p.getByLabel(s.when.start, { exact: true }).fill('10:00')
+  await expect(submit).toBeDisabled()
   expect(await appointmentsOn(WEDNESDAY)).toEqual([])
 
   await book(page, TUESDAY, '09:00')

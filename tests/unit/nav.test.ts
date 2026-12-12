@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { ModuleKey } from '@/lib/modules/catalog'
 import { NAV_ICONS } from '@/components/layout/nav-icons'
@@ -11,8 +13,8 @@ const allModules = () => true
 const keys = (items: { key: string }[]) => items.map((i) => i.key)
 
 describe('menu lateral', () => {
-  it('com tudo liberado, aparecem 13 itens', () => {
-    expect(visibleNav(NAV, allPerms, allModules)).toHaveLength(13)
+  it('com tudo liberado, aparecem só os 6 itens que têm página', () => {
+    expect(visibleNav(NAV, allPerms, allModules)).toHaveLength(6)
   })
 
   it('os grupos seguem a ordem do desenho, cada um com os seus itens', () => {
@@ -58,12 +60,12 @@ describe('menu lateral', () => {
     const has = (m: ModuleKey) => m !== 'ai_agent'
     const shown = visibleNav(NAV, allPerms, has)
     expect(shown.filter((i) => i.group === 'ai')).toHaveLength(0)
-    expect(shown).toHaveLength(9)
+    expect(shown).toHaveLength(6)
   })
 
   it('item com várias permissões aparece se QUALQUER uma vale', () => {
-    const only = (k: PermissionKey) => k === 'reports.leads'
-    expect(keys(visibleNav(NAV, only, allModules))).toEqual(['home', 'reports'])
+    const only = (k: PermissionKey) => k === 'system.import'
+    expect(keys(visibleNav(NAV, only, allModules))).toEqual(['home', 'settings'])
     const none = () => false
     expect(keys(visibleNav(NAV, none, allModules))).toEqual(['home'])
   })
@@ -76,6 +78,28 @@ describe('menu lateral', () => {
       const name = item.labelKey.replace(/^nav\./, '')
       expect((ptBR.nav as Record<string, string>)[name], item.key).toBeTruthy()
       expect((ptPT.nav as Record<string, string>)[name], item.key).toBeTruthy()
+    }
+  })
+
+  it('todo item do menu que aparece tem página', () => {
+    for (const item of visibleNav(NAV, allPerms, allModules)) {
+      const dir = item.href === '/' ? '' : item.href
+      expect(existsSync(join(process.cwd(), 'app', '(app)', dir, 'page.tsx')), item.href).toBe(true)
+    }
+  })
+
+  it('item ainda sem página não aparece', () => {
+    const shown = keys(visibleNav(NAV, allPerms, allModules))
+    for (const key of [
+      'conversations',
+      'leads',
+      'reports',
+      'agents',
+      'flows',
+      'knowledge',
+      'channels',
+    ]) {
+      expect(shown, key).not.toContain(key)
     }
   })
 

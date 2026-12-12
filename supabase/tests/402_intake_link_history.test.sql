@@ -6,7 +6,7 @@
 -- o p_org da outra); alcance "só os meus"; filtro; GRANT; chave imutável.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(50);
+select plan(51);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -114,9 +114,14 @@ exception when undefined_column then
           now() + p_expires, p_by);
 end;
 $$;
+-- 1.47: o envio pelo link agora leva o aceite de privacidade como 3º argumento.
+create function pg_temp.consent() returns jsonb language sql immutable as $$
+  select jsonb_build_object('text_version', '2026-12-v1', 'text_shown', 'Autorizo o tratamento dos meus dados.',
+    'locale', 'pt-PT', 'ip', '203.0.113.9', 'user_agent', 'Mozilla/5.0 teste')
+$$;
 grant execute on function pg_temp.act_as(text), pg_temp.anonymous(), pg_temp.a(), pg_temp.b(),
   pg_temp.pid(text), pg_temp.h(text), pg_temp.val(text), pg_temp.hist(uuid, uuid, text),
-  pg_temp.names(uuid, text) to authenticated, service_role;
+  pg_temp.names(uuid, text), pg_temp.consent() to authenticated, service_role;
 
 -- 11 Ana (as quatro situações) · 12 Beto (dois pedidos pela função) · 13 do "só os meus" ·
 -- 14 Carla (substituído e depois preenchido) · 15 Dora (nenhum pedido) · 21 paciente de B.
@@ -356,7 +361,7 @@ reset role;
 select pg_temp.anonymous();
 set local role service_role;
 select lives_ok(
-  $$ select public.intake_link_submit(pg_temp.h('4'), '{"city":"Lisboa"}') $$,
+  $$ select public.intake_link_submit(pg_temp.h('4'), '{"city":"Lisboa"}', pg_temp.consent()) $$,
   'a Ana preenche pelo link de Copiar'
 );
 reset role;
@@ -364,6 +369,8 @@ set local role authenticated;
 select pg_temp.act_as('01');
 select is(pg_temp.hist(pg_temp.a(), pg_temp.pid('11'), 'status'),
   'filled,replaced,filled,expired', 'a mais nova da Ana agora é "preenchido"');
+select is(pg_temp.hist(pg_temp.a(), pg_temp.pid('11'), 'consent_text_version'), '2026-12-v1,-,-,-',
+  '1.47: só o pedido preenchido agora traz o aceite; os antigos continuam listados com aceite nulo');
 -- Meu Paciente (pedido aberto, criado pelo "só os meus" acima) também está sem resposta.
 select is(pg_temp.names(pg_temp.a(), 'intake_pending'), 'Beto Link, Meu Paciente',
   'depois do preenchimento a Ana sai do filtro');

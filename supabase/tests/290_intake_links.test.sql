@@ -7,7 +7,7 @@
 -- suspensa, lista branca de campos, registro de atividades (origem 'api') e isolamento A x B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(53);
+select plan(55);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -68,6 +68,12 @@ create function pg_temp.h(p text) returns text language sql immutable as $$
 $$;
 grant execute on function pg_temp.act_as(text), pg_temp.anonymous(), pg_temp.a(), pg_temp.b(),
   pg_temp.pid(text), pg_temp.h(text) to authenticated, service_role;
+-- 1.47: o envio pelo link agora leva o aceite de privacidade como 3º argumento.
+create function pg_temp.consent() returns jsonb language sql immutable as $$
+  select jsonb_build_object('text_version', '2026-12-v1', 'text_shown', 'Autorizo o tratamento dos meus dados.',
+    'locale', 'pt-PT', 'ip', '203.0.113.9', 'user_agent', 'Mozilla/5.0 teste')
+$$;
+grant execute on function pg_temp.consent() to authenticated, service_role;
 
 -- 11 Ana (A, completa) · 12 Beto (A) · 13 criado pelo "só os meus" · 14 arquivado ·
 -- 15 menor com autorização do responsável · 21 paciente de B.
@@ -95,15 +101,15 @@ select ok(
 select ok(
   not has_function_privilege('authenticated', 'public.intake_link_lookup(text)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.intake_link_lookup(text)', 'EXECUTE')
-  and not has_function_privilege('authenticated', 'public.intake_link_submit(text, jsonb)', 'EXECUTE')
-  and not has_function_privilege('anon', 'public.intake_link_submit(text, jsonb)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.intake_link_submit(text, jsonb, jsonb)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.intake_link_submit(text, jsonb, jsonb)', 'EXECUTE')
   and not has_function_privilege('authenticated', 'public.intake_rate_note(text)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.intake_rate_note(text)', 'EXECUTE'),
   'authenticated e anon não executam as funções do link'
 );
 select ok(
   has_function_privilege('service_role', 'public.intake_link_lookup(text)', 'EXECUTE')
-  and has_function_privilege('service_role', 'public.intake_link_submit(text, jsonb)', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.intake_link_submit(text, jsonb, jsonb)', 'EXECUTE')
   and has_function_privilege('service_role', 'public.intake_rate_note(text)', 'EXECUTE'),
   'service_role executa as funções do link'
 );
@@ -184,7 +190,7 @@ select throws_ok(
   '42501', null, 'sessão de usuário não consulta o link'
 );
 select throws_ok(
-  $$ select public.intake_link_submit(pg_temp.h('2'), '{}'::jsonb) $$,
+  $$ select public.intake_link_submit(pg_temp.h('2'), '{}'::jsonb, pg_temp.consent()) $$,
   '42501', null, 'sessão de usuário não envia pelo link'
 );
 reset role;
@@ -208,11 +214,11 @@ select is(
   'o link substituído aparece revogado'
 );
 select throws_ok(
-  $$ select public.intake_link_submit(pg_temp.h('1'), '{"city":"Lisboa"}') $$,
+  $$ select public.intake_link_submit(pg_temp.h('1'), '{"city":"Lisboa"}', pg_temp.consent()) $$,
   'P0001', 'link_revoked', 'link revogado não envia'
 );
 select throws_ok(
-  $$ select public.intake_link_submit(pg_temp.h('9'), '{"city":"Lisboa"}') $$,
+  $$ select public.intake_link_submit(pg_temp.h('9'), '{"city":"Lisboa"}', pg_temp.consent()) $$,
   'P0001', 'link_invalid', 'hash desconhecido não envia'
 );
 select lives_ok(
@@ -221,7 +227,7 @@ select lives_ok(
        'city', '', 'street', 'Rua Um', 'emergency_name', 'Rui',
        'emergency_phone_e164', '+351910000099',
        'full_name', 'Outro Nome', 'phone_e164', '+351999999999', 'status', 'inactive',
-       'insurance_number', '999', 'archived_at', '2020-01-01', 'organization_id', pg_temp.b())) $$,
+       'insurance_number', '999', 'archived_at', '2020-01-01', 'organization_id', pg_temp.b()), pg_temp.consent()) $$,
   'link aberto envia'
 );
 reset role;
@@ -260,7 +266,7 @@ select is(
 );
 set local role service_role;
 select throws_ok(
-  $$ select public.intake_link_submit(pg_temp.h('2'), '{"city":"Lisboa"}') $$,
+  $$ select public.intake_link_submit(pg_temp.h('2'), '{"city":"Lisboa"}', pg_temp.consent()) $$,
   'P0001', 'link_used', 'enviar duas vezes é recusado'
 );
 select is(
@@ -280,22 +286,30 @@ select is(
   'link vencido aparece vencido'
 );
 select throws_ok(
-  $$ select public.intake_link_submit(pg_temp.h('5'), '{"city":"Lisboa"}') $$,
+  $$ select public.intake_link_submit(pg_temp.h('5'), '{"city":"Lisboa"}', pg_temp.consent()) $$,
   'P0001', 'link_expired', 'link vencido não envia'
 );
 
 -- Dados que o banco recusa não gastam o link
 select throws_ok(
-  $$ select public.intake_link_submit(pg_temp.h('4'), '{"birth_date":"ontem"}') $$,
+  $$ select public.intake_link_submit(pg_temp.h('4'), '{"birth_date":"ontem"}', pg_temp.consent()) $$,
   'P0001', 'invalid_data', 'data que não é data é recusada'
 );
 select throws_ok(
-  $$ select public.intake_link_submit(pg_temp.h('4'), jsonb_build_object('city', repeat('x', 9000))) $$,
+  $$ select public.intake_link_submit(pg_temp.h('4'), jsonb_build_object('city', repeat('x', 9000)), pg_temp.consent()) $$,
   'P0001', 'invalid_data', 'envio grande demais é recusado'
 );
 select is(
   (select state from public.intake_link_lookup(pg_temp.h('4'))), 'open',
   'envio recusado não gasta o link'
+);
+select throws_ok(
+  $$ select public.intake_link_submit(pg_temp.h('4'), '{"city":"Lisboa"}', null) $$,
+  'P0001', 'consent_required', 'sem o aceite de privacidade o envio é recusado'
+);
+select is(
+  (select state from public.intake_link_lookup(pg_temp.h('4'))), 'open',
+  'e a recusa por falta de aceite não gasta o link'
 );
 reset role;
 
@@ -303,7 +317,7 @@ reset role;
 update public.patients set archived_at = now() where id = pg_temp.pid('13');
 set local role service_role;
 select throws_ok(
-  $$ select public.intake_link_submit(pg_temp.h('4'), '{"city":"Lisboa"}') $$,
+  $$ select public.intake_link_submit(pg_temp.h('4'), '{"city":"Lisboa"}', pg_temp.consent()) $$,
   'P0001', 'link_revoked', 'paciente arquivado: o link deixa de valer'
 );
 select is(
@@ -327,7 +341,7 @@ reset role;
 select pg_temp.anonymous();
 set local role service_role;
 select throws_ok(
-  $$ select public.intake_link_submit(pg_temp.h('6'), '{"birth_date":"1980-01-01"}') $$,
+  $$ select public.intake_link_submit(pg_temp.h('6'), '{"birth_date":"1980-01-01"}', pg_temp.consent()) $$,
   'P0001', 'invalid_data', 'menor autorizado não vira adulto pelo link'
 );
 
@@ -343,7 +357,7 @@ set local role service_role;
 select lives_ok(
   $$ select public.intake_link_submit(pg_temp.h('8'), jsonb_build_object(
        'billing_name', 'Empresa Lda', 'billing_phone_e164', '+351910000055',
-       'billing_birth_date', '1990-01-01')) $$,
+       'billing_birth_date', '1990-01-01'), pg_temp.consent()) $$,
   'envio sem tipo de pagador numa ficha de empresa passa'
 );
 reset role;

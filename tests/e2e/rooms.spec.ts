@@ -1,6 +1,7 @@
 // Salas (tarefa 1.2) contra o Supabase LOCAL com o seed (ver login.spec.ts).
 import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
+import { AGENDA_COLOR_KEYS } from '../../lib/agenda/colors'
 import { db } from './helpers/db'
 import { accept, dismiss, expectConfirm } from './helpers/confirm'
 
@@ -143,4 +144,83 @@ test('sala recusada mantém o nome e a descrição digitados', async ({ page }) 
   await expect(panel.getByText(ptPT.rooms.errors.nameTaken)).toBeVisible()
   await expect(panel.getByLabel(ptPT.rooms.fields.name)).toHaveValue('sala pilates')
   await expect(panel.getByLabel(ptPT.rooms.fields.description)).toHaveValue('Perto da entrada')
+})
+
+const ROOM_ICON_KEYS = [
+  'default',
+  'therapy',
+  'pilates',
+  'assessment',
+  'recovery',
+  'equipment',
+  'hydro',
+  'home_care',
+  'massage',
+  'consult',
+  'kids',
+  'mind',
+  'bones',
+  'eye',
+  'dental',
+  'lab',
+  'video',
+  'group',
+  'office',
+  'beauty',
+] as const
+
+test('seletor de ícone: 20 só desenho com nome para leitor de tela; cor do ícone vai ao cartão', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  // Sala antiga, criada sem cor: aparece com a cor padrão (petrol).
+  await db("insert into public.rooms (organization_id, name) values ($1, 'Sala Antiga')", [ORG_PT])
+  await login(page, 'admin.pt@teste.local')
+  await page.goto('/configuracoes/salas')
+  const oldIcon = page
+    .getByTestId('room-card')
+    .filter({ hasText: 'Sala Antiga' })
+    .getByTestId('room-icon')
+  await expect(oldIcon).toHaveCSS('color', 'rgb(10, 110, 120)')
+
+  await page.getByTestId('room-new').click()
+  const panel = page.getByTestId('side-panel')
+  // O resto do painel não muda.
+  await expect(panel.getByLabel(ptPT.rooms.fields.name)).toBeVisible()
+  await expect(panel.getByLabel(ptPT.rooms.fields.description)).toBeVisible()
+  await expect(panel.getByTestId('capacity-limited')).toBeVisible()
+
+  await expect(panel.locator('[data-testid^="icon-"]')).toHaveCount(20)
+  for (const key of ROOM_ICON_KEYS) {
+    const icon = panel.getByTestId(`icon-${key}`)
+    await expect(icon, key).toHaveText('')
+    await expect(icon, key).not.toHaveAttribute('title', /.*/)
+    await expect(icon, key).toHaveAttribute('aria-label', ptPT.rooms.icons[key])
+    await expect(icon, key).toHaveAttribute('aria-pressed', key === 'default' ? 'true' : 'false')
+  }
+  await expect(panel.getByText(ptPT.rooms.fields.color)).toBeVisible()
+  await expect(
+    panel.locator('[data-testid^="color-"]:not([data-testid^="color-used-"])'),
+  ).toHaveCount(AGENDA_COLOR_KEYS.length)
+
+  await panel.getByLabel(ptPT.rooms.fields.name).fill('Sala Massagem')
+  await panel.getByTestId('icon-massage').click()
+  await panel.getByTestId('color-wine').click()
+  await expect(panel.getByTestId('icon-massage')).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel.getByTestId('icon-default')).toHaveAttribute('aria-pressed', 'false')
+  await panel.getByRole('button', { name: ptPT.rooms.save }).click()
+  await expect(panel).toHaveCount(0)
+
+  const card = page.getByTestId('room-card').filter({ hasText: 'Sala Massagem' })
+  await expect(card.getByTestId('room-icon')).toHaveCSS('color', 'rgb(154, 47, 99)')
+  const [row] = await db<{ icon: string; color: string }>(
+    "select icon, color from public.rooms where name = 'Sala Massagem'",
+  )
+  expect(row).toEqual({ icon: 'massage', color: 'wine' })
+
+  // Editar mostra o ícone e a cor atuais marcados.
+  await card.getByTestId('room-menu').click()
+  await card.getByRole('menuitem', { name: ptPT.rooms.menu.edit }).click()
+  await expect(panel.getByTestId('icon-massage')).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel.getByTestId('color-wine')).toHaveAttribute('data-state', 'on')
 })

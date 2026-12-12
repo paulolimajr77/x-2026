@@ -11,6 +11,16 @@ export type IntakeStatus = (typeof INTAKE_STATUSES)[number]
 export const isIntakeChannel = (value: unknown): value is IntakeChannel =>
   typeof value === 'string' && (INTAKE_CHANNELS as readonly string[]).includes(value)
 
+/** Aceite do termo no pedido preenchido (null = pedido sem aceite registrado). */
+export type IntakeConsentSummary = {
+  id: string
+  acceptedAt: string
+  textVersion: string
+  revokedAt: string | null
+  revokedByName: string | null
+  revokeReason: string | null
+}
+
 /** Um pedido, do mais novo para o mais antigo. Datas em ISO (UTC). */
 export type IntakeHistoryRow = {
   id: string
@@ -20,6 +30,7 @@ export type IntakeHistoryRow = {
   createdByName: string | null
   usedAt: string | null
   expiresAt: string
+  consent: IntakeConsentSummary | null
 }
 
 export type IntakeSummary = {

@@ -3,6 +3,7 @@
 // saída de teste (EMAIL_TRANSPORT=log). O segundo fator (TOTP) é cadastrado pela própria tela /admin/mfa.
 import { expect, test, type Page } from '@playwright/test'
 import ptBR from '../../messages/pt-BR.json' with { type: 'json' }
+import { accept, dismiss, expectConfirm } from './helpers/confirm'
 import { db } from './helpers/db'
 import { acceptLink, waitForOutbox } from './helpers/outbox'
 import { totp } from './helpers/totp'
@@ -129,7 +130,6 @@ test('administrador com MFA cria a clínica, liga módulo e o convidado entra', 
   await page.goto(detailUrl)
   const mod = page.getByTestId('module-ai_agent')
   await mod.getByRole('checkbox').check()
-  await mod.getByRole('button', { name: ptBR.admin.detail.save }).click()
   await expect
     .poll(async () => (await aiModulesOf(slug)).map((m) => m.module_key))
     .toEqual(['ai_agent'])
@@ -383,10 +383,11 @@ test('falha ao gravar módulo, cota de IA ou máximo mostra aviso e mantém o di
       ? route.fulfill({ status: 500, contentType: 'text/plain', body: 'erro' })
       : route.continue(),
   )
-  await mod.getByRole('checkbox').check()
-  await mod.getByRole('button', save).click()
-  await expect(mod.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.notSaved)
-  await expect(mod.getByRole('checkbox')).toBeChecked()
+  // Módulo: grava ao ligar; a falha devolve o interruptor ao valor anterior.
+  await expect(mod.getByRole('checkbox')).not.toBeChecked()
+  await mod.getByRole('checkbox').click() // click, não check(): com a falha o interruptor volta e check() acusaria
+  await expect(page.getByTestId('admin-error').first()).toHaveText(ptBR.admin.errors.notSaved)
+  await expect(mod.getByRole('checkbox')).not.toBeChecked()
 
   // Cota de IA: erro 500 mantém o digitado.
   await aiForm.getByRole('textbox').fill('33')
@@ -419,8 +420,10 @@ test('ficha de clínica de Portugal: a cota de IA é em dólar e a moeda continu
   await expect(ai).not.toContainText('R$')
 
   // Os blocos dos módulos só ligam e desligam: nenhum campo de franquia.
-  const blocks = page.locator('form[data-testid^="module-"]')
+  const blocks = page.locator('[data-testid^="module-"]')
   await expect(blocks).toHaveCount(6)
+  // A linha do módulo deixou de ser um formulário (grava ao mexer no interruptor).
+  await expect(page.locator('form[data-testid^="module-"]')).toHaveCount(0)
   await expect(blocks.locator('input:not([type="checkbox"]):not([type="hidden"])')).toHaveCount(0)
   const modules = page.getByRole('region', { name: ptBR.admin.detail.modules })
   await expect(modules).not.toContainText(/franquia|cota|US\$|€/i)
@@ -493,8 +496,11 @@ test('nova clínica com IA: cota inválida não cria nada; corrigida, nasce com 
       [slug],
     )
   for (const enabled of [false, true]) {
-    await mod.getByRole('checkbox').setChecked(enabled)
-    await mod.getByRole('button', { name: ptBR.admin.detail.save }).click()
+    if (enabled) await mod.getByRole('checkbox').check()
+    else {
+      await mod.getByRole('checkbox').click()
+      await accept(page, ptBR.admin.detail.moduleOffYes)
+    }
     await expect.poll(stored).toEqual([{ enabled, old_cents: '2000' }])
   }
   expect(await allowanceOf(slug)).toBe('500')
@@ -521,4 +527,54 @@ test('convite do primeiro administrador recusado mantém o e-mail digitado', asy
   } finally {
     await db('delete from public.organizations where id = $1', [orgId])
   }
+})
+
+test('módulo grava ao ligar e ao desligar, sem botão Salvar; desligar pede confirmação', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const ORG_PT = '0b000000-0000-4000-8000-000000000002'
+  const name = ptBR.admin.modulesNames.web_chat
+  const stored = async () => {
+    const rows = await db<{ enabled: boolean }>(
+      "select enabled from public.org_modules where organization_id = $1 and module_key = 'web_chat'",
+      [ORG_PT],
+    )
+    return rows[0]?.enabled ?? false
+  }
+  await db(
+    "delete from public.org_modules where organization_id = $1 and module_key = 'web_chat'",
+    [ORG_PT],
+  )
+  await platformLoginWithMfa(page)
+  await page.goto(`/admin/clinics/${ORG_PT}`)
+  const mod = page.getByTestId('module-web_chat')
+  const toggle = mod.getByRole('checkbox', { name })
+
+  // A linha do módulo não tem botão (nem Salvar): o interruptor é role checkbox.
+  await expect(mod.getByRole('button')).toHaveCount(0)
+  await expect(toggle).not.toBeChecked()
+
+  // Ligar grava na hora, sem confirmação, e avisa.
+  await toggle.check()
+  await expect(mod.getByRole('status')).toHaveText(ptBR.admin.detail.moduleOn)
+  await expect.poll(stored).toBe(true)
+  await page.reload()
+  await expect(page.getByTestId('module-web_chat').getByRole('checkbox')).toBeChecked()
+
+  // Desligar: Cancelar mantém ligado e não grava.
+  await toggle.click()
+  const dialog = await expectConfirm(page, ptBR.admin.detail.moduleOffTitle.replace('{name}', name))
+  await expect(dialog.getByRole('button', { name: ptBR.admin.detail.moduleOffYes })).toBeVisible()
+  await dismiss(page)
+  await expect(toggle).toBeChecked()
+  expect(await stored()).toBe(true)
+
+  // Desligar de fato.
+  await toggle.click()
+  await accept(page, ptBR.admin.detail.moduleOffYes)
+  await expect(mod.getByRole('status')).toHaveText(ptBR.admin.detail.moduleOff)
+  await expect.poll(stored).toBe(false)
+  await page.reload()
+  await expect(page.getByTestId('module-web_chat').getByRole('checkbox')).not.toBeChecked()
 })

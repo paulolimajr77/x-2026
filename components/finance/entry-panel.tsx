@@ -190,9 +190,11 @@ export function EntryPanel({
           id,
           name,
           'aria-invalid': error ? true : undefined,
-          'aria-describedby': error ? `${id}-error` : undefined,
+          'aria-describedby':
+            [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(' ') ||
+            undefined,
         })}
-        {hint ? <FieldDescription>{hint}</FieldDescription> : null}
+        {hint ? <FieldDescription id={`${id}-hint`}>{hint}</FieldDescription> : null}
         {error ? <FieldError id={`${id}-error`}>{message(error)}</FieldError> : null}
       </Field>
     )
@@ -282,6 +284,10 @@ export function EntryPanel({
                 autoComplete="off"
                 value={amount}
                 readOnly={saleId !== null}
+                aria-readonly={saleId !== null ? true : undefined}
+                className={
+                  saleId !== null ? 'bg-muted text-muted-foreground cursor-not-allowed' : undefined
+                }
                 onChange={(e) => setAmount(e.target.value)}
               />
             ),

@@ -15,6 +15,9 @@ export function AgendaColorPicker({
   usedByOthers,
   hideLabel = false,
   send = true,
+  label,
+  showHint = true,
+  name = 'agendaColor',
 }: {
   value: AgendaColorKey
   onChange: (color: AgendaColorKey) => void
@@ -23,6 +26,11 @@ export function AgendaColorPicker({
   hideLabel?: boolean
   /** Falso = a cor não vai no formulário (quem salva não a mexe). */
   send?: boolean
+  /** Troca o rótulo padrão. */
+  label?: string
+  showHint?: boolean
+  /** Nome do campo escondido. */
+  name?: string
 }) {
   const t = useTranslations('agendaColors')
   const id = useId()
@@ -31,16 +39,16 @@ export function AgendaColorPicker({
   return (
     <div className="flex flex-col gap-2">
       <span id={`${id}-label`} className={hideLabel ? 'sr-only' : 'text-sm font-medium'}>
-        {t('label')}
+        {label ?? t('label')}
       </span>
-      {send ? <input type="hidden" name="agendaColor" value={value} /> : null}
+      {send ? <input type="hidden" name={name} value={value} /> : null}
       <ToggleGroup
         type="single"
         value={value}
         // Clicar na cor marcada não a desmarca.
         onValueChange={(next) => (next ? onChange(next as AgendaColorKey) : undefined)}
         aria-labelledby={`${id}-label`}
-        aria-describedby={`${id}-hint`}
+        aria-describedby={showHint ? `${id}-hint` : undefined}
         className="w-full flex-wrap justify-start gap-2.5 py-1"
       >
         {AGENDA_COLORS.map(({ key, hex }) => (
@@ -63,9 +71,11 @@ export function AgendaColorPicker({
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-        {t('hint')}
-      </p>
+      {showHint ? (
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {t('hint')}
+        </p>
+      ) : null}
       {used.has(value) ? (
         <Alert variant="warn" role="status" data-testid="color-repeated">
           {t('repeated')}

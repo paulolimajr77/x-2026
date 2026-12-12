@@ -76,6 +76,10 @@ export function AppointmentCard({
     <li
       ref={setNode}
       {...handlers}
+      // Toque longo no Android abre menu/seleção e rouba o gesto de arrastar (dono, Moto G9 Play).
+      onContextMenu={(event) => {
+        if (movable && window.matchMedia('(pointer: coarse)').matches) event.preventDefault()
+      }}
       data-testid="appointment-card"
       data-agenda-card=""
       data-appointment-id={a.id}
@@ -85,7 +89,7 @@ export function AppointmentCard({
         '@container absolute flex min-w-0 flex-col overflow-hidden rounded-lg border leading-[1.28]',
         narrow ? 'text-[0.75em]' : 'text-[0.9em]',
         faded && 'border-dashed text-muted-foreground',
-        movable && 'touch-manipulation select-none',
+        movable && 'touch-manipulation select-none [-webkit-touch-callout:none]',
         dragging && 'shadow-lg',
       )}
       style={{

@@ -51,7 +51,12 @@ export type IntakeHistoryResult =
   | {
       ok: true
       error: null
-      rows: (IntakeHistoryRow & { createdAtText: string; statusDateText: string | null })[]
+      rows: (IntakeHistoryRow & {
+        createdAtText: string
+        statusDateText: string | null
+        consentAcceptedAtText: string | null
+        consentRevokedAtText: string | null
+      })[]
       summary: IntakeSummary | null
     }
   | { ok: false; error: string }
@@ -215,6 +220,12 @@ type HistoryDb = {
   created_by_name: string | null
   used_at: string | null
   expires_at: string
+  consent_id: string | null
+  consent_accepted_at: string | null
+  consent_text_version: string | null
+  consent_revoked_at: string | null
+  consent_revoked_by_name: string | null
+  consent_revoke_reason: string | null
 }
 
 /** Pedidos de dados deste paciente, do mais novo ao mais antigo, e o resumo do cabeçalho. */
@@ -246,15 +257,114 @@ export async function listIntakeHistory(
       createdByName: r.created_by_name,
       usedAt: r.used_at,
       expiresAt: r.expires_at,
+      consent:
+        r.consent_id && r.consent_accepted_at && r.consent_text_version
+          ? {
+              id: r.consent_id,
+              acceptedAt: r.consent_accepted_at,
+              textVersion: r.consent_text_version,
+              revokedAt: r.consent_revoked_at,
+              revokedByName: r.consent_revoked_by_name,
+              revokeReason: r.consent_revoke_reason,
+            }
+          : null,
     }
+    const at = (v: string | null) => (v ? formatInstant(v, locale, timezone, 'dateTime') : null)
     const statusAt = r.status === 'filled' ? r.used_at : r.status === 'open' ? r.expires_at : null
     return {
       ...row,
       createdAtText: formatInstant(r.created_at, locale, timezone, 'dateTime'),
       statusDateText: statusAt ? formatInstant(statusAt, locale, timezone, 'dayMonthYear') : null,
+      consentAcceptedAtText: at(r.consent_accepted_at),
+      consentRevokedAtText: at(r.consent_revoked_at),
     }
   })
   return { ok: true, error: null, rows, summary: intakeHistorySummary(rows, locale, timezone) }
+}
+
+const ConsentId = z.uuid()
+const RevokeReason = z.string().trim().min(5).max(200)
+
+const CONSENT_ERRORS: Record<string, string> = {
+  forbidden: 'forbidden',
+  consent_not_found: 'consentNotFound',
+  already_revoked: 'alreadyRevoked',
+  invalid_reason: 'invalidReason',
+}
+
+function consentError(error: { message: string; code?: string }, orgId: string) {
+  const key = CONSENT_ERRORS[error.message] ?? (error.code === '42501' ? 'forbidden' : null)
+  if (key) return fail(key)
+  logDb('aceite', error.code, orgId)
+  return fail('generic')
+}
+
+/** Revoga o aceite a pedido do paciente. Nada é apagado: o banco guarda quem, quando e por quê. */
+export async function revokeConsent(
+  renderedOrgId: string,
+  consentId: string,
+  reason: string,
+): Promise<{ ok: true; error: null } | { ok: false; error: string }> {
+  const id = ConsentId.safeParse(consentId)
+  const why = RevokeReason.safeParse(reason)
+  const ctx = await context(renderedOrgId, 'patients.edit')
+  if (ctx.refusal !== null) return fail(ctx.refusal)
+  if (!id.success) return fail('consentNotFound')
+  if (!why.success) return fail('invalidReason')
+  const { error } = await ctx.client.rpc('revoke_patient_consent', {
+    p_org: ctx.org.id,
+    p_consent_id: id.data,
+    p_reason: why.data,
+  })
+  return error ? consentError(error, ctx.org.id) : { ok: true, error: null }
+}
+
+export type ConsentDetail = {
+  textVersion: string
+  textShown: string
+  locale: string
+  pagePath: string | null
+  ip: string | null
+  userAgent: string | null
+  acceptedAtText: string
+  revokedAtText: string | null
+  revokeReason: string | null
+}
+
+/** O termo exatamente como o paciente viu, com versão, data, IP e navegador. */
+export async function getConsentDetail(
+  renderedOrgId: string,
+  consentId: string,
+): Promise<{ ok: true; error: null; detail: ConsentDetail } | { ok: false; error: string }> {
+  const id = ConsentId.safeParse(consentId)
+  const ctx = await context(renderedOrgId, 'patients.edit')
+  if (ctx.refusal !== null) return fail(ctx.refusal)
+  if (!id.success) return fail('consentNotFound')
+  const { data, error } = await ctx.client.rpc('patient_consent_detail', {
+    p_org: ctx.org.id,
+    p_consent_id: id.data,
+  })
+  if (error) return consentError(error, ctx.org.id)
+  const r = data?.[0]
+  if (!r) return fail('consentNotFound')
+  const { locale, timezone } = ctx.org
+  return {
+    ok: true,
+    error: null,
+    detail: {
+      textVersion: r.text_version,
+      textShown: r.text_shown,
+      locale: r.locale,
+      pagePath: r.page_path,
+      ip: r.ip,
+      userAgent: r.user_agent,
+      acceptedAtText: formatInstant(r.accepted_at, locale, timezone, 'dateTime'),
+      revokedAtText: r.revoked_at
+        ? formatInstant(r.revoked_at, locale, timezone, 'dateTime')
+        : null,
+      revokeReason: r.revoke_reason,
+    },
+  }
 }
 
 /** "Quem chegou por indicação de <paciente>": só quem esta pessoa já pode ver. */

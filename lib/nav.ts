@@ -18,6 +18,8 @@ export type NavItem = {
   permission?: PermissionKey | readonly PermissionKey[]
   module?: ModuleKey
   group?: NavGroup
+  /** A página ainda não existe: o item não aparece. A tarefa que cria a página tira o `soon`. */
+  soon?: true
 }
 
 const REPORTS = [
@@ -54,6 +56,7 @@ export const NAV: NavItem[] = [
     labelKey: 'nav.conversations',
     permission: 'ai_channels.conversations_view',
     group: 'main',
+    soon: true,
   },
   {
     key: 'patients',
@@ -62,7 +65,14 @@ export const NAV: NavItem[] = [
     permission: 'patients.view',
     group: 'care',
   },
-  { key: 'leads', href: '/leads', labelKey: 'nav.leads', permission: 'leads.view', group: 'care' },
+  {
+    key: 'leads',
+    href: '/leads',
+    labelKey: 'nav.leads',
+    permission: 'leads.view',
+    group: 'care',
+    soon: true,
+  },
   {
     key: 'sales',
     href: '/vendas',
@@ -83,6 +93,7 @@ export const NAV: NavItem[] = [
     labelKey: 'nav.reports',
     permission: REPORTS,
     group: 'business',
+    soon: true,
   },
   {
     key: 'agents',
@@ -91,6 +102,7 @@ export const NAV: NavItem[] = [
     permission: 'ai_channels.agents_view',
     module: 'ai_agent',
     group: 'ai',
+    soon: true,
   },
   {
     key: 'flows',
@@ -99,6 +111,7 @@ export const NAV: NavItem[] = [
     permission: 'automations.settings_view',
     module: 'ai_agent',
     group: 'ai',
+    soon: true,
   },
   {
     key: 'knowledge',
@@ -107,6 +120,7 @@ export const NAV: NavItem[] = [
     permission: 'ai_channels.agents_view',
     module: 'ai_agent',
     group: 'ai',
+    soon: true,
   },
   {
     key: 'channels',
@@ -115,6 +129,7 @@ export const NAV: NavItem[] = [
     permission: ['ai_channels.channels_connect', 'ai_channels.channels_disconnect'],
     module: 'ai_agent',
     group: 'ai',
+    soon: true,
   },
   {
     key: 'settings',
@@ -125,7 +140,7 @@ export const NAV: NavItem[] = [
   },
 ]
 
-type Gated = Pick<NavItem, 'permission' | 'module'>
+type Gated = Pick<NavItem, 'permission' | 'module' | 'soon'>
 
 const asList = (p: NavItem['permission']): readonly PermissionKey[] =>
   p === undefined ? [] : typeof p === 'string' ? [p] : p
@@ -137,6 +152,7 @@ export function visibleNav<T extends Gated>(
   has: (module: ModuleKey) => boolean,
 ): T[] {
   return items.filter((item) => {
+    if (item.soon) return false
     if (item.module && !has(item.module)) return false
     const needed = asList(item.permission)
     return needed.length === 0 || needed.some(can)

@@ -139,12 +139,8 @@ const entry = (page: Page, text: string) =>
   page.getByTestId('finance-entry').filter({ hasText: text })
 const menuOf = (page: Page, text: string) => entry(page, text).getByTestId('entry-menu')
 const item = (page: Page, name: string) => page.getByRole('menuitem', { name, exact: true })
-/** Os recebidos começam recolhidos: abre o grupo. */
-const openReceived = (page: Page) =>
-  page
-    .getByTestId('column-income')
-    .getByRole('button', { name: /Recebidos/ })
-    .click()
+/** Os recebidos ficam na aba Recebidas: abre a aba. */
+const openReceived = (page: Page) => page.getByTestId('tab-income-paid').click()
 const stored = (id: string) =>
   db<{ status: string; amount_cents: string; reason: string | null }>(
     `select status, amount_cents, to_jsonb(e)->>'reopen_reason' as reason
@@ -164,6 +160,15 @@ test('parcela de venda: valor só leitura, aviso, "Ver venda" e sem eliminar', a
   const panel = page.getByTestId('side-panel')
   await expect(panel.locator('input[name="amount"]')).not.toBeEditable()
   await expect(panel).toContainText(f.panel.saleLocked)
+  // Aparência e acessibilidade de campo travado: readonly, aria-readonly, fundo apagado e ajuda ligada.
+  const amount = panel.locator('input[name="amount"]')
+  await expect(amount).toHaveAttribute('readonly', '')
+  await expect(amount).toHaveAttribute('aria-readonly', 'true')
+  await expect(amount).toHaveClass(/bg-muted/)
+  const describedBy = await amount.getAttribute('aria-describedby')
+  expect(describedBy).toBeTruthy()
+  const help = panel.locator(`[id="${describedBy!.split(' ')[0]}"]`)
+  await expect(help).toContainText(f.panel.saleLocked)
   expect(Number((await stored(E_SALE)).amount_cents)).toBe(3000)
 })
 
