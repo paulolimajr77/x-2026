@@ -234,6 +234,51 @@ test('admin conecta por QR, recebe mensagens e desconecta', async ({ page, baseU
   expect(await counts()).toEqual({ conversations: 2, messages: 2 })
 })
 
+test('admin religa o número desligado: mesmo canal, QR de novo, conversas mantidas', async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  const channel = () =>
+    db<{ id: string; external_id: string; status: string }>(
+      'select id, external_id, status from public.channels where name = $1',
+      [CHANNEL],
+    )
+  const [before] = await channel()
+  expect(before!.status).toBe('disabled')
+
+  await login(page, 'admin.pt@teste.local')
+  await page.goto(URL_PATH)
+  const row = page.getByTestId('channel-row').filter({ hasText: CHANNEL })
+  await expect(row.getByTestId('reenable-channel')).toHaveText('Religar')
+  // Só a primeira frase: a segunda pode mudar entre pt-BR e pt-PT.
+  await expect(row).toContainText(
+    'Religa este número com o mesmo nome e a mesma proteção de envio.',
+  )
+
+  await row.getByTestId('reenable-channel').click()
+  const dialog = page.getByTestId('confirm-dialog')
+  await expect(dialog.getByTestId('confirm-dialog-yes')).toBeDisabled()
+  expect(await channel()).toEqual([before])
+  await dialog.getByTestId('risk-accept').check()
+  await dialog.getByTestId('confirm-dialog-yes').click()
+
+  await expect(page.getByTestId('qr-image')).toBeVisible({ timeout: 60_000 })
+  expect(waha.sessionNames()).toEqual([before!.external_id])
+  expect(await channel()).toEqual([{ ...before, status: 'connecting' }])
+  expect(await counts()).toEqual({ conversations: 2, messages: 2 })
+
+  for (const width of [1440, 834, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(page.getByTestId('qr-image')).toBeVisible()
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+      `${width}px`,
+    ).toBeLessThanOrEqual(0)
+  }
+})
+
 test('profissional sem permissão recebe 404', async ({ page }) => {
   test.setTimeout(120_000)
   await login(page, 'prof.pt@teste.local')

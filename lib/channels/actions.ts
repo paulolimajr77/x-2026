@@ -46,6 +46,7 @@ const DB_ERRORS: Record<string, string> = {
   no_waha_capacity: 'noCapacity',
   invalid_name: 'invalidName',
   channel_limit_reached: 'channel_limit_reached',
+  channel_not_found: 'channel_not_found',
 }
 
 const id = z.guid('generic')
@@ -109,6 +110,30 @@ async function wahaFor(channelId: string) {
   return { client: createWahaClient(server), session: server.session }
 }
 
+/** Abre a sessão no WAHA para o canal que o banco acabou de pôr em "connecting". */
+async function openSession(
+  row: { channel_id: string; webhook_token: string } | undefined,
+  orgId: string,
+) {
+  if (!row) return fail('generic')
+  try {
+    const { client, session } = await wahaFor(row.channel_id)
+    const hmacKey = randomBytes(32).toString('hex')
+    await saveChannelSecret(row.channel_id, orgId, hmacKey)
+    const base = process.env.WAHA_WEBHOOK_BASE_URL || 'http://clinic-ai-app:3000'
+    await client.startSession(session, `${base}/api/webhooks/waha/${row.webhook_token}`, hmacKey)
+  } catch (cause) {
+    // Sem sessão no WAHA o canal não presta: apaga o que tiver sido criado e libera a vaga.
+    await wahaFor(row.channel_id)
+      .then(({ client, session }) => client.deleteSession(session))
+      .catch(() => {})
+    await abortWahaChannel(row.channel_id)
+    revalidatePath('/ia/canais')
+    throw cause
+  }
+  return done({ channelId: row.channel_id })
+}
+
 export async function connectWhatsApp(
   renderedOrgId: string,
   values: { name: string; riskAccepted: boolean },
@@ -118,25 +143,24 @@ export async function connectWhatsApp(
     .safeParse(values)
   return asClinic(renderedOrgId, CONNECT, input, async ({ name }, db, org) => {
     const { data, error } = await db.rpc('connect_whatsapp_waha', { p_org: org.id, p_name: name })
-    if (error) return dbFail(error, org.id)
-    const row = data[0]
-    if (!row) return fail('generic')
-    try {
-      const { client, session } = await wahaFor(row.channel_id)
-      const hmacKey = randomBytes(32).toString('hex')
-      await saveChannelSecret(row.channel_id, org.id, hmacKey)
-      const base = process.env.WAHA_WEBHOOK_BASE_URL || 'http://clinic-ai-app:3000'
-      await client.startSession(session, `${base}/api/webhooks/waha/${row.webhook_token}`, hmacKey)
-    } catch (cause) {
-      // Sem sessão no WAHA o canal não presta: apaga o que tiver sido criado e libera a vaga.
-      await wahaFor(row.channel_id)
-        .then(({ client, session }) => client.deleteSession(session))
-        .catch(() => {})
-      await abortWahaChannel(row.channel_id)
-      revalidatePath('/ia/canais')
-      throw cause
-    }
-    return done({ channelId: row.channel_id })
+    return error ? dbFail(error, org.id) : openSession(data[0], org.id)
+  })
+}
+
+export async function reenableChannel(
+  renderedOrgId: string,
+  channelId: string,
+  values: { riskAccepted: boolean },
+) {
+  const input = z
+    .object({ channelId: id, riskAccepted: z.literal(true, 'generic') })
+    .safeParse({ channelId, ...values })
+  return asClinic(renderedOrgId, CONNECT, input, async (data, db, org) => {
+    const { data: rows, error } = await db.rpc('reenable_whatsapp_waha', {
+      p_org: org.id,
+      p_channel_id: data.channelId,
+    })
+    return error ? dbFail(error, org.id) : openSession(rows[0], org.id)
   })
 }
 

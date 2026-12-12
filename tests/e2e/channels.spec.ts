@@ -45,8 +45,11 @@ async function openChannels(page: Page) {
     timeout: 60_000,
   })
   await page.goto('/ia/canais')
-  await expect(page.getByTestId('channel-row')).toBeVisible({ timeout: 60_000 })
+  await expect(activeRow(page)).toBeVisible({ timeout: 60_000 })
 }
+
+const activeRow = (page: Page) =>
+  page.getByTestId('channel-row').filter({ hasText: 'Recepção E2E' })
 
 const protection = async () =>
   (
@@ -137,6 +140,34 @@ test('pausa: agendar na hora da clínica e cancelar', async ({ page }) => {
   expect(await pauses()).toEqual([{ starts: '2030-06-10 08:00', cancelled: true }])
 })
 
+test('limite cheio: o número desligado mostra Religar desabilitado e o motivo', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  // Só durante este teste: os outros contam com um canal só.
+  const offId = 'e22b0000-0000-4000-8000-0000000000c2'
+  await db(
+    `insert into public.channels
+       (id, organization_id, kind, name, status, webhook_token_hash, disabled_at)
+     values ($1, $2, 'whatsapp_waha', 'Antigo E2E', 'disabled', repeat('c', 64), now())`,
+    [offId, CLINIC.orgId],
+  )
+  try {
+    await openChannels(page)
+    const off = page.getByTestId('channel-row').filter({ hasText: 'Antigo E2E' })
+    await expect(off.getByTestId('reenable-channel')).toBeDisabled()
+    await expect(off.getByTestId('reenable-blocked')).toContainText(/Limite de 1 número atingido\./)
+    await expect(activeRow(page).getByTestId('reenable-channel')).toHaveCount(0)
+    for (const width of [1440, 834, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect(off.getByTestId('reenable-blocked')).toBeVisible()
+      await noSideScroll(page)
+    }
+  } finally {
+    await db('delete from public.channels where id = $1', [offId])
+  }
+})
+
 test('limite atingido desabilita o botão e a plataforma muda o limite', async ({
   page,
   browser,
@@ -166,6 +197,6 @@ test('limite atingido desabilita o botão e a plataforma muda o limite', async (
 
   // Com o limite folgado a faixa some (o botão ainda depende de haver servidor WAHA).
   await page.reload()
-  await expect(page.getByTestId('channel-row')).toBeVisible()
+  await expect(activeRow(page)).toBeVisible()
   await expect(page.getByTestId('channel-limit')).toHaveCount(0)
 })

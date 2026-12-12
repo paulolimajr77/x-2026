@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label'
 import {
   disconnectChannel,
   reconnectChannel,
+  reenableChannel,
   renameChannel,
   setChannelPaused,
   type ChannelActionResult,
@@ -23,6 +24,7 @@ import {
 import { effectiveProtection, type Protection } from '@/lib/channels/pacing'
 import { ChannelStatusBadge } from './ChannelStatusBadge'
 import { ProtectionPanel } from './ProtectionPanel'
+import { RiskNotice } from './RiskNotice'
 import { formatPhoneInternational, useChannelPoll } from './QrCodeView'
 
 export type ChannelView = {
@@ -37,7 +39,7 @@ export type ChannelView = {
   protection: Partial<Protection>
 }
 
-type Confirm = 'whatsappDisconnect' | 'whatsappPause' | 'whatsappReconnect'
+type Confirm = 'whatsappDisconnect' | 'whatsappPause' | 'whatsappReconnect' | 'whatsappReenable'
 
 // Piso do banco (reserve_send_slot) entre conversas começadas pela clínica.
 const MIN_INITIATED_GAP_SECONDS = 5
@@ -96,6 +98,9 @@ export function ChannelCard({
   today,
   timezone,
   poll,
+  limitReached,
+  maxChannels,
+  wahaAvailable,
   onReconnected,
 }: {
   channel: ChannelView
@@ -105,6 +110,9 @@ export function ChannelCard({
   today: string
   timezone: string
   poll: boolean
+  limitReached: boolean
+  maxChannels: number
+  wahaAvailable: boolean
   onReconnected: (channelId: string) => void
 }) {
   const t = useTranslations('whatsappChannels')
@@ -114,6 +122,7 @@ export function ChannelCard({
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
+  const [accepted, setAccepted] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [warning, setWarning] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -148,7 +157,10 @@ export function ChannelCard({
     else if (what === 'whatsappPause') run(() => setChannelPaused(clinic, channel.id, true))
     else {
       run(
-        () => reconnectChannel(clinic, channel.id),
+        () =>
+          what === 'whatsappReenable'
+            ? reenableChannel(clinic, channel.id, { riskAccepted: true })
+            : reconnectChannel(clinic, channel.id),
         () => onReconnected(channel.id),
       )
     }
@@ -157,6 +169,11 @@ export function ChannelCard({
   const off = channel.status === 'disabled'
   const failed = channel.status === 'error'
   const phone = channel.phone ? formatPhoneInternational(channel.phone) : null
+  const blocked = limitReached
+    ? t('reenableLimit', { max: maxChannels })
+    : wahaAvailable
+      ? null
+      : t('noWaha')
   const menu: MoreMenuItem[] = []
   if (!off && canConnect) {
     menu.push(
@@ -222,6 +239,29 @@ export function ChannelCard({
           </p>
         ) : null}
 
+        {off && canConnect ? (
+          <>
+            <Button
+              type="button"
+              disabled={pending || blocked !== null}
+              onClick={() => {
+                setAccepted(false)
+                setConfirm('whatsappReenable')
+              }}
+              data-testid="reenable-channel"
+            >
+              <RefreshCw aria-hidden="true" />
+              {t('reenable')}
+            </Button>
+            <p className="text-xs text-muted-foreground">{t('reenableHint')}</p>
+            {blocked ? (
+              <p className="text-xs text-muted-foreground" data-testid="reenable-blocked">
+                {blocked}
+              </p>
+            ) : null}
+          </>
+        ) : null}
+
         {failed ? (
           <>
             <Alert variant="danger" role="note">
@@ -272,7 +312,11 @@ export function ChannelCard({
             ) : null}
           </>
         )}
-        {error ? <Alert variant="danger">{t(`errors.${error}` as never)}</Alert> : null}
+        {error ? (
+          <Alert variant="danger">
+            {t(`errors.${error}` as never, { max: maxChannels } as never)}
+          </Alert>
+        ) : null}
         {warning ? <Alert variant="warn">{t(`warnings.${warning}` as never)}</Alert> : null}
       </CardContent>
 
@@ -280,15 +324,22 @@ export function ChannelCard({
         <ConfirmDialog
           title={tc(`${confirm}.title`, { name: channel.name })}
           description={
-            confirm === 'whatsappDisconnect' && !phone
-              ? tc('whatsappDisconnect.textNoPhone')
-              : tc(`${confirm}.text`, { name: channel.name, phone: phone ?? '' })
+            confirm === 'whatsappReenable'
+              ? t('reenableHint')
+              : confirm === 'whatsappDisconnect' && !phone
+                ? tc('whatsappDisconnect.textNoPhone')
+                : tc(`${confirm}.text`, { name: channel.name, phone: phone ?? '' })
           }
           confirmLabel={tc(`${confirm}.yes`)}
           pending={pending}
           onConfirm={confirmed}
+          confirmDisabled={confirm === 'whatsappReenable' && !accepted}
           onClose={() => setConfirm(null)}
-        />
+        >
+          {confirm === 'whatsappReenable' ? (
+            <RiskNotice accepted={accepted} onChange={setAccepted} />
+          ) : null}
+        </ConfirmDialog>
       ) : null}
       {editing ? (
         <ProtectionPanel
