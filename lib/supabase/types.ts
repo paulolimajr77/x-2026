@@ -12,13 +12,17 @@ type NullableArgs = {
   adjust_sale: 'p_total_cents' | 'p_quantity' // 20261208002300_pack_only.sql:501
   cancel_sale: 'p_reason' // 20261208001760_security_fixes.sql:1387
   change_appointment_status_reason: 'p_note' // 20261208002400_onda1_fixes_c.sql:406
+  ingest_inbound_message: 'p_display_name' | 'p_media_meta' // 20261212000100_channels_core.sql (nome e anexo são opcionais; a função trata o nulo)
   log_auth_event: 'p_email' // 20261202000800_my_profile.sql:490
   log_patient_contact: 'p_outcome' // 20261208000400_return_queue.sql:252
   mark_entry_paid: 'p_method' // 20261202001100_finance.sql:392
+  mark_outbound_result: 'p_external_id' | 'p_error_code' // 20261212000100_channels_core.sql (nulo = não muda / sem erro)
+  mark_outbound_result_by_external: 'p_error_code' // 20261212000100_channels_core.sql
   patient_list: 'p_query' // 20261208002200_patient_list_badges.sql:221
   platform_set_ai_allowance: 'p_cents' // 20261208000200_ai_allowance_usd.sql:32
   platform_set_email_settings: 'p_api_key_ciphertext' | 'p_api_key_last4' // 20261202000550_platform_email.sql:77-78
   platform_set_module: 'p_allowance_cents' // 20261201000500_platform_admin.sql:264
+  record_channel_event: 'p_external_id' | 'p_error_code' // 20261212000100_channels_core.sql
   reschedule_appointment:
     | 'p_new_professional'
     | 'p_new_room'

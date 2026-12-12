@@ -287,6 +287,115 @@ export type Database = {
           },
         ]
       }
+      channel_events: {
+        Row: {
+          channel_id: string
+          error_code: string | null
+          event_type: string
+          external_id: string | null
+          id: string
+          organization_id: string
+          outcome: string
+          received_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel_id: string
+          error_code?: string | null
+          event_type: string
+          external_id?: string | null
+          id?: string
+          organization_id: string
+          outcome: string
+          received_at?: string
+        }
+        Update: {
+          channel_id?: string
+          error_code?: string | null
+          event_type?: string
+          external_id?: string | null
+          id?: string
+          organization_id?: string
+          outcome?: string
+          received_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'channel_events_channel_id_organization_id_fkey'
+            columns: ['channel_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'channels'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'channel_events_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      channels: {
+        Row: {
+          config: NonNullable<Json>
+          created_at: string
+          created_by: string | null
+          disabled_at: string | null
+          external_id: string | null
+          id: string
+          kind: string
+          last_status_at: string | null
+          name: string
+          organization_id: string
+          phone_e164: string | null
+          status: string
+          updated_at: string
+          webhook_token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          config?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          disabled_at?: string | null
+          external_id?: string | null
+          id?: string
+          kind: string
+          last_status_at?: string | null
+          name: string
+          organization_id: string
+          phone_e164?: string | null
+          status?: string
+          updated_at?: string
+          webhook_token_hash: string
+        }
+        Update: {
+          config?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          disabled_at?: string | null
+          external_id?: string | null
+          id?: string
+          kind?: string
+          last_status_at?: string | null
+          name?: string
+          organization_id?: string
+          phone_e164?: string | null
+          status?: string
+          updated_at?: string
+          webhook_token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'channels_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       clinic_appearance: {
         Row: {
           accent: string
@@ -470,6 +579,153 @@ export type Database = {
             isOneToOne: true
             referencedRelation: 'organizations'
             referencedColumns: ['id']
+          },
+        ]
+      }
+      contacts: {
+        Row: {
+          address: string
+          address_kind: string
+          created_at: string
+          display_name: string | null
+          id: string
+          is_internal: boolean
+          last_inbound_at: string | null
+          only_human: boolean
+          opt_out_ai_at: string | null
+          opt_out_marketing_at: string | null
+          organization_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address: string
+          address_kind: string
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          is_internal?: boolean
+          last_inbound_at?: string | null
+          only_human?: boolean
+          opt_out_ai_at?: string | null
+          opt_out_marketing_at?: string | null
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string
+          address_kind?: string
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          is_internal?: boolean
+          last_inbound_at?: string | null
+          only_human?: boolean
+          opt_out_ai_at?: string | null
+          opt_out_marketing_at?: string | null
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'contacts_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      conversations: {
+        Row: {
+          ai_pause_reason: string | null
+          ai_paused_indefinitely: boolean
+          ai_paused_until: string | null
+          assigned_user_id: string | null
+          channel_id: string
+          contact_id: string
+          created_at: string
+          handoff_at: string | null
+          handoff_reason: string | null
+          id: string
+          last_inbound_at: string | null
+          last_message_at: string | null
+          last_outbound_at: string | null
+          organization_id: string
+          status: string
+          subject_patient_id: string | null
+          unread_count: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ai_pause_reason?: string | null
+          ai_paused_indefinitely?: boolean
+          ai_paused_until?: string | null
+          assigned_user_id?: string | null
+          channel_id: string
+          contact_id: string
+          created_at?: string
+          handoff_at?: string | null
+          handoff_reason?: string | null
+          id?: string
+          last_inbound_at?: string | null
+          last_message_at?: string | null
+          last_outbound_at?: string | null
+          organization_id: string
+          status?: string
+          subject_patient_id?: string | null
+          unread_count?: number
+          updated_at?: string
+        }
+        Update: {
+          ai_pause_reason?: string | null
+          ai_paused_indefinitely?: boolean
+          ai_paused_until?: string | null
+          assigned_user_id?: string | null
+          channel_id?: string
+          contact_id?: string
+          created_at?: string
+          handoff_at?: string | null
+          handoff_reason?: string | null
+          id?: string
+          last_inbound_at?: string | null
+          last_message_at?: string | null
+          last_outbound_at?: string | null
+          organization_id?: string
+          status?: string
+          subject_patient_id?: string | null
+          unread_count?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'conversations_channel_id_organization_id_fkey'
+            columns: ['channel_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'channels'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'conversations_contact_id_organization_id_fkey'
+            columns: ['contact_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'contacts'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'conversations_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'conversations_subject_patient_id_organization_id_fkey'
+            columns: ['subject_patient_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'patients'
+            referencedColumns: ['id', 'organization_id']
           },
         ]
       }
@@ -849,6 +1105,89 @@ export type Database = {
             columns: ['role_id', 'organization_id']
             isOneToOne: false
             referencedRelation: 'roles'
+            referencedColumns: ['id', 'organization_id']
+          },
+        ]
+      }
+      messages: {
+        Row: {
+          agent_turn_id: string | null
+          author_kind: string
+          author_user_id: string | null
+          conversation_id: string
+          created_at: string
+          direction: string
+          error_code: string | null
+          external_id: string | null
+          id: string
+          idempotency_key: string | null
+          media_kind: string
+          media_meta: Json | null
+          message_text: string | null
+          organization_id: string
+          reply_to_message_id: string | null
+          sent_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          agent_turn_id?: string | null
+          author_kind: string
+          author_user_id?: string | null
+          conversation_id: string
+          created_at?: string
+          direction: string
+          error_code?: string | null
+          external_id?: string | null
+          id?: string
+          idempotency_key?: string | null
+          media_kind?: string
+          media_meta?: Json | null
+          message_text?: string | null
+          organization_id: string
+          reply_to_message_id?: string | null
+          sent_at?: string | null
+          status: string
+        }
+        Update: {
+          agent_turn_id?: string | null
+          author_kind?: string
+          author_user_id?: string | null
+          conversation_id?: string
+          created_at?: string
+          direction?: string
+          error_code?: string | null
+          external_id?: string | null
+          id?: string
+          idempotency_key?: string | null
+          media_kind?: string
+          media_meta?: Json | null
+          message_text?: string | null
+          organization_id?: string
+          reply_to_message_id?: string | null
+          sent_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'messages_conversation_id_organization_id_fkey'
+            columns: ['conversation_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'conversations'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'messages_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'messages_reply_to_message_id_organization_id_fkey'
+            columns: ['reply_to_message_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'messages'
             referencedColumns: ['id', 'organization_id']
           },
         ]
@@ -2296,12 +2635,33 @@ export type Database = {
           responsible_patient_id: string
         }[]
       }
+      get_channel_secret: { Args: { p_channel_id: string }; Returns: string }
       has_module: { Args: { p_key: string; p_org: string }; Returns: boolean }
       has_permission: { Args: { p_key: string; p_org: string }; Returns: boolean }
       hide_setup_guide: { Args: { p_org: string }; Returns: undefined }
       home_overview: { Args: { p_org: string; p_scope: string }; Returns: Json }
       import_existing_patients: { Args: { p_org: string; p_rows: Json }; Returns: Json }
       import_patients: { Args: { p_job: Json; p_org: string; p_rows: Json }; Returns: string }
+      ingest_inbound_message: {
+        Args: {
+          p_address: string
+          p_address_kind: string
+          p_channel_id: string
+          p_display_name: string
+          p_external_id: string
+          p_media_kind: string
+          p_media_meta: Json
+          p_opt_out_marketing: boolean
+          p_sent_at: string
+          p_text: string
+        }
+        Returns: {
+          contact_id: string
+          conversation_id: string
+          duplicate: boolean
+          message_id: string
+        }[]
+      }
       intake_link_lookup: {
         Args: { p_token_sha256: string }
         Returns: {
@@ -2339,6 +2699,24 @@ export type Database = {
       }
       mark_entry_paid: {
         Args: { p_entry_id: string; p_method: string; p_org: string; p_paid_at: string }
+        Returns: undefined
+      }
+      mark_outbound_result: {
+        Args: {
+          p_error_code: string
+          p_external_id: string
+          p_message_id: string
+          p_status: string
+        }
+        Returns: undefined
+      }
+      mark_outbound_result_by_external: {
+        Args: {
+          p_channel_id: string
+          p_error_code: string
+          p_external_id: string
+          p_status: string
+        }
         Returns: undefined
       }
       member_names: {
@@ -2589,6 +2967,16 @@ export type Database = {
       platform_set_max_users: { Args: { p_max: number; p_org: string }; Returns: undefined }
       platform_set_module: {
         Args: { p_allowance_cents: number; p_enabled: boolean; p_key: string; p_org: string }
+        Returns: undefined
+      }
+      record_channel_event: {
+        Args: {
+          p_channel_id: string
+          p_error_code: string
+          p_event_type: string
+          p_external_id: string
+          p_outcome: string
+        }
         Returns: undefined
       }
       record_print: { Args: { p_id: string; p_org: string; p_what: string }; Returns: undefined }

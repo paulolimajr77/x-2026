@@ -2,7 +2,14 @@
 -- toda tabela do esquema public tem RLS ligado, nenhuma view escapa da RLS,
 -- e anon/authenticated não têm privilégio além do concedido de propósito.
 begin;
-select plan(21);
+select plan(23);
+
+-- Tabelas de registro: volume alto e texto de paciente; somente-acréscimo para authenticated
+-- (só funções do servidor gravam); não levam app.enable_audit (o texto nunca vai para o registro
+-- de atividades). Lista única: o teste 15 ignora só estas.
+create function pg_temp.registro_tables() returns text[] language sql immutable as $$
+  select array['messages', 'channel_events']
+$$;
 
 -- 1. Nenhuma tabela de public sem RLS.
 select is_empty(
@@ -42,7 +49,7 @@ select is_empty(
 -- 4. As tabelas desta tarefa existem (os testes acima não passam "por vazio").
 select tables_are(
   'public',
-  array['organizations', 'memberships', 'org_modules', 'permission_catalog', 'roles', 'role_permissions', 'platform_admins', 'clinic_profiles', 'rooms', 'business_hours', 'org_settings', 'clinic_holidays', 'services', 'service_package_tiers', 'service_plan_terms', 'service_packs', 'service_professionals', 'service_pack_prices', 'org_payment_methods', 'clinic_appearance', 'user_profiles', 'patients', 'lead_channels', 'insurances', 'appointments', 'finance_categories', 'finance_entries', 'sales', 'agenda_blocks', 'import_jobs', 'patient_contact_logs', 'appointment_status_reasons', 'sale_adjustments', 'patient_intake_links', 'professional_schedules', 'professional_hours', 'patient_consents'],
+  array['organizations', 'memberships', 'org_modules', 'permission_catalog', 'roles', 'role_permissions', 'platform_admins', 'clinic_profiles', 'rooms', 'business_hours', 'org_settings', 'clinic_holidays', 'services', 'service_package_tiers', 'service_plan_terms', 'service_packs', 'service_professionals', 'service_pack_prices', 'org_payment_methods', 'clinic_appearance', 'user_profiles', 'patients', 'lead_channels', 'insurances', 'appointments', 'finance_categories', 'finance_entries', 'sales', 'agenda_blocks', 'import_jobs', 'patient_contact_logs', 'appointment_status_reasons', 'sale_adjustments', 'patient_intake_links', 'professional_schedules', 'professional_hours', 'patient_consents', 'channels', 'contacts', 'conversations', 'messages', 'channel_events'],
   'public tem exatamente as tabelas esperadas'
 );
 
@@ -243,13 +250,14 @@ select is_empty(
         and (c.relname = 'organizations'
              or exists (select 1 from pg_attribute a
                          where a.attrelid = c.oid and a.attname = 'organization_id' and not a.attisdropped))
+        and c.relname <> all (pg_temp.registro_tables())
         and not exists (
           select 1 from pg_trigger t
            where t.tgrelid = c.oid
              and not t.tgisinternal
              and t.tgfoid = 'app.audit_row_change()'::regprocedure
         ) $$,
-  'toda tabela de clínica tem o gatilho app.audit_row_change'
+  'toda tabela de clínica tem o gatilho app.audit_row_change (fora as tabelas de registro)'
 );
 
 -- 16. Tabela auditada: nenhum papel do app tem TRUNCATE (truncate não passa pelo gatilho de linha).
@@ -274,6 +282,27 @@ select is_empty(
                            and t.tgfoid = 'app.audit_truncate_blocked()'::regprocedure
                            and (t.tgtype & 32) <> 0) $$,  -- TRUNCATE
   'toda tabela auditada tem o gatilho de bloqueio de TRUNCATE'
+);
+
+-- 18. Tabelas de registro: authenticated não tem INSERT/UPDATE/DELETE (privilégio de tabela).
+select is_empty(
+  $$ select c.relname::text || ':' || p.priv
+       from pg_class c
+       join pg_namespace n on n.oid = c.relnamespace
+       cross join unnest(array['INSERT','UPDATE','DELETE']) as p(priv)
+      where n.nspname = 'public'
+        and c.relname = any (pg_temp.registro_tables())
+        and has_table_privilege('authenticated', c.oid, p.priv) $$,
+  'as tabelas de registro não têm INSERT/UPDATE/DELETE para authenticated'
+);
+
+-- 19. app.channel_secrets existe e nenhum papel do app tem privilégio nela.
+select ok(
+  case when to_regclass('app.channel_secrets') is null then false
+    else not has_table_privilege('anon', 'app.channel_secrets', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
+         and not has_table_privilege('authenticated', 'app.channel_secrets', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
+  end,
+  'app.channel_secrets existe e anon/authenticated não têm privilégio nela'
 );
 
 select * from finish();
