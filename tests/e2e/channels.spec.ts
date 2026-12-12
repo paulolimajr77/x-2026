@@ -86,6 +86,7 @@ test('proteção: alterar dois campos, voltar ao padrão e perfil Rápido avisa 
   await openProtection(page)
   await expect(page.getByTestId('protection-dailyCap')).toHaveValue('40')
   await page.getByTestId('protection-reset').click()
+  await page.getByTestId('confirm-dialog-yes').click()
   await expect.poll(protection).toBeNull()
 
   // O perfil só preenche os campos: nada é gravado até guardar.

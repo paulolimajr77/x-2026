@@ -11,7 +11,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { deleteWahaServer, saveWahaServer, type WahaActionResult } from '@/lib/admin/waha-actions'
 
-type Confirming = { kind: 'wahaServerDelete' | 'wahaServerOff'; server: ServerView }
+type Confirming = {
+  kind: 'wahaServerDelete' | 'wahaServerOff' | 'wahaServerSigns'
+  server: ServerView
+}
 
 /** Interruptor do cartão: grava pela mesma ação, sem chave nova e com o mesmo endereço. */
 function saveSwitches(server: ServerView) {
@@ -38,8 +41,8 @@ export function WahaServersForm({
   const t = useTranslations('adminWaha')
   const tc = useTranslations('confirmations')
   const tAdmin = useTranslations('admin')
-  // 'new' = formulário de servidor novo aberto; null = fechado.
-  const [editing, setEditing] = useState<ServerView | 'new' | null>(null)
+  // 'new' = formulário de servidor novo aberto; null = fechado; senão, o id em edição.
+  const [editing, setEditing] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<Confirming | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -54,13 +57,16 @@ export function WahaServersForm({
       else done?.()
     })
   }
-  const confirm = ({ kind, server }: Confirming) =>
-    kind === 'wahaServerOff'
-      ? run(() => saveSwitches({ ...server, enabled: false }))
-      : run(
-          () => deleteWahaServer(server.id),
-          () => setEditing((e) => (e !== 'new' && e?.id === server.id ? null : e)),
-        )
+  const confirm = ({ kind, server }: Confirming) => {
+    if (kind === 'wahaServerOff') return run(() => saveSwitches({ ...server, enabled: false }))
+    if (kind === 'wahaServerSigns') return run(() => saveSwitches({ ...server, signs: true }))
+    return run(
+      () => deleteWahaServer(server.id),
+      () => setEditing((id) => (id === server.id ? null : id)),
+    )
+  }
+  // Sempre o servidor como está gravado AGORA: um formulário aberto não desfaz os interruptores.
+  const current = servers.find((s) => s.id === editing) ?? null
 
   const steps = [
     ['step1', 'step1Who'],
@@ -111,22 +117,22 @@ export function WahaServersForm({
                 key={s.id}
                 server={s}
                 busy={pending}
-                onToggle={(change) =>
-                  change.enabled === false
-                    ? setConfirming({ kind: 'wahaServerOff', server: s })
-                    : run(() => saveSwitches({ ...s, ...change }))
-                }
-                onEdit={() => setEditing(s)}
+                onToggle={(change) => {
+                  if (change.enabled === false) setConfirming({ kind: 'wahaServerOff', server: s })
+                  else if (change.signs) setConfirming({ kind: 'wahaServerSigns', server: s })
+                  else run(() => saveSwitches({ ...s, ...change }))
+                }}
+                onEdit={() => setEditing(s.id)}
                 onDelete={() => setConfirming({ kind: 'wahaServerDelete', server: s })}
               />
             ))}
           </div>
         )}
-        {editing ? (
+        {editing === 'new' || current ? (
           <ServerForm
-            key={editing === 'new' ? 'new' : editing.id}
-            server={editing === 'new' ? null : editing}
-            defaults={{ name: `Servidor ${servers.length + 1}`, baseUrl: defaultUrl }}
+            key={current ? `${current.id}-${current.enabled}-${current.signs}` : 'new'}
+            server={current}
+            defaults={{ name: t('defaultName', { n: servers.length + 1 }), baseUrl: defaultUrl }}
             onSaved={close}
             onCancel={close}
           />

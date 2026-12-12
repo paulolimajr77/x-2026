@@ -3969,6 +3969,16 @@
       "title": "Desligar o servidor",
       "text": "O servidor «{name}» deixa de receber novas conexões. Os números já conectados continuam nele.",
       "yes": "Desligar"
+    },
+    "wahaServerSigns": {
+      "title": "Exigir mensagens assinadas?",
+      "text": "As mensagens que o servidor «{name}» entregar sem assinatura passam a ser recusadas, para todos os números conectados a ele. Ligue só depois de ver mensagens assinadas chegarem.",
+      "yes": "Exigir assinatura"
+    },
+    "protectionReset": {
+      "title": "Voltar ao padrão?",
+      "text": "Tudo o que foi ajustado neste canal (horários, dias, limites, data do número e fuso) é apagado e passa a valer o padrão do sistema.",
+      "yes": "Voltar ao padrão"
     }
   },
   "statusReasons": {
@@ -4242,7 +4252,7 @@
       "subtitle": "{name} · só o administrador da clínica altera.",
       "whatFor": "Para que serve",
       "whatForText": "O WhatsApp pode bloquear um número que manda muitas mensagens, rápido demais ou todas iguais. Estas regras fazem a clínica enviar num ritmo parecido com o de uma pessoa.",
-      "notYet": "Horários, dias, aquecimento, trava de repetição e atraso ficam salvos e passam a valer quando o envio automático e a IA forem ligados. Hoje o envio só respeita o intervalo, a variação, o máximo por hora e o teto por dia.",
+      "notYet": "Ainda não há envio automático. Estes valores ficam guardados e passam a valer quando o envio automático e a IA forem ligados.",
       "profilesLabel": "Perfil de envio",
       "profiles": {
         "careful": {
@@ -4429,6 +4439,7 @@
     "engine": "Motor: {engine}",
     "signsCard": "Exigir mensagens assinadas",
     "signedCount": "{count, plural, =0 {Nenhuma mensagem assinada ainda. Ligue só depois de ver chegarem.} one {# mensagem chegou assinada.} other {# mensagens chegaram assinadas.}}",
-    "unsignedCount": "{count, plural, one {# chegou sem assinatura.} other {# chegaram sem assinatura.}}"
+    "unsignedCount": "{count, plural, one {# chegou sem assinatura.} other {# chegaram sem assinatura.}}",
+    "defaultName": "Servidor {n}"
   }
 }

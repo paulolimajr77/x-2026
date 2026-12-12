@@ -2,6 +2,7 @@
 import { TriangleAlert } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useId, useRef, useState, useTransition } from 'react'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
@@ -111,6 +112,7 @@ export function ProtectionPanel({
   const t = useTranslations('whatsappChannels.protection')
   const tErrors = useTranslations('whatsappChannels.errors')
   const tSave = useTranslations('whatsappChannels')
+  const tc = useTranslations('confirmations')
   const clinic = useRenderedClinic()
   const id = useId()
   const details = useRef<HTMLDetailsElement>(null)
@@ -118,6 +120,7 @@ export function ProtectionPanel({
   const [profile, setProfile] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  const [confirmReset, setConfirmReset] = useState(false)
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setProfile('')
@@ -206,7 +209,7 @@ export function ProtectionPanel({
             variant="ghost"
             className="order-first"
             disabled={pending}
-            onClick={() => save({})}
+            onClick={() => setConfirmReset(true)}
             data-testid="protection-reset"
           >
             {t('reset')}
@@ -359,6 +362,18 @@ export function ProtectionPanel({
           </div>
         </details>
       </form>
+      {confirmReset ? (
+        <ConfirmDialog
+          title={tc('protectionReset.title')}
+          description={tc('protectionReset.text')}
+          confirmLabel={tc('protectionReset.yes')}
+          onConfirm={() => {
+            setConfirmReset(false)
+            save({})
+          }}
+          onClose={() => setConfirmReset(false)}
+        />
+      ) : null}
     </SidePanel>
   )
 }

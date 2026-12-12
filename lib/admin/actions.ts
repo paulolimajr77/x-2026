@@ -190,14 +190,14 @@ export async function createClinic(_prev: AdminFormState, fd: FormData): Promise
   if (error || typeof data !== 'string') return createFailure(error)
 
   const aiError = await saveNewClinicAi(client, data, ai)
-  let channelsError: 'invalidMaxChannels' | null = null
+  let channelsError: string | null = null
   if (maxChannels !== 1) {
     const res = await client.rpc('platform_set_max_channels', { p_org: data, p_max: maxChannels })
     if (res.error) {
       logError(new Error(`createClinic canais: ${res.error.code ?? ''} ${res.error.message}`), {
         route: 'admin.createClinic',
       })
-      channelsError = 'invalidMaxChannels'
+      channelsError = errorKey(res.error.message)
     }
   }
   const inviteError = await inviteFirstAdmin(client, data, input.adminEmail)
