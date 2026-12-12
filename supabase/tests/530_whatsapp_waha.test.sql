@@ -3,7 +3,7 @@
 -- Cobre: permissão e módulo, isolamento entre duas clínicas, vagas do servidor, ritmo de envio,
 -- privilégios, delivered_at. Tudo em begin/rollback; UUIDs próprios (a53…/b53…).
 begin;
-select plan(101);
+select plan(104);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres). A = Portugal (só auto_messages), B = Brasil (ai_agent),
@@ -260,6 +260,16 @@ select is(pg_temp.pause(pg_temp.b(), pg_temp.ch('a'), true), '22023 channel_not_
 select is(left(pg_temp.disc(pg_temp.a(), pg_temp.ch('a')), 5), '42501', 'B não desconecta passando o p_org de A');
 select is(left(pg_temp.ren(pg_temp.a(), pg_temp.ch('a'), 'Invasor'), 5), '42501', 'B não renomeia passando o p_org de A');
 select is(left(pg_temp.pause(pg_temp.a(), pg_temp.ch('a'), true), 5), '42501', 'B não pausa passando o p_org de A');
+
+-- As funções do WhatsApp não mexem em canal de outro tipo, nem na própria clínica.
+reset role;
+insert into public.channels (id, organization_id, kind, name, status, webhook_token_hash)
+values ('d5300000-0000-4000-8000-000000000010', pg_temp.a(), 'instagram', 'Instagram', 'connected', repeat('e', 64));
+set local role authenticated;
+select pg_temp.act_as('01');
+select is(pg_temp.ren(pg_temp.a(), 'd5300000-0000-4000-8000-000000000010', 'X'), '22023 channel_not_found', 'não renomeia canal de outro tipo');
+select is(pg_temp.pause(pg_temp.a(), 'd5300000-0000-4000-8000-000000000010', true), '22023 channel_not_found', 'não pausa canal de outro tipo');
+select is(pg_temp.disc(pg_temp.a(), 'd5300000-0000-4000-8000-000000000010'), '22023 channel_not_found', 'não desconecta canal de outro tipo');
 
 select pg_temp.act_as('04');
 select is(pg_temp.val($$ select count(*)::text from public.channels where id = pg_temp.ch('a') $$), '1',

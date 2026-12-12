@@ -18,6 +18,7 @@ import {
 } from '@/lib/supabase/waha-admin'
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
+import { SESSION_STATES } from './adapters/waha'
 import { evaluateStarting } from './health-rules'
 import type { ChannelStatus } from './types'
 import { createWahaClient, WahaError } from './waha-client'
@@ -127,7 +128,10 @@ export async function connectWhatsApp(
       const base = process.env.WAHA_WEBHOOK_BASE_URL || 'http://clinic-ai-app:3000'
       await client.startSession(session, `${base}/api/webhooks/waha/${row.webhook_token}`, hmacKey)
     } catch (cause) {
-      // Sem sessão no WAHA o canal não presta: libera a vaga.
+      // Sem sessão no WAHA o canal não presta: apaga o que tiver sido criado e libera a vaga.
+      await wahaFor(row.channel_id)
+        .then(({ client, session }) => client.deleteSession(session))
+        .catch(() => {})
       await abortWahaChannel(row.channel_id)
       revalidatePath('/ia/canais')
       throw cause
@@ -137,13 +141,7 @@ export async function connectWhatsApp(
 }
 
 const channelStatusOf = (wahaStatus: string): ChannelStatus =>
-  wahaStatus === 'WORKING'
-    ? 'connected'
-    : wahaStatus === 'STOPPED'
-      ? 'disconnected'
-      : wahaStatus === 'FAILED'
-        ? 'error'
-        : 'connecting'
+  SESSION_STATES[wahaStatus] ?? 'connecting'
 
 /** Consulta o WAHA, aplica a regra de sessão presa em STARTING e grava o que mudou. */
 export async function getConnectionState(renderedOrgId: string, channelId: string, withQr = false) {

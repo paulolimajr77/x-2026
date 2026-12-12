@@ -41,13 +41,14 @@ const ACKS: Record<string, 'sent' | 'delivered' | 'read' | 'failed'> = {
   ERROR: 'failed',
 }
 
-const SESSION_STATES: Record<string, 'connecting' | 'connected' | 'disconnected' | 'error'> = {
-  STOPPED: 'disconnected',
-  STARTING: 'connecting',
-  SCAN_QR_CODE: 'connecting',
-  WORKING: 'connected',
-  FAILED: 'error',
-}
+export const SESSION_STATES: Record<string, 'connecting' | 'connected' | 'disconnected' | 'error'> =
+  {
+    STOPPED: 'disconnected',
+    STARTING: 'connecting',
+    SCAN_QR_CODE: 'connecting',
+    WORKING: 'connected',
+    FAILED: 'error',
+  }
 
 const ignored = (externalId: string | null, errorCode: string) => ({
   type: 'ignored' as const,
@@ -81,7 +82,9 @@ function contactPhone(chat: string, p: Message): { phone: string } | { skip: str
 
 function parseMessage(id: string | null, payload: Record<string, unknown>): unknown {
   const p = messageSchema.parse(payload)
-  const chat = p.fromMe ? p.to : p.from
+  // No NOWEB o fromMe vem sem "to": o chat está no id composto ("true_<chat>_<id>").
+  const fromId = /^true_([^_]+@[^_]+)_/.exec(String(payload.id))?.[1]
+  const chat = p.fromMe ? (p.to ?? fromId ?? p.from) : p.from
   if (!chat) return ignored(id, 'no_chat')
   const who = contactPhone(chat, p)
   if ('skip' in who) return ignored(id, who.skip)

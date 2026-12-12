@@ -84,6 +84,13 @@ describe('leitura do que o WAHA manda', () => {
     })
   })
 
+  it('fromMe no NOWEB não traz "to": o contato sai do id da mensagem, nunca do próprio número', () => {
+    expect(parse(withPayload('message-from-me', { to: undefined }))[0]).toMatchObject({
+      type: 'message_from_owner',
+      address: { kind: 'phone', value: '+351910000002' },
+    })
+  })
+
   it('mensagem da própria clínica: o contato é o destinatário', () => {
     expect(parse(fixture('message-from-me'))[0]).toMatchObject({
       type: 'message_from_owner',

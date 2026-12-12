@@ -201,7 +201,7 @@ begin
     status = 'disabled',
     disabled_at = coalesce(c.disabled_at, now()),
     last_status_at = now()
-   where c.id = p_channel_id and c.organization_id = p_org;
+   where c.id = p_channel_id and c.organization_id = p_org and c.kind = 'whatsapp_waha';
   if not found then
     raise exception using errcode = '22023', message = 'channel_not_found';
   end if;
@@ -228,7 +228,8 @@ begin
     raise exception using errcode = '22023', message = 'invalid_name';
   end if;
   update public.channels c set name = v_name
-   where c.id = p_channel_id and c.organization_id = p_org and c.status <> 'disabled';
+   where c.id = p_channel_id and c.organization_id = p_org and c.status <> 'disabled'
+     and c.kind = 'whatsapp_waha';
   if not found then
     raise exception using errcode = '22023', message = 'channel_not_found';
   end if;
@@ -253,7 +254,8 @@ begin
   end if;
   update public.channels c set
     paused_at = case when p_paused then coalesce(c.paused_at, now()) end
-   where c.id = p_channel_id and c.organization_id = p_org and c.status <> 'disabled';
+   where c.id = p_channel_id and c.organization_id = p_org and c.status <> 'disabled'
+     and c.kind = 'whatsapp_waha';
   if not found then
     raise exception using errcode = '22023', message = 'channel_not_found';
   end if;

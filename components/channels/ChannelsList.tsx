@@ -92,7 +92,10 @@ function ChannelRow({
   const [pending, startTransition] = useTransition()
   // A linha não guarda estado próprio. Se o banco mudou por fora (webhook, outra aba), a consulta
   // não grava nada e a página não se redesenha sozinha: pede o redesenho aqui.
-  const polled = useChannelPoll(channel.id, poll && channel.status === 'connecting').status
+  const polled = useChannelPoll(
+    channel.id,
+    poll && ['connecting', 'connected'].includes(channel.status),
+  ).status
   const router = useRouter()
   useEffect(() => {
     if (polled && polled !== channel.status) router.refresh()

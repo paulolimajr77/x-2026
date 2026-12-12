@@ -215,6 +215,7 @@ export function createChannelDb(client: AppSupabaseClient): ChannelDb {
           .update({
             status,
             last_status_at: new Date().toISOString(),
+            ...(status === 'connecting' ? {} : { starting_since: null, health_restarts: 0 }),
             ...(phoneE164 ? { phone_e164: phoneE164 } : {}),
           })
           .eq('id', channelId)

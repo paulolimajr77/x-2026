@@ -119,6 +119,11 @@ describe('cliente WAHA: chamadas', () => {
     expect(await none.client.checkExists('s1', '351910000001')).toBeNull()
   })
 
+  it('sendText aceita o id aninhado em key (formato do NOWEB)', async () => {
+    const t = setup(() => Response.json({ key: { id: '3EB0KEY' } }))
+    expect(await t.client.sendText('s1', '351910000001@c.us', 'oi')).toBe('3EB0KEY')
+  })
+
   it('sendText devolve o id canônico; reply_to só quando há resposta', async () => {
     const t = setup(() => Response.json({ id: 'true_351910000001@c.us_3EB0ABC' }))
     expect(await t.client.sendText('s1', '351910000001@c.us', 'oi')).toBe('3EB0ABC')

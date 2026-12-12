@@ -4,11 +4,9 @@
 import { randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
-import { requirePlatformAdmin } from '@/lib/admin/guard'
+import { asPlatform } from '@/lib/admin/platform-action'
 import { encryptSecret } from '@/lib/crypto/aes-gcm'
 import { logError } from '@/lib/observability/log-error'
-import { createAuditedServerClient } from '@/lib/supabase/server'
-import type { AppSupabaseClient } from '@/lib/supabase/types'
 
 export type WahaActionResult = { ok: boolean; error?: string }
 
@@ -27,16 +25,6 @@ function finish(error: { message: string } | null): WahaActionResult {
   const key = DB_ERRORS[error.message]
   if (!key) logError(error.message, { route: 'admin-waha' })
   return fail(key ?? 'generic')
-}
-
-async function asPlatform<T>(
-  input: z.ZodSafeParseResult<T>,
-  work: (data: T, db: AppSupabaseClient) => Promise<WahaActionResult>,
-): Promise<WahaActionResult> {
-  await requirePlatformAdmin()
-  if (!input.success) return fail(input.error.issues[0].message)
-  const db = await createAuditedServerClient('support')
-  return db ? work(input.data, db) : fail('forbidden')
 }
 
 const serverSchema = z.object({
