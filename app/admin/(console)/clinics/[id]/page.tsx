@@ -6,6 +6,7 @@ import { CURRENCY_SYMBOL, MEMBER_STATUS_BADGE } from '@/components/admin/clinic-
 import { AdminActionForm } from '@/components/admin/AdminActionForm'
 import { InviteAdminForm } from '@/components/admin/invite-admin-form'
 import { MaxUsersField } from '@/components/admin/MaxUsersField'
+import { ModuleToggle } from '@/components/admin/ModuleToggle'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -13,7 +14,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
 import {
   Table,
   TableBody,
@@ -22,7 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { setAiAllowance, setMaxUsers, setModule } from '@/lib/admin/actions'
+import { setAiAllowance, setMaxUsers } from '@/lib/admin/actions'
 import {
   getAiAllowance,
   getClinic,
@@ -111,29 +111,17 @@ export default async function ClinicDetailPage({
             </h2>
             <ul>
               {modules.map((m) => (
-                <li key={m.module_key} className="border-t py-3">
-                  <AdminActionForm
-                    action={setModule.bind(null, id, m.module_key)}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-2"
-                    data-testid={`module-${m.module_key}`}
-                  >
-                    <label className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3">
-                      <span className="min-w-0 font-bold break-words">
-                        {t(`modulesNames.${m.module_key as 'ai_agent'}`)}
-                      </span>
-                      {/* Interruptor no desenho; para o leitor de tela é uma caixa de marcar. A
-                          chave remonta quando o valor salvo muda, para refletir o banco. */}
-                      <Switch
-                        key={String(m.enabled)}
-                        role="checkbox"
-                        name="enabled"
-                        defaultChecked={m.enabled}
-                      />
-                    </label>
-                    <Button type="submit" variant="outline">
-                      {t('detail.save')}
-                    </Button>
-                  </AdminActionForm>
+                <li
+                  key={m.module_key}
+                  className="border-t py-3"
+                  data-testid={`module-${m.module_key}`}
+                >
+                  <ModuleToggle
+                    orgId={id}
+                    moduleKey={m.module_key}
+                    enabled={m.enabled}
+                    label={t(`modulesNames.${m.module_key as 'ai_agent'}`)}
+                  />
                 </li>
               ))}
             </ul>

@@ -22,6 +22,7 @@ const row = (over: Partial<IntakeHistoryRow>): IntakeHistoryRow => ({
   createdByName: 'Ana',
   usedAt: null,
   expiresAt: '2026-12-15T10:00:00Z',
+  consent: null,
   ...over,
 })
 const filled = row({ status: 'filled', usedAt: '2026-12-05T15:30:00Z' })
@@ -109,6 +110,15 @@ describe('rótulos', () => {
     expect(isIntakeChannel('copy')).toBe(true)
     expect(isIntakeChannel('sms')).toBe(false)
     expect(isIntakeChannel(null)).toBe(false)
+  })
+})
+
+describe('textos de erro do aceite', () => {
+  it.each(['pt-BR', 'pt-PT'] as const)('%s: chaves novas existem', (locale) => {
+    const errors = (locale === 'pt-BR' ? ptBR : ptPT).patients.intake.errors
+    for (const key of ['consentNotFound', 'alreadyRevoked', 'invalidReason']) {
+      expect(errors).toHaveProperty(key)
+    }
   })
 })
 

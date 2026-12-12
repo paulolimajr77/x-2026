@@ -4,12 +4,14 @@ import { useTranslations } from 'next-intl'
 import { useActionState, useId, useState } from 'react'
 import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
+import { AgendaColorPicker } from '@/components/account/AgendaColorPicker'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Toggle } from '@/components/ui/toggle'
+import type { AgendaColorKey } from '@/lib/agenda/colors'
 import {
   CAPACITY_SHORTCUTS,
   INITIAL_ROOM_STATE,
@@ -42,6 +44,7 @@ export function RoomPanel({
   const [limited, setLimited] = useState(room ? room.capacity !== null : false)
   const [capacity, setCapacity] = useState<number>(room?.capacity ?? 4)
   const [icon, setIcon] = useState(room?.icon ?? 'default')
+  const [color, setColor] = useState<AgendaColorKey>(room?.color ?? 'petrol')
   const [state, formAction, pending] = useActionState<RoomFormState, FormData>(
     async (prev, form) => {
       const result = await action(prev, form)
@@ -191,7 +194,7 @@ export function RoomPanel({
         <fieldset>
           <legend className="text-sm font-medium text-ink">{t('fields.icon')}</legend>
           <input type="hidden" name="icon" value={icon} />
-          <div className="mt-2 grid grid-cols-4 gap-2">
+          <div className="mt-2 grid grid-cols-5 gap-2 desk:grid-cols-7">
             {ROOM_ICONS.map((key) => {
               const Icon = ROOM_ICON_COMPONENTS[key]
               return (
@@ -201,15 +204,24 @@ export function RoomPanel({
                   pressed={icon === key}
                   data-testid={`icon-${key}`}
                   onPressedChange={() => setIcon(key)}
-                  className="h-auto min-w-0 flex-col gap-1 px-1 py-2 text-xs whitespace-normal max-desk:h-auto"
+                  aria-label={t(`icons.${key}`)}
+                  className="px-0"
                 >
                   <Icon aria-hidden="true" className="size-5" />
-                  <span className="max-w-full break-words">{t(`icons.${key}`)}</span>
                 </Toggle>
               )
             })}
           </div>
         </fieldset>
+
+        <AgendaColorPicker
+          value={color}
+          onChange={setColor}
+          usedByOthers={[]}
+          label={t('fields.color')}
+          showHint={false}
+          name="color"
+        />
 
         {state.error ? (
           <Alert variant="danger">

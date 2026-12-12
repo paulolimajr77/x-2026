@@ -33,6 +33,8 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['invalid_sales_owner', 'invalidOwner'],
   ['status_via_record', 'statusViaRecord'],
   ['status_reason_required', 'reasonRequired'],
+  ['reason_required', 'reasonRequired'],
+  ['invalid_reason', 'invalidReason'],
   ['status_reason_invalid', 'reasonInvalid'],
   ['charge_already_paid', 'chargeAlreadyPaid'],
   ['single_not_sold', 'singleNotSold'],

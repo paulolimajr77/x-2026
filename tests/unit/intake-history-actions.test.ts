@@ -2,6 +2,7 @@
 // o canal vai para o banco (WhatsApp, Copiar e E-mail), canal inválido nem chega ao banco, e a
 // leitura do histórico usa a clínica da tela, exige patients.edit e devolve o resumo.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { formatInstant } from '@/lib/dates'
 import { createIntakeLink, emailIntakeLink, listIntakeHistory } from '@/lib/patients/intake-actions'
 
 const ORG = 'b0000000-0000-4000-8000-00000000000b'
@@ -131,6 +132,57 @@ describe('listIntakeHistory', () => {
     expect(res.rows[0].statusDateText).toBe('15/12/2026')
     expect(res.rows[1].statusDateText).toBe('05/12/2026')
     expect(res.summary).toEqual({ count: 2, key: 'summaryOpen', date: '15/12' })
+  })
+
+  it('traz o aceite de cada pedido, com as datas no fuso e idioma da clínica', async () => {
+    const none = {
+      consent_id: null,
+      consent_accepted_at: null,
+      consent_text_version: null,
+      consent_revoked_at: null,
+      consent_revoked_by_name: null,
+      consent_revoke_reason: null,
+    }
+    db.rpc.mockResolvedValue({
+      data: [
+        {
+          ...rows[0],
+          consent_id: 'k1',
+          consent_accepted_at: '2026-12-05T15:30:00Z',
+          consent_text_version: 'provisorio-1',
+          consent_revoked_at: '2026-12-09T09:00:00Z',
+          consent_revoked_by_name: 'Ana Admin',
+          consent_revoke_reason: 'Pediu para retirar',
+        },
+        {
+          ...rows[1],
+          consent_id: 'k2',
+          consent_accepted_at: '2026-12-05T15:30:00Z',
+          consent_text_version: 'provisorio-1',
+          consent_revoked_at: null,
+          consent_revoked_by_name: null,
+          consent_revoke_reason: null,
+        },
+        { ...rows[1], id: 'l0', ...none },
+      ],
+      error: null,
+    })
+    const res = await listIntakeHistory(ORG, PATIENT)
+    if (!res.ok) throw new Error('esperava ok')
+    const at = (v: string) => formatInstant(v, 'pt-PT', 'Europe/Lisbon', 'dateTime')
+    expect(res.rows[0].consent).toEqual({
+      id: 'k1',
+      acceptedAt: '2026-12-05T15:30:00Z',
+      textVersion: 'provisorio-1',
+      revokedAt: '2026-12-09T09:00:00Z',
+      revokedByName: 'Ana Admin',
+      revokeReason: 'Pediu para retirar',
+    })
+    expect(res.rows[0].consentAcceptedAtText).toBe(at('2026-12-05T15:30:00Z'))
+    expect(res.rows[0].consentRevokedAtText).toBe(at('2026-12-09T09:00:00Z'))
+    expect(res.rows[1].consent).toMatchObject({ id: 'k2', revokedAt: null, revokedByName: null })
+    expect(res.rows[1].consentRevokedAtText).toBeNull()
+    expect(res.rows[2].consent).toBeNull()
   })
 
   it('sem pedidos: lista vazia e sem resumo', async () => {

@@ -1013,6 +1013,89 @@ export type Database = {
         }
         Relationships: []
       }
+      patient_consents: {
+        Row: {
+          accepted_at: string
+          channel: string
+          country: string
+          id: string
+          intake_link_id: string | null
+          ip: string | null
+          kind: string
+          locale: string
+          organization_id: string
+          page_path: string
+          patient_id: string
+          revoke_reason: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          text_shown: string
+          text_version: string
+          user_agent: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string
+          channel: string
+          country: string
+          id?: string
+          intake_link_id?: string | null
+          ip?: string | null
+          kind: string
+          locale: string
+          organization_id: string
+          page_path: string
+          patient_id: string
+          revoke_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          text_shown: string
+          text_version: string
+          user_agent?: string | null
+        }
+        Update: {
+          accepted_at?: string
+          channel?: string
+          country?: string
+          id?: string
+          intake_link_id?: string | null
+          ip?: string | null
+          kind?: string
+          locale?: string
+          organization_id?: string
+          page_path?: string
+          patient_id?: string
+          revoke_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          text_shown?: string
+          text_version?: string
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'patient_consents_intake_link_id_organization_id_fkey'
+            columns: ['intake_link_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'patient_intake_links'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'patient_consents_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'patient_consents_patient_id_organization_id_fkey'
+            columns: ['patient_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'patients'
+            referencedColumns: ['id', 'organization_id']
+          },
+        ]
+      }
       patient_contact_logs: {
         Row: {
           channel: string
@@ -1485,6 +1568,7 @@ export type Database = {
         Row: {
           archived_at: string | null
           capacity: number | null
+          color: string
           created_at: string
           description: string | null
           icon: string
@@ -1496,6 +1580,7 @@ export type Database = {
         Insert: {
           archived_at?: string | null
           capacity?: number | null
+          color?: string
           created_at?: string
           description?: string | null
           icon?: string
@@ -1506,6 +1591,7 @@ export type Database = {
         Update: {
           archived_at?: string | null
           capacity?: number | null
+          color?: string
           created_at?: string
           description?: string | null
           icon?: string
@@ -2131,6 +2217,15 @@ export type Database = {
         Returns: string
       }
       delete_agenda_series: { Args: { p_org: string; p_series: string }; Returns: number }
+      delete_appointment: {
+        Args: {
+          p_appointment_id: string
+          p_org: string
+          p_reason: string
+          p_seen_updated_at: string
+        }
+        Returns: boolean
+      }
       delete_role: { Args: { p_org: string; p_role_id: string }; Returns: undefined }
       email_settings_for_send: {
         Args: Record<PropertyKey, never>
@@ -2217,7 +2312,10 @@ export type Database = {
           timezone: string
         }[]
       }
-      intake_link_submit: { Args: { p_data: Json; p_token_sha256: string }; Returns: undefined }
+      intake_link_submit: {
+        Args: { p_consent: Json; p_data: Json; p_token_sha256: string }
+        Returns: undefined
+      }
       intake_rate_note: { Args: { p_ip_sha256: string }; Returns: boolean }
       is_clinic_admin: { Args: { p_org: string }; Returns: boolean }
       log_auth_event: {
@@ -2290,6 +2388,21 @@ export type Database = {
           user_id: string
         }[]
       }
+      patient_consent_detail: {
+        Args: { p_consent_id: string; p_org: string }
+        Returns: {
+          accepted_at: string
+          id: string
+          ip: string
+          locale: string
+          page_path: string
+          revoke_reason: string
+          revoked_at: string
+          text_shown: string
+          text_version: string
+          user_agent: string
+        }[]
+      }
       patient_indicators: {
         Args: { p_org: string }
         Returns: {
@@ -2305,6 +2418,12 @@ export type Database = {
         Args: { p_org: string; p_patient_id: string }
         Returns: {
           channel: string
+          consent_accepted_at: string
+          consent_id: string
+          consent_revoke_reason: string
+          consent_revoked_at: string
+          consent_revoked_by_name: string
+          consent_text_version: string
           created_at: string
           created_by_name: string
           expires_at: string
@@ -2540,6 +2659,10 @@ export type Database = {
         }[]
       }
       reveal_patient_tax_id: { Args: { p_org: string; p_patient_id: string }; Returns: string }
+      revoke_patient_consent: {
+        Args: { p_consent_id: string; p_org: string; p_reason: string }
+        Returns: undefined
+      }
       role_summaries: {
         Args: { p_org: string }
         Returns: {

@@ -2,6 +2,7 @@
 // Módulo puro (sem servidor): serve ao servidor (ações, páginas), à tela e aos testes.
 // As mensagens de erro são CHAVES de messages/*.json › rooms.errors.*.
 import { z } from 'zod'
+import { AGENDA_COLOR_KEYS, type AgendaColorKey } from '@/lib/agenda/colors'
 
 /** Ícones de sala; cada valor tem o seu ícone do lucide em components/settings/rooms. */
 export const ROOM_ICONS = [
@@ -13,6 +14,18 @@ export const ROOM_ICONS = [
   'equipment',
   'hydro',
   'home_care',
+  'massage',
+  'consult',
+  'kids',
+  'mind',
+  'bones',
+  'eye',
+  'dental',
+  'lab',
+  'video',
+  'group',
+  'office',
+  'beauty',
 ] as const
 export type RoomIcon = (typeof ROOM_ICONS)[number]
 
@@ -31,6 +44,7 @@ export type Room = {
   capacity: number | null
   description: string | null
   icon: RoomIcon
+  color: AgendaColorKey
   archived_at: string | null
   created_at: string
 }
@@ -52,6 +66,7 @@ export const roomSchema = z.object({
     .transform((s) => (s === null || s.trim() === '' ? null : s.trim()))
     .pipe(z.string().max(ROOM_DESCRIPTION_MAX, 'tooLong').nullable()),
   icon: z.enum(ROOM_ICONS, 'invalidValue'),
+  color: z.enum(AGENDA_COLOR_KEYS, 'invalidValue'),
 })
 
 /**
@@ -70,6 +85,7 @@ export function parseRoomForm(form: FormData): unknown {
     capacity: limited ? (/^-?\d+$/.test(rawCap) ? Number(rawCap) : Number.NaN) : null,
     description: text('description'),
     icon: text('icon') || 'default',
+    color: text('color') || 'petrol',
   }
 }
 

@@ -83,6 +83,18 @@ test.beforeAll(async () => {
       [appt(n), ORG, patient, SERVICE, PAULO.userId, `2027-03-${n}T10:00:00Z`],
     )
   }
+  // 1.47 B: dia 20 Realizada (pede motivo ao eliminar), dia 21 Agendada (não pede).
+  for (const [n, status] of [
+    [20, 'done'],
+    [21, 'scheduled'],
+  ] as const) {
+    await db(
+      `insert into public.appointments (id, organization_id, patient_id, service_id,
+         professional_user_id, starts_at, duration_min, charge_kind, price_cents, status)
+       values ($1, $2, $3, $4, $5, $6, 60, 'single', 15000, $7)`,
+      [appt(n), ORG, RUI, SERVICE, PAULO.userId, `2027-03-${n}T10:00:00Z`, status],
+    )
+  }
 })
 test.afterAll(cleanup)
 
@@ -294,4 +306,53 @@ test('o profissional vê o tipo de cobrança sem o valor, no celular', async ({ 
     () => document.documentElement.scrollWidth - window.innerWidth,
   )
   expect(overflow).toBeLessThanOrEqual(0)
+})
+
+async function openDelete(page: Page) {
+  await page
+    .getByTestId('appointment-panel')
+    .getByRole('button', { name: ptPT.shell.moreActions })
+    .click()
+  await page.getByRole('menuitem', { name: new RegExp(p.menu.delete) }).click()
+  return page.getByTestId('center-dialog')
+}
+const deleteLog = () =>
+  db<{ note: string | null }>(
+    `select metadata ->> 'note' as note from app.audit_log
+      where organization_id = $1 and entity = 'public.appointments' and entity_id = $2
+        and action = 'delete'`,
+    [ORG, appt(20)],
+  )
+
+test('eliminar uma marcação Realizada pede o motivo e o grava no registro', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await login(page, ADMIN.email)
+  await openAppointment(page, 20, 'Rui Painel Teste')
+  const dialog = await openDelete(page)
+  const reason = dialog.getByTestId('appointment-remove-reason')
+  const confirm = dialog.getByTestId('appointment-remove-confirm')
+  await expect(reason).toBeVisible()
+  await expect(confirm).toBeDisabled()
+  await reason.fill('abcd')
+  await expect(confirm).toBeDisabled()
+  await reason.fill('Lançada por engano')
+  await expect(confirm).toBeEnabled()
+  await confirm.click()
+  await expect(page.getByTestId('side-panel')).toHaveCount(0)
+  expect(await rowOf(20)).toEqual([])
+  // O registro de rodadas antigas (limpeza do afterAll, como postgres, sem motivo) pode estar junto.
+  expect(await deleteLog()).toContainEqual({ note: 'Lançada por engano' })
+})
+
+test('eliminar uma marcação Agendada não pede motivo', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await login(page, ADMIN.email)
+  await openAppointment(page, 21, 'Rui Painel Teste')
+  const dialog = await openDelete(page)
+  await expect(dialog.getByTestId('appointment-remove-reason')).toHaveCount(0)
+  const confirm = dialog.getByTestId('appointment-remove-confirm')
+  await expect(confirm).toBeEnabled()
+  await confirm.click()
+  await expect(page.getByTestId('side-panel')).toHaveCount(0)
+  expect(await rowOf(21)).toEqual([])
 })
