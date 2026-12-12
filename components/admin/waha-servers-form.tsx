@@ -1,145 +1,79 @@
 'use client'
+import { Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useActionState, useId, useState, useTransition } from 'react'
-import { keepValues } from '@/components/forms/keep-values'
+import { useState, useTransition } from 'react'
+import { ServerCard, type ServerView } from '@/components/admin/waha-server-card'
+import { ServerForm } from '@/components/admin/waha-server-form'
 import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { deleteWahaServer, saveWahaServer } from '@/lib/admin/waha-actions'
+import { deleteWahaServer, saveWahaServer, type WahaActionResult } from '@/lib/admin/waha-actions'
 
-type ServerView = {
-  id: string
-  name: string
-  baseUrl: string
-  last4: string | null
-  maxSessions: number
-  usedSessions: number
-  enabled: boolean
-  signs: boolean
-  signedCount: number
-  unsignedCount: number
+type Confirming = {
+  kind: 'wahaServerDelete' | 'wahaServerOff' | 'wahaServerSigns' | 'wahaServerUnsigns'
+  server: ServerView
 }
 
-function ServerForm({
-  server,
-  onSaved,
-  onCancel,
+/** Interruptor do cartão: grava pela mesma ação, sem chave nova e com o mesmo endereço. */
+function saveSwitches(server: ServerView) {
+  const fd = new FormData()
+  fd.set('id', server.id)
+  fd.set('name', server.name)
+  fd.set('baseUrl', server.baseUrl)
+  fd.set('maxSessions', String(server.maxSessions))
+  if (server.enabled) fd.set('enabled', 'on')
+  if (server.signs) fd.set('signs', 'on')
+  return saveWahaServer(null, fd)
+}
+
+export function WahaServersForm({
+  servers,
+  defaultUrl,
+  defaultServerUp,
 }: {
-  server: ServerView | null
-  onSaved: () => void
-  onCancel: () => void
+  servers: ServerView[]
+  defaultUrl: string
+  /** Só quando não há servidor: o do endereço padrão responde? */
+  defaultServerUp: boolean | null
 }) {
   const t = useTranslations('adminWaha')
-  const id = useId()
-  const [error, action, pending] = useActionState(async (_: string | null, fd: FormData) => {
-    const result = await saveWahaServer(null, fd)
-    if (result.ok) onSaved()
-    return result.ok ? null : (result.error ?? 'generic')
-  }, null)
-
-  const field = (
-    name: string,
-    testId: string,
-    props: React.ComponentProps<typeof Input>,
-    hint?: string,
-  ) => (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={`${id}-${name}`}>{t(name as 'name')}</Label>
-      <Input id={`${id}-${name}`} name={name} data-testid={testId} {...props} />
-      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
-    </div>
-  )
-  const check = (name: string, label: string, checked: boolean, testId?: string) => (
-    <label className="flex min-h-11 items-center gap-2 text-sm">
-      <input
-        type="checkbox"
-        name={name}
-        defaultChecked={checked}
-        className="size-5 flex-none accent-primary"
-        data-testid={testId}
-      />
-      <span>{label}</span>
-    </label>
-  )
-
-  return (
-    <Card className="min-w-0">
-      <CardContent>
-        <form action={action} onSubmit={keepValues(action)} className="flex flex-col gap-3.5">
-          <h2 className="text-[1.1em] font-semibold">{t(server ? 'editTitle' : 'newTitle')}</h2>
-          {error ? <Alert variant="danger">{t(`errors.${error}` as never)}</Alert> : null}
-          <input type="hidden" name="id" value={server?.id ?? ''} />
-          {field('name', 'waha-server-name', {
-            required: true,
-            maxLength: 80,
-            defaultValue: server?.name,
-          })}
-          {field('baseUrl', 'waha-server-url', {
-            type: 'url',
-            required: true,
-            maxLength: 200,
-            defaultValue: server?.baseUrl,
-          })}
-          {field(
-            'apiKey',
-            'waha-server-key',
-            { type: 'password', autoComplete: 'off', required: !server },
-            server ? t('keepKey') : undefined,
-          )}
-          {field('maxSessions', 'waha-server-max', {
-            type: 'number',
-            required: true,
-            min: 1,
-            max: 500,
-            defaultValue: server?.maxSessions,
-          })}
-          {check('enabled', t('enabled'), server?.enabled ?? true)}
-          {check('signs', t('signs'), server?.signs ?? false, 'waha-server-signs')}
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={pending} data-testid="waha-server-save">
-              {t('save')}
-            </Button>
-            {server ? (
-              <Button type="button" variant="outline" onClick={onCancel}>
-                {t('cancelEdit')}
-              </Button>
-            ) : null}
-          </div>
-        </form>
-      </CardContent>
-    </Card>
-  )
-}
-
-export function WahaServersForm({ servers }: { servers: ServerView[] }) {
-  const t = useTranslations('adminWaha')
-  const tc = useTranslations('confirmations.wahaServerDelete')
+  const tc = useTranslations('confirmations')
   const tAdmin = useTranslations('admin')
-  const [editing, setEditing] = useState<ServerView | null>(null)
-  const [deleting, setDeleting] = useState<ServerView | null>(null)
+  // 'new' = formulário de servidor novo aberto; null = fechado; senão, o id em edição.
+  const [editing, setEditing] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState<Confirming | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // Depois de gravar, o formulário volta vazio.
-  const [formKey, setFormKey] = useState(0)
   const [pending, startTransition] = useTransition()
 
-  const close = () => {
-    setEditing(null)
-    setFormKey((k) => k + 1)
-  }
-  const remove = (server: ServerView) => {
-    setDeleting(null)
+  const close = () => setEditing(null)
+  const run = (work: () => Promise<WahaActionResult>, done?: () => void) => {
+    setConfirming(null)
     setError(null)
     startTransition(async () => {
-      const result = await deleteWahaServer(server.id)
+      const result = await work()
       if (!result.ok) setError(result.error ?? 'generic')
-      else if (editing?.id === server.id) close()
+      else done?.()
     })
   }
+  const confirm = ({ kind, server }: Confirming) => {
+    if (kind === 'wahaServerOff') return run(() => saveSwitches({ ...server, enabled: false }))
+    if (kind === 'wahaServerSigns') return run(() => saveSwitches({ ...server, signs: true }))
+    if (kind === 'wahaServerUnsigns') return run(() => saveSwitches({ ...server, signs: false }))
+    return run(
+      () => deleteWahaServer(server.id),
+      () => setEditing((id) => (id === server.id ? null : id)),
+    )
+  }
+  // Sempre o servidor como está gravado AGORA: um formulário aberto não desfaz os interruptores.
+  const current = servers.find((s) => s.id === editing) ?? null
+
+  const steps = [
+    ['step1', 'step1Who'],
+    ['step2', 'step2Who'],
+    ['step3', 'step3Who'],
+  ] as const
 
   return (
     <>
@@ -147,60 +81,77 @@ export function WahaServersForm({ servers }: { servers: ServerView[] }) {
         breadcrumb={`${tAdmin('platform')} / ${tAdmin('installation')}`}
         title={t('title')}
         subtitle={t('description')}
+        actions={
+          <Button type="button" onClick={() => setEditing('new')} data-testid="waha-new">
+            <Plus aria-hidden="true" />
+            {t('newServer')}
+          </Button>
+        }
       />
-      {error ? (
-        <Alert variant="danger" className="mb-4">
-          {t(`errors.${error}` as never)}
-        </Alert>
-      ) : null}
-      <div className="grid items-start gap-4 desk:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-3">
-          {servers.length === 0 ? <p className="text-muted-foreground">{t('empty')}</p> : null}
-          {servers.map((s) => (
-            <Card key={s.id} className="min-w-0" data-testid="waha-server-row">
-              <CardContent className="flex flex-col gap-1.5 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-[1.1em] font-semibold break-words">{s.name}</h2>
-                  <Badge variant={s.enabled ? 'ok' : 'neutral'}>
-                    {t(s.enabled ? 'on' : 'off')}
-                  </Badge>
-                </div>
-                <p className="break-all">{s.baseUrl}</p>
-                <p className="font-mono">{`••••${s.last4 ?? ''}`}</p>
-                <p>{t('sessions', { used: s.usedSessions, max: s.maxSessions })}</p>
-                <p>{t('webhooks', { signed: s.signedCount, unsigned: s.unsignedCount })}</p>
-                <div className="mt-1.5 flex flex-wrap gap-2">
-                  <Button type="button" variant="outline" onClick={() => setEditing(s)}>
-                    {t('edit')}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    disabled={pending}
-                    onClick={() => setDeleting(s)}
-                    data-testid="waha-server-delete"
-                  >
-                    {t('delete')}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+      <div className="flex flex-col gap-4">
+        <div>
+          <h2 className="font-semibold">{t('purposeTitle')}</h2>
+          <p className="max-w-3xl text-muted-foreground">{t('purpose')}</p>
         </div>
-        <ServerForm
-          key={`${editing?.id ?? 'new'}-${formKey}`}
-          server={editing}
-          onSaved={close}
-          onCancel={close}
-        />
+        {error ? <Alert variant="danger">{t(`errors.${error}` as never)}</Alert> : null}
+        {servers.length === 0 ? (
+          <Card data-testid="waha-steps">
+            <CardContent className="flex flex-col gap-3">
+              <h2 className="text-[1.1em] font-semibold">{t('stepsTitle')}</h2>
+              <ol className="flex list-decimal flex-col gap-3 pl-5">
+                {steps.map(([step, who]) => (
+                  <li key={step} className="break-words">
+                    <p className="font-semibold">{t(step)}</p>
+                    <p className="text-muted-foreground">{t(who)}</p>
+                    {step === 'step1' ? (
+                      <p>{t(defaultServerUp ? 'step1Up' : 'step1Down')}</p>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid items-start gap-4 desk:grid-cols-2">
+            {servers.map((s) => (
+              <ServerCard
+                key={s.id}
+                server={s}
+                busy={pending}
+                // Todo interruptor pede confirmação, menos religar o servidor.
+                onToggle={({ enabled, signs }) => {
+                  if (enabled) return run(() => saveSwitches({ ...s, enabled }))
+                  const kind =
+                    enabled === false
+                      ? 'wahaServerOff'
+                      : signs
+                        ? 'wahaServerSigns'
+                        : 'wahaServerUnsigns'
+                  setConfirming({ kind, server: s })
+                }}
+                onEdit={() => setEditing(s.id)}
+                onDelete={() => setConfirming({ kind: 'wahaServerDelete', server: s })}
+              />
+            ))}
+          </div>
+        )}
+        {editing === 'new' || current ? (
+          <ServerForm
+            key={current ? `${current.id}-${current.enabled}-${current.signs}` : 'new'}
+            server={current}
+            defaults={{ name: t('defaultName', { n: servers.length + 1 }), baseUrl: defaultUrl }}
+            onSaved={close}
+            onCancel={close}
+          />
+        ) : null}
       </div>
-      {deleting ? (
+      {confirming ? (
         <ConfirmDialog
-          title={tc('title')}
-          description={tc('text', { name: deleting.name })}
-          confirmLabel={tc('yes')}
-          onConfirm={() => remove(deleting)}
-          onClose={() => setDeleting(null)}
+          title={tc(`${confirming.kind}.title`)}
+          description={tc(`${confirming.kind}.text`, { name: confirming.server.name })}
+          confirmLabel={tc(`${confirming.kind}.yes`)}
+          onConfirm={() => confirm(confirming)}
+          onClose={() => setConfirming(null)}
         />
       ) : null}
     </>

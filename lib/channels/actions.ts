@@ -43,9 +43,9 @@ const DISCONNECT: PermissionKey[] = [
 ]
 
 const DB_ERRORS: Record<string, string> = {
-  module_off: 'moduleOff',
   no_waha_capacity: 'noCapacity',
   invalid_name: 'invalidName',
+  channel_limit_reached: 'channel_limit_reached',
 }
 
 const id = z.guid('generic')

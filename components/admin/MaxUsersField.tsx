@@ -6,14 +6,27 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
 const MIN = 1
-const MAX = 500
 
-/** Máximo de usuários com os botões de menos e mais. O servidor e o banco conferem o valor. */
-export function MaxUsersField({ initial }: { initial: number }) {
+/** Limite do plano com os botões de menos e mais. O servidor e o banco conferem o valor. */
+export function MaxUsersField({
+  initial,
+  name = 'maxUsers',
+  max = 500,
+  label,
+  ...aria
+}: {
+  initial: number
+  name?: string
+  max?: number
+  /** Nome do campo para o leitor de tela; sem ele, o de usuários. */
+  label?: string
+  id?: string
+  'aria-describedby'?: string
+}) {
   const t = useTranslations('admin.detail')
   const [value, setValue] = useState(String(initial))
   const step = (delta: number) =>
-    setValue((v) => String(Math.min(MAX, Math.max(MIN, (Number(v) || 0) + delta))))
+    setValue((v) => String(Math.min(max, Math.max(MIN, (Number(v) || 0) + delta))))
 
   return (
     <div className="flex items-center gap-2">
@@ -27,12 +40,13 @@ export function MaxUsersField({ initial }: { initial: number }) {
         <Minus aria-hidden="true" />
       </Button>
       <Input
-        name="maxUsers"
+        {...aria}
+        name={name}
         type="number"
         inputMode="numeric"
         min={MIN}
-        max={MAX}
-        aria-label={t('maxUsers')}
+        max={max}
+        aria-label={label ?? t('maxUsers')}
         value={value}
         onChange={(e) => setValue(e.target.value)}
         className="w-20 text-center font-bold"

@@ -22,9 +22,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { setAiAllowance, setMaxUsers } from '@/lib/admin/actions'
+import { setAiAllowance, setMaxChannels, setMaxUsers } from '@/lib/admin/actions'
 import {
   getAiAllowance,
+  getChannelUsage,
   getClinic,
   getClinicUsage,
   listMembers,
@@ -50,6 +51,7 @@ const ADMIN_ERRORS = [
   'emailNotConfigured',
   'invalidMaxUsers',
   'belowCurrentUsage',
+  'invalidMaxChannels',
   'generic',
 ]
 
@@ -66,11 +68,12 @@ export default async function ClinicDetailPage({
   const t = await getTranslations({ locale: ADMIN_LOCALE, namespace: 'admin' })
   const clinic = await getClinic(id)
   if (!clinic) notFound()
-  const [modules, members, usage, allowance] = await Promise.all([
+  const [modules, members, usage, allowance, channels] = await Promise.all([
     listModules(id),
     listMembers(id),
     getClinicUsage(id),
     getAiAllowance(id),
+    getChannelUsage(id),
   ])
   // A criação pode falhar em mais de um passo (IA e convite): cada um vira um aviso.
   const errors = [sp.erro ?? []].flat().filter((key) => ADMIN_ERRORS.includes(key))
@@ -187,6 +190,31 @@ export default async function ClinicDetailPage({
                 <Button type="submit">{t('detail.save')}</Button>
               </AdminActionForm>
               <p className="text-xs text-muted-foreground">{t('detail.maxUsersHelp')}</p>
+            </CardContent>
+          </Card>
+
+          <Card role="region" aria-labelledby="sec-channels">
+            <CardContent className="flex flex-col gap-3">
+              <h2 id="sec-channels" className="text-[1.1em] font-semibold">
+                {t('detail.maxChannels')}
+              </h2>
+              <AdminActionForm
+                action={setMaxChannels.bind(null, id)}
+                className="flex flex-col items-start gap-3"
+                data-testid="max-channels-form"
+              >
+                <MaxUsersField
+                  key={channels.max}
+                  initial={channels.max}
+                  name="maxChannels"
+                  max={50}
+                  label={t('detail.maxChannels')}
+                />
+                <Button type="submit">{t('detail.save')}</Button>
+              </AdminActionForm>
+              <p className="text-xs text-muted-foreground">
+                {t('detail.channelsUsage', { used: channels.used })}
+              </p>
             </CardContent>
           </Card>
 

@@ -1,9 +1,9 @@
 -- Tarefa 2.2 (Onda 2): WhatsApp por QR code (WAHA). app.waha_servers, app.channel_send_counters,
 -- colunas novas de channels/messages e as funções da clínica, do servidor e da plataforma.
--- Cobre: permissão e módulo, isolamento entre duas clínicas, vagas do servidor, ritmo de envio,
+-- Cobre: permissão (sem exigir módulo), isolamento entre duas clínicas, vagas do servidor, ritmo de envio,
 -- privilégios, delivered_at. Tudo em begin/rollback; UUIDs próprios (a53…/b53…).
 begin;
-select plan(104);
+select plan(113);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres). A = Portugal (só auto_messages), B = Brasil (ai_agent),
@@ -197,6 +197,8 @@ select is(pg_temp.val($$ select concat_ws('|',
 
 -- Servidores direto na tabela: só o '1' ligado, com UMA vaga; o '2' desligado, com folga.
 do $do$ begin
+  -- A usa dois canais neste arquivo; o limite por clínica em si é testado no 502.
+  perform pg_temp.code($$ update public.organizations set max_channels = 5 where id = pg_temp.a() $$);
   perform pg_temp.code($$ update app.waha_servers set enabled = false $$);
   perform pg_temp.code($$ insert into app.waha_servers (id, name, base_url, api_key_ciphertext, api_key_last4, max_sessions, enabled)
     values (pg_temp.srv('1'), 'Um', 'http://waha1:3000', 'v1.aaa.bbb.CIFRADO-S1', 'ssss', 1, true),
@@ -213,8 +215,6 @@ select pg_temp.act_as('07');
 select is(left(pg_temp.connect('x', pg_temp.a()), 5), '42501', 'quem só desconecta não conecta');
 select pg_temp.act_as('05');
 select is(left(pg_temp.connect('x', pg_temp.a()), 5), '42501', 'admin de B não conecta passando o p_org de A');
-select pg_temp.act_as('08');
-select is(pg_temp.connect('x', pg_temp.c()), '22023 module_off', 'sem nenhum módulo de canal: module_off');
 select pg_temp.act_as('01');
 select is(pg_temp.connect('x', pg_temp.a(), '   '), '22023 invalid_name', 'nome vazio');
 select is(pg_temp.connect('x', pg_temp.a(), repeat('a', 81)), '22023 invalid_name', 'nome com 81 caracteres');
@@ -363,6 +363,9 @@ do $do$ begin perform pg_temp.code($$ update app.waha_servers set max_sessions =
 set local role authenticated;
 select pg_temp.act_as('05');
 select is(pg_temp.connect('b', pg_temp.b()), 'ok', 'com vaga, B conecta');
+select pg_temp.act_as('08');
+select is(pg_temp.connect('c', pg_temp.c()), 'ok', 'sem nenhum módulo de canal também conecta (R12)');
+do $do$ begin perform pg_temp.disc(pg_temp.c(), pg_temp.ch('c')); end $do$;
 set local role service_role;
 select pg_temp.svc();
 select is(pg_temp.slot(pg_temp.ch('b'), true), 't|ok|0', 'o teto e o intervalo de A não afetam B');
@@ -544,6 +547,58 @@ reset role;
 select is(pg_temp.val($$ select concat_ws('|', count(*) > 0, count(*) filter (where l::text like '%CIFRADO%'))
     from app.audit_log l where organization_id is null and entity = 'app.waha_servers' $$),
   't|0', 'mudanças da plataforma ficam registradas, sem o texto cifrado');
+
+-- ---------------------------------------------------------------------------
+-- 2.2b: há servidor com vaga? (tela) e endereço/chave de um servidor (só o servidor)
+-- ---------------------------------------------------------------------------
+reset role;
+select is(pg_temp.val($$ select concat_ws('|',
+      has_function_privilege('authenticated', 'public.waha_available()', 'EXECUTE'),
+      has_function_privilege('anon', 'public.waha_available()', 'EXECUTE'),
+      pg_get_function_result('public.waha_available()'::regprocedure)) $$),
+  't|f|boolean', 'waha_available: authenticated executa, anon não, devolve só um booleano');
+select is(pg_temp.val($$ select concat_ws('|',
+      has_function_privilege('service_role', 'public.waha_server_runtime(uuid)', 'EXECUTE'),
+      has_function_privilege('authenticated', 'public.waha_server_runtime(uuid)', 'EXECUTE'),
+      has_function_privilege('anon', 'public.waha_server_runtime(uuid)', 'EXECUTE'),
+      pg_get_function_result('public.waha_server_runtime(uuid)'::regprocedure)) $$),
+  't|f|f|TABLE(base_url text, api_key_ciphertext text)',
+  'waha_server_runtime: só service_role, com endereço e chave cifrada');
+
+-- O '1' tem UM canal ligado (o de B) e três desligados; o '2', desligado, tem folga.
+do $do$ begin perform pg_temp.code($$ update app.waha_servers set max_sessions = 2 where id = pg_temp.srv('1') $$); end $do$;
+set local role authenticated;
+select pg_temp.act_as('04');
+select is(pg_temp.val($$ select public.waha_available()::text $$), 'true',
+  'com vaga (canal desligado não conta): true, mesmo para quem só lê');
+reset role;
+do $do$ begin perform pg_temp.code($$ update app.waha_servers set max_sessions = 1 where id = pg_temp.srv('1') $$); end $do$;
+set local role authenticated;
+select pg_temp.act_as('01');
+select is(pg_temp.val($$ select public.waha_available()::text $$), 'false',
+  'a única vaga está com outra clínica e o servidor desligado não conta: false');
+reset role;
+do $do$ begin perform pg_temp.code($$ update app.waha_servers set enabled = false, max_sessions = 50 $$); end $do$;
+set local role authenticated;
+select pg_temp.act_as('05');
+select is(pg_temp.val($$ select public.waha_available()::text $$), 'false', 'nenhum servidor ligado: false');
+
+set local role service_role;
+select pg_temp.svc();
+select is(pg_temp.val($$ select string_agg(concat_ws('|', base_url, api_key_ciphertext), ';')
+    from public.waha_server_runtime(pg_temp.srv('1')) $$),
+  'http://waha1:3000|v1.aaa.bbb.CIFRADO-S1', 'runtime do servidor pedido, e só dele');
+select is(pg_temp.val($$ select concat_ws('|', base_url, api_key_ciphertext)
+    from public.waha_server_runtime(pg_temp.srv('2')) $$),
+  'http://waha2:3000|v1.aaa.bbb.CIFRADO-S2', 'servidor desligado também se testa');
+select is(pg_temp.val($$ select count(*)::text
+    from public.waha_server_runtime('f5300000-0000-4000-8000-0000000000ee') $$),
+  '0', 'servidor inexistente: nada');
+set local role authenticated;
+select pg_temp.act_as('06', 'aal2');
+select is(left(pg_temp.code($$ select * from public.waha_server_runtime(pg_temp.srv('1')) $$), 5), '42501',
+  'nem o administrador da plataforma lê a chave cifrada com a própria sessão');
+reset role;
 
 select * from finish();
 rollback;

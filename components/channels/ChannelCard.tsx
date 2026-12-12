@@ -1,0 +1,334 @@
+'use client'
+import { MessageCircle, Power, RefreshCw, Sparkles, TriangleAlert } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { useTranslations } from 'next-intl'
+import { useEffect, useId, useState, useTransition } from 'react'
+import { CenterDialog } from '@/components/layout/CenterDialog'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
+import { MoreMenu, type MoreMenuItem } from '@/components/layout/MoreMenu'
+import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
+import { Alert } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  disconnectChannel,
+  reconnectChannel,
+  renameChannel,
+  setChannelPaused,
+  type ChannelActionResult,
+} from '@/lib/channels/actions'
+import { effectiveProtection, type Protection } from '@/lib/channels/pacing'
+import { ChannelStatusBadge } from './ChannelStatusBadge'
+import { ProtectionPanel } from './ProtectionPanel'
+import { formatPhoneInternational, useChannelPoll } from './QrCodeView'
+
+export type ChannelView = {
+  id: string
+  name: string
+  status: string
+  phone: string | null
+  changedAt: string | null
+  changedDay: string | null
+  testMode: boolean
+  paused: boolean
+  protection: Partial<Protection>
+}
+
+type Confirm = 'whatsappDisconnect' | 'whatsappPause' | 'whatsappReconnect'
+
+// Piso do banco (reserve_send_slot) entre conversas começadas pela clínica.
+const MIN_INITIATED_GAP_SECONDS = 5
+
+function ProtectionSummary({
+  stored,
+  onEdit,
+}: {
+  stored: Partial<Protection>
+  onEdit?: () => void
+}) {
+  const t = useTranslations('whatsappChannels.summary')
+  const p = effectiveProtection(stored)
+  const rows = [
+    ['replies', t('repliesValue', { min: p.minGapSeconds, jitter: p.jitterSeconds })],
+    [
+      'initiated',
+      t('initiatedValue', {
+        gap: Math.max(MIN_INITIATED_GAP_SECONDS, stored.minGapSeconds ?? 0),
+      }),
+    ],
+    ['hour', t('hourValue', { max: p.maxPerHour })],
+    ['day', t('dayValue', { max: p.dailyCap })],
+  ] as const
+  return (
+    <details open>
+      <summary className="min-h-7 cursor-pointer font-bold max-desk:min-h-11">{t('title')}</summary>
+      {onEdit ? (
+        <Button
+          type="button"
+          variant="link"
+          className="h-auto px-0"
+          onClick={onEdit}
+          data-testid="edit-protection"
+        >
+          {t('edit')}
+        </Button>
+      ) : null}
+      <dl className="grid grid-cols-[minmax(0,9em)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
+        {rows.map(([key, value]) => (
+          <div key={key} className="contents">
+            <dt className="text-muted-foreground">{t(key)}</dt>
+            <dd className="break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  )
+}
+
+export function ChannelCard({
+  channel,
+  canConnect,
+  canDisconnect,
+  isAdmin,
+  today,
+  timezone,
+  poll,
+  onReconnected,
+}: {
+  channel: ChannelView
+  canConnect: boolean
+  canDisconnect: boolean
+  isAdmin: boolean
+  today: string
+  timezone: string
+  poll: boolean
+  onReconnected: (channelId: string) => void
+}) {
+  const t = useTranslations('whatsappChannels')
+  const tc = useTranslations('confirmations')
+  const clinic = useRenderedClinic()
+  const nameId = useId()
+  const [confirm, setConfirm] = useState<Confirm | null>(null)
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [warning, setWarning] = useState<string | null>(null)
+  const [pending, startTransition] = useTransition()
+  // A linha não guarda estado próprio. Se o banco mudou por fora (webhook, outra aba), a consulta
+  // não grava nada e a página não se redesenha sozinha: pede o redesenho aqui.
+  const polled = useChannelPoll(
+    channel.id,
+    poll && ['connecting', 'connected'].includes(channel.status),
+    false,
+    channel.status === 'connected',
+  ).status
+  const router = useRouter()
+  useEffect(() => {
+    if (polled && polled !== channel.status) router.refresh()
+  }, [polled, channel.status, router])
+
+  const run = (call: () => Promise<ChannelActionResult>, then?: () => void) => {
+    setError(null)
+    setWarning(null)
+    startTransition(async () => {
+      const result = await call()
+      if (!result.ok) return setError(result.error ?? 'generic')
+      if (result.warning) setWarning(result.warning)
+      then?.()
+    })
+  }
+
+  const confirmed = () => {
+    const what = confirm
+    setConfirm(null)
+    if (what === 'whatsappDisconnect') run(() => disconnectChannel(clinic, channel.id))
+    else if (what === 'whatsappPause') run(() => setChannelPaused(clinic, channel.id, true))
+    else {
+      run(
+        () => reconnectChannel(clinic, channel.id),
+        () => onReconnected(channel.id),
+      )
+    }
+  }
+
+  const off = channel.status === 'disabled'
+  const failed = channel.status === 'error'
+  const phone = channel.phone ? formatPhoneInternational(channel.phone) : null
+  const menu: MoreMenuItem[] = []
+  if (!off && canConnect) {
+    menu.push(
+      {
+        key: 'rename',
+        label: t('menu.rename'),
+        description: t('menu.renameHint'),
+        onSelect: () => setRenaming(channel.name),
+      },
+      {
+        key: 'reconnect',
+        label: t('menu.reconnect'),
+        description: t('menu.reconnectHint'),
+        onSelect: () => setConfirm('whatsappReconnect'),
+      },
+    )
+  }
+  if (!off && canDisconnect) {
+    menu.push({
+      key: 'disconnect',
+      label: t('menu.disconnect'),
+      description: t('menu.disconnectHint'),
+      onSelect: () => setConfirm('whatsappDisconnect'),
+      testId: 'disconnect-action',
+    })
+  }
+
+  return (
+    <Card className="min-w-0" data-testid="channel-row" data-status={channel.status}>
+      <CardContent className="flex flex-col items-start gap-3">
+        <div className="flex w-full items-start gap-3">
+          <span className="flex size-9 flex-none items-center justify-center rounded-lg bg-primary-soft text-primary-ink">
+            <MessageCircle aria-hidden="true" className="size-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[1.1em] font-semibold break-words">{channel.name}</h2>
+            <p className="text-xs break-words text-muted-foreground">
+              {t('type')}
+              {phone ? (
+                <>
+                  {' · '}
+                  <span data-testid="channel-phone">{phone}</span>
+                </>
+              ) : null}
+            </p>
+          </div>
+          <div className="flex flex-none flex-wrap items-center justify-end gap-2">
+            {channel.paused && !off ? <Badge variant="warn">{t('paused')}</Badge> : null}
+            <ChannelStatusBadge status={channel.status} />
+            <MoreMenu items={menu} testId="channel-menu" />
+          </div>
+        </div>
+
+        {off ? (
+          <p className="text-xs text-muted-foreground">
+            {channel.changedDay ? t('offSince', { date: channel.changedDay }) : t('off')}
+          </p>
+        ) : channel.changedAt ? (
+          <p className="text-xs text-muted-foreground">
+            {t(channel.status === 'connected' ? 'connectedSince' : 'changedAt', {
+              at: channel.changedAt,
+            })}
+          </p>
+        ) : null}
+
+        {failed ? (
+          <>
+            <Alert variant="danger" role="note">
+              <TriangleAlert aria-hidden="true" />
+              <p>{t('failed')}</p>
+            </Alert>
+            {canConnect ? (
+              <Button
+                type="button"
+                disabled={pending}
+                onClick={() => setConfirm('whatsappReconnect')}
+              >
+                <RefreshCw aria-hidden="true" />
+                {t('menu.reconnect')}
+              </Button>
+            ) : null}
+          </>
+        ) : null}
+
+        {off || failed ? null : (
+          <>
+            {channel.testMode ? (
+              <Alert variant="ai" role="note">
+                <Sparkles aria-hidden="true" />
+                <p className="font-bold">{t('testMode')}</p>
+              </Alert>
+            ) : null}
+            <div className="w-full">
+              <ProtectionSummary
+                stored={channel.protection}
+                onEdit={isAdmin ? () => setEditing(true) : undefined}
+              />
+            </div>
+            {canConnect || canDisconnect ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending}
+                onClick={() =>
+                  channel.paused
+                    ? run(() => setChannelPaused(clinic, channel.id, false))
+                    : setConfirm('whatsappPause')
+                }
+              >
+                <Power aria-hidden="true" />
+                {t(channel.paused ? 'resume' : 'pauseThis')}
+              </Button>
+            ) : null}
+          </>
+        )}
+        {error ? <Alert variant="danger">{t(`errors.${error}` as never)}</Alert> : null}
+        {warning ? <Alert variant="warn">{t(`warnings.${warning}` as never)}</Alert> : null}
+      </CardContent>
+
+      {confirm ? (
+        <ConfirmDialog
+          title={tc(`${confirm}.title`, { name: channel.name })}
+          description={
+            confirm === 'whatsappDisconnect' && !phone
+              ? tc('whatsappDisconnect.textNoPhone')
+              : tc(`${confirm}.text`, { name: channel.name, phone: phone ?? '' })
+          }
+          confirmLabel={tc(`${confirm}.yes`)}
+          pending={pending}
+          onConfirm={confirmed}
+          onClose={() => setConfirm(null)}
+        />
+      ) : null}
+      {editing ? (
+        <ProtectionPanel
+          channelId={channel.id}
+          channelName={channel.name}
+          stored={channel.protection}
+          today={today}
+          timezone={timezone}
+          onClose={() => setEditing(false)}
+        />
+      ) : null}
+      {renaming === null ? null : (
+        <CenterDialog title={t('menu.rename')} onClose={() => setRenaming(null)}>
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(event) => {
+              event.preventDefault()
+              run(
+                () => renameChannel(clinic, channel.id, renaming),
+                () => setRenaming(null),
+              )
+            }}
+          >
+            {error ? <Alert variant="danger">{t(`errors.${error}` as never)}</Alert> : null}
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={nameId}>{t('panel.name')}</Label>
+              <Input
+                id={nameId}
+                required
+                maxLength={80}
+                value={renaming}
+                onChange={(e) => setRenaming(e.target.value)}
+              />
+            </div>
+            <Button type="submit" disabled={pending} className="self-end">
+              {t('save')}
+            </Button>
+          </form>
+        </CenterDialog>
+      )}
+    </Card>
+  )
+}

@@ -42,6 +42,7 @@ test('o Administrador vê o menu completo da clínica', async ({ page }) => {
   const menu = page.getByTestId('sidebar-desktop')
   await expect(menu.getByTestId('nav-finance')).toBeVisible()
   await expect(menu.getByTestId('nav-settings')).toBeVisible()
+  await expect(menu.getByTestId('nav-channels')).toBeVisible()
   await expect(menu.getByTestId('nav-home')).toHaveText(ptPT.nav.home)
 })
 

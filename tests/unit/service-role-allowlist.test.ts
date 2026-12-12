@@ -6,6 +6,8 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const ALLOWED: Record<string, string> = {
+  'lib/admin/waha-actions.ts':
+    'testar ligação de servidor salvo: lê endereço e chave gravados depois de requirePlatformAdmin',
   'app/api/webhooks/channels/[token]/route.ts': 'webhook sem sessão; a clínica vem do canal',
   'app/api/webhooks/waha/[token]/route.ts': 'webhook do WAHA, sem sessão; a clínica vem do canal',
   'lib/channels/actions.ts':

@@ -59,6 +59,9 @@ export function createWahaClient(
   const session = (name: string) => `/api/sessions/${enc(name)}`
 
   return {
+    /** Só confere se o servidor responde e aceita a chave. */
+    ping: () => call('GET', '/api/sessions', nothing),
+
     startSession: (name: string, webhookUrl: string, hmacKey: string) =>
       post('/api/sessions', {
         name,

@@ -3,8 +3,7 @@
 // 1. Varre todos os arquivos 'use server': nenhum obtém a clínica ativa por conta própria e todo
 //    arquivo (e toda ação exportada) está na tabela de protegidas ou na lista de exceções, com o
 //    motivo. Ação nova que não entrar numa das duas faz o teste falhar.
-// 2. Chama cada ação protegida com a clínica ativa B e a tela da clínica A (ou sem clínica): é
-//    recusada antes de abrir qualquer cliente do banco.
+// 2. Ação protegida com clínica ativa B e tela da A (ou sem clínica): recusada antes do banco.
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -21,6 +20,7 @@ import * as agendaView from '@/lib/agenda/view-actions'
 import * as ai from '@/lib/ai/actions'
 import * as blocks from '@/lib/agenda/block-actions'
 import * as channels from '@/lib/channels/actions'
+import * as protection from '@/lib/channels/protection-actions'
 import * as statusReasons from '@/lib/agenda/status-reasons'
 import { saveAppearance } from '@/lib/appearance/actions'
 import * as clinic from '@/lib/clinic/actions'
@@ -93,7 +93,6 @@ const appearanceForm = () =>
 const roomForm = () => form({ name: 'Sala', capacity_mode: 'unlimited', icon: 'default' })
 const ANY = {} as never
 
-/** Cada ação protegida, com argumentos válidos o bastante para chegar à gravação. */
 const PROTECTED: Record<string, Record<string, Call>> = {
   'lib/account/actions.ts': {
     saveMyMembershipPrefs: (o) =>
@@ -184,6 +183,12 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     reconnectChannel: (o) => channels.reconnectChannel(o, ID),
     disconnectChannel: (o) => channels.disconnectChannel(o, ID),
     setChannelPaused: (o) => channels.setChannelPaused(o, ID, true),
+  },
+  'lib/channels/protection-actions.ts': {
+    saveChannelProtection: (o) => protection.saveChannelProtection(o, ID, {}),
+    scheduleChannelPause: (o) =>
+      protection.scheduleChannelPause(o, '2030-06-10T09:00', '2030-06-10T18:00'),
+    cancelChannelPause: (o) => protection.cancelChannelPause(o, ID),
   },
   'lib/appearance/actions.ts': {
     saveAppearance: (o) => saveAppearance(o, ANY, appearanceForm()),
@@ -332,7 +337,6 @@ const EXEMPT_FILES: Record<string, string> = {
   'lib/patients/intake-public-actions.ts':
     'página pública /c/<token>, sem sessão: a clínica vem da linha do link, no banco',
 }
-/** Ações soltas, dentro de arquivo protegido, que não tocam em dado de clínica. */
 const EXEMPT_ACTIONS: Record<string, string> = {
   setThemePreference: 'só grava o cookie de tema deste navegador',
   saveMyData: 'user_profiles é dado da pessoa, não da clínica; a RLS só deixa gravar o próprio',
@@ -356,8 +360,10 @@ const ADMIN_ONLY = new Set([
   'cancelInvite',
   'setMemberStatus',
   'updateMember',
+  'saveChannelProtection',
+  'scheduleChannelPause',
+  'cancelChannelPause',
 ])
-/** Arquivos 'use server' autorizados a ler a clínica ativa direto (nenhum hoje). */
 const DIRECT_ORG_ALLOWED: Record<string, string> = {}
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
@@ -412,8 +418,7 @@ describe('cada ação protegida recusa tela de outra clínica', () => {
     expect(spies.revalidate).not.toHaveBeenCalled()
   })
 
-  // Controle: com a tela da própria clínica ativa a ação segue adiante (o teste acima não passa
-  // só porque os argumentos são ruins).
+  // Controle: a tela da própria clínica segue adiante (o de cima não passa por argumento ruim).
   it.each(actions)('%s segue quando a clínica é a mesma', async (name, call) => {
     const result = await call(B as never).catch(() => ({ error: 'seguiu' }))
     expect(result.error).not.toBe('clinicChanged')
@@ -436,7 +441,7 @@ describe('formas de pagamento: sem a permissão nada é gravado', () => {
 describe('canais: sem a permissão nada é gravado nem sai para o WAHA', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  // Nomes fixos (e não os da tabela): conectar aceita DUAS permissões, então todas são negadas.
+  // Nomes fixos: conectar aceita DUAS permissões, então todas são negadas.
   it.each([
     'connectWhatsApp',
     'getConnectionState',
