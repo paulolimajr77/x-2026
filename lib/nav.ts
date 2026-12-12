@@ -17,6 +17,8 @@ export type NavItem = {
   /** Basta UMA das permissões para o item aparecer. Sem permissão: sempre aparece. */
   permission?: PermissionKey | readonly PermissionKey[]
   module?: ModuleKey
+  /** Basta UM destes módulos. */
+  modules?: readonly ModuleKey[]
   group?: NavGroup
   /** A página ainda não existe: o item não aparece. A tarefa que cria a página tira o `soon`. */
   soon?: true
@@ -126,10 +128,13 @@ export const NAV: NavItem[] = [
     key: 'channels',
     href: '/ia/canais',
     labelKey: 'nav.channels',
-    permission: ['ai_channels.channels_connect', 'ai_channels.channels_disconnect'],
-    module: 'ai_agent',
+    permission: [
+      'ai_channels.channels_connect',
+      'ai_channels.channels_disconnect',
+      'automations.whatsapp_view',
+    ],
+    modules: ['ai_agent', 'auto_messages', 'social_channels', 'web_chat'],
     group: 'ai',
-    soon: true,
   },
   {
     key: 'settings',
@@ -140,7 +145,7 @@ export const NAV: NavItem[] = [
   },
 ]
 
-type Gated = Pick<NavItem, 'permission' | 'module' | 'soon'>
+type Gated = Pick<NavItem, 'permission' | 'module' | 'modules' | 'soon'>
 
 const asList = (p: NavItem['permission']): readonly PermissionKey[] =>
   p === undefined ? [] : typeof p === 'string' ? [p] : p
@@ -154,6 +159,7 @@ export function visibleNav<T extends Gated>(
   return items.filter((item) => {
     if (item.soon) return false
     if (item.module && !has(item.module)) return false
+    if (item.modules && !item.modules.some(has)) return false
     const needed = asList(item.permission)
     return needed.length === 0 || needed.some(can)
   })
@@ -166,5 +172,5 @@ export function neededPermissions(items: readonly Gated[]): PermissionKey[] {
 
 /** Módulos que o menu consulta (sem repetir). */
 export function neededModules(items: readonly Gated[]): ModuleKey[] {
-  return [...new Set(items.flatMap((i) => (i.module ? [i.module] : [])))]
+  return [...new Set(items.flatMap((i) => [...(i.module ? [i.module] : []), ...(i.modules ?? [])]))]
 }

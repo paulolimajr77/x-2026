@@ -21,7 +21,8 @@ export async function POST(
     if (raw === null) return new Response(null, { status: 413 })
     const out = await handleWebhook(token, req.headers, raw, {
       db: createAdminChannelDb(),
-      getAdapter,
+      // O WAHA entra só pela rota dele (/api/webhooks/waha), que o nginx não publica.
+      getAdapter: (kind) => (kind === 'whatsapp_waha' ? undefined : getAdapter(kind)),
       decrypt: (cipher, context) =>
         decryptSecret(cipher, process.env.APP_ENCRYPTION_KEY ?? '', context),
       now: () => new Date(),

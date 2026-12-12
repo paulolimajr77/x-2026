@@ -1,0 +1,19 @@
+{
+  "event": "message.any",
+  "session": "c1234abcd_5678ef90",
+  "me": { "id": "351910000001@c.us", "pushName": "Clínica" },
+  "engine": "NOWEB",
+  "payload": {
+    "id": "false_120363000000000000@g.us_3EB0GRUPO",
+    "timestamp": 1797069600,
+    "from": "120363000000000000@g.us",
+    "to": "351910000001@c.us",
+    "fromMe": false,
+    "body": "no grupo",
+    "hasMedia": false,
+    "_data": {
+      "key": { "remoteJid": "120363000000000000@g.us", "fromMe": false },
+      "pushName": "Paciente Teste"
+    }
+  }
+}

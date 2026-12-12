@@ -63,3 +63,21 @@ PROXY (nginx-clinicai.conf)
   assim o limite de tentativas do Auth vale por usuário e não pelo servidor.
 - No app: TRUSTED_CLIENT_IP_HEADER=x-real-ip. No Auth: GOTRUE_RATE_LIMIT_HEADER=x-forwarded-for,
   cadastro aberto desligado, senha com 10+ caracteres, MFA TOTP ligado (já no compose.yml).
+
+WHATSAPP POR QR CODE (WAHA, opcional)
+- Serviço "waha" do compose.yml, no perfil "waha": sem porta publicada, só a rede interna. O nginx
+  responde 404 em /api/webhooks/waha/ (o WAHA chama o app direto, sem passar pela internet).
+- Variáveis:
+  WHATSAPP_API_KEY          (no .env) chave da API do WAHA. Gere com: openssl rand -hex 32
+  WAHA_WEBHOOK_BASE_URL     endereço do app visto pelo WAHA (já no compose.yml: http://clinic-ai-app:3000)
+  CHANNEL_TRANSPORT         deixar VAZIO na VPS. "fake" é só dos testes (não envia nada).
+  CHANNEL_OUTBOX_FILE       só com "fake": arquivo onde os envios são anotados.
+  CHANNEL_ALLOW_FAKE_IN_PRODUCTION   só o E2E do CI usa (=1). Nunca na VPS.
+- Ligar:
+  1) Pôr WHATSAPP_API_KEY no .env (APP_ENCRYPTION_KEY também precisa estar preenchida).
+  2) docker compose --env-file .env -f compose.yml --profile waha up -d --build
+  3) Aplicar o modelo novo do nginx (nginx -t e reload) ANTES de conectar o primeiro número.
+  4) ./apply-migrations.sh
+  5) Em /admin/waha, cadastrar o servidor: endereço http://clinic-ai-waha:3000, a mesma
+     WHATSAPP_API_KEY e o número de vagas (sessões).
+- O volume waha-sessions guarda o login dos números: apagá-lo obriga a ler o QR code de novo.

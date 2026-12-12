@@ -24,6 +24,7 @@ type NullableArgs = {
   platform_set_ai_point_default: 'p_provider' | 'p_model' // 20261212000300_ai_providers.sql (nulo remove o padrão)
   platform_set_email_settings: 'p_api_key_ciphertext' | 'p_api_key_last4' // 20261202000550_platform_email.sql:77-78
   platform_set_module: 'p_allowance_cents' // 20261201000500_platform_admin.sql:264
+  platform_save_waha_server: 'p_ciphertext' // 20261212000500_whatsapp_waha.sql (nulo mantém a chave)
   record_channel_event: 'p_external_id' | 'p_error_code' // 20261212000100_channels_core.sql
   reschedule_appointment:
     | 'p_new_professional'

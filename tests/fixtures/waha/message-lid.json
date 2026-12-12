@@ -1,0 +1,23 @@
+{
+  "event": "message.any",
+  "session": "c1234abcd_5678ef90",
+  "me": { "id": "351910000001@c.us", "pushName": "Clínica" },
+  "engine": "NOWEB",
+  "payload": {
+    "id": "false_111111111111111@lid_3EB0LID",
+    "timestamp": 1797069600,
+    "from": "111111111111111@lid",
+    "to": "351910000001@c.us",
+    "fromMe": false,
+    "body": "sou eu",
+    "hasMedia": false,
+    "_data": {
+      "key": {
+        "remoteJid": "111111111111111@lid",
+        "fromMe": false,
+        "remoteJidAlt": "351910000003@s.whatsapp.net"
+      },
+      "pushName": "Paciente Teste"
+    }
+  }
+}

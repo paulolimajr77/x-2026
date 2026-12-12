@@ -441,50 +441,62 @@ export type Database = {
       }
       channels: {
         Row: {
+          ai_test_mode: boolean
           config: NonNullable<Json>
           created_at: string
           created_by: string | null
           disabled_at: string | null
           external_id: string | null
+          health_restarts: number
           id: string
           kind: string
           last_status_at: string | null
           name: string
           organization_id: string
+          paused_at: string | null
           phone_e164: string | null
+          starting_since: string | null
           status: string
           updated_at: string
           webhook_token_hash: string
         }
         ComputedFields: never
         Insert: {
+          ai_test_mode?: boolean
           config?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           disabled_at?: string | null
           external_id?: string | null
+          health_restarts?: number
           id?: string
           kind: string
           last_status_at?: string | null
           name: string
           organization_id: string
+          paused_at?: string | null
           phone_e164?: string | null
+          starting_since?: string | null
           status?: string
           updated_at?: string
           webhook_token_hash: string
         }
         Update: {
+          ai_test_mode?: boolean
           config?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           disabled_at?: string | null
           external_id?: string | null
+          health_restarts?: number
           id?: string
           kind?: string
           last_status_at?: string | null
           name?: string
           organization_id?: string
+          paused_at?: string | null
           phone_e164?: string | null
+          starting_since?: string | null
           status?: string
           updated_at?: string
           webhook_token_hash?: string
@@ -1219,6 +1231,7 @@ export type Database = {
           author_user_id: string | null
           conversation_id: string
           created_at: string
+          delivered_at: string | null
           direction: string
           error_code: string | null
           external_id: string | null
@@ -1239,6 +1252,7 @@ export type Database = {
           author_user_id?: string | null
           conversation_id: string
           created_at?: string
+          delivered_at?: string | null
           direction: string
           error_code?: string | null
           external_id?: string | null
@@ -1258,6 +1272,7 @@ export type Database = {
           author_user_id?: string | null
           conversation_id?: string
           created_at?: string
+          delivered_at?: string | null
           direction?: string
           error_code?: string | null
           external_id?: string | null
@@ -2538,6 +2553,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      abort_waha_channel: { Args: { p_channel_id: string }; Returns: undefined }
       activate_my_invitation: { Args: { p_org: string }; Returns: number }
       adjust_sale: {
         Args: {
@@ -2682,6 +2698,13 @@ export type Database = {
       }
       clear_professional_hours: { Args: { p_org: string; p_user: string }; Returns: undefined }
       confirm_business_hours: { Args: { p_org: string }; Returns: undefined }
+      connect_whatsapp_waha: {
+        Args: { p_name: string; p_org: string }
+        Returns: {
+          channel_id: string
+          webhook_token: string
+        }[]
+      }
       create_agenda_blocks: { Args: { p_blocks: Json; p_org: string }; Returns: number }
       create_appointment: { Args: { p_appointment: Json; p_org: string }; Returns: string }
       create_finance_entries: {
@@ -2704,6 +2727,7 @@ export type Database = {
         Returns: boolean
       }
       delete_role: { Args: { p_org: string; p_role_id: string }; Returns: undefined }
+      disconnect_channel: { Args: { p_channel_id: string; p_org: string }; Returns: undefined }
       email_settings_for_send: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -2893,6 +2917,7 @@ export type Database = {
           user_agent: string
         }[]
       }
+      note_waha_webhook: { Args: { p_channel_id: string; p_signed: boolean }; Returns: undefined }
       org_directory: {
         Args: { p_org: string }
         Returns: {
@@ -3039,6 +3064,7 @@ export type Database = {
         Returns: string
       }
       platform_delete_ai_credential: { Args: { p_provider: string }; Returns: undefined }
+      platform_delete_waha_server: { Args: { p_id: string }; Returns: undefined }
       platform_email_has_account: { Args: { p_email: string }; Returns: boolean }
       platform_get_ai_allowance: { Args: { p_org: string }; Returns: number }
       platform_get_ai_point_defaults: {
@@ -3117,6 +3143,36 @@ export type Database = {
           module_key: string
         }[]
       }
+      platform_list_waha_servers: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          api_key_last4: string
+          base_url: string
+          enabled: boolean
+          engine: string
+          id: string
+          max_sessions: number
+          name: string
+          signed_count: number
+          signs_webhooks: boolean
+          unsigned_count: number
+          used_sessions: number
+        }[]
+      }
+      platform_save_waha_server: {
+        Args: {
+          p_base_url: string
+          p_ciphertext: string
+          p_enabled: boolean
+          p_engine: string
+          p_id: string
+          p_last4: string
+          p_max_sessions: number
+          p_name: string
+          p_signs: boolean
+        }
+        Returns: string
+      }
       platform_set_ai_allowance: { Args: { p_cents: number; p_org: string }; Returns: undefined }
       platform_set_ai_credential: {
         Args: { p_base_url: string; p_ciphertext: string; p_last4: string; p_provider: string }
@@ -3167,6 +3223,10 @@ export type Database = {
         }
         Returns: string
       }
+      rename_channel: {
+        Args: { p_channel_id: string; p_name: string; p_org: string }
+        Returns: undefined
+      }
       reopen_entry: {
         Args: { p_entry_id: string; p_org: string; p_reason: string; p_seen_updated_at: string }
         Returns: undefined
@@ -3184,6 +3244,14 @@ export type Database = {
           p_waiver_note: string
         }
         Returns: string
+      }
+      reserve_send_slot: {
+        Args: { p_channel_id: string; p_initiated: boolean }
+        Returns: {
+          allowed: boolean
+          reason: string
+          wait_seconds: number
+        }[]
       }
       reset_ai_point_model: { Args: { p_org: string; p_point: string }; Returns: undefined }
       return_queue: {
@@ -3424,6 +3492,14 @@ export type Database = {
         Returns: undefined
       }
       set_cancel_deadline: { Args: { p_hours: number; p_org: string }; Returns: undefined }
+      set_channel_paused: {
+        Args: { p_channel_id: string; p_org: string; p_paused: boolean }
+        Returns: undefined
+      }
+      set_channel_secret: {
+        Args: { p_channel_id: string; p_ciphertext: string }
+        Returns: undefined
+      }
       set_entry_reopen_days: { Args: { p_days: number; p_org: string }; Returns: undefined }
       set_my_membership_prefs: {
         Args: { p_agenda_color: string; p_agenda_default_view: string; p_org: string }
@@ -3507,6 +3583,23 @@ export type Database = {
       update_agenda_blocks: {
         Args: { p_blocks: Json; p_org: string; p_series?: string }
         Returns: number
+      }
+      waha_channel_runtime: {
+        Args: { p_channel_id: string }
+        Returns: {
+          api_key_ciphertext: string
+          base_url: string
+          organization_id: string
+          server_id: string
+          session: string
+        }[]
+      }
+      waha_webhook_context: {
+        Args: { p_token_hash: string }
+        Returns: {
+          channel_id: string
+          signs_webhooks: boolean
+        }[]
       }
     }
     Enums: {

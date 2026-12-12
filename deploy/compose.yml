@@ -146,6 +146,8 @@ services:
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
       SUPPORT_WHATSAPP: ${SUPPORT_WHATSAPP:-}
       SITE_URL: ${SITE_URL}
+      # Endereço que o WAHA usa para mandar os webhooks (rede interna).
+      WAHA_WEBHOOK_BASE_URL: http://clinic-ai-app:3000
       TRUSTED_CLIENT_IP_HEADER: x-real-ip
       NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED: 'false'
     # As chamadas do app ao próprio domínio (Auth e REST) vão ao nginx do host pelo gateway do Docker:
@@ -158,9 +160,28 @@ services:
       options: { max-size: '10m', max-file: '5' }
     networks: [internal]
 
+  # WhatsApp por QR code. Opcional (perfil waha) e SEM porta publicada: só a rede interna.
+  waha:
+    image: devlikeapro/waha:noweb-2026.7.2
+    container_name: clinic-ai-waha
+    profiles: [waha]
+    restart: unless-stopped
+    environment:
+      WHATSAPP_DEFAULT_ENGINE: NOWEB
+      WAHA_API_KEY: ${WHATSAPP_API_KEY:-}
+      WAHA_DASHBOARD_ENABLED: 'false'
+      WHATSAPP_SWAGGER_ENABLED: 'false'
+      WHATSAPP_RESTART_ALL_SESSIONS: 'True'
+    volumes:
+      - waha-sessions:/app/.sessions
+    mem_limit: 1g
+    logging: *log
+    networks: [internal]
+
 volumes:
   db-data:
   db-config:
+  waha-sessions:
 
 networks:
   internal:

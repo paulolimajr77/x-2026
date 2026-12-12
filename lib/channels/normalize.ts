@@ -26,10 +26,10 @@ export function extractExternalId(value: unknown, depth = 0): string | null {
     return id && id.length <= 200 ? id : null
   }
   if (value && typeof value === 'object' && depth <= 2) {
-    const o = value as { _serialized?: unknown; id?: unknown }
+    const o = value as { _serialized?: unknown; id?: unknown; key?: unknown }
     return typeof o._serialized === 'string'
       ? extractExternalId(o._serialized)
-      : extractExternalId(o.id, depth + 1)
+      : extractExternalId(o.id ?? o.key, depth + 1)
   }
   return null
 }

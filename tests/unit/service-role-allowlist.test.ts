@@ -7,6 +7,9 @@ import { describe, expect, it } from 'vitest'
 
 const ALLOWED: Record<string, string> = {
   'app/api/webhooks/channels/[token]/route.ts': 'webhook sem sessão; a clínica vem do canal',
+  'app/api/webhooks/waha/[token]/route.ts': 'webhook do WAHA, sem sessão; a clínica vem do canal',
+  'lib/channels/actions.ts':
+    'sessão do WAHA (chave do servidor e segredo do canal), depois de conferir a permissão',
   'lib/account/actions.ts': 'troca de e-mail e de sessões da própria conta no Auth',
   'lib/admin/actions.ts':
     'ações da plataforma (convite e usuários no Auth), depois de exigir admin',
@@ -19,13 +22,14 @@ const ALLOWED: Record<string, string> = {
     'leitura da chave de IA cifrada (2.6): só as duas funções de segredo',
   'lib/supabase/channels-admin.ts': 'banco de canais do webhook (2.1)',
   'lib/supabase/intake-link.ts': 'link público do paciente: três funções pelo hash do token',
+  'lib/supabase/waha-admin.ts': 'chave do servidor WAHA, segredo, saúde e webhook do canal (2.2)',
   'lib/team/actions.ts': 'convite de equipe no Auth',
 }
 
 const ROOT = resolve(__dirname, '../..')
 // import do cliente de serviço (ou de quem o entrega pronto) e leitura direta da chave
 const REACHES_SERVICE_ROLE =
-  /['"](?:@\/lib\/supabase|\.{1,2}(?:\/(?:\.\.|[\w-]+))*\/supabase|\.)\/(?:admin|channels-admin)['"]|env(?:\.|\[['"])SUPABASE_SERVICE_ROLE_KEY/
+  /['"](?:@\/lib\/supabase|\.{1,2}(?:\/(?:\.\.|[\w-]+))*\/supabase|\.)\/(?:admin|channels-admin|waha-admin)['"]|env(?:\.|\[['"])SUPABASE_SERVICE_ROLE_KEY/
 
 function sources(dir: string): string[] {
   let entries
@@ -61,6 +65,7 @@ describe('cerca do service_role', () => {
       "await import('../supabase/admin')",
       "import { createSupabaseAdminClient } from '../../lib/supabase/admin'",
       "import { createAdminChannelDb } from '@/lib/supabase/channels-admin'",
+      "import { loadWahaRuntime } from '@/lib/supabase/waha-admin'",
       'createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY!)',
       "env['SUPABASE_SERVICE_ROLE_KEY']",
     ]) {

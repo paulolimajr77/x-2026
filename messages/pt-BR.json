@@ -3934,6 +3934,26 @@
       "title": "Excluir chave",
       "text": "A chave de {name} será apagada. Para voltar a usar, será preciso digitar de novo.",
       "yes": "Excluir"
+    },
+    "whatsappDisconnect": {
+      "title": "Desconectar WhatsApp",
+      "text": "O canal «{name}» deixa de receber e enviar mensagens. As conversas continuam guardadas.",
+      "yes": "Desconectar"
+    },
+    "whatsappPause": {
+      "title": "Pausar canal",
+      "text": "O canal «{name}» deixa de enviar mensagens até ser retomado. O que chegar continua sendo recebido.",
+      "yes": "Pausar"
+    },
+    "whatsappReconnect": {
+      "title": "Reconectar WhatsApp",
+      "text": "A conexão do canal «{name}» será reiniciada e pode ser preciso ler o QR code de novo. As conversas continuam guardadas.",
+      "yes": "Reconectar"
+    },
+    "wahaServerDelete": {
+      "title": "Excluir servidor",
+      "text": "O servidor «{name}» será excluído e deixa de receber novas conexões.",
+      "yes": "Excluir"
     }
   },
   "statusReasons": {
@@ -4079,5 +4099,115 @@
     "noDefault": "Sem padrão",
     "tested": "Chave aceita pelo provedor.",
     "sourceEnv": "Origem: arquivo do servidor"
+  },
+  "whatsappChannels": {
+    "breadcrumb": "IA / Canais",
+    "title": "Canais",
+    "subtitle": "Os números de WhatsApp por onde a clínica conversa.",
+    "connect": "Conectar WhatsApp",
+    "type": "WhatsApp por QR code",
+    "save": "Salvar",
+    "paused": "Pausado",
+    "testMode": "IA em modo de teste",
+    "changedAt": "Última mudança: {at}",
+    "connectedAs": "WhatsApp conectado no número {phone}.",
+    "empty": {
+      "title": "Nenhum canal conectado",
+      "text": "Conecte o número de WhatsApp da clínica para começar."
+    },
+    "status": {
+      "connecting": "Conectando",
+      "connected": "Conectado",
+      "disconnected": "Desconectado",
+      "error": "Com erro"
+    },
+    "pacing": {
+      "title": "Proteção de envio",
+      "text": "respostas com intervalo de {min, number} a {max, number} s; mensagens iniciadas pela clínica a cada {gap} s; até {hour} por hora e {day} iniciadas por dia."
+    },
+    "menu": {
+      "label": "Ações do canal {name}",
+      "rename": "Renomear",
+      "reconnect": "Reconectar",
+      "pause": "Pausar",
+      "resume": "Retomar",
+      "disconnect": "Desconectar"
+    },
+    "panel": {
+      "close": "Fechar",
+      "qrTitle": "QR code",
+      "qrText": "Leia o código com o WhatsApp do número da clínica.",
+      "officialTitle": "API oficial",
+      "officialText": "Conexão oficial do WhatsApp, pela Meta.",
+      "soon": "Em breve",
+      "name": "Nome do canal",
+      "submit": "Gerar QR code"
+    },
+    "risk": {
+      "warning": "Contas conectadas por QR code podem ser bloqueadas pelo WhatsApp se enviarem muitas mensagens. Use um número da clínica, não pessoal.",
+      "official": "Recomendamos a API oficial, que não tem esse risco de bloqueio.",
+      "accept": "Li o aviso e aceito o risco."
+    },
+    "qr": {
+      "tab": "QR code",
+      "alt": "QR code para conectar o WhatsApp",
+      "loading": "Gerando o QR code...",
+      "hint": "No celular, abra o WhatsApp, entre em Aparelhos conectados e leia este código.",
+      "stopped": "A conexão parou. Feche este painel e use Reconectar no menu do canal."
+    },
+    "pairing": {
+      "tab": "Conectar com código",
+      "phone": "Número do WhatsApp",
+      "request": "Gerar código",
+      "hint": "No celular, abra Aparelhos conectados, escolha conectar com número de telefone e digite este código."
+    },
+    "warnings": {
+      "wahaUnreachable": "O canal foi desconectado aqui, mas o servidor do WhatsApp não respondeu. Confira em Aparelhos conectados, no celular."
+    },
+    "errors": {
+      "forbidden": "Você não tem permissão para isso.",
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+      "moduleOff": "Nenhum módulo que usa canais está ligado na clínica.",
+      "noCapacity": "Não há vaga para um novo número agora. Fale com o suporte.",
+      "wahaUnreachable": "Não foi possível falar com o servidor do WhatsApp. Tente de novo em instantes.",
+      "sessionLost": "A sessão deste número não existe mais. Desconecte o canal e conecte de novo.",
+      "invalidName": "Informe um nome com até 80 caracteres.",
+      "invalidPhone": "Informe um número de telefone válido.",
+      "generic": "Não foi possível concluir agora. Tente novamente."
+    }
+  },
+  "adminWaha": {
+    "nav": "WhatsApp (WAHA)",
+    "title": "WhatsApp (WAHA)",
+    "description": "Servidores que conectam os números por QR code. A chave fica cifrada e nunca é exibida por inteiro.",
+    "newTitle": "Novo servidor",
+    "editTitle": "Editar servidor",
+    "name": "Nome",
+    "baseUrl": "Endereço",
+    "apiKey": "Chave de API",
+    "keepKey": "Deixe em branco para manter a chave. Se mudar o endereço, informe a chave de novo.",
+    "maxSessions": "Máximo de números",
+    "enabled": "Aceita novas conexões",
+    "signs": "Exigir assinatura nos webhooks",
+    "save": "Salvar",
+    "cancelEdit": "Cancelar edição",
+    "edit": "Editar",
+    "delete": "Excluir",
+    "on": "Ligado",
+    "off": "Desligado",
+    "empty": "Nenhum servidor cadastrado.",
+    "sessions": "Vagas usadas: {used} de {max}",
+    "webhooks": "Webhooks assinados: {signed} · sem assinatura: {unsigned}",
+    "errors": {
+      "forbidden": "Você não tem permissão para isso.",
+      "keyRequired": "Informe a chave de API.",
+      "serverInUse": "Há números conectados neste servidor. Desconecte-os antes de excluir.",
+      "invalidName": "Informe um nome com até 80 caracteres.",
+      "invalidUrl": "Informe um endereço começando por http:// ou https://.",
+      "invalidKey": "Chave inválida.",
+      "invalidMax": "Informe um número de 1 a 500.",
+      "encryptionKey": "A cifra das chaves não está disponível no servidor. Fale com o suporte.",
+      "generic": "Não foi possível concluir agora. Tente novamente."
+    }
   }
 }

@@ -357,6 +357,7 @@ describe('classifyEvent', () => {
     [{ type: 'message_deleted', externalId: 'E5' }, 'deleted'],
     [{ type: 'status', externalId: 'E6', status: 'read' }, 'status'],
     [{ type: 'session', status: 'connected', phoneE164: '+351910000099' }, 'session'],
+    [{ type: 'ignored', externalId: 'E8', errorCode: 'group' }, 'ignored'],
   ]
   it.each(casos)('%j', (ev, esperado) => {
     expect(classifyEvent(ev)).toBe(esperado)
@@ -414,6 +415,17 @@ describe('handleWebhook: só mensagem, status e sessão têm efeito', () => {
     })
     expect(t.db.ingestInbound).not.toHaveBeenCalled()
     expect(events(t)).toEqual([expect.objectContaining({ outcome: 'accepted' })])
+  })
+
+  it('ignorado pelo adaptador: vira evento ignored com o motivo, sem efeito', async () => {
+    const t = setup({ events: [{ type: 'ignored', externalId: 'E8', errorCode: 'group' }] })
+    expect((await t.call()).status).toBe(200)
+    expect(t.db.ingestInbound).not.toHaveBeenCalled()
+    expect(t.db.setChannelSession).not.toHaveBeenCalled()
+    expect(t.db.markOutboundByExternal).not.toHaveBeenCalled()
+    expect(events(t)).toEqual([
+      expect.objectContaining({ outcome: 'ignored', externalId: 'E8', errorCode: 'group' }),
+    ])
   })
 
   it('sessão: atualiza o estado do canal e registra accepted', async () => {

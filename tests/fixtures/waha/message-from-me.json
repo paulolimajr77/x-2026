@@ -1,0 +1,19 @@
+{
+  "event": "message.any",
+  "session": "c1234abcd_5678ef90",
+  "me": { "id": "351910000001@c.us", "pushName": "Clínica" },
+  "engine": "NOWEB",
+  "payload": {
+    "id": "true_351910000002@c.us_3EB0MINE",
+    "timestamp": 1797069600,
+    "from": "351910000001@c.us",
+    "to": "351910000002@c.us",
+    "fromMe": true,
+    "body": "Bom dia",
+    "hasMedia": false,
+    "_data": {
+      "key": { "remoteJid": "351910000002@s.whatsapp.net", "fromMe": true },
+      "pushName": "Paciente Teste"
+    }
+  }
+}
