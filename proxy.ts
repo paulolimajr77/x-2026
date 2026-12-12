@@ -19,7 +19,8 @@ import { supabasePublicEnv } from '@/lib/supabase/env'
 
 const PUBLIC_EXACT = new Set(['/login', '/login/recuperar', '/api/health', CSP_REPORT_PATH])
 // /c/<token>: o paciente completa o cadastro sem login (1.12); o que vale é o token.
-const PUBLIC_PREFIXES = ['/auth/', '/c/']
+// /api/webhooks/: webhook de canal, sem login; quem vale é o token da URL (2.1).
+const PUBLIC_PREFIXES = ['/auth/', '/c/', '/api/webhooks/']
 
 function isPublic(pathname: string): boolean {
   return PUBLIC_EXACT.has(pathname) || PUBLIC_PREFIXES.some((p) => pathname.startsWith(p))
