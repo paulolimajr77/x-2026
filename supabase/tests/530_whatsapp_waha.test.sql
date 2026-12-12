@@ -3,7 +3,7 @@
 -- Cobre: permissão e módulo, isolamento entre duas clínicas, vagas do servidor, ritmo de envio,
 -- privilégios, delivered_at. Tudo em begin/rollback; UUIDs próprios (a53…/b53…).
 begin;
-select plan(100);
+select plan(101);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres). A = Portugal (só auto_messages), B = Brasil (ai_agent),
@@ -413,7 +413,10 @@ select is(pg_temp.val($$ select concat_ws('|', channel_id = pg_temp.ch('a'), sig
     from public.waha_webhook_context(pg_temp.hash(pg_temp.tok('a'))) $$),
   't|f', 'contexto do webhook pelo hash do token');
 select is(pg_temp.val($$ select count(*)::text from public.waha_webhook_context(repeat('f', 64)) $$),
-  '0', 'canal que não é WAHA não tem contexto');
+  '0', 'hash que não é de canal WAHA não tem contexto');
+select is(pg_temp.val($$ select concat_ws('|', count(*), bool_and(channel_id = pg_temp.ch('b')))
+    from public.waha_webhook_context(pg_temp.hash(pg_temp.tok('b'))) $$),
+  '1|t', 'o token de B devolve só o canal de B, nunca o de outra clínica');
 select is(pg_temp.code($$ select public.note_waha_webhook(pg_temp.ch('a'), v) from unnest(array[true, false, false]) v $$),
   'ok', 'anota webhooks');
 reset role;
