@@ -391,11 +391,12 @@ test('quem criou e quem recebeu aparecem na lista e no painel', async ({ page })
   // O clique no menu "…" pode se perder se o foco ainda está sendo devolvido ao
   // botão que abriu o painel (returnFocus do SidePanel). Clica de novo só com o menu fechado
   // (um 2.º clique com ele aberto o fecharia).
+  // A linha pode ser redesenhada logo depois de fechar o painel e soltar o item ("detached"):
+  // abrir o menu e clicar no item é um passo só, repetido até pegar.
   await expect(async () => {
     if ((await item(page, f.item.reopen).count()) === 0) await row.getByTestId('entry-menu').click()
-    await expect(item(page, f.item.reopen)).toBeVisible({ timeout: 1000 })
-  }).toPass({ timeout: 10_000 })
-  await item(page, f.item.reopen).click()
+    await item(page, f.item.reopen).click({ timeout: 2000 })
+  }).toPass({ timeout: 15_000 })
   await page.getByTestId('center-dialog').getByLabel(f.reopen.reason).fill('Valor lançado errado')
   await page
     .getByTestId('center-dialog')
