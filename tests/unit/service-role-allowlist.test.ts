@@ -25,7 +25,7 @@ const ALLOWED: Record<string, string> = {
 const ROOT = resolve(__dirname, '../..')
 // import do cliente de serviço (ou de quem o entrega pronto) e leitura direta da chave
 const REACHES_SERVICE_ROLE =
-  /['"](?:@\/lib\/supabase|\.{1,2}(?:\/[\w-]+)*\/supabase|\.)\/(?:admin|channels-admin)['"]|env(?:\.|\[['"])SUPABASE_SERVICE_ROLE_KEY/
+  /['"](?:@\/lib\/supabase|\.{1,2}(?:\/(?:\.\.|[\w-]+))*\/supabase|\.)\/(?:admin|channels-admin)['"]|env(?:\.|\[['"])SUPABASE_SERVICE_ROLE_KEY/
 
 function sources(dir: string): string[] {
   let entries
@@ -59,6 +59,7 @@ describe('cerca do service_role', () => {
     for (const line of [
       "import { createSupabaseAdminClient } from '@/lib/supabase/admin'",
       "await import('../supabase/admin')",
+      "import { createSupabaseAdminClient } from '../../lib/supabase/admin'",
       "import { createAdminChannelDb } from '@/lib/supabase/channels-admin'",
       'createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY!)',
       "env['SUPABASE_SERVICE_ROLE_KEY']",
