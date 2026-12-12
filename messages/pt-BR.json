@@ -2941,6 +2941,7 @@
       "cancel": "Manter onde estava",
       "moved": "Atendimento remarcado."
     },
+    "touchHint": "Segure e arraste para mover",
     "keyboard": {
       "grid": "Grade de horários. Setas escolhem o horário; Enter agenda ou abre; Espaço pega o atendimento para mover; Esc cancela.",
       "free": "{time}, {column}: livre",
@@ -2963,7 +2964,10 @@
       "loading": "Carregando os motivos…",
       "empty": "Nenhum motivo ativo para esta situação. Cadastre em Configurações › Horários.",
       "loadError": "Não foi possível carregar os motivos.",
-      "change": "Trocar o motivo"
+      "change": "Trocar o motivo",
+      "titleSwap": "Trocar motivo",
+      "swapText": "O estado do atendimento não muda; só o motivo.",
+      "swapAction": "Trocar motivo"
     },
     "late": {
       "whoAsked": "Quem pediu?",

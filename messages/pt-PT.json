@@ -2941,6 +2941,7 @@
       "cancel": "Manter onde estava",
       "moved": "Marcação reagendada."
     },
+    "touchHint": "Segure e arraste para mover",
     "keyboard": {
       "grid": "Grelha de horários. As setas escolhem o horário; Enter marca ou abre; Espaço pega na marcação para a mover; Esc cancela.",
       "free": "{time}, {column}: livre",
@@ -2963,7 +2964,10 @@
       "loading": "A carregar os motivos…",
       "empty": "Não há motivos ativos para este estado. Registe-os em Definições › Horários.",
       "loadError": "Não foi possível carregar os motivos.",
-      "change": "Mudar o motivo"
+      "change": "Mudar o motivo",
+      "titleSwap": "Trocar motivo",
+      "swapText": "O estado da marcação não muda; só o motivo.",
+      "swapAction": "Trocar motivo"
     },
     "late": {
       "whoAsked": "Quem pediu?",

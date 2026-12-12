@@ -66,6 +66,7 @@ export function StatusReasonDialog({
   pending = false,
   creating = false,
   initialReasonId = '',
+  mode = 'change',
   cancel,
   onClose,
   onConfirm,
@@ -81,6 +82,8 @@ export function StatusReasonDialog({
   creating?: boolean
   /** "Trocar motivo" (1.36-i): a janela abre com o motivo atual escolhido. */
   initialReasonId?: string
+  /** 'swap' = "Trocar motivo": só o motivo muda; sem os avisos de cobrança e de desmarcar. */
+  mode?: 'change' | 'swap'
   /** O atendimento que vai ser desmarcado agora; sem ele não se pergunta quem pediu. */
   cancel?: AppointmentDetail
   onClose: () => void
@@ -99,6 +102,7 @@ export function StatusReasonDialog({
   const [waiver, setWaiver] = useState<string | null>(null)
   const nowIso = useNowIso()
 
+  const swap = mode === 'swap'
   const cancelling = status === 'cancelled' ? cancel : undefined
   const preview =
     cancelling && nowIso
@@ -130,11 +134,15 @@ export function StatusReasonDialog({
         onInteractOutside={(event) => event.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle>{t(status === 'no_show' ? 'titleNoShow' : 'titleCancelled')}</DialogTitle>
+          <DialogTitle>
+            {t(swap ? 'titleSwap' : status === 'no_show' ? 'titleNoShow' : 'titleCancelled')}
+          </DialogTitle>
           <DialogDescription asChild>
             <div className="flex flex-col gap-1">
               {summary ? <p className="font-bold text-ink">{summary}</p> : null}
-              {creating ? null : status === 'no_show' ? (
+              {swap ? (
+                <p>{t('swapText')}</p>
+              ) : creating ? null : status === 'no_show' ? (
                 <>
                   <p>{t('chargeStays')}</p>
                   <p>{t('inReports')}</p>
@@ -203,7 +211,7 @@ export function StatusReasonDialog({
               })
             }}
           >
-            {lost ? tl('cancelLate') : late ? tl('cancelNoLoss') : t('save')}
+            {lost ? tl('cancelLate') : late ? tl('cancelNoLoss') : t(swap ? 'swapAction' : 'save')}
           </Button>
         </DialogFooter>
       </DialogContent>

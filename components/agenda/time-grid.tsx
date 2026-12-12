@@ -104,6 +104,7 @@ export function TimeGrid({
   onOpen: (id: string) => void
 } & GridActions) {
   const t = useTranslations('agenda.keyboard')
+  const ta = useTranslations('agenda')
   // Um relógio só para a grade: os selos dos cartões não podem divergir entre eles.
   const nowIso = useNowIso()
   const grid: KeyGrid = {
@@ -266,6 +267,15 @@ export function TimeGrid({
       <p className="sr-only" aria-live="polite" data-testid="agenda-keyboard-status">
         {focused ? announce() : ''}
       </p>
+      {grid.cards.some((card) => movableId(card.id)) ? (
+        // Só em tela de toque: arrastar com o dedo exige segurar antes (senão a grade rola).
+        <p
+          className="hidden px-2 py-1 text-xs text-muted-foreground pointer-coarse:block"
+          data-testid="agenda-touch-hint"
+        >
+          {ta('touchHint')}
+        </p>
+      ) : null}
       <DndLayer onDrop={dropped}>
         <div
           className={cn('grid [--hours:52px] max-tab:[--hours:44px]', widths)}
