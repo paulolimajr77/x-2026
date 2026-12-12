@@ -14,7 +14,7 @@ import {
   type InboundEvent,
 } from './types'
 
-const MAX_BODY_BYTES = 1_048_576
+export const MAX_BODY_BYTES = 1_048_576
 const MAX_TOKEN_LENGTH = 100
 const RETRY = { status: 503, headers: { 'Retry-After': '5' } } as const
 

@@ -3,23 +3,22 @@
 // linha do canal achado pelo token, nunca do corpo. Nenhum detalhe de erro volta ao chamador.
 import { decryptSecret } from '@/lib/crypto/aes-gcm'
 import { createAdminChannelDb } from '@/lib/supabase/channels-admin'
-import { handleWebhook } from '@/lib/channels/ingest'
+import { readLimitedBody } from '@/lib/channels/body'
+import { handleWebhook, MAX_BODY_BYTES } from '@/lib/channels/ingest'
 import { getAdapter } from '@/lib/channels/registry'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
-
-const MAX_BODY_BYTES = 1_048_576
 
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ token: string }> },
 ): Promise<Response> {
   try {
-    const length = Number(req.headers.get('content-length') ?? '0')
-    if (length > MAX_BODY_BYTES) return new Response(null, { status: 413 })
     const { token } = await params
-    const raw = await req.text()
+    // Em fluxo, parando no limite: sem content-length (ou com um falso) o servidor não lê até 50 MB.
+    const raw = await readLimitedBody(req, MAX_BODY_BYTES)
+    if (raw === null) return new Response(null, { status: 413 })
     const out = await handleWebhook(token, req.headers, raw, {
       db: createAdminChannelDb(),
       getAdapter,
