@@ -2,6 +2,7 @@
 import { Plus, TriangleAlert } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useActionState, useId, useState } from 'react'
+import { MaxUsersField } from '@/components/admin/MaxUsersField'
 import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { Alert, AlertTitle } from '@/components/ui/alert'
@@ -151,6 +152,17 @@ export function NewClinicPanel() {
           </div>
           <Row label={t('form.adminEmail')} error={emailTaken ? t('form.emailTaken') : undefined}>
             {(aria) => <Input {...aria} type="email" name="adminEmail" required />}
+          </Row>
+          <Row label={t('detail.maxChannels')} help={t('form.maxChannelsHelp')}>
+            {(aria) => (
+              <MaxUsersField
+                {...aria}
+                initial={1}
+                name="maxChannels"
+                max={50}
+                label={t('detail.maxChannels')}
+              />
+            )}
           </Row>
           <FieldSet className="gap-3 border-t pt-4">
             <FieldLegend className="float-left w-full">{t('form.aiSection')}</FieldLegend>

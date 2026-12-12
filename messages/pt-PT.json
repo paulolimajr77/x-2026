@@ -522,7 +522,8 @@
       "emailHasAccount": "Este e-mail já tem conta: o convite não pode ser enviado",
       "emailTaken": "Já existe uma conta com este e-mail. Verificamos antes de criar.",
       "create": "Criar clínica",
-      "aiSection": "Inteligência artificial"
+      "aiSection": "Inteligência artificial",
+      "maxChannelsHelp": "De 1 a 50. Quantos números de WhatsApp o plano permite."
     },
     "detail": {
       "data": "Dados",
@@ -554,7 +555,9 @@
       "moduleOff": "Desligado",
       "moduleOffTitle": "Desligar o módulo {name}?",
       "moduleOffText": "A clínica deixa de usar este módulo. Pode ligar de novo depois.",
-      "moduleOffYes": "Desligar"
+      "moduleOffYes": "Desligar",
+      "maxChannels": "Números de WhatsApp",
+      "channelsUsage": "De 1 a 50. Hoje: {used, plural, one {# ligado} other {# ligados}}."
     },
     "modulesNames": {
       "auto_messages": "Mensagens automáticas",
@@ -3961,6 +3964,11 @@
       "title": "Cancelar pausa",
       "text": "A pausa de {from} até {to} deixa de valer: a IA e o envio seguem normalmente.",
       "yes": "Cancelar pausa"
+    },
+    "wahaServerOff": {
+      "title": "Desligar o servidor",
+      "text": "O servidor «{name}» deixa de receber novas ligações. Os números já ligados continuam nele.",
+      "yes": "Desligar"
     }
   },
   "statusReasons": {
@@ -4364,7 +4372,7 @@
   "adminWaha": {
     "nav": "WhatsApp (WAHA)",
     "title": "WhatsApp (WAHA)",
-    "description": "Servidores que ligam os números por QR code. A chave fica cifrada e nunca é mostrada por inteiro.",
+    "description": "Os servidores que ligam os números por QR code. A chave aparece só pelo final.",
     "newTitle": "Novo servidor",
     "editTitle": "Editar servidor",
     "name": "Nome",
@@ -4375,14 +4383,11 @@
     "enabled": "Aceita novas ligações",
     "signs": "Exigir assinatura nos webhooks",
     "save": "Guardar",
-    "cancelEdit": "Cancelar edição",
+    "cancelEdit": "Cancelar",
     "edit": "Editar",
     "delete": "Eliminar",
     "on": "Ligado",
     "off": "Desligado",
-    "empty": "Nenhum servidor registado.",
-    "sessions": "Vagas usadas: {used} de {max}",
-    "webhooks": "Webhooks assinados: {signed} · sem assinatura: {unsigned}",
     "errors": {
       "forbidden": "Não tem permissão para isso.",
       "keyRequired": "Informe a chave de API.",
@@ -4395,6 +4400,35 @@
       "keyRefused": "O servidor responde, mas recusou a chave.",
       "noAnswer": "O servidor não responde.",
       "generic": "Não foi possível concluir agora. Tente novamente."
-    }
+    },
+    "purposeTitle": "Para que serve",
+    "purpose": "Para ligar um WhatsApp por QR code é preciso um programa à parte (o WAHA), que fica a correr na VPS da plataforma. Aqui indica ao Clinic-AI onde ele está e qual é a chave dele. Sem isso, nenhuma clínica consegue ligar um número.",
+    "newServer": "Novo servidor",
+    "stepsTitle": "Como começar",
+    "step1": "Ligar o servidor de WhatsApp na VPS",
+    "step1Who": "Quem faz: a equipa técnica.",
+    "step1Up": "Estado agora: a responder.",
+    "step1Down": "Estado agora: desligado.",
+    "step2": "Registar o servidor neste ecrã",
+    "step2Who": "Quem faz: o administrador da plataforma.",
+    "step3": "Ligar o número em Atendimento › Canais",
+    "step3Who": "Quem faz: o administrador da clínica.",
+    "nameHint": "Um nome para reconhecer o servidor. Exemplo e predefinição: Servidor 1.",
+    "baseUrlHint": "Onde o programa do WhatsApp responde, dentro da VPS. Exemplo e predefinição: http://clinic-ai-waha:3000.",
+    "apiKeyHint": "A palavra-passe que o programa exige (WAHA_API_KEY). Peça a quem instalou. Exemplo: uma sequência longa de letras e números. Sem predefinição.",
+    "maxSessionsHint": "Quantos números este servidor serve, somando todas as clínicas. De 1 a 500. Exemplo e predefinição: 20.",
+    "enabledHint": "Ligado: as clínicas podem ligar números novos neste servidor. Exemplo: desligue antes de mudar de servidor. Predefinição: ligado.",
+    "signsHint": "Só aceita mensagens assinadas pelo servidor. Ligue só depois de ver chegar mensagens assinadas; antes disso seriam recusadas. Predefinição: desligado.",
+    "test": "Testar ligação",
+    "testOk": "O servidor responde e aceitou a chave.",
+    "keyAndAddress": "chave …{last4}",
+    "menu": "Mais ações do servidor {name}",
+    "enabledSwitch": "Servidor {name} ligado",
+    "numbers": "Números",
+    "numbersUsed": "{used} de {max} números",
+    "engine": "Motor: {engine}",
+    "signsCard": "Exigir mensagens assinadas",
+    "signedCount": "{count, plural, =0 {Nenhuma mensagem assinada ainda. Ligue só depois de ver chegarem.} one {# mensagem chegou assinada.} other {# mensagens chegaram assinadas.}}",
+    "unsignedCount": "{count, plural, one {# chegou sem assinatura.} other {# chegaram sem assinatura.}}"
   }
 }
