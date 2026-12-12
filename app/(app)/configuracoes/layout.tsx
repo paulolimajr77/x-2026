@@ -1,8 +1,9 @@
 import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { SettingsMenu } from '@/components/settings/SettingsNav'
+import { AI_MODULES } from '@/lib/ai/currency'
 import { menuCan } from '@/lib/import/access'
-import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
+import { getActiveOrg, getMyPermissions, hasModule } from '@/lib/auth/guards'
 import { isClinicAdmin } from '@/lib/roles/admin'
 import { settingsMenuGroups } from '@/lib/settings-nav'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
@@ -14,13 +15,16 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
   const org = await getActiveOrg()
   if (!org) notFound()
-  const [grants, t, db] = await Promise.all([
+  const [grants, t, db, aiModules] = await Promise.all([
     getMyPermissions(),
     getTranslations('settingsNav'),
     createSupabaseServerClient(),
+    Promise.all(AI_MODULES.map((m) => hasModule(m))),
   ])
   // "Perfis de acesso" é só do Administrador(a): o banco decide (is_clinic_admin).
-  const groups = settingsMenuGroups(menuCan(grants), await isClinicAdmin(db, org.id))
+  const groups = settingsMenuGroups(menuCan(grants), await isClinicAdmin(db, org.id), (m) =>
+    AI_MODULES.some((key, i) => key === m && aiModules[i]),
+  )
 
   const view = groups.map((g) => ({
     group: g.group,

@@ -1,5 +1,5 @@
 'use client'
-import { House, Menu, MessageCircle, Users, type LucideIcon } from 'lucide-react'
+import { House, Menu, MessageCircle, Sparkles, Users, type LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
@@ -24,7 +24,7 @@ import {
 import { useViewport } from '@/hooks/use-viewport'
 import { cn } from '@/lib/utils'
 
-type Item = { key: 'dashboard' | 'clinics' | 'email'; href: string; icon: LucideIcon }
+type Item = { key: 'dashboard' | 'clinics' | 'email' | 'ai'; href: string; icon: LucideIcon }
 // Só o que funciona: cobrança, uso, saúde e os demais entram com as próprias telas.
 const GROUPS: { title: 'operation' | 'installation'; items: Item[] }[] = [
   {
@@ -34,7 +34,13 @@ const GROUPS: { title: 'operation' | 'installation'; items: Item[] }[] = [
       { key: 'clinics', href: '/admin/clinics', icon: Users },
     ],
   },
-  { title: 'installation', items: [{ key: 'email', href: '/admin/email', icon: MessageCircle }] },
+  {
+    title: 'installation',
+    items: [
+      { key: 'email', href: '/admin/email', icon: MessageCircle },
+      { key: 'ai', href: '/admin/ia', icon: Sparkles },
+    ],
+  },
 ]
 
 const isActive = (pathname: string, href: string) =>
@@ -76,9 +82,11 @@ function AdminMenu({
 }) {
   const t = useTranslations('admin')
   const tEmail = useTranslations('adminEmail')
+  const tAi = useTranslations('adminAi')
   const tShell = useTranslations('shell')
   const pathname = usePathname()
-  const label = (key: Item['key']) => (key === 'email' ? tEmail('nav') : t(key))
+  const label = (key: Item['key']) =>
+    key === 'email' ? tEmail('nav') : key === 'ai' ? tAi('nav') : t(key)
 
   return (
     <nav aria-label={t('menu')} className="flex h-full min-h-0 flex-col">

@@ -46,6 +46,11 @@ Realtime, funções de borda nem pooler (entram quando alguma tarefa precisar). 
 7) Conceder o primeiro administrador da plataforma por SQL (com motivo) e, NA MESMA HORA, entrar e
    cadastrar o segundo fator (TOTP) em /admin/mfa: quem chegar primeiro cadastra o fator.
 - Novas versões: git pull, docker compose ... up -d --build, ./apply-migrations.sh (só aplica o que falta).
+- OPENAI_API_KEY (opcional, no .env): chave de IA reserva da plataforma. Só vale para o provedor
+  OpenAI quando a tela /admin/ia não tem chave salva. As chaves salvas na tela são cifradas com
+  APP_ENCRYPTION_KEY: trocar essa variável deixa as chaves gravadas inutilizáveis.
+- AI_TRANSPORT: deixar VAZIO na VPS. "fake" é só dos testes (não sai pela internet) e em produção
+  é recusado sem AI_ALLOW_FAKE_IN_PRODUCTION=1. O compose.yml não repassa essa variável.
 - E-mail de convite: o Auth só envia com SMTP configurado (SMTP_* no .env). Sem SMTP o convite não sai.
   O modelo do e-mail de convite (link com token_hash para /auth/confirm) ainda precisa ser configurado
   no Auth (template de convite) antes de convidar clientes.
