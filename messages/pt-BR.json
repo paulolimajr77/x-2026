@@ -549,7 +549,12 @@
       "maxUsersHelp": "Inclui pessoas ativas e convidadas.",
       "usage": "{used} em uso",
       "decrease": "Diminuir",
-      "increase": "Aumentar"
+      "increase": "Aumentar",
+      "moduleOn": "Ligado",
+      "moduleOff": "Desligado",
+      "moduleOffTitle": "Desligar o módulo {name}?",
+      "moduleOffText": "A clínica deixa de usar este módulo. Pode ligar de novo depois.",
+      "moduleOffYes": "Desligar"
     },
     "modulesNames": {
       "auto_messages": "Mensagens automáticas",
@@ -1149,7 +1154,8 @@
       "capacity": "Capacidade",
       "description": "Descrição (opcional)",
       "descriptionPlaceholder": "Ex.: Maca elétrica e eletroterapia",
-      "icon": "Ícone"
+      "icon": "Ícone",
+      "color": "Cor do ícone"
     },
     "capacity": {
       "unlimited": "Sem limite",
@@ -1169,7 +1175,19 @@
       "recovery": "Recuperação",
       "equipment": "Equipamentos",
       "hydro": "Hidro",
-      "home_care": "Domiciliar"
+      "home_care": "Domiciliar",
+      "massage": "Massagem",
+      "consult": "Consulta",
+      "kids": "Infantil",
+      "mind": "Saúde mental",
+      "bones": "Ortopedia",
+      "eye": "Visão",
+      "dental": "Odontologia",
+      "lab": "Laboratório",
+      "video": "Teleconsulta",
+      "group": "Grupo",
+      "office": "Escritório",
+      "beauty": "Estética"
     },
     "menu": {
       "open": "Opções da sala {name}",
