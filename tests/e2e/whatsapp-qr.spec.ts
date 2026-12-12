@@ -128,6 +128,14 @@ test('plataforma cadastra o servidor WAHA', async ({ page }) => {
   await page.getByRole('menuitem', { name: ptBR.adminWaha.edit }).click()
   await expect(page.getByTestId('waha-server-name')).toHaveValue(SERVER)
   await expect(page.getByTestId('waha-server-signs')).toHaveCount(0)
+
+  // Desligar a exigência também pede confirmação.
+  await db('update app.waha_servers set signs_webhooks = true where name = $1', [SERVER])
+  await page.reload()
+  await signs.click()
+  await page.getByTestId('confirm-dialog').getByRole('button', { name: ptBR.shell.cancel }).click()
+  await expect(signs).toBeChecked()
+  await db('update app.waha_servers set signs_webhooks = false where name = $1', [SERVER])
   await page.reload()
   expect(await page.content()).not.toContain(API_KEY)
 

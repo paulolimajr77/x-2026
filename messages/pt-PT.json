@@ -3979,6 +3979,11 @@
       "title": "Voltar ao padrão?",
       "text": "Tudo o que foi ajustado neste canal (horários, dias, limites, data do número e fuso) é apagado e passa a valer o padrão do sistema.",
       "yes": "Voltar ao padrão"
+    },
+    "wahaServerUnsigns": {
+      "title": "Deixar de exigir assinatura?",
+      "text": "O servidor «{name}» volta a aceitar mensagens sem assinatura, de todos os números ligados a ele. Fica menos protegido contra mensagens falsas.",
+      "yes": "Deixar de exigir"
     }
   },
   "statusReasons": {
@@ -4154,7 +4159,6 @@
       "disconnectHint": "As conversas continuam guardadas."
     },
     "panel": {
-      "close": "Fechar",
       "chooseHint": "Escolha como o número da clínica vai ser ligado.",
       "continue": "Continuar",
       "title": "Ligar WhatsApp por código QR",
@@ -4177,7 +4181,6 @@
       "tab": "Ler código QR",
       "alt": "Código QR para ligar o WhatsApp",
       "loading": "A gerar o código...",
-      "hint": "No telemóvel, abra o WhatsApp, aceda a Dispositivos associados e leia este código.",
       "stopped": "A ligação parou. Feche este painel e use Voltar a ligar no menu do canal.",
       "waiting": "A aguardar a leitura",
       "renews": "o código renova-se em {seconds, number} s",
@@ -4434,7 +4437,6 @@
     "keyAndAddress": "chave …{last4}",
     "menu": "Mais ações do servidor {name}",
     "enabledSwitch": "Servidor {name} ligado",
-    "numbers": "Números",
     "numbersUsed": "{used} de {max} números",
     "engine": "Motor: {engine}",
     "signsCard": "Exigir mensagens assinadas",

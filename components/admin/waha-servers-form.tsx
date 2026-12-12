@@ -12,7 +12,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { deleteWahaServer, saveWahaServer, type WahaActionResult } from '@/lib/admin/waha-actions'
 
 type Confirming = {
-  kind: 'wahaServerDelete' | 'wahaServerOff' | 'wahaServerSigns'
+  kind: 'wahaServerDelete' | 'wahaServerOff' | 'wahaServerSigns' | 'wahaServerUnsigns'
   server: ServerView
 }
 
@@ -60,6 +60,7 @@ export function WahaServersForm({
   const confirm = ({ kind, server }: Confirming) => {
     if (kind === 'wahaServerOff') return run(() => saveSwitches({ ...server, enabled: false }))
     if (kind === 'wahaServerSigns') return run(() => saveSwitches({ ...server, signs: true }))
+    if (kind === 'wahaServerUnsigns') return run(() => saveSwitches({ ...server, signs: false }))
     return run(
       () => deleteWahaServer(server.id),
       () => setEditing((id) => (id === server.id ? null : id)),
@@ -117,10 +118,16 @@ export function WahaServersForm({
                 key={s.id}
                 server={s}
                 busy={pending}
-                onToggle={(change) => {
-                  if (change.enabled === false) setConfirming({ kind: 'wahaServerOff', server: s })
-                  else if (change.signs) setConfirming({ kind: 'wahaServerSigns', server: s })
-                  else run(() => saveSwitches({ ...s, ...change }))
+                // Todo interruptor pede confirmação, menos religar o servidor.
+                onToggle={({ enabled, signs }) => {
+                  if (enabled) return run(() => saveSwitches({ ...s, enabled }))
+                  const kind =
+                    enabled === false
+                      ? 'wahaServerOff'
+                      : signs
+                        ? 'wahaServerSigns'
+                        : 'wahaServerUnsigns'
+                  setConfirming({ kind, server: s })
                 }}
                 onEdit={() => setEditing(s.id)}
                 onDelete={() => setConfirming({ kind: 'wahaServerDelete', server: s })}
