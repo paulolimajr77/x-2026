@@ -163,7 +163,7 @@ services:
   # WhatsApp por QR code. Opcional (perfil waha) e SEM porta publicada: só a rede interna.
   waha:
     # Sempre a versão mais nova (dono, 12/2026): o WhatsApp recusa versão antiga e o QR não sai.
-    image: devlikeapro/waha:latest
+    image: devlikeapro/waha:noweb
     pull_policy: always
     container_name: clinic-ai-waha
     profiles: [waha]
