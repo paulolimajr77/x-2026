@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl'
 import { useEffect, useId, useState, useTransition } from 'react'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -29,6 +30,8 @@ export function useChannelPoll(channelId: string, active: boolean, withQr = fals
     status?: string
     phone?: string | null
     qr?: string
+    /** Quando o código atual chegou. */
+    qrAt?: number
     error?: string
   }>({})
 
@@ -48,6 +51,7 @@ export function useChannelPoll(channelId: string, active: boolean, withQr = fals
           status: result.status ?? previous.status,
           phone: result.phone ?? previous.phone,
           qr: result.qr ?? previous.qr,
+          qrAt: result.qr ? qrAt : previous.qrAt,
           error: result.error,
         }))
         if (result.status === 'connected') return
@@ -93,12 +97,19 @@ function PairingCode({ channelId }: { channelId: string }) {
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
         />
+        <p className="text-xs text-muted-foreground">{t('pairing.phoneHint')}</p>
       </div>
-      <Button type="submit" disabled={pending} className="self-start">
+      <Button type="submit" variant="outline" disabled={pending} className="self-start">
         {t('pairing.request')}
       </Button>
       {answer.code ? (
-        <div role="status" className="flex flex-col gap-1.5 rounded-xl border bg-muted p-3.5">
+        <div
+          role="status"
+          className="flex flex-col items-center gap-2 rounded-xl border p-4 text-center"
+        >
+          <span className="text-xs font-bold text-muted-foreground uppercase">
+            {t('pairing.write')}
+          </span>
           <strong className="font-mono text-2xl tracking-widest break-all">{answer.code}</strong>
           <span className="text-sm text-muted-foreground">{t('pairing.hint')}</span>
         </div>
@@ -107,19 +118,33 @@ function PairingCode({ channelId }: { channelId: string }) {
   )
 }
 
-export function QrCodeView({ channelId }: { channelId: string }) {
-  const t = useTranslations('whatsappChannels')
-  const { status, phone, qr, error } = useChannelPoll(channelId, true, true)
+/** Contagem até o código ser trocado. */
+function RenewsIn({ since }: { since: number }) {
+  const t = useTranslations('whatsappChannels.qr')
+  const [now, setNow] = useState(since)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1_000)
+    return () => clearInterval(timer)
+  }, [])
+  const seconds = Math.max(0, Math.ceil((since + QR_MS - now) / 1000))
+  return <span className="text-xs text-muted-foreground">{t('renews', { seconds })}</span>
+}
 
-  if (status === 'connected') {
-    return (
-      <Alert variant="ok" role="status">
-        {phone
-          ? t('connectedAs', { phone: formatPhoneInternational(phone) })
-          : t('status.connected')}
-      </Alert>
-    )
-  }
+export function QrCodeView({
+  channelId,
+  onConnected,
+}: {
+  channelId: string
+  onConnected: (connected: { phone: string | null }) => void
+}) {
+  const t = useTranslations('whatsappChannels')
+  const { status, phone, qr, qrAt, error } = useChannelPoll(channelId, true, true)
+
+  useEffect(() => {
+    if (status === 'connected') onConnected({ phone: phone ?? null })
+  }, [status, phone, onConnected])
+
+  const step = { b: (chunks: React.ReactNode) => <strong>{chunks}</strong> }
 
   return (
     <div className="flex flex-col gap-3">
@@ -148,7 +173,15 @@ export function QrCodeView({ channelId }: { channelId: string }) {
               {t('qr.loading')}
             </p>
           )}
-          <p className="text-center text-sm text-muted-foreground">{t('qr.hint')}</p>
+          <p className="flex flex-wrap items-center justify-center gap-2">
+            <Badge variant="warn">{t('qr.waiting')}</Badge>
+            {qrAt ? <RenewsIn key={qrAt} since={qrAt} /> : null}
+          </p>
+          <ol className="w-full list-decimal pl-5 text-xs">
+            <li>{t('qr.step1')}</li>
+            <li>{t.rich('qr.step2', step)}</li>
+            <li>{t('qr.step3')}</li>
+          </ol>
         </TabsContent>
         <TabsContent value="code">
           <PairingCode channelId={channelId} />

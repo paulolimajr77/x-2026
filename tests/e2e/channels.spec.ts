@@ -109,7 +109,7 @@ test('pausa: agendar na hora da clínica e cancelar', async ({ page }) => {
   await page.getByTestId('schedule-pause').click()
   await page.getByTestId('pause-starts').fill('2030-06-10T09:00')
   await page.getByTestId('pause-ends').fill('2030-06-10T18:00')
-  await page.getByRole('dialog').getByRole('button', { name: 'Agendar', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Marcar', exact: true }).click()
   const banner = page.getByTestId('pause-banner')
   await expect(banner).toBeVisible({ timeout: 60_000 })
   await expect(banner).toContainText('09:00')

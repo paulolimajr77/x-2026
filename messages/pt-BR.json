@@ -3937,9 +3937,10 @@
       "yes": "Excluir"
     },
     "whatsappDisconnect": {
-      "title": "Desconectar WhatsApp",
-      "text": "O canal «{name}» deixa de receber e enviar mensagens. As conversas continuam guardadas.",
-      "yes": "Desconectar"
+      "title": "Desconectar o canal {name}?",
+      "text": "O número {phone} deixa de enviar e receber por aqui. As conversas continuam guardadas. Para voltar a conectar, leia um novo código QR.",
+      "yes": "Desconectar",
+      "textNoPhone": "Este canal deixa de enviar e receber por aqui. As conversas continuam guardadas. Para voltar a conectar, leia um novo código QR."
     },
     "whatsappPause": {
       "title": "Pausar canal",
@@ -3955,6 +3956,11 @@
       "title": "Excluir servidor",
       "text": "O servidor «{name}» será excluído e deixa de receber novas conexões.",
       "yes": "Excluir"
+    },
+    "whatsappCancelPause": {
+      "title": "Cancelar pausa",
+      "text": "A pausa de {from} até {to} deixa de valer: a IA e o envio seguem normalmente.",
+      "yes": "Cancelar pausa"
     }
   },
   "statusReasons": {
@@ -4104,14 +4110,13 @@
   "whatsappChannels": {
     "breadcrumb": "Atendimento / Canais",
     "title": "Canais",
-    "subtitle": "Os números de WhatsApp por onde a clínica conversa.",
+    "subtitle": "Os números por onde os pacientes falam com a clínica. Pausar um canal para o envio e a IA sem desconectá-lo.",
     "connect": "Conectar WhatsApp",
-    "type": "WhatsApp por QR code",
+    "type": "WhatsApp por código QR",
     "save": "Salvar",
     "paused": "Pausado",
     "testMode": "IA em modo de teste",
     "changedAt": "Última mudança: {at}",
-    "connectedAs": "WhatsApp conectado no número {phone}.",
     "empty": {
       "title": "Nenhum canal conectado",
       "text": "Conecte o número de WhatsApp da clínica para começar."
@@ -4122,45 +4127,53 @@
       "disconnected": "Desconectado",
       "error": "Com erro"
     },
-    "pacing": {
-      "title": "Proteção de envio",
-      "text": "respostas com intervalo de {min, number} a {max, number} s; mensagens iniciadas pela clínica a cada {gap} s; até {hour} por hora e {day} iniciadas por dia."
-    },
     "menu": {
-      "label": "Ações do canal {name}",
       "rename": "Renomear",
+      "renameHint": "Só muda o nome que aparece aqui.",
       "reconnect": "Reconectar",
-      "pause": "Pausar",
-      "resume": "Retomar",
-      "disconnect": "Desconectar"
+      "reconnectHint": "Mostra um novo código QR.",
+      "disconnect": "Desconectar",
+      "disconnectHint": "As conversas continuam guardadas."
     },
     "panel": {
       "close": "Fechar",
-      "qrTitle": "QR code",
-      "qrText": "Leia o código com o WhatsApp do número da clínica.",
-      "officialTitle": "API oficial",
-      "officialText": "Conexão oficial do WhatsApp, pela Meta.",
+      "chooseHint": "Escolha como o número da clínica vai ser conectado.",
+      "continue": "Continuar",
+      "title": "Conectar WhatsApp por código QR",
+      "warnFirst": "O código só aparece depois de ler o aviso.",
+      "readHint": "Passo único: ler o código com o celular da clínica.",
+      "qrTitle": "Código QR",
+      "qrText": "Lê o código com o celular do número da clínica. Fica pronto em minutos.",
+      "officialTitle": "API oficial da Meta",
+      "officialText": "A forma recomendada pelo WhatsApp. Ainda não está disponível.",
       "soon": "Em breve",
       "name": "Nome do canal",
-      "submit": "Gerar QR code"
+      "submit": "Mostrar o código"
     },
     "risk": {
-      "warning": "Contas conectadas por QR code podem ser bloqueadas pelo WhatsApp se enviarem muitas mensagens. Use um número da clínica, não pessoal.",
-      "official": "Recomendamos a API oficial, que não tem esse risco de bloqueio.",
-      "accept": "Li o aviso e aceito o risco."
+      "warning": "Contas conectadas por código QR podem ser bloqueadas pelo WhatsApp se enviarem muitas mensagens. Use um número da clínica, não pessoal.",
+      "official": "O recomendado é a API oficial (em breve).",
+      "accept": "Li o aviso e quero conectar este número."
     },
     "qr": {
-      "tab": "QR code",
-      "alt": "QR code para conectar o WhatsApp",
-      "loading": "Gerando o QR code...",
+      "tab": "Ler código QR",
+      "alt": "Código QR para conectar o WhatsApp",
+      "loading": "Gerando o código...",
       "hint": "No celular, abra o WhatsApp, entre em Aparelhos conectados e leia este código.",
-      "stopped": "A conexão parou. Feche este painel e use Reconectar no menu do canal."
+      "stopped": "A conexão parou. Feche este painel e use Reconectar no menu do canal.",
+      "waiting": "Aguardando a leitura",
+      "renews": "o código se renova em {seconds, number} s",
+      "step1": "No celular da clínica, abra o WhatsApp.",
+      "step2": "Toque em <b>Aparelhos conectados</b> e depois em <b>Conectar um aparelho</b>.",
+      "step3": "Aponte a câmera para este código."
     },
     "pairing": {
       "tab": "Conectar com código",
-      "phone": "Número do WhatsApp",
-      "request": "Gerar código",
-      "hint": "No celular, abra Aparelhos conectados, escolha conectar com número de telefone e digite este código."
+      "phone": "Número da clínica",
+      "request": "Pedir código",
+      "hint": "Aparelhos conectados › Conectar um aparelho › Conectar com número de telefone",
+      "phoneHint": "Com o código do país.",
+      "write": "Escreva este código no WhatsApp do celular"
     },
     "warnings": {
       "wahaUnreachable": "O canal foi desconectado aqui, mas o servidor do WhatsApp não respondeu. Confira em Aparelhos conectados, no celular."
@@ -4168,7 +4181,7 @@
     "errors": {
       "forbidden": "Você não tem permissão para isso.",
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
-      "channel_limit_reached": "O seu plano já está no limite de números. Fale com o suporte para ligar mais.",
+      "channel_limit_reached": "O seu plano permite {max, plural, one {# número} other {# números}}. Fale com o suporte para ligar mais.",
       "invalid_protection": "Confira os valores da proteção de envio.",
       "invalid_pause": "Confira as datas: o fim tem de ser depois do início e no futuro.",
       "pause_not_found": "Essa pausa não existe mais. Recarregue a página.",
@@ -4179,6 +4192,173 @@
       "invalidName": "Informe um nome com até 80 caracteres.",
       "invalidPhone": "Informe um número de telefone válido.",
       "generic": "Não foi possível concluir agora. Tente novamente."
+    },
+    "connectedSince": "Conectado desde {at}",
+    "offSince": "Desconectado em {date}. As conversas continuam guardadas.",
+    "off": "Desconectado. As conversas continuam guardadas.",
+    "failed": "Não conseguimos conectar depois de 3 tentativas.",
+    "pauseThis": "Pausar este canal",
+    "resume": "Retomar",
+    "noWaha": "O servidor de WhatsApp ainda não foi ligado. Quem liga é o suporte da plataforma: fale com o suporte.",
+    "summary": {
+      "title": "Proteção de envio",
+      "edit": "Alterar",
+      "replies": "Entre respostas",
+      "repliesValue": "{min, number} s (até mais {jitter, number} s)",
+      "initiated": "Entre envios novos",
+      "initiatedValue": "{gap, number} s, quando é a clínica que começa",
+      "hour": "Por hora",
+      "hourValue": "no máximo {max, number} mensagens",
+      "day": "Por dia",
+      "dayValue": "no máximo {max, number} conversas começadas pela clínica"
+    },
+    "pause": {
+      "schedule": "Agendar pausa",
+      "scope": "Vale para todos os canais da clínica.",
+      "starts": "Começa em",
+      "ends": "Termina em",
+      "submit": "Agendar",
+      "explain": "Durante a pausa a IA e o envio param. As mensagens chegam normalmente. Fica registrado quem agendou.",
+      "banner": "<b>Pausa agendada</b> para todos os canais: de {from} às {fromTime} até {to} às {toTime}. A IA e o envio param; as mensagens continuam chegando.",
+      "cancel": "Cancelar pausa"
+    },
+    "connected": {
+      "title": "WhatsApp conectado",
+      "hint": "Já pode receber mensagens neste número.",
+      "channel": "Canal <b>{name}</b>",
+      "testMode": "A IA começa em <b>modo de teste</b>: só responde aos números que autorizar.",
+      "done": "Concluir"
+    },
+    "protection": {
+      "title": "Proteção de envio",
+      "subtitle": "{name} · só o administrador da clínica altera.",
+      "whatFor": "Para que serve",
+      "whatForText": "O WhatsApp pode bloquear um número que manda muitas mensagens, rápido demais ou todas iguais. Estas regras fazem a clínica enviar num ritmo parecido com o de uma pessoa.",
+      "notYet": "Horários, dias, aquecimento, trava de repetição e atraso ficam salvos e passam a valer quando o envio automático e a IA forem ligados. Hoje o envio só respeita o intervalo, a variação, o máximo por hora e o teto por dia.",
+      "profilesLabel": "Perfil de envio",
+      "profiles": {
+        "careful": {
+          "label": "Cuidadoso (recomendado para número novo)",
+          "text": "Envia pouco e devagar, para o número ganhar confiança."
+        },
+        "normal": {
+          "label": "Normal",
+          "text": "O padrão do sistema: serve para a maioria das clínicas."
+        },
+        "fast": {
+          "label": "Rápido (número antigo, muito usado)",
+          "text": "Envia mais e mais depressa. Tem mais risco de bloqueio."
+        }
+      },
+      "risk": "Atenção: com estes valores, aumenta o risco de o WhatsApp bloquear o número da clínica.",
+      "manual": "Ajustar à mão",
+      "manualHint": "Campo vazio usa o padrão seguro do sistema.",
+      "reset": "Voltar ao padrão",
+      "empty": "vazio = padrão",
+      "default": "Padrão: {value}.",
+      "number": "{value, number}",
+      "off": "desligado",
+      "noDate": "sem data (conta como número novo)",
+      "weekdays": "segunda a sexta",
+      "clinicZone": "o da clínica ({zone})",
+      "days": {
+        "1": "Seg",
+        "2": "Ter",
+        "3": "Qua",
+        "4": "Qui",
+        "5": "Sex",
+        "6": "Sáb"
+      },
+      "groups": {
+        "warmup": "Aquecimento do número",
+        "when": "Quando pode enviar",
+        "pace": "Ritmo e limites",
+        "repeat": "Trava de repetição",
+        "delay": "Atraso humano antes da primeira resposta",
+        "zone": "Fuso"
+      },
+      "fields": {
+        "numberStartedOn": {
+          "label": "Início de uso do número",
+          "help": "Número novo começa com um teto baixo e sobe aos poucos: nos primeiros dias, 20 conversas por dia."
+        },
+        "warmedUp": {
+          "label": "Já está aquecido",
+          "help": "Ligue para um número antigo: deixa de ter o teto baixo do começo."
+        },
+        "replyFrom": {
+          "label": "Responder: das",
+          "help": "Antes desta hora a resposta automática espera."
+        },
+        "replyTo": {
+          "label": "Responder: até",
+          "help": "Depois desta hora a resposta fica para o dia seguinte."
+        },
+        "initiateFrom": {
+          "label": "Começar conversas: das",
+          "help": "Hora a partir da qual a clínica pode mandar a primeira mensagem."
+        },
+        "initiateTo": {
+          "label": "Começar conversas: até",
+          "help": "Depois desta hora nenhuma conversa nova é começada."
+        },
+        "initiateDays": {
+          "label": "Dias em que a clínica pode começar conversas",
+          "help": "Um dia desmarcado não recebe lembretes nem avisos começados pela clínica."
+        },
+        "sundays": {
+          "label": "Enviar aos domingos",
+          "help": "Ligado, a clínica também começa conversas ao domingo."
+        },
+        "dailyCap": {
+          "label": "Teto de conversas começadas por dia",
+          "help": "Com 40, a 41.ª conversa começada pela clínica fica para amanhã."
+        },
+        "maxPerHour": {
+          "label": "Máximo de mensagens por hora",
+          "help": "Com 100, a mensagem 101 espera a hora virar."
+        },
+        "minGapSeconds": {
+          "label": "Intervalo mínimo (segundos)",
+          "help": "Espera entre uma mensagem e a seguinte. Com 3, no máximo uma a cada 3 segundos."
+        },
+        "jitterSeconds": {
+          "label": "Variação aleatória, até (segundos)",
+          "help": "Soma um tempo ao acaso ao intervalo, para não parecer um robô."
+        },
+        "repeatWindow": {
+          "label": "Janela (últimas mensagens)",
+          "help": "Quantas mensagens anteriores são comparadas com a nova."
+        },
+        "repeatSimilarity": {
+          "label": "Semelhança (0 a 1)",
+          "help": "1 só barra textos idênticos; 0,8 barra também os quase iguais."
+        },
+        "repeatCopies": {
+          "label": "Cópias permitidas",
+          "help": "Com 2, a terceira mensagem parecida é barrada."
+        },
+        "delayReadMs": {
+          "label": "Ver a notificação (ms)",
+          "help": "Tempo antes de começar a responder. 1000 ms é 1 segundo."
+        },
+        "delayPerCharMs": {
+          "label": "Por caractere (ms)",
+          "help": "Imita a digitação: quanto maior o texto, mais demora."
+        },
+        "delayMinMs": {
+          "label": "Mínimo (ms)",
+          "help": "A resposta nunca sai antes deste tempo."
+        },
+        "delayMaxMs": {
+          "label": "Máximo (ms)",
+          "help": "A resposta nunca demora mais do que isto."
+        },
+        "timezone": {
+          "label": "Fuso",
+          "help": "Relógio usado para os horários acima, por exemplo Europe/Lisbon."
+        }
+      }
     }
   },
   "adminWaha": {
