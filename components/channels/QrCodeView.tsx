@@ -20,9 +20,10 @@ export const formatPhoneInternational = (e164: string) =>
 
 /**
  * Consulta o estado a cada 3 s enquanto o canal está conectando (uma chamada por vez) e, se
- * pedido, renova o QR a cada 20 s.
+ * pedido, renova o QR a cada 20 s. Com `once` (canal já ligado, conferido ao abrir a tela) é uma
+ * consulta só, mesmo que falhe: com o WAHA fora do ar ela não pode prender a fila das ações.
  */
-export function useChannelPoll(channelId: string, active: boolean, withQr = false) {
+export function useChannelPoll(channelId: string, active: boolean, withQr = false, once = false) {
   const clinic = useRenderedClinic()
   const [state, setState] = useState<{
     status?: string
@@ -51,6 +52,7 @@ export function useChannelPoll(channelId: string, active: boolean, withQr = fals
         }))
         if (result.status === 'connected') return
       }
+      if (once) return
       timer = setTimeout(tick, POLL_MS)
     }
     void tick()
@@ -58,7 +60,7 @@ export function useChannelPoll(channelId: string, active: boolean, withQr = fals
       stopped = true
       clearTimeout(timer)
     }
-  }, [active, channelId, clinic, withQr])
+  }, [active, channelId, clinic, once, withQr])
 
   return state
 }

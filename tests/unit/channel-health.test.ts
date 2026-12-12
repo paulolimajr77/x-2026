@@ -65,5 +65,10 @@ describe('estado vindo do webhook', () => {
       'connected',
     )
     expect(calls).toContainEqual(['neq', 'status', 'disabled'])
+    // O relógio de sessão presa não sobrevive a um canal que já saiu de "a ligar".
+    expect(calls).toContainEqual([
+      'update',
+      expect.objectContaining({ starting_since: null, health_restarts: 0 }),
+    ])
   })
 })

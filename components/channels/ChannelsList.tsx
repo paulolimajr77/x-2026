@@ -95,6 +95,8 @@ function ChannelRow({
   const polled = useChannelPoll(
     channel.id,
     poll && ['connecting', 'connected'].includes(channel.status),
+    false,
+    channel.status === 'connected',
   ).status
   const router = useRouter()
   useEffect(() => {
