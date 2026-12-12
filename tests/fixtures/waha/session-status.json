@@ -1,0 +1,7 @@
+{
+  "event": "session.status",
+  "session": "c1234abcd_5678ef90",
+  "me": { "id": "351910000001@c.us", "pushName": "Clínica" },
+  "engine": "NOWEB",
+  "payload": { "status": "WORKING" }
+}

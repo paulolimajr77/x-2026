@@ -217,7 +217,9 @@ export function createChannelDb(client: AppSupabaseClient): ChannelDb {
             last_status_at: new Date().toISOString(),
             ...(phoneE164 ? { phone_e164: phoneE164 } : {}),
           })
-          .eq('id', channelId),
+          .eq('id', channelId)
+          // Evento atrasado do provedor não religa canal que a clínica desligou.
+          .neq('status', 'disabled'),
       )
     },
 

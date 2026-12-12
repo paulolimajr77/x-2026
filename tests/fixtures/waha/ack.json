@@ -1,0 +1,13 @@
+{
+  "event": "message.ack",
+  "session": "c1234abcd_5678ef90",
+  "me": { "id": "351910000001@c.us", "pushName": "Clínica" },
+  "engine": "NOWEB",
+  "payload": {
+    "id": "true_351910000002@c.us_3EB0ACK",
+    "from": "351910000002@c.us",
+    "fromMe": true,
+    "ack": 2,
+    "ackName": "DEVICE"
+  }
+}

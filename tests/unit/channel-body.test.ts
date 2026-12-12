@@ -64,3 +64,14 @@ describe('readLimitedBody', () => {
     ).toBe('olá')
   })
 })
+
+// A assinatura do webhook é calculada sobre o texto lido: ele não pode mudar nem um byte.
+describe('readLimitedBody: bytes intactos', () => {
+  it('caractere multibyte dividido entre pedaços e BOM preservados', async () => {
+    const bytes = Buffer.from('\uFEFFação 😀', 'utf8')
+    const chunks = [...bytes].map((b) => new Uint8Array([b]))
+    const out = await readLimitedBody(req(streamOf(chunks)), MAX)
+    expect(out).toBe('\uFEFFação 😀')
+    expect(Buffer.from(out!, 'utf8').equals(bytes)).toBe(true)
+  })
+})

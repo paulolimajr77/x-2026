@@ -1,0 +1,136 @@
+// Cliente HTTP do WAHA (2026.7.2, motor NOWEB). A chave vai só no cabeçalho; o erro é só um código
+// curto (nunca o corpo da resposta, a causa ou a chave).
+import { externalIdForms, extractExternalId } from './normalize'
+
+export class WahaError extends Error {
+  constructor(readonly code: string) {
+    super(code)
+    this.name = 'WahaError'
+  }
+}
+
+/** "351...@c.us" (ou "@s.whatsapp.net", com ou sem ":aparelho") -> "+351..."; outro formato: null. */
+export function phoneFromJid(jid: unknown): string | null {
+  if (typeof jid !== 'string') return null
+  const digits = /^(\d+)(?::\d+)?@(?:c\.us|s\.whatsapp\.net)$/.exec(jid)?.[1]
+  return digits ? `+${digits}` : null
+}
+
+/** Id da mensagem sem o prefixo composto ("true_<chat>_<id>" -> "<id>"). */
+export function canonicalMessageId(value: unknown): string | null {
+  const id = extractExternalId(value)
+  return id ? externalIdForms(id).at(-1)! : null
+}
+
+export function createWahaClient(
+  server: { baseUrl: string; apiKey: string },
+  fetchImpl: typeof fetch = fetch,
+) {
+  const base = server.baseUrl.replace(/\/+$/, '')
+  const enc = encodeURIComponent
+
+  async function call<T>(
+    method: 'GET' | 'POST' | 'DELETE',
+    path: string,
+    read: (res: Response) => Promise<T>,
+    body?: unknown,
+    accept = 'application/json',
+  ): Promise<T> {
+    const headers: Record<string, string> = { 'X-Api-Key': server.apiKey, Accept: accept }
+    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    try {
+      const res = await fetchImpl(`${base}${path}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        redirect: 'error',
+        signal: AbortSignal.timeout(15_000),
+      })
+      if (!res.ok) throw new WahaError(`waha_http_${res.status}`)
+      return await read(res)
+    } catch (error) {
+      throw error instanceof WahaError ? error : new WahaError('waha_unreachable')
+    }
+  }
+
+  const json = async (res: Response) => (await res.json()) as Record<string, unknown>
+  const nothing = async () => {}
+  const post = (path: string, body?: unknown) => call('POST', path, nothing, body)
+  const session = (name: string) => `/api/sessions/${enc(name)}`
+
+  return {
+    startSession: (name: string, webhookUrl: string, hmacKey: string) =>
+      post('/api/sessions', {
+        name,
+        start: true,
+        config: {
+          webhooks: [
+            {
+              url: webhookUrl,
+              events: ['message.any', 'message.ack', 'session.status'],
+              hmac: { key: hmacKey },
+            },
+          ],
+          ignore: { groups: true, status: true, channels: true, broadcast: true },
+        },
+      }),
+
+    /** null = a sessão não existe no servidor. */
+    async getSession(name: string): Promise<{ status: string; phone: string | null } | null> {
+      try {
+        const data = await call('GET', session(name), json)
+        const me = data.me as { id?: unknown } | null | undefined
+        return { status: String(data.status), phone: phoneFromJid(me?.id) }
+      } catch (error) {
+        if (error instanceof WahaError && error.code === 'waha_http_404') return null
+        throw error
+      }
+    },
+
+    getQr: (name: string) =>
+      call(
+        'GET',
+        `/api/${enc(name)}/auth/qr`,
+        async (res) =>
+          `data:image/png;base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`,
+        undefined,
+        'image/png',
+      ),
+
+    async requestPairingCode(name: string, phoneDigits: string): Promise<string> {
+      const data = await call('POST', `/api/${enc(name)}/auth/request-code`, json, {
+        phoneNumber: phoneDigits,
+      })
+      return String(data.code)
+    },
+
+    start: (name: string) => post(`${session(name)}/start`),
+    restart: (name: string) => post(`${session(name)}/restart`),
+    logout: (name: string) => post(`${session(name)}/logout`),
+    deleteSession: (name: string) => call('DELETE', session(name), nothing),
+
+    async checkExists(name: string, phoneDigits: string): Promise<string | null> {
+      const query = new URLSearchParams({ phone: phoneDigits, session: name })
+      const data = await call('GET', `/api/contacts/check-exists?${query}`, json)
+      return data.numberExists === true && typeof data.chatId === 'string' ? data.chatId : null
+    },
+
+    async sendText(name: string, chatId: string, text: string, replyTo?: string | null) {
+      const data = await call('POST', '/api/sendText', json, {
+        session: name,
+        chatId,
+        text,
+        ...(replyTo ? { reply_to: replyTo } : {}),
+      })
+      const id = canonicalMessageId(data)
+      if (!id) throw new WahaError('waha_no_message_id')
+      return id
+    },
+
+    setTyping: (name: string, chatId: string, on: boolean) =>
+      post(`/api/${on ? 'startTyping' : 'stopTyping'}`, { session: name, chatId }),
+    sendSeen: (name: string, chatId: string) => post('/api/sendSeen', { session: name, chatId }),
+    deleteMessage: (name: string, chatId: string, id: string) =>
+      call('DELETE', `/api/${enc(name)}/chats/${enc(chatId)}/messages/${enc(id)}`, nothing),
+  }
+}

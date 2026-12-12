@@ -20,6 +20,7 @@ import * as agendaSchedule from '@/lib/agenda/schedule-actions'
 import * as agendaView from '@/lib/agenda/view-actions'
 import * as ai from '@/lib/ai/actions'
 import * as blocks from '@/lib/agenda/block-actions'
+import * as channels from '@/lib/channels/actions'
 import * as statusReasons from '@/lib/agenda/status-reasons'
 import { saveAppearance } from '@/lib/appearance/actions'
 import * as clinic from '@/lib/clinic/actions'
@@ -175,6 +176,15 @@ const PROTECTED: Record<string, Record<string, Call>> = {
       ),
     resetAiPointModel: (o) => ai.resetAiPointModel(o, 'attendance'),
   },
+  'lib/channels/actions.ts': {
+    connectWhatsApp: (o) => channels.connectWhatsApp(o, { name: 'Recepção', riskAccepted: true }),
+    getConnectionState: (o) => channels.getConnectionState(o, ID),
+    requestPairingCode: (o) => channels.requestPairingCode(o, ID, '+351910000001'),
+    renameChannel: (o) => channels.renameChannel(o, ID, 'Balcão'),
+    reconnectChannel: (o) => channels.reconnectChannel(o, ID),
+    disconnectChannel: (o) => channels.disconnectChannel(o, ID),
+    setChannelPaused: (o) => channels.setChannelPaused(o, ID, true),
+  },
   'lib/appearance/actions.ts': {
     saveAppearance: (o) => saveAppearance(o, ANY, appearanceForm()),
   },
@@ -313,6 +323,7 @@ const EXEMPT_FILES: Record<string, string> = {
     '/admin/mfa: segundo fator do administrador da plataforma, sem clínica',
   'lib/email/actions.ts': '/admin/email: configuração da plataforma, sem clínica',
   'lib/admin/ai-actions.ts': '/admin/ia: configuração da plataforma, sem clínica',
+  'lib/admin/waha-actions.ts': '/admin/waha: servidores da plataforma, sem clínica',
   'lib/auth/accept.ts': 'aceite do link de e-mail: a clínica vem do link e o banco confere',
   'lib/auth/actions.ts': 'entrar e sair: sem clínica',
   'lib/auth/invite.ts': 'senha do convidado: a clínica vem do link e o banco confere',
@@ -422,6 +433,31 @@ describe('formas de pagamento: sem a permissão nada é gravado', () => {
   })
 })
 
+describe('canais: sem a permissão nada é gravado nem sai para o WAHA', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  // Nomes fixos (e não os da tabela): conectar aceita DUAS permissões, então todas são negadas.
+  it.each([
+    'connectWhatsApp',
+    'getConnectionState',
+    'requestPairingCode',
+    'renameChannel',
+    'reconnectChannel',
+    'disconnectChannel',
+    'setChannelPaused',
+  ])('%s', async (name) => {
+    spies.permission.mockResolvedValue({ allowed: false, scope: 'team' })
+    try {
+      const result = await PROTECTED['lib/channels/actions.ts'][name](B as never)
+      expect(result.error).toBe('forbidden')
+      expect(spies.audited).not.toHaveBeenCalled()
+      expect(spies.admin).not.toHaveBeenCalled()
+    } finally {
+      spies.permission.mockResolvedValue({ allowed: true, scope: 'team' })
+    }
+  })
+})
+
 describe('texto do aviso', () => {
   const NAMESPACES = [
     'agenda',
@@ -439,6 +475,7 @@ describe('texto do aviso', () => {
     'sales',
     'services',
     'team',
+    'whatsappChannels',
   ] as const
 
   it.each([

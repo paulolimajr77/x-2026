@@ -30,7 +30,14 @@ export type WebhookDeps = {
 export type WebhookOutcome = { status: number; headers?: Record<string, string> }
 
 export type EventClass =
-  'inbound_message' | 'owner_message' | 'reaction' | 'edited' | 'deleted' | 'status' | 'session'
+  | 'inbound_message'
+  | 'owner_message'
+  | 'reaction'
+  | 'edited'
+  | 'deleted'
+  | 'status'
+  | 'session'
+  | 'ignored'
 
 /** Só inbound_message, status e session têm efeito; o resto é só registrado. */
 export function classifyEvent(ev: InboundEvent): EventClass {
@@ -49,6 +56,8 @@ export function classifyEvent(ev: InboundEvent): EventClass {
       return 'status'
     case 'session':
       return 'session'
+    case 'ignored':
+      return 'ignored'
   }
 }
 
@@ -170,6 +179,14 @@ async function applyEvent(
     return note({ eventType: recordedOnly, externalId, outcome: 'accepted' })
   }
 
+  if (ev.type === 'ignored') {
+    return note({
+      eventType: 'ignored',
+      externalId: ev.externalId,
+      outcome: 'ignored',
+      errorCode: shortErrorCode(ev.errorCode),
+    })
+  }
   if (ev.type === 'status') {
     await db.markOutboundByExternal({
       channelId,

@@ -71,6 +71,12 @@ export const inboundEventSchema = z.discriminatedUnion('type', [
     status: z.enum(['connecting', 'connected', 'disconnected', 'error']),
     phoneE164: z.string().nullish(),
   }),
+  // O adaptador descartou de propósito (grupo, lista...): só registrado, com o motivo.
+  z.object({
+    type: z.literal('ignored'),
+    externalId: externalId.nullish(),
+    errorCode: z.string(),
+  }),
 ])
 export type InboundEvent = z.infer<typeof inboundEventSchema>
 

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { ModuleKey } from '@/lib/modules/catalog'
 import { NAV_ICONS } from '@/components/layout/nav-icons'
-import { NAV, NAV_GROUPS, neededPermissions, visibleNav } from '@/lib/nav'
+import { NAV, NAV_GROUPS, neededModules, neededPermissions, visibleNav } from '@/lib/nav'
 import { PERMISSIONS, type PermissionKey } from '@/lib/permissions/catalog'
 import ptBR from '@/messages/pt-BR.json'
 import ptPT from '@/messages/pt-PT.json'
@@ -13,8 +13,8 @@ const allModules = () => true
 const keys = (items: { key: string }[]) => items.map((i) => i.key)
 
 describe('menu lateral', () => {
-  it('com tudo liberado, aparecem só os 6 itens que têm página', () => {
-    expect(visibleNav(NAV, allPerms, allModules)).toHaveLength(6)
+  it('com tudo liberado, aparecem só os 7 itens que têm página', () => {
+    expect(visibleNav(NAV, allPerms, allModules)).toHaveLength(7)
   })
 
   it('os grupos seguem a ordem do desenho, cada um com os seus itens', () => {
@@ -56,11 +56,36 @@ describe('menu lateral', () => {
     expect(shown).toContain('agenda')
   })
 
-  it('sem o módulo ai_agent, o grupo IA some inteiro', () => {
+  const CHANNEL_MODULES = ['ai_agent', 'auto_messages', 'social_channels', 'web_chat'] as const
+
+  it('sem o módulo ai_agent, do grupo IA sobra só Canais', () => {
     const has = (m: ModuleKey) => m !== 'ai_agent'
+    const shown = visibleNav(NAV, allPerms, has)
+    expect(keys(shown.filter((i) => i.group === 'ai'))).toEqual(['channels'])
+    expect(shown).toHaveLength(7)
+  })
+
+  it.each(CHANNEL_MODULES)('Canais aparece só com o módulo %s', (module) => {
+    expect(keys(visibleNav(NAV, allPerms, (m) => m === module))).toContain('channels')
+  })
+
+  it('sem nenhum módulo de canal, o grupo IA some inteiro', () => {
+    const has = (m: ModuleKey) => !(CHANNEL_MODULES as readonly ModuleKey[]).includes(m)
     const shown = visibleNav(NAV, allPerms, has)
     expect(shown.filter((i) => i.group === 'ai')).toHaveLength(0)
     expect(shown).toHaveLength(6)
+  })
+
+  it.each([
+    'ai_channels.channels_connect',
+    'ai_channels.channels_disconnect',
+    'automations.whatsapp_view',
+  ] as const)('Canais aparece com %s', (permission) => {
+    expect(keys(visibleNav(NAV, (k) => k === permission, allModules))).toEqual(['home', 'channels'])
+  })
+
+  it('o menu consulta os módulos de Canais', () => {
+    expect(neededModules(NAV)).toEqual(expect.arrayContaining([...CHANNEL_MODULES]))
   })
 
   it('item com várias permissões aparece se QUALQUER uma vale', () => {
@@ -90,15 +115,7 @@ describe('menu lateral', () => {
 
   it('item ainda sem página não aparece', () => {
     const shown = keys(visibleNav(NAV, allPerms, allModules))
-    for (const key of [
-      'conversations',
-      'leads',
-      'reports',
-      'agents',
-      'flows',
-      'knowledge',
-      'channels',
-    ]) {
+    for (const key of ['conversations', 'leads', 'reports', 'agents', 'flows', 'knowledge']) {
       expect(shown, key).not.toContain(key)
     }
   })
