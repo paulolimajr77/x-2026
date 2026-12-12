@@ -162,12 +162,16 @@ services:
 
   # WhatsApp por QR code. Opcional (perfil waha) e SEM porta publicada: só a rede interna.
   waha:
-    image: devlikeapro/waha:noweb-2026.7.2
+    # Sempre a versão mais nova (dono, 12/2026): o WhatsApp recusa versão antiga e o QR não sai.
+    image: devlikeapro/waha:latest
+    pull_policy: always
     container_name: clinic-ai-waha
     profiles: [waha]
     restart: unless-stopped
     environment:
       WHATSAPP_DEFAULT_ENGINE: NOWEB
+      # O WAHA busca a versão atual do WhatsApp Web ao ligar.
+      WAHA_NOWEB_WA_VERSION: auto-web
       WAHA_API_KEY: ${WHATSAPP_API_KEY:-}
       WAHA_DASHBOARD_ENABLED: 'false'
       WHATSAPP_SWAGGER_ENABLED: 'false'

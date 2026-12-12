@@ -17,6 +17,9 @@ describe('WAHA não fica exposto na internet', () => {
     expect(block, 'serviço waha').toBeDefined()
     expect(block).not.toMatch(/^\s*ports:/m)
     expect(block).toMatch(/profiles:\s*\[\s*['"]?waha/)
-    expect(block).toContain('devlikeapro/waha:noweb-2026.7.2')
+    // Versão fixa antiga para de conectar quando o WhatsApp a recusa (12/2026): sempre a mais nova.
+    expect(block).toMatch(/image: devlikeapro\/waha:latest\n/)
+    expect(block).toContain('pull_policy: always')
+    expect(block).toContain('WAHA_NOWEB_WA_VERSION: auto-web')
   })
 })

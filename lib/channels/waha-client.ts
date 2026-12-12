@@ -1,4 +1,4 @@
-// Cliente HTTP do WAHA (2026.7.2, motor NOWEB). A chave vai só no cabeçalho; o erro é só um código
+// Cliente HTTP do WAHA (motor NOWEB). A chave vai só no cabeçalho; o erro é só um código
 // curto (nunca o corpo da resposta, a causa ou a chave).
 import { externalIdForms, extractExternalId } from './normalize'
 
