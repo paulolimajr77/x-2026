@@ -12,7 +12,8 @@ import { connectWhatsApp } from '@/lib/channels/actions'
 import { QrCodeView } from './QrCodeView'
 import { RiskNotice } from './RiskNotice'
 
-const OPTION = 'h-auto w-full flex-col items-start gap-1 p-3.5 text-left whitespace-normal'
+const OPTION =
+  'h-auto max-desk:h-auto w-full flex-col items-start gap-1 p-3.5 text-left whitespace-normal'
 
 /** Painel "Conectar WhatsApp". Com `reconnectId`, abre direto no QR desse canal. */
 export function ConnectWhatsAppPanel({

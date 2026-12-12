@@ -38,23 +38,25 @@ export default async function ChannelsPage() {
 
   return (
     <ClinicScope orgId={org.id}>
-      <ChannelsList
-        breadcrumb={t('breadcrumb')}
-        canConnect={any('ai_channels.channels_connect', 'automations.whatsapp_connect')}
-        canDisconnect={any('ai_channels.channels_disconnect', 'automations.whatsapp_disconnect')}
-        channels={data.map((c) => ({
-          id: c.id,
-          name: c.name,
-          status: c.status,
-          phone: c.phone_e164,
-          changedAt: c.last_status_at
-            ? formatInstant(c.last_status_at, org.locale, org.timezone, 'dateTime')
-            : null,
-          testMode: c.ai_test_mode,
-          paused: Boolean(c.paused_at),
-          config: c.config,
-        }))}
-      />
+      <main className="min-w-0 flex-1 px-7 pt-6 pb-12 max-tab:px-3.5 max-tab:pt-4">
+        <ChannelsList
+          breadcrumb={t('breadcrumb')}
+          canConnect={any('ai_channels.channels_connect', 'automations.whatsapp_connect')}
+          canDisconnect={any('ai_channels.channels_disconnect', 'automations.whatsapp_disconnect')}
+          channels={data.map((c) => ({
+            id: c.id,
+            name: c.name,
+            status: c.status,
+            phone: c.phone_e164,
+            changedAt: c.last_status_at
+              ? formatInstant(c.last_status_at, org.locale, org.timezone, 'dateTime')
+              : null,
+            testMode: c.ai_test_mode,
+            paused: Boolean(c.paused_at),
+            config: c.config,
+          }))}
+        />
+      </main>
     </ClinicScope>
   )
 }

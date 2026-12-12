@@ -1,7 +1,8 @@
 'use client'
 import { MessageCircle } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useId, useState, useTransition } from 'react'
+import { useEffect, useId, useState, useTransition } from 'react'
 import { CenterDialog } from '@/components/layout/CenterDialog'
 import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { EmptyState } from '@/components/layout/EmptyState'
@@ -89,8 +90,13 @@ function ChannelRow({
   const [error, setError] = useState<string | null>(null)
   const [warning, setWarning] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
-  // A ação grava o que mudou e a página se redesenha: a linha não guarda estado próprio.
-  useChannelPoll(channel.id, poll && channel.status === 'connecting')
+  // A linha não guarda estado próprio. Se o banco mudou por fora (webhook, outra aba), a consulta
+  // não grava nada e a página não se redesenha sozinha: pede o redesenho aqui.
+  const polled = useChannelPoll(channel.id, poll && channel.status === 'connecting').status
+  const router = useRouter()
+  useEffect(() => {
+    if (polled && polled !== channel.status) router.refresh()
+  }, [polled, channel.status, router])
 
   const run = (call: () => Promise<ChannelActionResult>, then?: () => void) => {
     setError(null)

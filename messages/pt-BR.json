@@ -4123,7 +4123,7 @@
     },
     "pacing": {
       "title": "Proteção de envio",
-      "text": "respostas com intervalo de {min} a {max} s; mensagens iniciadas pela clínica a cada {gap} s; até {hour} por hora e {day} iniciadas por dia."
+      "text": "respostas com intervalo de {min, number} a {max, number} s; mensagens iniciadas pela clínica a cada {gap} s; até {hour} por hora e {day} iniciadas por dia."
     },
     "menu": {
       "label": "Ações do canal {name}",

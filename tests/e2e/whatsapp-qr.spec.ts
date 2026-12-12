@@ -119,11 +119,20 @@ test('admin conecta por QR, recebe mensagens e desconecta', async ({ page, baseU
   const name = waha.sessionNames()[0]!
   expect(name).toMatch(/^c[0-9a-f]{8}_[0-9a-f]{8}$/)
 
-  waha.setStatus(name, 'WORKING')
+  // Espera a primeira consulta da lista terminar: só depois o estado muda por fora.
+  const polled = page.waitForResponse((r) => r.request().method() === 'POST', { timeout: 60_000 })
   await page.goto(URL_PATH)
   const row = page.getByTestId('channel-row').filter({ hasText: CHANNEL })
+  await expect(row).toHaveAttribute('data-status', 'connecting')
+  await polled
+  // O banco muda por fora (aviso do WAHA, outra aba) com a lista aberta: ela tem de acompanhar.
+  await db(
+    "update public.channels set status = 'connected', phone_e164 = '+351910000001' where name = $1",
+    [CHANNEL],
+  )
+  waha.setStatus(name, 'WORKING')
   await expect(row).toHaveAttribute('data-status', 'connected', { timeout: 60_000 })
-  await expect(row.getByTestId('channel-status')).toHaveText('Conectado')
+  await expect(row.getByTestId('channel-status')).toHaveText('Ligado')
   await expect(row.getByTestId('channel-phone')).toHaveText('+351 910 000 001')
 
   const patient = { id: '3EB0E2E1', from: '351910000002@c.us', body: 'Olá' }
@@ -173,7 +182,7 @@ test('admin conecta por QR, recebe mensagens e desconecta', async ({ page, baseU
   await confirmModal(page)
     .getByRole('button', { name: /Desconectar|Desligar/ })
     .click()
-  await expect(row.getByTestId('channel-status')).toHaveText('Desconectado', { timeout: 60_000 })
+  await expect(row.getByTestId('channel-status')).toHaveText('Desligado', { timeout: 60_000 })
   await expect.poll(() => waha.sessionNames()).toEqual([])
   expect(await counts()).toEqual({ conversations: 2, messages: 2 })
 })
