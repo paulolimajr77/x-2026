@@ -385,7 +385,7 @@ test('falha ao gravar módulo, cota de IA ou máximo mostra aviso e mantém o di
   )
   // Módulo: grava ao ligar; a falha devolve o interruptor ao valor anterior.
   await expect(mod.getByRole('checkbox')).not.toBeChecked()
-  await mod.getByRole('checkbox').check()
+  await mod.getByRole('checkbox').click() // click, não check(): com a falha o interruptor volta e check() acusaria
   await expect(page.getByTestId('admin-error').first()).toHaveText(ptBR.admin.errors.notSaved)
   await expect(mod.getByRole('checkbox')).not.toBeChecked()
 
