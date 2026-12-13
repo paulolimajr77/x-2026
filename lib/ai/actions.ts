@@ -1,5 +1,5 @@
 'use server'
-// Ações de Configurações › Inteligência artificial (2.6). A clínica é a ativa (getOrgForWrite) e
+// Ações de Configurações › Inteligência artificial (2.6c). A clínica é a ativa (getOrgForWrite) e
 // o banco confere de novo: chaves só o Administrador(a). A chave chega em texto puro só em
 // saveAiCredential, é cifrada aqui e nunca volta ao navegador.
 import { revalidatePath } from 'next/cache'
@@ -13,22 +13,23 @@ import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import { parseAiBaseUrl } from './base-url'
 import {
-  AI_POINTS,
   AI_PROVIDERS,
   aiDbErrorKey,
   credentialSchema,
   isModelId,
   KEY_TEST_ERROR,
+  optionalId,
   orgKeyContext,
-  providerServes,
   type AiActionResult,
 } from './catalog'
+import { AI_POINTS } from './points'
 import { testProviderKey } from './test-key'
 
 const fail = (error: string): AiActionResult => ({ ok: false, error })
 
-const provider = z.enum(AI_PROVIDERS, 'generic')
+const id = z.uuid('generic')
 const point = z.enum(AI_POINTS, 'generic')
+const model = z.string('invalidModel').trim()
 
 function finish(error: { code?: string; message: string } | null, orgId: string): AiActionResult {
   if (!error) {
@@ -61,7 +62,7 @@ export async function saveAiCredential(renderedOrgId: string, _prev: unknown, fd
     renderedOrgId,
     'ai_channels.agents_view',
     input,
-    async ({ provider, apiKey, baseUrl }, db, orgId) => {
+    async ({ id, label, provider, apiKey, baseUrl }, db, orgId) => {
       let ciphertext: string | null = null
       if (apiKey) {
         try {
@@ -73,6 +74,8 @@ export async function saveAiCredential(renderedOrgId: string, _prev: unknown, fd
       }
       const { error } = await db.rpc('save_ai_credential', {
         p_org: orgId,
+        p_id: id || null,
+        p_label: label,
         p_provider: provider,
         p_ciphertext: ciphertext,
         p_last4: apiKey.slice(-4) || null,
@@ -86,71 +89,92 @@ export async function saveAiCredential(renderedOrgId: string, _prev: unknown, fd
 
 export async function setAiCredentialEnabled(
   renderedOrgId: string,
-  providerId: string,
+  credentialId: string,
   enabled: boolean,
 ) {
   const input = z
-    .object({ provider, enabled: z.boolean('generic') })
-    .safeParse({ provider: providerId, enabled })
+    .object({ id, enabled: z.boolean('generic') })
+    .safeParse({ id: credentialId, enabled })
   return asClinic(renderedOrgId, 'ai_channels.agents_view', input, async (data, db, orgId) => {
     const { error } = await db.rpc('set_ai_credential_enabled', {
       p_org: orgId,
-      p_provider: data.provider,
+      p_id: data.id,
       p_enabled: data.enabled,
     })
     return finish(error, orgId)
   })
 }
 
-export async function deleteAiCredential(renderedOrgId: string, providerId: string) {
-  const input = provider.safeParse(providerId)
-  return asClinic(renderedOrgId, 'ai_channels.agents_view', input, async (name, db, orgId) => {
-    const { error } = await db.rpc('delete_ai_credential', { p_org: orgId, p_provider: name })
-    return finish(error, orgId)
+export async function deleteAiCredential(renderedOrgId: string, credentialId: string) {
+  const input = id.safeParse(credentialId)
+  return asClinic(renderedOrgId, 'ai_channels.agents_view', input, async (target, db, orgId) => {
+    const { error } = await db.rpc('delete_ai_credential', { p_org: orgId, p_id: target })
+    const result = finish(error, orgId)
+    return result.error === 'credentialInUse' && error?.details
+      ? { ...result, uses: error.details.split(',') }
+      : result
   })
 }
 
-export async function testAiCredential(renderedOrgId: string, providerId: string) {
-  const input = provider.safeParse(providerId)
-  return asClinic(renderedOrgId, 'ai_channels.agents_view', input, async (name, db, orgId) => {
+export async function testAiCredential(renderedOrgId: string, credentialId: string) {
+  const input = id.safeParse(credentialId)
+  return asClinic(renderedOrgId, 'ai_channels.agents_view', input, async (target, db, orgId) => {
     // Com a sessão da pessoa: é o que prova que ela é Administrador(a), ANTES do service_role.
     const allowed = await db.rpc('allow_ai_key_test', { p_org: orgId })
     if (allowed.error) return finish(allowed.error, orgId)
     if (!allowed.data) return fail('testLimit')
-    const secret = await readAiSecret(orgId, name)
+    const secret = await readAiSecret(orgId, target)
     if (secret.error) return finish(secret.error, orgId)
     const row = secret.data?.[0]
     if (!row) return fail('credentialNotFound')
+    const provider = z.enum(AI_PROVIDERS).parse(row.provider)
     let apiKey: string
     try {
-      const context = orgKeyContext(orgId, name)
+      const context = orgKeyContext(orgId, provider)
       const master = process.env.APP_ENCRYPTION_KEY ?? ''
       apiKey = decryptSecret(row.api_key_ciphertext, master, context)
     } catch {
       return fail('encryptionKey')
     }
-    const status = await testProviderKey({ provider: name, apiKey, baseUrl: row.base_url })
+    const test = await testProviderKey({ provider, apiKey, baseUrl: row.base_url })
     const recorded = await db.rpc('record_ai_credential_test', {
       p_org: orgId,
-      p_provider: name,
-      p_status: status,
+      p_id: target,
+      p_status: test.status,
+      p_models: test.models,
     })
     const result = finish(recorded.error, orgId)
-    const refused = KEY_TEST_ERROR[status]
+    const refused = KEY_TEST_ERROR[test.status]
     return result.ok && refused ? fail(refused) : result
   })
 }
 
-export async function setAiPointModel(renderedOrgId: string, _prev: unknown, fd: FormData) {
+/** Modelo padrão da clínica; chave vazia remove. */
+export async function setAiDefaultModel(renderedOrgId: string, _prev: unknown, fd: FormData) {
   const input = z
-    .object({ point, provider, model: z.string().trim().refine(isModelId, 'invalidModel') })
-    .refine((v) => providerServes(v.point, v.provider), 'invalidModel')
+    .object({ credentialId: optionalId, model })
+    .refine((v) => !v.credentialId || isModelId(v.model), 'invalidModel')
+    .safeParse(Object.fromEntries(fd))
+  return asClinic(renderedOrgId, 'ai_channels.agents_edit', input, async (data, db, orgId) => {
+    const { error } = await db.rpc('set_ai_default_model', {
+      p_org: orgId,
+      p_credential: data.credentialId || null,
+      p_model: data.model,
+    })
+    return finish(error, orgId)
+  })
+}
+
+export async function setAiPointModel(renderedOrgId: string, _prev: unknown, fd: FormData) {
+  // Se o provedor da chave atende o uso, quem confere é o banco (provider_not_supported).
+  const input = z
+    .object({ point, credentialId: id, model: model.refine(isModelId, 'invalidModel') })
     .safeParse(Object.fromEntries(fd))
   return asClinic(renderedOrgId, 'ai_channels.agents_edit', input, async (data, db, orgId) => {
     const { error } = await db.rpc('set_ai_point_model', {
       p_org: orgId,
       p_point: data.point,
-      p_provider: data.provider,
+      p_credential: data.credentialId,
       p_model: data.model,
     })
     return finish(error, orgId)
@@ -161,6 +185,14 @@ export async function resetAiPointModel(renderedOrgId: string, pointId: string) 
   const input = point.safeParse(pointId)
   return asClinic(renderedOrgId, 'ai_channels.agents_edit', input, async (name, db, orgId) => {
     const { error } = await db.rpc('reset_ai_point_model', { p_org: orgId, p_point: name })
+    return finish(error, orgId)
+  })
+}
+
+export async function setAiOwnKeysFirst(renderedOrgId: string, value: boolean) {
+  const input = z.boolean('generic').safeParse(value)
+  return asClinic(renderedOrgId, 'ai_channels.agents_view', input, async (first, db, orgId) => {
+    const { error } = await db.rpc('set_ai_own_keys_first', { p_org: orgId, p_value: first })
     return finish(error, orgId)
   })
 }

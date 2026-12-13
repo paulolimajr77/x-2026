@@ -1,7 +1,6 @@
-// Provedores e usos ("pontos") de IA. As mesmas listas dos checks da migration
-// 20261212000300_ai_providers.sql (app.ai_point_module espelha POINT_MODULE).
+// Provedores de IA e o que as ações da clínica e da plataforma dividem. Os provedores são os mesmos
+// dos checks do banco; os usos ("pontos") moram em ./points.
 import { z } from 'zod'
-import type { ModuleKey } from '@/lib/modules/catalog'
 
 export const AI_PROVIDERS = [
   'anthropic',
@@ -24,41 +23,21 @@ export const AI_PROVIDER_COUNTRY: Record<AiProvider, 'US' | 'CN' | null> = {
   custom: null,
 }
 
-export const AI_POINTS = [
-  'attendance',
-  'followup',
-  'assistant',
-  'records',
-  'classifier',
-  'embeddings',
-] as const
-
-export type AiPoint = (typeof AI_POINTS)[number]
-
-export const POINT_MODULE: Record<AiPoint, ModuleKey> = {
-  attendance: 'ai_agent',
-  followup: 'ai_agent',
-  classifier: 'ai_agent',
-  embeddings: 'ai_agent',
-  assistant: 'internal_assistant',
-  records: 'ai_records',
-}
-
 export const isModelId = (v: string): boolean => /^[A-Za-z0-9._:/-]{1,120}$/.test(v)
 
 // Contexto da cifra: o texto cifrado de um dono não abre na linha de outro.
 export const orgKeyContext = (orgId: string, provider: AiProvider): string =>
   `ai:org:${orgId}:${provider}`
-export const platformKeyContext = (provider: AiProvider): string => `ai:platform:${provider}`
-
-// Nem todo provedor tem embeddings (v1).
-const EMBEDDING_PROVIDERS: readonly AiProvider[] = ['openai', 'google', 'custom']
-export const providerServes = (point: AiPoint, provider: AiProvider): boolean =>
-  point !== 'embeddings' || EMBEDDING_PROVIDERS.includes(provider)
+export const includedKeyContext = (orgId: string, credentialId: string): string =>
+  `ai:included:${orgId}:${credentialId}`
 
 // ---- Ações de servidor (clínica e plataforma). As mensagens são chaves de aiSettings.errors. ----
 
-export type AiActionResult = { ok: boolean; error?: string }
+/** `uses`: onde a chave em uso aparece ('default' e ids de uso). */
+export type AiActionResult = { ok: boolean; error?: string; uses?: string[] }
+
+/** Id de chave vindo de formulário: vazio = nenhuma. */
+export const optionalId = z.union([z.uuid(), z.literal('')], 'generic')
 
 /** Formulário de chave. Chave vazia = manter a guardada; endereço só no provedor próprio. */
 export const credentialSchema = (
@@ -66,6 +45,9 @@ export const credentialSchema = (
 ) =>
   z
     .object({
+      // Vazio = chave nova.
+      id: optionalId.default(''),
+      label: z.string('invalidLabel').trim().min(1, 'invalidLabel').max(60, 'invalidLabel'),
       provider: z.enum(AI_PROVIDERS, 'generic'),
       // Sem espaço nem controle: o banco guarda os 4 últimos caracteres.
       apiKey: z
@@ -90,6 +72,8 @@ const DB_ERRORS: Record<string, string> = {
   credential_disabled: 'credentialDisabled',
   credential_not_found: 'credentialNotFound',
   module_off: 'moduleOff',
+  label_taken: 'labelTaken',
+  provider_not_supported: 'providerNotSupported',
 }
 
 /** Erro conhecido do banco; null = inesperado (quem chama registra e mostra o genérico). */

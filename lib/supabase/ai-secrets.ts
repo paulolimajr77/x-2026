@@ -2,17 +2,20 @@
 // Quem importa este módulo não recebe o cliente de serviço. Quem chama prova ANTES, com a sessão
 // da pessoa, que ela pode (Administrador(a) da clínica ou admin da plataforma).
 import 'server-only'
-import type { AiProvider } from '@/lib/ai/catalog'
 import { createSupabaseAdminClient } from './admin'
 
 /** `orgId` vem da clínica ativa conferida no servidor, nunca do corpo do pedido. */
-export function readAiSecret(orgId: string, provider: AiProvider) {
+export function readAiSecret(orgId: string, credentialId: string) {
   return createSupabaseAdminClient().rpc('ai_credential_secret', {
     p_org: orgId,
-    p_provider: provider,
+    p_id: credentialId,
   })
 }
 
-export function readPlatformAiSecret(provider: AiProvider) {
-  return createSupabaseAdminClient().rpc('platform_ai_credential_secret', { p_provider: provider })
+/** IA incluída: só para o admin da plataforma, que escolhe a clínica. */
+export function readPlatformAiSecret(orgId: string, credentialId: string) {
+  return createSupabaseAdminClient().rpc('platform_ai_credential_secret', {
+    p_org: orgId,
+    p_id: credentialId,
+  })
 }
