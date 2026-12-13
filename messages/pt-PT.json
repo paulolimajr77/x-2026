@@ -3935,16 +3935,6 @@
       "text": "{point}: deixa de ser usado o modelo escolhido aqui e volta a valer o padrão.",
       "yes": "Voltar ao padrão"
     },
-    "aiDefaultRemove": {
-      "title": "Remover o padrão?",
-      "text": "As clínicas sem modelo próprio em {point} deixam de ter o padrão da plataforma.",
-      "yes": "Remover padrão"
-    },
-    "aiKeyDelete": {
-      "title": "Eliminar chave",
-      "text": "A chave de {name} será apagada. Para voltar a usar, terá de a escrever de novo.",
-      "yes": "Eliminar"
-    },
     "whatsappDisconnect": {
       "title": "Desligar o canal {name}?",
       "text": "O número {phone} deixa de enviar e receber por aqui. As conversas continuam guardadas. Para voltar a ligar, lê um novo código QR.",
@@ -4014,11 +4004,6 @@
       "title": "Remover o modelo padrão?",
       "text": "As utilizações sem escolha própria ficam sem modelo na IA incluída.",
       "yes": "Remover padrão"
-    },
-    "aiKeyOff": {
-      "title": "Desligar chave",
-      "text": "A chave de {name} fica guardada, mas deixa de ser usada.",
-      "yes": "Desligar"
     }
   },
   "statusReasons": {
@@ -4306,9 +4291,7 @@
       "specialistsHint": "Não seguem o modelo padrão: cada uma precisa do seu.",
       "knowledge": "Pesquisa na base (indexar e pesquisar)",
       "ptNotice": "Para clínica de Portugal, use um fornecedor com contrato de tratamento de dados, sem treino com os dados e, de preferência, com processamento na União Europeia."
-    },
-    "tested": "Chave aceite pelo fornecedor.",
-    "sourceEnv": "Origem: ficheiro do servidor"
+    }
   },
   "whatsappChannels": {
     "breadcrumb": "Atendimento / Canais",
