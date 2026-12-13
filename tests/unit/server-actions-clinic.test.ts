@@ -183,6 +183,7 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     reconnectChannel: (o) => channels.reconnectChannel(o, ID),
     disconnectChannel: (o) => channels.disconnectChannel(o, ID),
     setChannelPaused: (o) => channels.setChannelPaused(o, ID, true),
+    reenableChannel: (o) => channels.reenableChannel(o, ID, { riskAccepted: true }),
   },
   'lib/channels/protection-actions.ts': {
     saveChannelProtection: (o) => protection.saveChannelProtection(o, ID, {}),
@@ -450,6 +451,7 @@ describe('canais: sem a permissão nada é gravado nem sai para o WAHA', () => {
     'reconnectChannel',
     'disconnectChannel',
     'setChannelPaused',
+    'reenableChannel',
   ])('%s', async (name) => {
     spies.permission.mockResolvedValue({ allowed: false, scope: 'team' })
     try {

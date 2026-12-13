@@ -3263,6 +3263,13 @@ export type Database = {
         Returns: undefined
       }
       record_print: { Args: { p_id: string; p_org: string; p_what: string }; Returns: undefined }
+      reenable_whatsapp_waha: {
+        Args: { p_channel_id: string; p_org: string }
+        Returns: {
+          channel_id: string
+          webhook_token: string
+        }[]
+      }
       register_sale: {
         Args: {
           p_appointments: Json

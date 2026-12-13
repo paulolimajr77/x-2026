@@ -111,6 +111,9 @@ export function ChannelsList({
                 timezone={timezone}
                 // Com o painel aberto é ele que consulta.
                 poll={canConnect && panel === null}
+                limitReached={limitReached}
+                maxChannels={maxChannels}
+                wahaAvailable={wahaAvailable}
                 onReconnected={setPanel}
               />
             ))}

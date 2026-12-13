@@ -3960,6 +3960,10 @@
       "text": "O servidor «{name}» será eliminado e deixa de receber novas ligações.",
       "yes": "Eliminar"
     },
+    "whatsappReenable": {
+      "title": "Religar o canal {name}?",
+      "yes": "Religar"
+    },
     "whatsappCancelPause": {
       "title": "Cancelar pausa",
       "text": "A pausa de {from} até {to} deixa de valer: a IA e o envio seguem normalmente.",
@@ -4220,6 +4224,9 @@
     "failed": "Não conseguimos ligar depois de 3 tentativas.",
     "pauseThis": "Pausar este canal",
     "resume": "Retomar",
+    "reenable": "Religar",
+    "reenableHint": "Religa este número com o mesmo nome e a mesma proteção de envio. Vai pedir para ler o código QR de novo.",
+    "reenableLimit": "Limite de {max, plural, one {# número atingido} other {# números atingidos}}. Desligue outro número ou fale com o suporte para aumentar.",
     "noWaha": "O servidor de WhatsApp ainda não foi ligado. Quem o liga é o suporte da plataforma: fale com o suporte.",
     "summary": {
       "title": "Proteção de envio",
