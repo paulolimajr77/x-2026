@@ -2,10 +2,15 @@
 // Ações de servidor da administração da plataforma. Cada ação confere o administrador (com
 // MFA) e o banco confere de novo dentro de cada função platform_*. A escrita vai com o
 // contexto de auditoria assinado, origem 'support'.
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
+import {
+  savePlatformAiCredential,
+  setPlatformAiChoice,
+  testPlatformAiCredential,
+} from '@/lib/admin/ai-actions'
 import {
   createWithFreeSlug,
   newClinicSchema,
@@ -143,6 +148,33 @@ async function saveNewClinicAi(
   return null
 }
 
+/**
+ * A chave opcional da IA incluída, depois de a clínica existir: grava, testa e define o modelo
+ * padrão. Devolve o que faltou, para a ficha dela avisar; nada aqui desfaz a clínica.
+ */
+async function saveNewClinicKey(orgId: string, name: string, fd: FormData): Promise<string[]> {
+  const apiKey = text(fd, 'aiKeySecret')
+  if (!apiKey) return []
+  const id = randomUUID()
+  const key = new FormData()
+  key.set('id', id)
+  key.set('label', text(fd, 'aiKeyLabel') || `Clinic-AI · ${name}`.slice(0, 60).trim())
+  key.set('provider', text(fd, 'aiKeyProvider'))
+  key.set('apiKey', apiKey)
+  key.set('baseUrl', text(fd, 'aiKeyBaseUrl'))
+  if (!(await savePlatformAiCredential(orgId, null, key)).ok) return ['aiKeyNotSaved']
+
+  const failures: string[] = []
+  if (!(await testPlatformAiCredential(orgId, id)).ok) failures.push('aiKeyNotValidated')
+  const choice = new FormData()
+  choice.set('point', '')
+  choice.set('credentialId', id)
+  choice.set('model', text(fd, 'aiKeyModel'))
+  // Sem modelo a ação recusa: é o mesmo aviso de quem não conseguiu gravar.
+  if (!(await setPlatformAiChoice(orgId, null, choice)).ok) failures.push('aiModelNotSaved')
+  return failures
+}
+
 /** Recusa na criação da clínica: o que não tem texto próprio vai para o registro de erros. */
 function createFailure(error: { code?: string; message: string } | null): AdminFormState {
   const key = errorKey(error?.message)
@@ -200,10 +232,13 @@ export async function createClinic(_prev: AdminFormState, fd: FormData): Promise
       channelsError = errorKey(res.error.message)
     }
   }
+  const keyErrors = await saveNewClinicKey(data, input.name, fd)
   const inviteError = await inviteFirstAdmin(client, data, input.adminEmail)
   revalidatePath('/admin', 'layout')
   // A clínica já existe; o que falhou depois (IA, limite, convite) a tela dela mostra e deixa refazer.
-  const errors = [aiError, channelsError, inviteError].filter((e): e is string => e !== null)
+  const errors = [aiError, ...keyErrors, channelsError, inviteError].filter(
+    (e): e is string => e !== null,
+  )
   const query = errors.map((e) => `erro=${e}`).join('&')
   redirect(`/admin/clinics/${data}${query ? `?${query}` : ''}`)
 }

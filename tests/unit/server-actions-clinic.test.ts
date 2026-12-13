@@ -162,18 +162,28 @@ const PROTECTED: Record<string, Record<string, Call>> = {
       ai.saveAiCredential(
         o,
         ANY,
-        form({ provider: 'openai', apiKey: 'chave-ok-1234567890', baseUrl: '', terms: 'on' }),
+        form({
+          id: '',
+          label: 'Principal',
+          provider: 'openai',
+          apiKey: 'chave-ok-1234567890',
+          baseUrl: '',
+          terms: 'on',
+        }),
       ),
-    setAiCredentialEnabled: (o) => ai.setAiCredentialEnabled(o, 'openai', false),
-    deleteAiCredential: (o) => ai.deleteAiCredential(o, 'openai'),
-    testAiCredential: (o) => ai.testAiCredential(o, 'openai'),
+    setAiCredentialEnabled: (o) => ai.setAiCredentialEnabled(o, ID, true),
+    deleteAiCredential: (o) => ai.deleteAiCredential(o, ID),
+    testAiCredential: (o) => ai.testAiCredential(o, ID),
+    setAiDefaultModel: (o) =>
+      ai.setAiDefaultModel(o, ANY, form({ credentialId: ID, model: 'modelo-teste' })),
     setAiPointModel: (o) =>
       ai.setAiPointModel(
         o,
         ANY,
-        form({ point: 'attendance', provider: 'openai', model: 'modelo-teste' }),
+        form({ point: 'agent_turn', credentialId: ID, model: 'modelo-teste' }),
       ),
-    resetAiPointModel: (o) => ai.resetAiPointModel(o, 'attendance'),
+    resetAiPointModel: (o) => ai.resetAiPointModel(o, 'agent_turn'),
+    setAiOwnKeysFirst: (o) => ai.setAiOwnKeysFirst(o, true),
   },
   'lib/channels/actions.ts': {
     connectWhatsApp: (o) => channels.connectWhatsApp(o, { name: 'Recepção', riskAccepted: true }),

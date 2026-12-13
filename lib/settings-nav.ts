@@ -1,6 +1,5 @@
 // Menu interno de Configurações (doc 12 §35). O grupo "Modelos" só ganha itens nas Ondas 2 e 3.
 // Esconder o item é só conforto: cada página confere de novo no servidor e o banco aplica a RLS.
-import { AI_MODULES } from '@/lib/ai/currency'
 import type { ModuleKey } from '@/lib/modules/catalog'
 import { visibleNav, type NavItem } from '@/lib/nav'
 import type { PermissionKey } from '@/lib/permissions/catalog'
@@ -73,14 +72,6 @@ export const SETTINGS_NAV: readonly SettingsNavItem[] = [
     href: '/configuracoes/pagamentos',
     labelKey: 'settingsNav.payments',
     permission: 'clinic_settings.payment_methods_view',
-    group: 'clinic',
-  },
-  {
-    key: 'ai',
-    href: '/configuracoes/ia',
-    labelKey: 'settingsNav.ai',
-    permission: 'ai_channels.agents_view',
-    modules: AI_MODULES,
     group: 'clinic',
   },
   {

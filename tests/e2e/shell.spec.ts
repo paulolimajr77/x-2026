@@ -871,6 +871,7 @@ test('a administração tem a casca da plataforma, em pt-BR, e cabe no tablet e 
 
     await open.click()
     await expect(page).toHaveURL(new RegExp(`/admin/clinics/${OWNER.orgId}$`))
+    await page.getByTestId('clinic-tab-members').click()
     await expect(page.getByTestId('members-table')).toBeVisible()
     expect(await pageWidth(page)).toBeLessThanOrEqual(390)
 

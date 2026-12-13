@@ -59,13 +59,15 @@ export type Database = {
           id: string
           key_last4: string
           key_updated_at: string | null
-          last_test_at: string | null
-          last_test_status: string | null
+          label: string
+          models_available: string[] | null
           organization_id: string
           provider: string
           terms_ack_at: string
           terms_ack_by: string | null
           updated_at: string
+          validated_at: string | null
+          validation_error: string | null
         }
         ComputedFields: never
         Insert: {
@@ -75,13 +77,15 @@ export type Database = {
           id?: string
           key_last4: string
           key_updated_at?: string | null
-          last_test_at?: string | null
-          last_test_status?: string | null
+          label: string
+          models_available?: string[] | null
           organization_id: string
           provider: string
           terms_ack_at: string
           terms_ack_by?: string | null
           updated_at?: string
+          validated_at?: string | null
+          validation_error?: string | null
         }
         Update: {
           base_url?: string | null
@@ -90,13 +94,15 @@ export type Database = {
           id?: string
           key_last4?: string
           key_updated_at?: string | null
-          last_test_at?: string | null
-          last_test_status?: string | null
+          label?: string
+          models_available?: string[] | null
           organization_id?: string
           provider?: string
           terms_ack_at?: string
           terms_ack_by?: string | null
           updated_at?: string
+          validated_at?: string | null
+          validation_error?: string | null
         }
         Relationships: [
           {
@@ -108,8 +114,49 @@ export type Database = {
           },
         ]
       }
+      ai_org_model_default: {
+        Row: {
+          credential_id: string
+          model: string
+          organization_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          credential_id: string
+          model: string
+          organization_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          credential_id?: string
+          model?: string
+          organization_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'ai_org_model_default_credential_id_organization_id_fkey'
+            columns: ['credential_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'ai_credentials'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'ai_org_model_default_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: true
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       ai_point_models: {
         Row: {
+          credential_id: string
           id: string
           model: string
           organization_id: string
@@ -120,6 +167,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          credential_id: string
           id?: string
           model: string
           organization_id: string
@@ -129,6 +177,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          credential_id?: string
           id?: string
           model?: string
           organization_id?: string
@@ -139,18 +188,18 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: 'ai_point_models_credential_id_organization_id_fkey'
+            columns: ['credential_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'ai_credentials'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
             foreignKeyName: 'ai_point_models_organization_id_fkey'
             columns: ['organization_id']
             isOneToOne: false
             referencedRelation: 'organizations'
             referencedColumns: ['id']
-          },
-          {
-            foreignKeyName: 'ai_point_models_organization_id_provider_fkey'
-            columns: ['organization_id', 'provider']
-            isOneToOne: false
-            referencedRelation: 'ai_credentials'
-            referencedColumns: ['organization_id', 'provider']
           },
         ]
       }
@@ -1466,6 +1515,7 @@ export type Database = {
       organizations: {
         Row: {
           ai_monthly_allowance_cents: number | null
+          ai_own_keys_first: boolean
           country: string
           created_at: string
           currency: string
@@ -1482,6 +1532,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           ai_monthly_allowance_cents?: number | null
+          ai_own_keys_first?: boolean
           country: string
           created_at?: string
           currency: string
@@ -1497,6 +1548,7 @@ export type Database = {
         }
         Update: {
           ai_monthly_allowance_cents?: number | null
+          ai_own_keys_first?: boolean
           country?: string
           created_at?: string
           currency?: string
@@ -2621,31 +2673,67 @@ export type Database = {
           allowance_usd_cents: number
           api_key_ciphertext: string
           base_url: string
+          credential_id: string
+          enabled: boolean
           model: string
           module_key: string
+          origin: string
+          own_keys_first: boolean
           provider: string
-          rank: number
           source: string
           status: string
+          validated: boolean
         }[]
       }
       ai_credential_secret: {
-        Args: { p_org: string; p_provider: string }
+        Args: { p_id: string; p_org: string }
         Returns: {
           api_key_ciphertext: string
           base_url: string
+          provider: string
+        }[]
+      }
+      ai_credential_uses: {
+        Args: { p_org: string }
+        Returns: {
+          credential_id: string
+          use: string
+        }[]
+      }
+      ai_included_overview: {
+        Args: { p_org: string }
+        Returns: {
+          allowance_usd_cents: number
+          model: string
+          own_keys_first: boolean
+          provider: string
+          ready: boolean
         }[]
       }
       ai_point_overview: {
         Args: { p_org: string }
         Returns: {
+          credential_id: string
+          enabled: boolean
+          model: string
           module_on: boolean
-          own_model: string
-          own_provider: string
-          own_providers: string[]
-          platform_provider: string
-          platform_ready: boolean
+          origin: string
+          own_keys_first: boolean
           point: string
+          provider: string
+          source: string
+          validated: boolean
+        }[]
+      }
+      ai_selectable_credentials: {
+        Args: { p_org: string }
+        Returns: {
+          enabled: boolean
+          id: string
+          label: string
+          models_available: string[]
+          provider: string
+          validated: boolean
         }[]
       }
       allow_ai_key_test: { Args: { p_org: string }; Returns: boolean }
@@ -2759,7 +2847,7 @@ export type Database = {
         Returns: string
       }
       delete_agenda_series: { Args: { p_org: string; p_series: string }; Returns: number }
-      delete_ai_credential: { Args: { p_org: string; p_provider: string }; Returns: undefined }
+      delete_ai_credential: { Args: { p_id: string; p_org: string }; Returns: undefined }
       delete_appointment: {
         Args: {
           p_appointment_id: string
@@ -3073,11 +3161,45 @@ export type Database = {
       permission_level: { Args: { p_key: string; p_org: string }; Returns: string }
       permission_scope: { Args: { p_key: string; p_org: string }; Returns: string }
       platform_admin_status: { Args: Record<PropertyKey, never>; Returns: string }
+      platform_ai_choices_of: {
+        Args: { p_org: string }
+        Returns: {
+          credential_id: string
+          model: string
+          point: string
+        }[]
+      }
+      platform_ai_clinics: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          allowance_usd_cents: number
+          model: string
+          name: string
+          organization_id: string
+          provider: string
+          validated: boolean
+        }[]
+      }
       platform_ai_credential_secret: {
-        Args: { p_provider: string }
+        Args: { p_id: string; p_org: string }
         Returns: {
           api_key_ciphertext: string
           base_url: string
+          provider: string
+        }[]
+      }
+      platform_ai_credentials_of: {
+        Args: { p_org: string }
+        Returns: {
+          base_url: string
+          enabled: boolean
+          id: string
+          key_last4: string
+          label: string
+          models_available: string[]
+          provider: string
+          validated_at: string
+          validation_error: string
         }[]
       }
       platform_channel_usage: {
@@ -3113,28 +3235,10 @@ export type Database = {
         }
         Returns: string
       }
-      platform_delete_ai_credential: { Args: { p_provider: string }; Returns: undefined }
+      platform_delete_ai_credential: { Args: { p_id: string; p_org: string }; Returns: undefined }
       platform_delete_waha_server: { Args: { p_id: string }; Returns: undefined }
       platform_email_has_account: { Args: { p_email: string }; Returns: boolean }
       platform_get_ai_allowance: { Args: { p_org: string }; Returns: number }
-      platform_get_ai_point_defaults: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          model: string
-          point: string
-          provider: string
-          updated_at: string
-        }[]
-      }
-      platform_get_ai_settings: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          base_url: string
-          key_last4: string
-          provider: string
-          updated_at: string
-        }[]
-      }
       platform_get_clinic: {
         Args: { p_org: string }
         Returns: {
@@ -3209,6 +3313,22 @@ export type Database = {
           used_sessions: number
         }[]
       }
+      platform_record_ai_test: {
+        Args: { p_id: string; p_models: string[]; p_org: string; p_status: string }
+        Returns: undefined
+      }
+      platform_save_ai_credential: {
+        Args: {
+          p_base_url: string
+          p_ciphertext: string
+          p_id: string
+          p_label: string
+          p_last4: string
+          p_org: string
+          p_provider: string
+        }
+        Returns: string
+      }
       platform_save_waha_server: {
         Args: {
           p_base_url: string
@@ -3224,12 +3344,12 @@ export type Database = {
         Returns: string
       }
       platform_set_ai_allowance: { Args: { p_cents: number; p_org: string }; Returns: undefined }
-      platform_set_ai_credential: {
-        Args: { p_base_url: string; p_ciphertext: string; p_last4: string; p_provider: string }
+      platform_set_ai_choice: {
+        Args: { p_credential: string; p_model: string; p_org: string; p_point: string }
         Returns: undefined
       }
-      platform_set_ai_point_default: {
-        Args: { p_model: string; p_point: string; p_provider: string }
+      platform_set_ai_credential_enabled: {
+        Args: { p_enabled: boolean; p_id: string; p_org: string }
         Returns: undefined
       }
       platform_set_email_settings: {
@@ -3249,7 +3369,7 @@ export type Database = {
         Returns: undefined
       }
       record_ai_credential_test: {
-        Args: { p_org: string; p_provider: string; p_status: string }
+        Args: { p_id: string; p_models: string[]; p_org: string; p_status: string }
         Returns: undefined
       }
       record_channel_event: {
@@ -3455,6 +3575,8 @@ export type Database = {
         Args: {
           p_base_url: string
           p_ciphertext: string
+          p_id: string
+          p_label: string
           p_last4: string
           p_org: string
           p_provider: string
@@ -3524,11 +3646,16 @@ export type Database = {
         }[]
       }
       set_ai_credential_enabled: {
-        Args: { p_enabled: boolean; p_org: string; p_provider: string }
+        Args: { p_enabled: boolean; p_id: string; p_org: string }
         Returns: undefined
       }
+      set_ai_default_model: {
+        Args: { p_credential: string; p_model: string; p_org: string }
+        Returns: undefined
+      }
+      set_ai_own_keys_first: { Args: { p_org: string; p_value: boolean }; Returns: undefined }
       set_ai_point_model: {
-        Args: { p_model: string; p_org: string; p_point: string; p_provider: string }
+        Args: { p_credential: string; p_model: string; p_org: string; p_point: string }
         Returns: undefined
       }
       set_appointment_status: {

@@ -12,8 +12,8 @@ const allModules = () => true
 const keys = (items: { key: string }[]) => items.map((i) => i.key)
 
 describe('menu lateral', () => {
-  it('com tudo liberado, aparecem só os 7 itens que têm página', () => {
-    expect(visibleNav(NAV, allPerms, allModules)).toHaveLength(7)
+  it('com tudo liberado, aparecem só os 8 itens que têm página (Chaves de acesso é só do Administrador(a))', () => {
+    expect(visibleNav(NAV, allPerms, allModules)).toHaveLength(8)
   })
 
   it('os grupos seguem a ordem do desenho, cada um com os seus itens', () => {
@@ -22,7 +22,7 @@ describe('menu lateral', () => {
     expect(of('main')).toEqual(['home', 'agenda'])
     expect(of('care')).toEqual(['conversations', 'patients', 'leads', 'channels'])
     expect(of('business')).toEqual(['sales', 'finance', 'reports'])
-    expect(of('ai')).toEqual(['agents', 'flows', 'knowledge'])
+    expect(of('ai')).toEqual(['agents', 'flows', 'knowledge', 'aiProviders', 'aiKeys'])
     expect(of('settings')).toEqual(['settings'])
     // A lista já vem na ordem dos grupos: ninguém precisa reordenar na tela.
     expect(NAV_GROUPS.flatMap(of)).toEqual(keys(NAV))
@@ -46,6 +46,14 @@ describe('menu lateral', () => {
       expect(messages.nav.knowledge).toBe('Conhecimento')
       expect(messages.settingsNav.hours).toBe('Horários e feriados')
     }
+  })
+
+  it('IA: Chaves só para o Administrador(a); sem módulo de IA as duas somem', () => {
+    expect(keys(visibleNav(NAV, allPerms, allModules))).not.toContain('aiKeys')
+    expect(keys(visibleNav(NAV, allPerms, allModules, true))).toContain('aiKeys')
+    const none = keys(visibleNav(NAV, allPerms, () => false, true))
+    expect(none).not.toContain('aiProviders')
+    expect(none).not.toContain('aiKeys')
   })
 
   it('sem finance.view, Financeiro some', () => {

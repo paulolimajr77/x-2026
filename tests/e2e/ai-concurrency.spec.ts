@@ -1,11 +1,12 @@
-// Duas conexões ao mesmo tempo (2.6) contra o Supabase LOCAL, sem navegador: desligar a chave
-// própria e apontar um ponto para ela nunca passam os dois. Clínica e pessoa próprias.
+// Duas conexões ao mesmo tempo (2.6c) contra o Supabase LOCAL, sem navegador: desligar a chave
+// própria e apontar um uso (ou o modelo padrão) para ela nunca passam os dois. Clínica própria.
 import { expect, test } from '@playwright/test'
 import { Client } from 'pg'
+import { seedAiKey } from './helpers/ai-key'
 import { DB_URL, db } from './helpers/db'
 import { createTempMember, removeTempMember, type TempMember } from './helpers/temp-member'
 
-// Os dois testes mexem na mesma clínica: um de cada vez.
+// Os testes mexem na mesma clínica: um de cada vez.
 test.describe.configure({ mode: 'serial' })
 
 const ADMIN: TempMember = {
@@ -18,8 +19,21 @@ const ADMIN: TempMember = {
   role: 'admin',
 }
 
-const DISABLE = `select public.set_ai_credential_enabled($1, 'openai', false)`
-const POINT = `select public.set_ai_point_model($1, 'attendance', 'openai', 'modelo-teste')`
+const DISABLE = `select public.set_ai_credential_enabled($1, $2, false)`
+const TARGETS = [
+  {
+    name: 'um uso',
+    sql: `select public.set_ai_point_model($1, 'agent_turn', $2, 'modelo-teste')`,
+    table: 'public.ai_point_models',
+  },
+  {
+    name: 'o modelo padrão',
+    sql: `select public.set_ai_default_model($1, $2, 'modelo-teste')`,
+    table: 'public.ai_org_model_default',
+  },
+]
+
+let keyId = ''
 
 test.beforeEach(async () => {
   await createTempMember(ADMIN)
@@ -28,14 +42,7 @@ test.beforeEach(async () => {
      values ($1, 'ai_agent', true)`,
     [ADMIN.orgId],
   )
-  await db(
-    `with c as (
-       insert into public.ai_credentials (organization_id, provider, key_last4, terms_ack_at)
-       values ($1, 'openai', 'aaaa', now()) returning id)
-     insert into app.ai_credential_secrets (credential_id, organization_id, api_key_ciphertext)
-     select c.id, $1, 'v1.aaa.bbb.ccc' from c`,
-    [ADMIN.orgId],
-  )
+  keyId = await seedAiKey(ADMIN.orgId, 'Principal')
 })
 
 test.afterAll(async () => {
@@ -61,8 +68,8 @@ async function race(first: string, second: string): Promise<string> {
   const a = await openAsAdmin()
   const b = await openAsAdmin()
   try {
-    await a.query(first, [ADMIN.orgId])
-    const outcome = b.query(second, [ADMIN.orgId]).then(
+    await a.query(first, [ADMIN.orgId, keyId])
+    const outcome = b.query(second, [ADMIN.orgId, keyId]).then(
       () => 'ok',
       (error: Error) => error.message,
     )
@@ -79,18 +86,18 @@ async function race(first: string, second: string): Promise<string> {
   }
 }
 
-test('quem desliga primeiro vence: o apontamento espera e é recusado', async () => {
-  expect(await race(DISABLE, POINT)).toBe('credential_disabled')
-  const points = await db('select 1 from public.ai_point_models where organization_id = $1', [
-    ADMIN.orgId,
-  ])
-  expect(points).toHaveLength(0)
-})
+for (const { name, sql, table } of TARGETS) {
+  test(`quem desliga primeiro vence: apontar ${name} espera e é recusado`, async () => {
+    expect(await race(DISABLE, sql)).toBe('credential_disabled')
+    expect(await db(`select 1 from ${table} where organization_id = $1`, [ADMIN.orgId])).toEqual([])
+  })
 
-test('quem aponta primeiro vence: o desligamento espera e é recusado', async () => {
-  expect(await race(POINT, DISABLE)).toBe('credential_in_use')
-  const rows = await db('select enabled from public.ai_credentials where organization_id = $1', [
-    ADMIN.orgId,
-  ])
-  expect(rows).toEqual([{ enabled: true }])
-})
+  test(`quem aponta ${name} primeiro vence: o desligamento espera e é recusado`, async () => {
+    expect(await race(sql, DISABLE)).toBe('credential_in_use')
+    expect(
+      await db('select enabled from public.ai_credentials where organization_id = $1', [
+        ADMIN.orgId,
+      ]),
+    ).toEqual([{ enabled: true }])
+  })
+}
