@@ -133,6 +133,7 @@ test('administrador com MFA cria a clínica, liga módulo e o convidado entra', 
   await expect
     .poll(async () => (await aiModulesOf(slug)).map((m) => m.module_key))
     .toEqual(['ai_agent'])
+  await page.getByTestId('clinic-tab-ai').click()
   const aiForm = page.getByTestId('ai-allowance-form')
   await aiForm.getByRole('textbox').fill('20')
   await aiForm.getByRole('button', { name: ptBR.admin.detail.save }).click()
@@ -140,6 +141,7 @@ test('administrador com MFA cria a clínica, liga módulo e o convidado entra', 
   await page.reload()
   await expect(page.getByTestId('module-ai_agent').getByRole('checkbox')).toBeChecked()
   // A cota agora fica no cartão de IA, não no módulo.
+  await page.getByTestId('clinic-tab-ai').click()
   await expect(page.getByTestId('ai-allowance-form').getByRole('textbox')).toHaveValue('20,00')
 
   // Registro de atividades: origem support na criação da clínica.
@@ -342,6 +344,7 @@ test('e-mail que já tem conta: avisa, não cria, mantém o escolhido; reenviar 
   await expect(max).toHaveValue('1')
 
   // Cota inválida no cartão "Inteligência artificial": o campo continua como a pessoa deixou.
+  await page.getByTestId('clinic-tab-ai').click()
   const aiForm = page.getByTestId('ai-allowance-form')
   await aiForm.getByRole('textbox').fill('abc')
   await aiForm.getByRole('button', { name: ptBR.admin.detail.save }).click()
@@ -390,6 +393,7 @@ test('falha ao gravar módulo, cota de IA ou máximo mostra aviso e mantém o di
   await expect(mod.getByRole('checkbox')).not.toBeChecked()
 
   // Cota de IA: erro 500 mantém o digitado.
+  await page.getByTestId('clinic-tab-ai').click()
   await aiForm.getByRole('textbox').fill('33')
   await aiForm.getByRole('button', save).click()
   await expect(aiForm.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.notSaved)
@@ -400,6 +404,7 @@ test('falha ao gravar módulo, cota de IA ou máximo mostra aviso e mantém o di
   await page.route(url, (route) =>
     route.request().method() === 'POST' ? route.abort() : route.continue(),
   )
+  await page.getByTestId('clinic-tab-overview').click()
   await max.getByRole('spinbutton').fill('7')
   await max.getByRole('button', save).click()
   await expect(max.getByTestId('admin-error')).toHaveText(ptBR.admin.errors.notSaved)
@@ -413,6 +418,7 @@ test('ficha de clínica de Portugal: a cota de IA é em dólar e a moeda continu
   test.setTimeout(120_000)
   await platformLoginWithMfa(page)
   await page.goto('/admin/clinics/0b000000-0000-4000-8000-000000000002')
+  await page.getByTestId('clinic-tab-ai').click()
   const ai = page.getByRole('region', { name: ptBR.admin.detail.aiTitle })
   await expect(ai.getByLabel(ptBR.admin.detail.aiAllowance)).toBeVisible()
   await expect(ai).toContainText('US$')
@@ -420,6 +426,7 @@ test('ficha de clínica de Portugal: a cota de IA é em dólar e a moeda continu
   await expect(ai).not.toContainText('R$')
 
   // Os blocos dos módulos só ligam e desligam: nenhum campo de franquia.
+  await page.getByTestId('clinic-tab-overview').click()
   const blocks = page.locator('[data-testid^="module-"]')
   await expect(blocks).toHaveCount(6)
   // A linha do módulo deixou de ser um formulário (grava ao mexer no interruptor).
@@ -476,6 +483,7 @@ test('nova clínica com IA: cota inválida não cria nada; corrigida, nasce com 
   const mod = page.getByTestId('module-ai_agent')
   await expect(mod.getByRole('checkbox')).toBeChecked()
   await expect(page.getByTestId('module-ai_records').getByRole('checkbox')).not.toBeChecked()
+  await page.getByTestId('clinic-tab-ai').click()
   await expect(page.getByTestId('ai-allowance-current')).toContainText('5,00 US$')
   await expect(page.getByTestId('ai-allowance-form').getByRole('textbox')).toHaveValue('5,00')
   expect(await allowanceOf(slug)).toBe('500')
@@ -518,7 +526,8 @@ test('convite do primeiro administrador recusado mantém o e-mail digitado', asy
   )
   try {
     await platformLoginWithMfa(page)
-    await page.goto(`/admin/clinics/${orgId}`)
+    // O convite fica na aba Membros.
+    await page.goto(`/admin/clinics/${orgId}?aba=members`)
     const email = page.getByLabel(ptBR.admin.detail.inviteTitle)
     await email.fill('prof.pt@teste.local')
     await page.getByRole('button', { name: ptBR.admin.detail.invite }).click()

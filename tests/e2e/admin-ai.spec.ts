@@ -92,7 +92,17 @@ test('dono cria a clínica com IA incluída; a clínica vê o plano e nunca a ch
   )
   expect(leaked.n).toBe(0)
 
+  // A ficha abre em "Visão geral"; a IA incluída tem aba própria (desenho B4IaAdmin).
+  const tabs = page.getByRole('tablist', { name: ptBR.admin.detail.tabsLabel })
+  await expect(tabs.getByRole('tab')).toHaveText([
+    ptBR.admin.detail.tab_overview,
+    ptBR.admin.detail.tab_members,
+    ptBR.admin.detail.tab_ai,
+  ])
   const included = page.getByTestId('ai-included')
+  await expect(included).toBeHidden()
+  await page.getByTestId('clinic-tab-ai').click()
+  await expect(included).toBeVisible()
   const card = included.getByTestId(`ai-key-${LABEL}`)
   await expect(card.getByTestId('ai-key-last4')).toContainText('••••4321')
   await expect(card.getByTestId('ai-key-state')).toHaveText(t.keysPage.state.ok)
@@ -146,7 +156,8 @@ test('dono cria a clínica com IA incluída; a clínica vê o plano e nunca a ch
   await page.setViewportSize({ width: 1440, height: 900 })
 
   // Na ficha: segunda chave; a do padrão não se exclui nem se desativa.
-  await page.goto(ficha)
+  // ?aba=ai abre direto na IA incluída.
+  await page.goto(`${ficha}?aba=ai`)
   await included.getByTestId('ai-key-add').click()
   const add = page.getByTestId('side-panel')
   await add.getByTestId('ai-key-label').fill('Segunda')

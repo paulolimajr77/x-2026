@@ -535,6 +535,10 @@
       "aiKeyModelHint": "A lista aparece depois de Testar."
     },
     "detail": {
+      "tabsLabel": "Seções da clínica",
+      "tab_overview": "Visão geral",
+      "tab_members": "Membros",
+      "tab_ai": "IA incluída",
       "data": "Dados",
       "modules": "Módulos",
       "members": "Membros",
