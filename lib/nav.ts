@@ -1,6 +1,7 @@
 // Menu lateral da área logada. O que aparece depende da permissão (quem pode ver a tela) e
 // do módulo comercial da clínica. Esconder o item é só conforto: a página confere de novo no
 // servidor (requirePermission / requireModule) e o banco aplica a RLS.
+import { AI_MODULES } from '@/lib/ai/currency'
 import type { ModuleKey } from '@/lib/modules/catalog'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 
@@ -17,6 +18,10 @@ export type NavItem = {
   /** Basta UMA das permissões para o item aparecer. Sem permissão: sempre aparece. */
   permission?: PermissionKey | readonly PermissionKey[]
   module?: ModuleKey
+  /** Basta UM dos módulos. */
+  modules?: readonly ModuleKey[]
+  /** Só o Administrador(a) da clínica vê. */
+  adminOnly?: true
   group?: NavGroup
   /** A página ainda não existe: o item não aparece. A tarefa que cria a página tira o `soon`. */
   soon?: true
@@ -134,6 +139,22 @@ export const NAV: NavItem[] = [
     soon: true,
   },
   {
+    key: 'aiProviders',
+    href: '/ia/provedores',
+    labelKey: 'nav.aiProviders',
+    permission: 'ai_channels.agents_view',
+    modules: AI_MODULES,
+    group: 'ai',
+  },
+  {
+    key: 'aiKeys',
+    href: '/ia/chaves',
+    labelKey: 'nav.aiKeys',
+    adminOnly: true,
+    modules: AI_MODULES,
+    group: 'ai',
+  },
+  {
     key: 'settings',
     href: '/configuracoes',
     labelKey: 'nav.settings',
@@ -142,7 +163,7 @@ export const NAV: NavItem[] = [
   },
 ]
 
-type Gated = Pick<NavItem, 'permission' | 'module' | 'soon'>
+type Gated = Pick<NavItem, 'permission' | 'module' | 'modules' | 'adminOnly' | 'soon'>
 
 const asList = (p: NavItem['permission']): readonly PermissionKey[] =>
   p === undefined ? [] : typeof p === 'string' ? [p] : p
@@ -152,10 +173,13 @@ export function visibleNav<T extends Gated>(
   items: readonly T[],
   can: (key: PermissionKey) => boolean,
   has: (module: ModuleKey) => boolean,
+  isAdmin = false,
 ): T[] {
   return items.filter((item) => {
     if (item.soon) return false
     if (item.module && !has(item.module)) return false
+    if (item.modules && !item.modules.some(has)) return false
+    if (item.adminOnly && !isAdmin) return false
     const needed = asList(item.permission)
     return needed.length === 0 || needed.some(can)
   })
@@ -168,5 +192,5 @@ export function neededPermissions(items: readonly Gated[]): PermissionKey[] {
 
 /** Módulos que o menu consulta (sem repetir). */
 export function neededModules(items: readonly Gated[]): ModuleKey[] {
-  return [...new Set(items.flatMap((i) => (i.module ? [i.module] : [])))]
+  return [...new Set(items.flatMap((i) => [...(i.module ? [i.module] : []), ...(i.modules ?? [])]))]
 }

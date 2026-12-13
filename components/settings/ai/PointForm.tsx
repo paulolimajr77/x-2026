@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import type { AiActionResult, AiPoint, AiProvider } from '@/lib/ai/catalog'
+import type { AiActionResult, AiProvider } from '@/lib/ai/catalog'
+import type { AiPoint } from '@/lib/ai/points'
 
 export function PointForm({
   prefix,

@@ -13,6 +13,7 @@ import { getActiveOrg, getMyPermissions, getUserOrgs, hasModule } from '@/lib/au
 import { displayName } from '@/lib/display-name'
 import { NONCE_HEADER } from '@/lib/security/headers'
 import { NAV, neededModules, neededPermissions, visibleNav } from '@/lib/nav'
+import { isClinicAdmin } from '@/lib/roles/admin'
 import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
 import { loadClinicCity, loadMyProfileName, loadMyRoleName } from '@/lib/tenancy/shell-data'
 
@@ -30,19 +31,30 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // As permissões vêm numa consulta só (my_permissions); o menu não pergunta chave por chave.
   const moduleKeys = neededModules(NAV)
   const db = await createSupabaseServerClient()
-  const [grants, moduleResults, t, roleName, profileName, city, appearance, cookieStore, h] =
-    await Promise.all([
-      getMyPermissions(),
-      Promise.all(moduleKeys.map((m) => hasModule(m))),
-      getTranslations(),
-      // Do próprio vínculo, na clínica ativa conferida no servidor.
-      loadMyRoleName(db, org.id, user.id),
-      loadMyProfileName(db, org.id, user.id),
-      loadClinicCity(db, org.id),
-      loadAppearance(db, org.id),
-      cookies(),
-      headers(),
-    ])
+  const [
+    grants,
+    moduleResults,
+    t,
+    roleName,
+    profileName,
+    city,
+    appearance,
+    cookieStore,
+    h,
+    isAdmin,
+  ] = await Promise.all([
+    getMyPermissions(),
+    Promise.all(moduleKeys.map((m) => hasModule(m))),
+    getTranslations(),
+    // Do próprio vínculo, na clínica ativa conferida no servidor.
+    loadMyRoleName(db, org.id, user.id),
+    loadMyProfileName(db, org.id, user.id),
+    loadClinicCity(db, org.id),
+    loadAppearance(db, org.id),
+    cookies(),
+    headers(),
+    isClinicAdmin(db, org.id),
+  ])
   // Aparência da clínica ativa; o tema que a pessoa escolheu neste navegador vale por cima.
   const look = rootAppearance(appearance, cookieStore.get(THEME_COOKIE)?.value)
   const allowed = new Set(neededPermissions(NAV).filter(menuCan(grants)))
@@ -52,6 +64,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     NAV,
     (k) => allowed.has(k),
     (m) => m === 'base' || enabled.has(m),
+    isAdmin,
   ).map((i) => ({
     key: i.key,
     href: i.href,

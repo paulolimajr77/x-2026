@@ -342,7 +342,9 @@
     "flows": "Follow-up",
     "knowledge": "Conhecimento",
     "channels": "Canais",
-    "settings": "Configurações"
+    "settings": "Configurações",
+    "aiProviders": "Provedores de IA",
+    "aiKeys": "Chaves de acesso"
   },
   "shell": {
     "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
@@ -3921,7 +3923,7 @@
     },
     "aiPointReset": {
       "title": "Voltar ao padrão?",
-      "text": "{point} deixa de usar o modelo escolhido pela clínica e volta ao padrão da plataforma.",
+      "text": "{point} deixa de usar o modelo escolhido neste uso e volta ao padrão.",
       "yes": "Voltar ao padrão"
     },
     "aiDefaultRemove": {
@@ -3988,6 +3990,21 @@
       "title": "Deixar de exigir assinatura?",
       "text": "O servidor «{name}» volta a aceitar mensagens sem assinatura, de todos os números conectados a ele. Fica menos protegido contra mensagem falsa.",
       "yes": "Deixar de exigir"
+    },
+    "aiOrgDefaultRemove": {
+      "title": "Remover o modelo padrão?",
+      "text": "Os usos sem escolha própria deixam de usar as chaves da clínica.",
+      "yes": "Remover padrão"
+    },
+    "aiCredentialOff": {
+      "title": "Desativar chave",
+      "text": "A chave \"{name}\" continua salva, mas deixa de ser usada.",
+      "yes": "Desativar"
+    },
+    "aiCredentialDelete": {
+      "title": "Excluir chave",
+      "text": "A chave \"{name}\" será apagada. Para voltar a usar, será preciso digitar de novo.",
+      "yes": "Excluir"
     }
   },
   "statusReasons": {
@@ -4058,12 +4075,8 @@
     }
   },
   "aiSettings": {
-    "title": "Inteligência artificial",
-    "subtitle": "Chaves dos provedores e o modelo usado em cada função.",
-    "keysTitle": "Chaves próprias",
-    "keysHint": "Opcional. Depois de salva, a chave nunca volta a aparecer: só os 4 últimos caracteres.",
-    "pointsTitle": "Modelo de cada uso",
-    "pointsHint": "Sem escolha própria, vale o padrão da plataforma.",
+    "title": "Provedores de IA",
+    "subtitle": "A clínica usa IA em {count} lugares. Aqui você vê qual modelo responde em cada um e troca, se quiser.",
     "providers": {
       "anthropic": "Anthropic",
       "openai": "OpenAI",
@@ -4073,14 +4086,22 @@
       "custom": "Próprio compatível com OpenAI"
     },
     "points": {
-      "attendance": "Atendimento",
-      "followup": "Follow-up",
+      "agent_turn": "Responder o paciente",
+      "agent_preview": "Testar resposta",
+      "followup_turn": "Escrever o follow-up",
+      "conversation_classify": "Classificar a conversa",
+      "memory_summarize": "Resumir para a memória",
+      "kb_index": "Indexar a base de conhecimento",
+      "kb_search": "Pesquisar na base de conhecimento",
+      "audio_transcribe": "Ouvir áudios",
+      "image_describe": "Ver imagens",
+      "improve_judge": "Avaliar as respostas",
+      "improve_distill": "Tirar lições",
       "assistant": "Assistente interno",
-      "records": "Prontuário",
-      "classifier": "Classificação de conversas",
-      "embeddings": "Base de conhecimento"
+      "records_draft": "Rascunho de prontuário",
+      "records_transcribe": "Ditado do prontuário"
     },
-    "destination": "O texto vai para: {country}",
+    "destination": "Para onde o texto vai: {country} ({provider})",
     "countryUndeclared": "não declarado",
     "apiKey": "Chave da API",
     "apiKeyPlaceholder": "Cole a chave da API",
@@ -4094,16 +4115,11 @@
     "tested": "Chave aceita pelo provedor.",
     "on": "Ligada",
     "off": "Desligada",
-    "turnOn": "Ligar",
-    "turnOff": "Desligar",
+    "turnOn": "Ativar",
+    "turnOff": "Desativar",
     "delete": "Excluir",
     "pointProvider": "Provedor",
     "pointModel": "Modelo",
-    "reset": "Voltar ao padrão",
-    "usingOwn": "Chave própria",
-    "usingPlatform": "Padrão da plataforma",
-    "notConfigured": "Ainda não configurado",
-    "noOwnKey": "Para escolher o modelo, ligue antes uma chave própria.",
     "errors": {
       "forbidden": "Você não tem permissão para isto.",
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
@@ -4123,6 +4139,138 @@
       "testLimit": "Muitos testes em uma hora. Tente mais tarde.",
       "encryptionKey": "A cifra das chaves não está disponível no servidor. Fale com o suporte.",
       "generic": "Não foi possível concluir agora. Tente novamente."
+    },
+    "breadcrumb": "Inteligência",
+    "pointHints": {
+      "agent_turn": "A resposta que o agente envia na conversa.",
+      "agent_preview": "Quando você experimenta o agente antes de publicar.",
+      "followup_turn": "A mensagem para quem parou de responder.",
+      "conversation_classify": "Ler o clima da conversa e a resposta ao follow-up.",
+      "memory_summarize": "O resumo que o agente guarda para a próxima conversa.",
+      "kb_index": "Preparar os textos da clínica para a busca.",
+      "kb_search": "Achar a informação certa para responder.",
+      "audio_transcribe": "Passar para texto os áudios que o paciente envia.",
+      "image_describe": "Entender as imagens que o paciente envia.",
+      "improve_judge": "Dar nota às respostas do agente.",
+      "improve_distill": "Transformar as avaliações em orientações.",
+      "assistant": "Ajudar a equipe no sistema.",
+      "records_draft": "Rascunho que o profissional revisa antes de salvar.",
+      "records_transcribe": "Passar para texto o que o profissional dita."
+    },
+    "roles": {
+      "attend": {
+        "title": "Atender o paciente",
+        "hint": "Falar com o paciente: responder, testar e retomar a conversa."
+      },
+      "understand": {
+        "title": "Entender a conversa",
+        "hint": "Ler o clima, a resposta ao follow-up e resumir para a memória."
+      },
+      "memory": {
+        "title": "Lembrar e procurar",
+        "hint": "Procurar na base de conhecimento da clínica."
+      },
+      "media": {
+        "title": "Ver e ouvir",
+        "hint": "Ouvir áudios e ver imagens que o paciente envia."
+      },
+      "improve": {
+        "title": "Melhorar e testar",
+        "hint": "Avaliar as respostas e tirar lições delas."
+      },
+      "team": {
+        "title": "Equipe da clínica",
+        "hint": "Assistente interno e rascunhos de prontuário."
+      }
+    },
+    "origin": {
+      "point": "escolhido neste uso",
+      "orgDefault": "padrão da clínica",
+      "included": "IA incluída",
+      "includedByPlatform": "IA incluída (escolhido pela plataforma)",
+      "attention": "sem modelo: precisa de atenção",
+      "moduleOff": "módulo desligado"
+    },
+    "group": {
+      "using": "Usando:",
+      "now": "Agora",
+      "withOwnKeys": "Com as suas chaves",
+      "keyOf": "Chave de {point}",
+      "modelOf": "Modelo de {point}",
+      "advanced": "Configuração avançada ({count, plural, one {# uso} other {# usos}})",
+      "hideAdvanced": "Ocultar configuração avançada ({count, plural, one {# uso} other {# usos}})",
+      "reset": "{count, plural, one {Voltar ao padrão em # uso} other {Voltar ao padrão nos # usos}}",
+      "moduleOff": "Ligue o módulo {module}.",
+      "attention": "{count, plural, one {# uso sem modelo: precisa de atenção.} other {# usos sem modelo: precisam de atenção.}}",
+      "afterQuota": {
+        "memory": "Depois da cota, a pesquisa fica sem modelo. Escolha um modelo especialista.",
+        "media": "Depois da cota, os áudios ficam sem modelo e a conversa passa para uma pessoa.",
+        "other": "Depois da cota, este uso fica sem modelo. Escolha um modelo especialista."
+      }
+    },
+    "included": {
+      "title": "IA incluída no plano",
+      "inUse": "Em uso agora",
+      "hint": "Fornecida pela Clinic-AI. Não precisa de chave sua.",
+      "allowance": "Cota do mês",
+      "afterQuota": "Acabada a cota do mês, passam a ser usadas as chaves da clínica. Sem chave, a conversa passa para uma pessoa.",
+      "none": "Sua clínica ainda não tem IA incluída configurada."
+    },
+    "default": {
+      "title": "Modelo padrão",
+      "fromOwnKeys": "Das chaves da clínica",
+      "scope": "Vale em {count} de {total} usos: os que não têm escolha própria. Mudar aqui muda todos de uma vez.",
+      "key": "Chave",
+      "none": "Sem padrão",
+      "noKeys": "Adicione uma chave em Chaves de acesso para escolher o modelo.",
+      "save": "Salvar padrão"
+    },
+    "ownFirst": {
+      "title": "Usar as chaves da clínica antes da IA incluída",
+      "hint": "Para quem tem contrato de dados próprio com o provedor."
+    },
+    "specialists": {
+      "title": "{count, plural, one {# uso especialista não segue o modelo padrão} other {# usos especialistas não seguem o modelo padrão}}",
+      "missing": "{count, plural, one {Com as suas chaves, # ainda não tem modelo: escolha nele.} other {Com as suas chaves, # ainda não têm modelo: escolha em cada um.}}"
+    },
+    "picker": {
+      "choose": "Escolher modelo",
+      "chooseKey": "Escolher chave",
+      "search": "Procurar modelo",
+      "models": "Modelos",
+      "use": "Usar «{model}»",
+      "count": "{shown} de {total} modelos da «{key}».",
+      "specialistHint": "A lista mostra só os modelos que servem para este uso.",
+      "showAll": "Mostrar todos os modelos"
+    },
+    "keysPage": {
+      "title": "Chaves de acesso",
+      "subtitle": "As chaves da própria clínica nos provedores de IA. Ficam guardadas cifradas e só mostram o final.",
+      "add": "Adicionar credencial",
+      "addHint": "A chave é guardada cifrada. Depois de salva, só aparecem os 4 últimos caracteres.",
+      "empty": "Nenhuma chave cadastrada.",
+      "name": "Nome",
+      "nameHint": "É o nome que aparece nas escolhas de modelo.",
+      "saveAndTest": "Salvar e testar",
+      "saveHint": "Ao salvar, testamos a chave e trazemos a lista de modelos.",
+      "models": "Modelos",
+      "usedBy": "Em uso por",
+      "inUse": "Não pode ser excluída enquanto estiver em uso:",
+      "seeProviders": "Ver nos Provedores",
+      "defaultUse": "Modelo padrão ({count, plural, one {# uso} other {# usos}})",
+      "state": {
+        "ok": "Validada",
+        "off": "Inativa",
+        "untested": "Por testar",
+        "invalid_key": "Recusada",
+        "unreachable": "Sem resposta",
+        "blocked": "Endereço recusado"
+      },
+      "problem": {
+        "invalid_key": "O provedor recusou a chave. Confira se foi copiada inteira ou se ainda existe na conta.",
+        "unreachable": "Não foi possível falar com o provedor no último teste. Teste de novo.",
+        "blocked": "O endereço do provedor foi recusado. Use um endereço https público."
+      }
     }
   },
   "adminAi": {

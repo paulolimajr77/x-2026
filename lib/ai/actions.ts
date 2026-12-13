@@ -33,7 +33,8 @@ const model = z.string('invalidModel').trim()
 
 function finish(error: { code?: string; message: string } | null, orgId: string): AiActionResult {
   if (!error) {
-    revalidatePath('/configuracoes/ia')
+    revalidatePath('/ia/provedores')
+    revalidatePath('/ia/chaves')
     return { ok: true }
   }
   const key = aiDbErrorKey(error)
