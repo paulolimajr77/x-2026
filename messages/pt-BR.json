@@ -525,7 +525,14 @@
       "emailTaken": "Já existe uma conta com esse e-mail. Conferimos antes de criar.",
       "create": "Criar clínica",
       "aiSection": "Inteligência artificial",
-      "maxChannelsHelp": "De 1 a 50. Quantos números de WhatsApp o plano permite."
+      "maxChannelsHelp": "De 1 a 50. Quantos números de WhatsApp o plano permite.",
+      "aiKeyTitle": "IA incluída",
+      "aiKeyOptional": "Opcional",
+      "aiKeyHint": "Uma chave nossa só desta clínica. Ela nunca a vê.",
+      "aiKeyName": "Nome da chave",
+      "aiKeyValidated": "Validada: {count, plural, one {# modelo} other {# modelos}}",
+      "aiKeyModel": "Modelo padrão",
+      "aiKeyModelHint": "A lista aparece depois de Testar."
     },
     "detail": {
       "data": "Dados",
@@ -535,7 +542,7 @@
       "inviteTitle": "Convidar o primeiro administrador",
       "invite": "Enviar convite",
       "inviteSent": "Convite enviado.",
-      "aiTitle": "Inteligência artificial",
+      "aiTitle": "Cota do mês",
       "aiAllowance": "Cota de IA por mês (US$)",
       "aiAllowanceHelp": "Sempre em dólar, para a clínica toda. Zera todo mês e não acumula. Vazio: sem cota. Se a clínica usar a própria chave ou a assinatura do ChatGPT, a cota fica parada e só entra se a conta dela falhar.",
       "aiAllowanceCurrent": "Cota atual: {value}",
@@ -602,7 +609,10 @@
       "invalidMaxUsers": "Informe um número inteiro de 1 a 500.",
       "belowCurrentUsage": "O limite não pode ficar abaixo do que já está em uso. Antes, inative alguém da equipe ou desligue um número.",
       "invalidMaxChannels": "Informe um número inteiro de 1 a 50.",
-      "notSaved": "Não foi possível salvar. Confira a conexão e tente de novo; se continuar, atualize a página."
+      "notSaved": "Não foi possível salvar. Confira a conexão e tente de novo; se continuar, atualize a página.",
+      "aiKeyNotSaved": "Clínica criada, mas a chave da IA incluída não foi gravada: adicione em IA incluída, nesta ficha.",
+      "aiKeyNotValidated": "A chave da IA incluída foi gravada, mas o teste falhou: teste de novo em IA incluída, nesta ficha.",
+      "aiModelNotSaved": "O modelo padrão da IA incluída não ficou definido: escolha em IA incluída, nesta ficha."
     },
     "platform": "Plataforma",
     "operation": "Operação",
@@ -639,7 +649,6 @@
     "rooms": "Salas",
     "hours": "Horários e feriados",
     "payments": "Formas de pagamento",
-    "ai": "Inteligência artificial",
     "appearance": "Aparência",
     "import": "Importar dados",
     "openMenu": "Menu de configurações",
@@ -3931,11 +3940,6 @@
       "text": "As clínicas sem modelo próprio em {point} deixam de ter o padrão da plataforma.",
       "yes": "Remover padrão"
     },
-    "aiKeyOff": {
-      "title": "Desligar chave",
-      "text": "A chave de {name} continua salva, mas deixa de ser usada.",
-      "yes": "Desligar"
-    },
     "aiKeyDelete": {
       "title": "Excluir chave",
       "text": "A chave de {name} será apagada. Para voltar a usar, será preciso digitar de novo.",
@@ -4005,6 +4009,16 @@
       "title": "Excluir chave",
       "text": "A chave \"{name}\" será apagada. Para voltar a usar, será preciso digitar de novo.",
       "yes": "Excluir"
+    },
+    "aiIncludedDefaultRemove": {
+      "title": "Remover o modelo padrão?",
+      "text": "Os usos sem escolha própria ficam sem modelo na IA incluída.",
+      "yes": "Remover padrão"
+    },
+    "aiKeyOff": {
+      "title": "Desligar chave",
+      "text": "A chave de {name} continua salva, mas deixa de ser usada.",
+      "yes": "Desligar"
     }
   },
   "statusReasons": {
@@ -4105,16 +4119,11 @@
     "countryUndeclared": "não declarado",
     "apiKey": "Chave da API",
     "apiKeyPlaceholder": "Cole a chave da API",
-    "replaceKey": "Substituir",
-    "keepKey": "Manter a chave atual",
     "baseUrl": "Endereço do provedor",
     "terms": "Confirmo que a clínica tem um contrato com este provedor que permite tratar dados de pacientes (texto provisório).",
     "save": "Salvar",
-    "saved": "Salvo.",
     "test": "Testar",
     "tested": "Chave aceita pelo provedor.",
-    "on": "Ligada",
-    "off": "Desligada",
     "turnOn": "Ativar",
     "turnOff": "Desativar",
     "delete": "Excluir",
@@ -4189,7 +4198,8 @@
       "included": "IA incluída",
       "includedByPlatform": "IA incluída (escolhido pela plataforma)",
       "attention": "sem modelo: precisa de atenção",
-      "moduleOff": "módulo desligado"
+      "moduleOff": "módulo desligado",
+      "platformDefault": "padrão da plataforma para a clínica"
     },
     "group": {
       "using": "Usando:",
@@ -4206,7 +4216,9 @@
         "memory": "Depois da cota, a pesquisa fica sem modelo. Escolha um modelo especialista.",
         "media": "Depois da cota, os áudios ficam sem modelo e a conversa passa para uma pessoa.",
         "other": "Depois da cota, este uso fica sem modelo. Escolha um modelo especialista."
-      }
+      },
+      "origin": "Origem",
+      "keyAndModel": "Chave e modelo"
     },
     "included": {
       "title": "IA incluída no plano",
@@ -4223,7 +4235,8 @@
       "key": "Chave",
       "none": "Sem padrão",
       "noKeys": "Adicione uma chave em Chaves de acesso para escolher o modelo.",
-      "save": "Salvar padrão"
+      "save": "Salvar padrão",
+      "noKeysIncluded": "Adicione uma chave nesta página para escolher o modelo."
     },
     "ownFirst": {
       "title": "Usar as chaves da clínica antes da IA incluída",
@@ -4274,14 +4287,25 @@
     }
   },
   "adminAi": {
-    "nav": "IA",
-    "title": "IA da plataforma",
-    "description": "Chaves e modelos padrão usados pelas clínicas sem chave própria. As chaves ficam cifradas e nunca são exibidas por inteiro.",
-    "ptNotice": "Para clínica de Portugal, use um provedor com contrato de tratamento de dados, sem treino com os dados e, de preferência, com processamento na União Europeia.",
-    "keysTitle": "Chaves da plataforma",
-    "defaultsTitle": "Modelo padrão por uso",
-    "defaultsHint": "Sem provedor, o uso fica sem padrão.",
-    "noDefault": "Sem padrão",
+    "nav": "IA das clínicas",
+    "title": "IA das clínicas",
+    "description": "A IA incluída de cada clínica. Não há chave global: cada uma tem a sua.",
+    "list": {
+      "clinic": "Clínica",
+      "key": "Chave",
+      "ok": "Validada",
+      "notValidated": "Não validada",
+      "none": "Sem IA incluída"
+    },
+    "included": {
+      "title": "IA incluída",
+      "notice": "Estas chaves são <b>nossas, só desta clínica</b>. A clínica vê o provedor, o modelo e a cota. <b>Nunca vê a chave.</b>",
+      "keys": "Chaves nossas desta clínica",
+      "defaultScope": "Vale em {count} de {total} usos quando esta clínica usa a IA incluída.",
+      "specialists": "Usos especialistas",
+      "specialistsHint": "Não seguem o modelo padrão: cada um precisa do seu.",
+      "knowledge": "Busca na base (indexar e buscar)"
+    },
     "tested": "Chave aceita pelo provedor.",
     "sourceEnv": "Origem: arquivo do servidor"
   },

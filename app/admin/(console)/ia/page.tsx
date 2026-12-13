@@ -1,29 +1,91 @@
-import { AiSettingsForm } from '@/components/admin/ai-settings-form'
+import { getTranslations } from 'next-intl/server'
+import Link from 'next/link'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { listPlatformAiClinics } from '@/lib/admin/data'
 import { requirePlatformAdmin } from '@/lib/admin/guard'
-import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { ADMIN_LOCALE } from '@/lib/admin/locale'
+import type { AiProvider } from '@/lib/ai/catalog'
+import { AI_CURRENCY_SYMBOL } from '@/lib/ai/currency'
+import { centsToInput } from '@/lib/money'
 
-// A tela só recebe o FINAL de cada chave: o texto cifrado não sai das funções platform_get_*.
+// A IA incluída de cada clínica. Não há chave global: cada uma tem a sua, na ficha dela.
 export default async function AdminAiPage() {
   await requirePlatformAdmin()
-  const db = await createSupabaseServerClient()
-  const [keys, defaults] = await Promise.all([
-    db.rpc('platform_get_ai_settings'),
-    db.rpc('platform_get_ai_point_defaults'),
+  const clinics = await listPlatformAiClinics()
+  const [t, tAdmin, tAi] = await Promise.all([
+    getTranslations({ locale: ADMIN_LOCALE, namespace: 'adminAi' }),
+    getTranslations({ locale: ADMIN_LOCALE, namespace: 'admin' }),
+    getTranslations({ locale: ADMIN_LOCALE, namespace: 'aiSettings' }),
   ])
-  const error = keys.error ?? defaults.error
-  if (error) {
-    if (error.message === 'platform_admin_required') await requirePlatformAdmin()
-    throw new Error(`Admin: falha ao ler a IA da plataforma: ${error.message}`)
-  }
 
   return (
-    <AiSettingsForm
-      keys={Object.fromEntries(
-        (keys.data ?? []).map((k) => [k.provider, { last4: k.key_last4, baseUrl: k.base_url }]),
-      )}
-      defaults={Object.fromEntries((defaults.data ?? []).map((d) => [d.point, d]))}
-      // Reserva do arquivo do servidor: à tela vai só se existe, nunca a chave.
-      openaiFromEnv={Boolean(process.env.OPENAI_API_KEY)}
-    />
+    <>
+      <PageHeader
+        breadcrumb={`${tAdmin('platform')} / ${t('title')}`}
+        title={t('title')}
+        subtitle={t('description')}
+      />
+      <Card className="gap-0 py-0">
+        {clinics.length === 0 ? (
+          <p className="p-[18px] text-muted-foreground">{tAdmin('list.empty')}</p>
+        ) : (
+          <Table className="table-cards" data-testid="ai-clinics-table">
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('list.clinic')}</TableHead>
+                <TableHead>{tAi('pointProvider')}</TableHead>
+                <TableHead>{tAi('pointModel')}</TableHead>
+                <TableHead>{t('list.key')}</TableHead>
+                <TableHead>{tAi('included.allowance')}</TableHead>
+                <TableHead>{tAdmin('list.actions')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {clinics.map((c) => (
+                <TableRow key={c.organization_id}>
+                  <TableCell data-label={t('list.clinic')} className="whitespace-normal">
+                    <strong className="break-words">{c.name}</strong>
+                  </TableCell>
+                  <TableCell data-label={tAi('pointProvider')}>
+                    {c.provider ? tAi(`providers.${c.provider as AiProvider}`) : '—'}
+                  </TableCell>
+                  <TableCell data-label={tAi('pointModel')} className="whitespace-normal">
+                    <span className="break-all">{c.model ?? '—'}</span>
+                  </TableCell>
+                  <TableCell data-label={t('list.key')}>
+                    <Badge variant={!c.provider ? 'neutral' : c.validated ? 'ok' : 'warn'}>
+                      {t(!c.provider ? 'list.none' : c.validated ? 'list.ok' : 'list.notValidated')}
+                    </Badge>
+                  </TableCell>
+                  <TableCell data-label={tAi('included.allowance')}>
+                    {c.allowance_usd_cents === null
+                      ? '—'
+                      : `${AI_CURRENCY_SYMBOL} ${centsToInput(c.allowance_usd_cents)}`}
+                  </TableCell>
+                  <TableCell data-label={tAdmin('list.actions')}>
+                    <Button asChild variant="outline" className="min-h-11">
+                      <Link href={`/admin/clinics/${c.organization_id}#ia-incluida`}>
+                        {tAdmin('list.open')}
+                      </Link>
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Card>
+    </>
   )
 }

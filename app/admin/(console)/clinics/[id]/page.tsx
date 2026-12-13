@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 import { CURRENCY_SYMBOL, MEMBER_STATUS_BADGE } from '@/components/admin/clinic-format'
 import { AdminActionForm } from '@/components/admin/AdminActionForm'
+import { IncludedAi } from '@/components/admin/IncludedAi'
+import { includedAiView } from '@/components/admin/included-ai-view'
 import { InviteAdminForm } from '@/components/admin/invite-admin-form'
 import { MaxUsersField } from '@/components/admin/MaxUsersField'
 import { ModuleToggle } from '@/components/admin/ModuleToggle'
@@ -30,6 +32,8 @@ import {
   getClinicUsage,
   listMembers,
   listModules,
+  listPlatformAiChoices,
+  listPlatformAiKeys,
 } from '@/lib/admin/data'
 import { ADMIN_LOCALE } from '@/lib/admin/locale'
 import { AI_CURRENCY_SYMBOL } from '@/lib/ai/currency'
@@ -46,6 +50,9 @@ const ADMIN_ERRORS = [
   'invalidEmail',
   'invalidAllowance',
   'aiNotSaved',
+  'aiKeyNotSaved',
+  'aiKeyNotValidated',
+  'aiModelNotSaved',
   'userExists',
   'rateLimited',
   'emailNotConfigured',
@@ -68,13 +75,16 @@ export default async function ClinicDetailPage({
   const t = await getTranslations({ locale: ADMIN_LOCALE, namespace: 'admin' })
   const clinic = await getClinic(id)
   if (!clinic) notFound()
-  const [modules, members, usage, allowance, channels] = await Promise.all([
+  const [modules, members, usage, allowance, channels, aiKeys, aiChoices] = await Promise.all([
     listModules(id),
     listMembers(id),
     getClinicUsage(id),
     getAiAllowance(id),
     getChannelUsage(id),
+    listPlatformAiKeys(id),
+    listPlatformAiChoices(id),
   ])
+  const enabledModules = new Set(modules.filter((m) => m.enabled).map((m) => m.module_key))
   // A criação pode falhar em mais de um passo (IA e convite): cada um vira um aviso.
   const errors = [sp.erro ?? []].flat().filter((key) => ADMIN_ERRORS.includes(key))
   const symbol = CURRENCY_SYMBOL[clinic.currency]
@@ -132,45 +142,6 @@ export default async function ClinicDetailPage({
         </Card>
 
         <div className="flex min-w-0 flex-col gap-4">
-          {/* Uma cota só para a clínica toda, sempre em dólar (a moeda da clínica não entra). */}
-          <Card role="region" aria-labelledby="sec-ai">
-            <CardContent className="flex flex-col gap-3">
-              <h2 id="sec-ai" className="text-[1.1em] font-semibold">
-                {t('detail.aiTitle')}
-              </h2>
-              <AdminActionForm
-                action={setAiAllowance.bind(null, id)}
-                className="flex flex-col items-start gap-3"
-                data-testid="ai-allowance-form"
-              >
-                <Field>
-                  <FieldLabel htmlFor="ai-allowance">{t('detail.aiAllowance')}</FieldLabel>
-                  <Input
-                    // Remonta quando o valor salvo muda, para refletir o banco.
-                    key={String(allowance)}
-                    id="ai-allowance"
-                    name="aiAllowance"
-                    inputMode="decimal"
-                    aria-describedby="ai-allowance-help"
-                    defaultValue={allowance === null ? '' : centsToInput(allowance)}
-                    className="max-w-40"
-                  />
-                  <FieldDescription id="ai-allowance-help">
-                    {t('detail.aiAllowanceHelp')}
-                  </FieldDescription>
-                </Field>
-                <p className="font-semibold" data-testid="ai-allowance-current">
-                  {allowance === null
-                    ? t('detail.aiAllowanceNone')
-                    : t('detail.aiAllowanceCurrent', {
-                        value: `${centsToInput(allowance)} ${AI_CURRENCY_SYMBOL}`,
-                      })}
-                </p>
-                <Button type="submit">{t('detail.save')}</Button>
-              </AdminActionForm>
-            </CardContent>
-          </Card>
-
           <Card role="region" aria-labelledby="sec-users">
             <CardContent className="flex flex-col gap-3">
               <h2 id="sec-users" className="text-[1.1em] font-semibold">
@@ -276,6 +247,51 @@ export default async function ClinicDetailPage({
           </div>
         )}
       </Card>
+
+      <IncludedAi
+        orgId={id}
+        view={includedAiView(aiKeys, aiChoices, enabledModules)}
+        allowance={
+          // Uma cota só para a clínica toda, sempre em dólar (a moeda da clínica não entra).
+          <Card className="min-w-0" role="region" aria-labelledby="sec-ai">
+            <CardContent className="flex flex-col gap-3">
+              <h3 id="sec-ai" className="text-[1.1em] font-semibold">
+                {t('detail.aiTitle')}
+              </h3>
+              <AdminActionForm
+                action={setAiAllowance.bind(null, id)}
+                className="flex flex-col items-start gap-3"
+                data-testid="ai-allowance-form"
+              >
+                <Field>
+                  <FieldLabel htmlFor="ai-allowance">{t('detail.aiAllowance')}</FieldLabel>
+                  <Input
+                    // Remonta quando o valor salvo muda, para refletir o banco.
+                    key={String(allowance)}
+                    id="ai-allowance"
+                    name="aiAllowance"
+                    inputMode="decimal"
+                    aria-describedby="ai-allowance-help"
+                    defaultValue={allowance === null ? '' : centsToInput(allowance)}
+                    className="max-w-40"
+                  />
+                  <FieldDescription id="ai-allowance-help">
+                    {t('detail.aiAllowanceHelp')}
+                  </FieldDescription>
+                </Field>
+                <p className="font-semibold" data-testid="ai-allowance-current">
+                  {allowance === null
+                    ? t('detail.aiAllowanceNone')
+                    : t('detail.aiAllowanceCurrent', {
+                        value: `${centsToInput(allowance)} ${AI_CURRENCY_SYMBOL}`,
+                      })}
+                </p>
+                <Button type="submit">{t('detail.save')}</Button>
+              </AdminActionForm>
+            </CardContent>
+          </Card>
+        }
+      />
     </>
   )
 }

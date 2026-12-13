@@ -3,6 +3,7 @@ import { Plus, TriangleAlert } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useActionState, useId, useState } from 'react'
 import { MaxUsersField } from '@/components/admin/MaxUsersField'
+import { NewClinicAiKey } from '@/components/admin/new-clinic-ai'
 import { keepValues } from '@/components/forms/keep-values'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { Alert, AlertTitle } from '@/components/ui/alert'
@@ -182,13 +183,16 @@ export function NewClinicPanel() {
               ))}
             </div>
             {aiModules.length > 0 ? (
-              <Row
-                label={t('detail.aiAllowance')}
-                help={t('detail.aiAllowanceHelp')}
-                error={badAllowance ? t('errors.invalidAllowance') : undefined}
-              >
-                {(aria) => <Input {...aria} name="aiAllowance" inputMode="decimal" />}
-              </Row>
+              <>
+                <NewClinicAiKey />
+                <Row
+                  label={t('detail.aiAllowance')}
+                  help={t('detail.aiAllowanceHelp')}
+                  error={badAllowance ? t('errors.invalidAllowance') : undefined}
+                >
+                  {(aria) => <Input {...aria} name="aiAllowance" inputMode="decimal" />}
+                </Row>
+              </>
             ) : null}
           </FieldSet>
           {state.error && !emailTaken && !badAllowance ? (
