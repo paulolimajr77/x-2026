@@ -186,6 +186,9 @@ export function IncludedAi({
         <LockIcon aria-hidden="true" />
         <span>{t.rich('notice', { b: (chunks) => <strong>{chunks}</strong> })}</span>
       </Alert>
+      <Alert role="note">
+        <span>{t('ptNotice')}</span>
+      </Alert>
       <div className="grid items-start gap-4 desk:grid-cols-2">
         <Card className="min-w-0" data-testid="ai-included-keys">
           <CardContent className="flex flex-col gap-3">

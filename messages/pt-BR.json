@@ -4304,7 +4304,8 @@
       "defaultScope": "Vale em {count} de {total} usos quando esta clínica usa a IA incluída.",
       "specialists": "Usos especialistas",
       "specialistsHint": "Não seguem o modelo padrão: cada um precisa do seu.",
-      "knowledge": "Busca na base (indexar e buscar)"
+      "knowledge": "Busca na base (indexar e buscar)",
+      "ptNotice": "Para clínica de Portugal, use um provedor com contrato de tratamento de dados, sem treino com os dados e, de preferência, com processamento na União Europeia."
     },
     "tested": "Chave aceita pelo provedor.",
     "sourceEnv": "Origem: arquivo do servidor"
