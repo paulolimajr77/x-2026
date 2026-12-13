@@ -23,7 +23,7 @@ import {
   setAiCredentialEnabled,
   testAiCredential,
 } from '@/lib/ai/actions'
-import { AI_PROVIDERS, type AiActionResult, type AiProvider } from '@/lib/ai/catalog'
+import { AI_KEY_PAGE, AI_PROVIDERS, type AiActionResult, type AiProvider } from '@/lib/ai/catalog'
 import type { AiPoint } from '@/lib/ai/points'
 import { countryOf } from './view'
 
@@ -320,6 +320,7 @@ export function AddPanel({
               </NativeSelectOption>
             ))}
           </NativeSelect>
+          <p className="text-xs text-muted-foreground">{t('keysPage.providerHint')}</p>
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="ai-key-label">{t('keysPage.name')}</Label>
@@ -348,6 +349,17 @@ export function AddPanel({
             placeholder={t('apiKeyPlaceholder')}
             data-testid="ai-key-input"
           />
+          {AI_KEY_PAGE[provider] ? (
+            <a
+              href={AI_KEY_PAGE[provider]}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="self-start text-xs text-primary underline underline-offset-2"
+              data-testid="ai-key-where"
+            >
+              {t('keysPage.whereKey')}
+            </a>
+          ) : null}
         </div>
         <Alert variant="ai">
           <MapPinIcon aria-hidden="true" />

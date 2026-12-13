@@ -4248,6 +4248,8 @@
       "addHint": "A chave é guardada cifrada. Depois de guardada, só aparecem os 4 últimos caracteres.",
       "empty": "Ainda não há chaves.",
       "name": "Nome",
+      "providerHint": "OpenAI, Anthropic, Google, OpenRouter, DeepSeek ou um endereço próprio compatível.",
+      "whereKey": "Onde obter a chave",
       "nameHint": "É o nome que aparece nas escolhas de modelo.",
       "saveAndTest": "Guardar e testar",
       "saveHint": "Ao guardar, testamos a chave e trazemos a lista de modelos.",

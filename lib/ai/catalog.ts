@@ -23,6 +23,16 @@ export const AI_PROVIDER_COUNTRY: Record<AiProvider, 'US' | 'CN' | null> = {
   custom: null,
 }
 
+/** "Onde obter a chave": a página de chaves de API de cada provedor. */
+export const AI_KEY_PAGE: Record<AiProvider, string | null> = {
+  anthropic: 'https://console.anthropic.com/settings/keys',
+  openai: 'https://platform.openai.com/api-keys',
+  google: 'https://aistudio.google.com/apikey',
+  openrouter: 'https://openrouter.ai/keys',
+  deepseek: 'https://platform.deepseek.com/api_keys',
+  custom: null,
+}
+
 export const isModelId = (v: string): boolean => /^[A-Za-z0-9._:/-]{1,120}$/.test(v)
 
 // Contexto da cifra: o texto cifrado de um dono não abre na linha de outro.
