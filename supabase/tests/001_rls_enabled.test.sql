@@ -92,6 +92,7 @@ select is_empty(
 -- o isolamento entre clínicas dela e o que o envio grava na faturação estão no teste 290.
 -- ai_credentials e ai_point_models (2.6) ficam só com SELECT: quem grava são as funções de IA;
 -- o isolamento entre clínicas delas está nos testes 510 e 515 (ai_org_model_default, 2.6c).
+-- app.org_platform_ai_* (IA incluída, 2.6c): sem grant; o registro delas, sem nome nem endereço, no 515.
 -- app.sale_adjust_tokens (senha da troca, 1.10d) entra no teste de RLS do esquema app, sem grant.
 select is_empty(
   $$ select c.relname::text || ':' || p.priv

@@ -2,7 +2,7 @@
 -- (só a plataforma escreve) e "minhas chaves primeiro". Duas clínicas, A e B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(133);
+select plan(134);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -550,6 +550,11 @@ select is(pg_temp.val($$ select (count(*) > 0)::text from app.audit_log
 select is(pg_temp.val($$ select (count(*) > 0)::text from app.audit_log
     where organization_id = pg_temp.a() and entity like 'app.org_platform_ai%' $$),
   'true', 'as mudanças da plataforma ficam registradas na clínica');
+-- A clínica pode ler o próprio registro: nome e endereço da chave incluída não vão para lá.
+select is(pg_temp.val($$ select count(*)::text from app.audit_log l
+    where entity = 'app.org_platform_ai_credentials'
+      and (l::text like '%Incluída%' or l::text like '%plat.exemplo.com%') $$),
+  '0', 'o registro da clínica não guarda nome nem endereço da chave incluída');
 select is(pg_temp.val($$ select count(*)::text from app.audit_log l where l::text like '%CIFRADO%' $$),
   '0', 'nenhum texto cifrado vai ao registro');
 

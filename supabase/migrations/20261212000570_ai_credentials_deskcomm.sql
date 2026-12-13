@@ -796,8 +796,8 @@ begin
   perform app.log_event(
     p_org, case when v_exists then 'update' else 'insert' end, 'app.org_platform_ai_credentials',
     p_id::text, null,
-    jsonb_build_object('label', p_label, 'key_changed', p_ciphertext is not null,
-                       'base_url', p_base_url),
+    -- O registro é lido pela clínica: nome e endereço da chave incluída não entram.
+    jsonb_build_object('provider', p_provider, 'key_changed', p_ciphertext is not null),
     null
   );
   return p_id;
