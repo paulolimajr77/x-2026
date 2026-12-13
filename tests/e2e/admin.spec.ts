@@ -503,6 +503,8 @@ test('nova clínica com IA: cota inválida não cria nada; corrigida, nasce com 
         where o.slug = $1 and m.module_key = 'ai_agent'`,
       [slug],
     )
+  // Os módulos ficam na aba Visão geral.
+  await page.getByTestId('clinic-tab-overview').click()
   for (const enabled of [false, true]) {
     if (enabled) await mod.getByRole('checkbox').check()
     else {
