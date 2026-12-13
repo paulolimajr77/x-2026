@@ -12,8 +12,13 @@ import { Card, CardContent } from '@/components/ui/card'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Switch } from '@/components/ui/switch'
 import { centsToInput } from '@/lib/money'
-import { setAiDefaultModel, setAiOwnKeysFirst } from '@/lib/ai/actions'
-import type { AiProvider } from '@/lib/ai/catalog'
+import {
+  resetAiPointModel,
+  setAiDefaultModel,
+  setAiOwnKeysFirst,
+  setAiPointModel,
+} from '@/lib/ai/actions'
+import type { AiActionResult, AiProvider } from '@/lib/ai/catalog'
 import { AI_CURRENCY_SYMBOL } from '@/lib/ai/currency'
 import { AI_POINTS, AI_ROLES, POINTS } from '@/lib/ai/points'
 import { ModelPicker } from './ModelPicker'
@@ -89,16 +94,22 @@ function IncludedCard({
   )
 }
 
-function DefaultForm({
+export function DefaultForm({
   saved,
   credentials,
+  save: write,
+  included,
 }: {
   saved: Choice | null
   credentials: CredentialOption[]
+  save: (fd: FormData) => Promise<AiActionResult>
+  /** É o padrão da IA incluída (/admin): muda o texto de quem remove e de quem não tem chave. */
+  included?: boolean
 }) {
   const t = useTranslations('aiSettings')
-  const tConfirm = useTranslations('confirmations.aiOrgDefaultRemove')
-  const clinic = useRenderedClinic()
+  const tConfirm = useTranslations(
+    included ? 'confirmations.aiIncludedDefaultRemove' : 'confirmations.aiOrgDefaultRemove',
+  )
   const [draft, setDraft] = useState<Choice>(saved ?? { credentialId: '', model: '' })
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -116,7 +127,7 @@ function DefaultForm({
       const fd = new FormData()
       fd.set('credentialId', draft.credentialId)
       fd.set('model', draft.model)
-      const result = await setAiDefaultModel(clinic, null, fd)
+      const result = await write(fd)
       if (!result.ok) setError(result.error ?? 'generic')
     })
   }
@@ -156,7 +167,9 @@ function DefaultForm({
         </div>
       </div>
       {credentials.length === 0 ? (
-        <p className="text-xs text-muted-foreground">{t('default.noKeys')}</p>
+        <p className="text-xs text-muted-foreground">
+          {t(included ? 'default.noKeysIncluded' : 'default.noKeys')}
+        </p>
       ) : null}
       {error ? <Alert variant="danger">{t(`errors.${error}` as never)}</Alert> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -243,6 +256,7 @@ export function ProvidersView({
                 key={`${orgDefault?.credentialId}:${orgDefault?.model}`}
                 saved={orgDefault}
                 credentials={credentials}
+                save={(fd) => setAiDefaultModel(clinic, null, fd)}
               />
             ) : (
               <p className="break-all">
@@ -292,6 +306,10 @@ export function ProvidersView({
               uses={group}
               credentials={credentials}
               canEdit={canEdit}
+              actions={{
+                setPoint: (fd) => setAiPointModel(clinic, null, fd),
+                resetPoint: (point) => resetAiPointModel(clinic, point),
+              }}
             />
           )
         })}

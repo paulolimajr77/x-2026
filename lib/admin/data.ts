@@ -75,3 +75,12 @@ export async function getChannelUsage(id: string): Promise<ClinicUsage> {
   const rows = await rpc<ClinicUsage[]>('platform_channel_usage', { p_org: id })
   return rows[0] ?? { used: 0, max: 0 }
 }
+
+type Rows<F extends Fn> = Database['public']['Functions'][F]['Returns']
+
+/** IA incluída: chaves (só o final, nunca o cifrado) e escolhas de UMA clínica. */
+export const listPlatformAiKeys = (id: string) =>
+  rpc<Rows<'platform_ai_credentials_of'>>('platform_ai_credentials_of', { p_org: id })
+export const listPlatformAiChoices = (id: string) =>
+  rpc<Rows<'platform_ai_choices_of'>>('platform_ai_choices_of', { p_org: id })
+export const listPlatformAiClinics = () => rpc<Rows<'platform_ai_clinics'>>('platform_ai_clinics')

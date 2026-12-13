@@ -4,15 +4,14 @@ import { ChevronDownIcon, ChevronUpIcon, LockIcon, TriangleAlertIcon } from 'luc
 import { useLocale, useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
-import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { resetAiPointModel, setAiPointModel } from '@/lib/ai/actions'
+import type { AiActionResult } from '@/lib/ai/catalog'
 import type { OriginLabel } from '@/lib/ai/choice'
-import { POINTS, providerServes, type AiRole } from '@/lib/ai/points'
+import { POINTS, providerServes, type AiPoint, type AiRole } from '@/lib/ai/points'
 import { ModelPicker } from './ModelPicker'
 import type { Choice, CredentialOption, UseView } from './view'
 
@@ -30,6 +29,16 @@ export function OriginBadge({ label }: { label: OriginLabel }) {
   return <Badge variant={BADGE[label]}>{t(label)}</Badge>
 }
 
+function IncludedOrigin({ use }: { use: UseView }) {
+  const t = useTranslations('aiSettings.origin')
+  if (use.label === 'attention') return <OriginBadge label="attention" />
+  return use.own?.fromPoint ? (
+    <OriginBadge label="point" />
+  ) : (
+    <Badge variant="neutral">{t('platformDefault')}</Badge>
+  )
+}
+
 /** Linhas de um uso ainda não gravadas; só as que mudaram. */
 type Drafts = Partial<Record<string, Choice>>
 
@@ -38,16 +47,23 @@ export function UseGroup({
   uses,
   credentials,
   canEdit,
+  actions,
+  included,
 }: {
   role: AiRole
   uses: UseView[]
   credentials: CredentialOption[]
   canEdit: boolean
+  actions: {
+    setPoint: (fd: FormData) => Promise<AiActionResult>
+    resetPoint: (point: AiPoint) => Promise<AiActionResult>
+  }
+  /** IA incluída (/admin): a coluna do meio é a origem da escolha da plataforma. */
+  included?: boolean
 }) {
   const t = useTranslations('aiSettings')
   const tModules = useTranslations('admin.modulesNames')
   const locale = useLocale()
-  const clinic = useRenderedClinic()
   const [open, setOpen] = useState(false)
   const [drafts, setDrafts] = useState<Drafts>({})
   const [error, setError] = useState<string | null>(null)
@@ -84,7 +100,7 @@ export function UseGroup({
         fd.set('point', point)
         fd.set('credentialId', draft.credentialId)
         fd.set('model', draft.model)
-        const result = await setAiPointModel(clinic, null, fd)
+        const result = await actions.setPoint(fd)
         if (!result.ok) return setError(result.error ?? 'generic')
       }
       setDrafts({})
@@ -96,7 +112,7 @@ export function UseGroup({
     setError(null)
     startTransition(async () => {
       for (const use of chosen) {
-        const result = await resetAiPointModel(clinic, use.point)
+        const result = await actions.resetPoint(use.point)
         if (!result.ok) return setError(result.error ?? 'generic')
       }
       setDrafts({})
@@ -123,7 +139,7 @@ export function UseGroup({
             <span>
               {t('group.using')} <strong>{models.length ? list(models) : '—'}</strong>
             </span>
-            {allIncluded ? <Badge variant="ai">{t('origin.included')}</Badge> : null}
+            {allIncluded && !included ? <Badge variant="ai">{t('origin.included')}</Badge> : null}
           </p>
         )}
         {attention > 0 ? (
@@ -176,14 +192,20 @@ export function UseGroup({
                     <>
                       <div className="flex min-w-0 flex-col items-start gap-1.5">
                         <span className="text-xs font-bold text-muted-foreground uppercase">
-                          {t('group.now')}
+                          {t(included ? 'group.origin' : 'group.now')}
                         </span>
-                        <strong className="break-all">{use.now?.model ?? '—'}</strong>
-                        <OriginBadge label={use.label} />
+                        {included ? (
+                          <IncludedOrigin use={use} />
+                        ) : (
+                          <>
+                            <strong className="break-all">{use.now?.model ?? '—'}</strong>
+                            <OriginBadge label={use.label} />
+                          </>
+                        )}
                       </div>
                       <div className="flex min-w-0 flex-col items-start gap-1.5">
                         <span className="text-xs font-bold text-muted-foreground uppercase">
-                          {t('group.withOwnKeys')}
+                          {t(included ? 'group.keyAndModel' : 'group.withOwnKeys')}
                         </span>
                         {canEdit ? (
                           <div className="grid w-full gap-2 tab:grid-cols-2">
@@ -217,7 +239,7 @@ export function UseGroup({
                             {credential ? `${credential.label} · ${value.model}` : '—'}
                           </p>
                         )}
-                        {use.own ? (
+                        {use.own && !included ? (
                           <OriginBadge label={use.own.fromPoint ? 'point' : 'orgDefault'} />
                         ) : null}
                       </div>

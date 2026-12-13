@@ -1,9 +1,10 @@
 'use client'
-// Chaves de acesso da clínica: a lista por provedor e o painel "Adicionar credencial".
+// Chaves de acesso: a lista por provedor e o painel "Adicionar credencial". O cartão e o painel
+// também servem à IA incluída (/admin), com as ações da plataforma.
 import { CheckIcon, KeyRoundIcon, MapPinIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
-import { useActionState, useEffect, useRef, useState, useTransition } from 'react'
+import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { keepValues } from '@/components/forms/keep-values'
 import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -44,6 +45,42 @@ export type KeyView = {
 
 type Outcome = { error?: string; uses?: string[]; tested?: boolean }
 
+/** Quem grava: a clínica ativa ou a plataforma. Precisa ser estável entre renderizações. */
+export type KeyActions = {
+  save: (fd: FormData) => Promise<AiActionResult>
+  setEnabled: (id: string, enabled: boolean) => Promise<AiActionResult>
+  remove: (id: string) => Promise<AiActionResult>
+  test: (id: string) => Promise<AiActionResult>
+}
+
+/** "Salvar e testar": a ação de gravar não devolve o id; ele chega com a lista atualizada. */
+export function useSaveAndTest(keys: KeyView[], test: KeyActions['test']) {
+  const [outcomes, setOutcomes] = useState<Partial<Record<string, Outcome>>>({})
+  const [, startTransition] = useTransition()
+  const toTest = useRef<string | null>(null)
+
+  useEffect(() => {
+    const saved = keys.find((k) => k.label === toTest.current)
+    if (!saved) return
+    toTest.current = null
+    startTransition(async () => {
+      const answer = await test(saved.id)
+      setOutcomes((all) => ({
+        ...all,
+        [saved.id]: answer.ok ? { tested: true } : { error: answer.error },
+      }))
+    })
+  }, [keys, test])
+
+  return {
+    outcomes,
+    setOutcome: (id: string, outcome: Outcome) => setOutcomes((all) => ({ ...all, [id]: outcome })),
+    onSaving: (label: string | null) => {
+      toTest.current = label
+    },
+  }
+}
+
 function useUseNames(followers: number) {
   const t = useTranslations('aiSettings')
   const locale = useLocale()
@@ -57,21 +94,25 @@ function useUseNames(followers: number) {
     )
 }
 
-function KeyCard({
+export function KeyCard({
   item,
   followers,
   outcome,
   setOutcome,
+  actions,
+  providersHref,
 }: {
   item: KeyView
   followers: number
   outcome: Outcome | undefined
   setOutcome: (outcome: Outcome) => void
+  actions: KeyActions
+  /** Onde ver os usos; sem ele não há link (no /admin a escolha está na mesma tela). */
+  providersHref?: string
 }) {
   const t = useTranslations('aiSettings')
   const tc = useTranslations('confirmations')
   const locale = useLocale()
-  const clinic = useRenderedClinic()
   const names = useUseNames(followers)
   const [confirming, setConfirming] = useState<'aiCredentialOff' | 'aiCredentialDelete' | null>(
     null,
@@ -145,9 +186,11 @@ function KeyCard({
           <p className="border-t pt-2.5 text-xs">
             <strong>{t('keysPage.inUse')}</strong>{' '}
             <span className="text-muted-foreground">{names(item.uses)}.</span>{' '}
-            <Link href="/ia/provedores" className="font-bold text-primary-ink underline">
-              {t('keysPage.seeProviders')}
-            </Link>
+            {providersHref ? (
+              <Link href={providersHref} className="font-bold text-primary-ink underline">
+                {t('keysPage.seeProviders')}
+              </Link>
+            ) : null}
           </p>
         ) : null}
         {outcome?.error ? (
@@ -166,7 +209,7 @@ function KeyCard({
             type="button"
             variant="outline"
             disabled={pending}
-            onClick={() => run(() => testAiCredential(clinic, item.id), true)}
+            onClick={() => run(() => actions.test(item.id), true)}
             data-testid="ai-key-test"
           >
             {t('test')}
@@ -179,7 +222,7 @@ function KeyCard({
             onClick={() =>
               item.enabled
                 ? setConfirming('aiCredentialOff')
-                : run(() => setAiCredentialEnabled(clinic, item.id, true))
+                : run(() => actions.setEnabled(item.id, true))
             }
             data-testid="ai-key-toggle"
           >
@@ -205,8 +248,8 @@ function KeyCard({
               setConfirming(null)
               run(() =>
                 confirming === 'aiCredentialDelete'
-                  ? deleteAiCredential(clinic, item.id)
-                  : setAiCredentialEnabled(clinic, item.id, false),
+                  ? actions.remove(item.id)
+                  : actions.setEnabled(item.id, false),
               )
             }}
           />
@@ -216,23 +259,27 @@ function KeyCard({
   )
 }
 
-function AddPanel({
+export function AddPanel({
   onClose,
   onSaving,
+  save,
+  terms,
 }: {
   onClose: () => void
   /** Antes de gravar: o nome (único na clínica) diz qual chave testar depois. */
   onSaving: (label: string | null) => void
+  save: KeyActions['save']
+  /** Aceite do contrato com o provedor: só a chave da própria clínica. */
+  terms?: boolean
 }) {
   const t = useTranslations('aiSettings')
   const locale = useLocale()
-  const clinic = useRenderedClinic()
   const [provider, setProvider] = useState<AiProvider>('openai')
   const [error, setError] = useState<string | null>(null)
   const [, dispatch, pending] = useActionState(async (_: null, fd: FormData) => {
     setError(null)
     onSaving(String(fd.get('label') ?? '').trim())
-    const answer = await saveAiCredential(clinic, null, fd)
+    const answer = await save(fd)
     if (answer.ok) onClose()
     else {
       onSaving(null)
@@ -311,15 +358,17 @@ function AddPanel({
             })}
           </span>
         </Alert>
-        <label className="flex min-h-11 items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            name="terms"
-            className="mt-0.5 size-5 flex-none accent-primary"
-            data-testid="ai-key-terms"
-          />
-          <span>{t('terms')}</span>
-        </label>
+        {terms ? (
+          <label className="flex min-h-11 items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="terms"
+              className="mt-0.5 size-5 flex-none accent-primary"
+              data-testid="ai-key-terms"
+            />
+            <span>{t('terms')}</span>
+          </label>
+        ) : null}
         <p className="text-xs text-muted-foreground">{t('keysPage.saveHint')}</p>
         {error ? (
           <Alert variant="danger" data-testid="ai-key-error">
@@ -335,25 +384,16 @@ export function KeysView({ keys, followers }: { keys: KeyView[]; followers: numb
   const t = useTranslations('aiSettings')
   const clinic = useRenderedClinic()
   const [adding, setAdding] = useState(false)
-  const [outcomes, setOutcomes] = useState<Partial<Record<string, Outcome>>>({})
-  const [, startTransition] = useTransition()
-  const toTest = useRef<string | null>(null)
-  const setOutcome = (id: string, outcome: Outcome) =>
-    setOutcomes((all) => ({ ...all, [id]: outcome }))
-
-  // "Guardar e testar": a ação de gravar não devolve o id; ele chega com a lista atualizada.
-  useEffect(() => {
-    const saved = keys.find((k) => k.label === toTest.current)
-    if (!saved) return
-    toTest.current = null
-    startTransition(async () => {
-      const answer = await testAiCredential(clinic, saved.id)
-      setOutcomes((all) => ({
-        ...all,
-        [saved.id]: answer.ok ? { tested: true } : { error: answer.error },
-      }))
-    })
-  }, [keys, clinic])
+  const actions = useMemo(
+    (): KeyActions => ({
+      save: (fd) => saveAiCredential(clinic, null, fd),
+      setEnabled: (id, enabled) => setAiCredentialEnabled(clinic, id, enabled),
+      remove: (id) => deleteAiCredential(clinic, id),
+      test: (id) => testAiCredential(clinic, id),
+    }),
+    [clinic],
+  )
+  const { outcomes, setOutcome, onSaving } = useSaveAndTest(keys, actions.test)
 
   return (
     <>
@@ -383,6 +423,8 @@ export function KeysView({ keys, followers }: { keys: KeyView[]; followers: numb
                     followers={followers}
                     outcome={outcomes[item.id]}
                     setOutcome={(outcome) => setOutcome(item.id, outcome)}
+                    actions={actions}
+                    providersHref="/ia/provedores"
                   />
                 ))}
             </div>
@@ -390,12 +432,7 @@ export function KeysView({ keys, followers }: { keys: KeyView[]; followers: numb
         ))}
       </div>
       {adding ? (
-        <AddPanel
-          onClose={() => setAdding(false)}
-          onSaving={(label) => {
-            toTest.current = label
-          }}
-        />
+        <AddPanel onClose={() => setAdding(false)} onSaving={onSaving} save={actions.save} terms />
       ) : null}
     </>
   )

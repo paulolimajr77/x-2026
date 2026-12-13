@@ -27,14 +27,19 @@ const uuid = z.uuid('generic')
 /** A clínica é escolha do admin da plataforma; que a chave é dela, o banco confere. */
 const target = z.object({ orgId: uuid, id: uuid })
 
-function finish(error: { code?: string; message: string } | null): AiActionResult {
+type DbError = { code?: string; message: string; details?: string | null }
+
+function finish(error: DbError | null, orgId: string): AiActionResult {
   if (!error) {
     revalidatePath('/admin/ia')
+    revalidatePath(`/admin/clinics/${orgId}`)
     return { ok: true }
   }
   const key = aiDbErrorKey(error)
   if (!key) logError(error.message, { route: 'admin-ai' })
-  return fail(key ?? 'generic')
+  // A recusa de chave em uso diz onde ela está ('default' e ids de uso).
+  const uses = key === 'credentialInUse' ? error.details?.split(',') : undefined
+  return { ...fail(key ?? 'generic'), ...(uses && { uses }) }
 }
 
 export async function savePlatformAiCredential(orgId: string, _prev: unknown, fd: FormData) {
@@ -63,7 +68,7 @@ export async function savePlatformAiCredential(orgId: string, _prev: unknown, fd
       p_last4: apiKey.slice(-4) || null,
       p_base_url: baseUrl,
     })
-    return finish(error)
+    return finish(error, orgId)
   })
 }
 
@@ -81,7 +86,7 @@ export async function setPlatformAiCredentialEnabled(
       p_id: data.id,
       p_enabled: data.enabled,
     })
-    return finish(error)
+    return finish(error, data.orgId)
   })
 }
 
@@ -91,14 +96,14 @@ export async function deletePlatformAiCredential(orgId: string, credentialId: st
       p_org: data.orgId,
       p_id: data.id,
     })
-    return finish(error)
+    return finish(error, data.orgId)
   })
 }
 
 export async function testPlatformAiCredential(orgId: string, credentialId: string) {
   return asPlatform(target.safeParse({ orgId, id: credentialId }), async (data, db) => {
     const secret = await readPlatformAiSecret(data.orgId, data.id)
-    if (secret.error) return finish(secret.error)
+    if (secret.error) return finish(secret.error, data.orgId)
     const row = secret.data?.[0]
     if (!row) return fail('credentialNotFound')
     const provider = z.enum(AI_PROVIDERS).parse(row.provider)
@@ -117,9 +122,23 @@ export async function testPlatformAiCredential(orgId: string, credentialId: stri
       p_status: test.status,
       p_models: test.models,
     })
-    const result = finish(recorded.error)
+    const result = finish(recorded.error, data.orgId)
     const refused = KEY_TEST_ERROR[test.status]
     return result.ok && refused ? fail(refused) : result
+  })
+}
+
+/**
+ * "Testar" do cadastro de clínica: a chave ainda não tem onde ser guardada. Só pede a lista de
+ * modelos ao provedor; nada é gravado.
+ */
+export async function testUnsavedAiKey(raw: { provider: string; apiKey: string; baseUrl: string }) {
+  const input = credentialSchema(parseAiBaseUrl).safeParse({ ...raw, label: '-' })
+  return asPlatform(input, async ({ provider, apiKey, baseUrl }) => {
+    if (!apiKey) return fail('keyRequired')
+    const test = await testProviderKey({ provider, apiKey, baseUrl })
+    const refused = KEY_TEST_ERROR[test.status]
+    return refused ? fail(refused) : { ok: true as const, models: test.models }
   })
 }
 
@@ -141,6 +160,6 @@ export async function setPlatformAiChoice(orgId: string, _prev: unknown, fd: For
       p_credential: data.credentialId || null,
       p_model: data.model,
     })
-    return finish(error)
+    return finish(error, data.orgId)
   })
 }
