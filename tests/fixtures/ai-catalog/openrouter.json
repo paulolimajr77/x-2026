@@ -1,0 +1,39 @@
+{
+  "data": [
+    {
+      "id": "openai/gpt-6-luna",
+      "name": "OpenAI: GPT-6 Luna",
+      "description": "Modelo pequeno.",
+      "context_length": 1050000,
+      "architecture": { "input_modalities": ["text", "image"] },
+      "pricing": {
+        "prompt": "0.0000001",
+        "completion": "0.0000005",
+        "input_cache_read": "0.00000001"
+      },
+      "supported_parameters": ["max_tokens", "tools", "tool_choice"]
+    },
+    {
+      "id": "meta-llama/llama-3.3-70b-instruct:free",
+      "name": "Meta: Llama 3.3 70B (free)",
+      "context_length": 131072,
+      "architecture": { "input_modalities": ["text"] },
+      "pricing": { "prompt": "0", "completion": "0" },
+      "supported_parameters": ["max_tokens"]
+    },
+    {
+      "id": "openrouter/auto",
+      "name": "Auto Router",
+      "context_length": 2000000,
+      "architecture": { "input_modalities": ["text"] },
+      "pricing": { "prompt": "-1", "completion": "-1" },
+      "supported_parameters": ["tools"]
+    },
+    {
+      "id": "id com espaço que o banco recusa",
+      "name": "Id estranho",
+      "pricing": { "prompt": "0.000001", "completion": "0.000001" },
+      "supported_parameters": ["tools"]
+    }
+  ]
+}
