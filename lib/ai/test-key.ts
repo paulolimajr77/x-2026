@@ -36,7 +36,7 @@ function pageUrl(provider: AiProvider, url: string, next: string | null): string
 }
 
 // O endereço da própria instalação nunca é um provedor.
-function ownHosts(): string[] {
+export function ownHosts(): string[] {
   return [process.env.SITE_URL, process.env.NEXT_PUBLIC_SUPABASE_URL].flatMap((value) =>
     value && URL.canParse(value) ? [new URL(value).hostname] : [],
   )

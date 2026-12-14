@@ -1258,6 +1258,16 @@
       "heading": "Complete o seu cadastro",
       "body": "{clinicName} pede que você complete o seu cadastro.",
       "button": "Completar cadastro"
+    },
+    "aiBudget": {
+      "subject": "{clinicName}: {percent}% da IA incluída usada",
+      "heading": "Uso da IA incluída",
+      "body": "Usou {percent}% da IA incluída deste mês ({used} de {total}). Acabada a cota, passam a ser usadas as chaves da clínica; sem chave, as conversas passam para uma pessoa."
+    },
+    "aiFallback": {
+      "subject": "{clinicName}: a chave de IA falhou",
+      "heading": "Chave de IA com falha",
+      "body": "A sua chave de IA{name} falhou: {reason}. Estamos usando a IA incluída; restam {left} este mês."
     }
   },
   "recover": {
@@ -4275,6 +4285,23 @@
         "unreachable": "Não foi possível falar com o provedor no último teste. Teste de novo.",
         "blocked": "O endereço do provedor foi recusado. Use um endereço https público."
       }
+    },
+    "reasons": {
+      "unauthorized": "chave recusada",
+      "forbidden": "acesso recusado",
+      "no_credit": "sem saldo na conta do provedor",
+      "model_not_found": "modelo não encontrado",
+      "rate_limited": "limite de uso atingido",
+      "server_error": "provedor fora do ar",
+      "network": "não foi possível conectar ao provedor",
+      "timeout": "sem resposta a tempo",
+      "invalid_key": "chave recusada",
+      "bad_request": "pedido recusado pelo provedor",
+      "unknown": "erro inesperado",
+      "key_unreadable": "não foi possível ler a chave",
+      "not_priced": "modelo sem preço cadastrado",
+      "budget_exhausted": "cota do mês esgotada",
+      "no_allowance": "sem cota definida"
     }
   },
   "adminAi": {

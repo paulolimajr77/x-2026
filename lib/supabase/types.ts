@@ -9,6 +9,8 @@ type Fns = Generated['public']['Functions']
  * tipa o argumento sem null. Cada linha cita a versão vigente da função (migration:linha).
  */
 type NullableArgs = {
+  ai_note_fallback: 'p_credential' // 20261212000710 (nulo quando a chave nem abriu)
+  ai_settle: 'p_reservation' // 20261212000710 (nulo: chave própria ou chamada recusada)
   adjust_sale: 'p_total_cents' | 'p_quantity' // 20261208002300_pack_only.sql:501
   cancel_sale: 'p_reason' // 20261208001760_security_fixes.sql:1387
   change_appointment_status_reason: 'p_note' // 20261208002400_onda1_fixes_c.sql:406

@@ -1,3 +1,5 @@
+import { AI_CURRENCY_SYMBOL } from '@/lib/ai/currency'
+
 export type Currency = 'BRL' | 'EUR'
 export type MoneyLocale = 'pt-BR' | 'pt-PT'
 
@@ -74,4 +76,33 @@ export function centsToInput(cents: number): string {
     )
   }
   return `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')}`
+}
+
+// ---- IA: sempre em dólar, em micros (1 centavo = 10.000 micros). ----
+
+/** 4200000 -> "US$ 4,20". Arredonda para cima: gasto pequeno nunca aparece como zero. */
+export function formatUsdMicros(micros: number): string {
+  const amount = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 }).format(
+    Math.ceil(micros / 10_000) / 100,
+  )
+  return `${AI_CURRENCY_SYMBOL} ${amount}`
+}
+
+// Teto do banco para um preço: US$ 10.000 por 1 milhão de tokens.
+const MAX_USD_PER_MTOK_MICROS = 10_000_000_000
+
+/** Preço digitado ("2,50", "0.075") -> micros por 1 milhão de tokens, ou null se não valer. */
+export function parseUsdPerMtok(text: string): number | null {
+  const match = /^(\d{1,5})(?:[.,](\d{1,6}))?$/.exec(text.trim())
+  if (!match) return null
+  const micros = Number(match[1]) * 1_000_000 + Number((match[2] ?? '').padEnd(6, '0'))
+  return micros <= MAX_USD_PER_MTOK_MICROS ? micros : null
+}
+
+/** Volta de parseUsdPerMtok: 2500000 -> "2,50"; 75000 -> "0,075". */
+export function usdMicrosToInput(micros: number): string {
+  const fraction = String(micros % 1_000_000)
+    .padStart(6, '0')
+    .replace(/0{1,4}$/, '')
+  return `${Math.floor(micros / 1_000_000)},${fraction}`
 }
