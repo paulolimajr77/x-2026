@@ -264,6 +264,17 @@ describe('uma chamada que dá certo', () => {
     expect(db.rows()[0]).toMatchObject({ input_tokens: 2000, cost_micros: 10_000 })
   })
 
+  it('com ferramentas a reserva cobre todos os passos do turno', async () => {
+    chain([step('included')])
+    const db = fakeDb()
+    const tools = { ver: tool({ inputSchema: jsonSchema({ type: 'object' }) }) }
+
+    await callModel(db.client, { ...REQ, tools, maxSteps: 3 }, setup().deps)
+
+    // Três vezes a saída de um passo (5.120), mais a entrada.
+    expect(db.of('ai_reserve')[0].p_estimate_micros).toBeGreaterThanOrEqual(3 * 5120)
+  })
+
   it.each(['org_inactive', 'module_off', 'not_configured'] as const)(
     'sem degraus (%s): devolve o motivo e não chama nada',
     async (reason) => {

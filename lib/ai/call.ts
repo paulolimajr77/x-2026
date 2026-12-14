@@ -215,7 +215,7 @@ async function attempt(
       instructions: req.system,
       messages: req.messages,
       tools: req.tools && watchWrites(req.tools, req.readOnlyTools ?? [], onWrite),
-      stopWhen: isStepCount(req.maxSteps ?? (req.tools ? 5 : 1)),
+      stopWhen: isStepCount(maxStepsOf(req)),
       maxOutputTokens: req.maxOutputTokens ?? MAX_OUTPUT_TOKENS,
       // A queda é nossa.
       maxRetries: 0,
@@ -263,6 +263,8 @@ async function priceOf(db: AppSupabaseClient, step: ModelTarget): Promise<ModelP
     longCached: row.long_cached_input_micros_per_mtok,
   }
 }
+
+const maxStepsOf = (req: CallRequest) => req.maxSteps ?? (req.tools ? 5 : 1)
 
 async function reserve(db: AppSupabaseClient, orgId: string, estimate: number) {
   const { data, error } = await db.rpc('ai_reserve', {
@@ -384,9 +386,12 @@ export async function callModel(
         await settle(step, null, { status: 'blocked', error_code: 'not_priced' })
         continue
       }
-      // shortcut: conta só o texto e um passo; anexo em base64 ou muitas ferramentas pedem outra conta.
+      // shortcut: a entrada conta só o texto do pedido; anexo em base64 ou resultado grande de
+      // ferramenta pede outra conta.
       const chars = req.system.length + JSON.stringify(req.messages).length
-      const estimate = estimateMicros(price, chars, req.maxOutputTokens ?? MAX_OUTPUT_TOKENS)
+      // Cada passo com ferramenta é outra chamada cobrada: a reserva cobre todos.
+      const estimate =
+        maxStepsOf(req) * estimateMicros(price, chars, req.maxOutputTokens ?? MAX_OUTPUT_TOKENS)
       const reservation = await reserve(db, orgId, estimate)
       if (!reservation.ok) {
         reason = reservation.outcome
