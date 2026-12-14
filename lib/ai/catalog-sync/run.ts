@@ -39,7 +39,7 @@ async function apply(db: AppSupabaseClient, source: Source, rows: CatalogRow[], 
     p_rows: rows,
     p_deprecate: gone,
   })
-  if (error) throw new Error('catalogo_gravacao_falhou')
+  if (error || !data) throw new Error('catalogo_gravacao_falhou')
   // A função devolve jsonb: o gerador só sabe que é Json.
   return data as { written: number; deprecated: number }
 }
@@ -105,7 +105,9 @@ export async function syncStaleSources(
   } = {},
 ): Promise<void> {
   const { data, error } = await db.rpc('ai_catalog_status')
-  if (error) return log({ event: 'catalog_sync_failed', code: 'catalogo_estado_falhou' })
+  if (error || !Array.isArray(data)) {
+    return log({ event: 'catalog_sync_failed', code: 'catalogo_estado_falhou' })
+  }
   const fresh = new Set(
     data.filter((s) => now.getTime() - Date.parse(s.synced_at) < STALE_MS).map((s) => s.source),
   )

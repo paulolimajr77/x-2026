@@ -10,6 +10,7 @@ import {
 } from '@/lib/ai/catalog-sync/openrouter'
 import { planSync, SANITY_FLOOR, SuspiciousCatalogError } from '@/lib/ai/catalog-sync/plan'
 import { syncModelsDev, syncOpenRouter, syncStaleSources } from '@/lib/ai/catalog-sync/run'
+import { runCatalogSync } from '@/workers/agent/catalog'
 import modelsDevFixture from '@/tests/fixtures/ai-catalog/models-dev.json'
 import openRouterFixture from '@/tests/fixtures/ai-catalog/openrouter.json'
 
@@ -368,5 +369,44 @@ describe('fontes paradas (laço do worker)', () => {
     await expect(syncModelsDev(fakeDb().db, async () => modelsDevFixture)).resolves.toMatchObject({
       received: 3,
     })
+  })
+})
+
+// O worker divide o processo com o envio de mensagens: o catálogo nunca pode derrubá-lo.
+describe('resposta estranha do banco não derruba o worker', () => {
+  const answering = (data: unknown) => ({ rpc: async () => ({ data, error: null }) }) as never
+
+  it('estado nulo vira log e não busca na rede', async () => {
+    const log = vi.fn()
+    const openrouter = vi.fn()
+    await syncStaleSources(answering(null), {
+      log,
+      fetchers: { openrouter, modelsDev: openrouter },
+    })
+    expect(log).toHaveBeenCalledWith({
+      event: 'catalog_sync_failed',
+      code: 'catalogo_estado_falhou',
+    })
+    expect(openrouter).not.toHaveBeenCalled()
+  })
+
+  it('gravação sem resposta é falha, não sucesso', async () => {
+    await expect(syncModelsDev(answering(null), async () => modelsDevFixture)).rejects.toThrow(
+      'catalogo_gravacao_falhou',
+    )
+  })
+
+  it('o laço do worker sobrevive a uma rodada que lança', async () => {
+    const stop = new AbortController()
+    const out = vi.spyOn(process.stdout, 'write').mockReturnValue(true)
+    const db = {
+      rpc: async () => {
+        stop.abort()
+        throw new Error('rede caiu')
+      },
+    } as never
+    await expect(runCatalogSync(db, stop.signal)).resolves.toBeUndefined()
+    expect(out).toHaveBeenCalledWith(expect.stringContaining('catalog_sync_failed'))
+    out.mockRestore()
   })
 })

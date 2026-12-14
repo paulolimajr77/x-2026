@@ -12,7 +12,8 @@ export async function runCatalogSync(db: AppSupabaseClient, signal: AbortSignal)
   if (isFakeTransport()) return
   const log = (entry: object) => process.stdout.write(`${JSON.stringify(entry)}\n`)
   while (!signal.aborted) {
-    await syncStaleSources(db, { log })
+    // Nada daqui pode derrubar o processo: ele também envia as mensagens.
+    await syncStaleSources(db, { log }).catch(() => log({ event: 'catalog_sync_failed' }))
     // O aborto rejeita a espera: é o desligamento.
     await sleep(EVERY_MS, undefined, { signal, ref: false }).catch(() => {})
   }
