@@ -95,6 +95,7 @@ export function PatientForm({
   onClose,
   onCreated,
   edit,
+  initialValues,
 }: {
   country: CountryCode
   today: string
@@ -105,8 +106,10 @@ export function PatientForm({
   /** Chamado com o nome e o id, quando o cadastro foi gravado (antes de fechar). */
   onCreated?: (fullName: string, id?: string) => void
   edit?: PatientEdit
+  /** Cadastro novo já preenchido (ex.: telefone da conversa). */
+  initialValues?: Record<string, string>
 }) {
-  const initial = edit?.values ?? {}
+  const initial = edit?.values ?? initialValues ?? {}
   const t = useTranslations('patients')
   const clinic = useRenderedClinic()
   const formId = useId()

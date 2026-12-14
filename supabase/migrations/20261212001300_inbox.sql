@@ -20,8 +20,8 @@ alter table app.audit_log add constraint audit_log_action_check
 create index messages_org_conversation_idx
   on public.messages (organization_id, conversation_id, created_at desc, id desc);
 
--- Falha de envio não passava pela conversa: a lista não saberia que mudou.
-create function app.touch_conversation_on_failure()
+-- Falha, entrega e leitura não passavam pela conversa: a tela não saberia que o estado mudou.
+create function app.touch_conversation_on_status()
 returns trigger
 language plpgsql
 security definer
@@ -33,13 +33,13 @@ begin
   return null;
 end;
 $$;
-revoke all on function app.touch_conversation_on_failure()
+revoke all on function app.touch_conversation_on_status()
   from public, anon, authenticated, service_role;
 
-create trigger messages_touch_on_failure
+create trigger messages_touch_on_status
   after update of status on public.messages
-  for each row when (new.status = 'failed' and old.status is distinct from 'failed')
-  execute function app.touch_conversation_on_failure();
+  for each row when (new.status is distinct from old.status)
+  execute function app.touch_conversation_on_status();
 
 -- Sem acento e em minúscula: a mesma dobra do termo digitado e do texto comparado.
 create function app.search_fold(p text)
@@ -112,10 +112,10 @@ revoke all on function app.inbox_rows(uuid, uuid, uuid)
 create function public.inbox_list(
   p_org uuid,
   p_filter text,
-  p_channel_id uuid,
-  p_search text,
-  p_before timestamptz,
-  p_limit integer
+  p_channel_id uuid default null,
+  p_search text default '',
+  p_before timestamptz default null,
+  p_limit integer default 50
 )
 returns table (
   id uuid, channel_id uuid, channel_name text, channel_status text, contact_id uuid,
@@ -199,7 +199,7 @@ end;
 $$;
 
 -- Os números dos filtros numa passada só.
-create function public.inbox_counts(p_org uuid, p_channel_id uuid)
+create function public.inbox_counts(p_org uuid, p_channel_id uuid default null)
 returns jsonb
 language plpgsql
 stable
@@ -249,8 +249,8 @@ $$;
 create function public.inbox_thread(
   p_org uuid,
   p_conversation_id uuid,
-  p_before timestamptz,
-  p_limit integer
+  p_before timestamptz default null,
+  p_limit integer default 50
 )
 returns table (
   id uuid, direction text, author_kind text, author_name text, message_text text,

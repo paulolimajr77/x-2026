@@ -3457,15 +3457,15 @@ export type Database = {
           unread_count: number
         }[]
       }
-      inbox_counts: { Args: { p_channel_id: string; p_org: string }; Returns: Json }
+      inbox_counts: { Args: { p_channel_id?: string; p_org: string }; Returns: Json }
       inbox_list: {
         Args: {
-          p_before: string
-          p_channel_id: string
+          p_before?: string
+          p_channel_id?: string
           p_filter: string
-          p_limit: number
+          p_limit?: number
           p_org: string
-          p_search: string
+          p_search?: string
         }
         Returns: {
           address: string
@@ -3490,7 +3490,7 @@ export type Database = {
         }[]
       }
       inbox_thread: {
-        Args: { p_before: string; p_conversation_id: string; p_limit: number; p_org: string }
+        Args: { p_before?: string; p_conversation_id: string; p_limit?: number; p_org: string }
         Returns: {
           author_kind: string
           author_name: string

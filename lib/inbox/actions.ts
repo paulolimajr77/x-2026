@@ -1,0 +1,160 @@
+'use server'
+// Caixa de entrada (2.4a). Leituras repetidas (a cada 5 s) e escritas passam pela clínica da tela:
+// trocou de clínica em outra aba, recusa. As regras valem dentro das funções do banco.
+import { z } from 'zod'
+import { checkPermission } from '@/lib/auth/guards'
+import { logError } from '@/lib/observability/log-error'
+import type { PermissionKey } from '@/lib/permissions/catalog'
+import { createAuditedServerClient } from '@/lib/supabase/server'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
+import type { ActiveOrg } from '@/lib/tenancy/active-org'
+import { getOrgForWrite } from '@/lib/tenancy/write-org'
+import { loadCounts, loadList, loadThread } from './read'
+import { INBOX_FILTERS, type InboxCounts, type InboxRow, type ThreadMessage } from './types'
+
+export type InboxResult<T = object> = ({ ok: true } & T) | { ok: false; error: string }
+
+const DB_ERRORS: Record<string, string> = {
+  conversation_not_found: 'conversationNotFound',
+  channel_unavailable: 'channelUnavailable',
+  not_retryable: 'notRetryable',
+  invalid_text: 'invalidText',
+}
+
+const id = z.guid('generic')
+const instant = z.iso.datetime({ offset: true, message: 'generic' }).nullable()
+const query = z.object({
+  filter: z.enum(INBOX_FILTERS, 'generic'),
+  channelId: id.nullable(),
+  search: z.string().max(100, 'generic'),
+})
+
+const VIEW: PermissionKey = 'ai_channels.conversations_view'
+const REPLY: PermissionKey = 'ai_channels.conversations_reply'
+
+async function asClinic<I, T extends object>(
+  renderedOrgId: string,
+  permission: PermissionKey,
+  input: z.ZodSafeParseResult<I>,
+  work: (data: I, db: AppSupabaseClient, org: ActiveOrg) => Promise<T>,
+): Promise<InboxResult<T>> {
+  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+  if (!org) return { ok: false, error: refusal }
+  if (!input.success) return { ok: false, error: 'generic' }
+  if (!(await checkPermission(permission)).allowed) return { ok: false, error: 'forbidden' }
+  const db = await createAuditedServerClient()
+  if (!db) return { ok: false, error: 'forbidden' }
+  try {
+    return { ok: true, ...(await work(input.data, db, org)) }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : ''
+    const code = /^[a-z_]+$/.test(message) ? message : ''
+    if (code === 'forbidden') return { ok: false, error: 'forbidden' }
+    if (!DB_ERRORS[code]) logError(error, { route: 'inbox', orgId: org.id })
+    return { ok: false, error: DB_ERRORS[code] ?? 'generic' }
+  }
+}
+
+/** Erro do banco vira exceção com o código curto (nunca o texto do banco na tela). */
+function check<T>(res: { data: T | null; error: { code?: string; message: string } | null }): T {
+  if (res.error) throw new Error(res.error.code === '42501' ? 'forbidden' : res.error.message)
+  return res.data as T
+}
+
+type ListPage = { rows: InboxRow[]; counts: InboxCounts }
+
+export async function loadInbox(
+  renderedOrgId: string,
+  filters: unknown,
+  before: string | null = null,
+): Promise<InboxResult<ListPage>> {
+  const input = z.object({ filters: query, before: instant }).safeParse({ filters, before })
+  return asClinic(renderedOrgId, VIEW, input, async (data, db, org) => {
+    const [rows, counts] = await Promise.all([
+      loadList(db, org.id, data.filters, data.before),
+      loadCounts(db, org.id, data.filters.channelId),
+    ])
+    return { rows, counts }
+  })
+}
+
+export async function pollInbox(
+  renderedOrgId: string,
+  since: string | null,
+): Promise<InboxResult<{ changed: { id: string; at: string }[]; serverNow: string }>> {
+  const input = instant.safeParse(since)
+  return asClinic(renderedOrgId, VIEW, input, async (from, db, org) => {
+    const rows = check(
+      await db.rpc('inbox_changes', { p_org: org.id, p_since: from ?? new Date().toISOString() }),
+    )
+    return {
+      changed: rows.flatMap((r) =>
+        r.conversation_id ? [{ id: r.conversation_id, at: r.updated_at }] : [],
+      ),
+      serverNow: rows[0]?.server_now ?? new Date().toISOString(),
+    }
+  })
+}
+
+export async function loadOlderMessages(
+  renderedOrgId: string,
+  conversationId: string,
+  before: string,
+): Promise<InboxResult<{ messages: ThreadMessage[] }>> {
+  const input = z
+    .object({ conversationId: id, before: instant })
+    .safeParse({ conversationId, before })
+  return asClinic(renderedOrgId, VIEW, input, async (data, db, org) => ({
+    messages: await loadThread(db, org.id, data.conversationId, data.before),
+  }))
+}
+
+export async function replyInConversation(
+  renderedOrgId: string,
+  conversationId: string,
+  text: string,
+  key: string,
+): Promise<InboxResult> {
+  const input = z
+    .object({
+      conversationId: id,
+      text: z.string().trim().min(1, 'generic').max(4096, 'generic'),
+      key: z.guid('generic'),
+    })
+    .safeParse({ conversationId, text, key })
+  return asClinic(renderedOrgId, REPLY, input, async (data, db, org) => {
+    check(
+      await db.rpc('reply_in_conversation', {
+        p_org: org.id,
+        p_conversation_id: data.conversationId,
+        p_text: data.text,
+        p_idempotency_key: data.key,
+      }),
+    )
+    return {}
+  })
+}
+
+export async function retryMessage(renderedOrgId: string, messageId: string): Promise<InboxResult> {
+  const input = id.safeParse(messageId)
+  return asClinic(renderedOrgId, REPLY, input, async (message, db, org) => {
+    check(await db.rpc('retry_message', { p_org: org.id, p_message_id: message }))
+    return {}
+  })
+}
+
+export async function markConversationRead(
+  renderedOrgId: string,
+  conversationId: string,
+): Promise<InboxResult> {
+  const input = id.safeParse(conversationId)
+  return asClinic(renderedOrgId, VIEW, input, async (conversation, db, org) => {
+    check(
+      await db.rpc('mark_conversation_read', {
+        p_org: org.id,
+        p_conversation_id: conversation,
+      }),
+    )
+    return {}
+  })
+}

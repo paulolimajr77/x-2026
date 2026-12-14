@@ -28,6 +28,8 @@ export type SidebarItem = {
   href: string
   label: string
   group: NavGroup
+  /** Selo com número (ex.: conversas com mensagem nova). */
+  badge?: number
 }
 
 export type ShellUser = { name: string; roleName: string; support: SupportContacts | null }
@@ -163,6 +165,14 @@ export function MenuContent({
                             />
                           ) : null}
                           <span className="flex-1 truncate rail:sr-only">{item.label}</span>
+                          {item.badge ? (
+                            <span
+                              data-testid={`nav-badge-${item.key}`}
+                              className="min-w-5 rounded-full bg-primary px-1.5 text-center text-xs font-bold text-primary-foreground rail:absolute rail:-top-0.5 rail:-right-1 rail:min-w-4 rail:px-1 rail:text-[0.65rem]"
+                            >
+                              {item.badge}
+                            </span>
+                          ) : null}
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>

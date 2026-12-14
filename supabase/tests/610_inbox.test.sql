@@ -4,7 +4,7 @@
 -- Cobre: isolamento entre duas clínicas em TODAS as funções, quem só lê não responde, nome de
 -- paciente só para quem o pode ver, filtros, busca, idempotência, fila. Tudo em begin/rollback.
 begin;
-select plan(59);
+select plan(60);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6100000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-610-a', 'BR', 'BRL', 'pt-BR',
@@ -294,6 +294,13 @@ alter table public.conversations enable trigger conversations_touch;
 select public.mark_outbound_result((select id from sent), 'failed', null, 'send_failed');
 select ok((select updated_at > now() - interval '1 minute' from public.conversations
   where id = pg_temp.id('12')), 'falha de envio toca a conversa');
+
+alter table public.conversations disable trigger conversations_touch;
+update public.conversations set updated_at = now() - interval '1 day';
+alter table public.conversations enable trigger conversations_touch;
+update public.messages set status = 'delivered' where id = (select id from sent);
+select ok((select updated_at > now() - interval '1 minute' from public.conversations
+  where id = pg_temp.id('12')), 'entrega também toca a conversa');
 
 select * from finish();
 rollback;

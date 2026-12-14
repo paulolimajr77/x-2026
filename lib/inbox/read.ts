@@ -1,0 +1,179 @@
+// SÓ SERVIDOR. Leituras da caixa de entrada com o cliente da sessão: as regras (permissão, nome de
+// paciente) valem dentro das funções do banco e da RLS.
+import 'server-only'
+import { todayIn } from '@/lib/dates'
+import { ageInYears } from '@/lib/patients/record'
+import { withMemberNames } from '@/lib/team/member-name'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
+import { INBOX_PAGE, type InboxCounts, type InboxQuery } from './types'
+
+function check<T>(res: { data: T | null; error: { message: string } | null }, what: string): T {
+  if (res.error) throw new Error(`Conversas: falha ao ler ${what}: ${res.error.message}`)
+  return res.data as T
+}
+
+export async function loadList(
+  db: AppSupabaseClient,
+  orgId: string,
+  query: InboxQuery,
+  before: string | null = null,
+) {
+  return check(
+    await db.rpc('inbox_list', {
+      p_org: orgId,
+      p_filter: query.filter,
+      p_channel_id: query.channelId ?? undefined,
+      p_search: query.search,
+      p_before: before ?? undefined,
+      p_limit: INBOX_PAGE,
+    }),
+    'a lista',
+  )
+}
+
+/** Conversas abertas com mensagem nova. Sem permissão (ou com falha) o menu fica sem selo. */
+export async function loadInboxBadge(db: AppSupabaseClient, orgId: string): Promise<number> {
+  const { data } = await db.rpc('inbox_badge', { p_org: orgId })
+  return data ?? 0
+}
+
+export async function loadCounts(
+  db: AppSupabaseClient,
+  orgId: string,
+  channelId: string | null,
+): Promise<InboxCounts> {
+  const data = check(
+    await db.rpc('inbox_counts', { p_org: orgId, p_channel_id: channelId ?? undefined }),
+    'as contagens',
+  )
+  return data as InboxCounts
+}
+
+export async function loadThread(
+  db: AppSupabaseClient,
+  orgId: string,
+  conversationId: string,
+  before: string | null = null,
+) {
+  return check(
+    await db.rpc('inbox_thread', {
+      p_org: orgId,
+      p_conversation_id: conversationId,
+      p_before: before ?? undefined,
+      p_limit: INBOX_PAGE,
+    }),
+    'a conversa',
+  )
+}
+
+export async function loadConversation(
+  db: AppSupabaseClient,
+  orgId: string,
+  conversationId: string,
+) {
+  const rows = check(
+    await db.rpc('inbox_conversation', { p_org: orgId, p_conversation_id: conversationId }),
+    'o cabeçalho',
+  )
+  return rows[0] ?? null
+}
+
+export type SideCandidate = {
+  id: string
+  name: string
+  relation: 'self' | 'dependent' | 'linked'
+  age: number | null
+  /** Nome do titular, para "dependente de …". */
+  responsibleName: string | null
+}
+
+export type SideAppointment = {
+  id: string
+  startsAt: string
+  service: string | null
+  professional: string | null
+}
+
+export type SideData = {
+  candidates: SideCandidate[]
+  hiddenCount: number
+  appointments: SideAppointment[]
+}
+
+/**
+ * Cartão ao lado: candidatos (2.5) com nome e idade sob a RLS de pacientes e os 3 próximos
+ * atendimentos do paciente em foco (só com agenda.view).
+ */
+export async function loadSide(
+  db: AppSupabaseClient,
+  orgId: string,
+  timezone: string,
+  conversationId: string,
+  subjectId: string | null,
+  canSeeAgenda: boolean,
+): Promise<SideData> {
+  const data = check(
+    await db.rpc('conversation_candidates', { p_org: orgId, p_conversation_id: conversationId }),
+    'os candidatos',
+  ) as {
+    candidates: { patient_id: string; relation: SideCandidate['relation']; first_name: string }[]
+    hidden_count: number
+  }
+  if (data.candidates.length === 0) {
+    return { candidates: [], hiddenCount: data.hidden_count, appointments: [] }
+  }
+  const patients = check(
+    await db
+      .from('patients')
+      .select('id, full_name, birth_date, responsible_patient_id')
+      .eq('organization_id', orgId)
+      .in(
+        'id',
+        data.candidates.map((c) => c.patient_id),
+      ),
+    'os pacientes',
+  )
+  const byId = new Map(patients.map((p) => [p.id, p]))
+  const today = todayIn(timezone)
+  const candidates = data.candidates.map((c) => {
+    const p = byId.get(c.patient_id)
+    const holder = p?.responsible_patient_id ? byId.get(p.responsible_patient_id) : undefined
+    return {
+      id: c.patient_id,
+      name: p?.full_name ?? c.first_name,
+      relation: c.relation,
+      age: p?.birth_date ? ageInYears(p.birth_date, today) : null,
+      responsibleName: holder?.full_name ?? null,
+    }
+  })
+
+  const focus = subjectId ?? candidates.find((c) => c.relation !== 'dependent')?.id
+  let appointments: SideAppointment[] = []
+  if (canSeeAgenda && focus) {
+    const rows = check(
+      await db
+        .from('appointments')
+        .select('id, starts_at, professional_user_id, services(name)')
+        .eq('organization_id', orgId)
+        .eq('patient_id', focus)
+        .in('status', ['scheduled', 'pending_payment'])
+        .gte('starts_at', new Date().toISOString())
+        .order('starts_at')
+        .limit(3),
+      'os atendimentos',
+    )
+    // Sem a lista da equipe (permissão) o atendimento sai sem o nome do profissional.
+    const directory = await db.rpc('org_directory', { p_org: orgId })
+    const team = await withMemberNames(
+      (directory.data ?? []) as { user_id: string; display_name: string | null }[],
+    )
+    const names = new Map(team.map((m) => [m.user_id, m.display_name]))
+    appointments = rows.map((a) => ({
+      id: a.id,
+      startsAt: a.starts_at,
+      service: a.services?.name ?? null,
+      professional: names.get(a.professional_user_id) ?? null,
+    }))
+  }
+  return { candidates, hiddenCount: data.hidden_count, appointments }
+}
