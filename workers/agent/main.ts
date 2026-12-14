@@ -3,6 +3,7 @@
 import { createServer } from 'node:http'
 import { hostname } from 'node:os'
 import pg from 'pg'
+import { runCatalogSync } from './catalog'
 import { createWorkerDeps } from './deps'
 import { createAgentTurnHandler } from './handlers/agent-turn-stub'
 import { createSendMessageHandler } from './handlers/send-message'
@@ -80,6 +81,8 @@ if (process.env.WORKER_DATABASE_URL) void listen(process.env.WORKER_DATABASE_URL
 else log('listen_disabled')
 
 log('started')
+// Fora do laço da fila: não é esperado no desligamento.
+void runCatalogSync(deps.catalogDb, controller.signal)
 await runWorker({
   queue: deps.queue,
   handlers,

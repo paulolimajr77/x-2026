@@ -2778,6 +2778,20 @@ export type Database = {
           unpriced_calls: number
         }[]
       }
+      ai_catalog_apply: {
+        Args: { p_deprecate: string[]; p_rows: Json; p_source: string }
+        Returns: Json
+      }
+      ai_catalog_existing: { Args: { p_source: string }; Returns: Json }
+      ai_catalog_list: { Args: Record<PropertyKey, never>; Returns: Json }
+      ai_catalog_status: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          models: number
+          source: string
+          synced_at: string
+        }[]
+      }
       ai_config_for_call: {
         Args: { p_org: string; p_point: string }
         Returns: {
@@ -2850,6 +2864,7 @@ export type Database = {
           long_input_micros_per_mtok: number
           long_output_micros_per_mtok: number
           long_threshold_tokens: number
+          origin: string
           output_micros_per_mtok: number
         }[]
       }
@@ -3354,6 +3369,7 @@ export type Database = {
           validation_error: string
         }[]
       }
+      platform_ai_model_priced: { Args: { p_model: string; p_provider: string }; Returns: boolean }
       platform_ai_usage: {
         Args: { p_org: string }
         Returns: {
@@ -3441,6 +3457,8 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: {
           cached_input_micros_per_mtok: number
+          catalog_input_micros_per_mtok: number
+          catalog_output_micros_per_mtok: number
           input_micros_per_mtok: number
           long_cached_input_micros_per_mtok: number
           long_input_micros_per_mtok: number
