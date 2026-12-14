@@ -281,3 +281,31 @@ describe('resolveAiChain', () => {
     },
   )
 })
+
+describe('resolveAiChain: degrau do agente (2.9)', () => {
+  const AGENT = 'd0000000-0000-4000-8000-000000000009'
+  const agentRow = own({ origin: 'agent', model: 'modelo-do-agente' })
+  const db = () => {
+    const rpc = vi.fn(async (name: string) => ({
+      data: name === 'ai_agent_candidate' ? [agentRow] : [own()],
+      error: null,
+    }))
+    return { rpc, db: { rpc } as unknown as SupabaseClient }
+  }
+
+  it('com agente, o uso de conversa lê a versão publicada e usa o modelo dele', async () => {
+    const fake = db()
+    const result = await resolveAiChain(fake.db, ORG, 'agent_turn', env(), AGENT)
+    expect(fake.rpc).toHaveBeenCalledWith('ai_agent_candidate', { p_org: ORG, p_agent: AGENT })
+    expect(result).toMatchObject({
+      ok: true,
+      steps: [{ origin: 'agent', model: 'modelo-do-agente' }],
+    })
+  })
+
+  it('outros usos ignoram o agente', async () => {
+    const fake = db()
+    await resolveAiChain(fake.db, ORG, 'conversation_classify', env(), AGENT)
+    expect(fake.rpc).toHaveBeenCalledTimes(1)
+  })
+})

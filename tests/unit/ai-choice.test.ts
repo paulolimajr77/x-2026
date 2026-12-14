@@ -139,3 +139,17 @@ describe('usesByCredential', () => {
     expect(usesByCredential([])).toEqual(new Map())
   })
 })
+
+describe('decidePoint: modelo próprio do agente (2.9)', () => {
+  it('na chave da clínica, a escolha do agente vem antes da do uso', () => {
+    const result = decide([make('own', 'point'), make('own', 'agent'), make('own', 'default')], {
+      ownKeysFirst: true,
+    })
+    expect(ids(result.steps)).toEqual(['own-agent'])
+  })
+
+  it('a IA incluída continua com o modelo da plataforma', () => {
+    const result = decide([make('included', 'default'), make('own', 'agent')])
+    expect(ids(result.steps)).toEqual(['included-default', 'own-agent'])
+  })
+})
