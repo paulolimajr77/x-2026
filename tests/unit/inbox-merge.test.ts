@@ -40,6 +40,11 @@ describe('mergeChanges', () => {
     expect(merged.map((r) => r.id)).toEqual(['a', 'b', 'z'])
   })
 
+  it('antiga já carregada que mudou e saiu do filtro sai, mesmo com a página cheia', () => {
+    const older = [...list, row('z', '2026-12-01T00:00:00Z')]
+    expect(mergeChanges(older, list, ['z'], true).map((r) => r.id)).toEqual(['a', 'b'])
+  })
+
   it('página nova incompleta é a lista inteira: nada antigo sobra', () => {
     const older = [...list, row('z', '2026-12-01T00:00:00Z')]
     expect(mergeChanges(older, list, [], false).map((r) => r.id)).toEqual(['a', 'b'])
