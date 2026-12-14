@@ -4236,7 +4236,8 @@
       "hint": "Fornecida pela Clinic-AI. Não precisa de chave sua.",
       "allowance": "Quota do mês",
       "afterQuota": "Esgotada a quota do mês, passam a ser usadas as chaves da clínica. Sem chave, a conversa passa para uma pessoa.",
-      "none": "A sua clínica ainda não tem IA incluída configurada."
+      "none": "A sua clínica ainda não tem IA incluída configurada.",
+      "unavailable": "IA incluída indisponível."
     },
     "default": {
       "title": "Modelo padrão",
@@ -4313,6 +4314,40 @@
       "not_priced": "modelo sem preço registado",
       "budget_exhausted": "quota do mês esgotada",
       "no_allowance": "sem quota definida"
+    },
+    "usage": {
+      "used": "Usado este mês: {used} de {total}",
+      "usedNoQuota": "Usado este mês: {used} (sem quota definida)",
+      "barLabel": "Parte da quota já usada",
+      "own": "Pelas chaves da clínica: {value} (não conta na quota)",
+      "unpriced": "Chamadas sem preço: {count}",
+      "blocked": "Chamadas não feitas (quota ou preço): {count}",
+      "fallbacks": "Respostas pela outra chave: {count}",
+      "expensive": "Contexto caro",
+      "expensiveHint": "Cada resposta do atendimento está a enviar em média {tokens} tokens. Menos histórico e menos material gastam menos.",
+      "noticeOwnKey": "A sua chave de IA {label} falhou: {reason}. Estamos a usar a IA incluída.",
+      "noticeClinicKey": "A chave da clínica {label} falhou: {reason}. Respondeu a IA incluída.",
+      "noticeIncluded": "A IA incluída falhou: {reason}. Respondeu a chave da clínica.",
+      "unnamedKey": "da clínica"
+    },
+    "testReply": {
+      "button": "Testar resposta",
+      "running": "A testar…",
+      "hint": "Para que serve: faz uma chamada a sério com o modelo do teste de agente, para confirmar que a IA responde. Conta no consumo.",
+      "errors": {
+        "not_configured": "Nenhuma IA configurada para responder.",
+        "org_inactive": "A clínica não está ativa.",
+        "module_off": "O módulo de IA está desligado.",
+        "own_key_disabled": "A chave da clínica está desligada.",
+        "key_unreadable": "Não foi possível ler a chave.",
+        "budget_exhausted": "Quota de IA do mês esgotada.",
+        "no_allowance": "Sem quota de IA definida.",
+        "provider_error": "O fornecedor recusou a chamada. Confirme a chave e o modelo.",
+        "timeout": "O fornecedor não respondeu a tempo.",
+        "forbidden": "Não tem permissão para isto.",
+        "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+        "generic": "Não foi possível concluir agora. Tente de novo."
+      }
     }
   },
   "adminAi": {

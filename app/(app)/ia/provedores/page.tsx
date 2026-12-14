@@ -39,6 +39,10 @@ export default async function AiProvidersPage() {
   if (failed || !overview.data || !credentials.data || !included.data) {
     throw new Error(`IA: falha ao ler os provedores: ${failed?.message}`)
   }
+  // Os valores gastos são de quem pode ver o consumo; o banco confere de novo.
+  const seesUsage = isAdmin || grants.has('ai_channels.usage_view')
+  const usage = seesUsage ? await db.rpc('ai_budget_status', { p_org: org.id }) : null
+  if (usage?.error) throw new Error(`IA: falha ao ler o consumo: ${usage.error.message}`)
   const t = await getTranslations('aiSettings')
 
   const ownKeysFirst = included.data[0]?.own_keys_first ?? false
@@ -93,7 +97,9 @@ export default async function AiProvidersPage() {
             provider: (included.data[0]?.provider as AiProvider | null) ?? null,
             model: included.data[0]?.model ?? null,
             allowanceCents: included.data[0]?.allowance_usd_cents ?? null,
+            priced: included.data[0]?.priced ?? true,
           }}
+          usage={usage?.data?.[0] ?? null}
           orgDefault={
             orgDefault.data
               ? { credentialId: orgDefault.data.credential_id, model: orgDefault.data.model }

@@ -355,12 +355,16 @@ describe('ações da plataforma (IA incluída)', () => {
   it('escolha: uso vazio é o padrão; credencial vazia remove', async () => {
     const choose = (point: string, credentialId: string, model: string) =>
       platform.setPlatformAiChoice(ORG, null, form({ point, credentialId, model }))
+    // Desde a 2.7 escolher pede preço cadastrado e uma chamada de verificação.
+    stored(KEY, includedKeyContext(ORG, CRED))
+    replies.platform_list_ai_prices = { data: [{ provider: 'openai', model: 'modelo-a' }] }
     await choose('', CRED, 'modelo-a')
     expect(argsOf('platform_set_ai_choice')).toEqual({
       p_org: ORG,
       p_point: null,
       p_credential: CRED,
       p_model: 'modelo-a',
+      p_verified: true,
     })
     spies.rpc.mockClear()
     await choose('kb_index', '', '')

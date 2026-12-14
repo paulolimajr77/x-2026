@@ -7,6 +7,8 @@ import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
 import { decryptSecret, encryptSecret } from '@/lib/crypto/aes-gcm'
 import { logError } from '@/lib/observability/log-error'
+import { isClinicAdmin } from '@/lib/roles/admin'
+import { callModelAsServer } from '@/lib/supabase/ai-meter'
 import { readAiSecret } from '@/lib/supabase/ai-secrets'
 import { createAuditedServerClient } from '@/lib/supabase/server'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
@@ -196,4 +198,31 @@ export async function setAiOwnKeysFirst(renderedOrgId: string, value: boolean) {
     const { error } = await db.rpc('set_ai_own_keys_first', { p_org: orgId, p_value: first })
     return finish(error, orgId)
   })
+}
+
+/**
+ * "Testar resposta" (2.7): uma chamada de verdade, com o modelo do teste de agente, que conta no
+ * consumo. Só Administrador(a).
+ */
+export async function testAiReply(renderedOrgId: string) {
+  const { org, refusal } = await getOrgForWrite(renderedOrgId)
+  if (!org) return { ok: false as const, error: refusal }
+  const db = await createAuditedServerClient()
+  if (!db || !(await isClinicAdmin(db, org.id))) {
+    return { ok: false as const, error: 'forbidden' }
+  }
+  const result = await callModelAsServer({
+    organizationId: org.id,
+    point: 'agent_preview',
+    purpose: 'test',
+    system: 'Responda em uma frase curta, no idioma da pergunta.',
+    messages: [
+      { role: 'user', content: 'Olá! Pode responder para confirmar que está a funcionar?' },
+    ],
+    maxOutputTokens: 200,
+  })
+  revalidatePath('/ia/provedores')
+  return result.ok
+    ? { ok: true as const, text: result.text }
+    : { ok: false as const, error: result.reason }
 }
