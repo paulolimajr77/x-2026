@@ -153,6 +153,8 @@ test('a plataforma cadastra o preço do modelo', async ({ page }) => {
   await page.goto('/admin/ia')
 
   const prices = page.getByTestId('ai-prices')
+  // O cartão do preço manual vem recolhido.
+  await prices.locator('summary').first().click()
   await prices.locator('[name="provider"]').selectOption('openai')
   await prices.locator('[name="model"]').fill('modelo-a')
   await prices.locator('[name="input"]').fill('2,50')
