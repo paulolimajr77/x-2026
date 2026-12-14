@@ -1269,6 +1269,11 @@
       "subject": "{clinicName}: a chave de IA falhou",
       "heading": "Chave de IA com falha",
       "body": "A sua chave de IA{name} falhou: {reason}. Estamos a usar a IA incluída; restam {left} este mês."
+    },
+    "aiBudgetOver": {
+      "subject": "{clinicName}: a quota de IA do mês esgotou-se",
+      "heading": "Utilização da IA incluída",
+      "body": "A quota da IA incluída deste mês esgotou-se (usados {used} de {total}). Passam a ser usadas as chaves da clínica; sem chave, as conversas passam para uma pessoa."
     }
   },
   "recover": {
@@ -4157,7 +4162,8 @@
       "rateLimited": "O fornecedor recusou por limite de utilização. Tente novamente daqui a pouco.",
       "noTools": "O modelo não aceitou ferramentas. Escolha outro modelo.",
       "invalidPrice": "Preço inválido. Use um valor como 2,50.",
-      "longTierIncomplete": "Na faixa de contexto longo, preencha o limite, o preço de entrada e o de saída."
+      "longTierIncomplete": "Na faixa de contexto longo, preencha o limite, o preço de entrada e o de saída.",
+      "invalidThreshold": "Limite de tokens inválido. Use um número inteiro, como 200000."
     },
     "breadcrumb": "Inteligência",
     "pointHints": {
@@ -4346,7 +4352,8 @@
         "timeout": "O fornecedor não respondeu a tempo.",
         "forbidden": "Não tem permissão para isto.",
         "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
-        "generic": "Não foi possível concluir agora. Tente de novo."
+        "generic": "Não foi possível concluir agora. Tente de novo.",
+        "testLimit": "Demasiados testes numa hora. Tente mais tarde."
       }
     }
   },

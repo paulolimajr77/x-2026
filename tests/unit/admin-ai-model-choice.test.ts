@@ -1,7 +1,7 @@
 // /admin: escolher o modelo da IA incluída exige preço cadastrado e uma chamada de verificação
 // (2.7). O banco e o provedor são falsos: o teste olha o que a ação recusa e o que manda gravar.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { setPlatformAiChoice } from '@/lib/admin/ai-actions'
+import { savePlatformAiPrice, setPlatformAiChoice } from '@/lib/admin/ai-actions'
 import { verifyModel } from '@/lib/ai/verify-model'
 import { encryptSecret } from '@/lib/crypto/aes-gcm'
 
@@ -97,5 +97,26 @@ describe('escolher o modelo da IA incluída', () => {
     expect(await choose('', '', '')).toEqual({ ok: true })
     expect(spies.secret).not.toHaveBeenCalled()
     expect(saved()[0][1]).toMatchObject({ p_credential: null, p_verified: false })
+  })
+})
+
+describe('preço com faixa de contexto longo', () => {
+  const save = (longThreshold: string) => {
+    const fd = new FormData()
+    const fields = { provider: 'openai', model: 'm', input: '1', output: '2', cached: '' }
+    const long = { longThreshold, longInput: '2', longOutput: '4', longCached: '' }
+    for (const [k, v] of Object.entries({ ...fields, ...long })) fd.set(k, v)
+    return savePlatformAiPrice(null, fd)
+  }
+  const sent = () => spies.rpc.mock.calls.find((c) => c[0] === 'platform_set_ai_price')?.[1]
+
+  it.each(['200000', '200.000', '200 000'])('"%s" são duzentos mil tokens', async (typed) => {
+    expect(await save(typed)).toEqual({ ok: true })
+    expect(sent()).toMatchObject({ p_long_threshold: 200_000 })
+  })
+
+  it.each(['200,5', '2e5', '-1', '0', '20.00', 'muitos'])('"%s" é recusado', async (typed) => {
+    expect(await save(typed)).toEqual({ ok: false, error: 'invalidThreshold' })
+    expect(sent()).toBeUndefined()
   })
 })

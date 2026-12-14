@@ -235,6 +235,42 @@ describe('queda por falha de conta', () => {
     })
   })
 
+  it('tempo esgotado: o custo fica desconhecido (nulo), não zero', async () => {
+    chain([step('own')])
+    const db = fakeDb()
+    const t = setup()
+    t.models.own.doGenerate = ({ abortSignal }) =>
+      new Promise((_, reject) => {
+        abortSignal?.addEventListener('abort', () => reject(abortSignal.reason))
+      })
+    await callModel(db.client, REQ, { ...t.deps, timeoutMs: 30 })
+    expect(db.rows()[0]).toMatchObject({ status: 'error', cost_micros: null })
+  })
+
+  it('tempo esgotado depois de uma ferramenta que age: provider_error, sem cair', async () => {
+    chain([step('own'), step('included')])
+    const tools = {
+      marcar: tool({ inputSchema: jsonSchema({ type: 'object' }), execute: async () => ({}) }),
+    }
+    const t = setup()
+    let calls = 0
+    t.models.own.doGenerate = (async ({ abortSignal }: { abortSignal?: AbortSignal }) => {
+      if (calls++ === 0) return toolCall('marcar')
+      return new Promise((_, reject) => {
+        abortSignal?.addEventListener('abort', () => reject(abortSignal.reason))
+      })
+    }) as unknown as MockLanguageModelV4['doGenerate']
+
+    const result = await callModel(
+      fakeDb().client,
+      { ...REQ, tools, maxSteps: 3 },
+      { ...t.deps, timeoutMs: 100 },
+    )
+
+    expect(result).toEqual({ ok: false, reason: 'provider_error' })
+    expect(t.used()).toEqual(['own'])
+  })
+
   it('google: 400 "API key not valid" é chave recusada e cai', async () => {
     const google: AiStep = { ...(step('own') as AiStep & { usable: true }), provider: 'google' }
     chain([google, step('included')])

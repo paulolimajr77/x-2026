@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import ptPT from '@/messages/pt-PT.json'
 import {
+  aiBudgetEmail,
   inviteEmail,
   resetPasswordEmail,
   testEmail,
@@ -45,5 +46,16 @@ describe('templates de e-mail', () => {
     const out = testEmail({ locale: 'pt-BR' })
     expect(out.subject.length).toBeGreaterThan(0)
     expect(out.text.length).toBeGreaterThan(0)
+  })
+})
+
+describe('aviso de cota da IA', () => {
+  const input = { locale: 'pt-BR' as const, clinicName: 'Clínica X', used: 'US$ 0,81' }
+  const mail = (percent: number) => aiBudgetEmail({ ...input, percent, total: 'US$ 1,00' })
+
+  it('aos 80% diz a percentagem; aos 100% não afirma que tudo foi gasto', () => {
+    expect(mail(80).text).toContain('80%')
+    expect(mail(100).text).toContain('acabou')
+    expect(mail(100).text).not.toContain('100%')
   })
 })

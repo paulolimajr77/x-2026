@@ -18,6 +18,7 @@ export async function verifyModel(
       model,
       prompt: 'Chame a ferramenta ping.',
       tools: { ping: tool({ inputSchema: jsonSchema({ type: 'object', properties: {} }) }) },
+      maxOutputTokens: 500,
       maxRetries: 0,
       abortSignal: signal,
       providerOptions: NO_STORE,

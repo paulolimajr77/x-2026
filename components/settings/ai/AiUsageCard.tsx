@@ -45,7 +45,11 @@ export function AiUsageSummary({ usage, admin }: { usage: AiUsage; admin?: boole
           : t('usedNoQuota', { used })}
       </p>
       {quota > 0 ? (
-        <Progress value={usage.included_used_micros} max={quota} aria-label={t('barLabel')} />
+        <Progress
+          value={Math.min(usage.included_used_micros, quota)}
+          max={quota}
+          aria-label={t('barLabel')}
+        />
       ) : null}
       <ul className="text-xs text-muted-foreground">
         <li>{t('own', { value: formatUsdMicros(usage.own_used_micros) })}</li>

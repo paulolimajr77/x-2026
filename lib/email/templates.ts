@@ -37,7 +37,14 @@ const fill = (tpl: string, vars: Record<string, string>, esc: (v: string) => str
 
 function render(
   kind:
-    'invite' | 'addedToClinic' | 'resetPassword' | 'test' | 'intake' | 'aiBudget' | 'aiFallback',
+    | 'invite'
+    | 'addedToClinic'
+    | 'resetPassword'
+    | 'test'
+    | 'intake'
+    | 'aiBudget'
+    | 'aiBudgetOver'
+    | 'aiFallback',
   input: TemplateInput,
 ): Rendered {
   const cat = CATALOG[input.locale] ?? CATALOG['pt-BR']
@@ -87,7 +94,11 @@ export const intakeEmail = (i: TemplateInput) => render('intake', i)
 /** Aviso de 80% ou 100% da IA incluída (2.7). */
 export const aiBudgetEmail = (
   i: TemplateInput & { percent: number; used: string; total: string },
-) => render('aiBudget', { ...i, vars: { percent: `${i.percent}`, used: i.used, total: i.total } })
+) => {
+  // Aos 100% a chamada pode ter sido recusada por não caber, com gasto abaixo da cota.
+  const kind = i.percent >= 100 ? 'aiBudgetOver' : 'aiBudget'
+  return render(kind, { ...i, vars: { percent: `${i.percent}`, used: i.used, total: i.total } })
+}
 
 /** A chave da clínica falhou e a IA incluída respondeu (2.7). */
 export const aiFallbackEmail = (

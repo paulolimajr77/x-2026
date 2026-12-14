@@ -211,6 +211,11 @@ export async function testAiReply(renderedOrgId: string) {
   if (!db || !(await isClinicAdmin(db, org.id))) {
     return { ok: false as const, error: 'forbidden' }
   }
+  // O mesmo teto por hora do teste de chave: com chave própria o gasto não tem cota.
+  const allowed = await db.rpc('allow_ai_key_test', { p_org: org.id })
+  if (allowed.error || !allowed.data) {
+    return { ok: false as const, error: allowed.error ? 'generic' : 'testLimit' }
+  }
   const result = await callModelAsServer({
     organizationId: org.id,
     point: 'agent_preview',

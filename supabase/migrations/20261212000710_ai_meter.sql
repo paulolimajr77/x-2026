@@ -447,7 +447,14 @@ begin
   if not (app.has_permission(p_org, 'ai_channels.usage_view') or app.is_clinic_admin(p_org)) then
     raise exception using errcode = '42501', message = 'forbidden';
   end if;
-  return query select * from app.ai_month_stats(p_org);
+  -- A queda da IA incluída é assunto da plataforma: a clínica só recebe o aviso da chave dela.
+  return query
+    select s.allowance_usd_cents, s.included_used_micros, s.own_used_micros, s.unpriced_calls,
+           s.blocked_calls, s.fallback_calls, s.avg_turn_input_tokens,
+           case when s.notice_source = 'own' then s.notice_source end,
+           case when s.notice_source = 'own' then s.notice_reason end,
+           case when s.notice_source = 'own' then s.notice_label end
+      from app.ai_month_stats(p_org) s;
 end;
 $$;
 revoke all on function public.ai_budget_status(uuid)

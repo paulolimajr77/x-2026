@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/table'
 import { deletePlatformAiPrice, savePlatformAiPrice } from '@/lib/admin/ai-actions'
 import { AI_PROVIDERS, type AiProvider } from '@/lib/ai/catalog'
+import { AI_CURRENCY_SYMBOL } from '@/lib/ai/currency'
 import { usdMicrosToInput } from '@/lib/money'
 import type { Database } from '@/lib/supabase/database.types'
 
@@ -75,7 +76,7 @@ export function AiPricesCard({ prices }: { prices: AiPriceRow[] }) {
   }
 
   const value = (micros: number | null) =>
-    micros === null ? '—' : `US$ ${usdMicrosToInput(micros)}`
+    micros === null ? '—' : `${AI_CURRENCY_SYMBOL} ${usdMicrosToInput(micros)}`
 
   return (
     <Card className="mt-4 min-w-0" data-testid="ai-prices">

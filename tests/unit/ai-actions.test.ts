@@ -393,3 +393,18 @@ describe('a chave nunca volta', () => {
     expect(JSON.stringify(results)).not.toContain('segredo')
   })
 })
+
+describe('Testar resposta', () => {
+  it('acima do teto por hora: testLimit, sem chamar o modelo', async () => {
+    replies.is_clinic_admin = { data: true }
+    replies.allow_ai_key_test = { data: false }
+    expect(await ai.testAiReply(ORG)).toEqual({ ok: false, error: 'testLimit' })
+    expect(spies.service).not.toHaveBeenCalled()
+  })
+
+  it('quem não é administrador: forbidden, sem gastar um teste', async () => {
+    replies.is_clinic_admin = { data: false }
+    expect(await ai.testAiReply(ORG)).toEqual({ ok: false, error: 'forbidden' })
+    expect(spies.calls).toEqual(['is_clinic_admin'])
+  })
+})

@@ -397,7 +397,8 @@ select pg_temp.svc();
 select where pg_temp.settle('a', pg_temp.usage_json('own', 1)) is null;
 set local role authenticated;
 select pg_temp.act_as('01');
-select is(pg_temp.notice('a'), 'included|invalid_key|-', 'ok da fonte própria limpa só o dela');
+select is(pg_temp.notice('a'), '-|-|-',
+  'ok da fonte própria limpa o dela; o da IA incluída a clínica não vê');
 set local role service_role;
 select pg_temp.svc();
 select where pg_temp.settle('a', pg_temp.usage_json('included', 0)) is null;

@@ -404,7 +404,9 @@ export async function callModel(
     const started = Date.now()
     const done = await attempt(req, step.provider, () => makeModel(step), timeoutMs)
     const usage = sum(done.steps)
-    const cost = price ? costMicros(price, done.steps) : null
+    // Tempo esgotado sem resposta: o provedor pode ter cobrado; custo desconhecido é nulo, não zero.
+    const unknown = !done.ok && done.code === 'timeout' && done.steps.length === 0
+    const cost = price && !unknown ? costMicros(price, done.steps) : null
     await settle(step, reservationId, {
       ...(done.ok ? { status: 'ok' } : { status: 'error', error_code: done.code }),
       input_tokens: usage.inputTokens,
@@ -424,8 +426,10 @@ export async function callModel(
         fellBackFrom: failed.map(({ source, reason }) => ({ source, reason })),
       }
     }
-    reason = done.code === 'timeout' ? 'timeout' : 'provider_error'
-    if (done.acted || !FALLS.has(done.code)) break
+    // Depois de uma ação, quem chama tem de saber que houve falha com efeito, não só demora.
+    const acted = !done.ok && done.acted
+    reason = done.code === 'timeout' && !acted ? 'timeout' : 'provider_error'
+    if (acted || !FALLS.has(done.code)) break
     failed.push({ source: step.source, reason: done.code, credentialId: step.credentialId })
   }
 

@@ -217,6 +217,14 @@ const usd = z
   .refine((v) => v !== null, 'invalidPrice')
 /** Campo que pode ficar em branco. */
 const optionalUsd = z.union([z.literal('').transform(() => null), usd]).default(null)
+/** Tokens com ou sem separador de milhar ("200.000" é duzentos mil, nunca 200). Vazio: sem faixa. */
+const tokens = z
+  .string('invalidThreshold')
+  .trim()
+  .transform((v) =>
+    v === '' ? null : /^(\d+|\d{1,3}([. ]\d{3})+)$/.test(v) ? Number(v.replace(/[. ]/g, '')) : 0,
+  )
+  .refine((v) => v === null || (v > 0 && v <= 2_147_483_647), 'invalidThreshold')
 const priceKey = z.object({
   provider: z.enum(AI_PROVIDERS, 'generic'),
   model: z.string('invalidModel').trim().refine(isModelId, 'invalidModel'),
@@ -228,9 +236,7 @@ export async function savePlatformAiPrice(_prev: unknown, fd: FormData) {
       input: usd,
       output: usd,
       cached: optionalUsd,
-      longThreshold: z
-        .union([z.literal('').transform(() => null), z.coerce.number().int().positive()])
-        .default(null),
+      longThreshold: tokens.default(null),
       longInput: optionalUsd,
       longOutput: optionalUsd,
       longCached: optionalUsd,
