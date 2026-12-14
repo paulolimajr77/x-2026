@@ -63,14 +63,11 @@ export function PatientSideCard({
   const [registering, setRegistering] = useState(false)
 
   const { candidates, hiddenCount, appointments } = side
-  const focus =
-    candidates.find((c) => c.id === row.subject_patient_id) ??
-    candidates.find((c) => c.relation !== 'dependent') ??
-    candidates[0]
+  const focus = candidates.find((c) => c.id === side.focusId)
   const phone = row.address_kind === 'phone' ? formatPhone(row.address) : null
 
   const run = async (action: Promise<ContactActionResult>) => {
-    const res = await action
+    const res = await action.catch((): ContactActionResult => ({ ok: false, error: 'generic' }))
     setError(res.ok ? null : (res.error ?? 'generic'))
     if (!res.ok) return false
     router.refresh()

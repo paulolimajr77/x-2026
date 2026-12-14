@@ -1,53 +1,64 @@
-// Juntar o que mudou na lista e na conversa sem perder o que já está na tela (porte do
-// comportamento de lib/inbox/atualizacao-da-lista.ts do Deskcomm: atualiza no lugar, reordena
-// quem recebeu mensagem, tira quem saiu do filtro).
+// Atualizar a lista e a conversa sem perder o que já está na tela (comportamento de
+// lib/inbox/atualizacao-da-lista.ts do Deskcomm: reordena quem recebeu mensagem, tira quem saiu do
+// filtro, não some com o que continua nele).
 import { describe, expect, it } from 'vitest'
-import { mergeChanges, mergeThread, mediaLabelKey } from '@/lib/inbox/merge'
+import { loadPages, mediaLabelKey, mergeThread, pickFocus } from '@/lib/inbox/merge'
 
-const row = (id: string, at: string, extra: Record<string, unknown> = {}) => ({
-  id,
-  last_message_at: at,
-  ...extra,
+const rows = (from: number, to: number) =>
+  Array.from({ length: to - from }, (_, i) => ({
+    id: `c${from + i}`,
+    last_message_at: new Date(Date.UTC(2026, 11, 14) - (from + i) * 60_000).toISOString(),
+  }))
+
+/** Lista de `total` conversas servida de 2 em 2, pela data da última já recebida. */
+function server(total: number) {
+  const all = rows(0, total)
+  return async (before: string | null) =>
+    all.filter((r) => !before || r.last_message_at < before).slice(0, 2)
+}
+
+describe('loadPages', () => {
+  it('relê tantas páginas quantas a tela já tinha, para a antiga não sumir', async () => {
+    const res = await loadPages(server(7), 4, 2)
+    expect(res?.rows.map((r) => r.id)).toEqual(['c0', 'c1', 'c2', 'c3'])
+    expect(res?.more).toBe(true)
+  })
+
+  it('para na página incompleta: não há mais', async () => {
+    const res = await loadPages(server(3), 6, 2)
+    expect(res?.rows).toHaveLength(3)
+    expect(res?.more).toBe(false)
+  })
+
+  it('lista vazia na tela traz uma página', async () => {
+    expect((await loadPages(server(5), 0, 2))?.rows).toHaveLength(2)
+  })
+
+  it('falha numa página não vira lista pela metade', async () => {
+    let calls = 0
+    const page = server(7)
+    expect(await loadPages(async (b) => (++calls === 2 ? null : page(b)), 4, 2)).toBeNull()
+  })
 })
 
-describe('mergeChanges', () => {
-  const list = [row('a', '2026-12-14T10:00:00Z'), row('b', '2026-12-14T09:00:00Z')]
+describe('pickFocus', () => {
+  const people = [
+    { id: 'filho', relation: 'dependent' },
+    { id: 'mae', relation: 'self' },
+  ]
 
-  it('atualiza a linha no lugar, sem mexer nas outras', () => {
-    const fresh = [row('a', '2026-12-14T10:00:00Z', { unread: 2 }), list[1]!]
-    const merged = mergeChanges(list, fresh, ['a'], false)
-    expect(merged.map((r) => r.id)).toEqual(['a', 'b'])
-    expect(merged[0]).toMatchObject({ unread: 2 })
+  it('o "para quem é" visível manda; sem ele, o titular', () => {
+    expect(pickFocus(people, 'filho')).toBe('filho')
+    expect(pickFocus(people, null)).toBe('mae')
   })
 
-  it('quem recebeu mensagem sobe para o topo', () => {
-    const fresh = [row('b', '2026-12-14T11:00:00Z'), list[0]!]
-    expect(mergeChanges(list, fresh, ['b'], false).map((r) => r.id)).toEqual(['b', 'a'])
+  it('"para quem é" que a pessoa não vê não escolhe os atendimentos', () => {
+    expect(pickFocus(people, 'outro-que-nao-vejo')).toBe('mae')
   })
 
-  it('conversa nova entra', () => {
-    const fresh = [row('c', '2026-12-14T11:00:00Z'), ...list]
-    expect(mergeChanges(list, fresh, ['c'], false).map((r) => r.id)).toEqual(['c', 'a', 'b'])
-  })
-
-  it('mudou e sumiu da página nova: saiu do filtro, sai da lista', () => {
-    expect(mergeChanges(list, [list[1]!], ['a'], false).map((r) => r.id)).toEqual(['b'])
-  })
-
-  it('páginas antigas já carregadas ficam quando a primeira página vem cheia', () => {
-    const older = [...list, row('z', '2026-12-01T00:00:00Z')]
-    const merged = mergeChanges(older, list, ['a'], true)
-    expect(merged.map((r) => r.id)).toEqual(['a', 'b', 'z'])
-  })
-
-  it('antiga já carregada que mudou e saiu do filtro sai, mesmo com a página cheia', () => {
-    const older = [...list, row('z', '2026-12-01T00:00:00Z')]
-    expect(mergeChanges(older, list, ['z'], true).map((r) => r.id)).toEqual(['a', 'b'])
-  })
-
-  it('página nova incompleta é a lista inteira: nada antigo sobra', () => {
-    const older = [...list, row('z', '2026-12-01T00:00:00Z')]
-    expect(mergeChanges(older, list, [], false).map((r) => r.id)).toEqual(['a', 'b'])
+  it('só dependentes: o primeiro; ninguém: nenhum', () => {
+    expect(pickFocus([people[0]!], null)).toBe('filho')
+    expect(pickFocus([], 'filho')).toBeNull()
   })
 })
 

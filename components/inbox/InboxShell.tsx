@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { loadInbox, pollInbox } from '@/lib/inbox/actions'
-import { mergeChanges } from '@/lib/inbox/merge'
+import { loadPages } from '@/lib/inbox/merge'
 import {
   INBOX_PAGE,
   type InboxChannel,
@@ -52,18 +52,42 @@ export function InboxShell({
   const since = useRef(new Date(Date.parse(loadedAt) - OVERLAP_MS).toISOString())
   const seen = useRef(new Map<string, string>())
 
-  /** `changed` = releitura por novidade (junta); sem ele, filtro novo (substitui). */
+  // Quantas linhas a tela mostra: a releitura cobre todas, para nenhuma sumir.
+  const shown = useRef(rows.length)
+  useEffect(() => {
+    shown.current = rows.length
+  }, [rows])
+
+  /** `keep` = linhas a reler (0 = filtro novo, só a 1ª página). false = tente de novo depois. */
   const reload = useCallback(
-    async (changed?: string[]) => {
-      const mine = changed ? version.current : ++version.current
-      const res = await loadInbox(clinic, queryRef.current)
-      if (mine !== version.current) return
-      if (!res.ok) return setError(res.error)
+    async (keep: number) => {
+      const mine = keep ? version.current : ++version.current
+      let latest: InboxCounts | null = null
+      let failure = 'generic'
+      const res = await loadPages(
+        async (before) => {
+          const page = await loadInbox(clinic, queryRef.current, before)
+          if (!page.ok) {
+            failure = page.error
+            return null
+          }
+          latest ??= page.counts
+          return page.rows
+        },
+        keep,
+        INBOX_PAGE,
+      )
+      // Outro filtro já pediu a sua própria leitura.
+      if (mine !== version.current) return true
+      if (!res || !latest) {
+        setError(failure)
+        return false
+      }
       setError(null)
-      const full = res.rows.length === INBOX_PAGE
-      setRows((current) => (changed ? mergeChanges(current, res.rows, changed, full) : res.rows))
-      if (!changed) setMore(full)
-      setCounts(res.counts)
+      setRows(res.rows)
+      setMore(res.more)
+      setCounts(latest)
+      return true
     },
     [clinic],
   )
@@ -73,7 +97,7 @@ export function InboxShell({
     queryRef.current = query
     // A primeira leitura veio do servidor.
     if (!typed.current) return
-    const timer = setTimeout(() => void reload(), SEARCH_MS)
+    const timer = setTimeout(() => void reload(0).catch(() => setError('generic')), SEARCH_MS)
     return () => clearTimeout(timer)
   }, [query, reload])
 
@@ -87,11 +111,13 @@ export function InboxShell({
         if (!res.ok) return setError(res.error)
         setError(null)
         const news = res.changed.filter((c) => seen.current.get(c.id) !== c.at)
+        // Só dá por vista a novidade depois de relida: falhou, a próxima volta a traz de novo.
+        if (news.length > 0) {
+          if (!(await reload(Math.max(shown.current, 1)))) return
+          router.refresh()
+        }
         for (const c of res.changed) seen.current.set(c.id, c.at)
         since.current = new Date(Date.parse(res.serverNow) - OVERLAP_MS).toISOString()
-        if (news.length === 0) return
-        await reload(news.map((c) => c.id))
-        router.refresh()
       } catch {
         // Rede fora: a próxima volta tenta de novo.
       } finally {
@@ -104,14 +130,18 @@ export function InboxShell({
 
   const loadMore = async () => {
     const mine = version.current
-    const res = await loadInbox(clinic, query, rows.at(-1)?.last_message_at ?? null)
-    if (mine !== version.current) return
-    if (!res.ok) return setError(res.error)
-    setRows((current) => [
-      ...current,
-      ...res.rows.filter((r) => !current.some((c) => c.id === r.id)),
-    ])
-    setMore(res.rows.length === INBOX_PAGE)
+    try {
+      const res = await loadInbox(clinic, query, rows.at(-1)?.last_message_at ?? null)
+      if (mine !== version.current) return
+      if (!res.ok) return setError(res.error)
+      setRows((current) => [
+        ...current,
+        ...res.rows.filter((r) => !current.some((c) => c.id === r.id)),
+      ])
+      setMore(res.rows.length === INBOX_PAGE)
+    } catch {
+      setError('generic')
+    }
   }
 
   return (

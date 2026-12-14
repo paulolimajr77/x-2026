@@ -76,7 +76,8 @@ export function ConversationView({
   }, [unread, row.id, clinic, router])
 
   const older = async () => {
-    const res = await loadOlderMessages(clinic, row.id, messages[0].created_at)
+    const res = await loadOlderMessages(clinic, row.id, messages[0].created_at).catch(() => null)
+    if (!res) return setError('generic')
     if (!res.ok) return setError(res.error)
     const el = box.current
     fromBottom.current = el ? el.scrollHeight - el.scrollTop : null
@@ -85,7 +86,8 @@ export function ConversationView({
   }
 
   const retry = async (messageId: string) => {
-    const res = await retryMessage(clinic, messageId)
+    const res = await retryMessage(clinic, messageId).catch(() => null)
+    if (!res) return setError('generic')
     if (!res.ok) return setError(res.error)
     setError(null)
     router.refresh()

@@ -362,11 +362,13 @@ begin
      or not app.has_permission(p_org, 'ai_channels.conversations_reply') then
     raise exception using errcode = '42501', message = 'forbidden';
   end if;
-  select m.conversation_id, m.direction, m.author_kind, m.status into v
+  select m.conversation_id, m.direction, m.author_kind, m.status, m.error_code into v
     from public.messages m
    where m.id = p_message_id and m.organization_id = p_org
      for update;
-  if not found or v.direction <> 'out' or v.author_kind <> 'user' or v.status <> 'failed' then
+  if not found or v.direction <> 'out' or v.author_kind <> 'user' or v.status <> 'failed'
+     -- Parte já chegou (ou pode ter chegado) ao paciente: não se repete.
+     or v.error_code in ('partial_send', 'send_interrupted') then
     raise exception using errcode = 'P0001', message = 'not_retryable';
   end if;
   if exists (select 1 from public.conversations cv

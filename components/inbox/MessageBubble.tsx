@@ -34,6 +34,8 @@ export function MessageBubble({
         ? message.author_name || t('team')
         : t('automation')
   const status = `status.${message.status}`
+  // Parte pode já ter chegado ao paciente: repetir mandaria duas vezes (o banco também recusa).
+  const maybeSent = ['partial_send', 'send_interrupted'].includes(message.error_code)
 
   return (
     <li className={cn('flex', out && 'justify-end')} data-testid="message">
@@ -70,7 +72,9 @@ export function MessageBubble({
               <TriangleAlert aria-hidden="true" className="size-3.5" />
               {t('status.failed')}
             </span>
-            {onRetry && message.author_kind === 'user' ? (
+            {maybeSent ? (
+              <span className="basis-full text-right">{t('maybeSent')}</span>
+            ) : onRetry && message.author_kind === 'user' ? (
               <Button type="button" variant="outline" size="sm" onClick={() => onRetry(message.id)}>
                 {t('retry')}
               </Button>

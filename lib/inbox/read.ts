@@ -3,6 +3,7 @@
 import 'server-only'
 import { todayIn } from '@/lib/dates'
 import { ageInYears } from '@/lib/patients/record'
+import { pickFocus } from './merge'
 import { withMemberNames } from '@/lib/team/member-name'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { INBOX_PAGE, type InboxCounts, type InboxQuery } from './types'
@@ -98,6 +99,8 @@ export type SideData = {
   candidates: SideCandidate[]
   hiddenCount: number
   appointments: SideAppointment[]
+  /** Candidato mostrado no cartão (e dono dos atendimentos). */
+  focusId: string | null
 }
 
 /**
@@ -120,7 +123,7 @@ export async function loadSide(
     hidden_count: number
   }
   if (data.candidates.length === 0) {
-    return { candidates: [], hiddenCount: data.hidden_count, appointments: [] }
+    return { candidates: [], hiddenCount: data.hidden_count, appointments: [], focusId: null }
   }
   const patients = check(
     await db
@@ -147,7 +150,7 @@ export async function loadSide(
     }
   })
 
-  const focus = subjectId ?? candidates.find((c) => c.relation !== 'dependent')?.id
+  const focus = pickFocus(candidates, subjectId)
   let appointments: SideAppointment[] = []
   if (canSeeAgenda && focus) {
     const rows = check(
@@ -175,5 +178,5 @@ export async function loadSide(
       professional: names.get(a.professional_user_id) ?? null,
     }))
   }
-  return { candidates, hiddenCount: data.hidden_count, appointments }
+  return { candidates, hiddenCount: data.hidden_count, appointments, focusId: focus }
 }

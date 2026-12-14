@@ -1,32 +1,40 @@
 // Juntar o que o servidor trouxe no que já está na tela. Puro (porte de
-// lib/inbox/atualizacao-da-lista.ts do Deskcomm: lá o evento vem do realtime; aqui a tela pergunta
-// a cada 5 s e o servidor devolve a primeira página já filtrada).
+// lib/inbox/atualizacao-da-lista.ts do Deskcomm: lá o evento vem do realtime e o cliente julga o
+// filtro; aqui a tela pergunta a cada 5 s e relê do servidor, que já devolve filtrado).
 
 type ListRow = { id: string; last_message_at: string }
 
 /**
- * @param fresh primeira página nova (já no filtro)
- * @param changed conversas que mudaram desde a última pergunta
- * @param full a primeira página veio cheia (há mais antigas, que a tela pode já ter carregado)
+ * Relê a lista até cobrir as `atLeast` linhas que a tela já tinha (quem carregou mais não as
+ * perde). `page` devolve null quando a leitura falha: aí nada muda na tela.
  */
-export function mergeChanges<T extends ListRow>(
-  current: T[],
-  fresh: T[],
-  changed: string[],
-  full: boolean,
-): T[] {
-  const freshIds = new Set(fresh.map((r) => r.id))
-  const oldest = fresh.at(-1)?.last_message_at ?? ''
-  // Antigas já carregadas ficam; quem mudou e não voltou saiu do filtro (ou foi para o topo).
-  const kept = full
-    ? current.filter(
-        (r) => !freshIds.has(r.id) && !changed.includes(r.id) && r.last_message_at < oldest,
-      )
-    : []
-  return [...fresh, ...kept].sort(
-    (a, b) =>
-      Date.parse(b.last_message_at) - Date.parse(a.last_message_at) || a.id.localeCompare(b.id),
-  )
+export async function loadPages<T extends ListRow>(
+  page: (before: string | null) => Promise<T[] | null>,
+  atLeast: number,
+  size: number,
+): Promise<{ rows: T[]; more: boolean } | null> {
+  const byId = new Map<string, T>()
+  let before: string | null = null
+  for (;;) {
+    const rows: T[] | null = await page(before)
+    if (!rows) return null
+    for (const row of rows) byId.set(row.id, row)
+    const more = rows.length === size
+    if (!more || byId.size >= atLeast) return { rows: [...byId.values()], more }
+    before = rows[rows.length - 1].last_message_at
+  }
+}
+
+/** De quem são a ficha e os atendimentos do cartão: só alguém que a pessoa vê. */
+export function pickFocus(
+  candidates: { id: string; relation: string }[],
+  subjectId: string | null,
+): string | null {
+  const found =
+    candidates.find((c) => c.id === subjectId) ??
+    candidates.find((c) => c.relation !== 'dependent') ??
+    candidates[0]
+  return found?.id ?? null
 }
 
 /** Mensagens da conversa aberta: as novas substituem pelo id, as antigas carregadas ficam. */

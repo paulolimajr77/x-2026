@@ -62,6 +62,8 @@ export function Composer({
           maxLength={4096}
           className="max-h-40 min-h-11 min-w-0 flex-1 resize-none"
           aria-label={t('composer.label')}
+          // Durante o envio não se digita: a caixa é limpa quando ele é aceito.
+          readOnly={pending}
           placeholder={t(mobile ? 'composer.placeholderShort' : 'composer.placeholder')}
           value={text}
           onChange={(e) => setText(e.target.value)}
