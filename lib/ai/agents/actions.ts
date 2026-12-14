@@ -115,8 +115,10 @@ export async function setAgentPaused(renderedOrgId: string, agentId: string, pau
 }
 
 export async function archiveAgent(renderedOrgId: string, agentId: string) {
-  const input = id.transform((target) => ({ id: target, change: { p_archived: true } }))
-  return updateAgent(renderedOrgId, input.safeParse(agentId))
+  const input = id
+    .transform((target) => ({ id: target, change: { p_archived: true } }))
+    .safeParse(agentId)
+  return updateAgent(renderedOrgId, input)
 }
 
 export async function duplicateAgent(renderedOrgId: string, agentId: string) {
@@ -181,10 +183,7 @@ export async function saveAgentDraft(
   })
 }
 
-const versionTarget = (agentId: string, versionId: string, note: string) =>
-  z
-    .object({ id, versionId: id, note: publishNoteSchema })
-    .safeParse({ id: agentId, versionId, note })
+const versionTarget = z.object({ id, versionId: id, note: publishNoteSchema })
 
 export async function publishAgent(
   renderedOrgId: string,
@@ -192,7 +191,7 @@ export async function publishAgent(
   versionId: string,
   note: string,
 ) {
-  const input = versionTarget(agentId, versionId, note)
+  const input = versionTarget.safeParse({ id: agentId, versionId, note })
   return asClinic(renderedOrgId, 'ai_channels.agents_publish', input, async (data, db, orgId) => {
     const { error } = await db.rpc('publish_ai_agent_version', {
       p_org: orgId,
@@ -211,7 +210,7 @@ export async function revertAgent(
   versionId: string,
   note: string,
 ) {
-  const input = versionTarget(agentId, versionId, note)
+  const input = versionTarget.safeParse({ id: agentId, versionId, note })
   return asClinic(renderedOrgId, 'ai_channels.agents_publish', input, async (data, db, orgId) => {
     const { error } = await db.rpc('revert_ai_agent_version', {
       p_org: orgId,
