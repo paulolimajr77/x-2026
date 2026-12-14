@@ -21,6 +21,10 @@ function e2ePort(): number {
 const PORT = e2ePort()
 const BASE_URL = `http://localhost:${PORT}`
 const isCI = Boolean(process.env.CI)
+// Chave de cifragem FALSA, só dos testes (32 bytes em base64): a mesma no app e no worker.
+const APP_ENCRYPTION_KEY = 'dGVzdGUtZTJlLWNoYXZlLWZhbHNhLTMyLWJ5dGVzISE='
+// Saúde do worker da fila: porta própria, longe da do app.
+const WORKER_PORT = PORT + 1000
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -32,35 +36,53 @@ export default defineConfig({
     baseURL: BASE_URL,
     trace: 'on-first-retry',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
-    // no CI testa a versão de produção; localmente, o servidor de desenvolvimento
-    command: isCI ? `pnpm build && pnpm start --port ${PORT}` : `pnpm dev --port ${PORT}`,
-    url: BASE_URL,
-    // Atenção: um `pnpm dev` já aberto, sem E2E_UI_PLAYGROUND=true, faz /playground dar 404.
-    reuseExistingServer: !isCI,
-    timeout: 180_000,
-    // origem canônica do site = a do próprio teste (login Google e callback usam SITE_URL)
-    env: {
-      SITE_URL: BASE_URL,
-      E2E_UI_PLAYGROUND: 'true',
-      // E-mail nos testes: nada sai pela internet; as mensagens vão para um arquivo.
-      EMAIL_TRANSPORT: 'log',
-      // O CI sobe o app com `pnpm start` (NODE_ENV=production): sem isto o modo log é recusado.
-      EMAIL_ALLOW_LOG_IN_PRODUCTION: '1',
-      EMAIL_OUTBOX_FILE: process.env.EMAIL_OUTBOX_FILE ?? DEFAULT_OUTBOX_FILE,
-      // IA de mentira: "Testar" não sai pela internet; só passa chave que começa com "chave-ok".
-      AI_TRANSPORT: 'fake',
-      // Chave FALSA: só para a tela mostrar a reserva do arquivo do servidor.
-      OPENAI_API_KEY: 'reserva-falsa-dos-testes',
-      AI_ALLOW_FAKE_IN_PRODUCTION: '1',
-      // Contatos FALSOS de "Ajuda e suporte", só dos testes.
-      SUPPORT_EMAIL: 'suporte@teste.local',
-      SUPPORT_WHATSAPP: '+351 912 000 000',
-      // Chave de cifragem FALSA, só dos testes (32 bytes em base64).
-      APP_ENCRYPTION_KEY: 'dGVzdGUtZTJlLWNoYXZlLWZhbHNhLTMyLWJ5dGVzISE=',
-      // Assinatura FALSA do link de troca de senha, só dos testes (1.32-F).
-      AUTH_LINK_SECRET: 'segredo-falso-dos-testes-e2e-nao-usar-em-producao',
+  projects: [
+    { name: 'chromium', testIgnore: /queue-worker/, use: { ...devices['Desktop Chrome'] } },
+    // Depois dos outros: grava um servidor em app.waha_servers, que é do whatsapp-qr.spec.
+    { name: 'worker', testMatch: /queue-worker/, dependencies: ['chromium'] },
+  ],
+  webServer: [
+    {
+      // no CI testa a versão de produção; localmente, o servidor de desenvolvimento
+      command: isCI ? `pnpm build && pnpm start --port ${PORT}` : `pnpm dev --port ${PORT}`,
+      url: BASE_URL,
+      // Atenção: um `pnpm dev` já aberto, sem E2E_UI_PLAYGROUND=true, faz /playground dar 404.
+      reuseExistingServer: !isCI,
+      timeout: 180_000,
+      // origem canônica do site = a do próprio teste (login Google e callback usam SITE_URL)
+      env: {
+        SITE_URL: BASE_URL,
+        E2E_UI_PLAYGROUND: 'true',
+        // E-mail nos testes: nada sai pela internet; as mensagens vão para um arquivo.
+        EMAIL_TRANSPORT: 'log',
+        // O CI sobe o app com `pnpm start` (NODE_ENV=production): sem isto o modo log é recusado.
+        EMAIL_ALLOW_LOG_IN_PRODUCTION: '1',
+        EMAIL_OUTBOX_FILE: process.env.EMAIL_OUTBOX_FILE ?? DEFAULT_OUTBOX_FILE,
+        // IA de mentira: "Testar" não sai pela internet; só passa chave que começa com "chave-ok".
+        AI_TRANSPORT: 'fake',
+        // Chave FALSA: só para a tela mostrar a reserva do arquivo do servidor.
+        OPENAI_API_KEY: 'reserva-falsa-dos-testes',
+        AI_ALLOW_FAKE_IN_PRODUCTION: '1',
+        // Contatos FALSOS de "Ajuda e suporte", só dos testes.
+        SUPPORT_EMAIL: 'suporte@teste.local',
+        SUPPORT_WHATSAPP: '+351 912 000 000',
+        APP_ENCRYPTION_KEY,
+        // Assinatura FALSA do link de troca de senha, só dos testes (1.32-F).
+        AUTH_LINK_SECRET: 'segredo-falso-dos-testes-e2e-nao-usar-em-producao',
+      },
     },
-  },
+    {
+      // Worker da fila (2.8). Lê o .env.local se existir.
+      command: 'pnpm worker:dev',
+      url: `http://127.0.0.1:${WORKER_PORT}/healthz`,
+      reuseExistingServer: !isCI,
+      timeout: 120_000,
+      env: {
+        WORKER_HEALTH_PORT: String(WORKER_PORT),
+        APP_ENCRYPTION_KEY,
+        WORKER_DATABASE_URL:
+          process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres',
+      },
+    },
+  ],
 })

@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { phoneVariants } from '../address'
 import { normalizeSentAt } from '../normalize'
-import type { ChannelAdapter, InboundEvent, MediaKind } from '../types'
+import type { Address, ChannelAdapter, InboundEvent, MediaKind } from '../types'
 import { canonicalMessageId, createWahaClient, phoneFromJid, WahaError } from '../waha-client'
 
 type WahaRuntime = { baseUrl: string; apiKey: string; session: string }
@@ -130,6 +130,18 @@ export function createWahaAdapter(
     fetchImpl?: typeof fetch
   } = {},
 ): ChannelAdapter {
+  async function chatOf(channelId: string, to: Address) {
+    if (to.kind !== 'phone') throw new WahaError('invalid_address')
+    const server = await options.loadRuntime?.(channelId)
+    if (!server) throw new WahaError('waha_not_configured')
+    const client = createWahaClient(server, options.fetchImpl)
+    const digits = to.value.slice(1)
+    // Celular BR tem duas grafias: o WhatsApp diz qual existe.
+    const known =
+      phoneVariants(to.value).length > 1 ? await client.checkExists(server.session, digits) : null
+    return { client, session: server.session, chatId: known ?? `${digits}@c.us` }
+  }
+
   return {
     kind: 'whatsapp_waha',
 
@@ -147,21 +159,14 @@ export function createWahaAdapter(
     parse: (req) => parseEvents(req.rawBody) as InboundEvent[],
 
     async sendText(runtime, to, text, opts) {
-      if (to.kind !== 'phone') throw new WahaError('invalid_address')
-      const server = await options.loadRuntime?.(runtime.id)
-      if (!server) throw new WahaError('waha_not_configured')
-      const client = createWahaClient(server, options.fetchImpl)
-      const digits = to.value.slice(1)
-      // Celular BR tem duas grafias: o WhatsApp diz qual existe.
-      const known =
-        phoneVariants(to.value).length > 1 ? await client.checkExists(server.session, digits) : null
-      const externalId = await client.sendText(
-        server.session,
-        known ?? `${digits}@c.us`,
-        text,
-        opts?.replyToExternalId,
-      )
+      const { client, session, chatId } = await chatOf(runtime.id, to)
+      const externalId = await client.sendText(session, chatId, text, opts?.replyToExternalId)
       return { externalId }
+    },
+
+    async setTyping(runtime, to, on) {
+      const { client, session, chatId } = await chatOf(runtime.id, to)
+      await client.setTyping(session, chatId, on)
     },
   }
 }

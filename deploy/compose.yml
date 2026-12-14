@@ -160,6 +160,33 @@ services:
       options: { max-size: '10m', max-file: '5' }
     networks: [internal]
 
+  # Worker da fila: envia as mensagens e, mais à frente, roda o agente. Sem porta publicada.
+  worker:
+    build:
+      context: ..
+      dockerfile: Dockerfile.worker
+      args:
+        # Commit publicado (aparece no /healthz): GIT_SHA=$(git rev-parse --short HEAD) no build.
+        APP_VERSION: ${GIT_SHA:-prod}
+    image: clinic-ai-worker:${APP_VERSION:-prod}
+    container_name: clinic-ai-worker
+    restart: unless-stopped
+    depends_on:
+      rest: { condition: service_started }
+    environment:
+      NEXT_PUBLIC_SUPABASE_URL: ${SITE_URL}
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
+      # Sem WORKER_DATABASE_URL de propósito: nenhuma senha do banco entra no worker (a que existe é
+      # a do superusuário). Ele olha a fila a cada 2 s.
+    extra_hosts:
+      - '${APP_DOMAIN}:host-gateway'
+    # Ao desligar, o worker termina o que está em curso (até 90 s).
+    stop_grace_period: 100s
+    mem_limit: 512m
+    logging: *log
+    networks: [internal]
+
   # WhatsApp por QR code. Opcional (perfil waha) e SEM porta publicada: só a rede interna.
   waha:
     # Sempre a versão mais nova (dono, 12/2026): o WhatsApp recusa versão antiga e o QR não sai.

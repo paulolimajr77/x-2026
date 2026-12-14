@@ -104,4 +104,6 @@ export type ChannelAdapter = {
     text: string,
     opts?: { replyToExternalId?: string | null },
   ): Promise<{ externalId: string }>
+  /** "A escrever…" ligado ou desligado. Nem todo canal tem. */
+  setTyping?(runtime: ChannelRuntime, to: Address, on: boolean): Promise<void>
 }

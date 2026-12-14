@@ -1,11 +1,20 @@
 // Envio de uma mensagem de saída já na fila (status "queued"). A clínica é a da LINHA da mensagem.
 // Mensagem que não está "queued" nunca é enviada de novo. Erro do provedor vira só um código curto.
 import { shortErrorCode, type ChannelDb } from './db'
-import type { ChannelAdapter, ChannelKind } from './types'
+import type { Address, ChannelAdapter, ChannelKind, ChannelRuntime } from './types'
 
 export type SendDeps = {
   getAdapter: (kind: ChannelKind) => ChannelAdapter | undefined
   decrypt: (ciphertext: string, context: string) => string
+}
+
+type BubbleHook = (runtime: ChannelRuntime, to: Address, index: number) => Promise<void>
+
+/** Várias mensagens no lugar de uma; a linha guarda o id da ÚLTIMA. */
+export type SendOptions = {
+  bubbles?: string[]
+  beforeBubble?: BubbleHook
+  afterBubble?: BubbleHook
 }
 
 export type SendResult = { ok: true; reason?: 'already_processed' } | { ok: false; reason: string }
@@ -14,6 +23,7 @@ export async function sendOutbound(
   db: ChannelDb,
   messageId: string,
   deps: SendDeps,
+  opts: SendOptions = {},
 ): Promise<SendResult> {
   const row = await db.getOutboundMessage(messageId)
   if (!row || row.direction !== 'out') return { ok: false, reason: 'not_found' }
@@ -29,30 +39,45 @@ export async function sendOutbound(
   const adapter = deps.getAdapter(channel.kind)
   if (!adapter) return fail('no_adapter')
 
-  let externalId: string
+  const bubbles = opts.bubbles?.length ? opts.bubbles : [row.text ?? '']
+  let externalId = ''
+  let sentBubbles = 0
   try {
     const cipher = await db.getChannelSecret(channel.id)
     const secret = cipher
       ? deps.decrypt(cipher, `channel:${row.organizationId}:${channel.id}`)
       : null
-    const sent = await adapter.sendText(
-      {
-        id: channel.id,
-        organizationId: row.organizationId,
-        kind: channel.kind,
-        phoneE164: channel.phoneE164,
-        config: channel.config,
-        secret,
-      },
-      row.to,
-      row.text ?? '',
-      { replyToExternalId: row.replyToExternalId },
-    )
-    externalId = sent.externalId
+    const runtime = {
+      id: channel.id,
+      organizationId: row.organizationId,
+      kind: channel.kind,
+      phoneE164: channel.phoneE164,
+      config: channel.config,
+      secret,
+    }
+    for (const [index, text] of bubbles.entries()) {
+      await opts.beforeBubble?.(runtime, row.to, index)
+      const sent = await adapter.sendText(runtime, row.to, text, {
+        replyToExternalId: index === 0 ? row.replyToExternalId : null,
+      })
+      externalId = sent.externalId
+      sentBubbles += 1
+      await opts.afterBubble?.(runtime, row.to, index)
+    }
   } catch (error) {
+    // Parte já chegou: não se repete nem se diz "enviada".
+    if (sentBubbles > 0) return fail('partial_send')
     // Nunca o corpo do erro: só um código curto, se o adaptador deu um válido.
     return fail(shortErrorCode((error as { code?: unknown } | null)?.code) ?? 'send_failed')
   }
-  await db.markOutbound({ messageId, status: 'sent', externalId, errorCode: null })
+  // A mensagem já saiu: perder esta gravação mostraria "falhou" e convidaria a mandar de novo.
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await db.markOutbound({ messageId, status: 'sent', externalId, errorCode: null })
+      break
+    } catch (error) {
+      if (attempt >= 3) throw error
+    }
+  }
   return { ok: true }
 }

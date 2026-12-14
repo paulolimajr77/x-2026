@@ -1,0 +1,118 @@
+// Job send_message: aplica a proteção de envio do canal (2.2b) e manda a mensagem.
+import { z } from 'zod'
+import { isInitiated, isRepeated, planSend, secondsUntilWindow } from '@/lib/agent/send-plan'
+import type { ChannelDb } from '@/lib/channels/db'
+import { effectiveProtection, paceDelay, type Protection } from '@/lib/channels/pacing'
+import { sendOutbound, type SendDeps } from '@/lib/channels/send'
+import type { Address, ChannelRuntime } from '@/lib/channels/types'
+import type { QueueDb } from '@/lib/queue/claim'
+import type { JobHandler, JobResult } from '@/lib/queue/types'
+
+/** O que public.send_context devolve. */
+export type SendContext = {
+  status: string
+  authorKind: string
+  channelId: string
+  timezone: string
+  protection: Partial<Protection>
+  lastInboundAt: string | null
+  lastOutboundAt: string | null
+  recentTexts: string[]
+}
+
+export type SendMessageDeps = SendDeps & {
+  db: ChannelDb
+  queue: QueueDb
+  sendContext(organizationId: string, messageId: string): Promise<SendContext | null>
+  reserve(
+    channelId: string,
+    initiated: boolean,
+  ): Promise<{ allowed: boolean; waitSeconds: number; reason: string }>
+  sleep(ms: number): Promise<void>
+  now(): Date
+  random?: () => number
+}
+
+const payload = z.strictObject({ messageId: z.uuid() })
+
+// Esperas curtas pela vaga dentro do job; depois disso ele volta para a fila. Esperar muito com o
+// job na mão prenderia as vagas do worker e atrasaria os envios das outras clínicas.
+const MAX_INLINE_WAITS = 5
+const MAX_INLINE_WAIT_MS = 15_000
+
+const later = (retryInSeconds: number): JobResult => ({
+  ok: false,
+  error: null,
+  retryInSeconds,
+})
+
+export function createSendMessageHandler(
+  deps: SendMessageDeps,
+): JobHandler<z.infer<typeof payload>> {
+  return {
+    kind: 'send_message',
+    payload,
+    async run(job) {
+      const { messageId } = job.payload
+      // Primeiro o contexto, filtrado pela clínica do job: sem ele não se lê nem se envia nada.
+      const context = await deps.sendContext(job.organizationId, messageId)
+      const row = context && (await deps.db.getOutboundMessage(messageId))
+      if (!context || !row) return { ok: false, error: 'not_found' }
+      if (context.status !== 'queued') return { ok: true }
+
+      const now = deps.now()
+      const protection = effectiveProtection(context.protection)
+      const initiated = isInitiated(context, now)
+      const text = row.text ?? ''
+
+      // Janela de horário e repetição são só para IA e automáticas: a equipe envia quando quiser.
+      if (context.authorKind !== 'user') {
+        const wait = secondsUntilWindow(protection, context.timezone, initiated, now)
+        if (wait > 0) return later(wait)
+        if (isRepeated(text, context.recentTexts, protection)) {
+          await deps.db.markOutbound({
+            messageId,
+            status: 'failed',
+            externalId: null,
+            errorCode: 'repeated_content',
+          })
+          return { ok: true }
+        }
+      }
+
+      for (let waits = 0; ; waits += 1) {
+        const reserved = await deps.reserve(context.channelId, initiated)
+        const pace = paceDelay(reserved)
+        if ('send' in pace) break
+        if ('retryInSeconds' in pace) return later(pace.retryInSeconds)
+        // Canal em pausa não se espera com o job na mão.
+        const tooLong = reserved.reason === 'paused' || pace.waitMs > MAX_INLINE_WAIT_MS
+        if (tooLong || waits >= MAX_INLINE_WAITS) {
+          return later(Math.max(reserved.waitSeconds, 1))
+        }
+        await deps.sleep(pace.waitMs)
+      }
+
+      const bubbles = planSend(text, { ...protection, random: deps.random })
+      await deps.sleep(protection.delayReadMs)
+      // Daqui em diante, se o worker cair, o job não se repete.
+      if (!(await deps.queue.beginEffect(job.id))) return { ok: true }
+      const adapter = deps.getAdapter(row.channel.kind)
+      // "A escrever" é enfeite: se falhar, a mensagem sai do mesmo jeito.
+      const typing = async (runtime: ChannelRuntime, to: Address, on: boolean) => {
+        await adapter?.setTyping?.(runtime, to, on)?.catch(() => {})
+      }
+      await sendOutbound(deps.db, messageId, deps, {
+        bubbles: bubbles.map((b) => b.text),
+        async beforeBubble(runtime, to, index) {
+          await typing(runtime, to, true)
+          await deps.sleep(bubbles[index]?.typingMs ?? 0)
+        },
+        async afterBubble(runtime, to) {
+          await typing(runtime, to, false)
+        },
+      })
+      return { ok: true }
+    },
+  }
+}

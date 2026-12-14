@@ -1,5 +1,5 @@
 {
-  "path": ["app", "lib", "components"],
+  "path": ["app", "lib", "components", "workers"],
   "minTokens": 70,
   "ignore": ["**/components/ui/**", "**/lib/supabase/database.types.ts"],
   "reporters": ["console"],

@@ -1,0 +1,71 @@
+// SÓ O WORKER. Único arquivo de workers/ com a chave de serviço: não há sessão, e a clínica vem
+// sempre da linha do job.
+import { setTimeout as sleep } from 'node:timers/promises'
+import type { TurnSnapshot } from '@/lib/agent/eligibility'
+import { createWahaAdapter } from '@/lib/channels/adapters/waha'
+import { createChannelDb } from '@/lib/channels/db'
+import { getAdapter, registerAdapter } from '@/lib/channels/registry'
+import { decryptSecret } from '@/lib/crypto/aes-gcm'
+import { createQueueDb } from '@/lib/queue/claim'
+import { createWorkerClient } from '@/lib/supabase/channels-admin'
+import { loadWahaRuntime } from '@/lib/supabase/waha-admin'
+import type { AgentTurnDeps } from './handlers/agent-turn-stub'
+import type { SendContext, SendMessageDeps } from './handlers/send-message'
+
+function check<T>(res: { data: T; error: unknown }): T {
+  if (res.error) throw new Error('worker_db_error')
+  return res.data
+}
+
+export function createWorkerDeps(): SendMessageDeps & AgentTurnDeps {
+  const client = createWorkerClient()
+  registerAdapter(createWahaAdapter({ loadRuntime: (id) => loadWahaRuntime(id, 15_000) }))
+  return {
+    db: createChannelDb(client),
+    queue: createQueueDb(client),
+    getAdapter,
+    decrypt: (cipher, context) =>
+      decryptSecret(cipher, process.env.APP_ENCRYPTION_KEY ?? '', context),
+    sleep: (ms) => sleep(ms),
+    now: () => new Date(),
+
+    async sendContext(organizationId, messageId) {
+      const data = check(
+        await client.rpc('send_context', { p_org: organizationId, p_message_id: messageId }),
+      )
+      return data as SendContext | null
+    },
+
+    async reserve(channelId, initiated) {
+      const rows = check(
+        await client.rpc('reserve_send_slot', {
+          p_channel_id: channelId,
+          p_initiated: initiated,
+        }),
+      )
+      const row = rows?.[0]
+      if (!row) throw new Error('worker_db_error')
+      return { allowed: row.allowed, waitSeconds: row.wait_seconds, reason: row.reason }
+    },
+
+    async turnSnapshot(organizationId, conversationId) {
+      const data = check(
+        await client.rpc('turn_snapshot', {
+          p_org: organizationId,
+          p_conversation_id: conversationId,
+        }),
+      )
+      return data as TurnSnapshot | null
+    },
+
+    async recordTurnCheck(jobId, eligible, reason) {
+      check(
+        await client.rpc('record_turn_check', {
+          p_job_id: jobId,
+          p_eligible: eligible,
+          p_reason: reason,
+        }),
+      )
+    },
+  }
+}

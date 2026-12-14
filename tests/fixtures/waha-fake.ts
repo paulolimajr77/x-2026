@@ -25,6 +25,7 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
 export async function startWahaFake(apiKey: string) {
   const sessions = new Map<string, Session>()
   let sent = 0
+  const texts: { session: string; chatId: string; text: string }[] = []
 
   async function handle(req: IncomingMessage, res: ServerResponse) {
     const reply = (status: number, body?: unknown) => {
@@ -64,8 +65,14 @@ export async function startWahaFake(apiKey: string) {
     if (path === '/api/contacts/check-exists') {
       return reply(200, { numberExists: true, chatId: `${url.searchParams.get('phone')}@c.us` })
     }
+    if (path === '/api/startTyping' || path === '/api/stopTyping') return reply(201, {})
     if (path === '/api/sendText') {
       sent += 1
+      texts.push({
+        session: String(body.session),
+        chatId: String(body.chatId),
+        text: String(body.text),
+      })
       return reply(201, { id: `true_${String(body.chatId)}_FAKE${sent}` })
     }
     return reply(404)
@@ -90,6 +97,12 @@ export async function startWahaFake(apiKey: string) {
     url,
     sessionNames: () => [...sessions.keys()],
     session,
+    /** Os textos que o app (ou o worker) mandou enviar, na ordem. */
+    sentTexts: () => [...texts],
+    /** Cria uma sessão já pronta, como se o app a tivesse ligado. */
+    addSession(name: string) {
+      sessions.set(name, { status: 'WORKING', me: null, webhook: { url: '' } })
+    },
     setStatus(name: string, status: string, phone = '351910000001') {
       const s = session(name)
       s.status = status

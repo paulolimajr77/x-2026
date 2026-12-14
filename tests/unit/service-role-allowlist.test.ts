@@ -26,6 +26,7 @@ const ALLOWED: Record<string, string> = {
   'lib/supabase/intake-link.ts': 'link público do paciente: três funções pelo hash do token',
   'lib/supabase/waha-admin.ts': 'chave do servidor WAHA, segredo, saúde e webhook do canal (2.2)',
   'lib/team/actions.ts': 'convite de equipe no Auth',
+  'workers/agent/deps.ts': 'worker da fila: não há sessão; a clínica vem da linha do job',
 }
 
 const ROOT = resolve(__dirname, '../..')
