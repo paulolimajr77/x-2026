@@ -98,6 +98,11 @@ export function ConversationView({
       return false
     }
     setError(null)
+    // A releitura só traz as mais novas: numa mensagem antiga o balão ficaria "Não enviada".
+    setThread((s) => ({
+      from: s.from,
+      all: s.all.map((m) => (m.id === messageId ? { ...m, status: 'queued', error_code: '' } : m)),
+    }))
     router.refresh()
     return true
   }

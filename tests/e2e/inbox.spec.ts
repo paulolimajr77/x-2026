@@ -249,6 +249,9 @@ test('número sem cadastro vira paciente pela conversa', async ({ page }) => {
   await expect(panel.locator('input[name="full_name"]')).toHaveValue('Joana WhatsApp')
   await expect(panel.locator('input[name="phone"]')).toHaveValue(PHONE.unknown)
   await panel.locator('input[name="full_name"]').fill('Joana Silva')
+  // Abrir marca como lida e isso já relê a lista: espera passar (2 voltas de 5 s), senão o nome
+  // apareceria mesmo que o cadastro não pedisse a releitura.
+  await page.waitForTimeout(12_000)
   await panel.locator('button[type="submit"]').click()
   await expect(card.getByRole('link', { name: t.card.openRecord })).toBeVisible({ timeout: 60_000 })
   const rows = await db(
@@ -279,7 +282,36 @@ test('canal fora do ar: "Não enviada", e "Tentar de novo" envia quando volta', 
   await failed.getByRole('button', { name: t.retry }).dblclick()
   await expect(failed).toContainText(t.status.sent, { timeout: 60_000 })
   await expect(page.getByRole('alert').filter({ hasText: t.errors.notRetryable })).toHaveCount(0)
-  expect(waha.sentTexts().map((s) => s.text)).toContain('Mensagem com o canal fora')
+  expect(waha.sentTexts().filter((s) => s.text === 'Mensagem com o canal fora')).toHaveLength(1)
+})
+
+test('"Tentar de novo" numa mensagem antiga: o balão sai de "Não enviada"', async ({ page }) => {
+  test.setTimeout(120_000)
+  const conversation = await receive('+351910055103', 'Conversa comprida', 'Rui WhatsApp')
+  await db(
+    `insert into public.messages (organization_id, conversation_id, direction, author_kind,
+       author_user_id, message_text, status, error_code, created_at)
+     values ($1, $2, 'out', 'user', $3, 'Recado antigo', 'failed', 'channel_offline',
+       now() - interval '1 day')`,
+    [A.orgId, conversation, A.userId],
+  )
+  // Uma página inteira (50) depois dele: a releitura da tela já não o traz.
+  await db(
+    `insert into public.messages (organization_id, conversation_id, direction, author_kind,
+       message_text, status, created_at)
+     select $1, $2, 'in', 'contact', 'Seguinte ' || n, 'received', now() - make_interval(secs => 60 - n)
+       from generate_series(1, 50) n`,
+    [A.orgId, conversation],
+  )
+  await login(page, A)
+  await open(page, conversation)
+  const old = bubble(page, 'Recado antigo')
+  await expect(async () => {
+    await page.getByRole('button', { name: t.older }).click()
+    await expect(old).toBeVisible({ timeout: 3000 })
+  }).toPass()
+  await old.getByRole('button', { name: t.retry }).click()
+  await expect(old).not.toContainText(t.status.failed)
 })
 
 async function switchToB(context: BrowserContext) {

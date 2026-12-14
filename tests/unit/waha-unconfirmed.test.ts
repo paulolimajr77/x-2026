@@ -55,10 +55,18 @@ describe('envio que pode ter chegado ao paciente', () => {
     await expect(errorCodeFor(fetchImpl)).resolves.toBe('send_unconfirmed')
   })
 
-  it.each(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT'])(
-    'não chegou a sair (%s): continua repetível',
-    async (code) => {
-      await expect(errorCodeFor(throws(network(code)))).resolves.toBe('waha_unreachable')
-    },
-  )
+  it.each([
+    'ECONNREFUSED',
+    'ENOTFOUND',
+    'EAI_AGAIN',
+    'UND_ERR_CONNECT_TIMEOUT',
+    // Certificado recusado no aperto de mão: nada saiu.
+    'CERT_HAS_EXPIRED',
+    'DEPTH_ZERO_SELF_SIGNED_CERT',
+    'SELF_SIGNED_CERT_IN_CHAIN',
+    'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+    'ERR_TLS_CERT_ALTNAME_INVALID',
+  ])('não chegou a sair (%s): continua repetível', async (code) => {
+    await expect(errorCodeFor(throws(network(code)))).resolves.toBe('waha_unreachable')
+  })
 })
