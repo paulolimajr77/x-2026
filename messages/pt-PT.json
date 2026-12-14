@@ -5000,6 +5000,6 @@
       "invalidText": "Escreva uma mensagem até 4096 caracteres."
     },
     "team": "Equipa",
-    "maybeSent": "Parte pode já ter chegado. Escreva só o que faltou."
+    "maybeSent": "Pode já ter chegado, no todo ou em parte. Confirme antes de escrever de novo."
   }
 }

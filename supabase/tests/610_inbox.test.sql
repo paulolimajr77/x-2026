@@ -4,7 +4,7 @@
 -- Cobre: isolamento entre duas clínicas em TODAS as funções, quem só lê não responde, nome de
 -- paciente só para quem o pode ver, filtros, busca, idempotência, fila. Tudo em begin/rollback.
 begin;
-select plan(62);
+select plan(63);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6100000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-610-a', 'BR', 'BRL', 'pt-BR',
@@ -274,6 +274,12 @@ set local role authenticated;
 select pg_temp.act_as('01');
 select is(pg_temp.code($$ select public.retry_message(pg_temp.a(), (select id from sent)) $$),
   'P0001:not_retryable', 'envio interrompido: não se reenvia');
+reset role;
+update public.messages set error_code = 'send_unconfirmed' where id = (select id from sent);
+set local role authenticated;
+select pg_temp.act_as('01');
+select is(pg_temp.code($$ select public.retry_message(pg_temp.a(), (select id from sent)) $$),
+  'P0001:not_retryable', 'resposta do provedor se perdeu: pode ter chegado, não se reenvia');
 reset role;
 update public.messages set error_code = 'send_failed' where id = (select id from sent);
 set local role authenticated;

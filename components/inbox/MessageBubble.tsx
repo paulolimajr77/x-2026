@@ -35,7 +35,9 @@ export function MessageBubble({
         : t('automation')
   const status = `status.${message.status}`
   // Parte pode já ter chegado ao paciente: repetir mandaria duas vezes (o banco também recusa).
-  const maybeSent = ['partial_send', 'send_interrupted'].includes(message.error_code)
+  const maybeSent = ['partial_send', 'send_interrupted', 'send_unconfirmed'].includes(
+    message.error_code,
+  )
 
   return (
     <li className={cn('flex', out && 'justify-end')} data-testid="message">

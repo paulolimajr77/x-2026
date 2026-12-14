@@ -370,7 +370,7 @@ begin
      for update;
   if not found or v.direction <> 'out' or v.author_kind <> 'user' or v.status <> 'failed'
      -- Parte já chegou (ou pode ter chegado) ao paciente: não se repete.
-     or v.error_code in ('partial_send', 'send_interrupted') then
+     or v.error_code in ('partial_send', 'send_interrupted', 'send_unconfirmed') then
     raise exception using errcode = 'P0001', message = 'not_retryable';
   end if;
   if exists (select 1 from public.conversations cv

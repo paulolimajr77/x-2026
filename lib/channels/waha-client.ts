@@ -2,6 +2,17 @@
 // curto (nunca o corpo da resposta, a causa ou a chave).
 import { externalIdForms, extractExternalId } from './normalize'
 
+const SEND_TEXT = '/api/sendText'
+// Falhas de rede em que o pedido nem chegou a sair: só estas deixam repetir um envio.
+const NEVER_LEFT = new Set([
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+])
+
 export class WahaError extends Error {
   constructor(readonly code: string) {
     super(code)
@@ -49,7 +60,12 @@ export function createWahaClient(
       if (!res.ok) throw new WahaError(`waha_http_${res.status}`)
       return await read(res)
     } catch (error) {
-      throw error instanceof WahaError ? error : new WahaError('waha_unreachable')
+      if (error instanceof WahaError) throw error
+      const cause = String((error as { cause?: { code?: unknown } }).cause?.code)
+      // Envio que pode ter chegado (tempo esgotado, resposta perdida): quem lê não repete.
+      throw new WahaError(
+        path === SEND_TEXT && !NEVER_LEFT.has(cause) ? 'send_unconfirmed' : 'waha_unreachable',
+      )
     }
   }
 
@@ -119,14 +135,15 @@ export function createWahaClient(
     },
 
     async sendText(name: string, chatId: string, text: string, replyTo?: string | null) {
-      const data = await call('POST', '/api/sendText', json, {
+      const data = await call('POST', SEND_TEXT, json, {
         session: name,
         chatId,
         text,
         ...(replyTo ? { reply_to: replyTo } : {}),
       })
       const id = canonicalMessageId(data)
-      if (!id) throw new WahaError('waha_no_message_id')
+      // Aceitou e não disse o id: saiu.
+      if (!id) throw new WahaError('send_unconfirmed')
       return id
     },
 
