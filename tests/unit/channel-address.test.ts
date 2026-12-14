@@ -46,6 +46,12 @@ describe('canonicalPhone / phoneVariants', () => {
     expect(phoneVariants('+5531998966398')).toEqual(['+5531998966398', '+553198966398'])
   })
 
+  it('9 grudado em fixo não vira o fixo de outra pessoa', () => {
+    // mesmos casos do supabase/tests/570_contact_identity.test.sql
+    expect(phoneVariants('+5531932345678')).toEqual(['+5531932345678'])
+    expect(toAddress('phone', '+5531932345678')?.value).toBe('+5531932345678')
+  })
+
   it('fixo BR e Portugal: só uma grafia', () => {
     expect(phoneVariants('+553132345678')).toEqual(['+553132345678'])
     expect(phoneVariants('+351910000001')).toEqual(['+351910000001'])

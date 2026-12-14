@@ -21,6 +21,7 @@ import * as ai from '@/lib/ai/actions'
 import * as agents from '@/lib/ai/agents/actions'
 import * as blocks from '@/lib/agenda/block-actions'
 import * as channels from '@/lib/channels/actions'
+import * as contacts from '@/lib/contacts/actions'
 import * as protection from '@/lib/channels/protection-actions'
 import * as statusReasons from '@/lib/agenda/status-reasons'
 import { saveAppearance } from '@/lib/appearance/actions'
@@ -180,6 +181,11 @@ const PROTECTED: Record<string, Record<string, Call>> = {
       ),
     publishAgent: (o) => agents.publishAgent(o, ID, ID, '', null),
     revertAgent: (o) => agents.revertAgent(o, ID, ID, ''),
+  },
+  'lib/contacts/actions.ts': {
+    setConversationSubject: (o) => contacts.setConversationSubject(o, ID, ID),
+    linkContactPatient: (o) => contacts.linkContactPatient(o, ID, ID),
+    unlinkContactPatient: (o) => contacts.unlinkContactPatient(o, ID, ID),
   },
   'lib/ai/actions.ts': {
     saveAiCredential: (o) =>
@@ -507,6 +513,7 @@ describe('texto do aviso', () => {
     'aiSettings',
     'appearance',
     'clinicProfile',
+    'contacts',
     'finance',
     'hours',
     'myProfile',

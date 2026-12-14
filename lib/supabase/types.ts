@@ -41,6 +41,7 @@ type NullableArgs = {
     | 'p_expected_updated_at' // 20261208003320_late_cancel.sql (nulo = não muda; sem pergunta fora da janela)
   save_ai_credential: 'p_id' | 'p_ciphertext' | 'p_last4' | 'p_base_url' // 20261212000570 (id nulo = nova)
   save_role: 'p_role_id' // 20261202001650_role_audience.sql:211
+  set_conversation_subject: 'p_patient_id' // 20261212000900_contact_identity.sql (nulo limpa)
   save_service: 'p_expected_updated_at' // 20261208002400_onda1_fixes_c.sql:76 (tem DEFAULT; serviço novo manda null)
   set_ai_default_model: 'p_credential' // 20261212000570 (nulo remove)
   set_appointment_status: 'p_reason_id' | 'p_note' | 'p_requested_by' | 'p_waiver_note' // 20261208003320_late_cancel.sql (os dois últimos têm DEFAULT; a tela manda null fora de Desmarcado)

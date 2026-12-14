@@ -260,6 +260,7 @@
       "agents_edit": "Alterar agentes de IA",
       "agents_publish": "Publicar agentes de IA",
       "conversations_view": "Ver conversas dos canais",
+      "conversations_reply": "Responder a conversas dos canais",
       "channels_connect": "Ligar canais",
       "channels_disconnect": "Desligar canais",
       "usage_view": "Ver consumo de IA"
@@ -4901,6 +4902,17 @@
       "backText": "Cria a v{next} igual à v{number}. Nenhuma versão é apagada.",
       "backBody": "Os pacientes passam a falar com a configuração de {date}.",
       "backConfirm": "Voltar para a v{number}"
+    }
+  },
+  "contacts": {
+    "errors": {
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+      "forbidden": "Não tem permissão para isso.",
+      "generic": "Não foi possível concluir. Tente novamente.",
+      "subjectNotCandidate": "Este paciente não está ligado a este contacto.",
+      "conversationNotFound": "Conversa não encontrada.",
+      "contactNotFound": "Contacto não encontrado.",
+      "patientNotFound": "Paciente não encontrado."
     }
   }
 }
