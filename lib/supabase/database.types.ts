@@ -203,6 +203,94 @@ export type Database = {
           },
         ]
       }
+      ai_usage: {
+        Row: {
+          agent_id: string | null
+          cached_tokens: number
+          conversation_id: string | null
+          cost_micros: number | null
+          error_code: string | null
+          fallback_from: string | null
+          fallback_reason: string | null
+          id: string
+          input_tokens: number
+          latency_ms: number | null
+          model: string | null
+          module_key: string
+          occurred_at: string
+          organization_id: string
+          output_tokens: number
+          point: string
+          provider: string | null
+          purpose: string
+          source: string
+          status: string
+          turn_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          agent_id?: string | null
+          cached_tokens?: number
+          conversation_id?: string | null
+          cost_micros?: number | null
+          error_code?: string | null
+          fallback_from?: string | null
+          fallback_reason?: string | null
+          id?: string
+          input_tokens?: number
+          latency_ms?: number | null
+          model?: string | null
+          module_key: string
+          occurred_at?: string
+          organization_id: string
+          output_tokens?: number
+          point: string
+          provider?: string | null
+          purpose: string
+          source: string
+          status: string
+          turn_id?: string | null
+        }
+        Update: {
+          agent_id?: string | null
+          cached_tokens?: number
+          conversation_id?: string | null
+          cost_micros?: number | null
+          error_code?: string | null
+          fallback_from?: string | null
+          fallback_reason?: string | null
+          id?: string
+          input_tokens?: number
+          latency_ms?: number | null
+          model?: string | null
+          module_key?: string
+          occurred_at?: string
+          organization_id?: string
+          output_tokens?: number
+          point?: string
+          provider?: string | null
+          purpose?: string
+          source?: string
+          status?: string
+          turn_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'ai_usage_conversation_id_organization_id_fkey'
+            columns: ['conversation_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'conversations'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'ai_usage_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       appointment_status_reasons: {
         Row: {
           active: boolean
@@ -2667,6 +2755,29 @@ export type Database = {
           day: string
         }[]
       }
+      ai_alert_recipients: {
+        Args: { p_org: string }
+        Returns: {
+          clinic_name: string
+          email: string
+          locale: string
+        }[]
+      }
+      ai_budget_status: {
+        Args: { p_org: string }
+        Returns: {
+          allowance_usd_cents: number
+          avg_turn_input_tokens: number
+          blocked_calls: number
+          fallback_calls: number
+          included_used_micros: number
+          notice_label: string
+          notice_reason: string
+          notice_source: string
+          own_used_micros: number
+          unpriced_calls: number
+        }[]
+      }
       ai_config_for_call: {
         Args: { p_org: string; p_point: string }
         Returns: {
@@ -2706,9 +2817,14 @@ export type Database = {
           allowance_usd_cents: number
           model: string
           own_keys_first: boolean
+          priced: boolean
           provider: string
           ready: boolean
         }[]
+      }
+      ai_note_fallback: {
+        Args: { p_credential: string; p_org: string; p_reason: string; p_source: string }
+        Returns: Json
       }
       ai_point_overview: {
         Args: { p_org: string }
@@ -2725,6 +2841,25 @@ export type Database = {
           validated: boolean
         }[]
       }
+      ai_price_of: {
+        Args: { p_model: string; p_provider: string }
+        Returns: {
+          cached_input_micros_per_mtok: number
+          input_micros_per_mtok: number
+          long_cached_input_micros_per_mtok: number
+          long_input_micros_per_mtok: number
+          long_output_micros_per_mtok: number
+          long_threshold_tokens: number
+          output_micros_per_mtok: number
+        }[]
+      }
+      ai_reserve: {
+        Args: { p_estimate_micros: number; p_org: string }
+        Returns: {
+          outcome: string
+          reservation_id: string
+        }[]
+      }
       ai_selectable_credentials: {
         Args: { p_org: string }
         Returns: {
@@ -2736,6 +2871,7 @@ export type Database = {
           validated: boolean
         }[]
       }
+      ai_settle: { Args: { p_org: string; p_reservation: string; p_usage: Json }; Returns: Json }
       allow_ai_key_test: { Args: { p_org: string }; Returns: boolean }
       allow_email_request: { Args: { p_email_sha256: string; p_kind: string }; Returns: boolean }
       appointment_charge_status: {
@@ -3182,6 +3318,7 @@ export type Database = {
           credential_id: string
           model: string
           point: string
+          priced: boolean
         }[]
       }
       platform_ai_clinics: {
@@ -3215,6 +3352,21 @@ export type Database = {
           provider: string
           validated_at: string
           validation_error: string
+        }[]
+      }
+      platform_ai_usage: {
+        Args: { p_org: string }
+        Returns: {
+          allowance_usd_cents: number
+          avg_turn_input_tokens: number
+          blocked_calls: number
+          fallback_calls: number
+          included_used_micros: number
+          notice_label: string
+          notice_reason: string
+          notice_source: string
+          own_used_micros: number
+          unpriced_calls: number
         }[]
       }
       platform_channel_usage: {
@@ -3251,6 +3403,10 @@ export type Database = {
         Returns: string
       }
       platform_delete_ai_credential: { Args: { p_id: string; p_org: string }; Returns: undefined }
+      platform_delete_ai_price: {
+        Args: { p_model: string; p_provider: string }
+        Returns: undefined
+      }
       platform_delete_waha_server: { Args: { p_id: string }; Returns: undefined }
       platform_email_has_account: { Args: { p_email: string }; Returns: boolean }
       platform_get_ai_allowance: { Args: { p_org: string }; Returns: number }
@@ -3281,6 +3437,21 @@ export type Database = {
         }[]
       }
       platform_invite_first_admin: { Args: { p_email: string; p_org: string }; Returns: string }
+      platform_list_ai_prices: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          cached_input_micros_per_mtok: number
+          input_micros_per_mtok: number
+          long_cached_input_micros_per_mtok: number
+          long_input_micros_per_mtok: number
+          long_output_micros_per_mtok: number
+          long_threshold_tokens: number
+          model: string
+          output_micros_per_mtok: number
+          provider: string
+          updated_at: string
+        }[]
+      }
       platform_list_clinics: {
         Args: { p_country?: string; p_search?: string; p_status?: string }
         Returns: {
@@ -3360,11 +3531,31 @@ export type Database = {
       }
       platform_set_ai_allowance: { Args: { p_cents: number; p_org: string }; Returns: undefined }
       platform_set_ai_choice: {
-        Args: { p_credential: string; p_model: string; p_org: string; p_point: string }
+        Args: {
+          p_credential: string
+          p_model: string
+          p_org: string
+          p_point: string
+          p_verified?: boolean
+        }
         Returns: undefined
       }
       platform_set_ai_credential_enabled: {
         Args: { p_enabled: boolean; p_id: string; p_org: string }
+        Returns: undefined
+      }
+      platform_set_ai_price: {
+        Args: {
+          p_cached: number
+          p_input: number
+          p_long_cached: number
+          p_long_input: number
+          p_long_output: number
+          p_long_threshold: number
+          p_model: string
+          p_output: number
+          p_provider: string
+        }
         Returns: undefined
       }
       platform_set_email_settings: {

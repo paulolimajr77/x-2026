@@ -10,11 +10,17 @@ export type TemplateInput = {
   clinicName?: string
   actionUrl?: string
   personalMessage?: string
+  /** Valores extras do texto ({percent}, {left}...). */
+  vars?: Record<string, string>
 }
 
 export type Rendered = { subject: string; html: string; text: string }
 
 const CATALOG = { 'pt-BR': ptBR.emails, 'pt-PT': ptPT.emails }
+const AI_REASONS: Record<EmailLocale, Record<string, string>> = {
+  'pt-BR': ptBR.aiSettings.reasons,
+  'pt-PT': ptPT.aiSettings.reasons,
+}
 
 type Block = { subject: string; heading: string; body: string; button?: string }
 
@@ -30,12 +36,22 @@ const fill = (tpl: string, vars: Record<string, string>, esc: (v: string) => str
   tpl.replace(/\{(\w+)\}/g, (_, k: string) => esc(vars[k] ?? ''))
 
 function render(
-  kind: 'invite' | 'addedToClinic' | 'resetPassword' | 'test' | 'intake',
+  kind:
+    | 'invite'
+    | 'addedToClinic'
+    | 'resetPassword'
+    | 'test'
+    | 'intake'
+    | 'aiBudget'
+    | 'aiBudgetOver'
+    | 'aiFallback',
   input: TemplateInput,
 ): Rendered {
   const cat = CATALOG[input.locale] ?? CATALOG['pt-BR']
   const block = cat[kind] as Block
-  const vars = { clinicName: input.clinicName ?? '' }
+  const vars = { ...input.vars, clinicName: input.clinicName ?? '' }
+  // "Se você não esperava, ignore" não vale para aviso de funcionamento.
+  const ignore = kind.startsWith('ai') ? '' : cat.common.ignore
   const subject = fill(block.subject, vars, (v) => v).replace(/[\r\n]+/g, ' ')
   const heading = fill(block.heading, vars, escapeHtml)
   const bodyHtml = fill(block.body, vars, escapeHtml)
@@ -52,7 +68,7 @@ function render(
       ? `<p><a href="${escapeHtml(url)}" style="display:inline-block;padding:10px 18px;background:#0f766e;color:#fff;border-radius:6px;text-decoration:none">${escapeHtml(block.button)}</a></p>` +
         `<p style="font-size:12px;color:#5b6b73">${escapeHtml(cat.common.linkFallback)}<br>${escapeHtml(url)}</p>`
       : '',
-    `<p style="font-size:12px;color:#5b6b73">${escapeHtml(cat.common.ignore)}</p>`,
+    ignore ? `<p style="font-size:12px;color:#5b6b73">${escapeHtml(ignore)}</p>` : '',
     `</div>`,
   ].join('')
 
@@ -62,7 +78,7 @@ function render(
     bodyText,
     message ? `\n${message}` : '',
     url && block.button ? `\n${block.button}: ${url}` : '',
-    `\n${cat.common.ignore}`,
+    ignore ? `\n${ignore}` : '',
   ].join('\n')
 
   return { subject, html, text }
@@ -74,3 +90,23 @@ export const resetPasswordEmail = (i: TemplateInput) => render('resetPassword', 
 export const testEmail = (i: TemplateInput) => render('test', i)
 /** Convite para o paciente completar o cadastro (1.12). Sem dado de saúde. */
 export const intakeEmail = (i: TemplateInput) => render('intake', i)
+
+/** Aviso de 80% ou 100% da IA incluída (2.7). */
+export const aiBudgetEmail = (
+  i: TemplateInput & { percent: number; used: string; total: string },
+) => {
+  // Aos 100% a chamada pode ter sido recusada por não caber, com gasto abaixo da cota.
+  const kind = i.percent >= 100 ? 'aiBudgetOver' : 'aiBudget'
+  return render(kind, { ...i, vars: { percent: `${i.percent}`, used: i.used, total: i.total } })
+}
+
+/** A chave da clínica falhou e a IA incluída respondeu (2.7). */
+export const aiFallbackEmail = (
+  i: TemplateInput & { name: string | null; reason: string; left: string },
+) => {
+  const reasons = AI_REASONS[i.locale] ?? AI_REASONS['pt-BR']
+  // O espaço vai no valor: chave sem nome não deixa buraco na frase.
+  const name = i.name ? ` ${i.name}` : ''
+  const reason = reasons[i.reason] ?? reasons.unknown
+  return render('aiFallback', { ...i, vars: { name, reason, left: i.left } })
+}

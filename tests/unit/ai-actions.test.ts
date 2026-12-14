@@ -355,12 +355,16 @@ describe('ações da plataforma (IA incluída)', () => {
   it('escolha: uso vazio é o padrão; credencial vazia remove', async () => {
     const choose = (point: string, credentialId: string, model: string) =>
       platform.setPlatformAiChoice(ORG, null, form({ point, credentialId, model }))
+    // Desde a 2.7 escolher pede preço cadastrado e uma chamada de verificação.
+    stored(KEY, includedKeyContext(ORG, CRED))
+    replies.platform_list_ai_prices = { data: [{ provider: 'openai', model: 'modelo-a' }] }
     await choose('', CRED, 'modelo-a')
     expect(argsOf('platform_set_ai_choice')).toEqual({
       p_org: ORG,
       p_point: null,
       p_credential: CRED,
       p_model: 'modelo-a',
+      p_verified: true,
     })
     spies.rpc.mockClear()
     await choose('kb_index', '', '')
@@ -387,5 +391,20 @@ describe('a chave nunca volta', () => {
       await platform.testPlatformAiCredential(ORG, CRED),
     ]
     expect(JSON.stringify(results)).not.toContain('segredo')
+  })
+})
+
+describe('Testar resposta', () => {
+  it('acima do teto por hora: testLimit, sem chamar o modelo', async () => {
+    replies.is_clinic_admin = { data: true }
+    replies.allow_ai_key_test = { data: false }
+    expect(await ai.testAiReply(ORG)).toEqual({ ok: false, error: 'testLimit' })
+    expect(spies.service).not.toHaveBeenCalled()
+  })
+
+  it('quem não é administrador: forbidden, sem gastar um teste', async () => {
+    replies.is_clinic_admin = { data: false }
+    expect(await ai.testAiReply(ORG)).toEqual({ ok: false, error: 'forbidden' })
+    expect(spies.calls).toEqual(['is_clinic_admin'])
   })
 })

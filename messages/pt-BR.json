@@ -616,7 +616,8 @@
       "notSaved": "Não foi possível salvar. Confira a conexão e tente de novo; se continuar, atualize a página.",
       "aiKeyNotSaved": "Clínica criada, mas a chave da IA incluída não foi gravada: adicione em IA incluída, nesta ficha.",
       "aiKeyNotValidated": "A chave da IA incluída foi gravada, mas o teste falhou: teste de novo em IA incluída, nesta ficha.",
-      "aiModelNotSaved": "O modelo padrão da IA incluída não ficou definido: escolha em IA incluída, nesta ficha."
+      "aiModelNotSaved": "O modelo padrão da IA incluída não ficou definido: escolha em IA incluída, nesta ficha.",
+      "aiModelPriceRequired": "O modelo da IA incluída não ficou definido porque não tem preço: cadastre o preço em IA das clínicas e escolha o modelo nesta ficha."
     },
     "platform": "Plataforma",
     "operation": "Operação",
@@ -1258,6 +1259,21 @@
       "heading": "Complete o seu cadastro",
       "body": "{clinicName} pede que você complete o seu cadastro.",
       "button": "Completar cadastro"
+    },
+    "aiBudget": {
+      "subject": "{clinicName}: {percent}% da IA incluída usada",
+      "heading": "Uso da IA incluída",
+      "body": "Usou {percent}% da IA incluída deste mês ({used} de {total}). Acabada a cota, passam a ser usadas as chaves da clínica; sem chave, as conversas passam para uma pessoa."
+    },
+    "aiFallback": {
+      "subject": "{clinicName}: a chave de IA falhou",
+      "heading": "Chave de IA com falha",
+      "body": "A sua chave de IA{name} falhou: {reason}. Estamos usando a IA incluída; restam {left} este mês."
+    },
+    "aiBudgetOver": {
+      "subject": "{clinicName}: a cota de IA do mês acabou",
+      "heading": "Uso da IA incluída",
+      "body": "A cota da IA incluída deste mês acabou (usados {used} de {total}). Passam a ser usadas as chaves da clínica; sem chave, as conversas passam para uma pessoa."
     }
   },
   "recover": {
@@ -4008,6 +4024,11 @@
       "title": "Remover o modelo padrão?",
       "text": "Os usos sem escolha própria ficam sem modelo na IA incluída.",
       "yes": "Remover padrão"
+    },
+    "aiPriceDelete": {
+      "title": "Excluir preço",
+      "text": "O preço de {model} é apagado. A IA incluída com este modelo para de responder até haver preço de novo.",
+      "yes": "Excluir"
     }
   },
   "statusReasons": {
@@ -4136,7 +4157,13 @@
       "unreachable": "Não foi possível falar com o provedor. Tente de novo em instantes.",
       "testLimit": "Muitos testes em uma hora. Tente mais tarde.",
       "encryptionKey": "A cifra das chaves não está disponível no servidor. Fale com o suporte.",
-      "generic": "Não foi possível concluir agora. Tente novamente."
+      "generic": "Não foi possível concluir agora. Tente novamente.",
+      "priceRequired": "Este modelo não tem preço cadastrado. Cadastre o preço em IA das clínicas › Preços dos modelos.",
+      "rateLimited": "O provedor recusou por limite de uso. Tente de novo em instantes.",
+      "noTools": "O modelo não aceitou ferramentas. Escolha outro modelo.",
+      "invalidPrice": "Preço inválido. Use um valor como 2,50.",
+      "longTierIncomplete": "Na faixa de contexto longo, preencha o limite, o preço de entrada e o de saída.",
+      "invalidThreshold": "Limite de tokens inválido. Use um número inteiro, como 200000."
     },
     "breadcrumb": "Inteligência",
     "pointHints": {
@@ -4215,7 +4242,8 @@
       "hint": "Fornecida pela Clinic-AI. Não precisa de chave sua.",
       "allowance": "Cota do mês",
       "afterQuota": "Acabada a cota do mês, passam a ser usadas as chaves da clínica. Sem chave, a conversa passa para uma pessoa.",
-      "none": "Sua clínica ainda não tem IA incluída configurada."
+      "none": "Sua clínica ainda não tem IA incluída configurada.",
+      "unavailable": "IA incluída indisponível."
     },
     "default": {
       "title": "Modelo padrão",
@@ -4275,6 +4303,58 @@
         "unreachable": "Não foi possível falar com o provedor no último teste. Teste de novo.",
         "blocked": "O endereço do provedor foi recusado. Use um endereço https público."
       }
+    },
+    "reasons": {
+      "unauthorized": "chave recusada",
+      "forbidden": "acesso recusado",
+      "no_credit": "sem saldo na conta do provedor",
+      "model_not_found": "modelo não encontrado",
+      "rate_limited": "limite de uso atingido",
+      "server_error": "provedor fora do ar",
+      "network": "não foi possível conectar ao provedor",
+      "timeout": "sem resposta a tempo",
+      "invalid_key": "chave recusada",
+      "bad_request": "pedido recusado pelo provedor",
+      "unknown": "erro inesperado",
+      "key_unreadable": "não foi possível ler a chave",
+      "not_priced": "modelo sem preço cadastrado",
+      "budget_exhausted": "cota do mês esgotada",
+      "no_allowance": "sem cota definida"
+    },
+    "usage": {
+      "used": "Usado este mês: {used} de {total}",
+      "usedNoQuota": "Usado este mês: {used} (sem cota definida)",
+      "barLabel": "Parte da cota já usada",
+      "own": "Pelas chaves da clínica: {value} (não conta na cota)",
+      "unpriced": "Chamadas sem preço: {count}",
+      "blocked": "Chamadas não feitas (cota ou preço): {count}",
+      "fallbacks": "Respostas pela outra chave: {count}",
+      "expensive": "Contexto caro",
+      "expensiveHint": "Cada resposta do atendimento está enviando em média {tokens} tokens. Menos histórico e menos material gastam menos.",
+      "noticeOwnKey": "A sua chave de IA {label} falhou: {reason}. Estamos usando a IA incluída.",
+      "noticeClinicKey": "A chave da clínica {label} falhou: {reason}. Respondeu a IA incluída.",
+      "noticeIncluded": "A IA incluída falhou: {reason}. Respondeu a chave da clínica.",
+      "unnamedKey": "da clínica"
+    },
+    "testReply": {
+      "button": "Testar resposta",
+      "running": "Testando…",
+      "hint": "Para que serve: faz uma chamada de verdade com o modelo do teste de agente, para conferir se a IA responde. Conta no consumo.",
+      "errors": {
+        "not_configured": "Nenhuma IA configurada para responder.",
+        "org_inactive": "A clínica não está ativa.",
+        "module_off": "O módulo de IA está desligado.",
+        "own_key_disabled": "A chave da clínica está desligada.",
+        "key_unreadable": "Não foi possível ler a chave.",
+        "budget_exhausted": "Cota de IA do mês esgotada.",
+        "no_allowance": "Sem cota de IA definida.",
+        "provider_error": "O provedor recusou a chamada. Confira a chave e o modelo.",
+        "timeout": "O provedor não respondeu a tempo.",
+        "forbidden": "Você não tem permissão para isto.",
+        "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+        "generic": "Não foi possível concluir agora. Tente novamente.",
+        "testLimit": "Muitos testes em uma hora. Tente mais tarde."
+      }
     }
   },
   "adminAi": {
@@ -4297,7 +4377,22 @@
       "specialistsHint": "Não seguem o modelo padrão: cada um precisa do seu.",
       "knowledge": "Busca na base (indexar e buscar)",
       "ptNotice": "Para clínica de Portugal, use um provedor com contrato de tratamento de dados, sem treino com os dados e, de preferência, com processamento na União Europeia."
-    }
+    },
+    "prices": {
+      "title": "Preços dos modelos",
+      "hint": "Para que serve: a cota da IA incluída e o custo de cada resposta são calculados por estes preços, em US$ por 1 milhão de tokens. Modelo sem preço não pode ser usado na IA incluída.",
+      "empty": "Nenhum preço cadastrado.",
+      "input": "Entrada (US$)",
+      "output": "Saída (US$)",
+      "cached": "Entrada em cache (US$)",
+      "longTier": "Contexto longo",
+      "longHint": "Só para modelo que cobra mais caro acima de um tamanho de entrada. Salvar de novo o mesmo provedor e modelo troca o preço.",
+      "longThreshold": "Acima de quantos tokens",
+      "longRow": "acima de {tokens}: {input} / {output}",
+      "save": "Salvar preço",
+      "delete": "Excluir"
+    },
+    "unpriced": "Sem preço: {models}. A IA incluída não funciona até a plataforma cadastrar o preço em IA das clínicas."
   },
   "whatsappChannels": {
     "breadcrumb": "Atendimento / Canais",

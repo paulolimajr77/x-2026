@@ -21,6 +21,7 @@ import {
 import type { AiActionResult, AiProvider } from '@/lib/ai/catalog'
 import { AI_CURRENCY_SYMBOL } from '@/lib/ai/currency'
 import { AI_POINTS, AI_ROLES, POINTS } from '@/lib/ai/points'
+import { AiFallbackNotice, AiTestReply, AiUsageSummary, type AiUsage } from './AiUsageCard'
 import { ModelPicker } from './ModelPicker'
 import { UseGroup } from './UseGroup'
 import { countryOf, followsDefault, type Choice, type CredentialOption, type UseView } from './view'
@@ -29,6 +30,8 @@ export type IncludedView = {
   provider: AiProvider | null
   model: string | null
   allowanceCents: number | null
+  /** Falso: o modelo escolhido está sem preço, e a IA incluída não responde. */
+  priced?: boolean
 }
 
 function Destination({ provider }: { provider: AiProvider }) {
@@ -49,13 +52,17 @@ function IncludedCard({
   included,
   inUse,
   ownKeysFirst,
+  usage,
+  testable,
 }: {
   included: IncludedView
   inUse: boolean
   ownKeysFirst: boolean
+  usage: AiUsage | null
+  testable: boolean
 }) {
   const t = useTranslations('aiSettings')
-  const { provider, model, allowanceCents } = included
+  const { provider, model, allowanceCents, priced = true } = included
   return (
     <Card className="min-w-0 border-ai" data-testid="ai-included-card">
       <CardContent className="flex flex-col gap-3">
@@ -66,7 +73,7 @@ function IncludedCard({
             </span>
             {t('included.title')}
           </h2>
-          {inUse ? <Badge variant="ai">{t('included.inUse')}</Badge> : null}
+          {inUse && priced ? <Badge variant="ai">{t('included.inUse')}</Badge> : null}
         </div>
         {provider && model ? (
           <>
@@ -84,11 +91,14 @@ function IncludedCard({
               </dd>
             </dl>
             <Destination provider={provider} />
+            {priced ? null : <Alert variant="warn">{t('included.unavailable')}</Alert>}
             {ownKeysFirst ? null : <Alert variant="ai">{t('included.afterQuota')}</Alert>}
           </>
         ) : (
           <p className="text-muted-foreground">{t('included.none')}</p>
         )}
+        {usage ? <AiUsageSummary usage={usage} /> : null}
+        {testable ? <AiTestReply /> : null}
       </CardContent>
     </Card>
   )
@@ -205,6 +215,7 @@ export function ProvidersView({
   ownKeysFirst,
   canEdit,
   isAdmin,
+  usage,
 }: {
   uses: UseView[]
   credentials: CredentialOption[]
@@ -213,6 +224,8 @@ export function ProvidersView({
   ownKeysFirst: boolean
   canEdit: boolean
   isAdmin: boolean
+  /** Nulo para quem não pode ver o consumo. */
+  usage: AiUsage | null
 }) {
   const t = useTranslations('aiSettings')
   const locale = useLocale()
@@ -236,11 +249,14 @@ export function ProvidersView({
 
   return (
     <div className="flex flex-col gap-4">
+      {usage ? <AiFallbackNotice usage={usage} /> : null}
       <div className="grid items-start gap-4 desk:grid-cols-2">
         <IncludedCard
           included={included}
           inUse={uses.some((u) => u.now?.source === 'included')}
           ownKeysFirst={ownKeysFirst}
+          usage={usage}
+          testable={isAdmin}
         />
         <Card className="min-w-0" data-testid="ai-default-card">
           <CardContent className="flex flex-col gap-3">

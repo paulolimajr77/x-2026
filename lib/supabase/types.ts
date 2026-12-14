@@ -9,6 +9,8 @@ type Fns = Generated['public']['Functions']
  * tipa o argumento sem null. Cada linha cita a versão vigente da função (migration:linha).
  */
 type NullableArgs = {
+  ai_note_fallback: 'p_credential' // 20261212000710 (nulo quando a chave nem abriu)
+  ai_settle: 'p_reservation' // 20261212000710 (nulo: chave própria ou chamada recusada)
   adjust_sale: 'p_total_cents' | 'p_quantity' // 20261208002300_pack_only.sql:501
   cancel_sale: 'p_reason' // 20261208001760_security_fixes.sql:1387
   change_appointment_status_reason: 'p_note' // 20261208002400_onda1_fixes_c.sql:406
@@ -22,6 +24,9 @@ type NullableArgs = {
   patient_list: 'p_query' // 20261208002200_patient_list_badges.sql:221
   platform_set_ai_allowance: 'p_cents' // 20261208000200_ai_allowance_usd.sql:32
   platform_save_ai_credential: 'p_ciphertext' | 'p_last4' | 'p_base_url' // 20261212000570 (nulo mantém a chave; endereço só no próprio)
+  platform_set_ai_price:
+    // 20261212000710 (sem cache ou sem faixa de contexto longo)
+    'p_cached' | 'p_long_threshold' | 'p_long_input' | 'p_long_output' | 'p_long_cached'
   platform_set_ai_choice: 'p_point' | 'p_credential' // 20261212000570 (point nulo = padrão; credential nulo remove)
   platform_set_email_settings: 'p_api_key_ciphertext' | 'p_api_key_last4' // 20261202000550_platform_email.sql:77-78
   platform_set_module: 'p_allowance_cents' // 20261201000500_platform_admin.sql:264

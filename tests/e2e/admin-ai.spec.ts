@@ -31,7 +31,17 @@ async function clean() {
   await db('delete from auth.users where email = any($1::text[])', [[INVITED, CLINIC_ADMIN.email]])
 }
 
-test.beforeAll(clean)
+// Desde a 2.7 a IA incluída só aceita modelo com preço cadastrado.
+const price = () =>
+  db(
+    `insert into app.ai_model_prices (provider, model, input_micros_per_mtok, output_micros_per_mtok)
+     values ('openai', 'modelo-a', 2500000, 5000000) on conflict do nothing`,
+  )
+
+test.beforeAll(async () => {
+  await clean()
+  await price()
+})
 test.afterAll(clean)
 
 const platformKeys = (orgId: string) =>

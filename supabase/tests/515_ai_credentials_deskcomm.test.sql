@@ -15,6 +15,13 @@ insert into public.organizations (id, name, slug, country, currency, locale, tim
 update public.organizations set ai_monthly_allowance_cents = 1234
  where id = 'a5150000-0000-4000-8000-00000000000a';
 select app.seed_default_roles(id) from public.organizations where slug like 'teste-515-%';
+-- 2.7: a IA incluída só aceita modelo com preço.
+insert into app.ai_model_prices (provider, model, input_micros_per_mtok, output_micros_per_mtok)
+select p, m, 1, 1
+  from unnest(array['anthropic', 'openai', 'google', 'openrouter', 'deepseek', 'custom']) p
+ cross join unnest(array['m', 'modelo-a', 'modelo-b', 'modelo-c', 'modelo-d', 'modelo-i',
+                         'modelo-teste', 'text-embedding-teste', 'whisper-teste']) m
+    on conflict do nothing;
 
 -- A: ai_agent e ai_records ligados, internal_assistant desligado. B: ai_agent ligado.
 insert into public.org_modules (organization_id, module_key, enabled) values
@@ -204,7 +211,7 @@ select is(pg_temp.val($$ select string_agg(f, ',') from unnest(array[
       'public.platform_set_ai_credential_enabled(uuid,uuid,boolean)',
       'public.platform_delete_ai_credential(uuid,uuid)',
       'public.platform_record_ai_test(uuid,uuid,text,text[])',
-      'public.platform_set_ai_choice(uuid,text,uuid,text)',
+      'public.platform_set_ai_choice(uuid,text,uuid,text,boolean)',
       'public.platform_ai_credentials_of(uuid)',
       'public.platform_ai_choices_of(uuid)',
       'public.platform_ai_clinics()']) f
@@ -334,7 +341,7 @@ select is(pg_temp.val($$ select concat_ws('|', provider, model, ready, allowance
   'openai|modelo-i|t|1234|f', 'resumo da IA incluída de A');
 select is(pg_temp.val($$ select string_agg(k, ',' order by k) from (
     select distinct jsonb_object_keys(to_jsonb(t)) k from public.ai_included_overview(pg_temp.a()) t) x $$),
-  'allowance_usd_cents,model,own_keys_first,provider,ready',
+  'allowance_usd_cents,model,own_keys_first,priced,provider,ready',
   'ai_included_overview não devolve chave, final, nome nem endereço');
 select pg_temp.act_as('05');
 select is(pg_temp.val($$ select count(*)::text || '|' || coalesce(max(model), '-') from public.ai_included_overview(pg_temp.b()) $$),

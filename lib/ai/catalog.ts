@@ -84,6 +84,7 @@ const DB_ERRORS: Record<string, string> = {
   module_off: 'moduleOff',
   label_taken: 'labelTaken',
   provider_not_supported: 'providerNotSupported',
+  price_required: 'priceRequired',
 }
 
 /** Erro conhecido do banco; null = inesperado (quem chama registra e mostra o genérico). */

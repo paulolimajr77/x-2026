@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney } from '@/lib/money'
+import { formatMoney, formatUsdMicros, parseUsdPerMtok, usdMicrosToInput } from '@/lib/money'
 
 const normalizeSpaces = (value: string) => value.replace(/\s/g, ' ')
 
@@ -35,5 +35,28 @@ describe('formatMoney', () => {
 
   it('formata bigint negativo menor que uma unidade', () => {
     expect(normalizeSpaces(formatMoney(-5n, 'BRL', 'pt-BR'))).toBe('-R$ 0,05')
+  })
+})
+
+describe('dólar da IA (micros)', () => {
+  it('formata para cima: gasto pequeno nunca vira zero', () => {
+    expect(formatUsdMicros(4_200_000)).toBe('US$ 4,20')
+    expect(formatUsdMicros(1_234_560_000)).toBe('US$ 1.234,56')
+    expect(formatUsdMicros(1)).toBe('US$ 0,01')
+    expect(formatUsdMicros(0)).toBe('US$ 0,00')
+  })
+
+  it('lê o preço por milhão de tokens e volta', () => {
+    expect(parseUsdPerMtok('2,50')).toBe(2_500_000)
+    expect(parseUsdPerMtok('2.5')).toBe(2_500_000)
+    expect(parseUsdPerMtok('0,075')).toBe(75_000)
+    expect(parseUsdPerMtok('10000')).toBe(10_000_000_000)
+    for (const bad of ['', '-1', '1,1234567', '1.234,5', '10000,01', 'abc']) {
+      expect(parseUsdPerMtok(bad), bad).toBeNull()
+    }
+    expect(usdMicrosToInput(2_500_000)).toBe('2,50')
+    expect(usdMicrosToInput(75_000)).toBe('0,075')
+    expect(usdMicrosToInput(3_000_000)).toBe('3,00')
+    expect(usdMicrosToInput(1)).toBe('0,000001')
   })
 })

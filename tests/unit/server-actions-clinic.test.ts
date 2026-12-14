@@ -184,6 +184,7 @@ const PROTECTED: Record<string, Record<string, Call>> = {
       ),
     resetAiPointModel: (o) => ai.resetAiPointModel(o, 'agent_turn'),
     setAiOwnKeysFirst: (o) => ai.setAiOwnKeysFirst(o, true),
+    testAiReply: (o) => ai.testAiReply(o),
   },
   'lib/channels/actions.ts': {
     connectWhatsApp: (o) => channels.connectWhatsApp(o, { name: 'Recepção', riskAccepted: true }),
@@ -365,6 +366,7 @@ const ANY_MEMBER: Record<string, string> = {
 /** Ações protegidas só do Administrador(a): quem decide é o banco (is_clinic_admin), pelo cliente. */
 const ADMIN_ONLY = new Set([
   'saveRole',
+  'testAiReply',
   'deleteRole',
   'inviteMember',
   'resendInvite',

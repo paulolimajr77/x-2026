@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
+import { AiPricesCard } from '@/components/admin/AiPricesCard'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { listPlatformAiClinics } from '@/lib/admin/data'
+import { listPlatformAiClinics, listPlatformAiPrices } from '@/lib/admin/data'
 import { requirePlatformAdmin } from '@/lib/admin/guard'
 import { ADMIN_LOCALE } from '@/lib/admin/locale'
 import type { AiProvider } from '@/lib/ai/catalog'
@@ -22,7 +23,7 @@ import { centsToInput } from '@/lib/money'
 // A IA incluída de cada clínica. Não há chave global: cada uma tem a sua, na ficha dela.
 export default async function AdminAiPage() {
   await requirePlatformAdmin()
-  const clinics = await listPlatformAiClinics()
+  const [clinics, prices] = await Promise.all([listPlatformAiClinics(), listPlatformAiPrices()])
   const [t, tAdmin, tAi] = await Promise.all([
     getTranslations({ locale: ADMIN_LOCALE, namespace: 'adminAi' }),
     getTranslations({ locale: ADMIN_LOCALE, namespace: 'admin' }),
@@ -86,6 +87,7 @@ export default async function AdminAiPage() {
           </Table>
         )}
       </Card>
+      <AiPricesCard prices={prices} />
     </>
   )
 }
