@@ -19,6 +19,7 @@ import { createPublicFetch } from '@/lib/net/public-fetch'
 import { logError } from '@/lib/observability/log-error'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
 import type { AiProvider } from './catalog'
+import { withLongTier } from './catalog-sync/long-tier'
 import type { AiSource } from './choice'
 import { fakeModel, isFakeTransport } from './fake-model'
 import { notifyBudget, notifyFallback } from './notify'
@@ -253,7 +254,7 @@ async function priceOf(db: AppSupabaseClient, step: ModelTarget): Promise<ModelP
   if (error) throw new Error(`ai_price_of falhou: ${error.code}`)
   const row = data[0]
   if (!row) return null
-  return {
+  const price: ModelPrice = {
     input: row.input_micros_per_mtok,
     output: row.output_micros_per_mtok,
     cached: row.cached_input_micros_per_mtok,
@@ -262,6 +263,8 @@ async function priceOf(db: AppSupabaseClient, step: ModelTarget): Promise<ModelP
     longOutput: row.long_output_micros_per_mtok,
     longCached: row.long_cached_input_micros_per_mtok,
   }
+  // O catálogo só publica a tarifa base; a linha manual já traz a faixa longa, se houver.
+  return row.origin === 'catalog' ? withLongTier(step.model, price) : price
 }
 
 const maxStepsOf = (req: CallRequest) => req.maxSteps ?? (req.tools ? 5 : 1)

@@ -80,6 +80,17 @@ export function centsToInput(cents: number): string {
 
 // ---- IA: sempre em dólar, em micros (1 centavo = 10.000 micros). ----
 
+/** Preço por 1 milhão de tokens (porte de preco-do-modelo.ts): 0 é grátis; null é desconhecido. */
+export function formatUsdPerMtok(micros: number | null | undefined, locale: string): string | null {
+  if (micros == null || !Number.isFinite(micros) || micros < 0) return null
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  }).format(micros / 1_000_000)
+}
+
 /** 4200000 -> "US$ 4,20". Arredonda para cima: gasto pequeno nunca aparece como zero. */
 export function formatUsdMicros(micros: number): string {
   const amount = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 }).format(

@@ -8,6 +8,7 @@ import { getAdapter, registerAdapter } from '@/lib/channels/registry'
 import { decryptSecret } from '@/lib/crypto/aes-gcm'
 import { createQueueDb } from '@/lib/queue/claim'
 import { createWorkerClient } from '@/lib/supabase/channels-admin'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { loadWahaRuntime } from '@/lib/supabase/waha-admin'
 import type { AgentTurnDeps } from './handlers/agent-turn-stub'
 import type { SendContext, SendMessageDeps } from './handlers/send-message'
@@ -17,10 +18,13 @@ function check<T>(res: { data: T; error: unknown }): T {
   return res.data
 }
 
-export function createWorkerDeps(): SendMessageDeps & AgentTurnDeps {
+export function createWorkerDeps(): SendMessageDeps &
+  AgentTurnDeps & { catalogDb: AppSupabaseClient } {
   const client = createWorkerClient()
   registerAdapter(createWahaAdapter({ loadRuntime: (id) => loadWahaRuntime(id, 15_000) }))
   return {
+    // Só o catálogo de modelos (global, sem dado de clínica).
+    catalogDb: client,
     db: createChannelDb(client),
     queue: createQueueDb(client),
     getAdapter,
