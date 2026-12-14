@@ -4,7 +4,7 @@
 -- Cobre: titular/dependentes/ligação manual, arquivado/inativo fora, telefone de emergência fora,
 -- "só os meus", sem patients.view, isolamento entre duas clínicas. Tudo em begin/rollback.
 begin;
-select plan(54);
+select plan(55);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a5700000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-570-a', 'BR', 'BRL', 'pt-BR',
@@ -88,6 +88,8 @@ values
   (pg_temp.p('e4'), pg_temp.a(), 'Rui Arquivado', pg_temp.p('e1'), 'parent', now());
 insert into public.patients (id, organization_id, full_name, emergency_phone_e164) values
   (pg_temp.p('e6'), pg_temp.a(), 'Emergência Igual', '+5531998966398');
+insert into public.patients (id, organization_id, full_name, billing_phone_e164) values
+  (pg_temp.p('e9'), pg_temp.a(), 'Cobrança Igual', '+5531998966398');
 -- created_by vem do JWT no insert: o paciente "do usuário 02".
 select set_config('request.jwt.claims',
   '{"sub":"57000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
@@ -161,7 +163,7 @@ select results_eq(
   $$ select relation, first_name from app.contact_candidates(pg_temp.a(),
        'f5700000-0000-4000-8000-00000000000a') $$,
   $$ values ('self', 'Maria'), ('dependent', 'Ana'), ('dependent', 'Pedro') $$,
-  'titular (ficha sem o 9) e 2 dependentes; arquivado, inativo, emergência e outra clínica fora');
+  'titular (ficha sem o 9) e 2 dependentes; arquivado, inativo, emergência, cobrança e outra clínica fora');
 select is_empty(
   $$ select 1 from app.contact_candidates(pg_temp.b(), 'f5700000-0000-4000-8000-00000000000a') $$,
   'contato de A pedido como B: nada');
@@ -222,6 +224,11 @@ select pg_temp.act_as('04');
 select is(pg_temp.code($$ select public.set_conversation_subject(pg_temp.a(),
   '15700000-0000-4000-8000-00000000000a', pg_temp.p('e1')) $$), 'ok',
   'administrador responde sem linha de permissão');
+
+select pg_temp.act_as('05');
+select is(pg_temp.code($$ select public.set_conversation_subject(pg_temp.b(),
+  '15700000-0000-4000-8000-00000000000a', null) $$), '22023:conversation_not_found',
+  'conversa de A não se altera como B');
 
 -- Ligação manual (canal sem telefone).
 select pg_temp.act_as('01');
