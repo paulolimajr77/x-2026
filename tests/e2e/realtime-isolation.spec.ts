@@ -219,15 +219,19 @@ test('sem filtro: nada de outra clínica; do DELETE só o id; anônimo sem dado'
   await db('delete from public.conversations where id = $1', [id('5', B)])
   await touch(A)
 
+  // Outros E2E apagam conversas no mesmo banco e o DELETE deles também chega aqui: só conta o nosso.
+  const ours = (list: Change[]) =>
+    list.filter((c) => c.eventType !== 'DELETE' || c.old.id === id('5', B))
   // Controle: o UPDATE de A chega depois dos eventos de B.
   await expect
-    .poll(() => asA!.map((c) => c.eventType), { timeout: 30_000 })
+    .poll(() => ours(asA!).map((c) => c.eventType), { timeout: 30_000 })
     .toEqual(['DELETE', 'UPDATE'])
   await settle()
-  expect(asA![0]).toMatchObject({ new: {}, old: { id: id('5', B) } })
-  expect(Object.keys(asA![0]!.old)).toEqual(['id'])
-  expect(asA![1]!.new.organization_id).toBe(A.orgId)
-  expect(asNoPermission!.map((c) => c.eventType)).toEqual(['DELETE'])
+  const [deleted, updated] = ours(asA!)
+  expect(deleted).toMatchObject({ new: {}, old: { id: id('5', B) } })
+  expect(Object.keys(deleted!.old)).toEqual(['id'])
+  expect(updated!.new.organization_id).toBe(A.orgId)
+  expect(ours(asNoPermission!).map((c) => c.eventType)).toEqual(['DELETE'])
   for (const change of anonymous!) {
     expect(change.new).toEqual({})
     expect(change.old).toEqual({})
