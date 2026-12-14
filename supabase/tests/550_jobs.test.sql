@@ -501,7 +501,9 @@ select is(pg_temp.code(format('select public.record_turn_check(%L, false, %L)',
   current_setting('t.turn'), 'module_off')), 'ok', 'record_turn_check roda');
 select is(pg_temp.val($$ select concat_ws('|', count(*), min(organization_id::text), min(entity),
       bool_and(entity_id = pg_temp.ca()::text), min(metadata ->> 'eligible'), min(metadata ->> 'reason'))
-    from app.audit_log where action = 'agent_turn_checked' $$),
+    from app.audit_log
+    -- só a conversa deste teste: o registro não se apaga e o banco local pode ter outros
+    where action = 'agent_turn_checked' and entity_id = pg_temp.ca()::text $$),
   '1|a5500000-0000-4000-8000-00000000000a|public.conversation|t|false|module_off',
   'o registro fica na clínica DA LINHA do job');
 
