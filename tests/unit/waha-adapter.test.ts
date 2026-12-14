@@ -239,16 +239,16 @@ describe('envio pelo adaptador', () => {
   })
 
   it('celular BR: pergunta ao WhatsApp a grafia certa', async () => {
-    const t = setup({ numberExists: true, chatId: '551100000001@c.us' })
-    await t.send('+5511900000001')
+    const t = setup({ numberExists: true, chatId: '551190000001@c.us' })
+    await t.send('+5511990000001')
     expect(t.calls()[0]).toContain('/api/contacts/check-exists?')
-    expect(t.sent().chatId).toBe('551100000001@c.us')
+    expect(t.sent().chatId).toBe('551190000001@c.us')
   })
 
   it('celular BR sem resposta útil: cai na grafia canônica', async () => {
     const t = setup({ numberExists: false })
-    await t.send('+5511900000001')
-    expect(t.sent().chatId).toBe('5511900000001@c.us')
+    await t.send('+5511990000001')
+    expect(t.sent().chatId).toBe('5511990000001@c.us')
   })
 
   it('erro do WAHA vira exceção com código curto', async () => {
