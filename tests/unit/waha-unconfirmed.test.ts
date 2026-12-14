@@ -66,6 +66,9 @@ describe('envio que pode ter chegado ao paciente', () => {
     'SELF_SIGNED_CERT_IN_CHAIN',
     'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
     'ERR_TLS_CERT_ALTNAME_INVALID',
+    'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+    'UNABLE_TO_GET_ISSUER_CERT',
+    'CERT_NOT_YET_VALID',
   ])('não chegou a sair (%s): continua repetível', async (code) => {
     await expect(errorCodeFor(throws(network(code)))).resolves.toBe('waha_unreachable')
   })

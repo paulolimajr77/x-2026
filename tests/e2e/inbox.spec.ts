@@ -312,10 +312,18 @@ test('"Tentar de novo" numa mensagem antiga: o balão sai de "Não enviada"', as
     if (await older.isVisible()) await older.click()
     await expect(old).toBeVisible({ timeout: 3000 })
   }).toPass()
-  // Canal caído (prazo 0, do teste anterior): falha de novo, e o balão tem de dizer.
+  // Canal caído: fica na fila enquanto houver prazo; acabado o prazo, o balão diz que falhou.
+  const wait = (minutes: number) =>
+    db(
+      `insert into public.org_settings (organization_id, team_send_wait_minutes) values ($1, $2)
+       on conflict (organization_id) do update set team_send_wait_minutes = excluded.team_send_wait_minutes`,
+      [A.orgId, minutes],
+    )
   await db("update public.channels set status = 'disconnected' where id = $1", [CHANNEL_ID])
+  await wait(10)
   await old.getByRole('button', { name: t.retry }).click()
-  await expect(old).not.toContainText(t.status.failed)
+  await expect(old).toContainText(t.status.queued)
+  await wait(0)
   await expect(old).toContainText(t.status.failed, { timeout: 60_000 })
   await db("update public.channels set status = 'connected' where id = $1", [CHANNEL_ID])
   await old.getByRole('button', { name: t.retry }).click()
