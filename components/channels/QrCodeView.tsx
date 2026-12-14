@@ -63,6 +63,8 @@ export function useChannelPoll(channelId: string, active: boolean, withQr = fals
     return () => {
       stopped = true
       clearTimeout(timer)
+      // O lido vale só enquanto se consulta: um "ligado" guardado impede o redesenho depois do "Religar".
+      setState({})
     }
   }, [active, channelId, clinic, once, withQr])
 

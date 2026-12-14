@@ -1,7 +1,7 @@
 // Religar um número desligado (2.2c). Banco e WAHA falsos: o teste olha o que a ação manda gravar,
 // o que sai para o WAHA e a chave de erro que chega à tela.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { reenableChannel } from '@/lib/channels/actions'
+import { disconnectChannel, reenableChannel } from '@/lib/channels/actions'
 import { WahaError } from '@/lib/channels/waha-client'
 
 const ORG = 'b0000000-0000-4000-8000-00000000000b'
@@ -14,6 +14,7 @@ const spies = vi.hoisted(() => ({
   abortWahaChannel: vi.fn(),
   startSession: vi.fn(),
   deleteSession: vi.fn(),
+  logout: vi.fn(),
 }))
 const org = vi.hoisted(() => ({
   id: 'b0000000-0000-4000-8000-00000000000b',
@@ -44,6 +45,7 @@ vi.mock('@/lib/channels/waha-client', async (original) => ({
   createWahaClient: () => ({
     startSession: spies.startSession,
     deleteSession: spies.deleteSession,
+    logout: spies.logout,
   }),
 }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
@@ -56,6 +58,7 @@ beforeEach(() => {
   dbError = null
   spies.startSession.mockResolvedValue(undefined)
   spies.deleteSession.mockResolvedValue(undefined)
+  spies.logout.mockResolvedValue(undefined)
   spies.rpc.mockImplementation(async () => ({
     data: dbError ? null : [{ channel_id: ID, webhook_token: 'token-novo' }],
     error: dbError,
@@ -108,5 +111,13 @@ describe('religar um número desligado', () => {
     expect(await reenable()).toMatchObject({ ok: false, error: 'wahaUnreachable' })
     expect(spies.deleteSession).toHaveBeenCalledWith(SESSION)
     expect(spies.abortWahaChannel).toHaveBeenCalledWith(ID)
+  })
+})
+
+describe('desligar', () => {
+  it('apaga a sessão sem o "logout" antes (o apagar do WAHA já sai da conta)', async () => {
+    expect(await disconnectChannel(ORG, ID)).toEqual({ ok: true })
+    expect(spies.deleteSession).toHaveBeenCalledWith(SESSION)
+    expect(spies.logout).not.toHaveBeenCalled()
   })
 })
