@@ -380,6 +380,7 @@ export async function callModel(
 
     const price = await priceOf(db, step)
     let reservationId: string | null = null
+    let reserved: number | null = null
     if (step.source === 'included') {
       // A cota é em dinheiro: sem preço não há como contar.
       if (!price) {
@@ -399,14 +400,19 @@ export async function callModel(
         continue
       }
       reservationId = reservation.id
+      reserved = estimate
     }
 
     const started = Date.now()
     const done = await attempt(req, step.provider, () => makeModel(step), timeoutMs)
     const usage = sum(done.steps)
-    // Tempo esgotado sem resposta: o provedor pode ter cobrado; custo desconhecido é nulo, não zero.
-    const unknown = !done.ok && done.code === 'timeout' && done.steps.length === 0
-    const cost = price && !unknown ? costMicros(price, done.steps) : null
+    // Tempo esgotado: o provedor pode ter cobrado o passo sem resposta. Na IA incluída a cota é o
+    // teto do dinheiro da plataforma, então conta a reserva (pior caso); na chave própria, sem
+    // nenhum passo, o custo fica nulo (desconhecido), não zero.
+    const timedOut = !done.ok && done.code === 'timeout'
+    const known =
+      price && !(timedOut && done.steps.length === 0) ? costMicros(price, done.steps) : null
+    const cost = timedOut && reserved !== null ? Math.max(reserved, known ?? 0) : known
     await settle(step, reservationId, {
       ...(done.ok ? { status: 'ok' } : { status: 'error', error_code: done.code }),
       input_tokens: usage.inputTokens,

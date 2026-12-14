@@ -247,6 +247,36 @@ describe('queda por falha de conta', () => {
     expect(db.rows()[0]).toMatchObject({ status: 'error', cost_micros: null })
   })
 
+  // A cota é o teto do dinheiro da plataforma: sem saber o gasto, conta o que foi reservado.
+  it.each([
+    ['sem passo nenhum', 0],
+    ['depois de um passo', 1],
+  ])('tempo esgotado na IA incluída (%s): o custo é a reserva', async (_, stepsBefore) => {
+    chain([step('included')])
+    const db = fakeDb()
+    const tools = {
+      ler: tool({ inputSchema: jsonSchema({ type: 'object' }), execute: async () => ({}) }),
+    }
+    const t = setup()
+    let calls = 0
+    t.models.included.doGenerate = (async ({ abortSignal }: { abortSignal?: AbortSignal }) => {
+      if (calls++ < stepsBefore) return toolCall('ler')
+      return new Promise((_, reject) => {
+        abortSignal?.addEventListener('abort', () => reject(abortSignal.reason))
+      })
+    }) as MockLanguageModelV4['doGenerate']
+
+    await callModel(db.client, { ...REQ, tools, maxSteps: 2 }, { ...t.deps, timeoutMs: 100 })
+
+    const reserved = db.of('ai_reserve')[0].p_estimate_micros
+    expect(reserved).toBeGreaterThan(0)
+    expect(db.rows()[0]).toMatchObject({
+      status: 'error',
+      error_code: 'timeout',
+      cost_micros: reserved,
+    })
+  })
+
   it('tempo esgotado depois de uma ferramenta que age: provider_error, sem cair', async () => {
     chain([step('own'), step('included')])
     const tools = {
