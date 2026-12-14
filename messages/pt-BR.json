@@ -4384,7 +4384,8 @@
       "longRow": "acima de {tokens}: {input} / {output}",
       "save": "Salvar preço",
       "delete": "Excluir"
-    }
+    },
+    "unpriced": "Sem preço: {models}. A IA incluída não funciona até a plataforma cadastrar o preço em IA das clínicas."
   },
   "whatsappChannels": {
     "breadcrumb": "Atendimento / Canais",

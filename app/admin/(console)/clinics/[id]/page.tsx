@@ -8,6 +8,7 @@ import { ClinicTabs } from '@/components/admin/ClinicTabs'
 import { CLINIC_TABS, type ClinicTab } from '@/components/admin/clinic-tabs'
 import { IncludedAi } from '@/components/admin/IncludedAi'
 import { includedAiView } from '@/components/admin/included-ai-view'
+import { AiFallbackNotice, AiUsageSummary } from '@/components/settings/ai/AiUsageCard'
 import { InviteAdminForm } from '@/components/admin/invite-admin-form'
 import { MaxUsersField } from '@/components/admin/MaxUsersField'
 import { ModuleToggle } from '@/components/admin/ModuleToggle'
@@ -31,6 +32,7 @@ import {
   getAiAllowance,
   getChannelUsage,
   getClinic,
+  getPlatformAiUsage,
   getClinicUsage,
   listMembers,
   listModules,
@@ -78,19 +80,23 @@ export default async function ClinicDetailPage({
   const t = await getTranslations({ locale: ADMIN_LOCALE, namespace: 'admin' })
   const clinic = await getClinic(id)
   if (!clinic) notFound()
-  const [modules, members, usage, allowance, channels, aiKeys, aiChoices] = await Promise.all([
-    listModules(id),
-    listMembers(id),
-    getClinicUsage(id),
-    getAiAllowance(id),
-    getChannelUsage(id),
-    listPlatformAiKeys(id),
-    listPlatformAiChoices(id),
-  ])
+  const [modules, members, usage, allowance, channels, aiKeys, aiChoices, aiUsage] =
+    await Promise.all([
+      listModules(id),
+      listMembers(id),
+      getClinicUsage(id),
+      getAiAllowance(id),
+      getChannelUsage(id),
+      listPlatformAiKeys(id),
+      listPlatformAiChoices(id),
+      getPlatformAiUsage(id),
+    ])
   const enabledModules = new Set(modules.filter((m) => m.enabled).map((m) => m.module_key))
   // A criação pode falhar em mais de um passo (IA e convite): cada um vira um aviso.
   const errors = [sp.erro ?? []].flat().filter((key) => ADMIN_ERRORS.includes(key))
   const symbol = CURRENCY_SYMBOL[clinic.currency]
+  const tAi = await getTranslations({ locale: ADMIN_LOCALE, namespace: 'adminAi' })
+  const unpriced = [...new Set(aiChoices.filter((c) => !c.priced).map((c) => c.model))]
   // ?aba=members|ai abre direto na aba (link de outra tela).
   const tab: ClinicTab = CLINIC_TABS.find((key) => key === sp.aba) ?? 'overview'
   const data = [
@@ -305,6 +311,17 @@ export default async function ClinicDetailPage({
                       </p>
                       <Button type="submit">{t('detail.save')}</Button>
                     </AdminActionForm>
+                    {unpriced.length > 0 ? (
+                      <Alert variant="warn" data-testid="ai-unpriced">
+                        {tAi('unpriced', { models: unpriced.join(', ') })}
+                      </Alert>
+                    ) : null}
+                    {aiUsage ? (
+                      <>
+                        <AiFallbackNotice usage={aiUsage} admin />
+                        <AiUsageSummary usage={aiUsage} admin />
+                      </>
+                    ) : null}
                   </CardContent>
                 </Card>
               }
