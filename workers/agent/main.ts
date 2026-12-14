@@ -28,7 +28,11 @@ const health = createHealth({ now: Date.now, version: process.env.APP_VERSION ??
 const waker = createWaker()
 
 // Sem o LISTEN a fila anda do mesmo jeito, olhando a cada 2 s.
+let listener: pg.Client | null = null
+controller.signal.addEventListener('abort', () => void listener?.end().catch(() => {}))
+
 async function listen(connectionString: string): Promise<void> {
+  if (controller.signal.aborted) return
   const client = new pg.Client({ connectionString, connectionTimeoutMillis: 10_000 })
   let lost = false
   const retry = () => {
@@ -47,7 +51,7 @@ async function listen(connectionString: string): Promise<void> {
     await client.query('LISTEN app_jobs')
     log('listening')
     waker.setListening(true)
-    controller.signal.addEventListener('abort', () => void client.end().catch(() => {}))
+    listener = client
     waker.notify()
   } catch {
     retry()

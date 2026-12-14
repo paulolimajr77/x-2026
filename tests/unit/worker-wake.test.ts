@@ -38,6 +38,18 @@ describe('createWaker', () => {
     expect(woken.done).toBe(true)
   })
 
+  it('a espera antiga, abandonada, não rouba o aviso da nova', async () => {
+    const waker = createWaker()
+    waker.setListening(true)
+    watch(waker.wait(10_000))
+    const current = watch(waker.wait(30_000))
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(current.done).toBe(false)
+    waker.notify()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(current.done).toBe(true)
+  })
+
   it('aviso que chega sem ninguém esperando vale para a próxima espera, uma vez', async () => {
     const waker = createWaker()
     waker.setListening(true)

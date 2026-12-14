@@ -51,10 +51,6 @@ export async function runWorker({
 }): Promise<void> {
   const kinds = handlers.map((h) => h.kind)
   const running = new Set<Promise<void>>()
-  const aborted = new Promise<void>((resolve) =>
-    signal.addEventListener('abort', () => resolve(), { once: true }),
-  )
-
   const start = (job: Job) => {
     const extend = setInterval(
       () => void queue.extend(job.id).catch(() => log('extend_failed', job.id)),
@@ -86,8 +82,15 @@ export async function runWorker({
       log('claim_failed')
     }
     if (signal.aborted) break
+    // Promessa nova a cada volta: uma só, sempre pendente, acumularia memória o dia todo.
+    let onAbort = () => {}
+    const aborted = new Promise<void>((resolve) => {
+      onAbort = resolve
+    })
+    signal.addEventListener('abort', onAbort, { once: true })
     // Uma vaga que se abre também acorda.
     await Promise.race([waitForWake(sleepMs), aborted, ...running])
+    signal.removeEventListener('abort', onAbort)
   }
   await Promise.all(running)
 }

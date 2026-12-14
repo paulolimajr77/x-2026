@@ -20,6 +20,8 @@ export function createWaker() {
         pending = false
         return Promise.resolve()
       }
+      // A espera anterior foi abandonada (acabou um job): encerra-a para não roubar o aviso.
+      wake?.()
       return new Promise((resolve) => {
         const done = () => {
           clearTimeout(timer)

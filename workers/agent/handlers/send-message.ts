@@ -35,8 +35,10 @@ export type SendMessageDeps = SendDeps & {
 
 const payload = z.strictObject({ messageId: z.uuid() })
 
-// Esperas curtas pela vaga dentro do job; depois disso ele volta para a fila.
+// Esperas curtas pela vaga dentro do job; depois disso ele volta para a fila. Esperar muito com o
+// job na mão prenderia as vagas do worker e atrasaria os envios das outras clínicas.
 const MAX_INLINE_WAITS = 5
+const MAX_INLINE_WAIT_MS = 15_000
 
 const later = (retryInSeconds: number): JobResult => ({
   ok: false,
@@ -84,7 +86,8 @@ export function createSendMessageHandler(
         if ('send' in pace) break
         if ('retryInSeconds' in pace) return later(pace.retryInSeconds)
         // Canal em pausa não se espera com o job na mão.
-        if (reserved.reason === 'paused' || waits >= MAX_INLINE_WAITS) {
+        const tooLong = reserved.reason === 'paused' || pace.waitMs > MAX_INLINE_WAIT_MS
+        if (tooLong || waits >= MAX_INLINE_WAITS) {
           return later(Math.max(reserved.waitSeconds, 1))
         }
         await deps.sleep(pace.waitMs)

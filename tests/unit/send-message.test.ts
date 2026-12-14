@@ -222,6 +222,13 @@ describe('createSendMessageHandler', () => {
     expect(t.sendText).toHaveBeenCalledTimes(2)
   })
 
+  it('espera média não segura a vaga do worker: volta para a fila', async () => {
+    const t = setup({ reserves: [{ allowed: false, waitSeconds: 45, reason: 'gap' }] })
+    await expect(t.run()).resolves.toEqual({ ok: false, error: null, retryInSeconds: 45 })
+    expect(sleeps(t.events)).toEqual([])
+    expect(t.sendText).not.toHaveBeenCalled()
+  })
+
   it('espera longa (também para a equipe): adia sem enviar', async () => {
     const t = setup({ reserves: [{ allowed: false, waitSeconds: 3600, reason: 'day_cap' }] })
     await expect(t.run()).resolves.toEqual({ ok: false, error: null, retryInSeconds: 3600 })
