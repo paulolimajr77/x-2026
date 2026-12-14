@@ -8,7 +8,7 @@ select plan(23);
 -- (só funções do servidor gravam); não levam app.enable_audit (o texto nunca vai para o registro
 -- de atividades). Lista única: o teste 15 ignora só estas.
 create function pg_temp.registro_tables() returns text[] language sql immutable as $$
-  select array['messages', 'channel_events']
+  select array['messages', 'channel_events', 'ai_usage']
 $$;
 
 -- 1. Nenhuma tabela de public sem RLS.
@@ -49,7 +49,7 @@ select is_empty(
 -- 4. As tabelas desta tarefa existem (os testes acima não passam "por vazio").
 select tables_are(
   'public',
-  array['organizations', 'memberships', 'org_modules', 'permission_catalog', 'roles', 'role_permissions', 'platform_admins', 'clinic_profiles', 'rooms', 'business_hours', 'org_settings', 'clinic_holidays', 'services', 'service_package_tiers', 'service_plan_terms', 'service_packs', 'service_professionals', 'service_pack_prices', 'org_payment_methods', 'clinic_appearance', 'user_profiles', 'patients', 'lead_channels', 'insurances', 'appointments', 'finance_categories', 'finance_entries', 'sales', 'agenda_blocks', 'import_jobs', 'patient_contact_logs', 'appointment_status_reasons', 'sale_adjustments', 'patient_intake_links', 'professional_schedules', 'professional_hours', 'patient_consents', 'channels', 'contacts', 'conversations', 'messages', 'channel_events', 'ai_credentials', 'ai_point_models', 'channel_pauses', 'ai_org_model_default'],
+  array['organizations', 'memberships', 'org_modules', 'permission_catalog', 'roles', 'role_permissions', 'platform_admins', 'clinic_profiles', 'rooms', 'business_hours', 'org_settings', 'clinic_holidays', 'services', 'service_package_tiers', 'service_plan_terms', 'service_packs', 'service_professionals', 'service_pack_prices', 'org_payment_methods', 'clinic_appearance', 'user_profiles', 'patients', 'lead_channels', 'insurances', 'appointments', 'finance_categories', 'finance_entries', 'sales', 'agenda_blocks', 'import_jobs', 'patient_contact_logs', 'appointment_status_reasons', 'sale_adjustments', 'patient_intake_links', 'professional_schedules', 'professional_hours', 'patient_consents', 'channels', 'contacts', 'conversations', 'messages', 'channel_events', 'ai_credentials', 'ai_point_models', 'channel_pauses', 'ai_org_model_default', 'ai_usage'],
   'public tem exatamente as tabelas esperadas'
 );
 
@@ -93,6 +93,7 @@ select is_empty(
 -- ai_credentials e ai_point_models (2.6) ficam só com SELECT: quem grava são as funções de IA;
 -- o isolamento entre clínicas delas está nos testes 510 e 515 (ai_org_model_default, 2.6c).
 -- app.org_platform_ai_* (IA incluída, 2.6c): sem grant; o registro delas, sem nome nem endereço, no 515.
+-- ai_usage (2.7) fica só com SELECT (usage_view): quem grava é ai_settle; o isolamento está no 540.
 -- app.sale_adjust_tokens (senha da troca, 1.10d) entra no teste de RLS do esquema app, sem grant.
 -- app.jobs (fila, 2.8): tabela de app, sem grant; privilégios, isolamento e a regra de nunca reenviar no teste 550.
 select is_empty(
