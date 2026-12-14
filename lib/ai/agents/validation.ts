@@ -30,8 +30,6 @@ export const agentDraftSchema = z.object({
   channelIds: z.array(z.uuid()).max(20),
 })
 
-export type AgentDraft = z.infer<typeof agentDraftSchema>
-
 export const publishNoteSchema = z.string().trim().max(200, 'noteTooLong')
 
 // Códigos que as funções do banco levantam (PublishErrorCode do Deskcomm) → chave de tela.

@@ -370,8 +370,10 @@ $$;
 
 -- p_version nula = rascunho novo a partir da publicada (ou da mais nova). Em p_config, chave
 -- ausente mantém, null grava null e chave que não é de conteúdo é ignorada.
+-- Sem p_version: cria o rascunho a partir da publicada. p_channels nulo não mexe nos canais.
 create function public.save_ai_agent_draft(
-  p_org uuid, p_agent uuid, p_version uuid, p_config jsonb, p_channels uuid[]
+  p_org uuid, p_agent uuid, p_version uuid default null, p_config jsonb default null,
+  p_channels uuid[] default null
 )
 returns table (version_id uuid, version_number integer)
 language plpgsql

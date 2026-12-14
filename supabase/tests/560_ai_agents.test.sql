@@ -2,7 +2,7 @@
 -- versão, publicar/voltar/duplicar/pausar. Duas clínicas, A e B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(166);
+select plan(168);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -386,6 +386,13 @@ select is(pg_temp.val($$ select concat_ws('|', status, system_prompt, display_na
     from public.ai_agent_versions where id = pg_temp.v(2) $$),
   'draft|Texto da versão dois.|Ana|7|{ferramenta_a}', 'a v2 copia a publicada e sobrepõe o enviado');
 select is(pg_temp.chans(pg_temp.v(2)), '1,2', 'a v2 copia os canais');
+-- A tela manda só o que mudou: p_config e p_channels omitidos não mexem em nada.
+select is(pg_temp.val($$ select version_number::text from public.save_ai_agent_draft(
+    p_org => pg_temp.a(), p_agent => pg_temp.ag(), p_version => pg_temp.v(2)) $$), '2',
+  'sem p_config nem p_channels grava no mesmo rascunho');
+select is(pg_temp.chans(pg_temp.v(2)) || '|' || pg_temp.val($$ select system_prompt
+    from public.ai_agent_versions where id = pg_temp.v(2) $$), '1,2|Texto da versão dois.',
+  'p_channels omitido mantém os canais e o texto');
 select is(pg_temp.val($$ select concat_ws('|', v.version_number, v.system_prompt) from public.ai_agents g
     join public.ai_agent_versions v on v.id = g.published_version_id where g.id = pg_temp.ag() $$),
   '1|Texto novo do rascunho um.', 'salvar rascunho não muda o que está no ar');

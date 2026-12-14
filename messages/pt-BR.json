@@ -4838,7 +4838,68 @@
       "credentialProviderMismatch": "A chave escolhida é de outro fornecedor.",
       "channelMissing": "Escolha um número onde o agente responde.",
       "channelOffline": "O número escolhido está desligado. Ligue-o em Canais.",
-      "modelNotFound": "O modelo escolhido já não está disponível. Escolha outro."
+      "modelNotFound": "O modelo escolhido já não está disponível. Escolha outro.",
+      "nothingToPublish": "Não há alterações para publicar. Mude o rascunho primeiro.",
+      "fixFields": "Corrija os campos do editor antes de publicar.",
+      "saveFirst": "Salve o rascunho antes de publicar."
+    },
+    "page": {
+      "publishedOn": "v{number} publicada em {date}",
+      "mode": "Modo",
+      "publish": "Publicar",
+      "draftWarning": "O rascunho é diferente do que está no ar.",
+      "draftWarningText": "Os pacientes continuam falando com a v{number} até publicar.",
+      "tabs": "Seções do agente",
+      "config": "Configuração",
+      "performance": "Desempenho",
+      "modeTitle": "Mudar para {mode}?",
+      "modeText": {
+        "automatic": "O agente responde sozinho aos pacientes.",
+        "assisted": "O agente escreve a resposta e uma pessoa aprova antes de enviar."
+      }
+    },
+    "editor": {
+      "essentials": "O essencial",
+      "displayName": "Nome com que se apresenta",
+      "channels": "Número onde responde",
+      "noChannels": "Ainda não há números. Conecte um em Canais.",
+      "offline": "desligado",
+      "instructions": "Instruções",
+      "instructionsHint": "{count} de {max} caracteres.",
+      "save": "Salvar rascunho",
+      "discard": "Descartar alterações",
+      "savedAt": "Rascunho salvo às {time}"
+    },
+    "publish": {
+      "title": "Publicar a v{number}?",
+      "text": "Passa a valer na hora para os pacientes.",
+      "channel": "Há um canal escolhido: {names}.",
+      "key": "Há chave de IA válida para responder.",
+      "changes": "Há alterações desde a v{number}.",
+      "first": "É a primeira publicação deste agente.",
+      "note": "Nota desta versão (opcional)",
+      "confirm": "Publicar v{number}"
+    },
+    "history": {
+      "inTab": "Nesta aba:",
+      "title": "Histórico de versões",
+      "version": "Versão",
+      "publishedAt": "Publicada em",
+      "by": "Por",
+      "note": "Nota",
+      "actions": "Ações",
+      "live": "No ar",
+      "compareDraft": "Comparar com o rascunho",
+      "compare": "Comparar",
+      "revert": "Voltar para esta versão",
+      "none": "Ainda não há versões publicadas.",
+      "diffDraft": "O que muda entre a v{number} e o rascunho",
+      "diff": "O que muda entre a v{from} e a v{to}",
+      "noChanges": "Sem mudanças.",
+      "backTitle": "Voltar para a v{number}?",
+      "backText": "Cria a v{next} igual à v{number}. Nenhuma versão é apagada.",
+      "backBody": "Os pacientes passam a falar com a configuração de {date}.",
+      "backConfirm": "Voltar para a v{number}"
     }
   }
 }

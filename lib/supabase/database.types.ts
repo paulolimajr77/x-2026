@@ -4075,10 +4075,10 @@ export type Database = {
       save_ai_agent_draft: {
         Args: {
           p_agent: string
-          p_channels: string[]
-          p_config: Json
+          p_channels?: string[]
+          p_config?: Json
           p_org: string
-          p_version: string
+          p_version?: string
         }
         Returns: {
           version_id: string

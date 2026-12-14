@@ -14,12 +14,19 @@ import { ehNomeDeAgenteRepetido } from './nome-repetido'
 import { defaultToolIds } from './tools'
 import {
   agentCreateSchema,
+  agentDraftSchema,
   agentRenameSchema,
   publishErrorKey,
   publishNoteSchema,
 } from './validation'
 
-export type AgentActionResult = { ok: boolean; error?: string; id?: string }
+export type AgentActionResult = {
+  ok: boolean
+  error?: string
+  id?: string
+  /** Guardar rascunho: o número da versão em rascunho. */
+  number?: number
+}
 
 type DbError = { code?: string; message: string } | null
 
@@ -136,6 +143,41 @@ export async function duplicateAgent(renderedOrgId: string, agentId: string) {
       taken.add(name)
     }
     return fail('nameTaken')
+  })
+}
+
+/**
+ * Guarda o rascunho (sem mexer no que está no ar). Sem `versionId` o banco cria o rascunho a
+ * partir da publicada; com ele, grava por cima desse rascunho.
+ */
+export async function saveAgentDraft(
+  renderedOrgId: string,
+  agentId: string,
+  versionId: string | null,
+  values: unknown,
+) {
+  const input = z
+    .object({ id, versionId: id.nullable(), draft: agentDraftSchema })
+    .safeParse({ id: agentId, versionId, draft: values })
+  return asClinic(renderedOrgId, 'ai_channels.agents_edit', input, async (data, db, orgId) => {
+    const { draft } = data
+    const saved = await db.rpc('save_ai_agent_draft', {
+      p_org: orgId,
+      p_agent: data.id,
+      p_version: data.versionId ?? undefined,
+      p_config: {
+        display_name: draft.displayName,
+        system_prompt: draft.systemPrompt,
+        credential_id: draft.model?.credentialId ?? null,
+        provider: draft.model?.provider ?? null,
+        model: draft.model?.model ?? null,
+      },
+      p_channels: draft.channelIds,
+    })
+    const row = saved.data?.[0]
+    if (saved.error || !row) return finish(saved.error ?? { message: 'empty' }, orgId)
+    revalidatePath('/ia/agentes', 'layout')
+    return { ok: true, id: row.version_id, number: row.version_number }
   })
 }
 

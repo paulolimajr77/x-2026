@@ -1,6 +1,5 @@
 'use client'
-// Ações de uma linha: pausar/retomar (confirma) e o menu "…" (renomear, duplicar, arquivar).
-import { Power } from 'lucide-react'
+// Ações de uma linha: pausar/retomar (PauseToggle) e o menu "…" (renomear, duplicar, arquivar).
 import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 import { CenterDialog } from '@/components/layout/CenterDialog'
@@ -16,10 +15,10 @@ import {
   archiveAgent,
   duplicateAgent,
   renameAgent,
-  setAgentPaused,
   type AgentActionResult,
 } from '@/lib/ai/agents/actions'
 import type { AgentListItem } from '@/lib/ai/agents/read'
+import { PauseToggle } from './PauseToggle'
 import { useAgentError } from './use-agent-error'
 
 export function AgentRowActions({ agent }: { agent: AgentListItem }) {
@@ -27,12 +26,11 @@ export function AgentRowActions({ agent }: { agent: AgentListItem }) {
   const clinic = useRenderedClinic()
   const message = useAgentError()
   const [menu, setMenu] = useState(false)
-  const [dialog, setDialog] = useState<'rename' | 'toggle' | 'archive' | null>(null)
+  const [dialog, setDialog] = useState<'rename' | 'archive' | null>(null)
   const [name, setName] = useState(agent.name)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const menuLabel = t('menu.label', { name: agent.name })
-  const toggle = agent.paused ? 'resume' : 'pause'
 
   const open = (next: typeof dialog) => {
     setError(null)
@@ -50,10 +48,7 @@ export function AgentRowActions({ agent }: { agent: AgentListItem }) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button type="button" variant="outline" onClick={() => open('toggle')} disabled={pending}>
-        <Power aria-hidden="true" />
-        {t(`${toggle}.button`)}
-      </Button>
+      <PauseToggle agent={agent} />
       <RowMenu label={menuLabel} testId="agent-menu" open={menu} onOpenChange={setMenu}>
         <DropdownMenuItem onSelect={() => open('rename')}>{t('menu.rename')}</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => run(() => duplicateAgent(clinic, agent.id))}>
@@ -63,17 +58,6 @@ export function AgentRowActions({ agent }: { agent: AgentListItem }) {
       </RowMenu>
       {error && !dialog ? <Alert variant="danger">{error}</Alert> : null}
 
-      {dialog === 'toggle' ? (
-        <ConfirmDialog
-          title={t(`${toggle}.title`, { name: agent.name })}
-          description={t(`${toggle}.text`)}
-          confirmLabel={t(`${toggle}.button`)}
-          onConfirm={() => run(() => setAgentPaused(clinic, agent.id, !agent.paused))}
-          onClose={() => setDialog(null)}
-          pending={pending}
-          error={error}
-        />
-      ) : null}
       {dialog === 'archive' ? (
         <ConfirmDialog
           title={t('archive.title', { name: agent.name })}
