@@ -7,7 +7,8 @@ export type QueueDb = {
   complete(id: number): Promise<void>
   fail(id: number, error: string | null, retryInSeconds?: number): Promise<void>
   extend(id: number): Promise<void>
-  beginEffect(id: number): Promise<void>
+  /** Falso = outra execução do mesmo job já começou a enviar. */
+  beginEffect(id: number): Promise<boolean>
   nextDelay(kinds: string[]): Promise<number | null>
 }
 
@@ -46,7 +47,7 @@ export function createQueueDb(client: AppSupabaseClient): QueueDb {
       check(await client.rpc('extend_job_lock', { p_id: id }))
     },
     async beginEffect(id) {
-      check(await client.rpc('begin_job_effect', { p_id: id }))
+      return check(await client.rpc('begin_job_effect', { p_id: id })) === true
     },
     async nextDelay(kinds) {
       return check(await client.rpc('next_job_delay', { p_kinds: kinds })) ?? null

@@ -28,7 +28,7 @@ function queueOf(pending: ReturnType<typeof job>[] = [], delay: number | null = 
     complete: vi.fn<QueueDb['complete']>(async () => {}),
     fail: vi.fn<QueueDb['fail']>(async () => {}),
     extend: vi.fn<QueueDb['extend']>(async () => {}),
-    beginEffect: vi.fn<QueueDb['beginEffect']>(async () => {}),
+    beginEffect: vi.fn<QueueDb['beginEffect']>(async () => true),
     nextDelay: vi.fn<QueueDb['nextDelay']>(async () => delay),
   }
 }

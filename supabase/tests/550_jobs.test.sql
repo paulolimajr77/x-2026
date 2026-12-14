@@ -4,7 +4,7 @@
 -- fixos deste teste (a550…/b550…). now() fica parado na transação: o tempo é simulado mudando
 -- created_at, run_after e locked_until como postgres.
 begin;
-select plan(93);
+select plan(97);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -380,6 +380,8 @@ select is(pg_temp.j('x1', pg_temp.in_secs('locked_until', 120)), 'true', 'extend
 select is(pg_temp.j('x1', 'effect_started_at is not null'), 'true', 'begin_job_effect marca o começo do efeito');
 select is(pg_temp.j('x2', $$ concat_ws('|', locked_until is null, effect_started_at is null) $$), 't|t',
   'as duas não tocam em job que não está running');
+select is(pg_temp.val(format('select public.begin_job_effect(%L)::text', pg_temp.jid('x1'))), 'false',
+  'segunda marca no mesmo job: outra execução já começou a enviar');
 
 do $do$ begin
   perform pg_temp.enq(pg_temp.a(), 'followup_step', 'lfx', 'fx', -10);
@@ -587,6 +589,46 @@ select is(pg_temp.warm(31, 200), 't|ok', 'depois de 30 dias: só o teto configur
 select is(pg_temp.warm(0, 500, 1000, true), 't|ok', 'warmedUp: sem degrau');
 select is(pg_temp.warm(0, 5, 5), 'f|day_cap', 'teto configurado menor que o degrau vale');
 select is(pg_temp.warm(0, 500, 1000, false, false), 't|ok', 'resposta não paga o aquecimento');
+
+-- ---------------------------------------------------------------------------
+-- Ordem dentro da conversa: a mais nova não passa à frente de uma mais antiga à espera
+-- ---------------------------------------------------------------------------
+delete from app.jobs;
+create function pg_temp.staff(p_key text) returns text language sql as $$
+  select pg_temp.code(format(
+    'select app.queue_outbound_message(%L, %L, %L, %L, %L, null, %L, %L)',
+    pg_temp.a(), pg_temp.ca(), p_key, 'user', '55000000-0000-4000-8000-000000000001', p_key,
+    'queued'))
+$$;
+-- Pega envios, devolve as chaves das mensagens pegas e dá-os por feitos.
+create function pg_temp.next_out() returns text language plpgsql as $$
+declare
+  v text;
+begin
+  select coalesce(string_agg(m.idempotency_key, ',' order by m.idempotency_key), '') into v
+    from public.claim_jobs('w550', array['send_message'], 10) c
+    join public.messages m on m.id = (c.payload ->> 'messageId')::uuid;
+  update app.jobs set status = 'done' where status = 'running';
+  return v;
+end;
+$$;
+create function pg_temp.defer(p_key text) returns text language sql as $$
+  select pg_temp.set_job('send:' || pg_temp.mid(p_key), $q$ run_after = now() + interval '1 hour' $q$)
+$$;
+do $do$ begin
+  perform pg_temp.out(pg_temp.a(), pg_temp.ca(), 'primeira', 'o1');
+  perform pg_temp.out(pg_temp.a(), pg_temp.ca(), 'segunda', 'o2');
+  perform pg_temp.defer('o1');
+end $do$;
+select is(pg_temp.next_out(), '', 'a mais nova espera a mais antiga da conversa, mesmo adiada');
+do $do$ begin perform pg_temp.staff('u1'); end $do$;
+select is(pg_temp.next_out(), 'u1', 'a equipe passa à frente de automática adiada');
+do $do$ begin
+  perform pg_temp.staff('u2');
+  perform pg_temp.staff('u3');
+  perform pg_temp.defer('u2');
+end $do$;
+select is(pg_temp.next_out(), '', 'entre mensagens da equipe a ordem também vale');
 
 select * from finish();
 rollback;

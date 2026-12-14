@@ -1,7 +1,9 @@
 // A IA pode responder esta conversa? Puro e falha fechada: o primeiro motivo da lista vence.
 import { TZDate } from '@date-fns/tz'
+import { addDaysISO } from '@/lib/agenda/view'
 import {
   effectiveHolidays,
+  isClinicClosed,
   isoWeekday,
   type BusinessHours,
   type ClinicHolidayRow,
@@ -33,32 +35,25 @@ export type Eligibility =
 
 const OPEN_LOOKAHEAD_DAYS = 21
 
-function addDays(day: string, days: number): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
-}
-
 function isOpen(s: TurnSnapshot, now: Date): boolean {
   const today = todayIn(s.timezone, now)
   const local = new TZDate(now.getTime(), s.timezone)
   const time = [local.getHours(), local.getMinutes(), local.getSeconds()]
     .map((n) => String(n).padStart(2, '0'))
     .join(':')
-  const weekOpen = (day: string) => s.hours.find((h) => h.weekday === isoWeekday(day))?.is_open
   const row = s.hours.find((h) => h.weekday === isoWeekday(today))
   if (!row?.is_open || !row.opens_at || !row.closes_at) return false
   if (time < row.opens_at || time >= row.closes_at) return false
   if (!s.skipHolidays) return true
 
   const year = Number(today.slice(0, 4))
-  const holidays = new Set(
-    [year, year + 1]
-      .flatMap((y) => effectiveHolidays(s.country as CountryCode, y, s.holidays))
-      .map((h) => h.date),
+  const holidays = [year, year + 1].flatMap((y) =>
+    effectiveHolidays(s.country as CountryCode, y, s.holidays),
   )
-  if (!holidays.has(today)) return true
+  if (!isClinicClosed(today, s.hours, holidays).closed) return true
   // Feriado em todo dia aberto das próximas semanas = configuração errada: nunca calar para sempre.
-  return !Array.from({ length: OPEN_LOOKAHEAD_DAYS }, (_, i) => addDays(today, i + 1)).some(
-    (day) => weekOpen(day) && !holidays.has(day),
+  return !Array.from({ length: OPEN_LOOKAHEAD_DAYS }, (_, i) => addDaysISO(today, i + 1)).some(
+    (day) => !isClinicClosed(day, s.hours, holidays).closed,
   )
 }
 

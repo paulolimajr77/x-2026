@@ -14,9 +14,11 @@ function check<T>(res: { data: T; error: unknown }): T {
 const masterKey = () => process.env.APP_ENCRYPTION_KEY ?? ''
 
 /** null = o canal não é WAHA ou ficou sem servidor. */
-export async function loadWahaRuntime(channelId: string) {
+export async function loadWahaRuntime(channelId: string, timeoutMs?: number) {
   const rows = check(
-    await createSupabaseAdminClient().rpc('waha_channel_runtime', { p_channel_id: channelId }),
+    await createSupabaseAdminClient(timeoutMs).rpc('waha_channel_runtime', {
+      p_channel_id: channelId,
+    }),
   )
   const row = rows?.[0]
   if (!row) return null

@@ -19,7 +19,7 @@ function check<T>(res: { data: T; error: unknown }): T {
 
 export function createWorkerDeps(): SendMessageDeps & AgentTurnDeps {
   const client = createWorkerClient()
-  registerAdapter(createWahaAdapter({ loadRuntime: loadWahaRuntime }))
+  registerAdapter(createWahaAdapter({ loadRuntime: (id) => loadWahaRuntime(id, 15_000) }))
   return {
     db: createChannelDb(client),
     queue: createQueueDb(client),

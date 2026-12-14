@@ -70,6 +70,14 @@ export async function sendOutbound(
     // Nunca o corpo do erro: só um código curto, se o adaptador deu um válido.
     return fail(shortErrorCode((error as { code?: unknown } | null)?.code) ?? 'send_failed')
   }
-  await db.markOutbound({ messageId, status: 'sent', externalId, errorCode: null })
+  // A mensagem já saiu: perder esta gravação mostraria "falhou" e convidaria a mandar de novo.
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await db.markOutbound({ messageId, status: 'sent', externalId, errorCode: null })
+      break
+    } catch (error) {
+      if (attempt >= 3) throw error
+    }
+  }
   return { ok: true }
 }

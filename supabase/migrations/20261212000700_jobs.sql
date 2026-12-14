@@ -161,6 +161,19 @@ begin
          and not exists (select 1 from app.jobs r
                           where r.organization_id = j.organization_id
                             and r.lane_key = j.lane_key and r.status = 'running')
+         -- Ordem da conversa: um envio não passa à frente de outro mais antigo ainda na fila
+         -- (adiado ou a repetir). Exceção: a equipe passa à frente de IA e automáticas, que
+         -- podem estar à espera da janela de horário.
+         and not (j.kind = 'send_message' and exists (
+           select 1
+             from app.jobs o
+             join public.messages om on om.id = (o.payload ->> 'messageId')::uuid
+                                    and om.organization_id = o.organization_id
+             join public.messages nm on nm.id = (j.payload ->> 'messageId')::uuid
+                                    and nm.organization_id = j.organization_id
+            where o.organization_id = j.organization_id and o.lane_key = j.lane_key
+              and o.kind = 'send_message' and o.status = 'queued' and o.id < j.id
+              and not (nm.author_kind = 'user' and om.author_kind <> 'user')))
        order by j.organization_id, j.lane_key, j.run_after, j.id
     ) c
     order by c.run_after, c.id
@@ -266,8 +279,9 @@ end;
 $$;
 
 -- Marca que o envio começou: dali em diante o job não é repetido se o worker cair.
+-- Falso = já estava marcado (o mesmo job entregue duas vezes depois de a trava vencer).
 create function public.begin_job_effect(p_id bigint)
-returns void
+returns boolean
 language plpgsql
 security definer
 set search_path = ''
@@ -276,7 +290,9 @@ begin
   if not app.is_trusted_db_role() then
     raise exception using errcode = '42501', message = 'forbidden';
   end if;
-  update app.jobs set effect_started_at = now() where id = p_id and status = 'running';
+  update app.jobs set effect_started_at = now()
+   where id = p_id and status = 'running' and effect_started_at is null;
+  return found;
 end;
 $$;
 

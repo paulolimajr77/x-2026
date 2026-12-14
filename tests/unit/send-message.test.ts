@@ -86,6 +86,7 @@ function setup(
     extend: vi.fn(async () => {}),
     beginEffect: vi.fn(async () => {
       events.push('effect')
+      return true
     }),
     nextDelay: vi.fn(async () => null),
   }
@@ -235,6 +236,28 @@ describe('createSendMessageHandler', () => {
     expect(t.queue.beginEffect).not.toHaveBeenCalled()
     expect(t.sendText).not.toHaveBeenCalled()
     expect(t.db.markOutbound).not.toHaveBeenCalled()
+  })
+
+  it('só marca o começo do envio depois da pausa de leitura', async () => {
+    const t = setup()
+    await t.run()
+    expect(t.events.indexOf('sleep:900')).toBeLessThan(t.events.indexOf('effect'))
+  })
+
+  it('outra execução já começou a enviar este job: não envia', async () => {
+    const t = setup()
+    t.queue.beginEffect.mockResolvedValue(false)
+    await expect(t.run()).resolves.toEqual({ ok: true })
+    expect(t.sendText).not.toHaveBeenCalled()
+    expect(t.db.markOutbound).not.toHaveBeenCalled()
+  })
+
+  it('a gravação de "enviada" falha uma vez: tenta de novo, sem reenviar', async () => {
+    const t = setup()
+    t.db.markOutbound.mockRejectedValueOnce(new Error('rede'))
+    await expect(t.run()).resolves.toEqual({ ok: true })
+    expect(t.db.markOutbound).toHaveBeenCalledTimes(2)
+    expect(t.sendText).toHaveBeenCalledTimes(2)
   })
 
   it('falha na primeira bolha: failed com o código do provedor', async () => {

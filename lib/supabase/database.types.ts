@@ -2779,7 +2779,7 @@ export type Database = {
       }
       archived_patient_ids: { Args: { p_ids: string[]; p_org: string }; Returns: string[] }
       auth_failure_note: { Args: { p_email_sha256: string }; Returns: boolean }
-      begin_job_effect: { Args: { p_id: number }; Returns: undefined }
+      begin_job_effect: { Args: { p_id: number }; Returns: boolean }
       bulk_update_appointments: {
         Args: {
           p_action: string

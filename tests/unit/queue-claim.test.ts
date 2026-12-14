@@ -25,7 +25,7 @@ describe('createQueueDb', () => {
     })
   })
 
-  it.each<[string, (q: QueueDb) => Promise<void>]>([
+  it.each<[string, (q: QueueDb) => Promise<unknown>]>([
     ['complete_job', (q) => q.complete(7)],
     ['extend_job_lock', (q) => q.extend(7)],
     ['begin_job_effect', (q) => q.beginEffect(7)],
@@ -47,6 +47,11 @@ describe('createQueueDb', () => {
     const args = t.rpc.mock.lastCall![1]
     expect(args).toMatchObject({ p_id: 7, p_error: null })
     expect(args.p_retry_in ?? null).toBeNull()
+  })
+
+  it('beginEffect: falso quando outra execução já marcou', async () => {
+    await expect(setup(false).queue.beginEffect(7)).resolves.toBe(false)
+    await expect(setup(true).queue.beginEffect(7)).resolves.toBe(true)
   })
 
   it('nextDelay: segundos, 0 ou nulo', async () => {

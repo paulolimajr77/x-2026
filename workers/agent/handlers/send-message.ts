@@ -94,9 +94,9 @@ export function createSendMessageHandler(
       }
 
       const bubbles = planSend(text, { ...protection, random: deps.random })
-      // Daqui em diante, se o worker cair, o job não se repete.
-      await deps.queue.beginEffect(job.id)
       await deps.sleep(protection.delayReadMs)
+      // Daqui em diante, se o worker cair, o job não se repete.
+      if (!(await deps.queue.beginEffect(job.id))) return { ok: true }
       const adapter = deps.getAdapter(row.channel.kind)
       // "A escrever" é enfeite: se falhar, a mensagem sai do mesmo jeito.
       const typing = async (runtime: ChannelRuntime, to: Address, on: boolean) => {
