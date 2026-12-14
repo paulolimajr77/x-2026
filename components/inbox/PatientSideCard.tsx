@@ -34,6 +34,7 @@ export type RegisterData = {
   canManageLists: boolean
 }
 
+const BOX = 'flex flex-col gap-3 rounded-xl border bg-card p-3'
 const TITLE = 'text-[0.72em] font-bold tracking-[0.09em] text-muted-foreground uppercase'
 
 export function PatientSideCard({
@@ -84,7 +85,7 @@ export function PatientSideCard({
   return (
     <div className="flex flex-col gap-5" data-testid="patient-card">
       {focus ? (
-        <div className="flex flex-col gap-3">
+        <div className={BOX}>
           <div className="flex items-center gap-3">
             <Avatar>
               <AvatarFallback>{initials(focus.name)}</AvatarFallback>
@@ -102,7 +103,7 @@ export function PatientSideCard({
           </Button>
         </div>
       ) : hiddenCount === 0 ? (
-        <div className="flex flex-col gap-3">
+        <div className={BOX}>
           <p className="font-bold break-words text-ink">{phone ?? row.shown_name}</p>
           <Badge variant="warn">{t('noPatient')}</Badge>
           <p className="text-sm text-muted-foreground">{t('card.noPatientText')}</p>
@@ -150,7 +151,7 @@ export function PatientSideCard({
           <h3 className={TITLE}>{t('card.appointments')}</h3>
           <ul className="flex flex-col gap-2">
             {appointments.map((a) => (
-              <li key={a.id} className="rounded-lg border px-3 py-2 text-sm">
+              <li key={a.id} className="rounded-lg border bg-card px-3 py-2 text-sm">
                 <p className="font-bold">
                   {formatInstant(a.startsAt, locale, timezone, 'weekdayDayMonthTime')}
                 </p>

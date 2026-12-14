@@ -31,7 +31,7 @@ export function MessageBubble({
     : ai
       ? t('ai')
       : message.author_kind === 'user'
-        ? message.author_name
+        ? message.author_name || t('team')
         : t('automation')
   const status = `status.${message.status}`
 

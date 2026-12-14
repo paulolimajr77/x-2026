@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { useViewport } from '@/hooks/use-viewport'
 import { replyInConversation } from '@/lib/inbox/actions'
 
 /** Enter envia, Shift+Enter muda de linha. O texto só sai da caixa quando foi aceito. */
@@ -16,6 +17,7 @@ export function Composer({
 }) {
   const t = useTranslations('inbox')
   const clinic = useRenderedClinic()
+  const mobile = useViewport() === 'mobile'
   const [text, setText] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -56,11 +58,11 @@ export function Composer({
       ) : null}
       <div className="flex items-end gap-2">
         <Textarea
-          rows={2}
+          rows={1}
           maxLength={4096}
-          className="min-w-0 flex-1 resize-none"
+          className="max-h-40 min-h-11 min-w-0 flex-1 resize-none"
           aria-label={t('composer.label')}
-          placeholder={t('composer.placeholder')}
+          placeholder={t(mobile ? 'composer.placeholderShort' : 'composer.placeholder')}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {

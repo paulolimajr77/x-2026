@@ -182,7 +182,7 @@ export function ConversationView({
       </section>
       <aside
         aria-label={t('cardTitle')}
-        className="w-80 shrink-0 overflow-y-auto border-l bg-card p-4 max-desk:hidden"
+        className="w-80 shrink-0 overflow-y-auto border-l bg-background p-4 max-desk:hidden"
       >
         {side}
       </aside>

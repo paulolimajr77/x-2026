@@ -4964,7 +4964,8 @@
     "composer": {
       "label": "Mensagem",
       "placeholder": "Escreva a mensagem. Enter envia, Shift+Enter muda de linha.",
-      "send": "Enviar"
+      "send": "Enviar",
+      "placeholderShort": "Escreva a mensagem"
     },
     "card": {
       "age": "{age, plural, one {# ano} other {# anos}}",
@@ -4997,6 +4998,7 @@
       "conversationNotFound": "Conversa não encontrada.",
       "notRetryable": "Esta mensagem não pode ser enviada de novo.",
       "invalidText": "Escreva uma mensagem de até 4096 caracteres."
-    }
+    },
+    "team": "Equipe"
   }
 }
