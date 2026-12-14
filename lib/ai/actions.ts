@@ -219,7 +219,6 @@ export async function testAiReply(renderedOrgId: string) {
     messages: [
       { role: 'user', content: 'Olá! Pode responder para confirmar que está a funcionar?' },
     ],
-    maxOutputTokens: 200,
   })
   revalidatePath('/ia/provedores')
   return result.ok
