@@ -616,7 +616,8 @@
       "notSaved": "Não foi possível guardar. Verifique a ligação e tente de novo; se continuar, atualize a página.",
       "aiKeyNotSaved": "Clínica criada, mas a chave da IA incluída não foi guardada: adicione-a em IA incluída, nesta ficha.",
       "aiKeyNotValidated": "A chave da IA incluída foi guardada, mas o teste falhou: teste novamente em IA incluída, nesta ficha.",
-      "aiModelNotSaved": "O modelo padrão da IA incluída não ficou definido: escolha-o em IA incluída, nesta ficha."
+      "aiModelNotSaved": "O modelo padrão da IA incluída não ficou definido: escolha-o em IA incluída, nesta ficha.",
+      "aiModelPriceRequired": "O modelo da IA incluída não ficou definido porque não tem preço: registe o preço em IA das clínicas e escolha o modelo nesta ficha."
     },
     "platform": "Plataforma",
     "operation": "Operação",
@@ -4146,7 +4147,12 @@
       "unreachable": "Não foi possível contactar o fornecedor. Tente novamente daqui a pouco.",
       "testLimit": "Demasiados testes numa hora. Tente mais tarde.",
       "encryptionKey": "A cifra das chaves não está disponível no servidor. Fale com o suporte.",
-      "generic": "Não foi possível concluir agora. Tente de novo."
+      "generic": "Não foi possível concluir agora. Tente de novo.",
+      "priceRequired": "Este modelo não tem preço registado. Registe o preço em IA das clínicas › Preços dos modelos.",
+      "rateLimited": "O fornecedor recusou por limite de utilização. Tente novamente daqui a pouco.",
+      "noTools": "O modelo não aceitou ferramentas. Escolha outro modelo.",
+      "invalidPrice": "Preço inválido. Use um valor como 2,50.",
+      "longTierIncomplete": "Na faixa de contexto longo, preencha o limite, o preço de entrada e o de saída."
     },
     "breadcrumb": "Inteligência",
     "pointHints": {

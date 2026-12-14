@@ -171,7 +171,10 @@ async function saveNewClinicKey(orgId: string, name: string, fd: FormData): Prom
   choice.set('credentialId', id)
   choice.set('model', text(fd, 'aiKeyModel'))
   // Sem modelo a ação recusa: é o mesmo aviso de quem não conseguiu gravar.
-  if (!(await setPlatformAiChoice(orgId, null, choice)).ok) failures.push('aiModelNotSaved')
+  const chosen = await setPlatformAiChoice(orgId, null, choice)
+  if (!chosen.ok) {
+    failures.push(chosen.error === 'priceRequired' ? 'aiModelPriceRequired' : 'aiModelNotSaved')
+  }
   return failures
 }
 

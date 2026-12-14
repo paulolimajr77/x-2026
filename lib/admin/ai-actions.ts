@@ -19,8 +19,11 @@ import {
   optionalId,
   type AiActionResult,
 } from '@/lib/ai/catalog'
-import { AI_POINTS } from '@/lib/ai/points'
+import { AI_POINTS, POINTS, type AiPoint } from '@/lib/ai/points'
 import { testProviderKey } from '@/lib/ai/test-key'
+import { verifyModel, type ModelCheck } from '@/lib/ai/verify-model'
+import { parseUsdPerMtok } from '@/lib/money'
+import type { AppSupabaseClient } from '@/lib/supabase/types'
 
 const fail = (error: string): AiActionResult => ({ ok: false, error })
 const uuid = z.uuid('generic')
@@ -100,22 +103,28 @@ export async function deletePlatformAiCredential(orgId: string, credentialId: st
   })
 }
 
+/** A chave incluída aberta (fica no servidor), ou a recusa pronta. */
+async function openIncludedKey(orgId: string, id: string) {
+  const secret = await readPlatformAiSecret(orgId, id)
+  if (secret.error) return { failure: finish(secret.error, orgId) }
+  const row = secret.data?.[0]
+  if (!row) return { failure: fail('credentialNotFound') }
+  const provider = z.enum(AI_PROVIDERS).parse(row.provider)
+  try {
+    const context = includedKeyContext(orgId, id)
+    const master = process.env.APP_ENCRYPTION_KEY ?? ''
+    const apiKey = decryptSecret(row.api_key_ciphertext, master, context)
+    return { key: { provider, apiKey, baseUrl: row.base_url } }
+  } catch {
+    return { failure: fail('encryptionKey') }
+  }
+}
+
 export async function testPlatformAiCredential(orgId: string, credentialId: string) {
   return asPlatform(target.safeParse({ orgId, id: credentialId }), async (data, db) => {
-    const secret = await readPlatformAiSecret(data.orgId, data.id)
-    if (secret.error) return finish(secret.error, data.orgId)
-    const row = secret.data?.[0]
-    if (!row) return fail('credentialNotFound')
-    const provider = z.enum(AI_PROVIDERS).parse(row.provider)
-    let apiKey: string
-    try {
-      const context = includedKeyContext(data.orgId, data.id)
-      const master = process.env.APP_ENCRYPTION_KEY ?? ''
-      apiKey = decryptSecret(row.api_key_ciphertext, master, context)
-    } catch {
-      return fail('encryptionKey')
-    }
-    const test = await testProviderKey({ provider, apiKey, baseUrl: row.base_url })
+    const opened = await openIncludedKey(data.orgId, data.id)
+    if (!opened.key) return opened.failure
+    const test = await testProviderKey(opened.key)
     const recorded = await db.rpc('platform_record_ai_test', {
       p_org: data.orgId,
       p_id: data.id,
@@ -142,6 +151,37 @@ export async function testUnsavedAiKey(raw: { provider: string; apiKey: string; 
   })
 }
 
+const CHECK_ERROR: Record<Exclude<ModelCheck, 'ok'>, string> = {
+  invalid_key: 'invalidKey',
+  rate_limited: 'rateLimited',
+  no_tools: 'noTools',
+  unreachable: 'unreachable',
+}
+const VERIFY_TIMEOUT_MS = 15_000
+
+/**
+ * Antes de gravar a escolha: o modelo tem de ter preço (a cota é em dinheiro) e, fora dos usos
+ * especialistas, responder a uma chamada curta com uma ferramenta.
+ */
+async function checkIncludedModel(
+  db: AppSupabaseClient,
+  choice: { orgId: string; point: AiPoint | ''; credentialId: string; model: string },
+): Promise<{ verified: boolean } | { failure: AiActionResult }> {
+  const opened = await openIncludedKey(choice.orgId, choice.credentialId)
+  if (!opened.key) return { failure: opened.failure }
+  const prices = await db.rpc('platform_list_ai_prices')
+  if (prices.error) return { failure: finish(prices.error, choice.orgId) }
+  const { provider } = opened.key
+  const priced = prices.data?.some((p) => p.provider === provider && p.model === choice.model)
+  if (!priced) return { failure: fail('priceRequired') }
+  if (choice.point && POINTS[choice.point].specialist) return { verified: false }
+  const check = await verifyModel(
+    { ...opened.key, model: choice.model },
+    { timeoutMs: VERIFY_TIMEOUT_MS },
+  )
+  return check === 'ok' ? { verified: true } : { failure: fail(CHECK_ERROR[check]) }
+}
+
 /** Uso vazio = modelo padrão da clínica; chave vazia remove. */
 export async function setPlatformAiChoice(orgId: string, _prev: unknown, fd: FormData) {
   const input = z
@@ -154,12 +194,87 @@ export async function setPlatformAiChoice(orgId: string, _prev: unknown, fd: For
     .refine((v) => !v.credentialId || isModelId(v.model), 'invalidModel')
     .safeParse({ ...Object.fromEntries(fd), orgId })
   return asPlatform(input, async (data, db) => {
+    let verified = false
+    if (data.credentialId) {
+      const checked = await checkIncludedModel(db, data)
+      if ('failure' in checked) return checked.failure
+      verified = checked.verified
+    }
     const { error } = await db.rpc('platform_set_ai_choice', {
       p_org: data.orgId,
       p_point: data.point || null,
       p_credential: data.credentialId || null,
       p_model: data.model,
+      p_verified: verified,
     })
     return finish(error, data.orgId)
   })
+}
+
+const usd = z
+  .string('invalidPrice')
+  .transform(parseUsdPerMtok)
+  .refine((v) => v !== null, 'invalidPrice')
+/** Campo que pode ficar em branco. */
+const optionalUsd = z.union([z.literal('').transform(() => null), usd]).default(null)
+const priceKey = z.object({
+  provider: z.enum(AI_PROVIDERS, 'generic'),
+  model: z.string('invalidModel').trim().refine(isModelId, 'invalidModel'),
+})
+
+export async function savePlatformAiPrice(_prev: unknown, fd: FormData) {
+  const input = priceKey
+    .extend({
+      input: usd,
+      output: usd,
+      cached: optionalUsd,
+      longThreshold: z
+        .union([z.literal('').transform(() => null), z.coerce.number().int().positive()])
+        .default(null),
+      longInput: optionalUsd,
+      longOutput: optionalUsd,
+      longCached: optionalUsd,
+    })
+    // A faixa longa é tudo ou nada (o preço de cache dela é opcional).
+    .refine(
+      (v) =>
+        (v.longThreshold === null) === (v.longInput === null) &&
+        (v.longThreshold === null) === (v.longOutput === null) &&
+        (v.longThreshold !== null || v.longCached === null),
+      'longTierIncomplete',
+    )
+    .safeParse(Object.fromEntries(fd))
+  return asPlatform(input, async (data, db) => {
+    const { error } = await db.rpc('platform_set_ai_price', {
+      p_provider: data.provider,
+      p_model: data.model,
+      p_input: data.input,
+      p_output: data.output,
+      p_cached: data.cached,
+      p_long_threshold: data.longThreshold,
+      p_long_input: data.longInput,
+      p_long_output: data.longOutput,
+      p_long_cached: data.longCached,
+    })
+    return finishPrice(error)
+  })
+}
+
+export async function deletePlatformAiPrice(provider: string, model: string) {
+  return asPlatform(priceKey.safeParse({ provider, model }), async (data, db) => {
+    const { error } = await db.rpc('platform_delete_ai_price', {
+      p_provider: data.provider,
+      p_model: data.model,
+    })
+    return finishPrice(error)
+  })
+}
+
+function finishPrice(error: DbError | null): AiActionResult {
+  if (error) {
+    logError(error.message, { route: 'admin-ai' })
+    return fail('generic')
+  }
+  revalidatePath('/admin/ia')
+  return { ok: true }
 }

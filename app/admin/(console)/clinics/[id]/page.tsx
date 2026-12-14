@@ -55,6 +55,7 @@ const ADMIN_ERRORS = [
   'aiKeyNotSaved',
   'aiKeyNotValidated',
   'aiModelNotSaved',
+  'aiModelPriceRequired',
   'userExists',
   'rateLimited',
   'emailNotConfigured',
