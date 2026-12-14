@@ -4294,6 +4294,7 @@
       "inUse": "Não pode ser eliminada enquanto estiver em utilização:",
       "seeProviders": "Ver nos Fornecedores",
       "defaultUse": "Modelo padrão ({count, plural, one {# utilização} other {# utilizações}})",
+      "agentUse": "Agente de IA publicado",
       "state": {
         "ok": "Validada",
         "off": "Inativa",

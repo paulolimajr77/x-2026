@@ -37,7 +37,7 @@ export type KeyView = {
   error: 'invalid_key' | 'unreachable' | 'blocked' | null
   /** null = a lista nunca foi lida. */
   models: number | null
-  /** Onde a chave está escolhida: 'default' e ids de uso. */
+  /** Onde a chave está escolhida: 'default', 'agent' (agente publicado) e ids de uso. */
   uses: string[]
   /** Quantos usos ela atende (o padrão conta os que o seguem). */
   usedBy: number
@@ -89,7 +89,9 @@ function useUseNames(followers: number) {
       uses.map((use) =>
         use === 'default'
           ? t('keysPage.defaultUse', { count: followers })
-          : t(`points.${use as AiPoint}`),
+          : use === 'agent'
+            ? t('keysPage.agentUse')
+            : t(`points.${use as AiPoint}`),
       ),
     )
 }

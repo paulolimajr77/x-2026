@@ -51,6 +51,235 @@ export type Database = {
           },
         ]
       }
+      ai_agent_version_channels: {
+        Row: {
+          agent_version_id: string
+          channel_id: string
+          created_at: string
+          id: string
+          organization_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          agent_version_id: string
+          channel_id: string
+          created_at?: string
+          id?: string
+          organization_id: string
+        }
+        Update: {
+          agent_version_id?: string
+          channel_id?: string
+          created_at?: string
+          id?: string
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'ai_agent_version_channels_channel_id_organization_id_fkey'
+            columns: ['channel_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'channels'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'ai_agent_version_channels_organization_id_agent_version_id_fkey'
+            columns: ['organization_id', 'agent_version_id']
+            isOneToOne: false
+            referencedRelation: 'ai_agent_versions'
+            referencedColumns: ['organization_id', 'id']
+          },
+          {
+            foreignKeyName: 'ai_agent_version_channels_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      ai_agent_versions: {
+        Row: {
+          agent_id: string
+          cost_budget_micros: number
+          created_at: string
+          created_by: string | null
+          credential_id: string | null
+          display_name: string
+          handoff_keywords: string[]
+          handoff_legal_enabled: boolean
+          handoff_tool_enabled: boolean
+          history_message_window: number
+          history_token_window: number
+          id: string
+          image_vision_enabled: boolean
+          inbound_debounce_ms: number | null
+          max_steps: number
+          model: string | null
+          note: string | null
+          organization_id: string
+          provider: string | null
+          published_at: string | null
+          published_by: string | null
+          reply_min_interval_ms: number | null
+          split_max_chars: number
+          split_messages: boolean
+          status: string
+          superseded_at: string | null
+          system_prompt: string
+          token_budget: number
+          tool_ids: string[]
+          trigger_config: NonNullable<Json>
+          updated_at: string
+          version_number: number
+        }
+        ComputedFields: never
+        Insert: {
+          agent_id: string
+          cost_budget_micros?: number
+          created_at?: string
+          created_by?: string | null
+          credential_id?: string | null
+          display_name: string
+          handoff_keywords?: string[]
+          handoff_legal_enabled?: boolean
+          handoff_tool_enabled?: boolean
+          history_message_window?: number
+          history_token_window?: number
+          id?: string
+          image_vision_enabled?: boolean
+          inbound_debounce_ms?: number | null
+          max_steps?: number
+          model?: string | null
+          note?: string | null
+          organization_id: string
+          provider?: string | null
+          published_at?: string | null
+          published_by?: string | null
+          reply_min_interval_ms?: number | null
+          split_max_chars?: number
+          split_messages?: boolean
+          status?: string
+          superseded_at?: string | null
+          system_prompt: string
+          token_budget?: number
+          tool_ids?: string[]
+          trigger_config?: NonNullable<Json>
+          updated_at?: string
+          version_number: number
+        }
+        Update: {
+          agent_id?: string
+          cost_budget_micros?: number
+          created_at?: string
+          created_by?: string | null
+          credential_id?: string | null
+          display_name?: string
+          handoff_keywords?: string[]
+          handoff_legal_enabled?: boolean
+          handoff_tool_enabled?: boolean
+          history_message_window?: number
+          history_token_window?: number
+          id?: string
+          image_vision_enabled?: boolean
+          inbound_debounce_ms?: number | null
+          max_steps?: number
+          model?: string | null
+          note?: string | null
+          organization_id?: string
+          provider?: string | null
+          published_at?: string | null
+          published_by?: string | null
+          reply_min_interval_ms?: number | null
+          split_max_chars?: number
+          split_messages?: boolean
+          status?: string
+          superseded_at?: string | null
+          system_prompt?: string
+          token_budget?: number
+          tool_ids?: string[]
+          trigger_config?: NonNullable<Json>
+          updated_at?: string
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'ai_agent_versions_agent_id_organization_id_fkey'
+            columns: ['agent_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'ai_agents'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'ai_agent_versions_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      ai_agents: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          operation_mode: string
+          organization_id: string
+          paused_at: string | null
+          priority: number
+          published_version_id: string | null
+          purpose: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          operation_mode?: string
+          organization_id: string
+          paused_at?: string | null
+          priority?: number
+          published_version_id?: string | null
+          purpose?: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          operation_mode?: string
+          organization_id?: string
+          paused_at?: string | null
+          priority?: number
+          published_version_id?: string | null
+          purpose?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'ai_agents_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'ai_agents_published_version_fkey'
+            columns: ['published_version_id', 'organization_id', 'id']
+            isOneToOne: false
+            referencedRelation: 'ai_agent_versions'
+            referencedColumns: ['id', 'organization_id', 'agent_id']
+          },
+        ]
+      }
       ai_credentials: {
         Row: {
           base_url: string | null
@@ -2755,6 +2984,24 @@ export type Database = {
           day: string
         }[]
       }
+      ai_agent_candidate: {
+        Args: { p_agent: string; p_org: string }
+        Returns: {
+          allowance_usd_cents: number
+          api_key_ciphertext: string
+          base_url: string
+          credential_id: string
+          enabled: boolean
+          model: string
+          module_key: string
+          origin: string
+          own_keys_first: boolean
+          provider: string
+          source: string
+          status: string
+          validated: boolean
+        }[]
+      }
       ai_alert_recipients: {
         Args: { p_org: string }
         Returns: {
@@ -3000,6 +3247,17 @@ export type Database = {
         }[]
       }
       create_agenda_blocks: { Args: { p_blocks: Json; p_org: string }; Returns: number }
+      create_ai_agent: {
+        Args: {
+          p_display_name: string
+          p_name: string
+          p_org: string
+          p_purpose: string
+          p_system_prompt: string
+          p_tool_ids: string[]
+        }
+        Returns: string
+      }
       create_appointment: { Args: { p_appointment: Json; p_org: string }; Returns: string }
       create_finance_entries: {
         Args: { p_entries: Json; p_org: string; p_request_id: string }
@@ -3022,6 +3280,10 @@ export type Database = {
       }
       delete_role: { Args: { p_org: string; p_role_id: string }; Returns: undefined }
       disconnect_channel: { Args: { p_channel_id: string; p_org: string }; Returns: undefined }
+      duplicate_ai_agent: {
+        Args: { p_agent: string; p_name: string; p_org: string }
+        Returns: string
+      }
       email_settings_for_send: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -3592,6 +3854,10 @@ export type Database = {
         Args: { p_allowance_cents: number; p_enabled: boolean; p_key: string; p_org: string }
         Returns: undefined
       }
+      publish_ai_agent_version: {
+        Args: { p_agent: string; p_note: string; p_org: string; p_version: string }
+        Returns: string
+      }
       record_ai_credential_test: {
         Args: { p_id: string; p_models: string[]; p_org: string; p_status: string }
         Returns: undefined
@@ -3698,6 +3964,13 @@ export type Database = {
         }[]
       }
       reveal_patient_tax_id: { Args: { p_org: string; p_patient_id: string }; Returns: string }
+      revert_ai_agent_version: {
+        Args: { p_agent: string; p_note: string; p_org: string; p_version: string }
+        Returns: {
+          version_id: string
+          version_number: number
+        }[]
+      }
       revoke_patient_consent: {
         Args: { p_consent_id: string; p_org: string; p_reason: string }
         Returns: undefined
@@ -3797,6 +4070,19 @@ export type Database = {
           sold_cents: number
           sold_count: number
           unscheduled_sessions: number
+        }[]
+      }
+      save_ai_agent_draft: {
+        Args: {
+          p_agent: string
+          p_channels: string[]
+          p_config: Json
+          p_org: string
+          p_version: string
+        }
+        Returns: {
+          version_id: string
+          version_number: number
         }[]
       }
       save_ai_credential: {
@@ -4006,6 +4292,17 @@ export type Database = {
       update_agenda_blocks: {
         Args: { p_blocks: Json; p_org: string; p_series?: string }
         Returns: number
+      }
+      update_ai_agent: {
+        Args: {
+          p_agent: string
+          p_archived?: boolean
+          p_mode?: string
+          p_name?: string
+          p_org: string
+          p_paused?: boolean
+        }
+        Returns: undefined
       }
       waha_available: { Args: Record<PropertyKey, never>; Returns: boolean }
       waha_channel_runtime: {
