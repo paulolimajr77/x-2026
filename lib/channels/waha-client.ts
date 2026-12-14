@@ -22,6 +22,10 @@ const NEVER_LEFT = new Set([
   'CERT_NOT_YET_VALID',
 ])
 
+// Porte do Deskcomm (statusHttpDoErroWaha e restrição do número): 463 (Reachout Timelock) e
+// 475 (Message Capping) vêm no corpo de um 500.
+const NUMBER_RESTRICTED = /server returned error\s+(463|475)\b/i
+
 export class WahaError extends Error {
   constructor(readonly code: string) {
     super(code)
@@ -66,7 +70,16 @@ export function createWahaClient(
         redirect: 'error',
         signal: AbortSignal.timeout(15_000),
       })
-      if (!res.ok) throw new WahaError(`waha_http_${res.status}`)
+      if (!res.ok) {
+        // Envio com 5xx: ninguém sabe se saiu antes de o WAHA falhar. O corpo nunca vai no erro.
+        if (path === SEND_TEXT && res.status >= 500) {
+          const text = await res.text().catch(() => '')
+          throw new WahaError(
+            NUMBER_RESTRICTED.test(text) ? 'number_restricted' : 'send_unconfirmed',
+          )
+        }
+        throw new WahaError(`waha_http_${res.status}`)
+      }
       return await read(res)
     } catch (error) {
       if (error instanceof WahaError) throw error

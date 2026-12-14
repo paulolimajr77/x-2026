@@ -44,6 +44,11 @@ const throws = (error: Error) =>
     throw error
   })
 const network = (code: string) => Object.assign(new TypeError('fetch failed'), { cause: { code } })
+const reply = (status: number, body = '') =>
+  vi.fn<typeof fetch>(async () => new Response(body, { status }))
+// Corpo real da recusa do WhatsApp, como o WAHA devolve (porte do teste do Deskcomm).
+const refusal = (code: number) =>
+  JSON.stringify({ statusCode: 500, exception: { message: `server returned error ${code}` } })
 
 describe('envio que pode ter chegado ao paciente', () => {
   it.each([
@@ -53,6 +58,25 @@ describe('envio que pode ter chegado ao paciente', () => {
     ['aceite sem id', vi.fn<typeof fetch>(async () => Response.json({}))],
   ])('%s: send_unconfirmed', async (_, fetchImpl) => {
     await expect(errorCodeFor(fetchImpl)).resolves.toBe('send_unconfirmed')
+  })
+
+  // Porte do Deskcomm: com 5xx ninguém sabe se o WhatsApp aceitou antes de o WAHA falhar.
+  it.each([
+    ['500 sem corpo', reply(500)],
+    ['500 com outro código do WhatsApp', reply(500, refusal(479))],
+    ['502 do proxy', reply(502, '<html>Bad gateway</html>')],
+    ['503', reply(503)],
+    ['463 só no texto, sem a recusa do WhatsApp', reply(500, 'pedido 463 falhou')],
+  ])('%s: send_unconfirmed', async (_, fetchImpl) => {
+    await expect(errorCodeFor(fetchImpl)).resolves.toBe('send_unconfirmed')
+  })
+
+  it.each([463, 475])('500 com a restrição %i do número: falha própria', async (code) => {
+    await expect(errorCodeFor(reply(500, refusal(code)))).resolves.toBe('number_restricted')
+  })
+
+  it.each([401, 422, 429])('%i é recusa clara: nada saiu, continua repetível', async (status) => {
+    await expect(errorCodeFor(reply(status))).resolves.toBe(`waha_http_${status}`)
   })
 
   it.each([

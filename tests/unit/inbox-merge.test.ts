@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   loadPages,
-  maybeSent,
+  noRetryReason,
   mediaLabelKey,
   mergeNewest,
   mergeThread,
@@ -108,17 +108,21 @@ describe('mergeNewest', () => {
   })
 })
 
-describe('maybeSent', () => {
+describe('noRetryReason', () => {
   it('parte pode ter chegado: não se oferece repetir', () => {
     for (const code of ['partial_send', 'send_interrupted', 'send_unconfirmed']) {
-      expect(maybeSent(code, 'oi')).toBe(true)
+      expect(noRetryReason(code, 'oi')).toBe('maybeSent')
     }
-    expect(maybeSent('provider_error', 'Olá!\n \nAté já.')).toBe(true)
+    expect(noRetryReason('provider_error', 'Olá!\n \nAté já.')).toBe('maybeSent')
+  })
+
+  it('número restrito pelo WhatsApp: motivo próprio, sem repetir', () => {
+    expect(noRetryReason('number_restricted', 'oi')).toBe('numberRestricted')
   })
 
   it('uma bolha só, ou falha antes de sair, pode repetir', () => {
-    expect(maybeSent('provider_error', 'Olá!\nAté já.')).toBe(false)
-    expect(maybeSent('provider_error', null)).toBe(false)
-    expect(maybeSent('send_failed', 'a\n\nb')).toBe(false)
+    expect(noRetryReason('provider_error', 'Olá!\nAté já.')).toBeNull()
+    expect(noRetryReason('provider_error', null)).toBeNull()
+    expect(noRetryReason('send_failed', 'a\n\nb')).toBeNull()
   })
 })

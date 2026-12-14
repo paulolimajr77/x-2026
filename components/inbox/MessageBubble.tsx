@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { formatInstant } from '@/lib/dates'
-import { maybeSent, mediaLabelKey } from '@/lib/inbox/merge'
+import { mediaLabelKey, noRetryReason } from '@/lib/inbox/merge'
 import type { ThreadMessage } from '@/lib/inbox/types'
 import { cn } from '@/lib/utils'
 
@@ -27,6 +27,7 @@ export function MessageBubble({
   const [retried, setRetried] = useState<ThreadMessage | null>(null)
   const out = message.direction === 'out'
   const failed = out && message.status === 'failed'
+  const noRetry = noRetryReason(message.error_code, message.message_text)
   const ai = message.author_kind === 'agent'
   const media = mediaLabelKey(message.media_kind)
   const author = !out
@@ -73,8 +74,8 @@ export function MessageBubble({
               <TriangleAlert aria-hidden="true" className="size-3.5" />
               {t('status.failed')}
             </span>
-            {maybeSent(message.error_code, message.message_text) ? (
-              <span className="basis-full text-right">{t('maybeSent')}</span>
+            {noRetry ? (
+              <span className="basis-full text-right">{t(noRetry)}</span>
             ) : onRetry && message.author_kind === 'user' ? (
               <Button
                 type="button"

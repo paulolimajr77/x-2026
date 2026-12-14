@@ -253,7 +253,7 @@ describe('envio pelo adaptador', () => {
 
   it('erro do WAHA vira exceção com código curto', async () => {
     const t = setup(undefined, 500)
-    await expect(t.send('+351910000002')).rejects.toMatchObject({ code: 'waha_http_500' })
+    await expect(t.send('+351910000002')).rejects.toMatchObject({ code: 'send_unconfirmed' })
   })
 })
 

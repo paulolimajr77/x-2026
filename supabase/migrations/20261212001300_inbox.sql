@@ -372,6 +372,8 @@ begin
   if not found or v.direction <> 'out' or v.author_kind <> 'user' or v.status <> 'failed'
      -- Parte já chegou (ou pode ter chegado) ao paciente: não se repete.
      or v.error_code in ('partial_send', 'send_interrupted', 'send_unconfirmed')
+     -- Número restrito pelo WhatsApp: cada tentativa conta contra ele.
+     or v.error_code = 'number_restricted'
      -- Texto em parágrafos sai em várias bolhas e o erro do provedor é só o da última.
      or (v.error_code = 'provider_error' and v.message_text ~ '\n\s*\n') then
     raise exception using errcode = 'P0001', message = 'not_retryable';

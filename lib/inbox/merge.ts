@@ -63,12 +63,17 @@ export function mergeNewest<T extends { id: string; created_at: string }>(
   return { all: mergeThread(reset ? [] : current, fresh), reset }
 }
 
-/** Parte pode já ter chegado ao paciente: não se oferece repetir (retry_message recusa igual). */
-export function maybeSent(errorCode: string | null, text: string | null): boolean {
+/** Por que não se oferece repetir (retry_message recusa igual); null = pode repetir. */
+export function noRetryReason(
+  errorCode: string | null,
+  text: string | null,
+): 'maybeSent' | 'numberRestricted' | null {
+  // Cada nova tentativa conta contra o número.
+  if (errorCode === 'number_restricted') return 'numberRestricted'
   if (['partial_send', 'send_interrupted', 'send_unconfirmed'].includes(errorCode ?? ''))
-    return true
+    return 'maybeSent'
   // Parágrafos saem em várias bolhas, e o erro do provedor é só o da última.
-  return errorCode === 'provider_error' && /\n\s*\n/.test(text ?? '')
+  return errorCode === 'provider_error' && /\n\s*\n/.test(text ?? '') ? 'maybeSent' : null
 }
 
 const MEDIA = ['image', 'audio', 'video', 'document', 'sticker', 'location', 'contact', 'other']

@@ -5000,6 +5000,7 @@
       "invalidText": "Escreva uma mensagem de até 4096 caracteres."
     },
     "team": "Equipe",
-    "maybeSent": "Pode já ter chegado, no todo ou em parte. Confira antes de escrever de novo."
+    "maybeSent": "Pode já ter chegado, no todo ou em parte. Confira antes de escrever de novo.",
+    "numberRestricted": "O WhatsApp limitou este número para iniciar conversas novas. Não envie de novo: cada tentativa conta contra o número."
   }
 }
