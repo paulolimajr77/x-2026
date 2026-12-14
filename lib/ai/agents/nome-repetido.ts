@@ -59,12 +59,6 @@
 /** O índice que esta régua reconhece. */
 export const INDICE_NOME_DE_AGENTE = 'ai_agents_name_unique'
 
-/** O código estável da recusa (também em `lib/api/errors.ts`). */
-export const CODIGO_NOME_DE_AGENTE_EM_USO = 'agent_name_taken'
-
-/** A frase em português — a CHAVE do dicionário. `traduzir`/`t` resolvem o resto. */
-export const NOME_DE_AGENTE_EM_USO = 'Já existe um agente com esse nome.'
-
 type ErroDoBanco = {
   code?: unknown
   message?: unknown

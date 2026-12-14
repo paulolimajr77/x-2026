@@ -312,6 +312,25 @@ test('criar, publicar, comparar, voltar, pausar, duplicar e canal desligado (144
   expect(await agents(B.orgId)).toEqual([])
 })
 
+test('Enter ou espaço no fim do texto não trava o Publicar', async ({ page }) => {
+  test.setTimeout(180_000)
+  await seedAgent(A.orgId, NAME)
+  await seedTurnKey(A.orgId)
+  await login(page, A)
+  await openList(page)
+  await page.getByRole('link', { name: new RegExp(NAME) }).click()
+  await expect(instructions(page)).toBeEditable({ timeout: 60_000 })
+  // O primeiro guardar cria o rascunho; o erro só aparece ao guardar de novo no mesmo.
+  await saveDraft(page, SECOND.replace('curtas', 'breves'))
+  await instructions(page).fill(`${THIRD}\n`)
+  await button(page, 'Guardar rascunho').click()
+  await expect(page.getByText(/Rascunho guardado às \d{2}:\d{2}/)).toBeVisible()
+  await expect(page.getByText('O rascunho é diferente do que está no ar.')).toBeVisible()
+  await button(page, 'Publicar').click()
+  const dialog = page.getByRole('dialog', { name: 'Publicar a v3?' })
+  await expect(dialog.getByRole('button', { name: 'Publicar v3', exact: true })).toBeEnabled()
+})
+
 test('834 e 390 px: lista e página abrem, usam-se e não rolam de lado', async ({ page }) => {
   test.setTimeout(240_000)
   await seedAgent(A.orgId, NAME)
@@ -348,6 +367,8 @@ test('só com agents_view: vê lista e página, sem botões de mudar', async ({ 
   await expect(instructions(page)).toHaveValue(SECOND, { timeout: 60_000 })
   await expect(instructions(page)).toBeDisabled()
   await expect(page.getByLabel('Nome com que se apresenta')).toBeDisabled()
+  // Sem permissão de canais, os números continuam à vista (nome e escolha da versão).
+  await expect(page.getByRole('checkbox', { name: new RegExp(CHANNEL) })).toBeChecked()
   for (const name of ['Publicar', 'Pausar', 'Guardar rascunho', 'Descartar alterações']) {
     await expect(button(page, name), name).toHaveCount(0)
   }

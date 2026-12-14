@@ -227,6 +227,22 @@ $$;
 revoke all on function app.ai_agent_lock(uuid, uuid)
   from public, anon, authenticated, service_role;
 
+-- Rascunho anterior à versão no ar foi superado por ela (mesma régua de versoes-da-tela.ts).
+create function app.ai_agent_version_stale(p_agent uuid, p_number integer)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.ai_agents g
+      join public.ai_agent_versions v on v.id = g.published_version_id
+     where g.id = p_agent and p_number < v.version_number
+  )
+$$;
+revoke all on function app.ai_agent_version_stale(uuid, integer)
+  from public, anon, authenticated, service_role;
+
 -- Rascunho novo com o conteúdo e os canais de p_source, no agente p_agent.
 create function app.ai_agent_version_clone(p_source uuid, p_agent uuid, p_number integer)
 returns uuid
@@ -277,7 +293,8 @@ begin
   if not found then
     raise exception using errcode = 'P0001', message = 'version_not_found';
   end if;
-  if v.status not in ('draft', 'superseded') then
+  if v.status not in ('draft', 'superseded')
+     or (v.status = 'draft' and app.ai_agent_version_stale(p_agent, v.version_number)) then
     raise exception using errcode = 'P0001', message = 'version_invalid_state';
   end if;
 
@@ -373,7 +390,7 @@ $$;
 -- Sem p_version: cria o rascunho a partir da publicada. p_channels nulo não mexe nos canais.
 create function public.save_ai_agent_draft(
   p_org uuid, p_agent uuid, p_version uuid default null, p_config jsonb default null,
-  p_channels uuid[] default null
+  p_channels uuid[] default null, p_seen timestamptz default null
 )
 returns table (version_id uuid, version_number integer)
 language plpgsql
@@ -427,9 +444,13 @@ begin
   end if;
 
   select * into v from public.ai_agent_versions s
-   where s.id = v_id and s.agent_id = p_agent and s.status = 'draft';
+   where s.id = v_id and s.agent_id = p_agent and s.status = 'draft'
+     and not app.ai_agent_version_stale(p_agent, s.version_number);
   if not found then
     raise exception using errcode = 'P0001', message = 'version_invalid_state';
+  end if;
+  if p_version is not null and p_seen is not null and v.updated_at is distinct from p_seen then
+    raise exception using errcode = 'P0001', message = 'version_changed';
   end if;
   v := jsonb_populate_record(v, v_config);
   update public.ai_agent_versions s
@@ -456,7 +477,7 @@ end;
 $$;
 
 create function public.publish_ai_agent_version(
-  p_org uuid, p_agent uuid, p_version uuid, p_note text
+  p_org uuid, p_agent uuid, p_version uuid, p_note text, p_seen timestamptz default null
 )
 returns uuid
 language plpgsql
@@ -472,6 +493,12 @@ begin
   end if;
   perform pg_advisory_xact_lock(hashtextextended('ai_config:' || p_org::text, 0));
   perform app.ai_agent_lock(p_org, p_agent);
+  if p_seen is not null and exists (
+    select 1 from public.ai_agent_versions s
+     where s.id = p_version and s.agent_id = p_agent and s.updated_at is distinct from p_seen
+  ) then
+    raise exception using errcode = 'P0001', message = 'version_changed';
+  end if;
   return app.ai_agent_publish(p_org, p_agent, p_version, p_note);
 end;
 $$;
@@ -577,9 +604,9 @@ $$;
 -- O Supabase concede execute a service_role por padrão: revogado junto.
 revoke all on function public.create_ai_agent(uuid, text, text, text, text, text[])
   from public, anon, authenticated, service_role;
-revoke all on function public.save_ai_agent_draft(uuid, uuid, uuid, jsonb, uuid[])
+revoke all on function public.save_ai_agent_draft(uuid, uuid, uuid, jsonb, uuid[], timestamptz)
   from public, anon, authenticated, service_role;
-revoke all on function public.publish_ai_agent_version(uuid, uuid, uuid, text)
+revoke all on function public.publish_ai_agent_version(uuid, uuid, uuid, text, timestamptz)
   from public, anon, authenticated, service_role;
 revoke all on function public.revert_ai_agent_version(uuid, uuid, uuid, text)
   from public, anon, authenticated, service_role;
@@ -589,15 +616,41 @@ revoke all on function public.update_ai_agent(uuid, uuid, text, text, boolean, b
   from public, anon, authenticated, service_role;
 grant execute on function public.create_ai_agent(uuid, text, text, text, text, text[])
   to authenticated;
-grant execute on function public.save_ai_agent_draft(uuid, uuid, uuid, jsonb, uuid[])
+grant execute on function public.save_ai_agent_draft(uuid, uuid, uuid, jsonb, uuid[], timestamptz)
   to authenticated;
-grant execute on function public.publish_ai_agent_version(uuid, uuid, uuid, text)
+grant execute on function public.publish_ai_agent_version(uuid, uuid, uuid, text, timestamptz)
   to authenticated;
 grant execute on function public.revert_ai_agent_version(uuid, uuid, uuid, text)
   to authenticated;
 grant execute on function public.duplicate_ai_agent(uuid, uuid, text) to authenticated;
 grant execute on function public.update_ai_agent(uuid, uuid, text, text, boolean, boolean)
   to authenticated;
+
+-- Nome e estado dos números, para quem vê agentes mas não opera canais (a RLS de channels não
+-- o deixa ler a tabela, e ela tem telefone e configuração).
+create function public.ai_agent_channels(p_org uuid)
+returns table (id uuid, name text, status text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+begin
+  if not app.has_permission(p_org, 'ai_channels.agents_view') then
+    raise exception using errcode = '42501', message = 'forbidden';
+  end if;
+  if not app.has_module(p_org, 'ai_agent') then
+    raise exception using errcode = '22023', message = 'module_off';
+  end if;
+  return query
+    select c.id, c.name, c.status from public.channels c
+     where c.organization_id = p_org order by c.name;
+end;
+$$;
+revoke all on function public.ai_agent_channels(uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function public.ai_agent_channels(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Chave em uso: passa a contar a versão publicada de agente não arquivado ('agent').

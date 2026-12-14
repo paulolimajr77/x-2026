@@ -3002,6 +3002,14 @@ export type Database = {
           validated: boolean
         }[]
       }
+      ai_agent_channels: {
+        Args: { p_org: string }
+        Returns: {
+          id: string
+          name: string
+          status: string
+        }[]
+      }
       ai_alert_recipients: {
         Args: { p_org: string }
         Returns: {
@@ -3855,7 +3863,7 @@ export type Database = {
         Returns: undefined
       }
       publish_ai_agent_version: {
-        Args: { p_agent: string; p_note: string; p_org: string; p_version: string }
+        Args: { p_agent: string; p_note: string; p_org: string; p_seen?: string; p_version: string }
         Returns: string
       }
       record_ai_credential_test: {
@@ -4078,6 +4086,7 @@ export type Database = {
           p_channels?: string[]
           p_config?: Json
           p_org: string
+          p_seen?: string
           p_version?: string
         }
         Returns: {

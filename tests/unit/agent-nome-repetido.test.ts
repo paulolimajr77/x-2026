@@ -8,12 +8,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import {
-  CODIGO_NOME_DE_AGENTE_EM_USO,
-  INDICE_NOME_DE_AGENTE,
-  NOME_DE_AGENTE_EM_USO,
-  ehNomeDeAgenteRepetido,
-} from '@/lib/ai/agents/nome-repetido'
+import { INDICE_NOME_DE_AGENTE, ehNomeDeAgenteRepetido } from '@/lib/ai/agents/nome-repetido'
 
 /** O erro que o PostgREST devolve quando o índice composto recusa o insert. */
 const DUPLICADO = {
@@ -91,11 +86,5 @@ describe('ehNomeDeAgenteRepetido', () => {
       expect(() => ehNomeDeAgenteRepetido(entrada)).not.toThrow()
       expect(ehNomeDeAgenteRepetido(entrada)).toBe(false)
     }
-  })
-
-  it('o código e a frase são os mesmos que a rota devolve', () => {
-    // Contrato de wire: mudar aqui sem mudar o consumidor quebra a tela.
-    expect(CODIGO_NOME_DE_AGENTE_EM_USO).toBe('agent_name_taken')
-    expect(NOME_DE_AGENTE_EM_USO).toBe('Já existe um agente com esse nome.')
   })
 })

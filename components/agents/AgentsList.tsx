@@ -132,9 +132,7 @@ export function AgentsList({ agents, canEdit }: { agents: AgentListItem[]; canEd
                         </div>
                       </TableCell>
                       <TableCell data-label={t('table.channels')} className="whitespace-normal">
-                        {agent.channels === null ? (
-                          <span>—</span>
-                        ) : agent.channels.length === 0 ? (
+                        {agent.channels.length === 0 ? (
                           <span className="text-muted-foreground">{t('noChannels')}</span>
                         ) : (
                           <span className="break-words">{agent.channels.join(', ')}</span>

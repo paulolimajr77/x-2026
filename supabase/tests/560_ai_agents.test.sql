@@ -2,7 +2,7 @@
 -- versão, publicar/voltar/duplicar/pausar. Duas clínicas, A e B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(168);
+select plan(181);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -218,8 +218,8 @@ select is(pg_temp.val($$ select string_agg(t, ',') from unnest(array['public.ai_
   null, 'GRANT: authenticated e service_role só SELECT; anon nada');
 select is(pg_temp.val($$ select string_agg(f, ',') from unnest(array[
       'public.create_ai_agent(uuid,text,text,text,text,text[])',
-      'public.save_ai_agent_draft(uuid,uuid,uuid,jsonb,uuid[])',
-      'public.publish_ai_agent_version(uuid,uuid,uuid,text)',
+      'public.save_ai_agent_draft(uuid,uuid,uuid,jsonb,uuid[],timestamptz)',
+      'public.publish_ai_agent_version(uuid,uuid,uuid,text,timestamptz)',
       'public.revert_ai_agent_version(uuid,uuid,uuid,text)',
       'public.duplicate_ai_agent(uuid,uuid,text)',
       'public.update_ai_agent(uuid,uuid,text,text,boolean,boolean)']) f
@@ -698,6 +698,57 @@ set local role service_role;
 select is(pg_temp.cand(pg_temp.a(), pg_temp.k()), 'nada', 'agente arquivado: nenhum candidato');
 set local role authenticated;
 select is(pg_temp.del(6), 'ok', 'exclui a chave do agente arquivado');
+
+-- ---------------------------------------------------------------------------
+-- Rascunho superado, texto que mudou por baixo e números para quem só vê agentes
+-- ---------------------------------------------------------------------------
+reset role;
+set local role authenticated;
+select pg_temp.act_as('01');
+select is(pg_temp.mk(pg_temp.a(), 'Corrida'), 'ok', 'preparação: agente Corrida');
+create function pg_temp.co() returns uuid language sql as $$ select pg_temp.aid(pg_temp.a(), 'Corrida') $$;
+create function pg_temp.cv(p_n int) returns uuid language sql as $$
+  select pg_temp.vid(pg_temp.a(), 'Corrida', p_n)
+$$;
+create function pg_temp.seen(p_version uuid) returns timestamptz language sql security definer as $$
+  select updated_at from public.ai_agent_versions where id = p_version
+$$;
+create function pg_temp.save_seen(p_version uuid, p_seen timestamptz) returns text language sql as $$
+  select pg_temp.code(format(
+    'select * from public.save_ai_agent_draft(%L, %L, %L, %L, null, %L)',
+    pg_temp.a(), pg_temp.co(), p_version, '{"display_name":"Bia"}', p_seen))
+$$;
+create function pg_temp.pub_seen(p_version uuid, p_seen timestamptz) returns text language sql as $$
+  select pg_temp.code(format('select public.publish_ai_agent_version(%L, %L, %L, null, %L)',
+    pg_temp.a(), pg_temp.co(), p_version, p_seen))
+$$;
+grant execute on all functions in schema pg_temp to authenticated;
+select is(pg_temp.save(pg_temp.a(), pg_temp.co(), pg_temp.cv(1), '{}', array[pg_temp.ch(1)]), 'ok',
+  'preparação: canal no v1');
+select is(pg_temp.save_seen(pg_temp.cv(1), now() - interval '1 hour'), 'P0001 version_changed',
+  'guardar recusa quando o rascunho mudou desde a leitura');
+select is(pg_temp.pub_seen(pg_temp.cv(1), now() - interval '1 hour'), 'P0001 version_changed',
+  'publicar recusa o texto que quem publica não viu');
+select is(pg_temp.save_seen(pg_temp.cv(1), pg_temp.seen(pg_temp.cv(1))), 'ok', 'guardar com a leitura em dia');
+select is(pg_temp.pub_seen(pg_temp.cv(1), pg_temp.seen(pg_temp.cv(1))), 'ok', 'publicar com a leitura em dia');
+select is(pg_temp.save(pg_temp.a(), pg_temp.co(), null, '{"display_name":"Rui"}'), 'ok', 'rascunho v2');
+select is(pg_temp.rev(pg_temp.a(), pg_temp.co(), pg_temp.cv(1)), 'ok', 'voltar para a v1 cria a v3');
+select is(pg_temp.save(pg_temp.a(), pg_temp.co(), pg_temp.cv(2), '{"display_name":"Eva"}'),
+  'P0001 version_invalid_state', 'rascunho superado pela publicada não grava');
+select is(pg_temp.pub(pg_temp.a(), pg_temp.co(), pg_temp.cv(2)), 'P0001 version_invalid_state',
+  'rascunho superado pela publicada não vai ao ar');
+
+select pg_temp.act_as('02');
+select is(pg_temp.val($$ select string_agg(name || ':' || status, ',' order by name)
+    from public.ai_agent_channels(pg_temp.a()) $$),
+  'Canal 1:connected,Canal 2:disconnected,Canal 3:connected',
+  'quem só vê agentes lê nome e estado dos números da própria clínica');
+select is(pg_temp.val($$ select count(*)::text from public.ai_agent_channels(pg_temp.b()) $$),
+  'ERRO 42501: forbidden', 'e não os de outra clínica');
+select pg_temp.act_as('04');
+select is(pg_temp.val($$ select count(*)::text from public.ai_agent_channels(pg_temp.a()) $$),
+  'ERRO 42501: forbidden', 'sem agents_view não lê os números');
+reset role;
 
 -- ---------------------------------------------------------------------------
 -- Registro de atividades e exclusão em cascata

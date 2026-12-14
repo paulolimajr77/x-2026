@@ -157,10 +157,12 @@ export async function saveAgentDraft(
   agentId: string,
   versionId: string | null,
   values: unknown,
+  // updated_at do rascunho que a tela leu.
+  seen: string | null = null,
 ) {
   const input = z
-    .object({ id, versionId: id.nullable(), draft: agentDraftSchema })
-    .safeParse({ id: agentId, versionId, draft: values })
+    .object({ id, versionId: id.nullable(), draft: agentDraftSchema, seen: seenSchema })
+    .safeParse({ id: agentId, versionId, draft: values, seen })
   return asClinic(renderedOrgId, 'ai_channels.agents_edit', input, async (data, db, orgId) => {
     const { draft } = data
     const saved = await db.rpc('save_ai_agent_draft', {
@@ -175,6 +177,7 @@ export async function saveAgentDraft(
         model: draft.model?.model ?? null,
       },
       p_channels: draft.channelIds,
+      p_seen: data.seen ?? undefined,
     })
     const row = saved.data?.[0]
     if (saved.error || !row) return finish(saved.error ?? { message: 'empty' }, orgId)
@@ -183,21 +186,25 @@ export async function saveAgentDraft(
   })
 }
 
-const versionTarget = z.object({ id, versionId: id, note: publishNoteSchema })
+const seenSchema = z.string().max(40).nullable()
+
+const versionTarget = z.object({ id, versionId: id, note: publishNoteSchema, seen: seenSchema })
 
 export async function publishAgent(
   renderedOrgId: string,
   agentId: string,
   versionId: string,
   note: string,
+  seen: string | null = null,
 ) {
-  const input = versionTarget.safeParse({ id: agentId, versionId, note })
+  const input = versionTarget.safeParse({ id: agentId, versionId, note, seen })
   return asClinic(renderedOrgId, 'ai_channels.agents_publish', input, async (data, db, orgId) => {
     const { error } = await db.rpc('publish_ai_agent_version', {
       p_org: orgId,
       p_agent: data.id,
       p_version: data.versionId,
       p_note: data.note,
+      p_seen: data.seen ?? undefined,
     })
     return finish(error, orgId)
   })
@@ -210,7 +217,7 @@ export async function revertAgent(
   versionId: string,
   note: string,
 ) {
-  const input = versionTarget.safeParse({ id: agentId, versionId, note })
+  const input = versionTarget.safeParse({ id: agentId, versionId, note, seen: null })
   return asClinic(renderedOrgId, 'ai_channels.agents_publish', input, async (data, db, orgId) => {
     const { error } = await db.rpc('revert_ai_agent_version', {
       p_org: orgId,

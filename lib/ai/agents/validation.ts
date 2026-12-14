@@ -39,6 +39,7 @@ const PUBLISH_ERRORS: Record<string, string> = {
   version_not_found: 'versionNotFound',
   version_invalid_state: 'versionInvalidState',
   version_immutable: 'versionInvalidState',
+  version_changed: 'versionChanged',
   credential_missing: 'credentialMissing',
   credential_not_found: 'credentialNotFound',
   credential_inactive: 'credentialDisabled',

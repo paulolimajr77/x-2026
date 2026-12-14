@@ -68,7 +68,7 @@ export function PublishDialog({
     if (!draft) return
     setError(null)
     startTransition(async () => {
-      const result = await publishAgent(clinic, agent.id, draft.id, note)
+      const result = await publishAgent(clinic, agent.id, draft.id, note, draft.updatedAt)
       if (!result.ok) return setError(message(result.error))
       onClose()
       router.refresh()

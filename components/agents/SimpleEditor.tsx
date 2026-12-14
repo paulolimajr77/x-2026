@@ -67,7 +67,8 @@ export function SimpleEditor({
     () => true,
     () => false,
   )
-  const locked = !canEdit || !ready
+  // Também travado enquanto guarda: a atualização da página apagaria o que se digitasse no meio.
+  const locked = !canEdit || !ready || pending
   const set = (patch: Partial<EditorValues>) => onChange({ ...values, ...patch })
   const toggleChannel = (id: string, on: boolean) =>
     set({
@@ -85,10 +86,12 @@ export function SimpleEditor({
         agent.id,
         agent.draft?.id ?? null,
         draftOf(agent, values),
+        agent.draft?.updatedAt ?? null,
       )
       if (!result.ok) return setError(message(result.error))
       onSaved()
-      router.refresh()
+      // Dentro da transição: os campos só destravam com a página já atualizada.
+      startTransition(() => router.refresh())
     })
   }
 

@@ -31,10 +31,12 @@ export function AgentPage({
   const t = useTranslations('agents')
   const locale = useLocale()
   const [values, setValues] = useState<EditorValues>(() => editorValues(agent.base))
-  // O editor recomeça quando a versão de base muda (rascunho novo, voltar a uma versão).
-  const [valuesFor, setValuesFor] = useState(agent.base?.id)
-  if (valuesFor !== agent.base?.id) {
-    setValuesFor(agent.base?.id)
+  // O editor recomeça quando a versão de base muda (rascunho novo ou regravado, por esta pessoa ou
+  // por outra; voltar a uma versão). Regravar traz o texto como o banco o guardou (aparado).
+  const stamp = `${agent.base?.id}:${agent.base?.updatedAt}`
+  const [valuesFor, setValuesFor] = useState(stamp)
+  if (valuesFor !== stamp) {
+    setValuesFor(stamp)
     setValues(editorValues(agent.base))
   }
   const [savedAt, setSavedAt] = useState<Date | null>(null)

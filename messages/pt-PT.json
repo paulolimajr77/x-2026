@@ -4831,6 +4831,7 @@
       "agentArchived": "Este agente foi arquivado.",
       "versionNotFound": "Versão não encontrada. Recarregue a página.",
       "versionInvalidState": "Esta versão já não pode ser alterada. Recarregue a página.",
+      "versionChanged": "Outra pessoa alterou este rascunho. Recarregue a página para ver o texto atual.",
       "credentialMissing": "Não há chave de IA validada para responder. Configure-a primeiro.",
       "credentialNotFound": "Chave não encontrada. Recarregue a página.",
       "credentialDisabled": "A chave deste agente está desligada.",
