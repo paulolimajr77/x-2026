@@ -178,7 +178,11 @@ test('mensagem recebida aparece sem recarregar, com selo no menu', async ({ page
   // A contagem dos 6 s começa com a tela já ligada (em desenvolvimento a 1.ª carga compila).
   await page.waitForLoadState('networkidle')
   await receive(PHONE.unknown, 'Quanto custa a consulta?', 'Joana WhatsApp')
-  await expect(item(page, 'Quanto custa a consulta?')).toBeVisible({ timeout: 6000 })
+  // 5 s entre perguntas + duas idas ao servidor. No CI (produção) vale o limite do plano; em
+  // desenvolvimento as idas passam de 1 s.
+  await expect(item(page, 'Quanto custa a consulta?')).toBeVisible({
+    timeout: process.env.CI ? 6000 : 9000,
+  })
   await expect(item(page, 'Quanto custa a consulta?')).toContainText(t.noPatient)
 })
 
