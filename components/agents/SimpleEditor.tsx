@@ -4,7 +4,7 @@
 import { Check } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useState, useTransition } from 'react'
+import { useState, useSyncExternalStore, useTransition } from 'react'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -37,6 +37,7 @@ export const unsaved = (agent: AgentDetail, values: EditorValues) =>
   !mesmoRascunho(values, editorValues(agent.base))
 
 const FORM = 'agent-simple'
+const noSubscription = () => () => {}
 
 export function SimpleEditor({
   agent,
@@ -60,6 +61,13 @@ export function SimpleEditor({
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const changed = unsaved(agent, values)
+  // Campo travado até o React assumir a página: texto digitado antes se misturava com o gravado.
+  const ready = useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  )
+  const locked = !canEdit || !ready
   const set = (patch: Partial<EditorValues>) => onChange({ ...values, ...patch })
   const toggleChannel = (id: string, on: boolean) =>
     set({
@@ -100,7 +108,7 @@ export function SimpleEditor({
             id={`${FORM}-name`}
             value={values.displayName}
             maxLength={60}
-            disabled={!canEdit}
+            disabled={locked}
             onChange={(e) => set({ displayName: e.target.value })}
           />
         </Field>
@@ -114,7 +122,7 @@ export function SimpleEditor({
                 <Checkbox
                   id={`${FORM}-ch-${channel.id}`}
                   checked={values.channelIds.includes(channel.id)}
-                  disabled={!canEdit}
+                  disabled={locked}
                   onCheckedChange={(on) => toggleChannel(channel.id, on === true)}
                 />
                 <FieldLabel htmlFor={`${FORM}-ch-${channel.id}`} className="font-normal">
@@ -131,7 +139,7 @@ export function SimpleEditor({
             value={values.systemPrompt}
             maxLength={PROMPT_MAX}
             rows={8}
-            disabled={!canEdit}
+            disabled={locked}
             onChange={(e) => set({ systemPrompt: e.target.value })}
           />
           <FieldDescription>
