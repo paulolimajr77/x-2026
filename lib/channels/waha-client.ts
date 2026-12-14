@@ -2,6 +2,30 @@
 // curto (nunca o corpo da resposta, a causa ou a chave).
 import { externalIdForms, extractExternalId } from './normalize'
 
+const SEND_TEXT = '/api/sendText'
+// Falhas de rede em que o pedido nem chegou a sair: só estas deixam repetir um envio.
+const NEVER_LEFT = new Set([
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  // Certificado recusado no aperto de mão.
+  'CERT_HAS_EXPIRED',
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'UNABLE_TO_GET_ISSUER_CERT',
+  'CERT_NOT_YET_VALID',
+])
+
+// Porte do Deskcomm (statusHttpDoErroWaha e restrição do número): 463 (Reachout Timelock) e
+// 475 (Message Capping) vêm no corpo de um 500.
+const NUMBER_RESTRICTED = /server returned error\s+(463|475)\b/i
+
 export class WahaError extends Error {
   constructor(readonly code: string) {
     super(code)
@@ -46,10 +70,24 @@ export function createWahaClient(
         redirect: 'error',
         signal: AbortSignal.timeout(15_000),
       })
-      if (!res.ok) throw new WahaError(`waha_http_${res.status}`)
+      if (!res.ok) {
+        // Envio com 5xx: ninguém sabe se saiu antes de o WAHA falhar. O corpo nunca vai no erro.
+        if (path === SEND_TEXT && res.status >= 500) {
+          const text = await res.text().catch(() => '')
+          throw new WahaError(
+            NUMBER_RESTRICTED.test(text) ? 'number_restricted' : 'send_unconfirmed',
+          )
+        }
+        throw new WahaError(`waha_http_${res.status}`)
+      }
       return await read(res)
     } catch (error) {
-      throw error instanceof WahaError ? error : new WahaError('waha_unreachable')
+      if (error instanceof WahaError) throw error
+      const cause = String((error as { cause?: { code?: unknown } }).cause?.code)
+      // Envio que pode ter chegado (tempo esgotado, resposta perdida): quem lê não repete.
+      throw new WahaError(
+        path === SEND_TEXT && !NEVER_LEFT.has(cause) ? 'send_unconfirmed' : 'waha_unreachable',
+      )
     }
   }
 
@@ -119,14 +157,15 @@ export function createWahaClient(
     },
 
     async sendText(name: string, chatId: string, text: string, replyTo?: string | null) {
-      const data = await call('POST', '/api/sendText', json, {
+      const data = await call('POST', SEND_TEXT, json, {
         session: name,
         chatId,
         text,
         ...(replyTo ? { reply_to: replyTo } : {}),
       })
       const id = canonicalMessageId(data)
-      if (!id) throw new WahaError('waha_no_message_id')
+      // Aceitou e não disse o id: saiu.
+      if (!id) throw new WahaError('send_unconfirmed')
       return id
     },
 

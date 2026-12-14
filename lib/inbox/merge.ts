@@ -1,0 +1,85 @@
+// Juntar o que o servidor trouxe no que já está na tela. Puro (porte de
+// lib/inbox/atualizacao-da-lista.ts do Deskcomm: lá o evento vem do realtime e o cliente julga o
+// filtro; aqui a tela pergunta a cada 5 s e relê do servidor, que já devolve filtrado).
+
+type ListRow = { id: string; last_message_at: string }
+
+/**
+ * Relê a lista até cobrir as `atLeast` linhas que a tela já tinha (quem carregou mais não as
+ * perde). `page` devolve null quando a leitura falha: aí nada muda na tela.
+ */
+export async function loadPages<T extends ListRow>(
+  page: (before: string | null) => Promise<T[] | null>,
+  atLeast: number,
+  size: number,
+): Promise<{ rows: T[]; more: boolean } | null> {
+  const byId = new Map<string, T>()
+  let before: string | null = null
+  for (;;) {
+    const rows: T[] | null = await page(before)
+    if (!rows) return null
+    for (const row of rows) byId.set(row.id, row)
+    const more = rows.length === size
+    if (!more || byId.size >= atLeast) return { rows: [...byId.values()], more }
+    before = rows[rows.length - 1].last_message_at
+  }
+}
+
+/** De quem são a ficha e os atendimentos do cartão: só alguém que a pessoa vê. */
+export function pickFocus(
+  candidates: { id: string; relation: string }[],
+  subjectId: string | null,
+): string | null {
+  const found =
+    candidates.find((c) => c.id === subjectId) ??
+    candidates.find((c) => c.relation !== 'dependent') ??
+    candidates[0]
+  return found?.id ?? null
+}
+
+/** Mensagens da conversa aberta: as novas substituem pelo id, as antigas carregadas ficam. */
+export function mergeThread<T extends { id: string; created_at: string }>(
+  current: T[],
+  fresh: T[],
+): T[] {
+  const byId = new Map(current.map((m) => [m.id, m]))
+  for (const m of fresh) byId.set(m.id, m)
+  return [...byId.values()].sort(
+    (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id),
+  )
+}
+
+/**
+ * Página mais nova cheia e sem nada em comum com a tela = há um buraco no meio (aba parada por
+ * muito tempo): recomeça dela, e "Carregar antigas" volta a alcançar o resto.
+ */
+export function mergeNewest<T extends { id: string; created_at: string }>(
+  current: T[],
+  fresh: T[],
+  size: number,
+): { all: T[]; reset: boolean } {
+  const known = new Set(current.map((m) => m.id))
+  const reset = current.length > 0 && fresh.length === size && !fresh.some((m) => known.has(m.id))
+  return { all: mergeThread(reset ? [] : current, fresh), reset }
+}
+
+/** Por que não se oferece repetir (retry_message recusa igual); null = pode repetir. */
+export function noRetryReason(
+  errorCode: string | null,
+  text: string | null,
+): 'maybeSent' | 'numberRestricted' | null {
+  // Cada nova tentativa conta contra o número.
+  if (errorCode === 'number_restricted') return 'numberRestricted'
+  if (['partial_send', 'send_interrupted', 'send_unconfirmed'].includes(errorCode ?? ''))
+    return 'maybeSent'
+  // Parágrafos saem em várias bolhas, e o erro do provedor é só o da última.
+  return errorCode === 'provider_error' && /\n\s*\n/.test(text ?? '') ? 'maybeSent' : null
+}
+
+const MEDIA = ['image', 'audio', 'video', 'document', 'sticker', 'location', 'contact', 'other']
+
+/** Chave de inbox.media.* do tipo de mídia; null quando é só texto. */
+export function mediaLabelKey(kind: string | null | undefined): string | null {
+  if (!kind || kind === 'none') return null
+  return `media.${MEDIA.includes(kind) ? kind : 'other'}`
+}

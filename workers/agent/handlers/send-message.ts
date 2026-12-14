@@ -18,6 +18,9 @@ export type SendContext = {
   lastInboundAt: string | null
   lastOutboundAt: string | null
   recentTexts: string[]
+  /** Desde quando a mensagem espera (o job). */
+  queuedAt: string
+  teamWaitMinutes: number
 }
 
 export type SendMessageDeps = SendDeps & {
@@ -61,6 +64,20 @@ export function createSendMessageHandler(
       if (context.status !== 'queued') return { ok: true }
 
       const now = deps.now()
+      // Canal caído: a mensagem da equipe espera o prazo da clínica; IA e automáticas seguem.
+      // Canal desligado pelo dono falha no envio (sendOutbound), sem esperar.
+      const { status } = row.channel
+      if (context.authorKind === 'user' && status !== 'connected' && status !== 'disabled') {
+        const deadline = Date.parse(context.queuedAt) + context.teamWaitMinutes * 60_000
+        if (now.getTime() < deadline) return later(30)
+        await deps.db.markOutbound({
+          messageId,
+          status: 'failed',
+          externalId: null,
+          errorCode: 'channel_offline',
+        })
+        return { ok: true }
+      }
       const protection = effectiveProtection(context.protection)
       const initiated = isInitiated(context, now)
       const text = row.text ?? ''
