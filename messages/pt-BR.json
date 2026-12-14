@@ -4719,5 +4719,126 @@
     "signedCount": "{count, plural, =0 {Nenhuma mensagem assinada ainda. Ligue só depois de ver chegarem.} one {# mensagem chegou assinada.} other {# mensagens chegaram assinadas.}}",
     "unsignedCount": "{count, plural, one {# chegou sem assinatura.} other {# chegaram sem assinatura.}}",
     "defaultName": "Servidor {n}"
+  },
+  "agents": {
+    "breadcrumb": "Inteligência / Agentes de IA",
+    "title": "Agentes de IA",
+    "subtitle": "Quem responde aos pacientes. Mudar um agente não afeta o que está no ar até publicar.",
+    "search": "Buscar agente",
+    "allStates": "Todos os estados",
+    "noMatch": "Nenhum agente com esse filtro.",
+    "empty": {
+      "title": "Ainda não há agentes",
+      "text": "Um agente responde aos pacientes pelos canais da clínica."
+    },
+    "table": {
+      "agent": "Agente",
+      "state": "Estado",
+      "mode": "Modo",
+      "version": "Versão",
+      "channels": "Canais",
+      "actions": "Ações"
+    },
+    "state": {
+      "active": "Ativo",
+      "paused": "Pausado",
+      "unpublished": "Não publicado"
+    },
+    "mode": {
+      "automatic": "Automático",
+      "assisted": "Assistido"
+    },
+    "versionLive": "v{number} publicada",
+    "neverPublished": "Nunca publicado",
+    "draftChanged": "Rascunho alterado",
+    "noChannels": "nenhum",
+    "purpose": {
+      "reception": "Atendimento",
+      "confirmation": "Confirmação",
+      "finance": "Financeiro",
+      "support": "Suporte",
+      "other": "Outro"
+    },
+    "purposeHint": {
+      "reception": "Tira dúvidas, agenda, remarca e cancela.",
+      "confirmation": "Confirma os próximos agendamentos.",
+      "finance": "Fala de valores e pagamentos.",
+      "support": "Encaminha pedidos à equipe.",
+      "other": "Começa em branco."
+    },
+    "templates": {
+      "reception": {
+        "displayName": "Assistente virtual",
+        "systemPrompt": "Você é a recepção virtual da clínica. Tire dúvidas e ajude a agendar, remarcar e cancelar. Responda em português, de forma educada e clara, com frases curtas. Se não souber, diga que vai pedir ajuda à equipe. Não invente informações."
+      },
+      "confirmation": {
+        "displayName": "Assistente virtual",
+        "systemPrompt": "Você confirma os próximos agendamentos da clínica e ajuda a remarcar ou cancelar. Responda em português, de forma educada e clara, com frases curtas. Se não souber, diga que vai pedir ajuda à equipe. Não invente informações."
+      },
+      "finance": {
+        "displayName": "Assistente virtual",
+        "systemPrompt": "Você atende os pacientes da clínica sobre valores e pagamentos. Responda em português, de forma educada e clara, com frases curtas. Se não souber, diga que vai pedir ajuda à equipe. Não invente informações."
+      },
+      "support": {
+        "displayName": "Assistente virtual",
+        "systemPrompt": "Você recebe os pedidos dos pacientes da clínica e encaminha-os à equipe. Responda em português, de forma educada e clara, com frases curtas. Se não souber, diga que vai pedir ajuda à equipe. Não invente informações."
+      },
+      "other": {
+        "displayName": "Assistente virtual",
+        "systemPrompt": "Você é um atendente da clínica. Responda em português, de forma educada e clara, com frases curtas. Se não souber, diga que vai pedir ajuda à equipe. Não invente informações."
+      }
+    },
+    "create": {
+      "open": "Criar agente",
+      "hint": "Escolha um modelo pronto. Pode mudar tudo depois.",
+      "model": "Modelo pronto",
+      "submit": "Criar"
+    },
+    "name": "Nome do agente",
+    "cancel": "Cancelar",
+    "save": "Salvar",
+    "menu": {
+      "label": "Mais ações de {name}",
+      "rename": "Renomear",
+      "duplicate": "Duplicar",
+      "archive": "Arquivar"
+    },
+    "pause": {
+      "button": "Pausar",
+      "title": "Pausar «{name}»?",
+      "text": "O agente deixa de responder aos pacientes até ser retomado."
+    },
+    "resume": {
+      "button": "Retomar",
+      "title": "Retomar «{name}»?",
+      "text": "O agente volta a responder aos pacientes com a versão publicada."
+    },
+    "archive": {
+      "title": "Arquivar «{name}»?",
+      "text": "O agente sai da lista e deixa de responder aos pacientes. Não é possível desfazer."
+    },
+    "errors": {
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+      "forbidden": "Não tem permissão para isto.",
+      "moduleOff": "O módulo de agentes de IA está desligado na clínica.",
+      "generic": "Não foi possível concluir agora. Tente de novo.",
+      "invalidName": "Dê um nome ao agente, com até 120 caracteres.",
+      "nameTaken": "Já existe um agente com este nome.",
+      "invalidDisplayName": "Escreva o nome com que se apresenta, com até 60 caracteres.",
+      "promptSize": "As instruções têm de ter entre 10 e 8 000 caracteres.",
+      "noteTooLong": "A nota vai até 200 caracteres.",
+      "agentNotFound": "Agente não encontrado. Recarregue a página.",
+      "agentArchived": "Este agente foi arquivado.",
+      "versionNotFound": "Versão não encontrada. Recarregue a página.",
+      "versionInvalidState": "Esta versão já não pode ser alterada. Recarregue a página.",
+      "credentialMissing": "Não há chave de IA validada para responder. Configure-a primeiro.",
+      "credentialNotFound": "Chave não encontrada. Recarregue a página.",
+      "credentialDisabled": "A chave deste agente está desligada.",
+      "credentialNotValidated": "A chave deste agente ainda não foi validada.",
+      "credentialProviderMismatch": "A chave escolhida é de outro fornecedor.",
+      "channelMissing": "Escolha um número onde o agente responde.",
+      "channelOffline": "O número escolhido está desligado. Ligue-o em Canais.",
+      "modelNotFound": "O modelo escolhido já não está disponível. Escolha outro."
+    }
   }
 }

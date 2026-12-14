@@ -1,0 +1,104 @@
+// Ações dos agentes: o que vai para o banco (ferramentas e textos por propósito, nome da cópia) e
+// como o erro do banco vira chave de agents.errors.
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as actions from '@/lib/ai/agents/actions'
+import { defaultToolIds } from '@/lib/ai/agents/tools'
+import ptBR from '@/messages/pt-BR.json'
+import ptPT from '@/messages/pt-PT.json'
+
+const ORG = 'b0000000-0000-4000-8000-00000000000b'
+const ID = 'c0000000-0000-4000-8000-000000000001'
+
+const spies = vi.hoisted(() => ({ rpc: vi.fn(), rows: vi.fn(), logError: vi.fn() }))
+vi.mock('@/lib/tenancy/active-org', () => ({
+  getActiveOrg: async () => ({ id: 'b0000000-0000-4000-8000-00000000000b' }),
+}))
+vi.mock('@/lib/auth/guards', () => ({
+  checkPermission: async () => ({ allowed: true, scope: 'team' }),
+}))
+vi.mock('@/lib/supabase/server', () => ({
+  createAuditedServerClient: async () => ({
+    rpc: spies.rpc,
+    from: () => ({ select: () => ({ eq: spies.rows }) }),
+  }),
+}))
+vi.mock('@/lib/observability/log-error', () => ({ logError: spies.logError }))
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }))
+
+const nameTaken = {
+  code: '23505',
+  message: 'duplicate key value violates unique constraint "ai_agents_name_unique"',
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  spies.rpc.mockResolvedValue({ data: ID, error: null })
+})
+
+describe('criar', () => {
+  it.each(['reception', 'confirmation', 'finance'] as const)(
+    '%s: ferramentas e textos do propósito',
+    async (purpose) => {
+      const result = await actions.createAgent(ORG, { name: ' Sofia ', purpose })
+      expect(result).toEqual({ ok: true, id: ID })
+      expect(spies.rpc).toHaveBeenCalledWith('create_ai_agent', {
+        p_org: ORG,
+        p_name: 'Sofia',
+        p_purpose: purpose,
+        p_display_name: `${purpose}.displayName`,
+        p_system_prompt: `${purpose}.systemPrompt`,
+        p_tool_ids: defaultToolIds(purpose),
+      })
+    },
+  )
+
+  it('nome vazio não chega ao banco', async () => {
+    const result = await actions.createAgent(ORG, { name: ' ', purpose: 'other' })
+    expect(result.error).toBe('invalidName')
+    expect(spies.rpc).not.toHaveBeenCalled()
+  })
+})
+
+describe('duplicar', () => {
+  beforeEach(() => {
+    spies.rows.mockResolvedValue({ data: [{ id: ID, name: 'Sofia' }], error: null })
+  })
+  const names = () => spies.rpc.mock.calls.map((c) => (c[1] as { p_name: string }).p_name)
+
+  it('nome tomado entre a leitura e a gravação (23505): tenta o seguinte', async () => {
+    spies.rpc.mockResolvedValueOnce({ data: null, error: nameTaken })
+    expect((await actions.duplicateAgent(ORG, ID)).ok).toBe(true)
+    expect(names()).toEqual(['Sofia (cópia)', 'Sofia (cópia 2)'])
+  })
+
+  it('desiste depois de três', async () => {
+    spies.rpc.mockResolvedValue({ data: null, error: nameTaken })
+    expect((await actions.duplicateAgent(ORG, ID)).error).toBe('nameTaken')
+    expect(names()).toHaveLength(3)
+  })
+
+  it('agente que a clínica não tem', async () => {
+    spies.rows.mockResolvedValue({ data: [], error: null })
+    expect((await actions.duplicateAgent(ORG, ID)).error).toBe('agentNotFound')
+    expect(spies.rpc).not.toHaveBeenCalled()
+  })
+})
+
+describe('erro do banco vira chave', () => {
+  it.each([
+    [nameTaken, 'nameTaken'],
+    [{ code: 'P0001', message: 'channel_session_offline' }, 'channelOffline'],
+    [{ code: '42501', message: 'forbidden' }, 'forbidden'],
+    [{ code: '22023', message: 'module_off' }, 'moduleOff'],
+    [{ code: 'XX000', message: 'boom' }, 'generic'],
+  ])('%o', async (error, key) => {
+    spies.rpc.mockResolvedValue({ data: null, error })
+    expect((await actions.publishAgent(ORG, ID, ID, '')).error).toBe(key)
+    expect(spies.logError).toHaveBeenCalledTimes(key === 'generic' ? 1 : 0)
+    // Toda chave devolvida tem texto nos dois idiomas.
+    for (const messages of [ptBR, ptPT]) {
+      expect((messages.agents.errors as Record<string, string>)[key], key).toBeTruthy()
+    }
+  })
+})
