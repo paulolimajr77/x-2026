@@ -28,7 +28,12 @@ const localeFormat = [
     message: 'use `lib/dates.ts` ou `lib/money.ts`',
   },
 ]
-const appCode = ['app/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}', 'lib/**/*.{ts,tsx}']
+const appCode = [
+  'app/**/*.{ts,tsx}',
+  'components/**/*.{ts,tsx}',
+  'lib/**/*.{ts,tsx}',
+  'workers/**/*.ts',
+]
 const formatHome = ['lib/dates.ts', 'lib/money.ts', 'components/ui/**']
 
 export default defineConfig([

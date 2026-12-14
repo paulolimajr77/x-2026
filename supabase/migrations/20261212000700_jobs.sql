@@ -211,12 +211,13 @@ declare
   v_kind text;
   v_org uuid;
   v_payload jsonb;
+  v_effect timestamptz;
 begin
   if not app.is_trusted_db_role() then
     raise exception using errcode = '42501', message = 'forbidden';
   end if;
-  select j.attempts, j.max_attempts, j.kind, j.organization_id, j.payload
-    into v_attempts, v_max, v_kind, v_org, v_payload
+  select j.attempts, j.max_attempts, j.kind, j.organization_id, j.payload, j.effect_started_at
+    into v_attempts, v_max, v_kind, v_org, v_payload, v_effect
     from app.jobs j where j.id = p_id and j.status = 'running'
      for update;
   if not found then
@@ -230,12 +231,14 @@ begin
   end if;
 
   update app.jobs set last_error = left(p_error, 300) where id = p_id;
-  if v_attempts >= v_max then
+  -- Já tinha começado a enviar: repetir mandaria a mesma mensagem outra vez.
+  if v_attempts >= v_max or v_effect is not null then
     update app.jobs set status = 'dead', finished_at = now(), locked_by = null, locked_until = null
      where id = p_id;
     -- Nada termina em silêncio: a mensagem que não saiu aparece como falhada.
     if v_kind = 'send_message' then
-      perform app.apply_outbound_result(m.id, 'failed', null, 'send_failed')
+      perform app.apply_outbound_result(m.id, 'failed', null,
+                case when v_effect is null then 'send_failed' else 'send_interrupted' end)
          from public.messages m
         where m.id = (v_payload ->> 'messageId')::uuid and m.organization_id = v_org
           and m.status = 'queued';

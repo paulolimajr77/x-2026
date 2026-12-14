@@ -8,3 +8,8 @@ import { createSupabaseAdminClient } from './admin'
 export function createAdminChannelDb(): ChannelDb {
   return createChannelDb(createSupabaseAdminClient())
 }
+
+/** O worker da fila também não tem sessão; a clínica vem da linha do job. Prazo por pedido. */
+export function createWorkerClient() {
+  return createSupabaseAdminClient(15_000)
+}

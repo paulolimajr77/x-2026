@@ -7,7 +7,8 @@ import 'server-only'
 import { createClient } from '@supabase/supabase-js'
 import type { AppSupabaseClient, Database } from './types'
 
-export function createSupabaseAdminClient(): AppSupabaseClient {
+/** `timeoutMs`: prazo por pedido (o worker não pode ficar preso numa consulta). */
+export function createSupabaseAdminClient(timeoutMs?: number): AppSupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !serviceRoleKey) {
@@ -16,6 +17,12 @@ export function createSupabaseAdminClient(): AppSupabaseClient {
     )
   }
   return createClient<Database>(url, serviceRoleKey, {
+    ...(timeoutMs && {
+      global: {
+        fetch: (input: RequestInfo | URL, init?: RequestInit) =>
+          fetch(input, { ...init, signal: AbortSignal.timeout(timeoutMs) }),
+      },
+    }),
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   })
 }

@@ -123,5 +123,25 @@ jobs:
           cat health.json
           grep -q '"ok":true' health.json
           grep -q "\"version\":\"${GITHUB_SHA::7}\"" health.json
+      - name: Build da imagem do worker
+        run: |
+          bash .github/scripts/retry.sh 2 8m docker build -f Dockerfile.worker \
+            --build-arg APP_VERSION="${GITHUB_SHA::7}" \
+            -t clinic-ai-worker:ci .
+      # Um REST de mentira responde "fila vazia": o laço tem de dar a volta e o healthz ficar verde.
+      - name: O worker sobe, dá a volta e responde em /healthz
+        run: |
+          node -e "require('http').createServer((q,r)=>{r.writeHead(200,{'content-type':'application/json'});r.end(q.url.includes('claim_jobs')?'[]':'null')}).listen(54321)" &
+          docker run -d --name worker --network host \
+            -e NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 \
+            -e SUPABASE_SERVICE_ROLE_KEY=chave-falsa-so-para-o-teste \
+            clinic-ai-worker:ci
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 5 http://127.0.0.1:8081/healthz -o worker.json; then break; fi
+            sleep 2
+          done
+          cat worker.json
+          grep -q '"ok":true' worker.json
+          grep -q "\"version\":\"${GITHUB_SHA::7}\"" worker.json
       - if: ${{ failure() }}
-        run: docker logs app
+        run: docker logs app; docker logs worker

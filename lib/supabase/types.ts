@@ -12,6 +12,7 @@ type NullableArgs = {
   adjust_sale: 'p_total_cents' | 'p_quantity' // 20261208002300_pack_only.sql:501
   cancel_sale: 'p_reason' // 20261208001760_security_fixes.sql:1387
   change_appointment_status_reason: 'p_note' // 20261208002400_onda1_fixes_c.sql:406
+  fail_job: 'p_error' | 'p_retry_in' // 20261212000700_jobs.sql (erro nulo = adiamento; prazo nulo = 30 s)
   ingest_inbound_message: 'p_display_name' | 'p_media_meta' // 20261212000100_channels_core.sql (nome e anexo são opcionais; a função trata o nulo)
   log_auth_event: 'p_email' // 20261202000800_my_profile.sql:490
   log_patient_contact: 'p_outcome' // 20261208000400_return_queue.sql:252
@@ -26,6 +27,7 @@ type NullableArgs = {
   platform_set_module: 'p_allowance_cents' // 20261201000500_platform_admin.sql:264
   platform_save_waha_server: 'p_ciphertext' // 20261212000500_whatsapp_waha.sql (nulo mantém a chave)
   record_channel_event: 'p_external_id' | 'p_error_code' // 20261212000100_channels_core.sql
+  record_turn_check: 'p_reason' // 20261212000700_jobs.sql (nulo quando elegível)
   reschedule_appointment:
     | 'p_new_professional'
     | 'p_new_room'

@@ -4,7 +4,7 @@
 -- fixos deste teste (a550…/b550…). now() fica parado na transação: o tempo é simulado mudando
 -- created_at, run_after e locked_until como postgres.
 begin;
-select plan(92);
+select plan(93);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -380,6 +380,15 @@ select is(pg_temp.j('x1', pg_temp.in_secs('locked_until', 120)), 'true', 'extend
 select is(pg_temp.j('x1', 'effect_started_at is not null'), 'true', 'begin_job_effect marca o começo do efeito');
 select is(pg_temp.j('x2', $$ concat_ws('|', locked_until is null, effect_started_at is null) $$), 't|t',
   'as duas não tocam em job que não está running');
+
+do $do$ begin
+  perform pg_temp.enq(pg_temp.a(), 'followup_step', 'lfx', 'fx', -10);
+  perform pg_temp.claim('followup_step');
+  perform pg_temp.set_job('fx', $$ effect_started_at = now() $$);
+  perform pg_temp.call('fail_job', 'fx', ', ''handler_error'', 5');
+end $do$;
+select is(pg_temp.j('fx', $$ concat_ws('|', status, last_error) $$), 'dead|handler_error',
+  'falha depois de começar a enviar não volta para a fila (nunca reenvia)');
 
 -- ---------------------------------------------------------------------------
 -- Trava vencida

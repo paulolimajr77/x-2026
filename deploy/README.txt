@@ -81,3 +81,22 @@ WHATSAPP POR QR CODE (WAHA, opcional)
   5) Em /admin/waha, cadastrar o servidor: endereço http://clinic-ai-waha:3000, a mesma
      WHATSAPP_API_KEY e o número de vagas (sessões).
 - O volume waha-sessions guarda o login dos números: apagá-lo obriga a ler o QR code de novo.
+
+WORKER DA FILA (clinic-ai-worker, tarefa 2.8)
+- Serviço "worker" do compose.yml (Dockerfile.worker): tira os trabalhos de app.jobs. Hoje envia as
+  mensagens que estão na fila (com a proteção de envio do canal) e registra se a IA podia responder.
+  Sem ele no ar, as mensagens ficam "na fila" e saem quando ele voltar.
+- Variáveis (todas já no compose.yml, a partir do .env; nenhum segredo novo):
+  NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, APP_ENCRYPTION_KEY (a mesma do app: decifra a
+  chave do servidor WAHA), WORKER_DATABASE_URL (conexão direta para o LISTEN; sem ela o worker só
+  olha a fila a cada 30 s).
+  Opcionais: WORKER_CONCURRENCY (padrão 4), WORKER_KINDS (ex.: send_message),
+  WORKER_HEALTH_PORT (padrão 8081).
+- Publicar (depois do ./apply-migrations.sh):
+     GIT_SHA=$(git rev-parse --short HEAD) docker compose --env-file .env -f compose.yml build worker
+     docker compose --env-file .env -f compose.yml up -d worker
+- Conferir:
+     docker inspect -f '{{.State.Health.Status}}' clinic-ai-worker          (healthy)
+     docker exec clinic-ai-worker node -e "fetch('http://127.0.0.1:8081/healthz').then(r=>r.text()).then(console.log)"
+     docker logs --tail 20 clinic-ai-worker          ("listening" e "started"; sem "claim_failed")
+- Voltar atrás: docker compose ... stop worker  (a fila espera; nada se perde).

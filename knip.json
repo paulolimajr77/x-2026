@@ -1,5 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["workers/agent/main.ts"],
   "project": [
     "app/**/*.{ts,tsx}",
     "components/**/*.{ts,tsx}",
@@ -7,6 +8,8 @@
     "i18n/**/*.ts",
     "hooks/**/*.ts",
     "tests/**/*.ts",
+    "workers/**/*.ts",
+    "scripts/**/*.mjs",
     "*.ts",
     "app/**/*.css"
   ],

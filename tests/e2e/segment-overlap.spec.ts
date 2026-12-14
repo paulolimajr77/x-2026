@@ -10,6 +10,9 @@ import {
   type TempMember,
 } from './helpers/temp-member'
 
+// Os dois testes usam o mesmo ID fixo: em paralelo, um apaga o dado do outro.
+test.describe.configure({ mode: 'serial' })
+
 const PASSWORD = 'senha-dev-local-123'
 const OWNER: TempMember = {
   userId: 'e1a20000-0000-4000-8000-000000000001',
