@@ -71,8 +71,12 @@ REALTIME (clinic-ai-realtime, tarefa 2.4r1)
 - Variáveis novas no .env (nunca troque depois de o Realtime ter subido):
     REALTIME_DB_ENC_KEY        16 caracteres:  openssl rand -hex 8
     REALTIME_SECRET_KEY_BASE   64 caracteres:  openssl rand -hex 32
-  Sem elas o docker compose recusa qualquer comando (de propósito).
+  Sem elas o docker compose recusa QUALQUER comando deste compose.yml (de propósito): acrescente-as
+  antes da primeira publicação que já tenha este arquivo, mesmo que seja de outra tarefa.
 - Publicar pela primeira vez (depois de guardar cópia do .env):
+    0) a porta 127.0.0.1:3403 tem de estar livre (servidor compartilhado): ss -ltn | grep :3403
+       (nada = livre; ocupada, escolha outra em REALTIME_PORT e no nginx) e conferir a memória com
+       free -h (o contêiner usa perto de 250 MB, teto de 512 MB);
     1) acrescentar as duas variáveis ao .env;
     2) ./apply-migrations.sh        (cria o schema _realtime; sem ele o contêiner fica reiniciando);
     3) docker compose --env-file .env -f compose.yml up -d realtime
