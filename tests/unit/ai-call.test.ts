@@ -53,6 +53,8 @@ function chain(steps: AiStep[]) {
 
 type DbOptions = {
   unpriced?: string[]
+  /** De onde vem o preço (2.7p): o manual já traz a sua faixa; o do catálogo ganha a do modelo. */
+  origin?: 'manual' | 'catalog'
   reserve?: 'ok' | 'no_allowance' | 'budget_exhausted'
   alert?: 80 | 100 | null
   firstToday?: boolean
@@ -75,6 +77,7 @@ function fakeDb(options: DbOptions = {}) {
             long_input_micros_per_mtok: null,
             long_output_micros_per_mtok: null,
             long_cached_input_micros_per_mtok: null,
+            origin: options.origin ?? 'manual',
           },
         ]
       case 'ai_reserve': {
@@ -386,6 +389,19 @@ describe('cota e preço', () => {
     expect(result).toMatchObject({ ok: true, usage: { costMicros: null } })
     expect(t.calledOwn()).toBe(1)
     expect(db.rows()[0]).toMatchObject({ status: 'ok', cost_micros: null })
+  })
+})
+
+describe('faixa longa do catálogo', () => {
+  it.each([
+    ['catalog', 1_503_750],
+    ['manual', 752_500],
+  ] as const)('preço de origem %s num modelo com faixa longa', async (origin, cost) => {
+    chain([{ ...step('own'), model: 'gpt-6-luna' } as AiStep])
+    const db = fakeDb({ origin })
+    const model = mock(() => ({ ...reply(), usage: usage(300_000, 500) }))
+    await callModel(db.client, REQ, { model: () => model })
+    expect(db.rows()[0]).toMatchObject({ cost_micros: cost })
   })
 })
 
