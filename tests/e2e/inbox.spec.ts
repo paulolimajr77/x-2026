@@ -191,6 +191,16 @@ test('responder: a mensagem sai pelo canal e fica "Enviada"', async ({ page }) =
   test.setTimeout(120_000)
   await login(page, A)
   await open(page, maria)
+  // Aberta a conversa, a mensagem mostrada passa a lida.
+  await expect
+    .poll(async () => {
+      const [row] = await db<{ unread_count: number }>(
+        'select unread_count from public.conversations where id = $1',
+        [maria],
+      )
+      return row!.unread_count
+    })
+    .toBe(0)
   await reply(page, 'Bom dia, Maria. Temos vaga amanhã.')
   await expect(bubble(page, 'Temos vaga amanhã')).toContainText(t.status.sent, { timeout: 60_000 })
   await expect(box(page)).toHaveValue('')
