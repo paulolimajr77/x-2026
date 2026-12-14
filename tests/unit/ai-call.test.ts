@@ -1,6 +1,6 @@
 // callModel (2.7): reserva da cota, degraus e registro do uso. Queda e avisos: ai-call-notices.
 // Modelo falso (ai/test) e banco falso: nada sai pela internet.
-import { jsonSchema, tool } from 'ai'
+import { APICallError, jsonSchema, tool } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { callModel, type CallRequest, type ModelStep } from '@/lib/ai/call'
@@ -274,6 +274,35 @@ describe('uma chamada que dá certo', () => {
     // Três vezes a saída de um passo (5.120), mais a entrada.
     expect(db.of('ai_reserve')[0].p_estimate_micros).toBeGreaterThanOrEqual(3 * 5120)
   })
+
+  it.each([[['own', 'included']], [['included', 'own']]] as const)(
+    'cada degrau chega ao modelo com o seu endereço e a sua chave: %j',
+    async (order) => {
+      const own = (source: Source) => ({
+        ...(step(source) as Extract<AiStep, { usable: true }>),
+        baseUrl: `https://${source}.exemplo.test/v1`,
+        apiKey: `chave-${source}`,
+      })
+      chain(order.map(own))
+      // O primeiro cai por conta, e o segundo responde.
+      const t = setup({
+        [order[0]]: () => {
+          throw new APICallError({
+            message: 'recusada',
+            url: 'https://exemplo.test',
+            requestBodyValues: {},
+            statusCode: 401,
+          })
+        },
+      })
+
+      await callModel(fakeDb().client, REQ, t.deps)
+
+      expect(t.model.mock.calls.map(([s]) => [s.baseUrl, s.apiKey])).toEqual(
+        order.map((source) => [`https://${source}.exemplo.test/v1`, `chave-${source}`]),
+      )
+    },
+  )
 
   it.each(['org_inactive', 'module_off', 'not_configured'] as const)(
     'sem degraus (%s): devolve o motivo e não chama nada',
