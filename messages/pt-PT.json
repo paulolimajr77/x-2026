@@ -4019,6 +4019,11 @@
       "title": "Remover o modelo padrão?",
       "text": "As utilizações sem escolha própria ficam sem modelo na IA incluída.",
       "yes": "Remover padrão"
+    },
+    "aiPriceDelete": {
+      "title": "Eliminar preço",
+      "text": "O preço de {model} é apagado. A IA incluída com este modelo deixa de responder até haver preço de novo.",
+      "yes": "Eliminar"
     }
   },
   "statusReasons": {
@@ -4330,6 +4335,20 @@
       "specialistsHint": "Não seguem o modelo padrão: cada uma precisa do seu.",
       "knowledge": "Pesquisa na base (indexar e pesquisar)",
       "ptNotice": "Para clínica de Portugal, use um fornecedor com contrato de tratamento de dados, sem treino com os dados e, de preferência, com processamento na União Europeia."
+    },
+    "prices": {
+      "title": "Preços dos modelos",
+      "hint": "Para que serve: a quota da IA incluída e o custo de cada resposta são calculados por estes preços, em US$ por 1 milhão de tokens. Um modelo sem preço não pode ser usado na IA incluída.",
+      "empty": "Nenhum preço registado.",
+      "input": "Entrada (US$)",
+      "output": "Saída (US$)",
+      "cached": "Entrada em cache (US$)",
+      "longTier": "Contexto longo",
+      "longHint": "Só para modelos que cobram mais acima de um tamanho de entrada. Guardar de novo o mesmo fornecedor e modelo substitui o preço.",
+      "longThreshold": "Acima de quantos tokens",
+      "longRow": "acima de {tokens}: {input} / {output}",
+      "save": "Guardar preço",
+      "delete": "Eliminar"
     }
   },
   "whatsappChannels": {

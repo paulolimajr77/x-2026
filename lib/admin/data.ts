@@ -84,3 +84,5 @@ export const listPlatformAiKeys = (id: string) =>
 export const listPlatformAiChoices = (id: string) =>
   rpc<Rows<'platform_ai_choices_of'>>('platform_ai_choices_of', { p_org: id })
 export const listPlatformAiClinics = () => rpc<Rows<'platform_ai_clinics'>>('platform_ai_clinics')
+export const listPlatformAiPrices = () =>
+  rpc<Rows<'platform_list_ai_prices'>>('platform_list_ai_prices')
