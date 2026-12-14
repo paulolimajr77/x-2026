@@ -2779,6 +2779,7 @@ export type Database = {
       }
       archived_patient_ids: { Args: { p_ids: string[]; p_org: string }; Returns: string[] }
       auth_failure_note: { Args: { p_email_sha256: string }; Returns: boolean }
+      begin_job_effect: { Args: { p_id: number }; Returns: undefined }
       bulk_update_appointments: {
         Args: {
           p_action: string
@@ -2827,7 +2828,18 @@ export type Database = {
           valid_until: string
         }[]
       }
+      claim_jobs: {
+        Args: { p_kinds: string[]; p_limit: number; p_worker: string }
+        Returns: {
+          attempts: number
+          id: number
+          kind: string
+          organization_id: string
+          payload: Json
+        }[]
+      }
       clear_professional_hours: { Args: { p_org: string; p_user: string }; Returns: undefined }
+      complete_job: { Args: { p_id: number }; Returns: undefined }
       confirm_business_hours: { Args: { p_org: string }; Returns: undefined }
       connect_whatsapp_waha: {
         Args: { p_name: string; p_org: string }
@@ -2885,6 +2897,8 @@ export type Database = {
         }[]
       }
       expire_payment_holds_for: { Args: { p_org: string }; Returns: number }
+      extend_job_lock: { Args: { p_id: number }; Returns: undefined }
+      fail_job: { Args: { p_error: string; p_id: number; p_retry_in: number }; Returns: undefined }
       finance_earlier_overdue: {
         Args: { p_month: string; p_org: string }
         Returns: {
@@ -3048,6 +3062,7 @@ export type Database = {
           user_agent: string
         }[]
       }
+      next_job_delay: { Args: { p_kinds: string[] }; Returns: number }
       note_waha_webhook: { Args: { p_channel_id: string; p_signed: boolean }; Returns: undefined }
       org_directory: {
         Args: { p_org: string }
@@ -3383,6 +3398,10 @@ export type Database = {
         Returns: undefined
       }
       record_print: { Args: { p_id: string; p_org: string; p_what: string }; Returns: undefined }
+      record_turn_check: {
+        Args: { p_eligible: boolean; p_job_id: number; p_reason: string }
+        Returns: undefined
+      }
       reenable_whatsapp_waha: {
         Args: { p_channel_id: string; p_org: string }
         Returns: {
@@ -3625,6 +3644,7 @@ export type Database = {
           preferred_name: string
         }[]
       }
+      send_context: { Args: { p_message_id: string; p_org: string }; Returns: Json }
       service_price_list: {
         Args: { p_org: string }
         Returns: {
@@ -3773,6 +3793,7 @@ export type Database = {
           used: number
         }[]
       }
+      turn_snapshot: { Args: { p_conversation_id: string; p_org: string }; Returns: Json }
       update_agenda_blocks: {
         Args: { p_blocks: Json; p_org: string; p_series?: string }
         Returns: number

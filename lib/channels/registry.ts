@@ -33,6 +33,8 @@ function fake(adapter: ChannelAdapter): ChannelAdapter {
       fakeCounter += 1
       return { externalId: `fake-${fakeCounter}` }
     },
+    // "digitando…" também não sai em teste.
+    setTyping: undefined,
   }
 }
 

@@ -94,6 +94,7 @@ select is_empty(
 -- o isolamento entre clínicas delas está nos testes 510 e 515 (ai_org_model_default, 2.6c).
 -- app.org_platform_ai_* (IA incluída, 2.6c): sem grant; o registro delas, sem nome nem endereço, no 515.
 -- app.sale_adjust_tokens (senha da troca, 1.10d) entra no teste de RLS do esquema app, sem grant.
+-- app.jobs (fila, 2.8): tabela de app, sem grant; privilégios e isolamento no teste 550.
 select is_empty(
   $$ select c.relname::text || ':' || p.priv
        from pg_class c

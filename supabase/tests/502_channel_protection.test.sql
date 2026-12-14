@@ -471,7 +471,7 @@ select pg_temp.use('{"dailyCap":2}');
 select pg_temp.sent(pg_temp.ch('1'), 60, 2);
 select is(left(pg_temp.slot(pg_temp.ch('1'), true), 9), 'f|day_cap', 'dailyCap é o teto de iniciadas');
 select is(pg_temp.slot(pg_temp.ch('1'), false), 't|ok|0', 'resposta não paga o dailyCap');
-select pg_temp.use('{"dailyCap":100}');
+select pg_temp.use('{"dailyCap":100,"warmedUp":true}'); -- número antigo: sem aquecimento (2.8)
 select pg_temp.sent(pg_temp.ch('1'), 60, 50);
 select is(pg_temp.slot(pg_temp.ch('1'), true), 't|ok|0', 'dailyCap acima do padrão libera');
 
