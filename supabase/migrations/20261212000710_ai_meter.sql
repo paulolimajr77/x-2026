@@ -100,6 +100,9 @@ create table app.ai_budget_alerts (
   created_at timestamptz not null default now(),
   primary key (organization_id, month, threshold)
 );
+create trigger zz_guard_immutable_keys
+  before update on app.ai_budget_alerts
+  for each row execute function app.guard_immutable_keys('organization_id');
 alter table app.ai_budget_alerts enable row level security;
 revoke all on table app.ai_budget_alerts from public, anon, authenticated, service_role;
 
@@ -114,6 +117,9 @@ create table app.ai_fallback_notices (
   cleared_at timestamptz,
   primary key (organization_id, day, source)
 );
+create trigger zz_guard_immutable_keys
+  before update on app.ai_fallback_notices
+  for each row execute function app.guard_immutable_keys('organization_id');
 alter table app.ai_fallback_notices enable row level security;
 revoke all on table app.ai_fallback_notices from public, anon, authenticated, service_role;
 
