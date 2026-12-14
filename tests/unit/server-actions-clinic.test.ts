@@ -166,13 +166,19 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     archiveAgent: (o) => agents.archiveAgent(o, ID),
     duplicateAgent: (o) => agents.duplicateAgent(o, ID),
     saveAgentDraft: (o) =>
-      agents.saveAgentDraft(o, ID, null, {
-        displayName: 'Sofia',
-        systemPrompt: 'Responde com simpatia.',
-        model: null,
-        channelIds: [],
-      }),
-    publishAgent: (o) => agents.publishAgent(o, ID, ID, ''),
+      agents.saveAgentDraft(
+        o,
+        ID,
+        null,
+        {
+          displayName: 'Sofia',
+          systemPrompt: 'Responde com simpatia.',
+          model: null,
+          channelIds: [],
+        },
+        null,
+      ),
+    publishAgent: (o) => agents.publishAgent(o, ID, ID, '', null),
     revertAgent: (o) => agents.revertAgent(o, ID, ID, ''),
   },
   'lib/ai/actions.ts': {

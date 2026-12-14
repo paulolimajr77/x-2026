@@ -157,8 +157,8 @@ export async function saveAgentDraft(
   agentId: string,
   versionId: string | null,
   values: unknown,
-  // updated_at do rascunho que a tela leu.
-  seen: string | null = null,
+  // updated_at do rascunho que a tela leu (null só quando ela não viu rascunho).
+  seen: string | null,
 ) {
   const input = z
     .object({ id, versionId: id.nullable(), draft: agentDraftSchema, seen: seenSchema })
@@ -186,7 +186,7 @@ export async function saveAgentDraft(
   })
 }
 
-const seenSchema = z.string().max(40).nullable()
+const seenSchema = z.string('generic').max(40, 'generic').nullable()
 
 const versionTarget = z.object({ id, versionId: id, note: publishNoteSchema, seen: seenSchema })
 
@@ -195,7 +195,8 @@ export async function publishAgent(
   agentId: string,
   versionId: string,
   note: string,
-  seen: string | null = null,
+  // updated_at do rascunho que a pessoa viu ao decidir publicar.
+  seen: string | null,
 ) {
   const input = versionTarget.safeParse({ id: agentId, versionId, note, seen })
   return asClinic(renderedOrgId, 'ai_channels.agents_publish', input, async (data, db, orgId) => {

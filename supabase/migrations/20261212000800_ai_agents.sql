@@ -434,6 +434,12 @@ begin
   end if;
 
   if v_id is null then
+    -- A tela não viu rascunho; se outra pessoa criou um, o dela não pode virar órfão.
+    if exists (select 1 from public.ai_agent_versions s
+                where s.agent_id = p_agent and s.status = 'draft'
+                  and not app.ai_agent_version_stale(p_agent, s.version_number)) then
+      raise exception using errcode = 'P0001', message = 'version_changed';
+    end if;
     v_id := app.ai_agent_version_clone(
       (select s.id from public.ai_agent_versions s
         where s.agent_id = p_agent

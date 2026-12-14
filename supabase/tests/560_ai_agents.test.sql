@@ -2,7 +2,7 @@
 -- versão, publicar/voltar/duplicar/pausar. Duas clínicas, A e B.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(181);
+select plan(183);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -737,6 +737,10 @@ select is(pg_temp.save(pg_temp.a(), pg_temp.co(), pg_temp.cv(2), '{"display_name
   'P0001 version_invalid_state', 'rascunho superado pela publicada não grava');
 select is(pg_temp.pub(pg_temp.a(), pg_temp.co(), pg_temp.cv(2)), 'P0001 version_invalid_state',
   'rascunho superado pela publicada não vai ao ar');
+select is(pg_temp.save(pg_temp.a(), pg_temp.co(), null, '{"display_name":"Lia"}'), 'ok',
+  'sem rascunho vigente, guardar sem versão cria o rascunho v4');
+select is(pg_temp.save(pg_temp.a(), pg_temp.co(), null, '{"display_name":"Zé"}'),
+  'P0001 version_changed', 'com rascunho vigente, guardar sem versão recusa em vez de criar outro');
 
 select pg_temp.act_as('02');
 select is(pg_temp.val($$ select string_agg(name || ':' || status, ',' order by name)

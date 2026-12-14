@@ -22,12 +22,12 @@ export const agentDraftSchema = z.object({
   // Nulo = o modelo do uso "Responder o paciente".
   model: z
     .object({
-      credentialId: z.uuid(),
-      provider: z.enum(AI_PROVIDERS),
-      model: z.string().refine(isModelId),
+      credentialId: z.uuid('generic'),
+      provider: z.enum(AI_PROVIDERS, 'generic'),
+      model: z.string().refine(isModelId, 'generic'),
     })
     .nullable(),
-  channelIds: z.array(z.uuid()).max(20),
+  channelIds: z.array(z.uuid('generic')).max(20, 'generic'),
 })
 
 export const publishNoteSchema = z.string().trim().max(200, 'noteTooLong')

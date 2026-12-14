@@ -94,7 +94,7 @@ describe('erro do banco vira chave', () => {
     [{ code: 'XX000', message: 'boom' }, 'generic'],
   ])('%o', async (error, key) => {
     spies.rpc.mockResolvedValue({ data: null, error })
-    expect((await actions.publishAgent(ORG, ID, ID, '')).error).toBe(key)
+    expect((await actions.publishAgent(ORG, ID, ID, '', null)).error).toBe(key)
     expect(spies.logError).toHaveBeenCalledTimes(key === 'generic' ? 1 : 0)
     // Toda chave devolvida tem texto nos dois idiomas.
     for (const messages of [ptBR, ptPT]) {
