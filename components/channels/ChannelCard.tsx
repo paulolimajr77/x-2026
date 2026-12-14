@@ -123,6 +123,7 @@ export function ChannelCard({
   const [renaming, setRenaming] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
   const [accepted, setAccepted] = useState(false)
+  const [disconnecting, setDisconnecting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [warning, setWarning] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -153,8 +154,10 @@ export function ChannelCard({
   const confirmed = () => {
     const what = confirm
     setConfirm(null)
-    if (what === 'whatsappDisconnect') run(() => disconnectChannel(clinic, channel.id))
-    else if (what === 'whatsappPause') run(() => setChannelPaused(clinic, channel.id, true))
+    if (what === 'whatsappDisconnect') {
+      setDisconnecting(true)
+      run(() => disconnectChannel(clinic, channel.id).finally(() => setDisconnecting(false)))
+    } else if (what === 'whatsappPause') run(() => setChannelPaused(clinic, channel.id, true))
     else {
       run(
         () =>
@@ -236,6 +239,12 @@ export function ChannelCard({
             {t(channel.status === 'connected' ? 'connectedSince' : 'changedAt', {
               at: channel.changedAt,
             })}
+          </p>
+        ) : null}
+
+        {disconnecting ? (
+          <p role="status" className="text-sm font-semibold" data-testid="channel-disconnecting">
+            {t('disconnecting')}
           </p>
         ) : null}
 

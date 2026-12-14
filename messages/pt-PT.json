@@ -4389,6 +4389,7 @@
     "failed": "Não conseguimos ligar depois de 3 tentativas.",
     "pauseThis": "Pausar este canal",
     "resume": "Retomar",
+    "disconnecting": "A desligar…",
     "reenable": "Religar",
     "reenableHint": "Religa este número com o mesmo nome e a mesma proteção de envio. Vai pedir para ler o código QR de novo.",
     "reenableLimit": "Limite de {max, plural, one {# número atingido} other {# números atingidos}}. Desligue outro número ou fale com o suporte para aumentar.",

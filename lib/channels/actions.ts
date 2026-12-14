@@ -263,7 +263,7 @@ export async function disconnectChannel(renderedOrgId: string, channelId: string
     // Daqui em diante é melhor esforço: o canal já está desligado no app.
     try {
       const { client, session } = await wahaFor(channel)
-      await client.logout(session).catch(() => {})
+      // O apagar do WAHA já sai da conta e para a sessão; um "logout" antes só atrasa (~6 s).
       await client.deleteSession(session).catch((cause: unknown) => {
         if (!(cause instanceof WahaError && cause.code === 'waha_http_404')) throw cause
       })

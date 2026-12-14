@@ -279,6 +279,58 @@ test('admin religa o número desligado: mesmo canal, QR de novo, conversas manti
   }
 })
 
+test('religar na mesma tela: o cartão sai de "A ligar" sem recarregar', async ({ page }) => {
+  test.setTimeout(240_000)
+  const [channel] = await db<{ external_id: string }>(
+    'select external_id from public.channels where name = $1',
+    [CHANNEL],
+  )
+  // Como o aviso do WAHA: o banco vira "connected" sem o app redesenhar nada.
+  const connect = async () => {
+    await db(
+      "update public.channels set status = 'connected', phone_e164 = '+351910000001' where name = $1",
+      [CHANNEL],
+    )
+    waha.setStatus(channel!.external_id, 'WORKING')
+  }
+  await connect()
+
+  await login(page, 'admin.pt@teste.local')
+  const checked = page.waitForResponse((r) => r.request().method() === 'POST', { timeout: 60_000 })
+  await page.goto(URL_PATH)
+  // A lista confere uma vez o canal ligado: é essa resposta que ficava guardada.
+  await checked
+  const row = page.getByTestId('channel-row').filter({ hasText: CHANNEL })
+
+  // Atrasa a resposta para dar tempo de ver o aviso de "a desligar".
+  await page.route('**/ia/canais', async (route) => {
+    if (route.request().method() === 'POST') await new Promise((done) => setTimeout(done, 1_500))
+    await route.continue()
+  })
+  await row.getByTestId('channel-menu').click()
+  await page.getByTestId('disconnect-action').click()
+  await confirmModal(page)
+    .getByRole('button', { name: /Desconectar|Desligar/ })
+    .click()
+  await expect(row.getByTestId('channel-disconnecting')).toHaveText('A desligar…')
+  await expect(row).toHaveAttribute('data-status', 'disabled', { timeout: 60_000 })
+  await expect(row.getByTestId('channel-disconnecting')).toHaveCount(0)
+  await page.unroute('**/ia/canais')
+
+  await row.getByTestId('reenable-channel').click()
+  const dialog = page.getByTestId('confirm-dialog')
+  await dialog.getByTestId('risk-accept').check()
+  await dialog.getByTestId('confirm-dialog-yes').click()
+  await expect(page.getByTestId('qr-image')).toBeVisible({ timeout: 60_000 })
+  // Na vida real o celular leva um tempo: os redesenhos do "Religar" terminam antes.
+  await page.waitForTimeout(8_000)
+
+  await connect()
+  await page.getByRole('button', { name: 'Concluir' }).click({ timeout: 60_000 })
+  await expect(row).toHaveAttribute('data-status', 'connected', { timeout: 30_000 })
+  await expect(row.getByTestId('channel-phone')).toHaveText('+351 910 000 001')
+})
+
 test('profissional sem permissão recebe 404', async ({ page }) => {
   test.setTimeout(120_000)
   await login(page, 'prof.pt@teste.local')
