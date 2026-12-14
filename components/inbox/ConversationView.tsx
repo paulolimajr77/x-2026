@@ -3,7 +3,7 @@ import { ChevronLeft, Users } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Button } from '@/components/ui/button'
@@ -90,6 +90,24 @@ export function ConversationView({
     setThread((s) => ({ from: s.from, all: mergeThread(s.all, res.messages) }))
     setMore(res.messages.length === INBOX_PAGE)
   }
+
+  // A releitura só traz as mais novas: uma antiga reenviada tem de ser buscada à parte, senão
+  // ficaria "A enviar" para sempre (e uma nova falha não apareceria).
+  const staleQueued = useEffectEvent((page: ThreadMessage[]) =>
+    messages.findLast(
+      (m) => m.direction === 'out' && m.status === 'queued' && !page.some((p) => p.id === m.id),
+    ),
+  )
+  useEffect(() => {
+    const stale = staleQueued(fresh)
+    if (!stale) return
+    const before = new Date(Date.parse(stale.created_at) + 1).toISOString()
+    void loadOlderMessages(clinic, row.id, before)
+      .then((res) => {
+        if (res.ok) setThread((s) => ({ from: s.from, all: mergeThread(s.all, res.messages) }))
+      })
+      .catch(() => {})
+  }, [fresh, clinic, row.id])
 
   const retry = async (messageId: string) => {
     const res = await retryMessage(clinic, messageId).catch(() => null)
