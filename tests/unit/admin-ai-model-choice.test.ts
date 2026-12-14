@@ -37,8 +37,11 @@ beforeEach(() => {
     ],
   })
   spies.rpc.mockReset()
-  spies.rpc.mockImplementation(async (fn: string) => ({
-    data: fn === 'platform_list_ai_prices' ? [{ provider: 'openai', model: 'com-preco' }] : null,
+  spies.rpc.mockImplementation(async (fn: string, args?: Record<string, unknown>) => ({
+    data:
+      fn === 'platform_ai_model_priced'
+        ? args?.p_provider === 'openai' && args.p_model === 'com-preco'
+        : null,
     error: null,
   }))
   vi.mocked(verifyModel).mockReset()

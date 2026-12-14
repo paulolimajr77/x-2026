@@ -87,5 +87,7 @@ export const listPlatformAiClinics = () => rpc<Rows<'platform_ai_clinics'>>('pla
 /** Consumo do mês de UMA clínica (a função devolve sempre uma linha quando a clínica existe). */
 export const getPlatformAiUsage = async (id: string) =>
   (await rpc<Rows<'platform_ai_usage'>>('platform_ai_usage', { p_org: id }))[0]
+export const listAiCatalog = () => rpc<unknown>('ai_catalog_list')
+export const getAiCatalogStatus = () => rpc<Rows<'ai_catalog_status'>>('ai_catalog_status')
 export const listPlatformAiPrices = () =>
   rpc<Rows<'platform_list_ai_prices'>>('platform_list_ai_prices')

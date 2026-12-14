@@ -34,12 +34,14 @@ import {
   getClinic,
   getPlatformAiUsage,
   getClinicUsage,
+  listAiCatalog,
   listMembers,
   listModules,
   listPlatformAiChoices,
   listPlatformAiKeys,
 } from '@/lib/admin/data'
 import { ADMIN_LOCALE } from '@/lib/admin/locale'
+import { catalogsByProvider } from '@/lib/ai/catalog-sync/picker'
 import { AI_CURRENCY_SYMBOL } from '@/lib/ai/currency'
 import { centsToInput } from '@/lib/money'
 
@@ -80,7 +82,7 @@ export default async function ClinicDetailPage({
   const t = await getTranslations({ locale: ADMIN_LOCALE, namespace: 'admin' })
   const clinic = await getClinic(id)
   if (!clinic) notFound()
-  const [modules, members, usage, allowance, channels, aiKeys, aiChoices, aiUsage] =
+  const [modules, members, usage, allowance, channels, aiKeys, aiChoices, aiUsage, aiCatalog] =
     await Promise.all([
       listModules(id),
       listMembers(id),
@@ -90,6 +92,7 @@ export default async function ClinicDetailPage({
       listPlatformAiKeys(id),
       listPlatformAiChoices(id),
       getPlatformAiUsage(id),
+      listAiCatalog(),
     ])
   const enabledModules = new Set(modules.filter((m) => m.enabled).map((m) => m.module_key))
   // A criação pode falhar em mais de um passo (IA e convite): cada um vira um aviso.
@@ -273,7 +276,12 @@ export default async function ClinicDetailPage({
           ai: (
             <IncludedAi
               orgId={id}
-              view={includedAiView(aiKeys, aiChoices, enabledModules)}
+              view={includedAiView(
+                aiKeys,
+                aiChoices,
+                enabledModules,
+                catalogsByProvider(aiCatalog),
+              )}
               allowance={
                 // Uma cota só para a clínica toda, sempre em dólar (a moeda da clínica não entra).
                 <Card className="min-w-0" role="region" aria-labelledby="sec-ai">

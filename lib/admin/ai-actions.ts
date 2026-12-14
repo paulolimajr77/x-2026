@@ -169,11 +169,12 @@ async function checkIncludedModel(
 ): Promise<{ verified: boolean } | { failure: AiActionResult }> {
   const opened = await openIncludedKey(choice.orgId, choice.credentialId)
   if (!opened.key) return { failure: opened.failure }
-  const prices = await db.rpc('platform_list_ai_prices')
-  if (prices.error) return { failure: finish(prices.error, choice.orgId) }
-  const { provider } = opened.key
-  const priced = prices.data?.some((p) => p.provider === provider && p.model === choice.model)
-  if (!priced) return { failure: fail('priceRequired') }
+  const priced = await db.rpc('platform_ai_model_priced', {
+    p_provider: opened.key.provider,
+    p_model: choice.model,
+  })
+  if (priced.error) return { failure: finish(priced.error, choice.orgId) }
+  if (!priced.data) return { failure: fail('priceRequired') }
   if (choice.point && POINTS[choice.point].specialist) return { verified: false }
   const check = await verifyModel(
     { ...opened.key, model: choice.model },

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { isBatchVariant } from '@/lib/ai/catalog-sync/batch-variant'
 import { withLongTier } from '@/lib/ai/catalog-sync/long-tier'
-import { pickerModels, type CatalogModel } from '@/lib/ai/catalog-sync/picker'
+import { catalogsByProvider, pickerModels, type CatalogModel } from '@/lib/ai/catalog-sync/picker'
 import { formatUsdPerMtok } from '@/lib/ai/catalog-sync/price-label'
 import { costMicros, type ModelPrice } from '@/lib/ai/pricing'
 
@@ -259,4 +259,19 @@ describe('o que o seletor de modelo oferece', () => {
     expect(call()).toEqual([fromKey('text-embedding-3-small')])
     expect(ids(call(true))).toEqual(['gpt-5-mini', 'text-embedding-3-small'])
   })
+})
+
+it('só usa o catálogo o provedor com linha sincronizada; só preço manual segue com a chave', () => {
+  const row = (provider: string, model: string, manual: boolean) => ({
+    provider,
+    ...item(model),
+    manual,
+  })
+  const catalogs = catalogsByProvider([
+    row('openai', 'a', false),
+    row('openai', 'b', true),
+    row('deepseek', 'c', true),
+  ])
+  expect(Object.keys(catalogs)).toEqual(['openai'])
+  expect(catalogs.openai).toEqual([item('a'), item('b')])
 })

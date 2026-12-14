@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { listPlatformAiClinics, listPlatformAiPrices } from '@/lib/admin/data'
+import { getAiCatalogStatus, listPlatformAiClinics, listPlatformAiPrices } from '@/lib/admin/data'
 import { requirePlatformAdmin } from '@/lib/admin/guard'
 import { ADMIN_LOCALE } from '@/lib/admin/locale'
 import type { AiProvider } from '@/lib/ai/catalog'
@@ -23,7 +23,17 @@ import { centsToInput } from '@/lib/money'
 // A IA incluída de cada clínica. Não há chave global: cada uma tem a sua, na ficha dela.
 export default async function AdminAiPage() {
   await requirePlatformAdmin()
-  const [clinics, prices] = await Promise.all([listPlatformAiClinics(), listPlatformAiPrices()])
+  const [clinics, prices, catalog] = await Promise.all([
+    listPlatformAiClinics(),
+    listPlatformAiPrices(),
+    getAiCatalogStatus(),
+  ])
+  // ISO do banco: a ordem do texto é a ordem do tempo.
+  const catalogSyncedAt =
+    catalog
+      .map((s) => s.synced_at)
+      .sort()
+      .at(-1) ?? null
   const [t, tAdmin, tAi] = await Promise.all([
     getTranslations({ locale: ADMIN_LOCALE, namespace: 'adminAi' }),
     getTranslations({ locale: ADMIN_LOCALE, namespace: 'admin' }),
@@ -87,7 +97,7 @@ export default async function AdminAiPage() {
           </Table>
         )}
       </Card>
-      <AiPricesCard prices={prices} />
+      <AiPricesCard prices={prices} catalogSyncedAt={catalogSyncedAt} />
     </>
   )
 }

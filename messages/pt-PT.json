@@ -617,7 +617,7 @@
       "aiKeyNotSaved": "Clínica criada, mas a chave da IA incluída não foi guardada: adicione-a em IA incluída, nesta ficha.",
       "aiKeyNotValidated": "A chave da IA incluída foi guardada, mas o teste falhou: teste novamente em IA incluída, nesta ficha.",
       "aiModelNotSaved": "O modelo padrão da IA incluída não ficou definido: escolha-o em IA incluída, nesta ficha.",
-      "aiModelPriceRequired": "O modelo da IA incluída não ficou definido porque não tem preço: registe o preço em IA das clínicas e escolha o modelo nesta ficha."
+      "aiModelPriceRequired": "O modelo da IA incluída não ficou definido porque o preço dele não é conhecido. Escolha outro modelo nesta ficha ou indique um preço manual em IA das clínicas."
     },
     "platform": "Plataforma",
     "operation": "Operação",
@@ -4027,7 +4027,7 @@
     },
     "aiPriceDelete": {
       "title": "Eliminar preço",
-      "text": "O preço de {model} é apagado. A IA incluída com este modelo deixa de responder até haver preço de novo.",
+      "text": "O preço manual de {model} é apagado e volta a aplicar-se o do catálogo. Se o catálogo não tiver este modelo, a IA incluída com ele deixa de responder.",
       "yes": "Eliminar"
     }
   },
@@ -4158,7 +4158,7 @@
       "testLimit": "Demasiados testes numa hora. Tente mais tarde.",
       "encryptionKey": "A cifra das chaves não está disponível no servidor. Fale com o suporte.",
       "generic": "Não foi possível concluir agora. Tente de novo.",
-      "priceRequired": "Este modelo não tem preço registado. Registe o preço em IA das clínicas › Preços dos modelos.",
+      "priceRequired": "O preço deste modelo não é conhecido. Escolha outro modelo ou indique um preço manual em IA das clínicas.",
       "rateLimited": "O fornecedor recusou por limite de utilização. Tente novamente daqui a pouco.",
       "noTools": "O modelo não aceitou ferramentas. Escolha outro modelo.",
       "invalidPrice": "Preço inválido. Use um valor como 2,50.",
@@ -4271,7 +4271,11 @@
       "use": "Usar «{model}»",
       "count": "{shown} de {total} modelos da «{key}».",
       "specialistHint": "A lista mostra só os modelos que servem para esta utilização.",
-      "showAll": "Mostrar todos os modelos"
+      "showAll": "Mostrar todos os modelos",
+      "price": "Entrada {input} · saída {output} por 1 milhão de tokens",
+      "noPrice": "sem preço",
+      "tools": "ferramentas",
+      "catalogCount": "{shown} de {total} modelos do catálogo."
     },
     "keysPage": {
       "title": "Chaves de acesso",
@@ -4317,7 +4321,7 @@
       "bad_request": "pedido recusado pelo fornecedor",
       "unknown": "erro inesperado",
       "key_unreadable": "não foi possível ler a chave",
-      "not_priced": "modelo sem preço registado",
+      "not_priced": "modelo sem preço conhecido",
       "budget_exhausted": "quota do mês esgotada",
       "no_allowance": "sem quota definida"
     },
@@ -4379,9 +4383,9 @@
       "ptNotice": "Para clínica de Portugal, use um fornecedor com contrato de tratamento de dados, sem treino com os dados e, de preferência, com processamento na União Europeia."
     },
     "prices": {
-      "title": "Preços dos modelos",
-      "hint": "Para que serve: a quota da IA incluída e o custo de cada resposta são calculados por estes preços, em US$ por 1 milhão de tokens. Um modelo sem preço não pode ser usado na IA incluída.",
-      "empty": "Nenhum preço registado.",
+      "title": "Preço manual (substitui o do catálogo)",
+      "hint": "Para que serve: o preço de cada modelo já vem do catálogo, atualizado automaticamente, e é com ele que se calculam a quota da IA incluída e o custo de cada resposta. Preencha aqui só para substituir o preço do catálogo ou para um modelo que ele não tem. Valores em US$ por 1 milhão de tokens.",
+      "empty": "Nenhum preço manual: aplicam-se os do catálogo.",
       "input": "Entrada (US$)",
       "output": "Saída (US$)",
       "cached": "Entrada em cache (US$)",
@@ -4390,9 +4394,12 @@
       "longThreshold": "Acima de quantos tokens",
       "longRow": "acima de {tokens}: {input} / {output}",
       "save": "Guardar preço",
-      "delete": "Eliminar"
+      "delete": "Eliminar",
+      "catalog": "Catálogo (entrada / saída)",
+      "catalogUpdated": "Última atualização do catálogo: {date}.",
+      "catalogNever": "O catálogo ainda não foi atualizado."
     },
-    "unpriced": "Sem preço: {models}. A IA incluída não funciona até a plataforma registar o preço em IA das clínicas."
+    "unpriced": "Sem preço: {models}. A IA incluída não responde com um modelo sem preço: escolha outro ou indique um preço manual em IA das clínicas."
   },
   "whatsappChannels": {
     "breadcrumb": "Atendimento / Canais",

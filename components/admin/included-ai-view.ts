@@ -7,6 +7,7 @@ import {
   type UseView,
 } from '@/components/settings/ai/view'
 import type { AiProvider } from '@/lib/ai/catalog'
+import type { CatalogModel } from '@/lib/ai/catalog-sync/picker'
 import { decidePoint, usesByCredential } from '@/lib/ai/choice'
 import { AI_POINTS, POINTS } from '@/lib/ai/points'
 import type { Database } from '@/lib/supabase/types'
@@ -27,6 +28,7 @@ export function includedAiView(
   credentials: Rows<'platform_ai_credentials_of'>,
   choices: Rows<'platform_ai_choices_of'>,
   enabledModules: ReadonlySet<string>,
+  catalogs: Partial<Record<string, CatalogModel[]>> = {},
 ): IncludedAiView {
   // Uso nulo = o padrão (os tipos gerados não sabem que a coluna aceita nulo).
   const standard = choices.find((c) => !c.point)
@@ -96,6 +98,7 @@ export function includedAiView(
       provider: c.provider as AiProvider,
       models: c.models_available ?? [],
       enabled: c.enabled,
+      catalog: catalogs[c.provider],
     })),
     uses,
     orgDefault: standard ? { credentialId: standard.credential_id, model: standard.model } : null,

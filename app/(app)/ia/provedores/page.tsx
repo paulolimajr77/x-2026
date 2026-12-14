@@ -6,6 +6,7 @@ import type { UseView } from '@/components/settings/ai/view'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import type { AiProvider } from '@/lib/ai/catalog'
 import { decidePoint, type AiOrigin, type AiSource } from '@/lib/ai/choice'
+import { catalogsByProvider } from '@/lib/ai/catalog-sync/picker'
 import { AI_MODULES } from '@/lib/ai/currency'
 import { AI_POINTS } from '@/lib/ai/points'
 import { getActiveOrg, getMyPermissions, hasModule } from '@/lib/auth/guards'
@@ -24,7 +25,7 @@ export default async function AiProvidersPage() {
   if (!grants.has('ai_channels.agents_view') || !modules.includes(true)) notFound()
 
   const db = await createSupabaseServerClient()
-  const [isAdmin, overview, credentials, included, orgDefault] = await Promise.all([
+  const [isAdmin, overview, credentials, included, orgDefault, catalog] = await Promise.all([
     isClinicAdmin(db, org.id),
     db.rpc('ai_point_overview', { p_org: org.id }),
     db.rpc('ai_selectable_credentials', { p_org: org.id }),
@@ -34,8 +35,10 @@ export default async function AiProvidersPage() {
       .select('credential_id, model')
       .eq('organization_id', org.id)
       .maybeSingle(),
+    db.rpc('ai_catalog_list'),
   ])
-  const failed = overview.error ?? credentials.error ?? included.error ?? orgDefault.error
+  const failed =
+    overview.error ?? credentials.error ?? included.error ?? orgDefault.error ?? catalog.error
   if (failed || !overview.data || !credentials.data || !included.data) {
     throw new Error(`IA: falha ao ler os provedores: ${failed?.message}`)
   }
@@ -44,6 +47,7 @@ export default async function AiProvidersPage() {
   const usage = seesUsage ? await db.rpc('ai_budget_status', { p_org: org.id }) : null
   if (usage?.error) throw new Error(`IA: falha ao ler o consumo: ${usage.error.message}`)
   const t = await getTranslations('aiSettings')
+  const catalogs = catalogsByProvider(catalog.data)
 
   const ownKeysFirst = included.data[0]?.own_keys_first ?? false
   const uses = AI_POINTS.map((point): UseView => {
@@ -92,6 +96,7 @@ export default async function AiProvidersPage() {
             provider: c.provider as AiProvider,
             models: c.models_available ?? [],
             enabled: c.enabled,
+            catalog: catalogs[c.provider],
           }))}
           included={{
             provider: (included.data[0]?.provider as AiProvider | null) ?? null,

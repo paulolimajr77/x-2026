@@ -1,13 +1,16 @@
 'use client'
-// Lista de modelos com busca (os que a chave libera). Só o provedor próprio aceita digitar.
+// Lista de modelos com busca: o catálogo do provedor (com preços) ou os que a chave libera. Só o
+// provedor próprio aceita digitar.
 import { CheckIcon, ChevronsUpDownIcon } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { isModelId } from '@/lib/ai/catalog'
-import { filterModels, POINTS, type AiPoint } from '@/lib/ai/points'
+import { pickerModels, usesCatalog } from '@/lib/ai/catalog-sync/picker'
+import { formatUsdPerMtok } from '@/lib/ai/catalog-sync/price-label'
+import { POINTS, type AiPoint } from '@/lib/ai/points'
 import type { CredentialOption } from './view'
 
 export function ModelPicker({
@@ -28,14 +31,21 @@ export function ModelPicker({
   testId: string
 }) {
   const t = useTranslations('aiSettings.picker')
+  const locale = useLocale()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [all, setAll] = useState(false)
   const specialist = Boolean(point && POINTS[point].specialist)
   const models = credential?.models ?? []
-  const usable = point && !all ? filterModels(point, models) : models
+  const provider = credential?.provider ?? ''
+  const catalog = credential?.catalog ?? []
+  const priced = usesCatalog(provider, point, catalog)
+  const usable = pickerModels({ provider, point, catalog, keyModels: models, showAll: all })
   const typed = query.trim()
-  const shown = usable.filter((m) => m.toLowerCase().includes(typed.toLowerCase()))
+  const wanted = typed.toLowerCase()
+  const shown = usable.filter(
+    (m) => m.model.toLowerCase().includes(wanted) || m.name.toLowerCase().includes(wanted),
+  )
   const canType = credential?.provider === 'custom' && isModelId(typed) && !models.includes(typed)
 
   const pick = (model: string) => {
@@ -82,7 +92,7 @@ export function ModelPicker({
               {t('use', { model: typed })}
             </button>
           ) : null}
-          {shown.map((model) => (
+          {shown.map(({ model, name, input, output, tools }) => (
             <button
               key={model}
               type="button"
@@ -91,13 +101,36 @@ export function ModelPicker({
               onClick={() => pick(model)}
               className="flex min-h-10 flex-none items-center justify-between gap-2 rounded-lg px-2.5 text-left break-all hover:bg-muted max-desk:min-h-11 aria-selected:bg-primary-soft aria-selected:font-bold aria-selected:text-primary-ink"
             >
-              {model}
-              {model === value ? <CheckIcon aria-hidden="true" className="size-4" /> : null}
+              {priced ? (
+                <span className="flex min-w-0 flex-col py-1">
+                  <span>{name}</span>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {input === null || output === null
+                      ? t('noPrice')
+                      : t('price', {
+                          input: formatUsdPerMtok(input, locale) ?? '',
+                          output: formatUsdPerMtok(output, locale) ?? '',
+                        })}
+                    {tools ? ` · ${t('tools')}` : null}
+                  </span>
+                </span>
+              ) : (
+                model
+              )}
+              {model === value ? (
+                <CheckIcon aria-hidden="true" className="size-4 flex-none" />
+              ) : null}
             </button>
           ))}
         </div>
         <p className="px-2.5 text-xs text-muted-foreground">
-          {t('count', { shown: shown.length, total: models.length, key: credential?.label ?? '' })}
+          {priced
+            ? t('catalogCount', { shown: shown.length, total: usable.length })
+            : t('count', {
+                shown: shown.length,
+                total: models.length,
+                key: credential?.label ?? '',
+              })}
         </p>
         {specialist ? (
           <div className="flex flex-col gap-1.5 border-t pt-2">

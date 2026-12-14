@@ -1,4 +1,5 @@
 // Regras de apresentação das telas de IA da clínica (puro: serve às páginas e aos componentes).
+import type { CatalogModel } from '@/lib/ai/catalog-sync/picker'
 import { AI_PROVIDER_COUNTRY, type AiProvider } from '@/lib/ai/catalog'
 import type { AiSource, OriginLabel } from '@/lib/ai/choice'
 import { POINTS, type AiPoint } from '@/lib/ai/points'
@@ -21,6 +22,8 @@ export type CredentialOption = {
   provider: AiProvider
   models: string[]
   enabled: boolean
+  /** Catálogo do provedor da chave; ausente = a lista é a da chave. */
+  catalog?: CatalogModel[]
 }
 
 /** O uso segue o modelo padrão da clínica (especialista nunca segue). */

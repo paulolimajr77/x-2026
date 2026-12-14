@@ -357,7 +357,7 @@ describe('ações da plataforma (IA incluída)', () => {
       platform.setPlatformAiChoice(ORG, null, form({ point, credentialId, model }))
     // Desde a 2.7 escolher pede preço cadastrado e uma chamada de verificação.
     stored(KEY, includedKeyContext(ORG, CRED))
-    replies.platform_list_ai_prices = { data: [{ provider: 'openai', model: 'modelo-a' }] }
+    replies.platform_ai_model_priced = { data: true }
     await choose('', CRED, 'modelo-a')
     expect(argsOf('platform_set_ai_choice')).toEqual({
       p_org: ORG,
