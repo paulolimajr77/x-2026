@@ -3564,7 +3564,7 @@ export type Database = {
         Returns: string
       }
       mark_conversation_read: {
-        Args: { p_conversation_id: string; p_org: string }
+        Args: { p_conversation_id: string; p_org: string; p_seen?: string }
         Returns: undefined
       }
       mark_entry_paid: {

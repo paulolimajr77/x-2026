@@ -24,6 +24,7 @@ import type { SideCandidate, SideData } from '@/lib/inbox/read'
 import type { InboxRow } from '@/lib/inbox/types'
 import { formatPhone } from '@/lib/patients/phone'
 import type { Insurance, LeadChannel, PatientLabel } from '@/lib/patients/schema'
+import { useInboxReload } from './InboxShell'
 
 /** O que o "Cadastrar paciente" precisa; null = quem vê não cadastra. */
 export type RegisterData = {
@@ -57,6 +58,12 @@ export function PatientSideCard({
   const locale = useLocale()
   const clinic = useRenderedClinic()
   const router = useRouter()
+  const reloadList = useInboxReload()
+  // Cadastro e vínculo não "tocam" a conversa: a lista tem de ser relida por aqui.
+  const changed = () => {
+    reloadList()
+    router.refresh()
+  }
   // O cartão existe duas vezes (coluna e painel): o rótulo aponta para o próprio campo.
   const subjectField = useId()
   const [error, setError] = useState<string | null>(null)
@@ -72,7 +79,7 @@ export function PatientSideCard({
     const res = await action.catch((): ContactActionResult => ({ ok: false, error: 'generic' }))
     setError(res.ok ? null : (res.error ?? 'generic'))
     if (!res.ok) return false
-    router.refresh()
+    changed()
     return true
   }
 
@@ -214,9 +221,13 @@ export function PatientSideCard({
       {registering && register ? (
         <PatientForm
           {...register}
-          initialValues={{ phone: phone ?? '', full_name: row.display_name ?? '' }}
+          // Em E.164: no formato nacional, o cadastro releria o número com o país da clínica.
+          initialValues={{
+            phone: row.address_kind === 'phone' ? row.address : '',
+            full_name: row.display_name ?? '',
+          }}
           onClose={() => setRegistering(false)}
-          onCreated={() => router.refresh()}
+          onCreated={changed}
         />
       ) : null}
     </div>

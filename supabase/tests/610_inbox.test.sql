@@ -4,7 +4,7 @@
 -- Cobre: isolamento entre duas clínicas em TODAS as funções, quem só lê não responde, nome de
 -- paciente só para quem o pode ver, filtros, busca, idempotência, fila. Tudo em begin/rollback.
 begin;
-select plan(63);
+select plan(70);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6100000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-610-a', 'BR', 'BRL', 'pt-BR',
@@ -200,6 +200,17 @@ select is(pg_temp.code($$ select * from public.inbox_thread(pg_temp.b(), pg_temp
 select is(pg_temp.code($$ select public.reply_in_conversation(pg_temp.b(), pg_temp.id('11'), 'oi', 'k') $$),
   '22023:conversation_not_found', 'responder conversa de A como B: não existe');
 select is(pg_temp.names(pg_temp.b(), 'all', 'ines'), 'Inês Outra', 'busca de B não acha A');
+select is((select count(*)::int from public.inbox_changes(pg_temp.b(), now() - interval '1 hour')
+  where conversation_id in (pg_temp.id('11'), pg_temp.id('12'), pg_temp.id('13'), pg_temp.id('14'))),
+  0, 'mudanças de B não trazem conversa de A');
+select is((select count(*)::int from public.inbox_conversation(pg_temp.b(), pg_temp.id('11'))), 0,
+  'cabeçalho de conversa de A pedido como B: vazio');
+select is(pg_temp.code($$ select public.mark_conversation_read(pg_temp.b(), pg_temp.id('11')) $$), 'ok',
+  'B marcar lida com id de A não dá erro');
+reset role;
+select is((select unread_count from public.conversations where id = pg_temp.id('11')), 2,
+  'e não zera a conversa de A');
+set local role authenticated;
 select pg_temp.act_as('05');
 select is(pg_temp.code($$ select * from public.inbox_list(pg_temp.a(), 'all', null, null, null, 50) $$),
   '42501:forbidden', 'sem conversations_view não lista');
@@ -281,7 +292,22 @@ select pg_temp.act_as('01');
 select is(pg_temp.code($$ select public.retry_message(pg_temp.a(), (select id from sent)) $$),
   'P0001:not_retryable', 'resposta do provedor se perdeu: pode ter chegado, não se reenvia');
 reset role;
-update public.messages set error_code = 'send_failed' where id = (select id from sent);
+-- Texto em parágrafos sai em várias bolhas: o erro do provedor é só da última.
+insert into public.messages (id, organization_id, conversation_id, direction, author_kind,
+  message_text, status, error_code) values (pg_temp.id('e3'), pg_temp.a(), pg_temp.id('12'), 'out',
+  'user', E'Olá!\n\nAté já.', 'failed', 'provider_error');
+set local role authenticated;
+select pg_temp.act_as('01');
+select is(pg_temp.code($$ select public.retry_message(pg_temp.a(), pg_temp.id('e3')) $$),
+  'P0001:not_retryable', 'várias bolhas com erro do provedor: as primeiras já chegaram');
+reset role;
+select pg_temp.act_as('04');
+update public.messages set error_code = 'send_failed'
+ where id = (select id from sent);
+set local role authenticated;
+select is(pg_temp.code($$ select public.retry_message(pg_temp.b(), (select id from sent)) $$),
+  'P0001:not_retryable', 'B não reenvia mensagem de A pelo id');
+reset role;
 set local role authenticated;
 select pg_temp.act_as('01');
 select is(pg_temp.code($$ select public.retry_message(pg_temp.a(), (select id from sent)) $$), 'ok',
@@ -297,8 +323,11 @@ select is((select count(*)::int from app.jobs where organization_id = pg_temp.a(
 set local role authenticated;
 select pg_temp.act_as('01');
 select is(public.inbox_badge(pg_temp.a()), 2, 'selo: abertas com não lidas (11 e 13)');
-select is(pg_temp.code($$ select public.mark_conversation_read(pg_temp.a(), pg_temp.id('11')) $$),
-  'ok', 'marca lida');
+-- Chegou mensagem depois da última que a tela mostrou: continua não lida.
+select public.mark_conversation_read(pg_temp.a(), pg_temp.id('11'), now() - interval '90 seconds');
+select is(public.inbox_badge(pg_temp.a()), 2, 'mensagem que a tela não mostrou não vira lida');
+select is(pg_temp.code($$ select public.mark_conversation_read(pg_temp.a(), pg_temp.id('11'), now()) $$),
+  'ok', 'marca lida até a mais nova exibida');
 select is(public.inbox_badge(pg_temp.a()), 1, 'selo diminui');
 select ok((select conversation_id from public.inbox_changes(pg_temp.a(), now() - interval '1 hour')
   where conversation_id = pg_temp.id('11')) is not null, 'mudança aparece');

@@ -49,6 +49,28 @@ export function mergeThread<T extends { id: string; created_at: string }>(
   )
 }
 
+/**
+ * Página mais nova cheia e sem nada em comum com a tela = há um buraco no meio (aba parada por
+ * muito tempo): recomeça dela, e "Carregar antigas" volta a alcançar o resto.
+ */
+export function mergeNewest<T extends { id: string; created_at: string }>(
+  current: T[],
+  fresh: T[],
+  size: number,
+): { all: T[]; reset: boolean } {
+  const known = new Set(current.map((m) => m.id))
+  const reset = current.length > 0 && fresh.length === size && !fresh.some((m) => known.has(m.id))
+  return { all: mergeThread(reset ? [] : current, fresh), reset }
+}
+
+/** Parte pode já ter chegado ao paciente: não se oferece repetir (retry_message recusa igual). */
+export function maybeSent(errorCode: string | null, text: string | null): boolean {
+  if (['partial_send', 'send_interrupted', 'send_unconfirmed'].includes(errorCode ?? ''))
+    return true
+  // Parágrafos saem em várias bolhas, e o erro do provedor é só o da última.
+  return errorCode === 'provider_error' && /\n\s*\n/.test(text ?? '')
+}
+
 const MEDIA = ['image', 'audio', 'video', 'document', 'sticker', 'location', 'contact', 'other']
 
 /** Chave de inbox.media.* do tipo de mídia; null quando é só texto. */

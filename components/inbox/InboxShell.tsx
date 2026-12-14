@@ -3,7 +3,7 @@
 // pergunta o que mudou; havendo novidade, relê a lista e a conversa aberta.
 import { useRouter, useSelectedLayoutSegment } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { loadInbox, pollInbox } from '@/lib/inbox/actions'
 import { loadPages } from '@/lib/inbox/merge'
@@ -21,6 +21,11 @@ const POLL_MS = 5000
 const SEARCH_MS = 300
 // A pergunta seguinte recua um pouco: o que foi gravado durante a anterior não se perde.
 const OVERLAP_MS = 10_000
+
+const ReloadList = createContext<() => void>(() => {})
+
+/** Para quem muda o que a lista mostra sem chegar mensagem (ex.: cadastrar o paciente). */
+export const useInboxReload = () => useContext(ReloadList)
 
 export function InboxShell({
   initialRows,
@@ -90,6 +95,11 @@ export function InboxShell({
       return true
     },
     [clinic],
+  )
+
+  const reloadShown = useCallback(
+    () => void reload(Math.max(shown.current, 1)).catch(() => setError('generic')),
+    [reload],
   )
 
   const typed = useRef(false)
@@ -172,7 +182,9 @@ export function InboxShell({
             onMore={more ? loadMore : null}
           />
         </div>
-        <div className={cn('flex min-w-0 flex-1', !open && 'max-tab:hidden')}>{children}</div>
+        <div className={cn('flex min-w-0 flex-1', !open && 'max-tab:hidden')}>
+          <ReloadList value={reloadShown}>{children}</ReloadList>
+        </div>
       </div>
     </main>
   )

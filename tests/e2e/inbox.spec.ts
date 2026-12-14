@@ -40,7 +40,8 @@ const SESSION = `e2e24_${RUN}`
 const API_KEY = 'chave-ok-waha-caixa-24'
 // A mesma chave FALSA do playwright.config.ts (32 bytes).
 const APP_KEY = Buffer.from('teste-e2e-chave-falsa-32-bytes!!')
-const PHONE = { maria: '+351910055101', unknown: '+351910055102' }
+// O desconhecido é de outro país que o da clínica: o cadastro não pode reler o número como local.
+const PHONE = { maria: '+351910055101', unknown: '+34612055102' }
 const MARIA = randomUUID()
 const PEDRO = randomUUID()
 
@@ -236,7 +237,7 @@ test('número sem cadastro vira paciente pela conversa', async ({ page }) => {
   }).toPass()
   const panel = page.getByTestId('side-panel')
   await expect(panel.locator('input[name="full_name"]')).toHaveValue('Joana WhatsApp')
-  await expect(panel.locator('input[name="phone"]')).toHaveValue(/910 ?055 ?102/)
+  await expect(panel.locator('input[name="phone"]')).toHaveValue(PHONE.unknown)
   await panel.locator('input[name="full_name"]').fill('Joana Silva')
   await panel.locator('button[type="submit"]').click()
   await expect(card.getByRole('link', { name: t.card.openRecord })).toBeVisible({ timeout: 60_000 })
@@ -245,6 +246,9 @@ test('número sem cadastro vira paciente pela conversa', async ({ page }) => {
     [A.orgId, PHONE.unknown],
   )
   expect(rows).toHaveLength(1)
+  // A lista acompanha o cadastro, sem esperar mensagem nova.
+  await expect(item(page, 'Joana Silva')).toBeVisible({ timeout: 60_000 })
+  await expect(item(page, 'Joana Silva')).not.toContainText(t.noPatient)
 })
 
 test('canal fora do ar: "Não enviada", e "Tentar de novo" envia quando volta', async ({ page }) => {
@@ -261,8 +265,10 @@ test('canal fora do ar: "Não enviada", e "Tentar de novo" envia quando volta', 
   const failed = bubble(page, 'Mensagem com o canal fora')
   await expect(failed).toContainText(t.status.failed, { timeout: 60_000 })
   await db("update public.channels set status = 'connected' where id = $1", [CHANNEL_ID])
-  await failed.getByRole('button', { name: t.retry }).click()
+  // Duplo clique: um envio só, e nenhum aviso de erro pelo segundo.
+  await failed.getByRole('button', { name: t.retry }).dblclick()
   await expect(failed).toContainText(t.status.sent, { timeout: 60_000 })
+  await expect(page.getByRole('alert').filter({ hasText: t.errors.notRetryable })).toHaveCount(0)
   expect(waha.sentTexts().map((s) => s.text)).toContain('Mensagem com o canal fora')
 })
 

@@ -364,13 +364,16 @@ begin
      or not app.has_permission(p_org, 'ai_channels.conversations_reply') then
     raise exception using errcode = '42501', message = 'forbidden';
   end if;
-  select m.conversation_id, m.direction, m.author_kind, m.status, m.error_code into v
+  select m.conversation_id, m.direction, m.author_kind, m.status, m.error_code, m.message_text
+    into v
     from public.messages m
    where m.id = p_message_id and m.organization_id = p_org
      for update;
   if not found or v.direction <> 'out' or v.author_kind <> 'user' or v.status <> 'failed'
      -- Parte já chegou (ou pode ter chegado) ao paciente: não se repete.
-     or v.error_code in ('partial_send', 'send_interrupted', 'send_unconfirmed') then
+     or v.error_code in ('partial_send', 'send_interrupted', 'send_unconfirmed')
+     -- Texto em parágrafos sai em várias bolhas e o erro do provedor é só o da última.
+     or (v.error_code = 'provider_error' and v.message_text ~ '\n\s*\n') then
     raise exception using errcode = 'P0001', message = 'not_retryable';
   end if;
   if exists (select 1 from public.conversations cv
@@ -393,7 +396,12 @@ begin
 end;
 $$;
 
-create function public.mark_conversation_read(p_org uuid, p_conversation_id uuid)
+-- p_seen = horário da mensagem mais nova que a tela mostrou.
+create function public.mark_conversation_read(
+  p_org uuid,
+  p_conversation_id uuid,
+  p_seen timestamptz default null
+)
 returns void
 language plpgsql
 security definer
@@ -404,8 +412,15 @@ begin
      or not app.has_permission(p_org, 'ai_channels.conversations_view') then
     raise exception using errcode = '42501', message = 'forbidden';
   end if;
+  -- Trava antes de olhar as mensagens: a que está chegando agora é esperada e vista.
+  perform 1 from public.conversations v
+    where v.id = p_conversation_id and v.organization_id = p_org for update;
   update public.conversations v set unread_count = 0
-   where v.id = p_conversation_id and v.organization_id = p_org and v.unread_count > 0;
+   where v.id = p_conversation_id and v.organization_id = p_org and v.unread_count > 0
+     and (p_seen is null or not exists (
+           select 1 from public.messages m
+            where m.organization_id = p_org and m.conversation_id = v.id
+              and m.direction = 'in' and m.created_at > p_seen));
 end;
 $$;
 
@@ -437,7 +452,7 @@ begin
     'public.inbox_changes(uuid, timestamptz)',
     'public.inbox_thread(uuid, uuid, timestamptz, integer)',
     'public.reply_in_conversation(uuid, uuid, text, text)', 'public.retry_message(uuid, uuid)',
-    'public.mark_conversation_read(uuid, uuid)', 'public.inbox_badge(uuid)']
+    'public.mark_conversation_read(uuid, uuid, timestamptz)', 'public.inbox_badge(uuid)']
   loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f);
     execute format('grant execute on function %s to authenticated', f);

@@ -146,13 +146,18 @@ export async function retryMessage(renderedOrgId: string, messageId: string): Pr
 export async function markConversationRead(
   renderedOrgId: string,
   conversationId: string,
+  seen: string | null = null,
 ): Promise<InboxResult> {
-  const input = id.safeParse(conversationId)
-  return asClinic(renderedOrgId, VIEW, input, async (conversation, db, org) => {
+  const input = z.object({ conversation: id, seen: instant }).safeParse({
+    conversation: conversationId,
+    seen,
+  })
+  return asClinic(renderedOrgId, VIEW, input, async (data, db, org) => {
     check(
       await db.rpc('mark_conversation_read', {
         p_org: org.id,
-        p_conversation_id: conversation,
+        p_conversation_id: data.conversation,
+        p_seen: data.seen ?? undefined,
       }),
     )
     return {}

@@ -9,7 +9,7 @@ import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Button } from '@/components/ui/button'
 import { formatInstant, todayIn } from '@/lib/dates'
 import { loadOlderMessages, markConversationRead, retryMessage } from '@/lib/inbox/actions'
-import { mergeThread } from '@/lib/inbox/merge'
+import { mergeNewest, mergeThread } from '@/lib/inbox/merge'
 import { INBOX_PAGE, type InboxRow, type ThreadMessage } from '@/lib/inbox/types'
 import { Composer } from './Composer'
 import { MessageBubble } from './MessageBubble'
@@ -37,9 +37,13 @@ export function ConversationView({
   const clinic = useRenderedClinic()
   const router = useRouter()
   const [thread, setThread] = useState(() => ({ from: fresh, all: mergeThread([], fresh) }))
-  if (thread.from !== fresh) setThread({ from: fresh, all: mergeThread(thread.all, fresh) })
-  const messages = thread.all
   const [more, setMore] = useState(fresh.length === INBOX_PAGE)
+  if (thread.from !== fresh) {
+    const next = mergeNewest(thread.all, fresh, INBOX_PAGE)
+    setThread({ from: fresh, all: next.all })
+    if (next.reset) setMore(true)
+  }
+  const messages = thread.all
   const [card, setCard] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -56,6 +60,8 @@ export function ConversationView({
   }, [messages])
 
   const unread = row.unread_count
+  // Lida só até a última mensagem que a tela mostrou.
+  const seen = messages.at(-1)?.created_at ?? null
   useEffect(() => {
     if (unread === 0) return
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -63,7 +69,7 @@ export function ConversationView({
       clearTimeout(timer)
       if (document.hidden) return
       timer = setTimeout(async () => {
-        const res = await markConversationRead(clinic, row.id)
+        const res = await markConversationRead(clinic, row.id, seen)
         if (res.ok) router.refresh()
       }, READ_AFTER_MS)
     }
@@ -73,7 +79,7 @@ export function ConversationView({
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', schedule)
     }
-  }, [unread, row.id, clinic, router])
+  }, [unread, seen, row.id, clinic, router])
 
   const older = async () => {
     const res = await loadOlderMessages(clinic, row.id, messages[0].created_at).catch(() => null)
@@ -87,10 +93,13 @@ export function ConversationView({
 
   const retry = async (messageId: string) => {
     const res = await retryMessage(clinic, messageId).catch(() => null)
-    if (!res) return setError('generic')
-    if (!res.ok) return setError(res.error)
+    if (!res?.ok) {
+      setError(res ? res.error : 'generic')
+      return false
+    }
     setError(null)
     router.refresh()
+    return true
   }
 
   const today = todayIn(timezone)

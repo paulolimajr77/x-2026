@@ -2,7 +2,14 @@
 // lib/inbox/atualizacao-da-lista.ts do Deskcomm: reordena quem recebeu mensagem, tira quem saiu do
 // filtro, não some com o que continua nele).
 import { describe, expect, it } from 'vitest'
-import { loadPages, mediaLabelKey, mergeThread, pickFocus } from '@/lib/inbox/merge'
+import {
+  loadPages,
+  maybeSent,
+  mediaLabelKey,
+  mergeNewest,
+  mergeThread,
+  pickFocus,
+} from '@/lib/inbox/merge'
 
 const rows = (from: number, to: number) =>
   Array.from({ length: to - from }, (_, i) => ({
@@ -80,5 +87,38 @@ describe('mediaLabelKey', () => {
     expect(mediaLabelKey(null)).toBeNull()
     expect(mediaLabelKey('audio')).toBe('media.audio')
     expect(mediaLabelKey('algo-novo')).toBe('media.other')
+  })
+})
+
+describe('mergeNewest', () => {
+  const msgs = (from: number, to: number) =>
+    Array.from({ length: to - from }, (_, i) => ({
+      id: `m${from + i}`,
+      created_at: new Date(Date.UTC(2026, 11, 14) + (from + i) * 1000).toISOString(),
+    }))
+
+  it('página cheia sem nada em comum recomeça dela, sem buraco no meio', () => {
+    expect(mergeNewest(msgs(0, 3), msgs(10, 13), 3)).toEqual({ all: msgs(10, 13), reset: true })
+  })
+
+  it('com mensagem em comum, ou página incompleta, mantém as antigas', () => {
+    expect(mergeNewest(msgs(0, 3), msgs(2, 5), 3)).toEqual({ all: msgs(0, 5), reset: false })
+    expect(mergeNewest(msgs(0, 3), msgs(10, 12), 3).reset).toBe(false)
+    expect(mergeNewest([], msgs(0, 3), 3).reset).toBe(false)
+  })
+})
+
+describe('maybeSent', () => {
+  it('parte pode ter chegado: não se oferece repetir', () => {
+    for (const code of ['partial_send', 'send_interrupted', 'send_unconfirmed']) {
+      expect(maybeSent(code, 'oi')).toBe(true)
+    }
+    expect(maybeSent('provider_error', 'Olá!\n \nAté já.')).toBe(true)
+  })
+
+  it('uma bolha só, ou falha antes de sair, pode repetir', () => {
+    expect(maybeSent('provider_error', 'Olá!\nAté já.')).toBe(false)
+    expect(maybeSent('provider_error', null)).toBe(false)
+    expect(maybeSent('send_failed', 'a\n\nb')).toBe(false)
   })
 })

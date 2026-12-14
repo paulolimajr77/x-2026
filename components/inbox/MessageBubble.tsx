@@ -1,9 +1,10 @@
 'use client'
 import { TriangleAlert } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { formatInstant } from '@/lib/dates'
-import { mediaLabelKey } from '@/lib/inbox/merge'
+import { maybeSent, mediaLabelKey } from '@/lib/inbox/merge'
 import type { ThreadMessage } from '@/lib/inbox/types'
 import { cn } from '@/lib/utils'
 
@@ -17,11 +18,13 @@ export function MessageBubble({
   message: ThreadMessage
   contactName: string
   timezone: string
-  /** null = quem vê não responde. */
-  onRetry: ((id: string) => void) | null
+  /** null = quem vê não responde. false = não foi: o botão volta. */
+  onRetry: ((id: string) => Promise<boolean>) | null
 }) {
   const t = useTranslations('inbox')
   const locale = useLocale()
+  // Preso até a mensagem vir de novo do servidor: o segundo clique daria um erro falso.
+  const [retried, setRetried] = useState<ThreadMessage | null>(null)
   const out = message.direction === 'out'
   const failed = out && message.status === 'failed'
   const ai = message.author_kind === 'agent'
@@ -34,10 +37,6 @@ export function MessageBubble({
         ? message.author_name || t('team')
         : t('automation')
   const status = `status.${message.status}`
-  // Parte pode já ter chegado ao paciente: repetir mandaria duas vezes (o banco também recusa).
-  const maybeSent = ['partial_send', 'send_interrupted', 'send_unconfirmed'].includes(
-    message.error_code,
-  )
 
   return (
     <li className={cn('flex', out && 'justify-end')} data-testid="message">
@@ -74,10 +73,19 @@ export function MessageBubble({
               <TriangleAlert aria-hidden="true" className="size-3.5" />
               {t('status.failed')}
             </span>
-            {maybeSent ? (
+            {maybeSent(message.error_code, message.message_text) ? (
               <span className="basis-full text-right">{t('maybeSent')}</span>
             ) : onRetry && message.author_kind === 'user' ? (
-              <Button type="button" variant="outline" size="sm" onClick={() => onRetry(message.id)}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={retried === message}
+                onClick={async () => {
+                  setRetried(message)
+                  if (!(await onRetry(message.id))) setRetried(null)
+                }}
+              >
                 {t('retry')}
               </Button>
             ) : null}
