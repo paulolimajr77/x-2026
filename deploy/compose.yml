@@ -172,15 +172,13 @@ services:
     container_name: clinic-ai-worker
     restart: unless-stopped
     depends_on:
-      db: { condition: service_healthy }
       rest: { condition: service_started }
     environment:
       NEXT_PUBLIC_SUPABASE_URL: ${SITE_URL}
       SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
-      # Aviso de job novo (LISTEN) pede conexão direta. `authenticator` é o login que o REST já usa,
-      # sem permissão própria.
-      WORKER_DATABASE_URL: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres
+      # Sem WORKER_DATABASE_URL de propósito: nenhuma senha do banco entra no worker (a que existe é
+      # a do superusuário). Ele olha a fila a cada 2 s.
     extra_hosts:
       - '${APP_DOMAIN}:host-gateway'
     # Ao desligar, o worker termina o que está em curso (até 90 s).

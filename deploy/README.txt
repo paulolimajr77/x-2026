@@ -88,8 +88,10 @@ WORKER DA FILA (clinic-ai-worker, tarefa 2.8)
   Sem ele no ar, as mensagens ficam "na fila" e saem quando ele voltar.
 - Variáveis (todas já no compose.yml, a partir do .env; nenhum segredo novo):
   NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, APP_ENCRYPTION_KEY (a mesma do app: decifra a
-  chave do servidor WAHA), WORKER_DATABASE_URL (conexão direta para o LISTEN; sem ela o worker só
-  olha a fila a cada 30 s).
+  chave do servidor WAHA).
+  WORKER_DATABASE_URL (opcional, fora do compose.yml): conexão direta para o aviso imediato (LISTEN).
+  Sem ela o worker olha a fila a cada 2 s. NÃO use a senha do POSTGRES_PASSWORD (é a do
+  superusuário): se um dia for preciso, crie um login só para isso, sem permissão nenhuma.
   Opcionais: WORKER_CONCURRENCY (padrão 4), WORKER_KINDS (ex.: send_message),
   WORKER_HEALTH_PORT (padrão 8081).
 - Publicar (depois do ./apply-migrations.sh):
@@ -98,5 +100,5 @@ WORKER DA FILA (clinic-ai-worker, tarefa 2.8)
 - Conferir:
      docker inspect -f '{{.State.Health.Status}}' clinic-ai-worker          (healthy)
      docker exec clinic-ai-worker node -e "fetch('http://127.0.0.1:8081/healthz').then(r=>r.text()).then(console.log)"
-     docker logs --tail 20 clinic-ai-worker          ("listening" e "started"; sem "claim_failed")
+     docker logs --tail 20 clinic-ai-worker          ("listen_disabled" e "started"; sem "claim_failed")
 - Voltar atrás: docker compose ... stop worker  (a fila espera; nada se perde).

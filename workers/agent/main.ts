@@ -8,6 +8,7 @@ import { createAgentTurnHandler } from './handlers/agent-turn-stub'
 import { createSendMessageHandler } from './handlers/send-message'
 import { createHealth } from './health'
 import { runWorker } from './loop'
+import { createWaker } from './wake'
 
 // Menos que o stop_grace_period do compose: sair antes de o Docker matar.
 const SHUTDOWN_MS = 90_000
@@ -24,49 +25,30 @@ const handlers = [createAgentTurnHandler(deps), createSendMessageHandler(deps)].
 const controller = new AbortController()
 const health = createHealth({ now: Date.now, version: process.env.APP_VERSION ?? 'dev' })
 
-// O aviso que chega enquanto ninguém espera vale para a próxima espera.
-let pending = false
-let wake: (() => void) | null = null
-function notify() {
-  if (wake) wake()
-  else pending = true
-}
-function waitForWake(ms: number): Promise<void> {
-  if (pending) {
-    pending = false
-    return Promise.resolve()
-  }
-  return new Promise((resolve) => {
-    const done = () => {
-      clearTimeout(timer)
-      wake = null
-      resolve()
-    }
-    const timer = setTimeout(done, ms)
-    wake = done
-  })
-}
+const waker = createWaker()
 
-// Sem o LISTEN a fila anda do mesmo jeito, só que olhando a cada 30 s.
+// Sem o LISTEN a fila anda do mesmo jeito, olhando a cada 2 s.
 async function listen(connectionString: string): Promise<void> {
   const client = new pg.Client({ connectionString, connectionTimeoutMillis: 10_000 })
   let lost = false
   const retry = () => {
     if (lost || controller.signal.aborted) return
     lost = true
+    waker.setListening(false)
     log('listen_lost')
     void client.end().catch(() => {})
     setTimeout(() => void listen(connectionString), RECONNECT_MS).unref()
   }
   client.on('error', retry)
   client.on('end', retry)
-  client.on('notification', notify)
+  client.on('notification', () => waker.notify())
   try {
     await client.connect()
     await client.query('LISTEN app_jobs')
     log('listening')
+    waker.setListening(true)
     controller.signal.addEventListener('abort', () => void client.end().catch(() => {}))
-    notify()
+    waker.notify()
   } catch {
     retry()
   }
@@ -98,7 +80,7 @@ await runWorker({
   queue: deps.queue,
   handlers,
   concurrency: Number(process.env.WORKER_CONCURRENCY || 4),
-  waitForWake,
+  waitForWake: (ms) => waker.wait(ms),
   onBeat: () => health.beat(),
   signal: controller.signal,
   workerId: `${hostname()}:${process.pid}`,
