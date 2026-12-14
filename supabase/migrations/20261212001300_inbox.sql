@@ -21,6 +21,7 @@ create index messages_org_conversation_idx
   on public.messages (organization_id, conversation_id, created_at desc, id desc);
 
 -- Falha, entrega e leitura não passavam pela conversa: a tela não saberia que o estado mudou.
+-- Envio e reenvio já atualizam a conversa (e cada atualização vira linha de auditoria).
 create function app.touch_conversation_on_status()
 returns trigger
 language plpgsql
@@ -38,7 +39,8 @@ revoke all on function app.touch_conversation_on_status()
 
 create trigger messages_touch_on_status
   after update of status on public.messages
-  for each row when (new.status is distinct from old.status)
+  for each row when (new.status in ('failed', 'delivered', 'read')
+                     and new.status is distinct from old.status)
   execute function app.touch_conversation_on_status();
 
 -- Sem acento e em minúscula: a mesma dobra do termo digitado e do texto comparado.

@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { PatientForm } from '@/components/patients/patient-form'
 import { PatientPicker } from '@/components/patients/patient-picker'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
@@ -57,6 +57,8 @@ export function PatientSideCard({
   const locale = useLocale()
   const clinic = useRenderedClinic()
   const router = useRouter()
+  // O cartão existe duas vezes (coluna e painel): o rótulo aponta para o próprio campo.
+  const subjectField = useId()
   const [error, setError] = useState<string | null>(null)
   const [linking, setLinking] = useState(false)
   const [picked, setPicked] = useState<PatientLabel | null>(null)
@@ -118,9 +120,9 @@ export function PatientSideCard({
 
       {candidates.length > 1 ? (
         <Field>
-          <FieldLabel htmlFor={`subject-${row.id}`}>{t('card.subject')}</FieldLabel>
+          <FieldLabel htmlFor={subjectField}>{t('card.subject')}</FieldLabel>
           <NativeSelect
-            id={`subject-${row.id}`}
+            id={subjectField}
             disabled={!canReply}
             value={row.subject_patient_id ?? ''}
             onChange={(e) =>
