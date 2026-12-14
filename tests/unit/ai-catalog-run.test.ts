@@ -84,6 +84,12 @@ describe('tradução da OpenRouter', () => {
     },
   )
 
+  it('janela de contexto fora da coluna integer vira null, sem derrubar o lote', () => {
+    for (const context_length of [3_000_000_000, -1, 1.5]) {
+      expect(translateOpenRouter([{ ...OPUS, context_length }])[0]?.context_window).toBeNull()
+    }
+  })
+
   it('remove id duplicado e descarta o inutilizável sem perder o resto', () => {
     const rows = translateOpenRouter([
       OPUS,
@@ -323,6 +329,25 @@ describe('fontes paradas (laço do worker)', () => {
       expect.objectContaining({ source: 'models.dev', code: 'unknown' }),
     )
     expect(JSON.stringify(log.mock.calls)).not.toContain('corpo-da-resposta')
+  })
+
+  it('tempo esgotado e formato inesperado têm código próprio', async () => {
+    const { db } = fakeDb()
+    const log = vi.fn()
+    await syncStaleSources(db, {
+      now: NOW,
+      log,
+      fetchers: {
+        openrouter: () => Promise.reject(new DOMException('x', 'TimeoutError')),
+        modelsDev: async () => ({ openai: 'formato mudou' }),
+      },
+    })
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({ source: 'openrouter', code: 'catalogo_tempo_esgotado' }),
+    )
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({ source: 'models.dev', code: 'catalogo_formato_inesperado' }),
+    )
   })
 
   it('rodada recusada pelo piso é registrada como catalog_suspicious', async () => {
