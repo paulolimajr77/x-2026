@@ -44,6 +44,10 @@ export function dollarsPerTokenToMicros(value: string | null | undefined): numbe
   return toMicros(dollars * 1e12)
 }
 
+/** A coluna é `integer`: um número fora dela derrubaria o lote inteiro da fonte. */
+export const contextWindow = (v: unknown): number | null =>
+  Number.isInteger(v) && (v as number) > 0 && (v as number) <= 2_147_483_647 ? (v as number) : null
+
 export function translateOpenRouterModel(m: OpenRouterModel): CatalogRow | null {
   const id = (m.id ?? '').trim()
   if (!isModelId(id)) return null
@@ -51,7 +55,7 @@ export function translateOpenRouterModel(m: OpenRouterModel): CatalogRow | null 
     provider: 'openrouter',
     model_id: id,
     display_name: ((m.name ?? '').trim() || id).slice(0, 200),
-    context_window: Number.isInteger(m.context_length) ? (m.context_length as number) : null,
+    context_window: contextWindow(m.context_length),
     input_micros_per_mtok: dollarsPerTokenToMicros(m.pricing?.prompt),
     output_micros_per_mtok: dollarsPerTokenToMicros(m.pricing?.completion),
     cache_read_micros_per_mtok: dollarsPerTokenToMicros(m.pricing?.input_cache_read),

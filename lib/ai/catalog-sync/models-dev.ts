@@ -2,7 +2,7 @@
 // lib/ai/catalogo/models-dev.ts do DeskcommCRM. A lista de fabricantes é fechada de propósito:
 // gateways revendem o mesmo modelo com outro id e outro preço.
 import { z } from 'zod'
-import { toMicros, type CatalogRow } from './openrouter'
+import { toMicros, type CatalogRow, contextWindow } from './openrouter'
 
 const price = z.number().nonnegative().optional()
 const model = z.object({
@@ -38,8 +38,8 @@ export function translateModelsDev(response: unknown): CatalogRow[] {
         {
           provider: name,
           model_id: m.id,
-          display_name: m.name,
-          context_window: m.limit.context || null,
+          display_name: m.name.slice(0, 200),
+          context_window: contextWindow(m.limit.context),
           input_micros_per_mtok: micros(m.cost?.input),
           output_micros_per_mtok: micros(m.cost?.output),
           cache_read_micros_per_mtok: micros(m.cost?.cache_read),

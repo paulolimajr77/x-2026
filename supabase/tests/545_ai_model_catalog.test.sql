@@ -2,7 +2,7 @@
 -- as clínicas A e B entram onde o preço dele chega a uma tela com p_org. Casos de preço portados de
 -- pricing-do-catalogo.test.ts do Deskcomm. Tudo dentro de begin/rollback; UUIDs fixos.
 begin;
-select plan(67);
+select plan(69);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -310,10 +310,15 @@ select is(pg_temp.listed('openrouter', 'openai/gpt-oss-120b'),
 select is(pg_temp.listed('openrouter', 'sem/ferramenta'), '1|1|false|false|Nome sem/ferramenta',
   'diz quem não tem ferramenta (o seletor filtra)');
 select is(pg_temp.listed('openai', 'velho'), null, 'depreciado não aparece');
+-- O preço manual é configuração da plataforma: usuário de clínica só vê o catálogo.
+select is(pg_temp.listed('openai', 'gpt-oss-120b') like '%|true|false|%', true,
+  'clínica vê o preço do catálogo, não o manual');
+select is(pg_temp.listed('deepseek', 'so-manual'), null, 'clínica não vê linha só manual');
+select pg_temp.act_as('06', 'aal2');
 select is(pg_temp.listed('openai', 'gpt-oss-120b'), '1|2|true|true|Nome gpt-oss-120b',
-  'preço manual por cima do catálogo');
+  'preço manual por cima do catálogo, para a plataforma');
 select is(pg_temp.listed('deepseek', 'so-manual'), '4|5|true|true|so-manual',
-  'linha só manual entra na lista');
+  'linha só manual entra na lista da plataforma');
 select is(pg_temp.listed('custom', 'meu-modelo'), null, 'manual de endereço próprio não entra');
 select is(pg_temp.val($$ select string_agg(distinct k, ',' order by k)
     from jsonb_array_elements(public.ai_catalog_list()) e cross join jsonb_object_keys(e) k $$),

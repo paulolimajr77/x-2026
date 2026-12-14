@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { isBatchVariant } from '@/lib/ai/catalog-sync/batch-variant'
 import { withLongTier } from '@/lib/ai/catalog-sync/long-tier'
 import { catalogsByProvider, pickerModels, type CatalogModel } from '@/lib/ai/catalog-sync/picker'
-import { formatUsdPerMtok } from '@/lib/ai/catalog-sync/price-label'
+import { formatUsdPerMtok } from '@/lib/money'
 import { costMicros, type ModelPrice } from '@/lib/ai/pricing'
 
 describe('preço por milhão na tela', () => {

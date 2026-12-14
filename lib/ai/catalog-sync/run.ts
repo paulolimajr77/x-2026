@@ -84,6 +84,9 @@ type LogEntry = {
 
 const codeOf = (error: unknown): string => {
   if (error instanceof SuspiciousCatalogError) return 'catalog_suspicious'
+  const name = error instanceof Error ? error.name : ''
+  if (name === 'TimeoutError') return 'catalogo_tempo_esgotado'
+  if (name === 'ZodError') return 'catalogo_formato_inesperado'
   const message = error instanceof Error ? error.message : ''
   return /^catalogo_[a-z0-9_]{1,60}$/.test(message) ? message : 'unknown'
 }

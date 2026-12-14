@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Switch } from '@/components/ui/switch'
 import { isModelId } from '@/lib/ai/catalog'
 import { pickerModels, usesCatalog } from '@/lib/ai/catalog-sync/picker'
-import { formatUsdPerMtok } from '@/lib/ai/catalog-sync/price-label'
+import { formatUsdPerMtok } from '@/lib/money'
 import { POINTS, type AiPoint } from '@/lib/ai/points'
 import type { CredentialOption } from './view'
 

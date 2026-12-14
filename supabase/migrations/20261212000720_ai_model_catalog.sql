@@ -129,7 +129,8 @@ revoke all on function public.ai_catalog_status()
   from public, anon, authenticated, service_role;
 grant execute on function public.ai_catalog_status() to authenticated, service_role;
 
--- A lista do seletor: catálogo com o preço manual por cima, mais o que só existe no manual.
+-- A lista do seletor. O preço manual é configuração da plataforma: só o admin dela o vê (por cima
+-- do catálogo, mais o que só existe no manual); a clínica vê o catálogo.
 create function public.ai_catalog_list()
 returns jsonb
 language plpgsql
@@ -153,7 +154,8 @@ begin
              'tools', coalesce(c.supports_tools, true),
              'manual', p.provider is not null))
       from (select * from app.ai_model_catalog x where x.deprecated_at is null) c
-      full join (select * from app.ai_model_prices y where y.provider <> 'custom') p
+      full join (select * from app.ai_model_prices y
+                  where y.provider <> 'custom' and app.is_platform_admin()) p
         on p.provider = c.provider and p.model = c.model_id
   ), '[]'::jsonb);
 end;
