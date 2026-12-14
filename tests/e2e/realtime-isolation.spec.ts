@@ -98,14 +98,16 @@ test.afterAll(async () => {
     await db('delete from auth.users where id = $1', [p.userId])
 })
 
-type Row = { id: string; organization_id: string }
+type Row = { id?: string; organization_id?: string }
+type Change = { eventType: string; new: Row; old: Row }
 
 /** Assina como `who` (null = anônimo) e só volta quando o banco respondeu à assinatura. */
 async function listen(
   who: { email: string; password: string } | null,
   table: 'conversations' | 'messages',
-  filter: string,
+  filter: string | undefined,
   answer: 'ok' | 'error' = 'ok',
+  changes: Change[] = [],
 ): Promise<Row[]> {
   const client = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -127,6 +129,7 @@ async function listen(
     client
       .channel(`t-${clients.length}-${table}`)
       .on('postgres_changes', { event: '*', schema: 'public', table, filter }, (change) => {
+        changes.push(change as unknown as Change)
         rows.push(change.new as Row)
       })
       .on('system', {}, (message: { extension?: string; status?: string }) => {
@@ -193,6 +196,42 @@ test('mensagens: outra clínica e sem permissão não recebem a mensagem', async
   await settle()
   expect(intruder).toEqual([])
   expect(noPermission).toEqual([])
+})
+
+// Quem ataca não põe filtro. INSERT e UPDATE obedecem a RLS; o DELETE o Realtime não filtra e
+// entrega a qualquer assinante autenticado SÓ o id (limite conhecido, igual no Deskcomm).
+test('sem filtro: nada de outra clínica; do DELETE só o id; anônimo sem dado', async () => {
+  test.setTimeout(120_000)
+  const [asA, asNoPermission, anonymous]: Change[][] = [[], [], []]
+  await listen(A, 'conversations', undefined, 'ok', asA)
+  await listen(NO_PERMISSION, 'conversations', undefined, 'ok', asNoPermission)
+  await listen(null, 'conversations', undefined, 'ok', anonymous)
+  await db(
+    `insert into public.contacts (id, organization_id, address_kind, address)
+     values ($1, $2, 'phone', '+351910000009')`,
+    [id('4', B), B.orgId],
+  )
+  await db(
+    `insert into public.conversations (id, organization_id, channel_id, contact_id)
+     values ($1, $2, $3, $4)`,
+    [id('5', B), B.orgId, id('1', B), id('4', B)],
+  )
+  await db('delete from public.conversations where id = $1', [id('5', B)])
+  await touch(A)
+
+  // Controle: o UPDATE de A chega depois dos eventos de B.
+  await expect
+    .poll(() => asA!.map((c) => c.eventType), { timeout: 30_000 })
+    .toEqual(['DELETE', 'UPDATE'])
+  await settle()
+  expect(asA![0]).toMatchObject({ new: {}, old: { id: id('5', B) } })
+  expect(Object.keys(asA![0]!.old)).toEqual(['id'])
+  expect(asA![1]!.new.organization_id).toBe(A.orgId)
+  expect(asNoPermission!.map((c) => c.eventType)).toEqual(['DELETE'])
+  for (const change of anonymous!) {
+    expect(change.new).toEqual({})
+    expect(change.old).toEqual({})
+  }
 })
 
 test('perder a permissão corta os eventos seguintes da assinatura aberta', async () => {
