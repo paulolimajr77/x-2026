@@ -28,12 +28,12 @@ export default async function AdminAiPage() {
     listPlatformAiPrices(),
     getAiCatalogStatus(),
   ])
-  // ISO do banco: a ordem do texto é a ordem do tempo.
+  // A fonte mais atrasada: se uma parou de atualizar, a data não pode esconder. ISO: ordem do texto.
   const catalogSyncedAt =
     catalog
       .map((s) => s.synced_at)
       .sort()
-      .at(-1) ?? null
+      .at(0) ?? null
   const [t, tAdmin, tAi] = await Promise.all([
     getTranslations({ locale: ADMIN_LOCALE, namespace: 'adminAi' }),
     getTranslations({ locale: ADMIN_LOCALE, namespace: 'admin' }),
