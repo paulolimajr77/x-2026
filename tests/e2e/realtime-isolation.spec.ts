@@ -100,11 +100,12 @@ test.afterAll(async () => {
 
 type Row = { id: string; organization_id: string }
 
-/** Assina como `who` (null = anônimo) e só volta quando o banco confirmou a assinatura. */
+/** Assina como `who` (null = anônimo) e só volta quando o banco respondeu à assinatura. */
 async function listen(
   who: { email: string; password: string } | null,
   table: 'conversations' | 'messages',
   filter: string,
+  answer: 'ok' | 'error' = 'ok',
 ): Promise<Row[]> {
   const client = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -129,9 +130,10 @@ async function listen(
         rows.push(change.new as Row)
       })
       .on('system', {}, (message: { extension?: string; status?: string }) => {
-        if (message.extension !== 'postgres_changes' || message.status !== 'ok') return
+        if (message.extension !== 'postgres_changes') return
         clearTimeout(timer)
-        resolve()
+        if (message.status === answer) resolve()
+        else reject(new Error(`resposta ${message.status}: ${table} ${filter}`))
       })
       .subscribe()
   })
@@ -158,7 +160,8 @@ test('conversas: outra clínica, sem permissão e anônimo não recebem nada', a
   const ownB = await listen(B, 'conversations', `organization_id=eq.${B.orgId}`)
   const intruder = await listen(A, 'conversations', `organization_id=eq.${B.orgId}`)
   const noPermission = await listen(NO_PERMISSION, 'conversations', `organization_id=eq.${A.orgId}`)
-  const anonymous = await listen(null, 'conversations', `organization_id=eq.${A.orgId}`)
+  // Anônimo nem assina: sem SELECT na tabela o banco recusa o filtro.
+  const anonymous = await listen(null, 'conversations', `organization_id=eq.${A.orgId}`, 'error')
 
   await touch(A)
   await touch(B)
@@ -171,18 +174,21 @@ test('conversas: outra clínica, sem permissão e anônimo não recebem nada', a
   expect(anonymous).toEqual([])
 })
 
-test('mensagens: a clínica A não recebe a mensagem da conversa de B', async () => {
+test('mensagens: outra clínica e sem permissão não recebem a mensagem', async () => {
   test.setTimeout(120_000)
+  const ownA = await listen(A, 'messages', `conversation_id=eq.${conversation(A)}`)
   const ownB = await listen(B, 'messages', `conversation_id=eq.${conversation(B)}`)
   const intruder = await listen(A, 'messages', `conversation_id=eq.${conversation(B)}`)
   const noPermission = await listen(
     NO_PERMISSION,
     'messages',
-    `conversation_id=eq.${conversation(B)}`,
+    `conversation_id=eq.${conversation(A)}`,
   )
 
+  await inbound(A)
   await inbound(B)
 
+  await expect.poll(() => orgs(ownA), { timeout: 30_000 }).toEqual([A.orgId])
   await expect.poll(() => orgs(ownB), { timeout: 30_000 }).toEqual([B.orgId])
   await settle()
   expect(intruder).toEqual([])
@@ -207,4 +213,30 @@ test('perder a permissão corta os eventos seguintes da assinatura aberta', asyn
   await expect.poll(() => control.length, { timeout: 30_000 }).toBe(before + 1)
   await settle()
   expect(loses).toHaveLength(1)
+})
+
+test('rota do token: 401 sem sessão (sem desviar) e token sem cache com sessão', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const url = '/api/v1/auth/realtime-token'
+  const anonymous = await page.request.get(url, { maxRedirects: 0 })
+  expect(anonymous.status()).toBe(401)
+
+  await page.goto('/login')
+  await page.locator('input[type="email"]').fill(A.email)
+  await page.locator('input[type="password"]').fill(A.password)
+  await page.locator('button[type="submit"]').first().click()
+  await expect(page.getByTestId('active-clinic-name')).toHaveText(A.orgName, { timeout: 60_000 })
+
+  const res = await page.request.get(url)
+  expect(res.status()).toBe(200)
+  expect(res.headers()['cache-control']).toBe('no-store, max-age=0')
+  const { data } = await res.json()
+  expect(data.expires_at).toBeGreaterThan(Date.now() / 1000)
+  // O token é o da pessoa, nunca a chave anon.
+  const payload = JSON.parse(Buffer.from(data.access_token.split('.')[1], 'base64url').toString())
+  expect(payload).toMatchObject({ sub: A.userId, role: 'authenticated' })
+  // E o cookie de sessão continua invisível ao JavaScript da página.
+  expect(await page.evaluate(() => document.cookie)).not.toContain('auth-token')
 })
