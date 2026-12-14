@@ -1,12 +1,13 @@
 // Endereço do contato. Celular do Brasil tem duas grafias (com e sem o nono dígito): a canônica é
-// a com o 9. canonicalPhone/phoneVariants espelham app.phone_variants (migration 20261212000100).
+// a com o 9. canonicalPhone/phoneVariants espelham app.phone_variants (migration 20261212000900).
 import { parsePhoneNumberFromString } from 'libphonenumber-js'
 import type { Address, AddressKind } from './types'
 
 const TYPED = /^\+[\d\s().\-/]+$/
 const E164 = /^\+[1-9][0-9]{7,14}$/
 const BR_8 = /^\+55([1-9][0-9])([6-9][0-9]{7})$/
-const BR_9 = /^\+55([1-9][0-9])(9[0-9]{8})$/
+// Só tira o 9 se o resto começa em 6–9: 9 grudado num fixo geraria o fixo de outra pessoa.
+const BR_9 = /^\+55([1-9][0-9])(9[6-9][0-9]{7})$/
 
 /** Canônica primeiro. Fixo BR e outros países: só a própria grafia. */
 export function phoneVariants(e164: string): string[] {

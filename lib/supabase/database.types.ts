@@ -1102,6 +1102,56 @@ export type Database = {
           },
         ]
       }
+      contact_patient_links: {
+        Row: {
+          contact_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          organization_id: string
+          patient_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          contact_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          organization_id: string
+          patient_id: string
+        }
+        Update: {
+          contact_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          organization_id?: string
+          patient_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'contact_patient_links_contact_id_organization_id_fkey'
+            columns: ['contact_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'contacts'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'contact_patient_links_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'contact_patient_links_patient_id_organization_id_fkey'
+            columns: ['patient_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'patients'
+            referencedColumns: ['id', 'organization_id']
+          },
+        ]
+      }
       contacts: {
         Row: {
           address: string
@@ -3254,6 +3304,7 @@ export type Database = {
           webhook_token: string
         }[]
       }
+      conversation_candidates: { Args: { p_conversation_id: string; p_org: string }; Returns: Json }
       create_agenda_blocks: { Args: { p_blocks: Json; p_org: string }; Returns: number }
       create_ai_agent: {
         Args: {
@@ -3406,6 +3457,10 @@ export type Database = {
       }
       intake_rate_note: { Args: { p_ip_sha256: string }; Returns: boolean }
       is_clinic_admin: { Args: { p_org: string }; Returns: boolean }
+      link_contact_patient: {
+        Args: { p_contact_id: string; p_org: string; p_patient_id: string }
+        Returns: undefined
+      }
       log_auth_event: {
         Args: { p_action: string; p_email: string; p_metadata: Json; p_user_id?: string }
         Returns: undefined
@@ -4217,6 +4272,10 @@ export type Database = {
         Args: { p_channel_id: string; p_ciphertext: string }
         Returns: undefined
       }
+      set_conversation_subject: {
+        Args: { p_conversation_id: string; p_org: string; p_patient_id: string }
+        Returns: undefined
+      }
       set_entry_reopen_days: { Args: { p_days: number; p_org: string }; Returns: undefined }
       set_my_membership_prefs: {
         Args: { p_agenda_color: string; p_agenda_default_view: string; p_org: string }
@@ -4298,6 +4357,10 @@ export type Database = {
         }[]
       }
       turn_snapshot: { Args: { p_conversation_id: string; p_org: string }; Returns: Json }
+      unlink_contact_patient: {
+        Args: { p_contact_id: string; p_org: string; p_patient_id: string }
+        Returns: undefined
+      }
       update_agenda_blocks: {
         Args: { p_blocks: Json; p_org: string; p_series?: string }
         Returns: number

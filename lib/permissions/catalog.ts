@@ -701,6 +701,13 @@ export const PERMISSIONS = {
     hasScope: false,
     levels: null,
   },
+  'ai_channels.conversations_reply': {
+    area: 'ai_channels',
+    dependsOn: ['ai_channels.conversations_view'],
+    restricted: false,
+    hasScope: false,
+    levels: null,
+  },
   'ai_channels.channels_connect': {
     area: 'ai_channels',
     dependsOn: [],
