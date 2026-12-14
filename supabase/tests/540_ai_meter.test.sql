@@ -1,7 +1,7 @@
 -- Tarefa 2.7: medidor e orçamento da IA (preços, uso, reserva da cota, avisos). Clínicas A e B,
 -- mais C e D (mês no fuso) e E, F e G (avisos). Tudo dentro de begin/rollback; UUIDs fixos.
 begin;
-select plan(94);
+select plan(95);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -399,12 +399,16 @@ set local role authenticated;
 select pg_temp.act_as('01');
 select is(pg_temp.notice('a'), '-|-|-',
   'ok da fonte própria limpa o dela; o da IA incluída a clínica não vê');
+-- A clínica não vê o da incluída: a prova de que ele existe e some é pela consulta da plataforma.
+reset role;
+select is((select notice_source from app.ai_month_stats(pg_temp.org('a'))), 'included',
+  'a plataforma vê o aviso da IA incluída');
 set local role service_role;
 select pg_temp.svc();
 select where pg_temp.settle('a', pg_temp.usage_json('included', 0)) is null;
-set local role authenticated;
-select pg_temp.act_as('01');
-select is(pg_temp.notice('a'), '-|-|-', 'ok da IA incluída limpa o dela');
+reset role;
+select is((select notice_source from app.ai_month_stats(pg_temp.org('a'))), null,
+  'ok da IA incluída limpa o dela');
 
 -- ---------------------------------------------------------------------------
 -- Destinatários dos avisos
