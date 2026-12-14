@@ -118,7 +118,6 @@ export const NAV: NavItem[] = [
     permission: 'ai_channels.agents_view',
     module: 'ai_agent',
     group: 'ai',
-    soon: true,
   },
   {
     key: 'flows',
