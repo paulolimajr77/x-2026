@@ -18,6 +18,7 @@ import * as agendaSale from '@/lib/agenda/sale-link-actions'
 import * as agendaSchedule from '@/lib/agenda/schedule-actions'
 import * as agendaView from '@/lib/agenda/view-actions'
 import * as ai from '@/lib/ai/actions'
+import * as agents from '@/lib/ai/agents/actions'
 import * as blocks from '@/lib/agenda/block-actions'
 import * as channels from '@/lib/channels/actions'
 import * as protection from '@/lib/channels/protection-actions'
@@ -156,6 +157,29 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     createBlocks: (o) => blocks.createBlocks(o, ANY, form()),
     updateBlock: (o) => blocks.updateBlock(o, ID, ANY, form()),
     deleteBlock: (o) => blocks.deleteBlock(o, ID, 'one'),
+  },
+  'lib/ai/agents/actions.ts': {
+    createAgent: (o) => agents.createAgent(o, { name: 'Receção', purpose: 'reception' }),
+    renameAgent: (o) => agents.renameAgent(o, ID, 'Receção'),
+    setAgentMode: (o) => agents.setAgentMode(o, ID, 'assisted'),
+    setAgentPaused: (o) => agents.setAgentPaused(o, ID, true),
+    archiveAgent: (o) => agents.archiveAgent(o, ID),
+    duplicateAgent: (o) => agents.duplicateAgent(o, ID),
+    saveAgentDraft: (o) =>
+      agents.saveAgentDraft(
+        o,
+        ID,
+        null,
+        {
+          displayName: 'Sofia',
+          systemPrompt: 'Responde com simpatia.',
+          model: null,
+          channelIds: [],
+        },
+        null,
+      ),
+    publishAgent: (o) => agents.publishAgent(o, ID, ID, '', null),
+    revertAgent: (o) => agents.revertAgent(o, ID, ID, ''),
   },
   'lib/ai/actions.ts': {
     saveAiCredential: (o) =>

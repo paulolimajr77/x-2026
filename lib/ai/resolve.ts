@@ -83,6 +83,8 @@ export async function resolveAiChain(
   organizationId: string,
   point: AiPoint,
   env: NodeJS.ProcessEnv = process.env,
+  // Modelo próprio do agente (versão publicada): só conversa e "Testar".
+  agentId?: string,
 ): Promise<AiResolution> {
   const { data, error } = await db.rpc('ai_config_for_call', {
     p_org: organizationId,
@@ -95,6 +97,12 @@ export async function resolveAiChain(
   const first = rows[0]
   if (!first) return { ok: false, reason: 'not_configured' }
   if (first.status !== 'ok') return { ok: false, reason: first.status }
+
+  if (agentId && (point === 'agent_turn' || point === 'agent_preview')) {
+    const agent = await db.rpc('ai_agent_candidate', { p_org: organizationId, p_agent: agentId })
+    if (agent.error) throw new Error(`ai_agent_candidate falhou: ${agent.error.code}`)
+    rows.push(...((agent.data ?? []) as ConfigRow[]))
+  }
 
   const decision = decidePoint({
     point,

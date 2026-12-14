@@ -12,8 +12,8 @@ const allModules = () => true
 const keys = (items: { key: string }[]) => items.map((i) => i.key)
 
 describe('menu lateral', () => {
-  it('com tudo liberado, aparecem só os 8 itens que têm página (Chaves de acesso é só do Administrador(a))', () => {
-    expect(visibleNav(NAV, allPerms, allModules)).toHaveLength(8)
+  it('com tudo liberado, aparecem só os 9 itens que têm página (Chaves de acesso é só do Administrador(a))', () => {
+    expect(visibleNav(NAV, allPerms, allModules)).toHaveLength(9)
   })
 
   it('os grupos seguem a ordem do desenho, cada um com os seus itens', () => {
@@ -121,7 +121,7 @@ describe('menu lateral', () => {
 
   it('item ainda sem página não aparece', () => {
     const shown = keys(visibleNav(NAV, allPerms, allModules))
-    for (const key of ['conversations', 'leads', 'reports', 'agents', 'flows', 'knowledge']) {
+    for (const key of ['conversations', 'leads', 'reports', 'flows', 'knowledge']) {
       expect(shown, key).not.toContain(key)
     }
   })

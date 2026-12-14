@@ -1,0 +1,132 @@
+'use client'
+// Página do agente (B7Simples, B7Versoes): cabeçalho fixo, aviso de rascunho, abas Configuração
+// (editor Simples) e Desempenho (histórico de versões).
+import { Check, TriangleAlert } from 'lucide-react'
+import Link from 'next/link'
+import { useLocale, useTranslations } from 'next-intl'
+import { useState } from 'react'
+import { Orbit } from '@/components/layout/Orbit'
+import { Alert } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import type { AgentDetail } from '@/lib/ai/agents/read'
+import { formatInstant } from '@/lib/dates'
+import { AgentHeaderActions } from './AgentHeaderActions'
+import { PublishDialog } from './PublishDialog'
+import { SimpleEditor, editorValues, type EditorValues } from './SimpleEditor'
+import { VersionHistory } from './VersionHistory'
+
+export function AgentPage({
+  agent,
+  timezone,
+  canEdit,
+  canPublish,
+}: {
+  agent: AgentDetail
+  timezone: string
+  canEdit: boolean
+  canPublish: boolean
+}) {
+  const t = useTranslations('agents')
+  const locale = useLocale()
+  const [values, setValues] = useState<EditorValues>(() => editorValues(agent.base))
+  // O editor recomeça quando a versão de base muda (rascunho novo ou regravado, por esta pessoa ou
+  // por outra; voltar a uma versão). Regravar traz o texto como o banco o guardou (aparado).
+  const stamp = `${agent.base?.id}:${agent.base?.updatedAt}`
+  const [valuesFor, setValuesFor] = useState(stamp)
+  if (valuesFor !== stamp) {
+    setValuesFor(stamp)
+    setValues(editorValues(agent.base))
+  }
+  const [savedAt, setSavedAt] = useState<Date | null>(null)
+  const [publishing, setPublishing] = useState(false)
+  const { published, draft } = agent
+  const day = (iso: string) => formatInstant(iso, locale, timezone, 'dayMonth')
+  const state = agent.paused ? 'paused' : published ? 'active' : 'unpublished'
+
+  return (
+    <>
+      <Link href="/ia/agentes" className="text-sm text-ink underline">
+        ‹ {t('title')}
+      </Link>
+      <header className="mt-2 flex flex-wrap items-end justify-between gap-4 pb-[18px]">
+        <div className="min-w-0 max-tab:w-full">
+          <h1 className="text-[1.75em] leading-tight font-bold break-words text-ink">
+            {agent.name}
+          </h1>
+          <Orbit />
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <Badge variant={state === 'active' ? 'ok' : state === 'paused' ? 'warn' : 'neutral'}>
+              {state === 'active' ? <Check aria-hidden="true" /> : null}
+              {t(`state.${state}`)}
+            </Badge>
+            <span>
+              {published?.publishedAt
+                ? t('page.publishedOn', {
+                    number: published.number,
+                    date: day(published.publishedAt),
+                  })
+                : t('neverPublished')}
+              {' · '}
+              {t(`purpose.${agent.purpose}`)}
+            </span>
+          </p>
+        </div>
+        <div className="flex flex-wrap items-end gap-2.5 max-tab:w-full">
+          <AgentHeaderActions agent={agent} canEdit={canEdit} />
+          {canEdit || canPublish ? (
+            <Button
+              type="button"
+              disabled={!canPublish}
+              onClick={() => setPublishing(true)}
+              className="max-desk:min-h-11"
+            >
+              {t('page.publish')}
+            </Button>
+          ) : null}
+        </div>
+      </header>
+
+      {published && draft ? (
+        <Alert variant="warn" className="mb-4">
+          <TriangleAlert aria-hidden="true" />
+          <p>
+            <strong>{t('page.draftWarning')}</strong>{' '}
+            {t('page.draftWarningText', { number: published.number })}
+          </p>
+        </Alert>
+      ) : null}
+
+      <Tabs defaultValue="config" className="gap-5">
+        <TabsList variant="line" aria-label={t('page.tabs')}>
+          <TabsTrigger value="config">{t('page.config')}</TabsTrigger>
+          <TabsTrigger value="performance">{t('page.performance')}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="config">
+          <SimpleEditor
+            agent={agent}
+            values={values}
+            onChange={setValues}
+            canEdit={canEdit}
+            savedAt={savedAt ? formatInstant(savedAt, locale, timezone, 'time') : null}
+            onSaved={() => setSavedAt(new Date())}
+          />
+        </TabsContent>
+        <TabsContent value="performance">
+          <VersionHistory
+            agent={agent}
+            canEdit={canEdit}
+            canPublish={canPublish}
+            dayOf={day}
+            timezone={timezone}
+          />
+        </TabsContent>
+      </Tabs>
+
+      {publishing ? (
+        <PublishDialog agent={agent} values={values} onClose={() => setPublishing(false)} />
+      ) : null}
+    </>
+  )
+}
