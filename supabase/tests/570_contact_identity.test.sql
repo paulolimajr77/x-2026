@@ -4,7 +4,7 @@
 -- Cobre: titular/dependentes/ligação manual, arquivado/inativo fora, telefone de emergência fora,
 -- "só os meus", sem patients.view, isolamento entre duas clínicas. Tudo em begin/rollback.
 begin;
-select plan(41);
+select plan(48);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a5700000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-570-a', 'BR', 'BRL', 'pt-BR',
@@ -15,17 +15,19 @@ select app.seed_default_roles(id) from public.organizations where slug like 'tes
 
 insert into auth.users (id, email)
 select ('57000000-0000-4000-8000-0000000000' || n)::uuid, 'u' || n || '@teste570.local'
-  from unnest(array['01','02','03','04','05','06']) as n;
+  from unnest(array['01','02','03','04','05','06','07']) as n;
 
 -- 01 Recepção A (conversas + responder + patients.view team + edit) · 02 "Só os meus" A
 -- (conversas + responder + patients.view own + edit) · 03 Sem pacientes A (conversas + responder)
--- · 04 Administrador(a) A · 05 Recepção B · 06 Só leitura A (conversas + patients.view).
+-- · 04 Administrador(a) A · 05 Recepção B · 06 Só leitura A (conversas + patients.view)
+-- · 07 Edita pacientes mas não responde A (conversas + patients.view + edit).
 insert into public.roles (id, organization_id, name) values
   ('c5700000-0000-4000-8000-000000000001', 'a5700000-0000-4000-8000-00000000000a', 'Recepção'),
   ('c5700000-0000-4000-8000-000000000002', 'a5700000-0000-4000-8000-00000000000a', 'Próprios'),
   ('c5700000-0000-4000-8000-000000000003', 'a5700000-0000-4000-8000-00000000000a', 'Sem pacientes'),
   ('c5700000-0000-4000-8000-000000000005', 'b5700000-0000-4000-8000-00000000000b', 'Recepção'),
-  ('c5700000-0000-4000-8000-000000000006', 'a5700000-0000-4000-8000-00000000000a', 'Leitura');
+  ('c5700000-0000-4000-8000-000000000006', 'a5700000-0000-4000-8000-00000000000a', 'Leitura'),
+  ('c5700000-0000-4000-8000-000000000007', 'a5700000-0000-4000-8000-00000000000a', 'Sem resposta');
 insert into public.role_permissions (role_id, organization_id, permission_key, scope)
 select r, o::uuid, k, s from (values
   ('01', 'ai_channels.conversations_view', null), ('01', 'ai_channels.conversations_reply', null),
@@ -33,7 +35,9 @@ select r, o::uuid, k, s from (values
   ('02', 'ai_channels.conversations_view', null), ('02', 'ai_channels.conversations_reply', null),
   ('02', 'patients.view', 'own'), ('02', 'patients.edit', null),
   ('03', 'ai_channels.conversations_view', null), ('03', 'ai_channels.conversations_reply', null),
-  ('06', 'ai_channels.conversations_view', null), ('06', 'patients.view', 'team')
+  ('06', 'ai_channels.conversations_view', null), ('06', 'patients.view', 'team'),
+  ('07', 'ai_channels.conversations_view', null), ('07', 'patients.view', 'team'),
+  ('07', 'patients.edit', null)
 ) v(n, k, s)
 cross join lateral (select ('c5700000-0000-4000-8000-0000000000' || n)::uuid as r,
   'a5700000-0000-4000-8000-00000000000a' as o) x;
@@ -52,7 +56,8 @@ select o::uuid, ('57000000-0000-4000-8000-0000000000' || u)::uuid, 'administrati
     ('03', 'a5700000-0000-4000-8000-00000000000a', '03'),
     ('04', 'a5700000-0000-4000-8000-00000000000a', null),
     ('05', 'b5700000-0000-4000-8000-00000000000b', '05'),
-    ('06', 'a5700000-0000-4000-8000-00000000000a', '06')) v(u, o, role);
+    ('06', 'a5700000-0000-4000-8000-00000000000a', '06'),
+    ('07', 'a5700000-0000-4000-8000-00000000000a', '07')) v(u, o, role);
 
 -- Pacientes. e1 titular (ficha SEM o nono dígito), e2/e3 dependentes, e4 dependente arquivado,
 -- e5 mesmo telefone mas inativo, e6 só emergência igual, e7 sem telefone (ligação manual),
@@ -248,6 +253,32 @@ select is(pg_temp.code($$ insert into public.contact_patient_links
   (organization_id, contact_id, patient_id) values (pg_temp.b(),
   'f5700000-0000-4000-8000-00000000000b', pg_temp.p('f1')) $$),
   '42501:permission denied for table contact_patient_links', 'ninguém grava direto');
+
+-- A ligação existe: quem pode ler lê; quem não pode responder não liga nem desliga.
+select pg_temp.act_as('01');
+select is((select count(*)::int from public.contact_patient_links), 1, 'recepção lê a ligação');
+select public.link_contact_patient(pg_temp.a(), 'f5700000-0000-4000-8000-00000000000c',
+  pg_temp.p('e8'));
+select pg_temp.act_as('02');
+select is((select patient_id from public.contact_patient_links), pg_temp.p('e8'),
+  '"só os meus" lê só a ligação do próprio paciente');
+select pg_temp.act_as('07');
+select is(pg_temp.code($$ select public.link_contact_patient(pg_temp.a(),
+  'f5700000-0000-4000-8000-00000000000c', pg_temp.p('e1')) $$), '42501:forbidden',
+  'ligar sem conversations_reply');
+select is(pg_temp.code($$ select public.unlink_contact_patient(pg_temp.a(),
+  'f5700000-0000-4000-8000-00000000000c', pg_temp.p('e7')) $$), '42501:forbidden',
+  'desligar sem conversations_reply');
+select pg_temp.act_as('03');
+select is(pg_temp.code($$ select public.unlink_contact_patient(pg_temp.a(),
+  'f5700000-0000-4000-8000-00000000000c', pg_temp.p('e7')) $$), '42501:forbidden',
+  'desligar sem patients.edit');
+select pg_temp.act_as('05');
+select is(pg_temp.code($$ select public.link_contact_patient(pg_temp.a(),
+  'f5700000-0000-4000-8000-00000000000c', pg_temp.p('e1')) $$), '42501:forbidden', 'B liga em A');
+select is(pg_temp.code($$ select public.unlink_contact_patient(pg_temp.a(),
+  'f5700000-0000-4000-8000-00000000000c', pg_temp.p('e7')) $$), '42501:forbidden',
+  'B desliga em A');
 
 -- Desligar limpa o assunto que deixou de ser candidato.
 select pg_temp.act_as('01');
