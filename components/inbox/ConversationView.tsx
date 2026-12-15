@@ -3,19 +3,27 @@ import { ChevronLeft, Users } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Button } from '@/components/ui/button'
+import { useMessagesRealtime } from '@/hooks/inbox/useMessagesRealtime'
+import { useReloader } from '@/hooks/inbox/useReloader'
 import { formatInstant, todayIn } from '@/lib/dates'
 import { loadOlderMessages, markConversationRead, retryMessage } from '@/lib/inbox/actions'
-import { mergeNewest, mergeThread } from '@/lib/inbox/merge'
+import { loadPages, mergeNewest, mergeThread } from '@/lib/inbox/merge'
+import { applyMessageEvent } from '@/lib/inbox/realtime-message'
 import { INBOX_PAGE, type InboxRow, type ThreadMessage } from '@/lib/inbox/types'
 import { Composer } from './Composer'
 import { MessageBubble } from './MessageBubble'
 
 const NEAR_END_PX = 120
 const READ_AFTER_MS = 1500
+// Chegou recado com a conversa aberta: o cabeçalho (não lidas) vem do servidor.
+const INBOUND_REFRESH_MS = 1500
+
+/** Mudou a quantidade ou a última: o canal devia ter avisado. */
+const signature = (list: ThreadMessage[]) => `${list.length}:${list.at(-1)?.id ?? ''}`
 
 export function ConversationView({
   row,
@@ -91,35 +99,62 @@ export function ConversationView({
     setMore(res.messages.length === INBOX_PAGE)
   }
 
-  // A releitura só traz as mais novas: uma antiga reenviada tem de ser buscada à parte, senão
-  // ficaria "A enviar" para sempre (e uma nova falha não apareceria).
-  const staleQueued = useEffectEvent((page: ThreadMessage[]) =>
-    messages.findLast(
-      (m) => m.direction === 'out' && m.status === 'queued' && !page.some((p) => p.id === m.id),
-    ),
-  )
+  // O fio na tela, para o evento e a releitura lerem sem esperar o próximo desenho.
+  const shown = useRef(messages)
   useEffect(() => {
-    const stale = staleQueued(fresh)
-    if (!stale) return
-    const before = new Date(Date.parse(stale.created_at) + 1).toISOString()
-    void loadOlderMessages(clinic, row.id, before)
-      .then((res) => {
-        if (res.ok) setThread((s) => ({ from: s.from, all: mergeThread(s.all, res.messages) }))
-      })
-      .catch(() => {})
-  }, [fresh, clinic, row.id])
+    shown.current = messages
+  }, [messages])
+
+  const header = useReloader(async () => router.refresh(), INBOUND_REFRESH_MS)
+  const live = useMessagesRealtime(row.id, {
+    apply: (event) => {
+      setThread((s) => ({ from: s.from, all: applyMessageEvent(s.all, event).thread }))
+      return applyMessageEvent(shown.current, event).reload
+    },
+    // Relê tudo o que a tela carregou, não só a página mais nova.
+    reread: async () => {
+      const before = signature(shown.current)
+      let failure = 'generic'
+      const res = await loadPages(
+        async (cursor) => {
+          const page = await loadOlderMessages(clinic, row.id, cursor)
+          if (!page.ok) {
+            failure = page.error
+            return null
+          }
+          return page.messages
+        },
+        shown.current.length,
+        INBOX_PAGE,
+        (m) => m.created_at,
+      )
+      if (!res) {
+        setError(failure)
+        return { changed: false, failed: true }
+      }
+      // Chegaram mais mensagens do que a tela tinha: há um buraco, recomeça do que veio.
+      const gap = res.more ? res.rows.length : res.rows.length + 1
+      const next = mergeNewest(shown.current, res.rows, gap)
+      if (next.reset) setMore(true)
+      setThread((s) => ({ from: s.from, all: mergeNewest(s.all, res.rows, gap).all }))
+      return { changed: signature(next.all) !== before, failed: false }
+    },
+    onInbound: header.request,
+  })
 
   const retry = async (messageId: string) => {
+    // Se o evento do novo envio chegar antes desta resposta, vale o do canal.
+    const clicked = shown.current.find((m) => m.id === messageId)
     const res = await retryMessage(clinic, messageId).catch(() => null)
     if (!res?.ok) {
       setError(res ? res.error : 'generic')
       return false
     }
     setError(null)
-    // A releitura só traz as mais novas: numa mensagem antiga o balão ficaria "Não enviada".
+    // Canal fora do ar: o balão sai de "Não enviada" já.
     setThread((s) => ({
       from: s.from,
-      all: s.all.map((m) => (m.id === messageId ? { ...m, status: 'queued', error_code: '' } : m)),
+      all: s.all.map((m) => (m === clicked ? { ...m, status: 'queued', error_code: '' } : m)),
     }))
     router.refresh()
     return true
@@ -134,6 +169,7 @@ export function ConversationView({
         aria-label={row.shown_name}
         className="flex min-w-0 flex-1 flex-col bg-background"
         data-testid="conversation"
+        data-realtime-status={live.status}
       >
         <header className="flex items-center gap-2 border-b bg-card px-4 py-2.5 max-tab:px-2">
           <Button asChild variant="ghost" size="icon" className="tab:hidden">

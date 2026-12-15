@@ -1,5 +1,5 @@
 'use server'
-// Caixa de entrada (2.4a). Leituras repetidas (a cada 5 s) e escritas passam pela clínica da tela:
+// Caixa de entrada (2.4a). Leituras repetidas (releitura de segurança) e escritas passam pela clínica da tela:
 // trocou de clínica em outra aba, recusa. As regras valem dentro das funções do banco.
 import { z } from 'zod'
 import { checkPermission } from '@/lib/auth/guards'
@@ -99,7 +99,7 @@ export async function pollInbox(
 export async function loadOlderMessages(
   renderedOrgId: string,
   conversationId: string,
-  before: string,
+  before: string | null,
 ): Promise<InboxResult<{ messages: ThreadMessage[] }>> {
   const input = z
     .object({ conversationId: id, before: instant })

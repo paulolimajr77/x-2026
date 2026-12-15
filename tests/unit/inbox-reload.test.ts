@@ -65,13 +65,28 @@ it('releitura que falha não trava as próximas', async () => {
   expect(run).toHaveBeenCalledTimes(2)
 })
 
-it('cancelado não relê, nem a que estava agendada', async () => {
-  const run = vi.fn(async () => {})
+it('cancelar derruba a agendada e a pendente', async () => {
+  const { run, done } = slow()
   const reloader = createReloader(run, 10)
   reloader.request()
   reloader.cancel()
   await tick(100)
-  reloader.request()
-  await tick(100)
   expect(run).not.toHaveBeenCalled()
+  reloader.request()
+  await tick(10)
+  reloader.touch()
+  reloader.cancel()
+  done[0]!()
+  await tick(100)
+  expect(run).toHaveBeenCalledTimes(1)
+})
+
+it('now() com uma em voo devolve essa mesma, e relê depois', async () => {
+  const { run, done } = slow()
+  const reloader = createReloader(run, 10)
+  const first = reloader.now()
+  expect(reloader.now()).toBe(first)
+  done[0]!()
+  await tick(10)
+  expect(run).toHaveBeenCalledTimes(2)
 })

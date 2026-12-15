@@ -154,7 +154,8 @@ describe('o fio', () => {
     )
     fc.assert(
       fc.property(events, (list) => {
-        let thread: ThreadMessage[] = []
+        // Uma mais antiga já na tela: todas as outras caem dentro do que está carregado.
+        let thread: ThreadMessage[] = [msg('a0', { created_at: at(1) })]
         for (const e of list) {
           const data = row(e.id, {
             created_at: at(10 + ids.indexOf(e.id)),
@@ -166,7 +167,7 @@ describe('o fio', () => {
         const shown = thread.map((m) => m.id)
         expect(new Set(shown).size).toBe(shown.length)
         expect(shown).toEqual([...shown].sort())
-        for (const m of thread) {
+        for (const m of thread.slice(1)) {
           const updates = list.filter((e) => e.id === m.id && e.type === 'UPDATE')
           const newest = Math.max(...updates.map((e) => e.version))
           expect(m.status).toBe(updates.length ? `v${newest}` : 'queued')
