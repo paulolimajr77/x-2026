@@ -22,8 +22,10 @@ import {
   type ChannelActionResult,
 } from '@/lib/channels/actions'
 import { effectiveProtection, type Protection } from '@/lib/channels/pacing'
+import type { Assignee } from '@/lib/inbox/types'
 import { ChannelStatusBadge } from './ChannelStatusBadge'
 import { ProtectionPanel } from './ProtectionPanel'
+import { ResponsiblesDialog } from './ResponsiblesDialog'
 import { RiskNotice } from './RiskNotice'
 import { formatPhoneInternational, useChannelPoll } from './QrCodeView'
 
@@ -37,6 +39,8 @@ export type ChannelView = {
   testMode: boolean
   paused: boolean
   protection: Partial<Protection>
+  /** Ids guardados em channel_responsibles, inclusive quem já saiu. */
+  responsibles: string[]
 }
 
 type Confirm = 'whatsappDisconnect' | 'whatsappPause' | 'whatsappReconnect' | 'whatsappReenable'
@@ -102,6 +106,7 @@ export function ChannelCard({
   maxChannels,
   wahaAvailable,
   onReconnected,
+  people,
 }: {
   channel: ChannelView
   canConnect: boolean
@@ -114,14 +119,17 @@ export function ChannelCard({
   maxChannels: number
   wahaAvailable: boolean
   onReconnected: (channelId: string) => void
+  people: Assignee[]
 }) {
   const t = useTranslations('whatsappChannels')
   const tc = useTranslations('confirmations')
+  const ti = useTranslations('inbox')
   const clinic = useRenderedClinic()
   const nameId = useId()
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
+  const [choosing, setChoosing] = useState(false)
   const [accepted, setAccepted] = useState(false)
   const [disconnecting, setDisconnecting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -170,6 +178,9 @@ export function ChannelCard({
   }
 
   const off = channel.status === 'disabled'
+  const activeNames = people
+    .filter((p) => channel.responsibles.includes(p.user_id))
+    .map((p) => p.name || ti('noName'))
   const failed = channel.status === 'error'
   const phone = channel.phone ? formatPhoneInternational(channel.phone) : null
   const blocked = limitReached
@@ -290,6 +301,28 @@ export function ChannelCard({
           </>
         ) : null}
 
+        {!off && canConnect ? (
+          <p className="text-sm break-words" data-testid="channel-responsibles">
+            {t('responsibles.line', {
+              names: activeNames.length
+                ? activeNames.join(', ')
+                : channel.responsibles.length
+                  ? t('responsibles.noneActive')
+                  : t('responsibles.everyone'),
+            })}{' '}
+            ·{' '}
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto px-0"
+              onClick={() => setChoosing(true)}
+              data-testid="edit-responsibles"
+            >
+              {t('responsibles.change')}
+            </Button>
+          </p>
+        ) : null}
+
         {off || failed ? null : (
           <>
             {channel.testMode ? (
@@ -349,6 +382,15 @@ export function ChannelCard({
             <RiskNotice accepted={accepted} onChange={setAccepted} />
           ) : null}
         </ConfirmDialog>
+      ) : null}
+      {choosing ? (
+        <ResponsiblesDialog
+          channelId={channel.id}
+          channelName={channel.name}
+          selected={channel.responsibles}
+          people={people}
+          onClose={() => setChoosing(false)}
+        />
       ) : null}
       {editing ? (
         <ProtectionPanel

@@ -659,7 +659,8 @@
     "import": "Importar dados",
     "openMenu": "Menu de configurações",
     "closeMenu": "Fechar menu de configurações",
-    "myProfile": "Meu perfil"
+    "myProfile": "Meu perfil",
+    "service": "Atendimento"
   },
   "clinicProfile": {
     "title": "Dados da clínica",
@@ -4657,6 +4658,17 @@
           "help": "Relógio usado para os horários acima, por exemplo Europe/Lisbon."
         }
       }
+    },
+    "responsibles": {
+      "line": "Responsáveis: {names}",
+      "everyone": "Toda a equipe que vê as conversas",
+      "noneActive": "Nenhum ativo",
+      "change": "Alterar",
+      "title": "Responsáveis por número",
+      "subtitle": "{name} · quem da equipe recebe as conversas deste canal.",
+      "nobody": "Ninguém da equipe pode ver conversas. Dê a permissão «Ver conversas» a alguém em Equipe e acessos.",
+      "cancel": "Cancelar",
+      "save": "Salvar"
     }
   },
   "adminWaha": {
@@ -5072,6 +5084,26 @@
         "by": "{actor} reabriu a conversa",
         "anon": "A conversa foi reaberta"
       }
+    }
+  },
+  "serviceSettings": {
+    "title": "Atendimento",
+    "subtitle": "Como a equipe responde pelo WhatsApp da clínica.",
+    "sign": {
+      "label": "Assinar as mensagens da equipe",
+      "hint": "O nome de quem respondeu vai no começo da mensagem, para o paciente saber com quem fala. Só a mensagem enviada leva o nome; o histórico daqui não muda. Padrão: desligado.",
+      "example": "Exemplo: o paciente recebe «*Rita:* Confirmado para quinta às 15h.»"
+    },
+    "wait": {
+      "label": "Espera quando o WhatsApp está fora do ar (minutos)",
+      "hint": "A mensagem escrita com o número desconectado fica na fila por esse tempo; passado o prazo aparece como «Não enviada». Exemplo: com 30, uma mensagem das 10:00 ainda sai se o número voltar até 10:30. De 0 a 240. Padrão: 30."
+    },
+    "save": "Salvar",
+    "saved": "Salvo.",
+    "errors": {
+      "invalid": "Confira os valores: a espera vai de 0 a 240 minutos.",
+      "forbidden": "Você não tem permissão para isso.",
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página."
     }
   }
 }

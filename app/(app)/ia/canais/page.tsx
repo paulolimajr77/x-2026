@@ -5,6 +5,7 @@ import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { protectionSchema } from '@/lib/channels/pacing'
 import { formatInstant, todayIn, type InstantPreset } from '@/lib/dates'
+import { loadAssignees } from '@/lib/inbox/read'
 import { NAV, visibleNav } from '@/lib/nav'
 import type { PermissionKey } from '@/lib/permissions/catalog'
 import { isClinicAdmin } from '@/lib/roles/admin'
@@ -55,6 +56,17 @@ export default async function ChannelsPage() {
   }
   const t = await getTranslations('whatsappChannels')
   const any = (...keys: PermissionKey[]) => keys.some((k) => grants.has(k))
+  const canConnect = any('ai_channels.channels_connect', 'automations.whatsapp_connect')
+  // Responsáveis por número: só quem pode ligar canais vê e muda.
+  const [people, responsibles] = canConnect
+    ? await Promise.all([
+        loadAssignees(db, org.id),
+        db.from('channel_responsibles').select('channel_id, user_id').eq('organization_id', org.id),
+      ])
+    : [[], { data: [], error: null }]
+  if (responsibles.error) {
+    throw new Error(`Canais: falha ao ler os responsáveis: ${responsibles.error.message}`)
+  }
   const at = (value: string, preset: InstantPreset) =>
     formatInstant(value, org.locale, org.timezone, preset)
 
@@ -63,7 +75,8 @@ export default async function ChannelsPage() {
       <main className="min-w-0 flex-1 px-7 pt-6 pb-12 max-tab:px-3.5 max-tab:pt-4">
         <ChannelsList
           breadcrumb={t('breadcrumb')}
-          canConnect={any('ai_channels.channels_connect', 'automations.whatsapp_connect')}
+          canConnect={canConnect}
+          people={people}
           canDisconnect={any('ai_channels.channels_disconnect', 'automations.whatsapp_disconnect')}
           isAdmin={isAdmin}
           maxChannels={clinic.data.max_channels}
@@ -90,6 +103,9 @@ export default async function ChannelsPage() {
               testMode: c.ai_test_mode,
               paused: Boolean(c.paused_at),
               protection: storedProtection(c.config),
+              responsibles: responsibles.data
+                .filter((r) => r.channel_id === c.id)
+                .map((r) => r.user_id),
             }))}
         />
       </main>

@@ -68,6 +68,13 @@ export const SETTINGS_NAV: readonly SettingsNavItem[] = [
     group: 'clinic',
   },
   {
+    key: 'service',
+    href: '/configuracoes/atendimento',
+    labelKey: 'settingsNav.service',
+    permission: 'clinic_settings.hours_edit',
+    group: 'clinic',
+  },
+  {
     key: 'payments',
     href: '/configuracoes/pagamentos',
     labelKey: 'settingsNav.payments',
