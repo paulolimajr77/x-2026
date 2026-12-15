@@ -348,6 +348,34 @@ test('pediu uma pessoa: a caixa abre nela e "Assumir conversa" resolve', async (
   expect(await recorded(conversation, 'claimed')).toHaveLength(1)
 })
 
+test('contato interno: marcar pede confirmação, a IA fica calada, o selo aparece e desmarcar volta', async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  const conversation = await receive('Fornecedor')
+  await login(page, A)
+  await open(page, conversation)
+  await expect(chip(page)).toHaveText(c.chipActive)
+  const internal = () =>
+    db<{ is_internal: boolean }>(
+      `select ct.is_internal from public.conversations v
+         join public.contacts ct on ct.id = v.contact_id where v.id = $1`,
+      [conversation],
+    ).then((rows) => rows[0]!.is_internal)
+  await choose(page, page.getByTestId('conversation-menu'), c.internalOn)
+  // Pede confirmação: nada gravou ainda.
+  expect(await internal()).toBe(false)
+  await page.getByRole('button', { name: c.internalOn, exact: true }).click()
+  await expect(page.getByTestId('internal-strip')).toBeVisible({ timeout: 30_000 })
+  await expect(chip(page)).toHaveText(c.chipInternal)
+  expect(await internal()).toBe(true)
+  await choose(page, page.getByTestId('conversation-menu'), c.internalOff)
+  await page.getByRole('button', { name: c.internalOff, exact: true }).click()
+  await expect(page.getByTestId('internal-strip')).toHaveCount(0, { timeout: 30_000 })
+  await expect(chip(page)).toHaveText(c.chipActive)
+  expect(await internal()).toBe(false)
+})
+
 test('quem só vê conversas vê o estado, sem botões', async ({ page }) => {
   test.setTimeout(120_000)
   const conversation = await receive('So olhar')
