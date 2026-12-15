@@ -4,7 +4,11 @@
 #   uso: restore.sh <arquivo.dump> [nome-do-banco-novo]
 # O banco novo nasce no MESMO servidor Postgres, com nome clinic_restore_AAAAMMDDHHMMSS (ou o
 # nome dado). O script RECUSA nomes que pareçam produção e recusa nome que já exista.
-# Ele NÃO apaga nada: para remover o banco de teste depois, o comando vem impresso no fim
+# Se houver clinic-ai-<carimbo>.storage.tar.gz ao lado do dump (arquivos do Storage, 2.12s), confere o
+# sha256 e extrai numa pasta NOVA restore-storage-<carimbo> ao lado do backup (NUNCA no volume de
+# produção), confere a quantidade de arquivos contra o storage_files do .counts e que todo blob_path do
+# banco restaurado existe nela (faltou algum: NÃO CONFERE, código 1, com a lista).
+# Ele NÃO apaga nada: para remover o banco e a pasta de teste depois, os comandos vêm impressos no fim
 # e quem roda é uma pessoa.
 # Variáveis: DB_CONTAINER (padrão clinic-ai-db), DB_USER (padrão supabase_admin).
 set -euo pipefail
@@ -31,6 +35,25 @@ docker inspect -f '{{.State.Running}}' "$DB_CONTAINER" 2>/dev/null | grep -q tru
 if [ -f "$dump.sha256" ]; then
   ( cd "$(dirname "$dump")" && sha256sum -c "$(basename "$dump").sha256" ) \
     || { echo "sha256 não confere: backup corrompido" >&2; exit 1; }
+fi
+
+# Arquivos do Storage (opcional): tudo é conferido ANTES de criar o banco novo.
+name="$(basename "$dump" .dump)"
+stamp="${name#clinic-ai-}"
+storage_tar="${dump%.dump}.storage.tar.gz"
+out=''
+if [ -e "$storage_tar" ]; then
+  case "$stamp" in
+    '' | "$name" | *[!A-Za-z0-9_-]*)
+      echo "Nome fora do padrão clinic-ai-<carimbo>.dump (carimbo só com letras, números, _ e -): $name" >&2; exit 2 ;;
+  esac
+  [ -f "$storage_tar.sha256" ] || { echo "Falta $storage_tar.sha256: não confio no tar dos arquivos sem ele" >&2; exit 1; }
+  ( cd "$(dirname "$storage_tar")" && sha256sum -c "$(basename "$storage_tar").sha256" ) \
+    || { echo "sha256 do tar dos arquivos não confere: backup do Storage corrompido" >&2; exit 1; }
+  gzip -t "$storage_tar" && tar --force-local -tzf "$storage_tar" > /dev/null \
+    || { echo "O tar dos arquivos do Storage está incompleto ou corrompido" >&2; exit 1; }
+  out="$(dirname "$dump")/restore-storage-$stamp"
+  [ ! -e "$out" ] || { echo "A pasta $out já existe. Escolha outro backup ou remova-a (quem remove é uma pessoa)." >&2; exit 2; }
 fi
 
 psql_admin() { docker exec -i "$DB_CONTAINER" psql -U "$DB_USER" -d postgres -At -v ON_ERROR_STOP=1 "$@"; }
@@ -62,7 +85,7 @@ if [ -f "$counts" ]; then
   # O dump é um retrato de um instante; o registro só cresce, então o restaurado nunca pode ter MENOS
   # linhas que as contadas antes do dump, e organizations tem de bater exato se ninguém criou clínica no intervalo.
   if [ "$orgs" -ge "$want_orgs" ] && [ "$audit" -ge "$want_audit" ]; then
-    echo "CONFERE"
+    echo "Banco: CONFERE"
   else
     echo "NÃO CONFERE: faltam linhas no banco restaurado" >&2
     echo "Banco de teste mantido para investigação: $target" >&2
@@ -72,6 +95,44 @@ else
   echo "Sem arquivo .counts ao lado do backup: conferência de contagem não feita" >&2
 fi
 
+if [ -n "$out" ]; then
+  # Só LÊ o tar e ESCREVE na pasta nova ao lado do backup; o volume do Storage de produção não é tocado.
+  mkdir "$out"
+  tar --force-local --no-same-owner -xzf "$storage_tar" -C "$out"
+  got="$(find "$out" -type f | wc -l | tr -d '[:space:]')"
+  want_files="$(sed -n 's/^storage_files=//p' "$counts" 2> /dev/null || true)"
+  echo "Arquivos do Storage restaurados em $out: $got (esperado pelo menos: ${want_files:-?})"
+  storage_ok=1
+  if [ -z "$want_files" ]; then
+    echo "Aviso: o .counts não tem storage_files; contagem de arquivos não conferida" >&2
+  elif [ "$got" -lt "$want_files" ]; then
+    echo "NÃO CONFERE: o tar tem menos arquivos ($got) que o contado no backup ($want_files)" >&2
+    storage_ok=0
+  fi
+  if [ "$(count "select to_regclass('public.knowledge_sources') is not null")" = t ]; then
+    paths="$(count 'select blob_path from public.knowledge_sources order by blob_path')"
+    # chave do arquivo no Storage = <caminho>/<versão>, dentro de .../knowledge/ (bucket do acervo)
+    have="$(find "$out" -type f -path '*/knowledge/*' | sed -e 's#^.*/knowledge/##' -e 's#/[^/]*$##' | sort -u)"
+    missing="$(printf '%s\n' "$paths" | sort -u | grep -Fvx -f <(printf '%s\n' "$have") | grep -v '^$' || true)"
+    total="$(printf '%s\n' "$paths" | grep -c . || true)"
+    if [ -n "$missing" ]; then
+      echo "NÃO CONFERE: $(printf '%s\n' "$missing" | grep -c .) de $total fontes do banco não têm arquivo no Storage restaurado:" >&2
+      printf '  %s\n' $missing >&2
+      storage_ok=0
+    else
+      echo "Storage: todas as $total fontes do banco têm o arquivo na pasta restaurada"
+    fi
+  fi
+  if [ "$storage_ok" != 1 ]; then
+    echo "Banco de teste e pasta mantidos para investigação: $target e $out" >&2
+    exit 1
+  fi
+  echo "Storage: CONFERE"
+fi
+
+echo "CONFERE"
 echo
 echo "O banco de teste $target foi MANTIDO. Quando o dono confirmar, para remover:"
 echo "  docker exec -i $DB_CONTAINER psql -U $DB_USER -d postgres -c 'drop database \"$target\"'"
+[ -z "$out" ] || echo "A pasta com os arquivos do Storage também foi MANTIDA. Para remover (só com ordem do dono):
+  rm -rf '$out'"
