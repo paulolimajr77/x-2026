@@ -5,7 +5,7 @@ import { MockEmbeddingModelV4 } from 'ai/test'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeEmbeddingVector } from '@/lib/ai/fake-model'
 import { resolveAiChain, type AiStep } from '@/lib/ai/resolve'
-import { embedText, embedTexts } from '@/lib/knowledge/embed'
+import { embedText, embedTexts } from '@/lib/ai/embed'
 import { EMBEDDING_MODELS, resolveFamily } from '@/lib/knowledge/embedding-key'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
 

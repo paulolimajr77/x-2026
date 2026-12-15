@@ -10,7 +10,7 @@ const embedSpy = vi.hoisted(() =>
     throw new Error('o modo direto não pode chamar embedding')
   }),
 )
-vi.mock('@/lib/knowledge/embed', () => ({ embedText: embedSpy, embedTexts: embedSpy }))
+vi.mock('@/lib/ai/embed', () => ({ embedText: embedSpy, embedTexts: embedSpy }))
 
 const ORG = 'aaaaaaaa-0000-4000-8000-000000000001'
 const OTHER = 'bbbbbbbb-0000-4000-8000-000000000002'

@@ -5,7 +5,7 @@
 // gravada na clínica.
 import 'server-only'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
-import { embedText, type EmbedDeps } from './embed'
+import { embedText, type EmbedDeps } from '@/lib/ai/embed'
 import { resolveFamily } from './embedding-key'
 
 export type KnowledgeHit = {

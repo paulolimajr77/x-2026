@@ -5,22 +5,16 @@ import 'server-only'
 import { createGoogle } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import { embedMany, type EmbeddingModel } from 'ai'
-import {
-  callMetered,
-  CALL_TIMEOUT_MS,
-  type Attempt,
-  type CallDeps,
-  type ModelStep,
-} from '@/lib/ai/call'
-import { fakeEmbeddingModel, isFakeTransport } from '@/lib/ai/fake-model'
-import type { StepUsage } from '@/lib/ai/pricing'
+import { callMetered, CALL_TIMEOUT_MS, type Attempt, type CallDeps, type ModelStep } from './call'
+import { fakeEmbeddingModel, isFakeTransport } from './fake-model'
+import type { StepUsage } from './pricing'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
 import {
   EMBEDDING_DIMENSIONS,
   EMBEDDING_MODELS,
   stepsOfFamily,
   type EmbeddingFamily,
-} from './embedding-key'
+} from '@/lib/knowledge/embedding-key'
 
 export type EmbedFailure = 'no_key' | 'module_off' | 'budget' | 'failed'
 export type EmbedResult =

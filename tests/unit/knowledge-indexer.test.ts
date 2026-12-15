@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fakeEmbeddingVector } from '@/lib/ai/fake-model'
 import { EMBEDDING_MODELS, type EmbeddingFamily } from '@/lib/knowledge/embedding-key'
-import type { EmbedResult } from '@/lib/knowledge/embed'
+import type { EmbedResult } from '@/lib/ai/embed'
 import {
   CHUNKS_PER_BATCH,
   indexSource,

@@ -17,7 +17,6 @@ const NO_SUMMARY_NOTE =
 
 /** Sem materiais, o bloco é omitido. */
 export const EMPTY_INDEX = ''
-export const DEFAULT_INDEX_BUDGET_TOKENS = 600
 export const SUMMARY_MAX_CHARS = 140
 export const SHORT_SUMMARY_MAX_CHARS = 60
 export const CACHE_TTL_MS = 60_000

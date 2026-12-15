@@ -6,7 +6,7 @@
 import 'server-only'
 import { ExtractError, extractText } from './extract'
 import { chunkText, contentHash } from './chunker'
-import type { EmbedResult } from './embed'
+import type { EmbedResult } from '@/lib/ai/embed'
 import {
   EMBEDDING_DIMENSIONS,
   EMBEDDING_MODELS,
