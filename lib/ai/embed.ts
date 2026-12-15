@@ -16,7 +16,8 @@ import {
   type EmbeddingFamily,
 } from '@/lib/knowledge/embedding-key'
 
-export type EmbedFailure = 'no_key' | 'module_off' | 'budget' | 'failed'
+/** `failed`: provedor ou rede (vale tentar de novo). `invalid`: resposta fora do contrato (não adianta). */
+export type EmbedFailure = 'no_key' | 'module_off' | 'budget' | 'failed' | 'invalid'
 export type EmbedResult =
   { ok: true; embeddings: number[][]; model: string } | { ok: false; reason: EmbedFailure }
 
@@ -59,6 +60,7 @@ export async function embedTexts(
   const makeModel = deps.embedModel ?? defaultEmbedModel
   const taskType = req.purpose === 'kb_index' ? 'RETRIEVAL_DOCUMENT' : 'RETRIEVAL_QUERY'
 
+  let contractBroken = false
   const run = async (step: ModelStep, signal: AbortSignal): Promise<Attempt<number[][]>> => {
     const steps: StepUsage[] = []
     try {
@@ -75,8 +77,10 @@ export async function embedTexts(
         result.embeddings.length !== req.texts.length ||
         result.embeddings.some((vector) => vector.length !== EMBEDDING_DIMENSIONS)
       // O custo já foi cobrado: vai no registro mesmo com a resposta recusada.
-      if (wrong)
+      if (wrong) {
+        contractBroken = true
         return { ok: false, error: new Error('embedding fora do contrato'), steps, acted: false }
+      }
       return { ok: true, value: result.embeddings, steps }
     } catch (error) {
       return { ok: false, error, steps, acted: false }
@@ -98,6 +102,7 @@ export async function embedTexts(
     (steps) => stepsOfFamily(steps, req.family),
   )
   if (result.ok) return { ok: true, embeddings: result.value, model }
+  if (contractBroken) return { ok: false, reason: 'invalid' }
   return { ok: false, reason: FAILURES[result.reason] ?? 'no_key' }
 }
 

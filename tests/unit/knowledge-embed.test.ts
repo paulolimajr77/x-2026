@@ -164,10 +164,10 @@ describe('embedTexts', () => {
       { organizationId: ORG, family: 'openai', texts: ['oi'], purpose: 'kb_index' },
       { embedModel },
     )
-    expect(result).toEqual({ ok: false, reason: 'failed' })
+    expect(result).toEqual({ ok: false, reason: 'invalid' })
   })
 
-  it('o provedor devolver menos vetores do que textos falha', async () => {
+  it('o provedor devolver menos vetores do que textos falha (o próprio pacote recusa: vale tentar de novo)', async () => {
     chain([step('openai')])
     const { client } = fakeDb()
     const { embedModel } = embedderOf({ drop: 1 })

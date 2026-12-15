@@ -48,7 +48,7 @@ describe('createKbIndexHandler', () => {
     expect(loadSource).toHaveBeenCalledWith(ORG, SRC)
   })
 
-  it('falha inesperada marca o material como falho e conclui o job (sem repetir à toa)', async () => {
+  it('erro transitório de banco ou rede: o job volta para a fila e o material NÃO é marcado', async () => {
     const { d, markSource } = deps({
       loadSource: vi.fn(async () => {
         throw new Error('banco caiu')
@@ -59,21 +59,8 @@ describe('createKbIndexHandler', () => {
       organizationId: ORG,
       payload: { source_id: SRC },
     })
-    expect(result).toEqual({ ok: true })
-    expect(markSource).toHaveBeenCalledWith(ORG, SRC, 'failed', 'internal_error')
-  })
-
-  it('se nem marcar a falha for possível, o job volta para a fila', async () => {
-    const boom = vi.fn(async () => {
-      throw new Error('banco caiu')
-    })
-    const { d } = deps({ loadSource: boom, markSource: boom })
-    const result = await createKbIndexHandler(d).run({
-      id: 1,
-      organizationId: ORG,
-      payload: { source_id: SRC },
-    })
-    expect(result).toMatchObject({ ok: false, retryInSeconds: 60 })
+    expect(result).toMatchObject({ ok: false, error: 'worker_error', retryInSeconds: 60 })
+    expect(markSource).not.toHaveBeenCalled()
   })
 
   it('Storage fora do ar: o job volta para a fila sem marcar o material como falho', async () => {

@@ -267,7 +267,7 @@ describe('indexSource — falhas no meio e arquivo trocado', () => {
     (_, i) => `Parágrafo ${i}: ${'palavra '.repeat(180)}`,
   ).join('\n\n')
 
-  it('o provedor falha no 2.º lote: nunca marca pronto e a versão anterior continua ativa', async () => {
+  it('o provedor cai no 2.º lote: nunca marca pronto, não declara falha e a versão anterior continua ativa', async () => {
     const { db, state } = fakeDb(
       source({ status: 'ready', contentHash: 'velho', activeVersionId: 'v-anterior' }),
     )
@@ -288,11 +288,21 @@ describe('indexSource — falhas no meio e arquivo trocado', () => {
       },
       { [FILE_PATH]: bytes(big) },
     )
-    expect(await indexSource(d, ARGS)).toMatchObject({ outcome: 'failed', code: 'embed_failed' })
+    expect(await indexSource(d, ARGS)).toMatchObject({ outcome: 'retry' })
     expect(state.calls.some((c) => c.startsWith('finish'))).toBe(false)
-    expect(state.calls.at(-1)).toBe('mark:failed:embed_failed:')
+    expect(state.calls.at(-1)).toBe('mark:pending::')
     expect(state.version).toBeNull()
     expect(state.source?.activeVersionId).toBe('v-anterior')
+  })
+
+  it('resposta do provedor fora do contrato (invalid) é falha do material: embed_failed', async () => {
+    const { db, state } = fakeDb(source())
+    const d = deps(
+      { db, embed: vi.fn(async () => ({ ok: false as const, reason: 'invalid' as const })) },
+      { [FILE_PATH]: bytes('texto') },
+    )
+    expect(await indexSource(d, ARGS)).toMatchObject({ outcome: 'failed', code: 'embed_failed' })
+    expect(state.calls.at(-1)).toBe('mark:failed:embed_failed:')
   })
 
   it('vetor com dimensão diferente de 1536 falha ANTES de gravar', async () => {

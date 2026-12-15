@@ -121,7 +121,8 @@ export async function indexSource(
   } catch (error) {
     if (!(error instanceof ExtractError)) throw error
     // A causa fica no log (nunca na tela): o código é a chave estável.
-    deps.warn('extração falhou', { sourceId, code: error.code, detail: error.detail })
+    // Só o código: a mensagem do leitor de PDF pode trazer pedaço do arquivo.
+    deps.warn('extração falhou', { sourceId, code: error.code })
     return fail(error.code)
   }
   if (chunks.length === 0) return fail('file_empty')
@@ -145,7 +146,12 @@ export async function indexSource(
     if (!embedded.ok) {
       if (embedded.reason === 'no_key') return noKey()
       if (embedded.reason === 'module_off') return fail('module_off')
-      return fail(embedded.reason === 'budget' ? 'ai_budget' : 'embed_failed')
+      if (embedded.reason === 'budget') return fail('ai_budget')
+      if (embedded.reason === 'invalid') return fail('embed_failed')
+      // Provedor ou rede fora do ar: não é culpa do material. Descarta o que ficou pela metade
+      // (volta a pendente, a versão anterior segue) e deixa a fila tentar de novo.
+      await db.markSource(org, sourceId, 'pending')
+      return { outcome: 'retry', reason: 'embed_unavailable' }
     }
     // Conferido AQUI também, antes de gravar: dimensão errada derrubaria o lote inteiro no banco.
     const vectors = embedded.embeddings
