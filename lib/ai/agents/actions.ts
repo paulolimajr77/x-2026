@@ -175,6 +175,7 @@ export async function saveAgentDraft(
         credential_id: draft.model?.credentialId ?? null,
         provider: draft.model?.provider ?? null,
         model: draft.model?.model ?? null,
+        knowledge_scope: draft.knowledgeScope,
       },
       p_channels: draft.channelIds,
       p_seen: data.seen ?? undefined,

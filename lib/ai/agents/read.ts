@@ -79,6 +79,8 @@ export type AgentVersion = {
   publishedAt: string | null
   publishedBy: string | null
   channelIds: string[]
+  /** Quais materiais de Conhecimento o agente lê: nenhum, todos ou os escolhidos. */
+  knowledgeScope: 'off' | 'all' | 'selected'
   /** Null = o modelo do uso "Responder o paciente". */
   model: { credentialId: string; provider: string; model: string } | null
 }
@@ -107,6 +109,8 @@ export type AgentDetail = {
   channels: AgentChannel[]
   /** Há chave ligada e validada para o uso "Responder o paciente". */
   keyReady: boolean
+  /** Materiais de Conhecimento prontos para o agente ler. */
+  knowledgeReady: number
 }
 
 /** Agente não arquivado da clínica, ou null (a página responde 404). */
@@ -115,14 +119,14 @@ export async function readAgent(
   orgId: string,
   agentId: string,
 ): Promise<AgentDetail | null> {
-  const [agentRes, channels, directoryRes, pointRes] = await Promise.all([
+  const [agentRes, channels, directoryRes, pointRes, countsRes] = await Promise.all([
     db
       .from('ai_agents')
       .select(
         `id, name, purpose, operation_mode, paused_at, published_version_id,
          versions:ai_agent_versions!ai_agent_versions_agent_id_organization_id_fkey(
            id, version_number, status, display_name, system_prompt, note, published_at,
-           published_by, updated_at, credential_id, provider, model,
+           published_by, updated_at, credential_id, provider, model, knowledge_scope,
            links:ai_agent_version_channels(channel_id))`,
       )
       .eq('organization_id', orgId)
@@ -132,10 +136,12 @@ export async function readAgent(
     readChannels(db, orgId),
     db.rpc('org_directory', { p_org: orgId }),
     db.rpc('ai_point_overview', { p_org: orgId }),
+    db.rpc('knowledge_counts', { p_org: orgId }),
   ])
   if (agentRes.error) throw new Error(`Agente: falha ao ler: ${agentRes.error.message}`)
   if (!agentRes.data) return null
   if (pointRes.error) throw new Error(`Usos de IA: falha ao ler: ${pointRes.error.message}`)
+  if (countsRes.error) throw new Error(`Conhecimento: falha ao ler: ${countsRes.error.message}`)
   const agent = agentRes.data
   const names = new Map((directoryRes.data ?? []).map((p) => [p.user_id, p.display_name]))
 
@@ -151,6 +157,7 @@ export async function readAgent(
       publishedAt: v.published_at,
       publishedBy: v.published_by ? (names.get(v.published_by) ?? null) : null,
       channelIds: v.links.map((link) => link.channel_id),
+      knowledgeScope: v.knowledge_scope as AgentVersion['knowledgeScope'],
       model:
         v.credential_id && v.provider && v.model
           ? { credentialId: v.credential_id, provider: v.provider, model: v.model }
@@ -176,5 +183,6 @@ export async function readAgent(
     keyReady: pointRes.data.some(
       (row) => row.point === 'agent_turn' && row.enabled && row.validated,
     ),
+    knowledgeReady: countsRes.data[0]?.ready ?? 0,
   }
 }

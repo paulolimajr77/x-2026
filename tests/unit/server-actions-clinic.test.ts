@@ -178,6 +178,7 @@ const PROTECTED: Record<string, Record<string, Call>> = {
           systemPrompt: 'Responde com simpatia.',
           model: null,
           channelIds: [],
+          knowledgeScope: 'off',
         },
         null,
       ),

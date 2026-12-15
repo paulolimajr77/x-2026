@@ -6,6 +6,7 @@ const draft = {
   systemPrompt: 'És a receção virtual da clínica.',
   model: null,
   channelIds: [],
+  knowledgeScope: 'off',
 }
 
 describe('rascunho do agente', () => {
@@ -26,6 +27,8 @@ describe('rascunho do agente', () => {
       { ...draft, displayName: '  ' },
       { ...draft, model: { provider: 'openai', model: 'gpt-5.5' } },
       { ...draft, channelIds: ['não é id'] },
+      { ...draft, knowledgeScope: 'tudo' },
+      { ...draft, knowledgeScope: undefined },
     ]
     for (const input of bad) expect(agentDraftSchema.safeParse(input).success).toBe(false)
   })

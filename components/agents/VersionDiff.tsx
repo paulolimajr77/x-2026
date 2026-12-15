@@ -33,6 +33,17 @@ export function VersionDiff({
           ),
         }
       : null,
+    from.knowledgeScope !== to.knowledgeScope
+      ? {
+          label: tEditor('useKnowledge'),
+          body: (
+            <p className="break-words">
+              {tEditor(`knowledgeState.${from.knowledgeScope}`)} →{' '}
+              <strong>{tEditor(`knowledgeState.${to.knowledgeScope}`)}</strong>
+            </p>
+          ),
+        }
+      : null,
     lines.length > 0 ? { label: tEditor('instructions'), body: <Lines lines={lines} /> } : null,
     links.added.length + links.removed.length > 0
       ? {
