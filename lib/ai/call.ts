@@ -17,12 +17,13 @@ import {
 import type { sendEmail } from '@/lib/email/send'
 import { createPublicFetch } from '@/lib/net/public-fetch'
 import { logError } from '@/lib/observability/log-error'
+import { provedorSemSaldo } from '@/lib/queue/espera-de-saldo'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
 import type { AiProvider } from './catalog'
 import { withLongTier } from './catalog-sync/long-tier'
 import type { AiSource } from './choice'
 import { fakeModel, isFakeTransport } from './fake-model'
-import { notifyBudget, notifyFallback } from './notify'
+import { notifyBudget, notifyFallback, notifyNoCredit } from './notify'
 import type { AiPoint } from './points'
 import { costMicros, estimateMicros, type ModelPrice, type StepUsage } from './pricing'
 import { resolveAiChain, type AiResolution, type AiStep } from './resolve'
@@ -94,7 +95,7 @@ export type CallResult =
       usage: StepUsage & { costMicros: number | null }
       fellBackFrom: { source: AiSource; reason: ErrorCode }[]
     }
-  | { ok: false; reason: FailReason }
+  | { ok: false; reason: FailReason; code?: 'no_credit' }
 
 // Falhas da conta ou do provedor: vale tentar a outra fonte. Erro do conteúdo não.
 const FALLS: ReadonlySet<ErrorCode> = new Set<ErrorCode>([
@@ -128,6 +129,8 @@ export function errorCode(error: unknown, signal: AbortSignal, provider: AiProvi
   if (provider === 'google' && status === 400 && /API key not valid|API_KEY_INVALID/.test(text)) {
     return 'invalid_key'
   }
+  // Sem crédito: a Anthropic responde 400 e a OpenAI 429, só a frase distingue.
+  if (provedorSemSaldo(text)) return 'no_credit'
   if (status >= 500) return 'server_error'
   return BY_STATUS[status] ?? (status >= 400 ? 'bad_request' : 'unknown')
 }
@@ -313,7 +316,8 @@ export type MeteredResult<T> =
       usage: StepUsage & { costMicros: number | null }
       fellBackFrom: { source: AiSource; reason: ErrorCode }[]
     }
-  | { ok: false; reason: FailReason }
+  /** `code`: o provedor está sem saldo — quem roda na fila espera a recarga. */
+  | { ok: false; reason: FailReason; code?: 'no_credit' }
 
 /**
  * O laço dos degraus com reserva, registro e queda. `run` faz a chamada de verdade (conversa ou
@@ -373,28 +377,32 @@ export async function callMetered<T>(
     await notifyBudget(db, orgId, alert, deps.sendEmail)
   }
 
+  async function note(failure: Failure) {
+    const { data, error } = await db.rpc('ai_note_fallback', {
+      p_org: orgId,
+      p_source: failure.source,
+      p_reason: failure.reason,
+      p_credential: failure.credentialId,
+    })
+    if (error) {
+      logError(new Error(`ai_note_fallback falhou: ${error.code}`), { orgId })
+      return null
+    }
+    return data as {
+      first_today: boolean
+      label: string | null
+      used_micros: number
+      allowance_usd_cents: number | null
+    }
+  }
+
   // Só depois de outra fonte responder: é quando a queda aconteceu de fato.
   async function noteFallbacks(answered: AiSource) {
     for (const failure of failed) {
-      const { data, error } = await db.rpc('ai_note_fallback', {
-        p_org: orgId,
-        p_source: failure.source,
-        p_reason: failure.reason,
-        p_credential: failure.credentialId,
-      })
-      if (error) {
-        logError(new Error(`ai_note_fallback falhou: ${error.code}`), { orgId })
-        continue
-      }
-      const note = data as {
-        first_today: boolean
-        label: string | null
-        used_micros: number
-        allowance_usd_cents: number | null
-      }
-      if (failure.source !== 'own' || answered !== 'included' || !note.first_today) continue
-      const left = (note.allowance_usd_cents ?? 0) * 10_000 - note.used_micros
-      const fall = { name: note.label, reason: failure.reason, leftMicros: Math.max(0, left) }
+      const noted = await note(failure)
+      if (failure.source !== 'own' || answered !== 'included' || !noted?.first_today) continue
+      const left = (noted.allowance_usd_cents ?? 0) * 10_000 - noted.used_micros
+      const fall = { name: noted.label, reason: failure.reason, leftMicros: Math.max(0, left) }
       await notifyFallback(db, orgId, fall, deps.sendEmail)
     }
   }
@@ -469,6 +477,20 @@ export async function callMetered<T>(
     reason = code === 'timeout' && !acted ? 'timeout' : 'provider_error'
     if (acted || !FALLS.has(code)) break
     failed.push({ source: step.source, reason: code, credentialId: step.credentialId })
+  }
+
+  // Ninguém respondeu e há conta sem saldo: avisa (um por dia e fonte, apaga quando voltar).
+  const dry = failed.filter((f) => f.reason === 'no_credit')
+  for (const failure of dry) {
+    const noted = await note(failure)
+    if (!noted?.first_today) continue
+    await notifyNoCredit(db, orgId, { source: failure.source, name: noted.label }, deps.sendEmail)
+  }
+  // O degrau incluído barrado pela cota depois não muda o motivo: a recarga resolve.
+  const waits = ['provider_error', 'no_allowance', 'budget_exhausted'] as const
+  const waiting = waits.find((r) => r === reason)
+  if (waiting && failed.at(-1)?.reason === 'no_credit') {
+    return { ok: false, reason: waiting, code: 'no_credit' }
   }
 
   const off = offReason === 'not_validated' ? null : offReason

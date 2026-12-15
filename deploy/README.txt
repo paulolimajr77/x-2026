@@ -180,6 +180,10 @@ WORKER DA FILA (clinic-ai-worker, tarefa 2.8)
   superusuário): se um dia for preciso, crie um login só para isso, sem permissão nenhuma.
   Opcionais: WORKER_CONCURRENCY (padrão 4), WORKER_KINDS (ex.: send_message),
   WORKER_HEALTH_PORT (padrão 8081).
+  QUEUE_LEASE_MAX_MS (padrão 1800000): teto da renovação da trava de um job preso.
+  QUEUE_IDLE_MAX_INTERVAL_MS (sem padrão): com a fila vazia, a busca desacelera até este valor;
+  sem ela o worker olha a fila a cada 2 s. Valor inválido: avisa no log e fica no padrão.
+  O worker não sobe sem as migrations da versão (log "schema_missing"): rode antes o apply-migrations.
 - Publicar (depois do ./apply-migrations.sh):
      GIT_SHA=$(git rev-parse --short HEAD) docker compose --env-file .env -f compose.yml build worker
      docker compose --env-file .env -f compose.yml up -d worker

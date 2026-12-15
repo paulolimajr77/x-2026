@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { indexSource, type IndexerDeps } from '@/lib/knowledge/indexer'
 import { logError } from '@/lib/observability/log-error'
+import { deveEsperarSaldo } from '@/lib/queue/espera-de-saldo'
 import type { JobHandler, JobResult } from '@/lib/queue/types'
 
 const payload = z.strictObject({ source_id: z.uuid() })
@@ -35,6 +36,10 @@ export function createKbIndexHandler(deps: IndexerDeps): JobHandler<z.infer<type
       try {
         const result = await indexSource(deps, { organizationId: org, sourceId })
         // Storage ou provedor fora do ar: o material não tem culpa, o job tenta de novo.
+        // Sem saldo dentro do teto: não é a última tentativa, o laço devolve sem gastar nenhuma.
+        if (result.outcome === 'retry' && deveEsperarSaldo(job, result.reason)) {
+          return { ok: false, error: result.reason }
+        }
         if (result.outcome === 'retry') return giveUp(result.reason)
         return { ok: true }
       } catch (error) {

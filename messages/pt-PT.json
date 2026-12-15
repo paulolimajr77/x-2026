@@ -1272,6 +1272,16 @@
       "heading": "Chave de IA com falha",
       "body": "A sua chave de IA{name} falhou: {reason}. Estamos a usar a IA incluída; restam {left} este mês."
     },
+    "aiNoCredit": {
+      "subject": "{clinicName}: a IA está sem saldo no fornecedor",
+      "heading": "IA sem saldo",
+      "body": "A conta da chave de IA{name} no fornecedor está sem saldo. Carregue na conta do fornecedor. O que está na fila à espera da IA aguarda até 6 horas e retoma sozinho depois do carregamento."
+    },
+    "aiNoCreditIncluded": {
+      "subject": "{clinicName}: a IA está sem saldo no fornecedor",
+      "heading": "IA sem saldo",
+      "body": "A IA incluída está sem saldo no fornecedor. Contacte o suporte. O que está na fila à espera da IA aguarda até 6 horas e retoma sozinho depois."
+    },
     "aiBudgetOver": {
       "subject": "{clinicName}: a quota de IA do mês esgotou-se",
       "heading": "Utilização da IA incluída",
@@ -4341,6 +4351,9 @@
       "noticeOwnKey": "A sua chave de IA {label} falhou: {reason}. Estamos a usar a IA incluída.",
       "noticeClinicKey": "A chave da clínica {label} falhou: {reason}. Respondeu a IA incluída.",
       "noticeIncluded": "A IA incluída falhou: {reason}. Respondeu a chave da clínica.",
+      "noticeOwnKeyNoCredit": "A sua chave de IA {label} está sem saldo no fornecedor. Carregue a conta do fornecedor.",
+      "noticeClinicKeyNoCredit": "A chave da clínica {label} está sem saldo no fornecedor.",
+      "noticeIncludedNoCredit": "A IA incluída está sem saldo no fornecedor.",
       "unnamedKey": "da clínica"
     },
     "testReply": {

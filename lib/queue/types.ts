@@ -1,4 +1,4 @@
-// Tipos da fila (2.8). Puro.
+// Tipos da fila (2.8, 2.8r). Puro.
 import type { z } from 'zod'
 
 export type Job = {
@@ -8,10 +8,20 @@ export type Job = {
   kind: string
   payload: unknown
   attempts: number
+  /** Instante da aquisição, como o banco devolveu: é a cerca do lease. */
+  claimedAt: string
+  createdAt: string
 }
 
-/** `error: null` = adiamento (ritmo, horário): a tentativa não conta. */
-export type JobResult = { ok: true } | { ok: false; error: string | null; retryInSeconds?: number }
+/** A aquisição de um job: fechar, falhar e renovar só valem para ela. */
+export type Lease = { id: number; worker: string; claimedAt: string }
+
+/**
+ * `error: null` = adiamento (ritmo, horário): a tentativa não conta. `terminal`: não adianta
+ * repetir, o job morre na primeira.
+ */
+export type JobResult =
+  { ok: true } | { ok: false; error: string | null; retryInSeconds?: number; terminal?: true }
 
 export type JobHandler<P = unknown> = {
   kind: string
@@ -23,5 +33,6 @@ export type JobHandler<P = unknown> = {
     organizationId: string
     payload: P
     attempts?: number
+    createdAt?: string
   }): Promise<JobResult>
 }

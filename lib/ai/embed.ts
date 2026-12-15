@@ -17,7 +17,7 @@ import {
 } from '@/lib/knowledge/embedding-key'
 
 /** `failed`: provedor ou rede (vale tentar de novo). `invalid`: resposta fora do contrato (não adianta). */
-export type EmbedFailure = 'no_key' | 'module_off' | 'budget' | 'failed' | 'invalid'
+export type EmbedFailure = 'no_key' | 'module_off' | 'budget' | 'failed' | 'invalid' | 'no_credit'
 export type EmbedResult =
   { ok: true; embeddings: number[][]; model: string } | { ok: false; reason: EmbedFailure }
 
@@ -104,6 +104,7 @@ export async function embedTexts(
   )
   if (result.ok) return { ok: true, embeddings: result.value, model }
   if (contractBroken) return { ok: false, reason: 'invalid' }
+  if (result.code === 'no_credit') return { ok: false, reason: 'no_credit' }
   return { ok: false, reason: FAILURES[result.reason] ?? 'no_key' }
 }
 

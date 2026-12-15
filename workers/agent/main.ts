@@ -3,20 +3,37 @@
 import { createServer } from 'node:http'
 import { hostname } from 'node:os'
 import pg from 'pg'
+import { createCronDb, runCronLoop } from '@/lib/cron/scheduler'
+import { isFakeTransport } from '@/lib/ai/fake-model'
+import { intervaloDoPollingDoEnv, tetoDoRecuoDoEnv } from '@/lib/queue/recuo'
+import { armShutdown, hasSchema } from './boot'
 import { runCatalogSync } from './catalog'
 import { createWorkerDeps } from './deps'
 import { createAgentTurnHandler } from './handlers/agent-turn-stub'
 import { createKbIndexHandler } from './handlers/kb-index'
 import { createSendMessageHandler } from './handlers/send-message'
 import { createHealth } from './health'
-import { runWorker } from './loop'
+import { LEASE_MAX_MS, runWorker } from './loop'
 import { createWaker } from './wake'
 
-// Menos que o stop_grace_period do compose: sair antes de o Docker matar.
-const SHUTDOWN_MS = 90_000
+// Volta do agendador, espalhamento, recuo da falha e disparos por volta: padrões do Deskcomm.
+const CRON = { intervalMs: 30_000, staggerWindowMs: 60_000, retryBaseMs: 30_000, batchSize: 100 }
 const RECONNECT_MS = 5_000
 
-const log = (event: string) => process.stdout.write(`${JSON.stringify({ event })}\n`)
+const log = (event: string, detail?: Record<string, unknown>) =>
+  process.stdout.write(`${JSON.stringify({ event, ...detail })}\n`)
+const warn = (message: string) => log(message)
+
+// Os dois são opcionais; valor inválido avisa e fica no padrão (recuo.ts).
+const idleMaxMs = tetoDoRecuoDoEnv(process.env.QUEUE_IDLE_MAX_INTERVAL_MS, {
+  nome: 'QUEUE_IDLE_MAX_INTERVAL_MS',
+  avisar: warn,
+})
+const leaseMaxMs = intervaloDoPollingDoEnv(process.env.QUEUE_LEASE_MAX_MS, {
+  nome: 'QUEUE_LEASE_MAX_MS',
+  padraoMs: LEASE_MAX_MS,
+  avisar: warn,
+})
 
 const deps = createWorkerDeps()
 const onlyKinds = process.env.WORKER_KINDS?.split(',').map((k) => k.trim())
@@ -27,7 +44,17 @@ const handlers = [
 ].filter((h) => !onlyKinds?.length || onlyKinds.includes(h.kind))
 
 const controller = new AbortController()
-const health = createHealth({ now: Date.now, version: process.env.APP_VERSION ?? 'dev' })
+const health = createHealth({
+  now: Date.now,
+  version: process.env.APP_VERSION ?? 'dev',
+  loops: {
+    // Com o recuo ligado a fila dorme até o teto dele.
+    queue: Math.max(60_000, (idleMaxMs ?? 0) + 30_000),
+    cron: 5 * 60_000,
+    // De hora em hora; no transporte falso o catálogo não roda.
+    ...(isFakeTransport() ? {} : { catalog: 2 * 3_600_000 }),
+  },
+})
 
 const waker = createWaker()
 
@@ -75,25 +102,39 @@ server.listen(Number(process.env.WORKER_HEALTH_PORT || 8081), '127.0.0.1')
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
     log('stopping')
-    controller.abort()
-    setTimeout(() => process.exit(1), SHUTDOWN_MS).unref()
+    armShutdown(controller, (code) => process.exit(code))
+    waker.notify()
   })
 }
 
 if (process.env.WORKER_DATABASE_URL) void listen(process.env.WORKER_DATABASE_URL)
 else log('listen_disabled')
 
+// Sem a migration desta versão o worker não sobe: o Docker reinicia até ela chegar.
+if (!(await hasSchema(deps.catalogDb))) {
+  log('schema_missing')
+  process.exit(1)
+}
+
 log('started')
-// Fora do laço da fila: não é esperado no desligamento.
-void runCatalogSync(deps.catalogDb, controller.signal)
-await runWorker({
-  queue: deps.queue,
-  handlers,
-  concurrency: Number(process.env.WORKER_CONCURRENCY || 4),
-  waitForWake: (ms) => waker.wait(ms),
-  onBeat: () => health.beat(),
-  signal: controller.signal,
-  workerId: `${hostname()}:${process.pid}`,
-})
+// Fora dos laços esperados no desligamento.
+void runCatalogSync(deps.catalogDb, controller.signal, () => health.beat('catalog'))
+await Promise.all([
+  runWorker({
+    queue: deps.queue,
+    handlers,
+    concurrency: Number(process.env.WORKER_CONCURRENCY || 4),
+    waitForWake: (ms, pollMs) => waker.wait(ms, pollMs),
+    wakeGeneration: () => waker.generation(),
+    onBeat: () => health.beat(),
+    signal: controller.signal,
+    workerId: `${hostname()}:${process.pid}`,
+    idleMaxMs,
+    leaseMaxMs,
+  }),
+  runCronLoop(createCronDb(deps.catalogDb), CRON, log, controller.signal, () =>
+    health.beat('cron'),
+  ),
+])
 server.close()
 log('stopped')

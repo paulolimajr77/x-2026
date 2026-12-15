@@ -146,7 +146,7 @@ select is(pg_temp.val($$ select relrowsecurity::text from pg_class where oid = '
   'true', 'app.jobs existe com RLS ligada');
 select is(pg_temp.val($$ select string_agg(column_name, ',' order by column_name collate "C")
     from information_schema.columns where table_schema = 'app' and table_name = 'jobs' $$),
-  'attempts,created_at,dedup_key,effect_started_at,finished_at,id,kind,lane_key,last_error,locked_by,locked_until,max_attempts,organization_id,payload,run_after,status',
+  'attempts,claimed_at,created_at,dedup_key,effect_started_at,finished_at,id,kind,lane_key,last_error,locked_by,locked_until,max_attempts,organization_id,payload,run_after,status',
   'app.jobs tem as colunas do contrato');
 select is(pg_temp.val($$ select confdeltype::text from pg_constraint
     where conrelid = 'app.jobs'::regclass and contype = 'f' and confrelid = 'public.organizations'::regclass $$),
@@ -158,8 +158,9 @@ select is(pg_temp.val($$ select string_agg(r, ',') from unnest(array['anon', 'au
     where has_table_privilege(r, 'app.jobs', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE') $$),
   null, 'anon, authenticated e service_role não têm privilégio em app.jobs');
 select is(pg_temp.val($$ select count(*)::text from unnest(array[
-      'public.claim_jobs(text, text[], int)', 'public.complete_job(bigint)',
-      'public.fail_job(bigint, text, int)', 'public.extend_job_lock(bigint)',
+      'public.claim_jobs(text, text[], int)', 'public.complete_job(bigint, text, text)',
+      'public.fail_job(bigint, text, int, text, text, boolean, text)',
+      'public.extend_job_lock(bigint, text, text)',
       'public.begin_job_effect(bigint)', 'public.next_job_delay(text[])',
       'public.turn_snapshot(uuid, uuid)', 'public.record_turn_check(bigint, boolean, text)',
       'public.send_context(uuid, uuid)']) f
@@ -339,7 +340,7 @@ select is(pg_temp.j('d4', 'status'), 'queued', 'complete_job não mexe em job qu
 do $do$ begin perform pg_temp.call('fail_job', 'd2', ', repeat(''e'', 400), null'); end $do$;
 select is(pg_temp.j('d2', $$ concat_ws('|', status, attempts, length(last_error)) $$), 'queued|1|300',
   'erro volta para a fila, conta a tentativa e corta o texto em 300');
-select is(pg_temp.j('d2', pg_temp.in_secs('run_after', 30)), 'true', 'sem prazo informado: 30 s');
+select is(pg_temp.j('d2', pg_temp.in_secs('run_after', 10)), 'true', 'sem prazo informado: recuo, 10 s na 1.ª');
 do $do$ begin
   perform pg_temp.set_job('d3', $$ effect_started_at = now() $$);
   perform pg_temp.call('fail_job', 'd3', ', null, 120');

@@ -4,6 +4,7 @@ import { sendEmail } from '@/lib/email/send'
 import {
   aiBudgetEmail,
   aiFallbackEmail,
+  aiNoCreditEmail,
   type EmailLocale,
   type Rendered,
 } from '@/lib/email/templates'
@@ -64,5 +65,16 @@ export function notifyFallback(
       reason: fall.reason,
       left: formatUsdMicros(fall.leftMicros),
     }),
+  )
+}
+
+export function notifyNoCredit(
+  db: AppSupabaseClient,
+  orgId: string,
+  dry: { source: 'included' | 'own'; name: string | null },
+  send = sendEmail,
+) {
+  return mailAdmins(db, orgId, send, (locale, clinicName) =>
+    aiNoCreditEmail({ locale, clinicName, ...dry }),
   )
 }

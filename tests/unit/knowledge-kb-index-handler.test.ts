@@ -140,3 +140,44 @@ describe('createKbIndexHandler', () => {
     expect(markSource).not.toHaveBeenCalled()
   })
 })
+
+describe('kb_index sem saldo no provedor (2.8r)', () => {
+  const source = {
+    id: SRC,
+    organizationId: ORG,
+    status: 'pending' as const,
+    archived: false,
+    blobPath: `${ORG}/22222222-2222-4222-8222-222222222222.md`,
+    fileExt: 'md',
+    contentHash: null,
+    activeVersionId: null,
+  }
+  const run = (createdAt: string) => {
+    const { d, markSource } = deps({
+      loadSource: vi.fn(async () => source),
+      beginVersion: vi.fn(async () => 'versao-1'),
+    })
+    d.download = vi.fn(async () => ({
+      ok: true as const,
+      bytes: new TextEncoder().encode(
+        '# Horários\n\nAbrimos de segunda a sexta, das 8 às 18 horas.',
+      ),
+    }))
+    d.resolveFamily = vi.fn(async () => ({ ok: true as const, family: 'openai' as const }))
+    d.embed = vi.fn(async () => ({ ok: false as const, reason: 'no_credit' as const }))
+    const job = { id: 1, organizationId: ORG, payload: { source_id: SRC }, attempts: 5, createdAt }
+    return { result: createKbIndexHandler(d).run(job), markSource }
+  }
+
+  it('dentro do teto: devolve no_credit para a fila esperar, sem marcar o material como falho', async () => {
+    const { result, markSource } = run(new Date().toISOString())
+    expect(await result).toEqual({ ok: false, error: 'no_credit' })
+    expect(markSource).not.toHaveBeenCalledWith(ORG, SRC, 'failed', expect.anything())
+  })
+
+  it('passadas as 6 horas: o material vira falha', async () => {
+    const { result, markSource } = run(new Date(Date.now() - 7 * 3_600_000).toISOString())
+    expect(await result).toEqual({ ok: true })
+    expect(markSource).toHaveBeenCalledWith(ORG, SRC, 'failed', 'retries_exhausted')
+  })
+})

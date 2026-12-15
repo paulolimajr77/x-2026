@@ -518,3 +518,58 @@ describe('cada chave só vai ao seu endereço', () => {
     },
   )
 })
+
+describe('provedor sem saldo (2.8r)', () => {
+  // A Anthropic responde 400 e a OpenAI 429: só a frase distingue.
+  const anthropic = fail(400, 'Your credit balance is too low to access the Anthropic API.')
+  const openai = fail(429, 'You exceeded your current quota, please check your plan.')
+
+  it.each([anthropic, openai])(
+    'a frase vira no_credit e todo degrau sem resposta avisa',
+    async (dry) => {
+      chain([step('own')])
+      const db = fakeDb()
+      const t = setup({ own: dry })
+
+      const result = await callModel(db.client, REQ, t.deps)
+
+      expect(result).toEqual({ ok: false, reason: 'provider_error', code: 'no_credit' })
+      expect(db.of('ai_note_fallback')).toEqual([
+        { p_org: ORG, p_source: 'own', p_reason: 'no_credit', p_credential: 'cred-own' },
+      ])
+      await vi.waitFor(() => expect(t.send).toHaveBeenCalledTimes(2))
+      expect(t.send.mock.calls[0][0].text).toContain('sem saldo')
+    },
+  )
+
+  it('não é o primeiro aviso do dia: sem e-mail', async () => {
+    chain([step('own')])
+    const db = fakeDb({ firstToday: false })
+    const t = setup({ own: anthropic })
+    await callModel(db.client, REQ, t.deps)
+    expect(db.of('ai_note_fallback')).toHaveLength(1)
+    expect(t.send).not.toHaveBeenCalled()
+  })
+
+  it('outro 429 não é falta de saldo: sem code e sem aviso', async () => {
+    chain([step('own')])
+    const db = fakeDb()
+    const t = setup({ own: fail(429, 'rate limit') })
+    expect(await callModel(db.client, REQ, t.deps)).toEqual({ ok: false, reason: 'provider_error' })
+    expect(db.of('ai_note_fallback')).toEqual([])
+  })
+})
+
+describe('sem saldo na própria e a incluída bloqueada por cota (2.8r)', () => {
+  const dry = fail(400, 'Your credit balance is too low to access the Anthropic API.')
+
+  it.each(['no_allowance', 'budget_exhausted'] as const)(
+    '%s depois da própria seca: quem roda na fila ainda espera a recarga',
+    async (reserve) => {
+      chain([step('own'), step('included')])
+      const t = setup({ own: dry })
+      const result = await callModel(fakeDb({ reserve }).client, REQ, t.deps)
+      expect(result).toEqual({ ok: false, reason: reserve, code: 'no_credit' })
+    },
+  )
+})

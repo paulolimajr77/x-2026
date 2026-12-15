@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import ptPT from '@/messages/pt-PT.json'
 import {
   aiBudgetEmail,
+  aiNoCreditEmail,
   inviteEmail,
   resetPasswordEmail,
   testEmail,
@@ -58,4 +59,18 @@ describe('aviso de cota da IA', () => {
     expect(mail(100).text).toContain('acabou')
     expect(mail(100).text).not.toContain('100%')
   })
+})
+
+describe('aviso de provedor sem saldo', () => {
+  it.each(['pt-BR', 'pt-PT'] as const)(
+    '%s: chave própria pede recarga; a incluída, suporte',
+    (locale) => {
+      const own = aiNoCreditEmail({ locale, clinicName: 'X', source: 'own', name: 'Principal' })
+      const included = aiNoCreditEmail({ locale, clinicName: 'X', source: 'included', name: null })
+      expect(own.text).toContain('Principal')
+      expect(own.text).toContain('6 horas')
+      expect(included.text).toContain('suporte')
+      expect(own.text + included.text).not.toMatch(/\{\w+\}/)
+    },
+  )
 })
