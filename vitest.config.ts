@@ -11,7 +11,7 @@ export default defineConfig({
   },
   test: {
     // só os testes unitários: E2E é do Playwright
-    include: ['tests/unit/**/*.test.ts'],
+    include: ['tests/unit/**/*.test.{ts,tsx}'],
     environment: 'node',
   },
 })

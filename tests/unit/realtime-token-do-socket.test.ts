@@ -1,12 +1,13 @@
 // Porte do Deskcomm (realtime-token-do-socket): quem diz ao socket do Realtime qual é o token.
 // Sem isto o socket assina com a chave anon, responde SUBSCRIBED e nunca entrega nada, em
-// silêncio. O caso do hook `useRealtimeChannel` entra na 2.4r2.
+// silêncio. O caso do hook `useRealtimeChannel` está em realtime-channel.test.tsx.
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const setAuth = vi.fn(async () => {})
+const removeAllChannels = vi.fn(async () => [])
 vi.mock('@supabase/ssr', () => ({
-  createBrowserClient: vi.fn(() => ({ realtime: { setAuth } })),
+  createBrowserClient: vi.fn(() => ({ realtime: { setAuth }, removeAllChannels })),
 }))
 
 type Browser = typeof import('@/lib/supabase/browser')
@@ -133,5 +134,17 @@ describe('o token que o socket do Realtime usa', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401 }))
     await expect(browser.prepareRealtimeAuthentication()).rejects.toThrow()
     expect(setAuth).not.toHaveBeenCalled()
+  })
+
+  it('ao sair da caixa: os canais caem e o token guardado não serve ao próximo', async () => {
+    browser.closeRealtime() // sem cliente criado não há o que fechar
+    expect(removeAllChannels).not.toHaveBeenCalled()
+    const cb = await callbackInstalada()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(resposta('jwt-da-ana', daquiA(3600))))
+    await cb()
+    browser.closeRealtime()
+    expect(removeAllChannels).toHaveBeenCalledTimes(1)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(resposta('jwt-do-rui', daquiA(3600))))
+    await expect(cb()).resolves.toBe('jwt-do-rui')
   })
 })
