@@ -2,7 +2,7 @@
 -- exclude_origin_channel_ids de trigger_config. Cada recusa de permissão e de outra clínica.
 -- Tudo em begin/rollback.
 begin;
-select plan(32);
+select plan(33);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6250000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-625-a', 'PT', 'EUR', 'pt-PT',
@@ -135,9 +135,13 @@ select is(pg_temp.audits('21'), '1', 'a auditoria registra a mudança');
 select is(pg_temp.val($$ select actor_user_id::text from app.audit_log where entity = 'public.contacts'
     and entity_id = pg_temp.id('21')::text and action = 'update' and after ? 'is_internal' $$),
   '62500000-0000-4000-8000-000000000001', 'e quem marcou');
+select pg_temp.val($$ update public.conversations set internal_changed_at = '2020-01-01 00:00:00+00'
+    where id = pg_temp.id('11') returning 'x' $$);
 select is(pg_temp.code($$ select public.set_contact_internal(pg_temp.a(), pg_temp.id('11'), true) $$),
   'ok', 'marcar de novo é aceito');
 select is(pg_temp.audits('21'), '1', 'e não duplica a auditoria');
+select is(pg_temp.val($$ select internal_changed_at::text from public.conversations
+    where id = pg_temp.id('11') $$), '2020-01-01 00:00:00+00', 'nem avisa o Realtime à toa');
 
 -- ------------------------------------------------------------ leitura da caixa
 select is((select is_internal::text from public.inbox_conversation(pg_temp.a(), pg_temp.id('11'))),
