@@ -659,7 +659,8 @@
     "import": "Importar dados",
     "openMenu": "Menu de definições",
     "closeMenu": "Fechar menu de definições",
-    "myProfile": "Meu perfil"
+    "myProfile": "Meu perfil",
+    "service": "Atendimento"
   },
   "clinicProfile": {
     "title": "Dados da clínica",
@@ -4657,6 +4658,17 @@
           "help": "Relógio usado para os horários acima, por exemplo Europe/Lisbon."
         }
       }
+    },
+    "responsibles": {
+      "line": "Responsáveis: {names}",
+      "everyone": "Toda a equipa que vê as conversas",
+      "noneActive": "Nenhum ativo",
+      "change": "Alterar",
+      "title": "Responsáveis por número",
+      "subtitle": "{name} · quem da equipa recebe as conversas deste canal.",
+      "nobody": "Ninguém da equipa pode ver conversas. Dê a permissão «Ver conversas» a alguém em Equipa e acessos.",
+      "cancel": "Cancelar",
+      "save": "Guardar"
     }
   },
   "adminWaha": {
@@ -4925,7 +4937,9 @@
       "all": "Todas",
       "mine": "Minhas",
       "unassigned": "Sem responsável",
-      "no_patient": "Sem registo"
+      "no_patient": "Sem registo",
+      "waiting_human": "Aguardam pessoa",
+      "ai_paused": "IA pausada"
     },
     "empty": "Nenhuma conversa.",
     "pickOne": "Escolha uma conversa.",
@@ -4997,10 +5011,103 @@
       "channelUnavailable": "Este canal está desligado. Ligue-o em Canais para responder.",
       "conversationNotFound": "Conversa não encontrada.",
       "notRetryable": "Esta mensagem não pode ser enviada de novo.",
-      "invalidText": "Escreva uma mensagem até 4096 caracteres."
+      "invalidText": "Escreva uma mensagem até 4096 caracteres.",
+      "assignmentConflict": "Alguém mudou o responsável. Veja quem está com a conversa.",
+      "assigneeInvalid": "Essa pessoa já não pode receber conversas. Atualize a lista.",
+      "conversationClosed": "A conversa está encerrada. Reabra-a para pausar a IA.",
+      "channelNotFound": "Canal não encontrado."
     },
     "team": "Equipa",
     "maybeSent": "Pode já ter chegado, no todo ou em parte. Confirme antes de escrever de novo.",
-    "numberRestricted": "O WhatsApp limitou o número da clínica para iniciar novas conversas. Não volte a enviar: cada tentativa conta contra o número."
+    "numberRestricted": "O WhatsApp limitou o número da clínica para iniciar novas conversas. Não volte a enviar: cada tentativa conta contra o número.",
+    "badges": {
+      "aiActive": "IA ativa",
+      "aiPaused": "IA pausada",
+      "aiPausedUntil": "IA pausada até {time}",
+      "waiting": "Aguarda pessoa"
+    },
+    "pauseTomorrow": "amanhã, {time}",
+    "noName": "Sem nome",
+    "control": {
+      "assign": "Atribuir",
+      "release": "Soltar",
+      "chipActive": "IA: ativa",
+      "chipPaused": "IA: pausada",
+      "pause30": "Pausar 30 minutos",
+      "pause120": "Pausar 2 horas",
+      "pauseUntilReturn": "Pausar até eu devolver",
+      "resume": "Devolver à IA",
+      "resumeNow": "A IA volta a responder já.",
+      "resumeReleases": "A IA volta a responder e a conversa fica sem responsável.",
+      "withPerson": "Com {name} até alguém devolver à IA",
+      "waitingPerson": "Aguarda uma pessoa",
+      "take": "Assumir conversa",
+      "close": "Encerrar",
+      "closeHint": "A conversa sai das abertas.",
+      "closeTitle": "Encerrar conversa",
+      "closeText": "A conversa com {name} será encerrada. Se chegar uma mensagem nova, reabre.",
+      "reopen": "Reabrir",
+      "reopenHint": "A conversa volta às abertas.",
+      "reopenTitle": "Reabrir conversa",
+      "reopenText": "A conversa com {name} volta às abertas.",
+      "assignTitle": "Atribuir reabre a conversa",
+      "assignText": "A conversa com {name} está encerrada. Atribuir reabre a conversa.",
+      "assignReopen": "Atribuir e reabrir"
+    },
+    "events": {
+      "claimed": {
+        "by": "{actor} assumiu a conversa",
+        "anon": "A conversa foi assumida"
+      },
+      "transferred": {
+        "by": "{actor} passou a conversa a {target}",
+        "anon": "A conversa foi passada a {target}"
+      },
+      "released": {
+        "by": "{actor} soltou a conversa",
+        "anon": "A conversa foi solta"
+      },
+      "ai_paused": {
+        "by": "{actor} pausou a IA",
+        "anon": "A IA foi pausada"
+      },
+      "ai_paused_claim": {
+        "by": "{actor} pausou a IA e ficou com a conversa",
+        "anon": "A IA foi pausada e a conversa assumida"
+      },
+      "ai_resumed": {
+        "by": "{actor} devolveu a conversa à IA",
+        "anon": "A conversa voltou à IA"
+      },
+      "closed": {
+        "by": "{actor} encerrou a conversa",
+        "anon": "A conversa foi encerrada"
+      },
+      "reopened": {
+        "by": "{actor} reabriu a conversa",
+        "anon": "A conversa foi reaberta"
+      }
+    }
+  },
+  "serviceSettings": {
+    "title": "Atendimento",
+    "subtitle": "Como a equipa responde pelo WhatsApp da clínica.",
+    "sign": {
+      "label": "Assinar as mensagens da equipa",
+      "hint": "O nome de quem respondeu vai no início da mensagem, para o paciente saber com quem fala. Só a mensagem enviada leva o nome; o histórico aqui não muda. Predefinição: desligado.",
+      "example": "Exemplo: o paciente recebe «Rita» a negrito na primeira linha e, por baixo, «Confirmado para quinta às 15h.»"
+    },
+    "wait": {
+      "label": "Espera quando o WhatsApp está em baixo (minutos)",
+      "hint": "A mensagem escrita com o número desligado fica em fila durante esse tempo; passado o prazo aparece como «Não enviada». Exemplo: com 30, uma mensagem das 10:00 ainda sai se o número voltar até às 10:30. De 0 a 240. Predefinição: 30."
+    },
+    "save": "Guardar",
+    "saved": "Guardado.",
+    "errors": {
+      "invalid": "Verifique os valores: a espera vai de 0 a 240 minutos.",
+      "forbidden": "Não tem permissão para isto.",
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+      "generic": "Não foi possível guardar. Tente novamente."
+    }
   }
 }

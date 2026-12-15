@@ -37,5 +37,5 @@ export function useMessagesRealtime(
     },
   })
   const { divergences } = useSafetyRefetch({ refetch: reloader.now, lastDelivery })
-  return { status, divergences }
+  return { status, divergences, reload: reloader.now }
 }

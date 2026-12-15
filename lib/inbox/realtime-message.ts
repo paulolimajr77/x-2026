@@ -69,6 +69,8 @@ export function applyMessageEvent(
     media_kind: 'none',
     transcript: null,
     error_code: null,
+    event_kind: null,
+    target_name: null,
     ...fields(row),
     event_at: at,
   } as Entry

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { ChannelCard, type ChannelView } from './ChannelCard'
 import { ConnectWhatsAppPanel } from './ConnectWhatsAppPanel'
 import { PauseBanner, SchedulePauseDialog, type PauseView } from './ScheduledPause'
+import type { Assignee } from '@/lib/inbox/types'
 
 export function ChannelsList({
   breadcrumb,
@@ -22,6 +23,7 @@ export function ChannelsList({
   wahaAvailable,
   today,
   timezone,
+  people,
 }: {
   breadcrumb: string
   channels: ChannelView[]
@@ -34,6 +36,8 @@ export function ChannelsList({
   wahaAvailable: boolean
   today: string
   timezone: string
+  /** Quem pode receber conversas (Responsáveis por número). */
+  people: Assignee[]
 }) {
   const t = useTranslations('whatsappChannels')
   // null = fechado; 'new' = canal novo; senão, o canal que está reconectando.
@@ -115,6 +119,7 @@ export function ChannelsList({
                 maxChannels={maxChannels}
                 wahaAvailable={wahaAvailable}
                 onReconnected={setPanel}
+                people={people}
               />
             ))}
           </div>

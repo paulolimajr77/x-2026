@@ -1,8 +1,9 @@
 import { notFound } from 'next/navigation'
 import { InboxShell } from '@/components/inbox/InboxShell'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
-import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
+import { getActiveOrg, getMyPermissions, hasModule } from '@/lib/auth/guards'
 import { loadCounts, loadList } from '@/lib/inbox/read'
+import type { InboxFilter } from '@/lib/inbox/types'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
 // Caixa de entrada (2.4a). A clínica é sempre a ativa da sessão; quem vê conversas é decidido
@@ -15,11 +16,14 @@ export default async function InboxLayout({ children }: { children: React.ReactN
 
   const db = await createSupabaseServerClient()
   const loadedAt = new Date().toISOString()
-  const [rows, counts, channels] = await Promise.all([
-    loadList(db, org.id, { filter: 'all', channelId: null, search: '' }),
+  const [counts, channels, ai] = await Promise.all([
     loadCounts(db, org.id, null),
     db.from('channels').select('id, name').eq('organization_id', org.id).order('name'),
+    hasModule('ai_agent'),
   ])
+  // Há quem espere uma pessoa: a caixa abre neles.
+  const filter: InboxFilter = ai && counts.waiting_human > 0 ? 'waiting_human' : 'all'
+  const rows = await loadList(db, org.id, { filter, channelId: null, search: '' })
   if (channels.error)
     throw new Error(`Conversas: falha ao ler os canais: ${channels.error.message}`)
 
@@ -31,6 +35,8 @@ export default async function InboxLayout({ children }: { children: React.ReactN
         loadedAt={loadedAt}
         channels={channels.data}
         timezone={org.timezone}
+        ai={ai}
+        initialFilter={filter}
       >
         {children}
       </InboxShell>

@@ -25,6 +25,7 @@ describe('menu de Configurações', () => {
       'services',
       'rooms',
       'hours',
+      'service',
       'payments',
       'appearance',
       'import',
