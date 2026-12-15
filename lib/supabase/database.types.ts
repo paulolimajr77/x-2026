@@ -101,116 +101,197 @@ export type Database = {
       ai_agent_versions: {
         Row: {
           agent_id: string
+          audio_transcription_enabled: boolean
+          auto_return_enabled: boolean
+          charge_on_booking: boolean
+          charge_on_booking_at: string | null
+          charge_on_booking_by: string | null
           cost_budget_micros: number
           created_at: string
           created_by: string | null
           credential_id: string | null
           display_name: string
+          greeting: string | null
           handoff_keywords: string[]
           handoff_legal_enabled: boolean
+          handoff_notice: string | null
+          handoff_sentiment_enabled: boolean
           handoff_tool_enabled: boolean
           history_message_window: number
           history_token_window: number
           id: string
+          ignored_phone_phrases: string[]
           image_vision_enabled: boolean
           inbound_debounce_ms: number | null
           knowledge_mode: string
           knowledge_scope: string
           knowledge_source_ids: string[]
           knowledge_threshold: number
+          max_actions: number
+          max_reply_chars: number
           max_steps: number
           model: string | null
           note: string | null
           organization_id: string
+          phone_commands_enabled: boolean
           provider: string | null
           published_at: string | null
           published_by: string | null
+          register_dependent: boolean
+          register_dependent_at: string | null
+          register_dependent_by: string | null
+          reply_cap_count: number
+          reply_cap_minutes: number
+          reply_cap_pause_minutes: number
           reply_min_interval_ms: number | null
+          reply_rest_ms: number
+          resume_after_return: boolean
+          send_intake_form: boolean
+          send_intake_form_when: string
+          send_payment_details: boolean
+          send_payment_details_when: string
           split_max_chars: number
+          split_max_messages: number
           split_messages: boolean
           status: string
           superseded_at: string | null
           system_prompt: string
+          team_pause_minutes: number
           token_budget: number
           tool_ids: string[]
           trigger_config: NonNullable<Json>
+          typing_indicator: boolean
           updated_at: string
           version_number: number
         }
         ComputedFields: never
         Insert: {
           agent_id: string
+          audio_transcription_enabled?: boolean
+          auto_return_enabled?: boolean
+          charge_on_booking?: boolean
+          charge_on_booking_at?: string | null
+          charge_on_booking_by?: string | null
           cost_budget_micros?: number
           created_at?: string
           created_by?: string | null
           credential_id?: string | null
           display_name: string
+          greeting?: string | null
           handoff_keywords?: string[]
           handoff_legal_enabled?: boolean
+          handoff_notice?: string | null
+          handoff_sentiment_enabled?: boolean
           handoff_tool_enabled?: boolean
           history_message_window?: number
           history_token_window?: number
           id?: string
+          ignored_phone_phrases?: string[]
           image_vision_enabled?: boolean
           inbound_debounce_ms?: number | null
           knowledge_mode?: string
           knowledge_scope?: string
           knowledge_source_ids?: string[]
           knowledge_threshold?: number
+          max_actions?: number
+          max_reply_chars?: number
           max_steps?: number
           model?: string | null
           note?: string | null
           organization_id: string
+          phone_commands_enabled?: boolean
           provider?: string | null
           published_at?: string | null
           published_by?: string | null
+          register_dependent?: boolean
+          register_dependent_at?: string | null
+          register_dependent_by?: string | null
+          reply_cap_count?: number
+          reply_cap_minutes?: number
+          reply_cap_pause_minutes?: number
           reply_min_interval_ms?: number | null
+          reply_rest_ms?: number
+          resume_after_return?: boolean
+          send_intake_form?: boolean
+          send_intake_form_when?: string
+          send_payment_details?: boolean
+          send_payment_details_when?: string
           split_max_chars?: number
+          split_max_messages?: number
           split_messages?: boolean
           status?: string
           superseded_at?: string | null
           system_prompt: string
+          team_pause_minutes?: number
           token_budget?: number
           tool_ids?: string[]
           trigger_config?: NonNullable<Json>
+          typing_indicator?: boolean
           updated_at?: string
           version_number: number
         }
         Update: {
           agent_id?: string
+          audio_transcription_enabled?: boolean
+          auto_return_enabled?: boolean
+          charge_on_booking?: boolean
+          charge_on_booking_at?: string | null
+          charge_on_booking_by?: string | null
           cost_budget_micros?: number
           created_at?: string
           created_by?: string | null
           credential_id?: string | null
           display_name?: string
+          greeting?: string | null
           handoff_keywords?: string[]
           handoff_legal_enabled?: boolean
+          handoff_notice?: string | null
+          handoff_sentiment_enabled?: boolean
           handoff_tool_enabled?: boolean
           history_message_window?: number
           history_token_window?: number
           id?: string
+          ignored_phone_phrases?: string[]
           image_vision_enabled?: boolean
           inbound_debounce_ms?: number | null
           knowledge_mode?: string
           knowledge_scope?: string
           knowledge_source_ids?: string[]
           knowledge_threshold?: number
+          max_actions?: number
+          max_reply_chars?: number
           max_steps?: number
           model?: string | null
           note?: string | null
           organization_id?: string
+          phone_commands_enabled?: boolean
           provider?: string | null
           published_at?: string | null
           published_by?: string | null
+          register_dependent?: boolean
+          register_dependent_at?: string | null
+          register_dependent_by?: string | null
+          reply_cap_count?: number
+          reply_cap_minutes?: number
+          reply_cap_pause_minutes?: number
           reply_min_interval_ms?: number | null
+          reply_rest_ms?: number
+          resume_after_return?: boolean
+          send_intake_form?: boolean
+          send_intake_form_when?: string
+          send_payment_details?: boolean
+          send_payment_details_when?: string
           split_max_chars?: number
+          split_max_messages?: number
           split_messages?: boolean
           status?: string
           superseded_at?: string | null
           system_prompt?: string
+          team_pause_minutes?: number
           token_budget?: number
           tool_ids?: string[]
           trigger_config?: NonNullable<Json>
+          typing_indicator?: boolean
           updated_at?: string
           version_number?: number
         }
@@ -3228,6 +3309,16 @@ export type Database = {
           validated: boolean
         }[]
       }
+      ai_agent_candidates_for_channel: {
+        Args: { p_channel: string; p_org: string }
+        Returns: {
+          agent_id: string
+          paused: boolean
+          priority: number
+          trigger_config: Json
+          version_id: string
+        }[]
+      }
       ai_agent_channels: {
         Args: { p_org: string }
         Returns: {
@@ -4632,6 +4723,14 @@ export type Database = {
           session_number: number
           session_total: number
         }[]
+      }
+      set_agent_clinic_key: {
+        Args: { p_agent: string; p_key: string; p_on: boolean; p_org: string }
+        Returns: undefined
+      }
+      set_ai_agent_priority: {
+        Args: { p_agent: string; p_org: string; p_priority: number }
+        Returns: undefined
       }
       set_ai_credential_enabled: {
         Args: { p_enabled: boolean; p_id: string; p_org: string }
