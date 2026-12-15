@@ -155,3 +155,11 @@ it('trocar de conversa remove o canal anterior e não deixa retomada', async () 
   await tick(60_000)
   expect(mock.channel).toHaveBeenCalledTimes(2)
 })
+
+it('fechar a tela no meio da espera cancela a nova tentativa', async () => {
+  const { unmount } = mount()
+  await tick()
+  await act(async () => mock.status[0]!('CHANNEL_ERROR'))
+  unmount()
+  expect(vi.getTimerCount()).toBe(0)
+})
