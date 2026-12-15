@@ -17,6 +17,9 @@ const line = {
   unread_count: 3,
   status: 'open',
   ai_paused: false,
+  ai_paused_until: null,
+  ai_paused_indefinitely: false,
+  handoff_at: null,
 } as unknown as InboxRow
 
 const conversation = {
@@ -30,6 +33,7 @@ const conversation = {
   status: 'open',
   ai_paused_indefinitely: false,
   ai_paused_until: null,
+  handoff_at: null,
 }
 const update = (over: Record<string, unknown> = {}) => ({
   eventType: 'UPDATE',
@@ -43,13 +47,45 @@ describe('evento na lista', () => {
     expect(rows).toEqual([{ ...line, unread_count: 0, status: 'closed' }])
   })
 
-  it('pausa da IA: sem fim ou no futuro vale; vencida não', () => {
-    const paused = (over: Record<string, unknown>) =>
-      applyConversationEvent([line], ALL, update(over))![0]!.ai_paused
-    expect(paused({ ai_paused_indefinitely: true })).toBe(true)
-    expect(paused({ ai_paused_until: '2999-01-01T00:00:00+00:00' })).toBe(true)
-    expect(paused({ ai_paused_until: '2000-01-01T00:00:00+00:00' })).toBe(false)
+  it.each([
+    ['pausa sem prazo', { ai_paused_indefinitely: true }],
+    ['pausa com prazo', { ai_paused_until: '2999-01-01T00:00:00+00:00' }],
+    ['pausa que acaba', { ai_paused_until: '2000-01-01T00:00:00+00:00' }],
+    ['pediu uma pessoa', { handoff_at: '2026-12-14T09:00:00+00:00' }],
+  ])('pausa da IA muda o que o servidor deriva: %s relê', (_, over) => {
+    expect(applyConversationEvent([line], ALL, update(over))).toBeNull()
   })
+
+  it('pedido de pessoa que sai (devolvida) relê; o que já está na linha não', () => {
+    const asked = { ...line, handoff_at: '2026-12-14T09:00:00+00:00' } as InboxRow
+    expect(applyConversationEvent([asked], ALL, update({ handoff_at: null }))).toBeNull()
+    // Mesma hora escrita de outro jeito: não é mudança.
+    expect(
+      applyConversationEvent([asked], ALL, update({ handoff_at: '2026-12-14T09:00:00Z' })),
+    ).not.toBeNull()
+  })
+
+  it('pausa já na linha não pede releitura por outra mudança', () => {
+    const paused = {
+      ...line,
+      ai_paused: true,
+      ai_paused_until: '2999-01-01T00:00:00+00:00',
+    } as InboxRow
+    expect(
+      applyConversationEvent(
+        [paused],
+        ALL,
+        update({ ai_paused_until: '2999-01-01T00:00:00Z', unread_count: 0 }),
+      ),
+    ).toEqual([{ ...paused, unread_count: 0 }])
+  })
+
+  it.each(['waiting_human', 'ai_paused'] as const)(
+    'no filtro %s qualquer mudança relê (a linha pode sair)',
+    (filter) => {
+      expect(applyConversationEvent([line], { ...ALL, filter }, update())).toBeNull()
+    },
+  )
 
   it('conversa sem mensagem usa a criação como hora da linha', () => {
     expect(applyConversationEvent([line], ALL, update({ last_message_at: null }))).not.toBeNull()

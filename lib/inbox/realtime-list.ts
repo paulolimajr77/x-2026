@@ -1,5 +1,6 @@
 // O UPDATE de uma conversa entra na linha que já está na tela (porte de
 // lib/inbox/atualizacao-da-lista.ts do Deskcomm). Puro.
+import { sameInstant } from './command'
 import type { InboxQuery, InboxRow } from './types'
 
 /** A lista com o evento aplicado, ou `null` quando só o servidor sabe responder (releia). */
@@ -16,8 +17,10 @@ export function applyConversationEvent(
   if (typeof e.table === 'string' && e.table !== 'conversations') return null
   const next = e.new as Record<string, unknown> | null
   const old = rows.find((r) => r.id === next?.id)
-  // Fora da lista (pode ter entrado no filtro) ou busca digitada: não se julga aqui.
+  // Fora da lista (pode ter entrado no filtro) ou busca digitada: não se julga aqui. Nos filtros de
+  // pausa e de espera qualquer mudança pode tirar a linha.
   if (!next || !old || query.search.trim()) return null
+  if (query.filter === 'waiting_human' || query.filter === 'ai_paused') return null
   const last = (next.last_message_at ?? next.created_at) as string
   if (
     // Muda a posição.
@@ -25,15 +28,17 @@ export function applyConversationEvent(
     // Muda o que o servidor deriva: nome do responsável, nome da linha, canal.
     (next.assigned_user_id ?? null) !== (old.assignee_id ?? null) ||
     (next.subject_patient_id ?? null) !== (old.subject_patient_id ?? null) ||
-    next.channel_id !== old.channel_id
+    next.channel_id !== old.channel_id ||
+    // Muda o que o servidor deriva da pausa e do pedido de pessoa (selos, filtros e contagens).
+    next.ai_paused_indefinitely !== old.ai_paused_indefinitely ||
+    !sameInstant(next.ai_paused_until as string | null, old.ai_paused_until) ||
+    !sameInstant(next.handoff_at as string | null, old.handoff_at)
   )
     return null
-  const until = next.ai_paused_until as string | null | undefined
   const merged: InboxRow = {
     ...old,
     status: (next.status as string | undefined) ?? old.status,
     unread_count: (next.unread_count as number | undefined) ?? old.unread_count,
-    ai_paused: next.ai_paused_indefinitely === true || (!!until && Date.parse(until) > Date.now()),
   }
   return rows.map((r) => (r === old ? merged : r))
 }

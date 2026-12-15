@@ -4997,7 +4997,11 @@
       "channelUnavailable": "Este canal está desligado. Ligue-o em Canais para responder.",
       "conversationNotFound": "Conversa não encontrada.",
       "notRetryable": "Esta mensagem não pode ser enviada de novo.",
-      "invalidText": "Escreva uma mensagem de até 4096 caracteres."
+      "invalidText": "Escreva uma mensagem de até 4096 caracteres.",
+      "assignmentConflict": "Alguém mudou o responsável. Confira quem está com a conversa.",
+      "assigneeInvalid": "Essa pessoa não pode mais receber conversas. Atualize a lista.",
+      "conversationClosed": "A conversa está encerrada. Reabra para pausar a IA.",
+      "channelNotFound": "Canal não encontrado."
     },
     "team": "Equipe",
     "maybeSent": "Pode já ter chegado, no todo ou em parte. Confira antes de escrever de novo.",

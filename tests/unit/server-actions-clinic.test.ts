@@ -190,6 +190,12 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     replyInConversation: (o) => inbox.replyInConversation(o, ID, 'Olá', ID),
     retryMessage: (o) => inbox.retryMessage(o, ID),
     markConversationRead: (o) => inbox.markConversationRead(o, ID),
+    assignConversation: (o) => inbox.assignConversation(o, ID, ID, null),
+    pauseAi: (o) => inbox.pauseAi(o, ID, 30),
+    resumeAi: (o) => inbox.resumeAi(o, ID),
+    setConversationStatus: (o) => inbox.setConversationStatus(o, ID, 'closed', false),
+    saveChannelResponsibles: (o) => inbox.saveChannelResponsibles(o, ID, [ID]),
+    saveServiceSettings: (o) => inbox.saveServiceSettings(o, true, 30),
   },
   'lib/contacts/actions.ts': {
     setConversationSubject: (o) => contacts.setConversationSubject(o, ID, ID),

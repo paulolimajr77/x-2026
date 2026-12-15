@@ -19,6 +19,10 @@ const DB_ERRORS: Record<string, string> = {
   channel_unavailable: 'channelUnavailable',
   not_retryable: 'notRetryable',
   invalid_text: 'invalidText',
+  assignment_conflict: 'assignmentConflict',
+  assignee_invalid: 'assigneeInvalid',
+  conversation_closed: 'conversationClosed',
+  channel_not_found: 'channelNotFound',
 }
 
 const id = z.guid('generic')
@@ -31,17 +35,22 @@ const query = z.object({
 
 const VIEW: PermissionKey = 'ai_channels.conversations_view'
 const REPLY: PermissionKey = 'ai_channels.conversations_reply'
+const CONNECT: PermissionKey[] = ['ai_channels.channels_connect', 'automations.whatsapp_connect']
+const SERVICE: PermissionKey = 'clinic_settings.hours_edit'
 
 async function asClinic<I, T extends object>(
   renderedOrgId: string,
-  permission: PermissionKey,
+  /** Basta uma. */
+  permission: PermissionKey | PermissionKey[],
   input: z.ZodSafeParseResult<I>,
   work: (data: I, db: AppSupabaseClient, org: ActiveOrg) => Promise<T>,
 ): Promise<InboxResult<T>> {
   const { org, refusal } = await getOrgForWrite(renderedOrgId)
   if (!org) return { ok: false, error: refusal }
   if (!input.success) return { ok: false, error: 'generic' }
-  if (!(await checkPermission(permission)).allowed) return { ok: false, error: 'forbidden' }
+  const keys = [permission].flat()
+  const checks = await Promise.all(keys.map((key) => checkPermission(key)))
+  if (!checks.some((c) => c.allowed)) return { ok: false, error: 'forbidden' }
   const db = await createAuditedServerClient()
   if (!db) return { ok: false, error: 'forbidden' }
   try {
@@ -158,6 +167,130 @@ export async function markConversationRead(
         p_org: org.id,
         p_conversation_id: data.conversation,
         p_seen: data.seen ?? undefined,
+      }),
+    )
+    return {}
+  })
+}
+
+export async function assignConversation(
+  renderedOrgId: string,
+  conversationId: string,
+  userId: string | null,
+  /** O responsável que a tela mostrava: mudou nesse meio tempo, recusa. */
+  expected: string | null,
+): Promise<InboxResult> {
+  const input = z
+    .object({ conversationId: id, userId: id.nullable(), expected: id.nullable() })
+    .safeParse({ conversationId, userId, expected })
+  return asClinic(renderedOrgId, REPLY, input, async (data, db, org) => {
+    check(
+      await db.rpc('assign_conversation', {
+        p_org: org.id,
+        p_conversation_id: data.conversationId,
+        // Nulo = soltar / estava livre (o tipo gerado não diz).
+        p_user_id: data.userId as string,
+        p_expected: data.expected as string,
+      }),
+    )
+    return {}
+  })
+}
+
+export async function pauseAi(
+  renderedOrgId: string,
+  conversationId: string,
+  minutes: 30 | 120 | null,
+): Promise<InboxResult> {
+  const input = z
+    .object({ conversationId: id, minutes: z.literal([30, 120], 'generic').nullable() })
+    .safeParse({ conversationId, minutes })
+  return asClinic(renderedOrgId, REPLY, input, async (data, db, org) => {
+    check(
+      await db.rpc('set_ai_pause', {
+        p_org: org.id,
+        p_conversation_id: data.conversationId,
+        p_minutes: data.minutes as number,
+      }),
+    )
+    return {}
+  })
+}
+
+export async function resumeAi(
+  renderedOrgId: string,
+  conversationId: string,
+): Promise<InboxResult> {
+  const input = id.safeParse(conversationId)
+  return asClinic(renderedOrgId, REPLY, input, async (conversation, db, org) => {
+    check(await db.rpc('resume_ai', { p_org: org.id, p_conversation_id: conversation }))
+    return {}
+  })
+}
+
+export async function setConversationStatus(
+  renderedOrgId: string,
+  conversationId: string,
+  status: 'open' | 'closed',
+  resume: boolean,
+): Promise<InboxResult> {
+  const input = z
+    .object({
+      conversationId: id,
+      status: z.enum(['open', 'closed'], 'generic'),
+      resume: z.boolean('generic'),
+    })
+    .safeParse({ conversationId, status, resume })
+  return asClinic(renderedOrgId, REPLY, input, async (data, db, org) => {
+    check(
+      await db.rpc('set_conversation_status', {
+        p_org: org.id,
+        p_conversation_id: data.conversationId,
+        p_status: data.status,
+        p_resume_ai: data.resume,
+      }),
+    )
+    return {}
+  })
+}
+
+export async function saveChannelResponsibles(
+  renderedOrgId: string,
+  channelId: string,
+  userIds: string[],
+): Promise<InboxResult> {
+  const input = z
+    .object({ channelId: id, userIds: z.array(id).max(200, 'generic') })
+    .safeParse({ channelId, userIds })
+  return asClinic(renderedOrgId, CONNECT, input, async (data, db, org) => {
+    check(
+      await db.rpc('set_channel_responsibles', {
+        p_org: org.id,
+        p_channel_id: data.channelId,
+        p_user_ids: data.userIds,
+      }),
+    )
+    return {}
+  })
+}
+
+export async function saveServiceSettings(
+  renderedOrgId: string,
+  signTeamMessages: boolean,
+  waitMinutes: number,
+): Promise<InboxResult> {
+  const input = z
+    .object({
+      sign: z.boolean('generic'),
+      wait: z.number('generic').int('generic').min(0, 'generic').max(240, 'generic'),
+    })
+    .safeParse({ sign: signTeamMessages, wait: waitMinutes })
+  return asClinic(renderedOrgId, SERVICE, input, async (data, db, org) => {
+    check(
+      await db.rpc('set_service_settings', {
+        p_org: org.id,
+        p_sign_team_messages: data.sign,
+        p_team_send_wait_minutes: data.wait,
       }),
     )
     return {}

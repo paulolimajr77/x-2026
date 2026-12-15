@@ -6,11 +6,34 @@ import { ageInYears } from '@/lib/patients/record'
 import { pickFocus } from './merge'
 import { withMemberNames } from '@/lib/team/member-name'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
-import { INBOX_PAGE, type InboxCounts, type InboxQuery } from './types'
+import { INBOX_PAGE, type InboxCounts, type InboxQuery, type InboxRow } from './types'
 
 function check<T>(res: { data: T | null; error: { message: string } | null }, what: string): T {
   if (res.error) throw new Error(`Conversas: falha ao ler ${what}: ${res.error.message}`)
   return res.data as T
+}
+
+/** O pedido de pessoa de cada linha, pela RLS de `conversations` (as funções não o devolvem). */
+async function withHandoff<T extends { id: string }>(
+  db: AppSupabaseClient,
+  orgId: string,
+  rows: T[],
+): Promise<(T & Pick<InboxRow, 'handoff_at'>)[]> {
+  if (rows.length === 0) return []
+  const asked = check(
+    await db
+      .from('conversations')
+      .select('id, handoff_at')
+      .eq('organization_id', orgId)
+      .in(
+        'id',
+        rows.map((r) => r.id),
+      )
+      .not('handoff_at', 'is', null),
+    'os pedidos de pessoa',
+  )
+  const at = new Map(asked.map((c) => [c.id, c.handoff_at]))
+  return rows.map((r) => ({ ...r, handoff_at: at.get(r.id) ?? null }))
 }
 
 export async function loadList(
@@ -19,7 +42,7 @@ export async function loadList(
   query: InboxQuery,
   before: string | null = null,
 ) {
-  return check(
+  const rows = check(
     await db.rpc('inbox_list', {
       p_org: orgId,
       p_filter: query.filter,
@@ -30,6 +53,7 @@ export async function loadList(
     }),
     'a lista',
   )
+  return withHandoff(db, orgId, rows)
 }
 
 /** Conversas abertas com mensagem nova. Sem permissão (ou com falha) o menu fica sem selo. */
@@ -76,7 +100,11 @@ export async function loadConversation(
     await db.rpc('inbox_conversation', { p_org: orgId, p_conversation_id: conversationId }),
     'o cabeçalho',
   )
-  return rows[0] ?? null
+  return (await withHandoff(db, orgId, rows.slice(0, 1)))[0] ?? null
+}
+
+export async function loadAssignees(db: AppSupabaseClient, orgId: string) {
+  return check(await db.rpc('conversation_assignees', { p_org: orgId }), 'quem pode receber')
 }
 
 export type SideCandidate = {
