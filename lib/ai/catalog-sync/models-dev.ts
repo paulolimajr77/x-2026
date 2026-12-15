@@ -26,14 +26,16 @@ export function translateModelsDev(response: unknown): CatalogRow[] {
   return Object.entries(catalog.parse(response)).flatMap(([name, data]) =>
     Object.entries(data.models).flatMap(([id, m]): CatalogRow[] => {
       if (id !== m.id) throw new Error('catalogo_nativo_id_divergente')
-      if (
-        m.status === 'deprecated' ||
-        (m.type !== undefined && m.type !== 'chat') ||
-        !m.tool_call ||
-        !m.modalities.input.includes('text') ||
-        !m.modalities.output.includes('text')
-      )
-        return []
+      // Quem pode ser ESCOLHIDO para conversar: texto→texto, com ferramentas, de chat, em uso.
+      const chat =
+        m.status !== 'deprecated' &&
+        (m.type === undefined || m.type === 'chat') &&
+        m.tool_call &&
+        m.modalities.input.includes('text') &&
+        m.modalities.output.includes('text')
+      // O PREÇO vale para todo modelo que o models.dev precifica (embedding, voz, aposentado):
+      // o medidor não pode dar `not_priced` a um modelo em uso. Sem preço e sem ser de chat, nada a guardar.
+      if (!chat && m.cost === undefined) return []
       return [
         {
           provider: name,
@@ -43,7 +45,8 @@ export function translateModelsDev(response: unknown): CatalogRow[] {
           input_micros_per_mtok: micros(m.cost?.input),
           output_micros_per_mtok: micros(m.cost?.output),
           cache_read_micros_per_mtok: micros(m.cost?.cache_read),
-          supports_tools: m.tool_call,
+          // Aqui `supports_tools` quer dizer "escolhível para conversar": o seletor lê esta coluna.
+          supports_tools: chat,
           supports_vision: m.modalities.input.includes('image'),
         },
       ]
