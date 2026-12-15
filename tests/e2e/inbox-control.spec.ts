@@ -461,6 +461,13 @@ test('nome longo e telas estreitas sem rolagem lateral', async ({ page }) => {
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       ),
     ).toBeLessThanOrEqual(0)
+    // Abaixo do computador, o botão da ficha fica na linha do nome, não solto embaixo.
+    if (width < 1440) {
+      const top = async (locator: ReturnType<Page['getByTestId']>) =>
+        (await locator.boundingBox())!.y
+      const card = page.getByRole('button', { name: t.openCard })
+      expect(await top(card)).toBeLessThan(await top(assignButton(page)))
+    }
     await page.screenshot({ path: `test-results/comando-${width}.png` })
   }
   await page.goto('/conversas')

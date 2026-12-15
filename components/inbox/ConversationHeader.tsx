@@ -205,7 +205,7 @@ export function ConversationHeader({
           </p>
         </div>
         {canReply || showChip ? (
-          <div className="flex flex-wrap items-center gap-2 max-tab:order-last max-tab:basis-full">
+          <div className="flex flex-wrap items-center gap-2 max-desk:order-last max-desk:basis-full">
             {canReply ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
