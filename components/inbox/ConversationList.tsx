@@ -3,7 +3,6 @@ import { Search } from 'lucide-react'
 import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -11,6 +10,7 @@ import { formatInstant, todayIn } from '@/lib/dates'
 import { initials } from '@/lib/display-name'
 import { mediaLabelKey } from '@/lib/inbox/merge'
 import {
+  AI_FILTERS,
   INBOX_FILTERS,
   type InboxChannel,
   type InboxCounts,
@@ -18,6 +18,7 @@ import {
   type InboxRow,
 } from '@/lib/inbox/types'
 import { cn } from '@/lib/utils'
+import { ConversationBadges } from './ConversationBadges'
 
 export function ConversationList({
   rows,
@@ -26,6 +27,8 @@ export function ConversationList({
   timezone,
   query,
   openId,
+  ai,
+  now,
   onQuery,
   onMore,
 }: {
@@ -35,6 +38,9 @@ export function ConversationList({
   timezone: string
   query: InboxQuery
   openId: string | null
+  ai: boolean
+  /** "Agora" da lista: anda quando uma pausa vence. */
+  now: Date
   onQuery: (next: InboxQuery) => void
   onMore: (() => void) | null
 }) {
@@ -74,7 +80,7 @@ export function ConversationList({
           />
         </div>
         <div role="group" aria-label={t('filtersLabel')} className="flex flex-wrap gap-1.5">
-          {INBOX_FILTERS.map((f) => (
+          {INBOX_FILTERS.filter((f) => ai || !AI_FILTERS.includes(f)).map((f) => (
             <Button
               key={f}
               type="button"
@@ -89,6 +95,9 @@ export function ConversationList({
             >
               {t(`filters.${f}`)}
               {f === 'no_patient' && counts.no_patient > 0 ? ` ${counts.no_patient}` : ''}
+              {f === 'waiting_human' && counts.waiting_human > 0
+                ? ` · ${counts.waiting_human}`
+                : ''}
             </Button>
           ))}
         </div>
@@ -102,7 +111,13 @@ export function ConversationList({
           <ul>
             {rows.map((row) => (
               <li key={row.id}>
-                <ConversationItem row={row} timezone={timezone} active={row.id === openId} />
+                <ConversationItem
+                  row={row}
+                  timezone={timezone}
+                  active={row.id === openId}
+                  ai={ai}
+                  now={now}
+                />
               </li>
             ))}
           </ul>
@@ -123,10 +138,14 @@ function ConversationItem({
   row,
   timezone,
   active,
+  ai,
+  now,
 }: {
   row: InboxRow
   timezone: string
   active: boolean
+  ai: boolean
+  now: Date
 }) {
   const t = useTranslations('inbox')
   const locale = useLocale()
@@ -163,12 +182,7 @@ function ConversationItem({
             </span>
           ) : null}
         </span>
-        <span className="flex flex-wrap gap-1">
-          <Badge variant="neutral">{row.channel_name}</Badge>
-          {row.has_patient ? null : <Badge variant="warn">{t('noPatient')}</Badge>}
-          {row.status === 'closed' ? <Badge variant="neutral">{t('closed')}</Badge> : null}
-          {row.assignee_name ? <Badge variant="brand">{row.assignee_name}</Badge> : null}
-        </span>
+        <ConversationBadges row={row} now={now} timezone={timezone} ai={ai} />
       </span>
     </Link>
   )

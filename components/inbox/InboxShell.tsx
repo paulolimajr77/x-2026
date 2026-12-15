@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { useConversationsRealtime } from '@/hooks/inbox/useConversationsRealtime'
+import { usePauseClock } from '@/hooks/inbox/usePauseClock'
 import { useReloader } from '@/hooks/inbox/useReloader'
 import { loadInbox, pollInbox } from '@/lib/inbox/actions'
 import { loadPages } from '@/lib/inbox/merge'
@@ -14,6 +15,7 @@ import {
   INBOX_PAGE,
   type InboxChannel,
   type InboxCounts,
+  type InboxFilter,
   type InboxQuery,
   type InboxRow,
 } from '@/lib/inbox/types'
@@ -42,6 +44,8 @@ export function InboxShell({
   loadedAt,
   channels,
   timezone,
+  ai,
+  initialFilter,
   children,
 }: {
   initialRows: InboxRow[]
@@ -49,13 +53,20 @@ export function InboxShell({
   loadedAt: string
   channels: InboxChannel[]
   timezone: string
+  /** Módulo de IA ligado. */
+  ai: boolean
+  initialFilter: InboxFilter
   children: React.ReactNode
 }) {
   const t = useTranslations('inbox')
   const clinic = useRenderedClinic()
   const router = useRouter()
   const open = useSelectedLayoutSegment()
-  const [query, setQuery] = useState<InboxQuery>({ filter: 'all', channelId: null, search: '' })
+  const [query, setQuery] = useState<InboxQuery>({
+    filter: initialFilter,
+    channelId: null,
+    search: '',
+  })
   const [rows, setRows] = useState(initialRows)
   const [counts, setCounts] = useState(initialCounts)
   const [more, setMore] = useState(initialRows.length === INBOX_PAGE)
@@ -153,6 +164,13 @@ export function InboxShell({
   })
   const { reload: reread } = live
   const reloadShown = useCallback(() => void reread(), [reread])
+  // Pausa vencida: os selos redesenham; no filtro "IA pausada" a linha sai.
+  const now = usePauseClock(
+    rows.map((r) => r.ai_paused_until),
+    () => {
+      if (queryRef.current.filter === 'ai_paused') reloadShown()
+    },
+  )
   // Depois do canal: ao sair ou trocar de clínica, o token guardado não serve ao próximo.
   useEffect(() => () => closeRealtime(), [clinic])
 
@@ -197,6 +215,8 @@ export function InboxShell({
             timezone={timezone}
             query={query}
             openId={open}
+            ai={ai}
+            now={now}
             onQuery={(next) => {
               typed.current = true
               setQuery(next)

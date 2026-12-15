@@ -2,11 +2,11 @@ import { notFound } from 'next/navigation'
 import { z } from 'zod'
 import { ConversationView } from '@/components/inbox/ConversationView'
 import { PatientSideCard, type RegisterData } from '@/components/inbox/PatientSideCard'
-import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
+import { getActiveOrg, getMyPermissions, hasModule } from '@/lib/auth/guards'
 import { todayIn } from '@/lib/dates'
-import { loadConversation, loadSide, loadThread } from '@/lib/inbox/read'
+import { loadAssignees, loadConversation, loadSide, loadThread } from '@/lib/inbox/read'
 import { sortChannels, type Insurance, type LeadChannel } from '@/lib/patients/schema'
-import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { createSupabaseServerClient, getSessionUser } from '@/lib/supabase/server'
 
 // Uma conversa. A clínica é a ativa da sessão; conversa de outra clínica não existe aqui.
 export default async function ConversationPage({ params }: { params: Promise<{ id: string }> }) {
@@ -22,11 +22,15 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   if (!row) notFound()
   const canReply = grants.has('ai_channels.conversations_reply')
   const seesPatients = grants.has('patients.view')
-  const [messages, side, register] = await Promise.all([
+  const [messages, side, register, ai, user, assignees] = await Promise.all([
     loadThread(db, org.id, row.id),
     loadSide(db, org.id, org.timezone, row.id, row.subject_patient_id, grants.has('agenda.view')),
     seesPatients && !row.has_patient && grants.has('patients.create') ? loadRegister() : null,
+    hasModule('ai_agent'),
+    getSessionUser(),
+    canReply ? loadAssignees(db, org.id) : [],
   ])
+  if (!user) notFound()
 
   async function loadRegister(): Promise<RegisterData> {
     const [channels, insurances] = await Promise.all([
@@ -55,6 +59,9 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
       messages={messages}
       timezone={org.timezone}
       canReply={canReply}
+      ai={ai}
+      me={user.id}
+      assignees={assignees}
       side={
         <PatientSideCard
           key={row.id}

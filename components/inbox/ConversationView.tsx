@@ -1,20 +1,28 @@
 'use client'
-import { ChevronLeft, Users } from 'lucide-react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { SidePanel } from '@/components/layout/SidePanel'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Button } from '@/components/ui/button'
+import { useConversationRowRealtime } from '@/hooks/inbox/useConversationRowRealtime'
 import { useMessagesRealtime } from '@/hooks/inbox/useMessagesRealtime'
+import { usePauseClock } from '@/hooks/inbox/usePauseClock'
 import { useReloader } from '@/hooks/inbox/useReloader'
 import { formatInstant, todayIn } from '@/lib/dates'
 import { loadOlderMessages, markConversationRead, retryMessage } from '@/lib/inbox/actions'
 import { byCreation, loadPages, mergeNewest, mergeThread } from '@/lib/inbox/merge'
 import { applyMessageEvent, keepLive } from '@/lib/inbox/realtime-message'
-import { INBOX_PAGE, type InboxRow, type ThreadMessage } from '@/lib/inbox/types'
+import {
+  INBOX_PAGE,
+  isEvent,
+  type Assignee,
+  type InboxRow,
+  type ThreadMessage,
+} from '@/lib/inbox/types'
 import { Composer } from './Composer'
+import { ConversationHeader } from './ConversationHeader'
+import { EventLine } from './EventLine'
 import { MessageBubble } from './MessageBubble'
 
 const NEAR_END_PX = 120
@@ -30,6 +38,9 @@ export function ConversationView({
   messages: fresh,
   timezone,
   canReply,
+  ai,
+  me,
+  assignees,
   side,
 }: {
   row: InboxRow
@@ -37,6 +48,10 @@ export function ConversationView({
   messages: ThreadMessage[]
   timezone: string
   canReply: boolean
+  /** Módulo de IA ligado. */
+  ai: boolean
+  me: string
+  assignees: Assignee[]
   /** Cartão da ficha: ao lado no computador, em painel nas telas menores. */
   side: React.ReactNode
 }) {
@@ -133,6 +148,17 @@ export function ConversationView({
     },
     onInbound: header.request,
   })
+  // Quem cuida da conversa mudou (aqui ou em outra tela): cabeçalho e fio releem.
+  const refresh = () => {
+    header.request()
+    void live.reload()
+  }
+  useConversationRowRealtime(row, refresh)
+  const now = usePauseClock([row.ai_paused_until])
+  // Os eventos da IA só existem para quem tem o módulo.
+  const visible = ai
+    ? messages
+    : messages.filter((m) => m.event_kind !== 'ai_paused' && m.event_kind !== 'ai_resumed')
 
   const retry = async (messageId: string) => {
     // Se o evento do novo envio chegar antes desta resposta, vale o do canal.
@@ -163,30 +189,18 @@ export function ConversationView({
         data-testid="conversation"
         data-realtime-status={live.status}
       >
-        <header className="flex items-center gap-2 border-b bg-card px-4 py-2.5 max-tab:px-2">
-          <Button asChild variant="ghost" size="icon" className="tab:hidden">
-            <Link href="/conversas" aria-label={t('back')}>
-              <ChevronLeft aria-hidden="true" />
-            </Link>
-          </Button>
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate font-bold text-ink">{row.shown_name}</h2>
-            <p className="truncate text-xs text-muted-foreground">
-              {t('channelKind')} · {row.channel_name}
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="desk:hidden"
-            aria-label={t('openCard')}
-            title={t('openCard')}
-            onClick={() => setCard(true)}
-          >
-            <Users aria-hidden="true" />
-          </Button>
-        </header>
+        <ConversationHeader
+          row={row}
+          now={now}
+          timezone={timezone}
+          canReply={canReply}
+          ai={ai}
+          me={me}
+          assignees={assignees}
+          onError={setError}
+          onActed={() => void live.reload()}
+          onOpenCard={() => setCard(true)}
+        />
         <div
           ref={box}
           data-testid="thread-scroll"
@@ -204,9 +218,9 @@ export function ConversationView({
             </div>
           ) : null}
           <ul className="flex flex-col gap-2">
-            {messages.map((m, i) => {
+            {visible.map((m, i) => {
               const day = dayOf(m.created_at)
-              const newDay = i === 0 || dayOf(messages[i - 1].created_at) !== day
+              const newDay = i === 0 || dayOf(visible[i - 1].created_at) !== day
               return [
                 newDay ? (
                   <li key={day} className="my-1 text-center">
@@ -217,13 +231,17 @@ export function ConversationView({
                     </span>
                   </li>
                 ) : null,
-                <MessageBubble
-                  key={m.id}
-                  message={m}
-                  contactName={row.shown_name}
-                  timezone={timezone}
-                  onRetry={canReply ? retry : null}
-                />,
+                isEvent(m) ? (
+                  <EventLine key={m.id} event={m} />
+                ) : (
+                  <MessageBubble
+                    key={m.id}
+                    message={m}
+                    contactName={row.shown_name}
+                    timezone={timezone}
+                    onRetry={canReply ? retry : null}
+                  />
+                ),
               ]
             })}
           </ul>

@@ -4925,7 +4925,9 @@
       "all": "Todas",
       "mine": "Minhas",
       "unassigned": "Sem responsável",
-      "no_patient": "Sem registo"
+      "no_patient": "Sem registo",
+      "waiting_human": "Aguardam pessoa",
+      "ai_paused": "IA pausada"
     },
     "empty": "Nenhuma conversa.",
     "pickOne": "Escolha uma conversa.",
@@ -5005,6 +5007,71 @@
     },
     "team": "Equipa",
     "maybeSent": "Pode já ter chegado, no todo ou em parte. Confirme antes de escrever de novo.",
-    "numberRestricted": "O WhatsApp limitou o número da clínica para iniciar novas conversas. Não volte a enviar: cada tentativa conta contra o número."
+    "numberRestricted": "O WhatsApp limitou o número da clínica para iniciar novas conversas. Não volte a enviar: cada tentativa conta contra o número.",
+    "badges": {
+      "aiActive": "IA ativa",
+      "aiPaused": "IA pausada",
+      "aiPausedUntil": "IA pausada até {time}",
+      "waiting": "Aguarda pessoa"
+    },
+    "pauseTomorrow": "amanhã, {time}",
+    "noName": "Sem nome",
+    "control": {
+      "assign": "Atribuir",
+      "release": "Soltar",
+      "chipActive": "IA: ativa",
+      "chipPaused": "IA: pausada",
+      "pause30": "Pausar 30 minutos",
+      "pause120": "Pausar 2 horas",
+      "pauseUntilReturn": "Pausar até eu devolver",
+      "resume": "Devolver à IA",
+      "resumeNow": "A IA volta a responder já.",
+      "resumeReleases": "A IA volta a responder e a conversa fica sem responsável.",
+      "withPerson": "Com {name} até alguém devolver à IA",
+      "waitingPerson": "Aguarda uma pessoa",
+      "take": "Assumir conversa",
+      "close": "Encerrar",
+      "closeHint": "A conversa sai das abertas.",
+      "closeTitle": "Encerrar conversa",
+      "closeText": "A conversa com {name} será encerrada. Se chegar uma mensagem nova, reabre.",
+      "reopen": "Reabrir",
+      "reopenHint": "A conversa volta às abertas.",
+      "reopenTitle": "Reabrir conversa",
+      "reopenText": "A conversa com {name} volta às abertas."
+    },
+    "events": {
+      "claimed": {
+        "by": "{actor} assumiu a conversa",
+        "anon": "A conversa foi assumida"
+      },
+      "transferred": {
+        "by": "{actor} passou a conversa a {target}",
+        "anon": "A conversa foi passada a {target}"
+      },
+      "released": {
+        "by": "{actor} soltou a conversa",
+        "anon": "A conversa foi libertada"
+      },
+      "ai_paused": {
+        "by": "{actor} pausou a IA",
+        "anon": "A IA foi pausada"
+      },
+      "ai_paused_claim": {
+        "by": "{actor} pausou a IA e ficou com a conversa",
+        "anon": "A IA foi pausada e a conversa assumida"
+      },
+      "ai_resumed": {
+        "by": "{actor} devolveu a conversa à IA",
+        "anon": "A conversa voltou à IA"
+      },
+      "closed": {
+        "by": "{actor} encerrou a conversa",
+        "anon": "A conversa foi encerrada"
+      },
+      "reopened": {
+        "by": "{actor} reabriu a conversa",
+        "anon": "A conversa foi reaberta"
+      }
+    }
   }
 }

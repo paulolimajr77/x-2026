@@ -42,3 +42,16 @@ export function applyConversationEvent(
   }
   return rows.map((r) => (r === old ? merged : r))
 }
+
+/** O UPDATE da conversa aberta muda quem cuida dela? A volta do canal (sem linha) também relê. */
+export function rowCommandChanged(row: InboxRow, payload: unknown): boolean {
+  const next = (payload as { new?: Record<string, unknown> } | null)?.new
+  if (!next) return true
+  return (
+    (next.assigned_user_id ?? null) !== (row.assignee_id ?? null) ||
+    next.status !== row.status ||
+    next.ai_paused_indefinitely !== row.ai_paused_indefinitely ||
+    !sameInstant(next.ai_paused_until as string | null, row.ai_paused_until) ||
+    !sameInstant(next.handoff_at as string | null, row.handoff_at)
+  )
+}

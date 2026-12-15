@@ -28,9 +28,14 @@ vi.mock('@/lib/inbox/actions', () => ({
 vi.mock('@/hooks/inbox/useMessagesRealtime', () => ({
   useMessagesRealtime: (_id: string, handlers: typeof mock.handlers) => {
     mock.handlers = handlers
-    return { status: 'subscribed', divergences: 0 }
+    return { status: 'subscribed', divergences: 0, reload: vi.fn() }
   },
 }))
+
+vi.mock('@/hooks/inbox/useConversationRowRealtime', () => ({
+  useConversationRowRealtime: vi.fn(),
+}))
+vi.mock('@/components/inbox/ConversationHeader', () => ({ ConversationHeader: () => null }))
 
 import { ConversationView } from '@/components/inbox/ConversationView'
 
@@ -69,6 +74,9 @@ const view = (messages: ThreadMessage[]) => (
     messages={messages}
     timezone="Europe/Lisbon"
     canReply={false}
+    ai={false}
+    me="u0"
+    assignees={[]}
     side={null}
   />
 )

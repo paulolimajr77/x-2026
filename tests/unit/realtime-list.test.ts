@@ -1,7 +1,7 @@
 // Porte do Deskcomm (lib/inbox/atualizacao-da-lista): o UPDATE de uma conversa entra na linha que já
 // está na tela; o que o cliente não sabe julgar vira releitura.
 import { describe, expect, it } from 'vitest'
-import { applyConversationEvent } from '@/lib/inbox/realtime-list'
+import { applyConversationEvent, rowCommandChanged } from '@/lib/inbox/realtime-list'
 import type { InboxQuery, InboxRow } from '@/lib/inbox/types'
 
 const LAST = '2026-12-14T10:00:00.123456+00:00'
@@ -121,5 +121,32 @@ describe('evento na lista', () => {
   it('o mesmo evento duas vezes não duplica a conversa', () => {
     const once = applyConversationEvent([line], ALL, update({ unread_count: 0 }))!
     expect(applyConversationEvent(once, ALL, update({ unread_count: 0 }))).toHaveLength(1)
+  })
+})
+
+describe('conversa aberta', () => {
+  const row = {
+    ...line,
+    ai_paused_indefinitely: false,
+    ai_paused_until: null,
+    handoff_at: null,
+  } as unknown as InboxRow
+
+  it('só mensagem nova ou lida não relê o cabeçalho', () => {
+    expect(rowCommandChanged(row, update({ unread_count: 0, last_message_at: null }))).toBe(false)
+  })
+
+  it.each([
+    { assigned_user_id: 'u1' },
+    { status: 'closed' },
+    { ai_paused_indefinitely: true },
+    { ai_paused_until: '2999-01-01T00:00:00+00:00' },
+    { handoff_at: '2026-12-14T09:00:00+00:00' },
+  ])('quem cuida mudou: %o relê', (over) => {
+    expect(rowCommandChanged(row, update(over))).toBe(true)
+  })
+
+  it('volta do canal relê', () => {
+    expect(rowCommandChanged(row, { type: 'resubscribed' })).toBe(true)
   })
 })
