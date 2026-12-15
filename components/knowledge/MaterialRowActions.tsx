@@ -39,7 +39,7 @@ export function MaterialRowActions({
   const clinic = useRenderedClinic()
   const message = useKnowledgeError()
   const [menu, setMenu] = useState(false)
-  const [dialog, setDialog] = useState<'archive' | 'chunks' | null>(null)
+  const [dialog, setDialog] = useState<'archive' | 'restore' | 'chunks' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const menuLabel = t('row.menu', { name: row.name })
@@ -86,10 +86,7 @@ export function MaterialRowActions({
           </DropdownMenuItem>
         ) : null}
         {canEdit && archivedTab ? (
-          <DropdownMenuItem
-            disabled={pending}
-            onSelect={() => run(() => restoreMaterial(clinic, row.id))}
-          >
+          <DropdownMenuItem disabled={pending} onSelect={() => setDialog('restore')}>
             {t('row.restore')}
           </DropdownMenuItem>
         ) : null}
@@ -102,6 +99,18 @@ export function MaterialRowActions({
           description={t('archive.text')}
           confirmLabel={t('archive.confirm')}
           onConfirm={() => run(() => archiveMaterial(clinic, row.id))}
+          onClose={() => setDialog(null)}
+          pending={pending}
+          error={error}
+          returnFocusLabel={menuLabel}
+        />
+      ) : null}
+      {dialog === 'restore' ? (
+        <ConfirmDialog
+          title={t('restore.title', { name: row.name })}
+          description={t('restore.text')}
+          confirmLabel={t('restore.confirm')}
+          onConfirm={() => run(() => restoreMaterial(clinic, row.id))}
           onClose={() => setDialog(null)}
           pending={pending}
           error={error}

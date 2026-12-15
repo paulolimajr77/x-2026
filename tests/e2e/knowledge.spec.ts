@@ -223,6 +223,7 @@ test('Ver trechos, editar o texto, arquivar e restaurar', async ({ page }) => {
   await expect(rowOf(page, NAME)).toBeVisible()
   await rowOf(page, NAME).getByTestId('material-menu').click()
   await page.getByRole('menuitem', { name: 'Restaurar' }).click()
+  await accept(page, 'Restaurar')
   await expect(rowOf(page, NAME)).toHaveCount(0)
   await page.getByRole('tab', { name: 'Ativos' }).click()
   await expect(rowOf(page, NAME)).toBeVisible()

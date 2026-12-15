@@ -6,7 +6,7 @@ import type { AppSupabaseClient } from '@/lib/supabase/types'
 
 const ORG = {
   id: 'aaaaaaaa-0000-4000-8000-000000000001',
-  locale: 'pt-PT',
+  locale: 'pt-PT' as const,
   timezone: 'Europe/Lisbon',
 }
 const row = {

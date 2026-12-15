@@ -31,13 +31,19 @@ export function allowSearch(userId: string, orgId: string, now = Date.now()): bo
   const org = recent(orgKey, now)
   if (user.length >= SEARCH_USER_LIMIT || org.length >= SEARCH_ORG_LIMIT) {
     // Já guarda só o que está na janela (não deixa a lista crescer com recusas).
-    hits.set(userKey, user)
-    hits.set(orgKey, org)
+    keep(userKey, user)
+    keep(orgKey, org)
     return false
   }
-  hits.set(userKey, [...user, now])
-  hits.set(orgKey, [...org, now])
+  keep(userKey, [...user, now])
+  keep(orgKey, [...org, now])
   return true
+}
+
+// Lista vazia sai do mapa: quem parou de buscar não deixa chave para sempre.
+function keep(key: string, list: number[]) {
+  if (list.length === 0) hits.delete(key)
+  else hits.set(key, list)
 }
 
 /** Só para teste. */

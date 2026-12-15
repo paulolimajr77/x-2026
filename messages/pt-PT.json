@@ -4788,6 +4788,11 @@
       "text": "O agente deixa de ler este material. Dá para restaurar depois, em Arquivados.",
       "confirm": "Arquivar"
     },
+    "restore": {
+      "title": "Restaurar “{name}”?",
+      "text": "O agente volta a ler este material.",
+      "confirm": "Restaurar"
+    },
     "new": {
       "title": "Novo material",
       "subtitle": "Ponha tudo de uma vez: o sistema divide sozinho.",
