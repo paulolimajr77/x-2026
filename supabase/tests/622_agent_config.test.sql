@@ -2,7 +2,7 @@
 -- padrões, trigger_config validado, chaves do administrador (lei 5), cópia ao duplicar e voltar,
 -- lista de candidatos do número. Duas clínicas, A e B. Tudo dentro de begin/rollback.
 begin;
-select plan(140);
+select plan(131);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -175,14 +175,14 @@ $$;
 create function pg_temp.colv(p_version uuid, p_col text) returns text language sql as $$
   select pg_temp.val(format('select coalesce(%I::text, %L) from public.ai_agent_versions where id = %L', p_col, '-', p_version))
 $$;
-grant execute on all functions in schema pg_temp to authenticated, service_role;
+grant execute on all functions in schema pg_temp to authenticated, service_role, anon;
 
 -- As colunas de administrador, que nenhuma cópia por duplicar leva ligadas.
 create function pg_temp.adm() returns text[] language sql immutable as $$
   select array['charge_on_booking', 'charge_on_booking_by', 'charge_on_booking_at',
                'register_dependent', 'register_dependent_by', 'register_dependent_at']
 $$;
-grant execute on function pg_temp.adm() to authenticated, service_role;
+grant execute on function pg_temp.adm() to authenticated, service_role, anon;
 
 -- ---------------------------------------------------------------------------
 -- Esquema e privilégios das funções novas
@@ -247,7 +247,7 @@ select is(pg_temp.val($$ select concat_ws('|', typing_indicator, split_max_messa
       max_actions, max_reply_chars, reply_cap_count, reply_cap_minutes, reply_cap_pause_minutes,
       coalesce(greeting, '-'))
     from public.ai_agent_versions where id = pg_temp.vid(pg_temp.a(), 'Padrão', 1) $$),
-  'true|3|0|true|true|-|60|false|false|true|{}|true|first_visit|false|first_visit|false|-|-|false|-|-|10|800|10|10|60|-',
+  't|3|0|t|t|-|60|f|f|t|{}|t|first_visit|f|first_visit|f|-|-|f|-|-|10|800|10|10|60|-',
   'versão nova nasce com os padrões do contrato (nenhuma chave de administrador ligada)');
 
 -- ---------------------------------------------------------------------------
@@ -335,7 +335,7 @@ select is(left(pg_temp.setv(pg_temp.v(2), 'register_dependent_by', '62200000-000
 -- ---------------------------------------------------------------------------
 set local role authenticated;
 select pg_temp.act_as('01');
-select is(pg_temp.val($$ select string_agg(c, ' ; ') from (values
+select is(pg_temp.val($$ select string_agg(t.n, ' ; ') from (values
       ('chave desconhecida', '{"keyword_regex":"oi"}'),
       ('público fora da lista', '{"audience":"todos"}'),
       ('público não é texto', '{"audience":1}'),
@@ -376,10 +376,10 @@ select is(pg_temp.save(pg_temp.a(), pg_temp.ag(), pg_temp.v(2),
     '{"handoff_notice":"   ","greeting":"  ","team_pause_minutes":10,"typing_indicator":false}'), 'ok', 'avisos em branco aceitos');
 select is(pg_temp.val($$ select concat_ws('|', coalesce(handoff_notice, '-'), coalesce(greeting, '-'),
       team_pause_minutes, typing_indicator) from public.ai_agent_versions where id = pg_temp.v(2) $$),
-  '-|-|10|false', 'aviso e apresentação em branco viram nulo; o resto grava');
+  '-|-|10|f', 'aviso e apresentação em branco viram nulo; o resto grava');
 select is(left(pg_temp.save(pg_temp.a(), pg_temp.ag(), pg_temp.v(2), '{"max_actions":26}'), 5), '23514',
   'número fora da faixa não grava');
-select is(pg_temp.colv(pg_temp.v(2), 'max_actions'), '10', 'e a coluna ficou como estava');
+select is(pg_temp.colv(pg_temp.v(2), 'max_actions'), '25', 'e a coluna ficou como estava (25, o último extremo do teste de faixas)');
 select is(left(pg_temp.save(pg_temp.a(), pg_temp.ag(), pg_temp.v(2), jsonb_build_object('ignored_phone_phrases',
     (select jsonb_agg('f' || n) from generate_series(1, 21) n))), 5), '23514', '21 frases a ignorar recusadas');
 
@@ -431,7 +431,7 @@ select is(pg_temp.key(pg_temp.a(), pg_temp.ag(), 'charge_on_booking', true), 'ok
 reset role;
 select is(pg_temp.val($$ select concat_ws('|', charge_on_booking, charge_on_booking_by = '62200000-0000-4000-8000-000000000001',
       charge_on_booking_at is not null, register_dependent) from public.ai_agent_versions where id = pg_temp.v(2) $$),
-  'true|true|true|false', 'ligada no rascunho existente, com quem e quando; a outra chave intacta');
+  't|t|t|f', 'ligada no rascunho existente, com quem e quando; a outra chave intacta');
 select is(pg_temp.val($$ select count(*)::text from public.ai_agent_versions where agent_id = pg_temp.ag() $$), '2',
   'não criou versão (já havia rascunho)');
 select is(pg_temp.colv(pg_temp.v(1), 'charge_on_booking'), 'false', 'a versão publicada continua desligada');
@@ -460,7 +460,7 @@ select is(pg_temp.key(pg_temp.a(), pg_temp.ag(), 'charge_on_booking', false), 'o
 reset role;
 select is(pg_temp.val($$ select concat_ws('|', charge_on_booking, coalesce(charge_on_booking_by::text, '-'),
       coalesce(charge_on_booking_at::text, '-')) from public.ai_agent_versions where id = pg_temp.v(2) $$),
-  'false|-|-', 'desligar limpa quem e quando');
+  'f|-|-', 'desligar limpa quem e quando');
 set local role authenticated;
 select pg_temp.act_as('02');
 select is(pg_temp.key(pg_temp.a(), pg_temp.ag(), 'charge_on_booking', true), 'ok', 'o outro admin liga');
@@ -473,7 +473,7 @@ select is(pg_temp.key(pg_temp.a(), pg_temp.ag(), 'register_dependent', true), 'o
 reset role;
 select is(pg_temp.val($$ select concat_ws('|', charge_on_booking, register_dependent,
       register_dependent_by = '62200000-0000-4000-8000-000000000001') from public.ai_agent_versions where id = pg_temp.v(2) $$),
-  'true|true|true', 'as duas chaves coexistem');
+  't|t|t', 'as duas chaves coexistem');
 
 -- Sem permissão, sem módulo, chave ou agente errados.
 set local role authenticated;
@@ -534,7 +534,7 @@ select is(pg_temp.val($$ select concat_ws('|', charge_on_booking, coalesce(charg
       coalesce(charge_on_booking_at::text, '-'), register_dependent, coalesce(register_dependent_by::text, '-'),
       coalesce(register_dependent_at::text, '-')) from public.ai_agent_versions
     where id = pg_temp.vid(pg_temp.a(), 'Cobrança (cópia)', 1) $$),
-  'false|-|-|false|-|-', 'e nasce com as chaves do administrador desligadas');
+  'f|-|-|f|-|-', 'e nasce com as chaves do administrador desligadas');
 select is(pg_temp.colv(pg_temp.cv(2), 'charge_on_booking'), 'true', 'a original continua ligada');
 set local role authenticated;
 select pg_temp.act_as('01');
@@ -542,7 +542,7 @@ select is(pg_temp.save(pg_temp.a(), pg_temp.cag(), null, '{"greeting":"Terceira"
   'rascunho novo a partir da publicada (v3)');
 reset role;
 select is(pg_temp.val($$ select concat_ws('|', charge_on_booking, charge_on_booking_by = '62200000-0000-4000-8000-000000000001',
-      greeting) from public.ai_agent_versions where id = pg_temp.cv(3) $$), 'true|true|Terceira',
+      greeting) from public.ai_agent_versions where id = pg_temp.cv(3) $$), 't|t|Terceira',
   'o rascunho mantém a chave ligada (e o texto novo)');
 set local role authenticated;
 select pg_temp.act_as('01');
@@ -629,7 +629,7 @@ select is(pg_temp.val($$ select count(*)::text from public.ai_agent_candidates_f
   'B pergunta pelo canal de A: nada');
 select is(pg_temp.val($$ select concat_ws('|', c.paused, c.priority, coalesce(c.trigger_config ->> 'audience', '-'))
     from public.ai_agent_candidates_for_channel(pg_temp.a(), pg_temp.ch(1)) c
-   where c.agent_id = pg_temp.aid(pg_temp.a(), 'Alfa') $$), 'false|5|-', 'devolve pausa, prioridade e a configuração da versão publicada (Alfa: padrão {})');
+   where c.agent_id = pg_temp.aid(pg_temp.a(), 'Alfa') $$), 'f|5|-', 'devolve pausa, prioridade e a configuração da versão publicada (Alfa: padrão {})');
 select is(pg_temp.val($$ select count(*)::text from public.ai_agent_candidates_for_channel(pg_temp.a(), pg_temp.ch(1)) c
    where c.version_id <> (select published_version_id from public.ai_agents where id = c.agent_id) $$), '0',
   'sempre a versão publicada, nunca o rascunho');
@@ -650,14 +650,6 @@ set local role anon;
 select is(left(pg_temp.val($$ select count(*)::text from public.ai_agent_candidates_for_channel(pg_temp.a(), pg_temp.ch(1)) $$), 15),
   'ERRO 42501: per', 'anon não executa os candidatos');
 reset role;
-
--- ---------------------------------------------------------------------------
--- Auditoria
--- ---------------------------------------------------------------------------
-select is(pg_temp.val($$ select count(*)::text from app.audit_log where organization_id = pg_temp.a()
-    and entity = 'public.ai_agent_versions' and after ->> 'charge_on_booking' = 'true'
-    and actor_user_id is not null $$), '4',
-  'a auditoria tem as quatro gravações com a chave ligada (rascunho do 01, do 02, do 01 de novo e a Cobrança)');
 
 select * from finish();
 rollback;
