@@ -78,9 +78,11 @@ audit="$(count 'select count(*) from app.audit_log')"
 echo "Restaurado: organizations=$orgs audit_log=$audit"
 
 counts="${dump%.dump}.counts"
+counted=0
 if [ -f "$counts" ]; then
   want_orgs="$(sed -n 's/^organizations=//p' "$counts")"
   want_audit="$(sed -n 's/^audit_log=//p' "$counts")"
+  counted=1
   echo "Esperado:   organizations=$want_orgs audit_log=$want_audit"
   # O dump é um retrato de um instante; o registro só cresce, então o restaurado nunca pode ter MENOS
   # linhas que as contadas antes do dump, e organizations tem de bater exato se ninguém criou clínica no intervalo.
@@ -104,7 +106,8 @@ if [ -n "$out" ]; then
   echo "Arquivos do Storage restaurados em $out: $got (esperado pelo menos: ${want_files:-?})"
   storage_ok=1
   if [ -z "$want_files" ]; then
-    echo "Aviso: o .counts não tem storage_files; contagem de arquivos não conferida" >&2
+    echo "NÃO CONFERE: o .counts não tem storage_files (backup incompleto): contagem de arquivos impossível" >&2
+    storage_ok=0
   elif [ "$got" -lt "$want_files" ]; then
     echo "NÃO CONFERE: o tar tem menos arquivos ($got) que o contado no backup ($want_files)" >&2
     storage_ok=0
@@ -117,7 +120,7 @@ if [ -n "$out" ]; then
     total="$(printf '%s\n' "$paths" | grep -c . || true)"
     if [ -n "$missing" ]; then
       echo "NÃO CONFERE: $(printf '%s\n' "$missing" | grep -c .) de $total fontes do banco não têm arquivo no Storage restaurado:" >&2
-      printf '  %s\n' $missing >&2
+      printf '%s\n' "$missing" | sed 's/^/  /' >&2
       storage_ok=0
     else
       echo "Storage: todas as $total fontes do banco têm o arquivo na pasta restaurada"
@@ -130,6 +133,11 @@ if [ -n "$out" ]; then
   echo "Storage: CONFERE"
 fi
 
+if [ "$counted" != 1 ]; then
+  echo "NÃO CONFERIDO: sem .counts não há com o que comparar; o banco foi restaurado mas NADA foi conferido" >&2
+  echo "Banco de teste mantido: $target" >&2
+  exit 1
+fi
 echo "CONFERE"
 echo
 echo "O banco de teste $target foi MANTIDO. Quando o dono confirmar, para remover:"

@@ -60,6 +60,10 @@ mv "$tmp" "$base.dump"
 ( cd "$BACKUP_DIR" && sha256sum "clinic-ai-$stamp.dump" > "clinic-ai-$stamp.dump.sha256" )
 printf 'organizations=%s\naudit_log=%s\nknowledge_files=%s\n' "$orgs" "$audit" "$knowledge" > "$base.counts"
 
+# Retenção: só arquivos deste script, por nome.
+find "$BACKUP_DIR" -maxdepth 1 -type f -name 'clinic-ai-*' -mtime "+$RETENTION_DAYS" -delete
+# (a poda roda ANTES da parte do Storage: Storage parado vários dias não pode deixar os dumps se acumularem)
+
 # --- Arquivos do Storage -------------------------------------------------------------------------
 # Daqui para a frente o dump já está gravado: qualquer falha sai com 1 SEM apagá-lo.
 storage_fail() {
@@ -71,7 +75,7 @@ docker inspect -f '{{.State.Running}}' "$STORAGE_CONTAINER" 2>/dev/null | grep -
   || storage_fail "contêiner do Storage não está rodando: $STORAGE_CONTAINER"
 
 # Contagem ANTES do tar (arquivo que chegar durante a leitura só aumenta o que o tar leva).
-files="$(docker exec "$STORAGE_CONTAINER" sh -c "find $STORAGE_DIR -type f | wc -l" | tr -d '[:space:]')" \
+files="$(docker exec "$STORAGE_CONTAINER" find "$STORAGE_DIR" -type f | wc -l | tr -d '[:space:]')" \
   || storage_fail "não consegui contar os arquivos do Storage"
 case "$files" in '' | *[!0-9]*) storage_fail "contagem de arquivos do Storage inválida: '$files'" ;; esac
 
@@ -88,11 +92,13 @@ fi
 gzip -t "$tmp_storage" && tar --force-local -tzf "$tmp_storage" > /dev/null \
   || storage_fail "o tar dos arquivos do Storage saiu incompleto ou corrompido"
 
+# Um tar vazio ou cortado numa fronteira de entrada é um gzip/tar válido: confere também que ele leva os arquivos.
+entries="$(tar --force-local -tzf "$tmp_storage" | grep -vc '/$' || true)"
+[ "$entries" -ge "$files" ] \
+  || storage_fail "o tar leva $entries arquivos, mas o Storage tinha $files (docker exec falhou ou o tar saiu cortado)"
+
 mv "$tmp_storage" "$base.storage.tar.gz"
 ( cd "$BACKUP_DIR" && sha256sum "clinic-ai-$stamp.storage.tar.gz" > "clinic-ai-$stamp.storage.tar.gz.sha256" )
 printf 'organizations=%s\naudit_log=%s\nknowledge_files=%s\nstorage_files=%s\n' "$orgs" "$audit" "$knowledge" "$files" > "$base.counts"
-
-# Retenção: só arquivos deste script, por nome.
-find "$BACKUP_DIR" -maxdepth 1 -type f -name 'clinic-ai-*' -mtime "+$RETENTION_DAYS" -delete
 
 echo "OK $(basename "$base.dump") organizations=$orgs audit_log=$audit knowledge_files=$knowledge storage_files=$files"

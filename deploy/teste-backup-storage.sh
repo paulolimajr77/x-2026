@@ -223,6 +223,18 @@ d="$(last_dump)"
 [ "$rc" != 0 ] && ok "tar cortado/inválido derruba o backup (código $rc)" || bad "tar inválido passou como bom"
 check "e nada com nome final de tar ficou para esse stamp" bash -c "[ ! -e '${d%.dump}.storage.tar.gz' ] && ! ls '$BK'/*.partial"
 
+# Docker exec que falha (Storage caiu entre a checagem e o tar): sai 1 sem nada no fluxo = tar "vazio" válido.
+cat > "$W/shim/docker" << EOF
+#!/usr/bin/env bash
+case " \$* " in *" tar "*) exit 1 ;; esac
+exec "$REAL_DOCKER" "\$@"
+EOF
+sleep 1
+PATH="$SHIM:$PATH" bk; rc=$?
+d="$(last_dump)"
+[ "$rc" != 0 ] && ok "tar vazio com o Storage cheio derruba o backup (código $rc)" || bad "tar vazio passou como bom"
+check "sem tar com nome final nesse carimbo e o dump ficou" bash -c "[ ! -e '${d%.dump}.storage.tar.gz' ] && test -s '$d'"
+
 echo
 echo "== 8. Nome de backup esquisito: restore.sh não monta pasta com caractere fora de [A-Za-z0-9_-] =="
 cp "$W/good.dump" "$BK/clinic-ai-bad name\$x.dump"
@@ -234,10 +246,14 @@ rs "$BK/clinic-ai-bad name\$x.dump" clinic_restore_t8; rc=$?
 check "nenhuma pasta restore-storage-* com o nome esquisito" bash -c "! ls -d '$BK'/restore-storage-*bad* 2> /dev/null"
 
 echo
-echo "== 9. Restauração só do banco (sem tar ao lado) continua funcionando como antes =="
+echo "== 9. Restauração só do banco (sem tar ao lado) continua funcionando como antes; sem .counts NÃO é CONFERE =="
 cp "$W/good.dump" "$BK/clinic-ai-20200101-000000.dump"; cp "$W/good.counts" "$BK/clinic-ai-20200101-000000.counts"
 rs "$BK/clinic-ai-20200101-000000.dump" clinic_restore_t9; rc=$?
 [ "$rc" = 0 ] && grep -q 'CONFERE' "$W/out.txt" && ok "CONFERE sem tar ao lado" || { bad "restore sem tar devia CONFERIR (deu $rc)"; sed 's/^/      | /' "$W/out.txt" | tail -8; }
+
+rm -f "$BK/clinic-ai-20200101-000000.counts"
+rs "$BK/clinic-ai-20200101-000000.dump" clinic_restore_t9b; rc=$?
+[ "$rc" != 0 ] && ! grep -q '^CONFERE' "$W/out.txt" && ok "sem .counts recusa dizer CONFERE (código $rc)" || bad "sem .counts não pode dar CONFERE"
 
 echo
 echo "== 10. Voltar o Storage de verdade (o passo a passo do README): volume novo e vazio recebe a pasta conferida =="
