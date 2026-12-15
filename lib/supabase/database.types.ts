@@ -114,6 +114,10 @@ export type Database = {
           id: string
           image_vision_enabled: boolean
           inbound_debounce_ms: number | null
+          knowledge_mode: string
+          knowledge_scope: string
+          knowledge_source_ids: string[]
+          knowledge_threshold: number
           max_steps: number
           model: string | null
           note: string | null
@@ -149,6 +153,10 @@ export type Database = {
           id?: string
           image_vision_enabled?: boolean
           inbound_debounce_ms?: number | null
+          knowledge_mode?: string
+          knowledge_scope?: string
+          knowledge_source_ids?: string[]
+          knowledge_threshold?: number
           max_steps?: number
           model?: string | null
           note?: string | null
@@ -183,6 +191,10 @@ export type Database = {
           id?: string
           image_vision_enabled?: boolean
           inbound_debounce_ms?: number | null
+          knowledge_mode?: string
+          knowledge_scope?: string
+          knowledge_source_ids?: string[]
+          knowledge_threshold?: number
           max_steps?: number
           model?: string | null
           note?: string | null
@@ -1647,6 +1659,78 @@ export type Database = {
           },
         ]
       }
+      knowledge_sources: {
+        Row: {
+          active_version_id: string | null
+          archived_at: string | null
+          blob_path: string
+          chunks_count: number
+          content_hash: string | null
+          created_at: string
+          created_by: string | null
+          error_code: string | null
+          file_ext: string
+          file_name: string | null
+          file_size: number
+          id: string
+          kind: string
+          name: string
+          organization_id: string
+          status: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active_version_id?: string | null
+          archived_at?: string | null
+          blob_path: string
+          chunks_count?: number
+          content_hash?: string | null
+          created_at?: string
+          created_by?: string | null
+          error_code?: string | null
+          file_ext: string
+          file_name?: string | null
+          file_size: number
+          id?: string
+          kind: string
+          name: string
+          organization_id: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          active_version_id?: string | null
+          archived_at?: string | null
+          blob_path?: string
+          chunks_count?: number
+          content_hash?: string | null
+          created_at?: string
+          created_by?: string | null
+          error_code?: string | null
+          file_ext?: string
+          file_name?: string | null
+          file_size?: number
+          id?: string
+          kind?: string
+          name?: string
+          organization_id?: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'knowledge_sources_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       lead_channels: {
         Row: {
           archived_at: string | null
@@ -1926,6 +2010,7 @@ export type Database = {
           entry_reopen_days: number
           hours_confirmed_at: string | null
           import_skipped_at: string | null
+          knowledge_embedding_family: string | null
           late_cancel_forfeit: string
           organization_id: string
           sign_team_messages: boolean
@@ -1940,6 +2025,7 @@ export type Database = {
           entry_reopen_days?: number
           hours_confirmed_at?: string | null
           import_skipped_at?: string | null
+          knowledge_embedding_family?: string | null
           late_cancel_forfeit?: string
           organization_id: string
           sign_team_messages?: boolean
@@ -1953,6 +2039,7 @@ export type Database = {
           entry_reopen_days?: number
           hours_confirmed_at?: string | null
           import_skipped_at?: string | null
+          knowledge_embedding_family?: string | null
           late_cancel_forfeit?: string
           organization_id?: string
           sign_team_messages?: boolean
@@ -3312,6 +3399,7 @@ export type Database = {
           valid_until: string
         }[]
       }
+      archive_knowledge_source: { Args: { p_id: string; p_org: string }; Returns: boolean }
       archive_patient_cancelling: {
         Args: {
           p_expected: number
@@ -3424,6 +3512,18 @@ export type Database = {
       }
       create_intake_link: {
         Args: { p_channel: string; p_org: string; p_patient_id: string; p_token_sha256: string }
+        Returns: string
+      }
+      create_knowledge_source: {
+        Args: {
+          p_blob_path: string
+          p_file_ext: string
+          p_file_name: string
+          p_file_size: number
+          p_kind: string
+          p_name: string
+          p_org: string
+        }
         Returns: string
       }
       delete_agenda_series: { Args: { p_org: string; p_series: string }; Returns: number }
@@ -3645,6 +3745,106 @@ export type Database = {
       }
       intake_rate_note: { Args: { p_ip_sha256: string }; Returns: boolean }
       is_clinic_admin: { Args: { p_org: string }; Returns: boolean }
+      knowledge_begin_version: {
+        Args: { p_model: string; p_org: string; p_source: string }
+        Returns: string
+      }
+      knowledge_counts: {
+        Args: { p_org: string }
+        Returns: {
+          failed: number
+          pending: number
+          ready: number
+        }[]
+      }
+      knowledge_finish_version: {
+        Args: {
+          p_blob_path: string
+          p_content_hash: string
+          p_expected: number
+          p_org: string
+          p_version: string
+        }
+        Returns: boolean
+      }
+      knowledge_insert_chunks: {
+        Args: { p_chunks: Json; p_org: string; p_version: string }
+        Returns: number
+      }
+      knowledge_list: {
+        Args: { p_archived?: boolean; p_org: string }
+        Returns: {
+          archived_at: string
+          chunks_count: number
+          created_at: string
+          error_code: string
+          file_ext: string
+          file_name: string
+          file_size: number
+          id: string
+          kind: string
+          name: string
+          status: string
+          updated_at: string
+        }[]
+      }
+      knowledge_mark_source: {
+        Args: {
+          p_error_code?: string
+          p_org: string
+          p_retry_in?: string
+          p_source: string
+          p_status: string
+        }
+        Returns: undefined
+      }
+      knowledge_match: {
+        Args: {
+          p_embedding: string
+          p_floor?: number
+          p_k?: number
+          p_model?: string
+          p_org: string
+          p_source_ids: string[]
+        }
+        Returns: {
+          chunk_id: string
+          content: string
+          similarity: number
+          source_id: string
+          source_name: string
+        }[]
+      }
+      knowledge_pin_embedding_family: { Args: { p_family: string; p_org: string }; Returns: string }
+      knowledge_record_search: {
+        Args: {
+          p_agent: string
+          p_hits: number
+          p_job: number
+          p_org: string
+          p_source_ids: string[]
+          p_threshold: number
+          p_top_score: number
+        }
+        Returns: undefined
+      }
+      knowledge_source_chunks: {
+        Args: { p_id: string; p_org: string }
+        Returns: {
+          content: string
+          position: number
+          token_count: number
+        }[]
+      }
+      knowledge_test_match: {
+        Args: { p_embedding: string; p_k?: number; p_model?: string; p_org: string }
+        Returns: {
+          content: string
+          score: number
+          source_id: string
+          source_name: string
+        }[]
+      }
       link_contact_patient: {
         Args: { p_contact_id: string; p_org: string; p_patient_id: string }
         Returns: undefined
@@ -4150,8 +4350,13 @@ export type Database = {
         }
         Returns: string
       }
+      reindex_knowledge_source: { Args: { p_id: string; p_org: string }; Returns: undefined }
       rename_channel: {
         Args: { p_channel_id: string; p_name: string; p_org: string }
+        Returns: undefined
+      }
+      rename_knowledge_source: {
+        Args: { p_id: string; p_name: string; p_org: string }
         Returns: undefined
       }
       reopen_entry: {
@@ -4190,6 +4395,7 @@ export type Database = {
         }[]
       }
       reset_ai_point_model: { Args: { p_org: string; p_point: string }; Returns: undefined }
+      restore_knowledge_source: { Args: { p_id: string; p_org: string }; Returns: boolean }
       resume_ai: { Args: { p_conversation_id: string; p_org: string }; Returns: undefined }
       retry_message: { Args: { p_message_id: string; p_org: string }; Returns: undefined }
       return_queue: {
@@ -4594,6 +4800,16 @@ export type Database = {
           p_paused?: boolean
         }
         Returns: undefined
+      }
+      update_knowledge_text: {
+        Args: {
+          p_blob_path: string
+          p_file_size: number
+          p_id: string
+          p_org: string
+          p_seen: string
+        }
+        Returns: string
       }
       waha_available: { Args: Record<PropertyKey, never>; Returns: boolean }
       waha_channel_runtime: {

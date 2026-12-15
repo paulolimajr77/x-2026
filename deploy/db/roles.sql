@@ -4,3 +4,5 @@
 
 ALTER USER authenticator WITH PASSWORD :'pgpass';
 ALTER USER supabase_auth_admin WITH PASSWORD :'pgpass';
+-- Storage (2.12a): a imagem do banco cria o papel, mas sem senha.
+ALTER USER supabase_storage_admin WITH PASSWORD :'pgpass';
