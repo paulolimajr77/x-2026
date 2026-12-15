@@ -16,7 +16,7 @@ const withoutBom = (text: string) => (text.charCodeAt(0) === 0xfeff ? text.slice
 
 export function decodeTextBytes(bytes: Uint8Array): DecodedBytes {
   const utf8 = new TextDecoder('utf-8').decode(bytes)
-  const replacements = (utf8.match(/�/g) ?? []).length
+  const replacements = (utf8.match(/\uFFFD/g) ?? []).length
   if (replacements === 0) return { text: withoutBom(utf8) }
   // Poucas: sujeira pontual num UTF-8. Trocar de decoder estragaria o arquivo para salvar um byte.
   if (bytes.byteLength / replacements > MAX_BYTES_PER_REPLACEMENT) return { text: withoutBom(utf8) }
