@@ -168,7 +168,7 @@ export async function saveTextMaterial(
 
 async function simple(
   renderedOrgId: string,
-  materialId: string,
+  input: z.ZodSafeParseResult<string>,
   call: (
     db: AppSupabaseClient,
     orgId: string,
@@ -177,7 +177,6 @@ async function simple(
     error: { code?: string; message: string } | null
   }>,
 ) {
-  const input = id.safeParse(materialId)
   return asClinic(renderedOrgId, 'ai_channels.agents_edit', input, async (target, db, org) => {
     const { error } = await call(db, org.id, target)
     return error ? dbFailure(error, org.id) : done()
@@ -191,26 +190,29 @@ export async function renameMaterial(renderedOrgId: string, materialId: string, 
     const { org, refusal } = await getOrgForWrite(renderedOrgId)
     return fail(org ? parsed.error.issues[0].message : refusal)
   }
-  return simple(renderedOrgId, materialId, (db, p_org, p_id) =>
+  return simple(renderedOrgId, id.safeParse(materialId), (db, p_org, p_id) =>
     db.rpc('rename_knowledge_source', { p_org, p_id, p_name: parsed.data }),
   )
 }
 
 export async function archiveMaterial(renderedOrgId: string, materialId: string) {
-  return simple(renderedOrgId, materialId, (db, p_org, p_id) =>
+  const input = id.safeParse(materialId)
+  return simple(renderedOrgId, input, (db, p_org, p_id) =>
     db.rpc('archive_knowledge_source', { p_org, p_id }),
   )
 }
 
 export async function restoreMaterial(renderedOrgId: string, materialId: string) {
-  return simple(renderedOrgId, materialId, (db, p_org, p_id) =>
+  const input = id.safeParse(materialId)
+  return simple(renderedOrgId, input, (db, p_org, p_id) =>
     db.rpc('restore_knowledge_source', { p_org, p_id }),
   )
 }
 
 /** "Tentar de novo". */
 export async function reindexMaterial(renderedOrgId: string, materialId: string) {
-  return simple(renderedOrgId, materialId, (db, p_org, p_id) =>
+  const input = id.safeParse(materialId)
+  return simple(renderedOrgId, input, (db, p_org, p_id) =>
     db.rpc('reindex_knowledge_source', { p_org, p_id }),
   )
 }
