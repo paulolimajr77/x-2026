@@ -3,7 +3,7 @@
 -- conhecimento da versão do agente. Três clínicas: A (módulo ligado), B (módulo ligado), C (sem módulo).
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(234);
+select plan(237);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -857,6 +857,9 @@ select is(pg_temp.code(format($$ select * from public.save_ai_agent_draft(%L, %L
 select is(pg_temp.code(format($$ select * from public.save_ai_agent_draft(%L, %L, %L, %L::jsonb) $$, pg_temp.a(), (select ga from ag), (select va from ag),
     jsonb_build_object('knowledge_source_ids', jsonb_build_array(gen_random_uuid()))::text)),
   'P0001 invalid_source', 'id que não existe: invalid_source');
+select is(pg_temp.code(format($$ select * from public.save_ai_agent_draft(%L, %L, %L, %L::jsonb) $$, pg_temp.a(), (select ga from ag), (select va from ag),
+    jsonb_build_object('knowledge_source_ids', (select jsonb_agg((select fa from ids)) from generate_series(1, 101)))::text)),
+  'P0001 invalid_source', 'lista com mais de 100 materiais: invalid_source');
 select is(pg_temp.val($$ select knowledge_source_ids = array[(select fa from ids)] from public.ai_agent_versions where id = (select va from ag) $$), 'true',
   'a recusa não gravou nada');
 select is(pg_temp.code(format($$ select * from public.save_ai_agent_draft(%L, %L, %L, %L::jsonb) $$, pg_temp.a(), (select ga from ag), (select va from ag),
@@ -895,6 +898,12 @@ select is(pg_temp.cnt($$ select count(*)::text from pg_constraint c where c.conr
     to_regclass('app.knowledge_versions'), to_regclass('app.knowledge_chunks'))
     and c.contype = 'f' and c.confrelid in (to_regclass('public.patients'), to_regclass('public.contacts')) $$), '0',
   'nenhuma tabela do acervo aponta para paciente ou contato');
+
+-- A tabela de telemetria também trava a clínica (como as outras do acervo).
+select is(pg_temp.cnt($$ select count(*)::text from pg_trigger where tgrelid = to_regclass('app.knowledge_searches') and tgname = 'zz_guard_immutable_keys' $$), '1',
+  'knowledge_searches tem a trava de chaves imutáveis');
+select pg_temp.lk(pg_temp.code($$ update app.knowledge_searches set organization_id = 'b6200000-0000-4000-8000-00000000000b' $$), 'P0L02%',
+  'a telemetria não muda de clínica');
 
 select * from finish();
 rollback;

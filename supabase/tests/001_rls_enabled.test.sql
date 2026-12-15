@@ -1,4 +1,4 @@
--- Garantias globais de esquema (fato de SCHEMA, não de estado): 
+-- Garantias globais de esquema (fato de SCHEMA, não de estado):  
 -- toda tabela do esquema public tem RLS ligado, nenhuma view escapa da RLS,
 -- e anon/authenticated não têm privilégio além do concedido de propósito.
 begin;

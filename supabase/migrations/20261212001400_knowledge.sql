@@ -22,7 +22,7 @@ create extension if not exists vector with schema extensions;
 do $$
 begin
   if to_regclass('storage.buckets') is null then
-    raise notice 'knowledge: storage.buckets ainda não existe (suba o contêiner storage e rode a migration de novo, ou crie o bucket "knowledge" pela API)';
+    raise notice 'knowledge: storage.buckets ainda não existe (suba o contêiner storage e crie o bucket "knowledge" pelo insert do README.txt: a migration não roda de novo)';
   else
     insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
     values ('knowledge', 'knowledge', false, 20971520,
@@ -109,6 +109,9 @@ create table app.knowledge_chunks (
   foreign key (version_id, organization_id, source_id)
     references app.knowledge_versions (id, organization_id, source_id) on delete cascade
 );
+create index knowledge_versions_source_idx on app.knowledge_versions (source_id);
+create index knowledge_sources_active_version_idx on public.knowledge_sources (active_version_id)
+  where active_version_id is not null;
 create index knowledge_chunks_version_idx on app.knowledge_chunks (organization_id, version_id);
 create index knowledge_chunks_embedding_idx
   on app.knowledge_chunks using hnsw (embedding extensions.vector_cosine_ops);
@@ -178,6 +181,9 @@ create trigger zz_guard_immutable_keys
   before update on app.knowledge_versions
   for each row execute function app.guard_immutable_keys(
     'id', 'organization_id', 'source_id', 'embedding_model', 'created_at');
+create trigger zz_guard_immutable_keys
+  before update on app.knowledge_searches
+  for each row execute function app.guard_immutable_keys('id', 'organization_id', 'created_at');
 create trigger zz_guard_immutable_keys
   before update on app.knowledge_chunks
   for each row execute function app.guard_immutable_keys(
@@ -275,6 +281,7 @@ begin
   -- O índice HNSW devolve só os vizinhos mais próximos de TODAS as clínicas e o filtro da clínica vem depois:
   -- com muito dado o planner pode escolher o HNSW, e uma clínica pequena receberia poucos resultados.
   -- Sem teste: com pouco dado o planner usa o índice por clínica (ver nota de entrega).
+  -- relaxed_order: o top-k pode sair um pouco fora de ordem; o ORDER BY abaixo reordena o que voltou.
   perform set_config('hnsw.iterative_scan', 'relaxed_order', true);
   return query
   select c.id, s.id, s.name, c.content,
@@ -946,6 +953,7 @@ begin
   -- Materiais: só da clínica e não arquivados; lista nula ou que não é lista também é recusada.
   if v_config ? 'knowledge_source_ids' then
     if jsonb_typeof(v_config -> 'knowledge_source_ids') is distinct from 'array'
+       or jsonb_array_length(v_config -> 'knowledge_source_ids') > 100
        or exists (
          select 1 from jsonb_array_elements(v_config -> 'knowledge_source_ids') w(id)
           where jsonb_typeof(w.id) is distinct from 'string'

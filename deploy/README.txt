@@ -104,8 +104,11 @@ STORAGE (clinic-ai-storage, tarefa 2.12a)
     3) docker compose --env-file .env -f compose.yml up -d storage
        (na primeira subida ele cria as tabelas do schema storage; esperar ficar healthy);
     4) ./apply-migrations.sh   (a migration 20261212001400 cria o bucket knowledge: sem o Storage ela
-       só avisa e o bucket não nasce; nesse caso suba o Storage e rode ./apply-migrations.sh de novo,
-       ou crie o bucket pela API com a chave de serviço);
+       só avisa, fica registrada como aplicada e NÃO roda de novo; nesse caso crie o bucket à mão:
+         docker exec -i clinic-ai-db psql -U supabase_admin -d postgres -c "insert into storage.buckets
+           (id, name, public, file_size_limit, allowed_mime_types) values ('knowledge', 'knowledge',
+           false, 20971520, array['application/pdf','text/markdown','text/x-markdown','text/plain',
+           'text/csv']) on conflict (id) do nothing");
     5) o app e o worker novos só depois (a 2.12b ensina os dois a falar com o Storage).
 - Conferir:
     docker inspect -f '{{.State.Health.Status}}' clinic-ai-storage            (healthy)
