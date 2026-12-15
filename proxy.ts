@@ -17,7 +17,14 @@ import {
 import { sessionCookieOptions, withSessionCookieOptions } from '@/lib/supabase/cookie-options'
 import { supabasePublicEnv } from '@/lib/supabase/env'
 
-const PUBLIC_EXACT = new Set(['/login', '/login/recuperar', '/api/health', CSP_REPORT_PATH])
+// /api/v1/auth/realtime-token confere a sessão sozinha e responde 401 (sem desviar para /login).
+const PUBLIC_EXACT = new Set([
+  '/login',
+  '/login/recuperar',
+  '/api/health',
+  '/api/v1/auth/realtime-token',
+  CSP_REPORT_PATH,
+])
 // /c/<token>: o paciente completa o cadastro sem login (1.12); o que vale é o token.
 // /api/webhooks/: webhook de canal, sem login; quem vale é o token da URL (2.1).
 const PUBLIC_PREFIXES = ['/auth/', '/c/', '/api/webhooks/']

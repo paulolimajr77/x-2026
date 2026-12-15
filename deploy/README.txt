@@ -30,9 +30,9 @@ RESTAURAR E CONFERIR (restore.sh, sempre num banco NOVO)
   fica impresso e só roda com a confirmação do dono.
 
 SUBIR DO ZERO (compose.yml)
-Pilha: banco (supabase/postgres), Auth (GoTrue), REST (PostgREST) e o app. Sem Studio, Storage,
-Realtime, funções de borda nem pooler (entram quando alguma tarefa precisar). Tudo publica só em
-127.0.0.1 (app 3400, REST 3401, Auth 3402); o nginx do host atende a internet.
+Pilha: banco (supabase/postgres), Auth (GoTrue), REST (PostgREST), Realtime, o app e o worker. Sem
+Studio, Storage, funções de borda nem pooler (entram quando alguma tarefa precisar). Tudo publica só
+em 127.0.0.1 (app 3400, REST 3401, Auth 3402, Realtime 3403); o nginx do host atende a internet.
 1) Clonar o repositório na VPS (é público) e entrar em deploy/.
 2) ./gen-secrets.sh https://<dominio-do-app>   (cria o .env com segredos aleatórios, sem imprimi-los;
    recusa sobrescrever .env existente). Guarde uma cópia do .env em lugar seguro: sem ele não há como
@@ -63,6 +63,28 @@ PROXY (nginx-clinicai.conf)
   assim o limite de tentativas do Auth vale por usuário e não pelo servidor.
 - No app: TRUSTED_CLIENT_IP_HEADER=x-real-ip. No Auth: GOTRUE_RATE_LIMIT_HEADER=x-forwarded-for,
   cadastro aberto desligado, senha com 10+ caracteres, MFA TOTP ligado (já no compose.yml).
+
+REALTIME (clinic-ai-realtime, tarefa 2.4r1)
+- Serviço "realtime" do compose.yml (supabase/realtime): avisa a caixa de entrada de que uma conversa
+  ou mensagem mudou. O navegador fala com ele em wss://<dominio>/realtime/v1/ (nginx) com o token da
+  própria pessoa; a RLS do banco decide o que cada um recebe.
+- Variáveis novas no .env (nunca troque depois de o Realtime ter subido):
+    REALTIME_DB_ENC_KEY        16 caracteres:  openssl rand -hex 8
+    REALTIME_SECRET_KEY_BASE   64 caracteres:  openssl rand -hex 32
+  Sem elas o docker compose recusa QUALQUER comando deste compose.yml (de propósito): acrescente-as
+  antes da primeira publicação que já tenha este arquivo, mesmo que seja de outra tarefa.
+- Publicar pela primeira vez (depois de guardar cópia do .env):
+    0) a porta 127.0.0.1:3403 tem de estar livre (servidor compartilhado): ss -ltn | grep :3403
+       (nada = livre; ocupada, escolha outra em REALTIME_PORT e no nginx) e conferir a memória com
+       free -h (o contêiner usa perto de 250 MB, teto de 512 MB);
+    1) acrescentar as duas variáveis ao .env;
+    2) ./apply-migrations.sh        (cria o schema _realtime; sem ele o contêiner fica reiniciando);
+    3) docker compose --env-file .env -f compose.yml up -d realtime
+    4) aplicar o bloco /realtime/v1/ do nginx-clinicai.conf (cópia do atual antes), nginx -t e reload.
+- Conferir:
+    docker inspect -f '{{.State.Health.Status}}' clinic-ai-realtime          (healthy)
+    curl -s -o /dev/null -w '%{http_code}\n' https://<dominio>/realtime/v1/websocket    (401: chegou ao Realtime, sem chave)
+- Voltar atrás: docker compose ... stop realtime (a tela continua certa, só atualiza mais devagar).
 
 WHATSAPP POR QR CODE (WAHA, opcional)
 - Serviço "waha" do compose.yml, no perfil "waha": sem porta publicada, só a rede interna. O nginx

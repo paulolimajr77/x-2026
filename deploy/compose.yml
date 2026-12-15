@@ -1,4 +1,4 @@
-# Clinic-AI em produção: Supabase enxuto (banco, Auth, REST) + app. Sem Studio, Storage, Realtime,
+# Clinic-AI em produção: Supabase enxuto (banco, Auth, REST, Realtime) + app. Sem Studio, Storage,
 # funções de borda nem pooler: o produto ainda não usa nada disso (entram junto com a tarefa que usar).
 # Tudo publica SÓ em 127.0.0.1; quem atende a internet é o nginx do host (nginx-clinicai.conf).
 # Segredos vêm do arquivo .env ao lado (gerado por gen-secrets.sh, permissão 600, nunca no git).
@@ -108,6 +108,54 @@ services:
       PGRST_APP_SETTINGS_JWT_SECRET: ${JWT_SECRET}
       PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXP:-3600}
     command: ['postgrest']
+    logging: *log
+    networks: [internal]
+
+  # Avisa a caixa de entrada de que algo mudou (2.4r1). Só lê o que está na publicação
+  # supabase_realtime, com a RLS da pessoa que assina. Precisa do schema _realtime (migration
+  # 20261212001305): antes dela fica reiniciando. Base: compose oficial do Supabase.
+  realtime:
+    image: supabase/realtime:v2.190.16
+    container_name: clinic-ai-realtime
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ['127.0.0.1:${REALTIME_PORT:-3403}:4000']
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'curl -sSfL --head -o /dev/null -H "Authorization: Bearer ${ANON_KEY}" http://localhost:4000/api/tenants/realtime-dev/health'
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    environment:
+      PORT: 4000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: supabase_admin
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_NAME: postgres
+      DB_AFTER_CONNECT_QUERY: 'SET search_path TO _realtime'
+      DB_ENC_KEY: ${REALTIME_DB_ENC_KEY:?falta REALTIME_DB_ENC_KEY no .env (ver README.txt)}
+      API_JWT_SECRET: ${JWT_SECRET}
+      METRICS_JWT_SECRET: ${JWT_SECRET}
+      SECRET_KEY_BASE: ${REALTIME_SECRET_KEY_BASE:?falta REALTIME_SECRET_KEY_BASE no .env (ver README.txt)}
+      ERL_AFLAGS: -proto_dist inet_tcp
+      GEN_RPC_SOCKET_IP: 127.0.0.1
+      CLUSTER_STRATEGIES: ''
+      RLIMIT_NOFILE: '10000'
+      APP_NAME: realtime
+      # Cria o inquilino "realtime-dev": o nginx manda esse Host.
+      SEED_SELF_HOST: 'true'
+      RUN_JANITOR: 'true'
+      DISABLE_HEALTHCHECK_LOGGING: 'true'
+    # Gera um cookie Erlang próprio a cada subida (script oficial).
+    volumes:
+      - ./realtime-entrypoint.sh:/docker-entrypoint.sh:ro
+    entrypoint: ['/bin/sh', '/docker-entrypoint.sh']
+    command: ['/app/bin/server']
+    mem_limit: 512m
     logging: *log
     networks: [internal]
 

@@ -3,6 +3,7 @@
 #   uso: ./gen-secrets.sh https://app.exemplo.com.br
 # Gera: POSTGRES_PASSWORD, JWT_SECRET, ANON_KEY e SERVICE_ROLE_KEY (JWT HS256 de 10 anos),
 # AUDIT_CONTEXT_SECRET, AUTH_COOKIE_SECRET, AUTH_LINK_SECRET e APP_ENCRYPTION_KEY (base64, 32 bytes). Os valores NÃO são impressos.
+# Realtime: REALTIME_DB_ENC_KEY (16 caracteres) e REALTIME_SECRET_KEY_BASE (64 caracteres).
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")"
@@ -38,9 +39,12 @@ jwt_secret="$(rand 32)"
   echo "AUTH_COOKIE_SECRET=$(rand 32)"
   echo "AUTH_LINK_SECRET=$(rand 32)"
   echo "APP_ENCRYPTION_KEY=$(openssl rand -base64 32)"
+  echo "REALTIME_DB_ENC_KEY=$(rand 8)"
+  echo "REALTIME_SECRET_KEY_BASE=$(rand 32)"
   echo "APP_PORT=3400"
   echo "REST_PORT=3401"
   echo "AUTH_PORT=3402"
+  echo "REALTIME_PORT=3403"
   echo "SMTP_HOST="
   echo "SMTP_PORT=587"
   echo "SMTP_USER="
