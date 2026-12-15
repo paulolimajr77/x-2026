@@ -4,7 +4,7 @@
 -- Cobre cada recusa de permissão e de outra clínica. Tudo em begin/rollback; now() é o mesmo do
 -- começo ao fim, por isso os horários de pausa são comparados com igualdade.
 begin;
-select plan(97);
+select plan(98);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6110000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-611-a', 'PT', 'EUR', 'pt-PT',
@@ -197,17 +197,18 @@ select is(pg_temp.code($$ select public.set_ai_pause(pg_temp.a(), pg_temp.id('12
 select is(pg_temp.code($$ select public.set_ai_pause(pg_temp.a(), pg_temp.id('12'), 45) $$),
   '22023:invalid_duration', 'só 30, 120 ou até devolver');
 select public.set_ai_pause(pg_temp.a(), pg_temp.id('12'), 30);
-select is(pg_temp.st('12'), 'open|01|30|sem', 'pausar sem responsável faz quem clicou assumir');
+select is(pg_temp.st('12'), 'open|-|30|sem', 'pausa com prazo não põe responsável: a IA volta no prazo');
 select public.set_ai_pause(pg_temp.a(), pg_temp.id('12'), 30);
 select is(pg_temp.ev('12'), 'ai_paused', 'duplo clique: um evento só');
 select pg_temp.act_as('02');
 select public.set_ai_pause(pg_temp.a(), pg_temp.id('12'), 120);
-select is(pg_temp.st('12'), 'open|01|120|sem', 'aumenta a pausa sem trocar o responsável');
+select is(pg_temp.st('12'), 'open|-|120|sem', 'aumenta a pausa');
 select public.set_ai_pause(pg_temp.a(), pg_temp.id('12'), 30);
-select is(pg_temp.st('12'), 'open|01|120|sem', 'pausa menor não encurta');
+select is(pg_temp.st('12'), 'open|-|120|sem', 'pausa menor não encurta');
 select public.set_ai_pause(pg_temp.a(), pg_temp.id('12'), null);
+select is(pg_temp.st('12'), 'open|02|sempre|sem', 'até eu devolver: quem clicou fica responsável');
 select public.set_ai_pause(pg_temp.a(), pg_temp.id('12'), 120);
-select is(pg_temp.st('12'), 'open|01|sempre|sem', 'até devolver não é encurtada');
+select is(pg_temp.st('12'), 'open|02|sempre|sem', 'até devolver não é encurtada');
 select is(pg_temp.ev('12'), 'ai_paused,ai_paused,ai_paused', 'só o que mudou vira evento');
 
 -- ---------------------------------------------------------------- devolver
@@ -404,7 +405,7 @@ select is((select count(*)::int from unnest(array['assign_conversation', 'set_ai
     join pg_proc p on p.proname = f and p.pronamespace = 'public'::regnamespace
    where p.prosrc ~ 'for update'), 5, 'as cinco funções travam a linha que leem');
 -- Duplo clique em duas transações: o segundo chega segundos depois e não é pausa maior.
-update public.conversations set assigned_user_id = pg_temp.u('02'), ai_paused_indefinitely = false,
+update public.conversations set assigned_user_id = null, ai_paused_indefinitely = false,
   ai_paused_until = now() + interval '29 minutes 50 seconds' where id = pg_temp.id('16');
 delete from public.conversation_events where conversation_id = pg_temp.id('16');
 set local role authenticated;
@@ -413,6 +414,7 @@ select public.set_ai_pause(pg_temp.a(), pg_temp.id('16'), 30);
 select is(pg_temp.ev('16'), '', 'duplo clique segundos depois não grava outra pausa');
 -- Responsável inativado não impede pausar.
 reset role;
+update public.conversations set assigned_user_id = pg_temp.u('02') where id = pg_temp.id('16');
 update public.memberships set status = 'inactive'
  where organization_id = pg_temp.a() and user_id = pg_temp.u('02');
 set local role authenticated;

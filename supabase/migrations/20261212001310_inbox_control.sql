@@ -489,7 +489,8 @@ begin
 end;
 $$;
 
--- p_minutes: 30, 120 ou nulo (até devolver). Nunca encurta. Sem responsável, quem pausa assume.
+-- p_minutes: 30, 120 ou nulo (até devolver). Nunca encurta. Pausa com prazo não põe responsável
+-- (senão a IA não voltava no prazo); "até devolver" sem responsável faz quem clicou assumir.
 create function public.set_ai_pause(p_org uuid, p_conversation_id uuid, p_minutes integer)
 returns void
 language plpgsql
@@ -521,11 +522,12 @@ begin
   v_extends := not v.ai_paused_indefinitely
     and (p_minutes is null
          or coalesce(v.ai_paused_until < v_until - interval '1 minute', true));
-  if not v_extends and v.assigned_user_id is not null then
+  if not v_extends and (p_minutes is not null or v.assigned_user_id is not null) then
     return;
   end if;
   update public.conversations c set
-         assigned_user_id = coalesce(v.assigned_user_id, auth.uid()),
+         assigned_user_id = coalesce(v.assigned_user_id,
+                                     case when p_minutes is null then auth.uid() end),
          ai_paused_indefinitely = v.ai_paused_indefinitely or p_minutes is null,
          ai_paused_until = case
            when v.ai_paused_indefinitely or p_minutes is null then null
@@ -533,7 +535,7 @@ begin
            else v.ai_paused_until end
    where c.id = p_conversation_id and c.organization_id = p_org;
   perform app.add_conversation_event(p_org, p_conversation_id, 'ai_paused',
-    case when v.assigned_user_id is null then auth.uid() end);
+    case when p_minutes is null and v.assigned_user_id is null then auth.uid() end);
 end;
 $$;
 
