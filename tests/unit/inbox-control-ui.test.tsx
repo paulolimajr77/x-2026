@@ -10,6 +10,7 @@ const mock = vi.hoisted(() => ({
   resume: vi.fn(),
   responsibles: vi.fn(),
   settings: vi.fn(),
+  internal: vi.fn(),
 }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mock.refresh }) }))
 vi.mock('next-intl', () => ({
@@ -21,6 +22,7 @@ vi.mock('@/lib/inbox/actions', () => ({
   assignConversation: mock.assign,
   pauseAi: vi.fn(),
   resumeAi: mock.resume,
+  setContactInternal: mock.internal,
   setConversationStatus: vi.fn(),
   saveChannelResponsibles: mock.responsibles,
   saveServiceSettings: mock.settings,
@@ -36,6 +38,7 @@ beforeEach(() => {
   mock.responsibles.mockReset().mockResolvedValue({ ok: true })
   mock.settings.mockReset().mockResolvedValue({ ok: true })
   mock.refresh.mockReset()
+  mock.internal.mockReset().mockResolvedValue({ ok: true })
 })
 afterEach(cleanup)
 
@@ -93,6 +96,38 @@ describe('cabeçalho', () => {
     expect(screen.getByRole('menuitem', { name: 'control.release' })).toBeDefined()
     await act(async () => fireEvent.click(screen.getByRole('menuitem', { name: 'Ana' })))
     expect(mock.assign).toHaveBeenCalledWith('org', 'c1', 'u0', 'u1')
+  })
+
+  it('contato interno: o item do menu pede confirmação e só então grava', async () => {
+    header({ is_internal: false })
+    fireEvent.keyDown(screen.getByTestId('conversation-menu'), { key: 'Enter' })
+    await act(async () =>
+      fireEvent.click(screen.getByRole('menuitem', { name: /control.internalOn/ })),
+    )
+    expect(mock.internal).not.toHaveBeenCalled()
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'control.internalOn' })),
+    )
+    expect(mock.internal).toHaveBeenCalledWith('org', 'c1', true)
+  })
+
+  it('contato já interno: mostra a faixa e o item desmarca', async () => {
+    header({
+      is_internal: true,
+      // never: a linha real traz null; o tipo parcial do teste só aceita string.
+      assignee_id: null as never,
+      assignee_name: null as never,
+      ai_paused_indefinitely: false,
+    })
+    expect(screen.getByTestId('internal-strip')).toBeDefined()
+    fireEvent.keyDown(screen.getByTestId('conversation-menu'), { key: 'Enter' })
+    await act(async () =>
+      fireEvent.click(screen.getByRole('menuitem', { name: /control.internalOff/ })),
+    )
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'control.internalOff' })),
+    )
+    expect(mock.internal).toHaveBeenCalledWith('org', 'c1', false)
   })
 
   it('enquanto grava o botão fica desligado: duplo clique é um gesto só', async () => {

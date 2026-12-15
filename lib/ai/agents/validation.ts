@@ -4,7 +4,7 @@
 // agents.errors.
 import { z } from 'zod'
 import { AI_PROVIDERS, aiDbErrorKey, isModelId } from '@/lib/ai/catalog'
-import { AGENT_PURPOSES } from './tools'
+import { AGENT_PURPOSES, AGENT_TOOL_IDS } from './tools'
 
 export const PROMPT_MIN = 10
 export const PROMPT_MAX = 8000
@@ -18,27 +18,16 @@ export const agentCreateSchema = z.object({
 
 export const agentRenameSchema = name
 
-export const agentDraftSchema = z.object({
-  displayName: z.string().trim().min(1, 'invalidDisplayName').max(60, 'invalidDisplayName'),
-  systemPrompt: z.string().trim().min(PROMPT_MIN, 'promptSize').max(PROMPT_MAX, 'promptSize'),
-  // Nulo = o modelo do uso "Responder o paciente".
-  model: z
-    .object({
-      credentialId: z.uuid('generic'),
-      provider: z.enum(AI_PROVIDERS, 'generic'),
-      model: z.string().refine(isModelId, 'generic'),
-    })
-    .nullable(),
-  channelIds: z.array(z.uuid('generic')).max(20, 'generic'),
-  // Ligar a base de conhecimento na tela = todos os materiais ("all"); "selected" fica como está.
-  knowledgeScope: z.enum(['off', 'all', 'selected'], 'generic'),
-})
-
 // "Quando entra em ação": mesma forma de app.ai_trigger_config_valid. ignore_groups e ignore_self
 // ficam sempre ligados (não existem aqui); {} = todos, 24 h.
 export const triggerConfigSchema = z.strictObject({
   audience: z.enum(['all', 'patients', 'unknown'], 'invalidTriggerConfig').optional(),
   origin_channel_ids: z
+    .array(z.uuid('invalidTriggerConfig'))
+    .max(50, 'invalidTriggerConfig')
+    .optional(),
+  // "Não atender" estas origens; a exclusão vence (pickAgent, 2.11a).
+  exclude_origin_channel_ids: z
     .array(z.uuid('invalidTriggerConfig'))
     .max(50, 'invalidTriggerConfig')
     .optional(),
@@ -88,8 +77,39 @@ export const agentSettingsSchema = z
     reply_cap_minutes: range(1, 1440),
     reply_cap_pause_minutes: range(5, 1440),
     greeting: blankToNull(300, 'greetingTooLong'),
+    cost_budget_micros: range(1, 100_000_000),
+    history_message_window: range(0, 200),
+    history_token_window: range(0, 50000),
+    handoff_keywords: z
+      .array(
+        z.string('keywordsInvalid').trim().min(1, 'keywordsInvalid').max(60, 'keywordsInvalid'),
+      )
+      .max(20, 'keywordsInvalid'),
+    split_messages: z.boolean('generic'),
+    image_vision_enabled: z.boolean('generic'),
+    handoff_legal_enabled: z.boolean('generic'),
   })
   .partial()
+
+export const agentDraftSchema = z.object({
+  displayName: z.string().trim().min(1, 'invalidDisplayName').max(60, 'invalidDisplayName'),
+  systemPrompt: z.string().trim().min(PROMPT_MIN, 'promptSize').max(PROMPT_MAX, 'promptSize'),
+  // Nulo = o modelo do uso "Responder o paciente".
+  model: z
+    .object({
+      credentialId: z.uuid('generic'),
+      provider: z.enum(AI_PROVIDERS, 'generic'),
+      model: z.string().refine(isModelId, 'modelRequired'),
+    })
+    .nullable(),
+  channelIds: z.array(z.uuid('generic')).max(20, 'generic'),
+  // Ligar a base de conhecimento na tela = todos os materiais ("all"); "selected" é a escolha do Completo.
+  knowledgeScope: z.enum(['off', 'all', 'selected'], 'generic'),
+  knowledgeSourceIds: z.array(z.uuid('generic')).max(100, 'generic'),
+  toolIds: z.array(z.enum(AGENT_TOOL_IDS, 'generic')).max(40, 'generic'),
+  triggerConfig: triggerConfigSchema,
+  settings: agentSettingsSchema,
+})
 
 export const publishNoteSchema = z.string().trim().max(200, 'noteTooLong')
 

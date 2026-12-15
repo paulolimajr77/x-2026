@@ -18,22 +18,26 @@ async function withHandoff<T extends { id: string }>(
   db: AppSupabaseClient,
   orgId: string,
   rows: T[],
-): Promise<(T & Pick<InboxRow, 'handoff_at'>)[]> {
+): Promise<(T & Pick<InboxRow, 'handoff_at' | 'internal_changed_at'>)[]> {
   if (rows.length === 0) return []
   const asked = check(
     await db
       .from('conversations')
-      .select('id, handoff_at')
+      .select('id, handoff_at, internal_changed_at')
       .eq('organization_id', orgId)
       .in(
         'id',
         rows.map((r) => r.id),
       )
-      .not('handoff_at', 'is', null),
+      .or('handoff_at.not.is.null,internal_changed_at.not.is.null'),
     'os pedidos de pessoa',
   )
-  const at = new Map(asked.map((c) => [c.id, c.handoff_at]))
-  return rows.map((r) => ({ ...r, handoff_at: at.get(r.id) ?? null }))
+  const by = new Map(asked.map((c) => [c.id, c]))
+  return rows.map((r) => ({
+    ...r,
+    handoff_at: by.get(r.id)?.handoff_at ?? null,
+    internal_changed_at: by.get(r.id)?.internal_changed_at ?? null,
+  }))
 }
 
 export async function loadList(

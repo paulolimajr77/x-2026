@@ -5,7 +5,7 @@ export const AGENT_PURPOSES = ['reception', 'confirmation', 'finance', 'support'
 
 export type AgentPurpose = (typeof AGENT_PURPOSES)[number]
 
-type Level = 'contained' | 'intermediate' | 'complete'
+export type Level = 'contained' | 'intermediate' | 'complete'
 
 const contained = { level: 'contained' as Level }
 const intermediate = { level: 'intermediate' as Level }
@@ -37,6 +37,8 @@ export const AGENT_TOOLS = {
 export type ToolId = keyof typeof AGENT_TOOLS
 
 const ids = Object.keys(AGENT_TOOLS) as ToolId[]
+/** Para o z.enum (lista não vazia). */
+export const AGENT_TOOL_IDS = ids as [ToolId, ...ToolId[]]
 const atContained = ids.filter((id) => AGENT_TOOLS[id].level === 'contained')
 
 const CONFIRMATION: ToolId[] = [
@@ -55,3 +57,37 @@ export function defaultToolIds(purpose: AgentPurpose): ToolId[] {
   if (purpose === 'finance') return ids.filter((id) => AGENT_TOOLS[id].level !== 'complete')
   return atContained
 }
+
+const RANK: Record<Level, number> = { contained: 0, intermediate: 1, complete: 2 }
+
+/** O nível mais alto entre as ferramentas ligadas (o nível não é coluna: sai de tool_ids). */
+export function levelOfTools(toolIds: readonly string[]): Level {
+  let top: Level = 'contained'
+  for (const id of toolIds) {
+    const level = AGENT_TOOLS[id as ToolId]?.level
+    if (level && RANK[level] > RANK[top]) top = level
+  }
+  return top
+}
+
+/** O que liga ao subir de nível: preços e saldo; a venda só na Completa. Em aberto fica desligado. */
+const RAISED: Record<Level, ToolId[]> = {
+  contained: [],
+  intermediate: ['service_prices', 'package_balance'],
+  complete: ['propose_sale'],
+}
+
+/** Trocar de nível: descer desliga o que passa do nível; subir liga o padrão dos níveis novos. */
+export function toolsForLevel(toolIds: readonly string[], from: Level, to: Level): string[] {
+  const kept = toolIds.filter((id) => {
+    const level = AGENT_TOOLS[id as ToolId]?.level
+    return level && RANK[level] <= RANK[to]
+  })
+  const added = (['intermediate', 'complete'] as Level[])
+    .filter((level) => RANK[level] > RANK[from] && RANK[level] <= RANK[to])
+    .flatMap((level) => RAISED[level])
+  return [...new Set([...kept, ...added])]
+}
+
+/** Sempre ligadas: passar para uma pessoa e responder ao paciente (desenho: "Sempre"). */
+export const ALWAYS_ON_TOOLS: ToolId[] = ['handoff_to_human', 'send_message']

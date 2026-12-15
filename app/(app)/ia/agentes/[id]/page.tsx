@@ -2,7 +2,11 @@ import { notFound } from 'next/navigation'
 import { z } from 'zod'
 import { AgentPage } from '@/components/agents/AgentPage'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
+import type { AiProvider } from '@/lib/ai/catalog'
+import { catalogsByProvider } from '@/lib/ai/catalog-sync/picker'
 import { readAgent } from '@/lib/ai/agents/read'
+import { readKnowledge } from '@/lib/knowledge/list'
+import { isClinicAdmin } from '@/lib/roles/admin'
 import { getActiveOrg, getMyPermissions, hasModule } from '@/lib/auth/guards'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 
@@ -14,8 +18,21 @@ export default async function AgentDetailPage({ params }: { params: Promise<{ id
   const [grants, moduleOn] = await Promise.all([getMyPermissions(), hasModule('ai_agent')])
   if (!grants.has('ai_channels.agents_view') || !moduleOn) notFound()
 
-  const agent = await readAgent(await createSupabaseServerClient(), org.id, id)
+  const db = await createSupabaseServerClient()
+  const [agent, isAdmin, credentials, catalog, materials] = await Promise.all([
+    readAgent(db, org.id, id),
+    isClinicAdmin(db, org.id),
+    db.rpc('ai_selectable_credentials', { p_org: org.id }),
+    db.rpc('ai_catalog_list'),
+    readKnowledge(db, org, false),
+  ])
   if (!agent) notFound()
+  if (credentials.error || catalog.error) {
+    throw new Error(
+      `Agente: falha ao ler as chaves: ${(credentials.error ?? catalog.error)?.message}`,
+    )
+  }
+  const catalogs = catalogsByProvider(catalog.data)
 
   return (
     <ClinicScope orgId={org.id}>
@@ -25,6 +42,18 @@ export default async function AgentDetailPage({ params }: { params: Promise<{ id
           timezone={org.timezone}
           canEdit={grants.has('ai_channels.agents_edit')}
           canPublish={grants.has('ai_channels.agents_publish')}
+          canKeys={isAdmin && grants.has('ai_channels.agents_publish')}
+          credentials={(credentials.data ?? []).map((c) => ({
+            id: c.id,
+            label: c.label,
+            provider: c.provider as AiProvider,
+            models: c.models_available ?? [],
+            enabled: c.enabled,
+            catalog: catalogs[c.provider],
+          }))}
+          sources={materials.rows
+            .filter((m) => m.status === 'ready')
+            .map((m) => ({ id: m.id, name: m.name }))}
         />
       </main>
     </ClinicScope>

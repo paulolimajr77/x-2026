@@ -158,6 +158,30 @@ describe('propriedades', () => {
   })
 })
 
+describe('contato interno', () => {
+  test('a IA não atende, não há o que pausar nem devolver', () => {
+    expect(of({ is_internal: true })).toEqual({
+      who: 'internal',
+      aiActive: false,
+      pausedUntil: null,
+      canResume: false,
+      canPauseTimed: false,
+      canPauseUntilReturn: false,
+      resumeReleases: false,
+    })
+  })
+
+  test('com responsável, quem manda continua sendo a pessoa; encerrada, "encerrada"', () => {
+    expect(of({ is_internal: true, assignee_id: 'u1' }).who).toBe('person')
+    expect(of({ is_internal: true, status: 'closed' }).who).toBe('closed')
+  })
+
+  test('a IA não fica ativa nunca, qualquer que seja a pausa', () => {
+    expect(of({ is_internal: true, ai_paused_until: FUTURE }).aiActive).toBe(false)
+    expect(of({ is_internal: false }).aiActive).toBe(true)
+  })
+})
+
 describe('até quando', () => {
   const label = (until: string, now = NOW) =>
     pauseEndLabel(until, now, 'pt-PT', 'Europe/Lisbon', (time) => `amanhã, ${time}`)

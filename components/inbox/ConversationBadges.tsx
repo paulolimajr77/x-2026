@@ -22,6 +22,7 @@ export function ConversationBadges({
   const command = conversationCommand(row, now)
   const state = () => {
     if (!ai || row.status === 'closed' || command.who === 'person') return null
+    if (command.who === 'internal') return <Badge variant="neutral">{t('badges.internal')}</Badge>
     if (command.who === 'ai') {
       return (
         <Badge variant="ai">

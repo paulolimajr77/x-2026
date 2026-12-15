@@ -48,6 +48,8 @@ export const LEITORES = {
   credential_id: turno,
   provider: turno,
   model: turno,
+  // Chaves: audience, business_hours_only, use_holidays, after_hours(+_notice), origin_channel_ids e
+  // exclude_origin_channel_ids (2.10b; quem lê é o `pickAgent` da 2.11a e a exclusão vence a lista).
   trigger_config: turno,
   tool_ids: ['2.11a', '2.11b'],
   // Passar para uma pessoa.

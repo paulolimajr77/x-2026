@@ -9,10 +9,12 @@ export type CommandFacts = {
   ai_paused_until: string | null
   ai_paused_indefinitely: boolean
   handoff_at: string | null
+  /** Contato interno (equipe, fornecedor): a IA nunca responde. */
+  is_internal?: boolean
 }
 
 export type Command = {
-  who: 'person' | 'waiting' | 'ai' | 'closed'
+  who: 'person' | 'waiting' | 'ai' | 'closed' | 'internal'
   aiActive: boolean
   /** Só quando o prazo é a única trava: "IA pausada até HH:MM". */
   pausedUntil: string | null
@@ -40,17 +42,19 @@ export function conversationCommand(row: CommandFacts, now: Date): Command {
   const timed = isAhead(row.ai_paused_until, now)
   const locked = assigned || row.ai_paused_indefinitely || timed || !!row.handoff_at
   const open = row.status !== 'closed'
-  const aiActive = open && !locked
+  const internal = row.is_internal === true
+  const aiActive = open && !locked && !internal
   return {
-    who: assigned ? 'person' : !open ? 'closed' : locked ? 'waiting' : 'ai',
+    who: assigned ? 'person' : !open ? 'closed' : internal ? 'internal' : locked ? 'waiting' : 'ai',
     aiActive,
     pausedUntil:
-      timed && !assigned && !row.ai_paused_indefinitely && !row.handoff_at
+      timed && !assigned && !row.ai_paused_indefinitely && !row.handoff_at && !internal
         ? row.ai_paused_until
         : null,
-    canResume: locked,
+    // Contato interno: pausar e devolver não fazem sentido (a IA já não responde).
+    canResume: locked && !internal,
     canPauseTimed: aiActive,
-    canPauseUntilReturn: open && !row.ai_paused_indefinitely,
+    canPauseUntilReturn: open && !row.ai_paused_indefinitely && !internal,
     resumeReleases: assigned,
   }
 }

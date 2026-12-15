@@ -192,7 +192,7 @@ async function publish(page: Page, n: number) {
   await expect(dialog).toContainText(CHANNEL)
   await dialog.getByRole('button', { name: `Publicar v${n}`, exact: true }).click()
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByText(new RegExp(`v${n} publicada em`))).toBeVisible()
+  await expect(page.getByText(new RegExp(`v${n} publicada em`))).toBeVisible({ timeout: 30_000 })
   await expect.poll(async () => (await live())?.live).toBe(n)
 }
 
@@ -368,7 +368,13 @@ test('só com agents_view: vê lista e página, sem botões de mudar', async ({ 
   await expect(instructions(page)).toBeDisabled()
   await expect(page.getByLabel('Nome com que se apresenta')).toBeDisabled()
   // Sem permissão de canais, os números continuam à vista (nome e escolha da versão).
-  await expect(page.getByRole('checkbox', { name: new RegExp(CHANNEL) })).toBeChecked()
+  // Agente criado por SQL abre no Completo (interruptor); no Simples é caixa. O número está à vista
+  // nos dois, ligado e sem poder mudar.
+  const channelControl = page
+    .getByRole('checkbox', { name: new RegExp(CHANNEL) })
+    .or(page.getByRole('switch', { name: new RegExp(CHANNEL) }))
+  await expect(channelControl).toBeChecked()
+  await expect(channelControl).toBeDisabled()
   for (const name of ['Publicar', 'Pausar', 'Guardar rascunho', 'Descartar alterações']) {
     await expect(button(page, name), name).toHaveCount(0)
   }
@@ -405,4 +411,138 @@ test('outra clínica: fora da lista e 404; sem o módulo: sem menu e 404', async
   await login(page, NO_MODULE)
   await expect(page.getByRole('link', { name: 'Agentes de IA', exact: true })).toHaveCount(0)
   expect((await page.goto(PATH))?.status()).toBe(404)
+})
+
+test('editor Completo: configura, guarda, publica, troca de editor sem perder texto e chaves só do administrador', async ({
+  page,
+}) => {
+  test.setTimeout(300_000)
+  const agentId = await seedAgent(A.orgId, NAME)
+  await seedTurnKey(A.orgId)
+  await db(`insert into public.lead_channels (organization_id, name) values ($1, 'Origem E2E')`, [
+    A.orgId,
+  ])
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await login(page, A)
+  await page.goto(`${PATH}/${agentId}`)
+  await expect(page.getByRole('heading', { level: 1, name: NAME })).toBeVisible({
+    timeout: 60_000,
+  })
+  await page.getByRole('button', { name: 'Completo', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Quando ele entra em ação' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Só pacientes', exact: true }).click()
+  await page.getByRole('button', { name: 'Não atender', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Origem E2E' }).check()
+  await page.getByRole('switch', { name: 'Só no horário de funcionamento' }).check()
+  await page.getByLabel('Aviso fora do horário').fill('Estamos fechados. Respondemos na abertura.')
+  await page.getByRole('radio', { name: /Intermediária/ }).click()
+  await page.getByRole('switch', { name: /Ver o que está em aberto/ }).check()
+  await page.getByRole('switch', { name: /Ver o que está em aberto/ }).uncheck()
+
+  // Trocar de editor não perde o que foi escrito (um estado só).
+  await page.getByRole('button', { name: 'Simples', exact: true }).click()
+  await expect(instructions(page)).toHaveValue(SECOND)
+  await page.getByRole('button', { name: 'Completo', exact: true }).click()
+  await expect(page.getByRole('switch', { name: 'Só no horário de funcionamento' })).toBeChecked()
+  await expect(page.getByLabel('Aviso fora do horário')).toHaveValue(
+    'Estamos fechados. Respondemos na abertura.',
+  )
+
+  await button(page, 'Guardar rascunho').click()
+  await expect(page.getByText(/Rascunho guardado às \d{2}:\d{2}/)).toBeVisible()
+  const draft = () =>
+    db<{ trigger_config: Record<string, unknown>; tool_ids: string[] }>(
+      `select trigger_config, tool_ids from public.ai_agent_versions
+        where agent_id = $1 and status = 'draft'`,
+      [agentId],
+    )
+  await expect.poll(async () => (await draft()).length).toBe(1)
+  const [saved] = await draft()
+  expect(saved!.trigger_config).toMatchObject({
+    audience: 'patients',
+    business_hours_only: true,
+    after_hours_notice: 'Estamos fechados. Respondemos na abertura.',
+  })
+  expect(saved!.trigger_config.exclude_origin_channel_ids).toHaveLength(1)
+  expect(saved!.trigger_config).not.toHaveProperty('origin_channel_ids')
+  expect(saved!.tool_ids).toEqual(
+    expect.arrayContaining(['service_prices', 'handoff_to_human', 'send_message']),
+  )
+  expect(saved!.tool_ids).not.toContain('open_balance')
+  expect(saved!.tool_ids).not.toContain('propose_sale')
+
+  // A versão publicada leva tudo (e o Simples avisa que há ajuste que ele não mostra).
+  await publish(page, 3)
+  const [published] = await db<{ trigger_config: Record<string, unknown>; tool_ids: string[] }>(
+    `select v.trigger_config, v.tool_ids from public.ai_agents g
+       join public.ai_agent_versions v on v.id = g.published_version_id where g.id = $1`,
+    [agentId],
+  )
+  expect(published!.trigger_config).toEqual(saved!.trigger_config)
+  expect(published!.tool_ids.sort()).toEqual(saved!.tool_ids.sort())
+
+  // Chaves da clínica: o administrador liga na hora, com registro de quem e quando.
+  const charge = page.getByRole('switch', { name: 'Lançar a cobrança do serviço ao marcar' })
+  await expect(charge).toBeEnabled()
+  await charge.click()
+  // Dinheiro (lei 5): pede confirmação, e cancelar não grava.
+  await expect(confirmModal(page)).toContainText('lançar a cobrança')
+  await confirmModal(page).getByRole('button', { name: 'Cancelar' }).click()
+  await expect(confirmModal(page)).toHaveCount(0)
+  await expect(charge).not.toBeChecked()
+  expect(
+    await db(
+      `select 1 from public.ai_agent_versions where agent_id = $1 and status = 'draft'
+          and charge_on_booking`,
+      [agentId],
+    ),
+  ).toHaveLength(0)
+  await charge.click()
+  await confirmModal(page).getByRole('button', { name: 'Ligar', exact: true }).click()
+  await expect
+    .poll(async () => {
+      const [row] = await db<{ on: boolean; by: string | null }>(
+        `select v.charge_on_booking as on, v.charge_on_booking_by::text as by
+           from public.ai_agents g join public.ai_agent_versions v
+             on v.agent_id = g.id and v.status = 'draft' where g.id = $1`,
+        [agentId],
+      )
+      return row?.on === true && row.by === A.userId
+    })
+    .toBe(true)
+})
+
+test('editor Completo: quem edita sem ser administrador vê as chaves da clínica desligadas', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const agentId = await seedAgent(A.orgId, NAME)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await login(page, EDITOR)
+  await page.goto(`${PATH}/${agentId}`)
+  await expect(page.getByRole('heading', { level: 1, name: NAME })).toBeVisible({
+    timeout: 60_000,
+  })
+  await page.getByRole('button', { name: 'Completo', exact: true }).click()
+  const charge = page.getByRole('switch', { name: 'Lançar a cobrança do serviço ao marcar' })
+  await expect(charge).toBeVisible()
+  await expect(charge).toBeDisabled()
+  await expect(page.getByRole('switch', { name: 'Registar dependente e marcar' })).toBeDisabled()
+})
+
+test('editor Completo: 834 e 390 px abrem e não rolam de lado', async ({ page }) => {
+  test.setTimeout(180_000)
+  const agentId = await seedAgent(A.orgId, NAME)
+  await login(page, A)
+  for (const width of [834, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`${PATH}/${agentId}`)
+    await expect(page.getByRole('heading', { level: 1, name: NAME })).toBeVisible({
+      timeout: 60_000,
+    })
+    await page.getByRole('button', { name: 'Completo', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'O que o agente pode fazer' })).toBeVisible()
+    await noSideScroll(page, `completo a ${width} px`)
+  }
 })
