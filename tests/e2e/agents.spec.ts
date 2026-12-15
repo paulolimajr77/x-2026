@@ -483,6 +483,8 @@ test('editor Completo: configura, guarda, publica, troca de editor sem perder te
   // Dinheiro (lei 5): pede confirmação, e cancelar não grava.
   await expect(confirmModal(page)).toContainText('lançar a cobrança')
   await confirmModal(page).getByRole('button', { name: 'Cancelar' }).click()
+  await expect(confirmModal(page)).toHaveCount(0)
+  await expect(charge).not.toBeChecked()
   expect(
     await db(
       `select 1 from public.ai_agent_versions where agent_id = $1 and status = 'draft'
