@@ -2,7 +2,7 @@
 -- padrões, trigger_config validado, chaves do administrador (lei 5), cópia ao duplicar e voltar,
 -- lista de candidatos do número. Duas clínicas, A e B. Tudo dentro de begin/rollback.
 begin;
-select plan(135);
+select plan(149);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -578,6 +578,43 @@ select is(pg_temp.content(pg_temp.cv(4)), pg_temp.content(pg_temp.cv(2)),
   'voltar copia cada campo, as chaves do administrador também');
 
 -- ---------------------------------------------------------------------------
+-- Voltar e publicar versão aposentada: quem não é administrador não religa as chaves dele
+-- ---------------------------------------------------------------------------
+set local role authenticated;
+select pg_temp.act_as('01');
+select is(pg_temp.ready('Volta', 2), 'ok / ok / ok', 'preparação: agente Volta no ar (v1, chave desligada)');
+select is(pg_temp.key(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta'), 'charge_on_booking', true), 'ok', 'admin liga a chave (rascunho v2)');
+select is(pg_temp.pub(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta'), pg_temp.vid(pg_temp.a(), 'Volta', 2)), 'ok', 'v2 no ar com a chave');
+select is(pg_temp.key(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta'), 'charge_on_booking', false), 'ok', 'admin desliga (rascunho v3)');
+select is(pg_temp.pub(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta'), pg_temp.vid(pg_temp.a(), 'Volta', 3)), 'ok', 'v3 no ar sem a chave; v2 aposentada com ela');
+select pg_temp.act_as('03');
+select is(pg_temp.rev(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta'), pg_temp.vid(pg_temp.a(), 'Volta', 2)),
+  'P0001 admin_key_forbidden', 'gestor (não administrador) não volta para versão com a chave que o admin desligou');
+select is(pg_temp.pub(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta'), pg_temp.vid(pg_temp.a(), 'Volta', 2)),
+  'P0001 admin_key_forbidden', 'nem publica essa versão aposentada direto');
+select is(pg_temp.rev(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta'), pg_temp.vid(pg_temp.a(), 'Volta', 1)), 'ok',
+  'o gestor volta para versão sem a chave (v4)');
+select pg_temp.act_as('01');
+select is(pg_temp.rev(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta'), pg_temp.vid(pg_temp.a(), 'Volta', 2)), 'ok',
+  'o administrador volta para a versão com a chave (v5)');
+select is(pg_temp.key(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta'), 'register_dependent', true), 'ok', 'admin liga a outra chave no rascunho');
+select pg_temp.act_as('03');
+select is(pg_temp.pub(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta'), pg_temp.vid(pg_temp.a(), 'Volta', 6)), 'ok',
+  'o gestor publica o rascunho que o administrador preparou');
+select is(pg_temp.rev(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta'), pg_temp.vid(pg_temp.a(), 'Volta', 5)), 'ok',
+  'e volta para versão cuja chave já está ligada no ar (nada novo é ligado)');
+reset role;
+select is(pg_temp.val($$ select concat_ws('|', charge_on_booking, register_dependent) from public.ai_agent_versions
+    where id = pg_temp.vid(pg_temp.a(), 'Volta', 7) $$), 't|f', 'a v7 no ar: cobrança ligada, dependente desligado (voltou para a v5)');
+-- UUID do canal de origem em maiúsculas também vale.
+set local role authenticated;
+select pg_temp.act_as('01');
+select is(pg_temp.save(pg_temp.a(), pg_temp.ag(), pg_temp.v(2), jsonb_build_object('trigger_config',
+    jsonb_build_object('origin_channel_ids', jsonb_build_array(upper(pg_temp.lc(2)::text))))), 'ok',
+  'canal de origem com o id em maiúsculas');
+reset role;
+
+-- ---------------------------------------------------------------------------
 -- Prioridade do agente
 -- ---------------------------------------------------------------------------
 set local role authenticated;
@@ -646,7 +683,7 @@ select is(pg_temp.val($$ select string_agg(g.name, ',' order by c.ord) from (
   'canal 1 de A: menor prioridade primeiro, depois a data; pausado por último; sem rascunho, arquivado nem outro canal');
 select is(pg_temp.val($$ select string_agg(g.name, ',' order by g.name) from
       public.ai_agent_candidates_for_channel(pg_temp.a(), pg_temp.ch(2)) c
-    join public.ai_agents g on g.id = c.agent_id $$), 'Cobrança,Corrida,OutroCanal,Recepção', 'canal 2 de A');
+    join public.ai_agents g on g.id = c.agent_id $$), 'Cobrança,Corrida,OutroCanal,Recepção,Volta', 'canal 2 de A');
 select is(pg_temp.val($$ select count(*)::text from public.ai_agent_candidates_for_channel(pg_temp.a(), pg_temp.ch(9)) $$), '0',
   'A pergunta pelo canal de B: nada');
 select is(pg_temp.val($$ select string_agg(g.name, ',') from public.ai_agent_candidates_for_channel(pg_temp.b(), pg_temp.ch(9)) c

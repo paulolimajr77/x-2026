@@ -66,7 +66,7 @@ begin
        and not exists (
          select 1 from jsonb_array_elements(p -> 'origin_channel_ids') e
           where jsonb_typeof(e) <> 'string'
-             or e #>> '{}' !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')) then
+             or e #>> '{}' !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')) then
     return false;
   end if;
   return true;
@@ -481,3 +481,105 @@ $$;
 revoke all on function public.ai_agent_candidates_for_channel(uuid, uuid)
   from public, anon, authenticated, service_role;
 grant execute on function public.ai_agent_candidates_for_channel(uuid, uuid) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Voltar versão e publicar versão aposentada copiam as chaves do administrador da versão antiga.
+-- Quem não é administrador não pode ligar, por esse caminho, uma chave que o ar não tem: o
+-- administrador pode ter desligado depois. Rascunho preparado pelo administrador e voltar para uma
+-- versão cuja chave já está ligada no ar passam. (publish_ai_agent_version e revert_ai_agent_version
+-- da 2.9, com o acréscimo marcado.)
+-- ---------------------------------------------------------------------------
+create function app.ai_agent_admin_keys_ok(p_org uuid, p_agent uuid, p_version uuid)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select app.is_clinic_admin(p_org) or not exists (
+    select 1
+      from public.ai_agent_versions t
+      join public.ai_agents g on g.id = t.agent_id and g.organization_id = p_org
+      left join public.ai_agent_versions l on l.id = g.published_version_id
+     where t.id = p_version and t.agent_id = p_agent
+       and ((t.charge_on_booking and not coalesce(l.charge_on_booking, false))
+         or (t.register_dependent and not coalesce(l.register_dependent, false))))
+$$;
+revoke all on function app.ai_agent_admin_keys_ok(uuid, uuid, uuid)
+  from public, anon, authenticated, service_role;
+
+create or replace function public.publish_ai_agent_version(
+  p_org uuid, p_agent uuid, p_version uuid, p_note text, p_seen timestamptz default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not app.has_permission(p_org, 'ai_channels.agents_publish') then
+    raise exception using errcode = '42501', message = 'forbidden';
+  end if;
+  if not app.has_module(p_org, 'ai_agent') then
+    raise exception using errcode = '22023', message = 'module_off';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('ai_config:' || p_org::text, 0));
+  perform app.ai_agent_lock(p_org, p_agent);
+  if p_seen is not null and exists (
+    select 1 from public.ai_agent_versions s
+     where s.id = p_version and s.agent_id = p_agent and s.updated_at is distinct from p_seen
+  ) then
+    raise exception using errcode = 'P0001', message = 'version_changed';
+  end if;
+  -- Acréscimo da 2.10a: versão aposentada (o rascunho vem do administrador ou da versão no ar).
+  if exists (select 1 from public.ai_agent_versions s
+              where s.id = p_version and s.agent_id = p_agent and s.status = 'superseded')
+     and not app.ai_agent_admin_keys_ok(p_org, p_agent, p_version) then
+    raise exception using errcode = 'P0001', message = 'admin_key_forbidden';
+  end if;
+  return app.ai_agent_publish(p_org, p_agent, p_version, p_note);
+end;
+$$;
+revoke all on function public.publish_ai_agent_version(uuid, uuid, uuid, text, timestamptz)
+  from public, anon, authenticated, service_role;
+grant execute on function public.publish_ai_agent_version(uuid, uuid, uuid, text, timestamptz)
+  to authenticated;
+
+create or replace function public.revert_ai_agent_version(
+  p_org uuid, p_agent uuid, p_version uuid, p_note text
+)
+returns table (version_id uuid, version_number integer)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+declare
+  v_id uuid;
+  v_number integer;
+begin
+  if not app.has_permission(p_org, 'ai_channels.agents_publish') then
+    raise exception using errcode = '42501', message = 'forbidden';
+  end if;
+  if not app.has_module(p_org, 'ai_agent') then
+    raise exception using errcode = '22023', message = 'module_off';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('ai_config:' || p_org::text, 0));
+  perform app.ai_agent_lock(p_org, p_agent);
+  if not exists (select 1 from public.ai_agent_versions s
+                  where s.id = p_version and s.agent_id = p_agent) then
+    raise exception using errcode = 'P0001', message = 'version_not_found';
+  end if;
+  -- Acréscimo da 2.10a.
+  if not app.ai_agent_admin_keys_ok(p_org, p_agent, p_version) then
+    raise exception using errcode = 'P0001', message = 'admin_key_forbidden';
+  end if;
+  select max(s.version_number) + 1 into v_number
+    from public.ai_agent_versions s where s.agent_id = p_agent;
+  v_id := app.ai_agent_version_clone(p_version, p_agent, v_number);
+  perform app.ai_agent_publish(p_org, p_agent, v_id, p_note);
+  return query select v_id, v_number;
+end;
+$$;
+revoke all on function public.revert_ai_agent_version(uuid, uuid, uuid, text)
+  from public, anon, authenticated, service_role;
+grant execute on function public.revert_ai_agent_version(uuid, uuid, uuid, text) to authenticated;
