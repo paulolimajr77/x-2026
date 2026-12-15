@@ -16,6 +16,8 @@ type NullableArgs = {
   change_appointment_status_reason: 'p_note' // 20261208002400_onda1_fixes_c.sql:406
   fail_job: 'p_error' | 'p_retry_in' // 20261212000700_jobs.sql (erro nulo = adiamento; prazo nulo = 30 s)
   ingest_inbound_message: 'p_display_name' | 'p_media_meta' // 20261212000100_channels_core.sql (nome e anexo são opcionais; a função trata o nulo)
+  knowledge_match: 'p_source_ids' | 'p_model' // 20261212001400_knowledge.sql (fontes nulas = todos os materiais; modelo nulo = qualquer)
+  knowledge_record_search: 'p_agent' | 'p_job' | 'p_source_ids' | 'p_top_score' // 20261212001400_knowledge.sql (telemetria; busca sem agente, sem job ou sem nenhum trecho)
   log_auth_event: 'p_email' // 20261202000800_my_profile.sql:490
   log_patient_contact: 'p_outcome' // 20261208000400_return_queue.sql:252
   mark_entry_paid: 'p_method' // 20261202001100_finance.sql:392
