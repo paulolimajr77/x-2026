@@ -35,13 +35,29 @@ describe('relógio da pausa', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('pausa muito longa arma no máximo 24 h e torna a armar', () => {
+  it('pausa muito longa torna a armar até vencer', () => {
     const expired = vi.fn()
     renderHook(() => usePauseClock([inMinutes(30 * 60)], expired))
     act(() => vi.advanceTimersByTime(24 * 3_600_000 + 1000))
     expect(expired).not.toHaveBeenCalled()
     act(() => vi.advanceTimersByTime(6 * 3_600_000))
     expect(expired).toHaveBeenCalledTimes(1)
+  })
+
+  it('tela aberta desde ontem: a pausa que chega é contada a partir de agora', () => {
+    const { result, rerender } = renderHook(({ u }) => usePauseClock(u), {
+      initialProps: { u: [] as string[] },
+    })
+    act(() => vi.advanceTimersByTime(24 * 3_600_000))
+    rerender({ u: [inMinutes(24 * 60 + 30)] })
+    act(() => vi.advanceTimersByTime(1))
+    expect(result.current.getTime()).toBeGreaterThanOrEqual(NOW.getTime() + 24 * 3_600_000)
+  })
+
+  it('com pausa em curso o relógio anda a cada minuto (virada do dia)', () => {
+    const { result } = renderHook(() => usePauseClock([inMinutes(120)]))
+    act(() => vi.advanceTimersByTime(61_000))
+    expect(result.current.getTime()).toBeGreaterThanOrEqual(NOW.getTime() + 60_000)
   })
 
   it('linha nova com pausa mais cedo rearma', () => {

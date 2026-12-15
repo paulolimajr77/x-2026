@@ -210,6 +210,7 @@ export async function pauseAi(
       await db.rpc('set_ai_pause', {
         p_org: org.id,
         p_conversation_id: data.conversationId,
+        // Nulo = até devolver (o tipo gerado não diz).
         p_minutes: data.minutes as number,
       }),
     )

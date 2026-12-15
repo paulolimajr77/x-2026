@@ -25,6 +25,9 @@ export function ServiceSettingsCard({ sign, waitMinutes }: { sign: boolean; wait
     setResult(null)
     startTransition(async () => {
       const minutes = wait.trim() === '' ? Number.NaN : Number(wait)
+      if (!Number.isInteger(minutes) || minutes < 0 || minutes > 240) {
+        return setResult({ error: 'invalid' })
+      }
       const res = await saveServiceSettings(clinic, signed, minutes).catch(() => null)
       setResult({ error: res?.ok ? null : (res?.error ?? 'generic') })
     })
@@ -67,9 +70,7 @@ export function ServiceSettingsCard({ sign, waitMinutes }: { sign: boolean; wait
           <FieldDescription>{t('wait.hint')}</FieldDescription>
         </Field>
         {result?.error ? (
-          <Alert variant="danger">
-            {t(result.error === 'generic' ? 'errors.invalid' : (`errors.${result.error}` as never))}
-          </Alert>
+          <Alert variant="danger">{t(`errors.${result.error}` as never)}</Alert>
         ) : result ? (
           <Alert variant="ok" role="status">
             {t('saved')}

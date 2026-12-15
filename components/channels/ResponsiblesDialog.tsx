@@ -39,9 +39,11 @@ export function ResponsiblesDialog({
   const save = () => {
     setError(null)
     startTransition(async () => {
-      const res = await saveChannelResponsibles(clinic, channelId, [...picked]).catch(() => null)
-      if (!res?.ok) return setError(res ? res.error : 'generic')
+      // Quem saiu com o modal aberto fica de fora (o banco recusaria a lista).
+      const ids = [...picked].filter((id) => people.some((p) => p.user_id === id))
+      const res = await saveChannelResponsibles(clinic, channelId, ids).catch(() => null)
       router.refresh()
+      if (!res?.ok) return setError(res ? res.error : 'generic')
       onClose()
     })
   }

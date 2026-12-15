@@ -66,7 +66,9 @@ export function ConversationHeader({
   const clinic = useRenderedClinic()
   const router = useRouter()
   const [pending, startTransition] = useTransition()
-  const [confirm, setConfirm] = useState<'close' | 'reopen' | null>(null)
+  const [confirm, setConfirm] = useState<'close' | 'reopen' | 'assign' | null>(null)
+  /** Quem vai receber a conversa encerrada, depois do "sim". */
+  const [pick, setPick] = useState('')
   const [resumeOnClose, setResumeOnClose] = useState(true)
   const command = conversationCommand(row, now)
   const closed = row.status === 'closed'
@@ -219,7 +221,11 @@ export function ConversationHeader({
                     <DropdownMenuItem
                       key={person.user_id}
                       onSelect={() => {
-                        if (person.user_id !== row.assignee_id) assign(person.user_id)
+                        if (person.user_id === row.assignee_id) return
+                        // Atribuir encerrada reabre: troca de estado pede confirmação.
+                        if (!closed) return assign(person.user_id)
+                        setPick(person.user_id)
+                        setConfirm('assign')
                       }}
                     >
                       <span className="min-w-0 flex-1 break-words">
@@ -228,7 +234,8 @@ export function ConversationHeader({
                       {person.user_id === row.assignee_id ? <Check aria-hidden="true" /> : null}
                     </DropdownMenuItem>
                   ))}
-                  {row.assignee_id ? (
+                  {/* Soltar encerrada também reabriria; "Devolver à IA" solta sem reabrir. */}
+                  {row.assignee_id && !closed ? (
                     <>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem onSelect={() => assign(null)}>
@@ -282,17 +289,16 @@ export function ConversationHeader({
       {strip()}
       {confirm ? (
         <ConfirmDialog
-          title={t(confirm === 'close' ? 'control.closeTitle' : 'control.reopenTitle')}
-          description={t(confirm === 'close' ? 'control.closeText' : 'control.reopenText', {
-            name: row.shown_name,
-          })}
-          confirmLabel={t(confirm === 'close' ? 'control.close' : 'control.reopen')}
+          title={t(`control.${confirm}Title`)}
+          description={t(`control.${confirm}Text`, { name: row.shown_name })}
+          confirmLabel={t(confirm === 'assign' ? 'control.assignReopen' : `control.${confirm}`)}
           pending={pending}
           onClose={() => setConfirm(null)}
           onConfirm={() => {
             const status = confirm === 'close' ? 'closed' : 'open'
             const also = offerResume && resumeOnClose
             setConfirm(null)
+            if (confirm === 'assign') return assign(pick)
             act(() => setConversationStatus(clinic, row.id, status, also))
           }}
         >

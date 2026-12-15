@@ -144,7 +144,10 @@ export function ConversationView({
       if (!res) return { changed: false, failed: true }
       setThread((s) => ({ from: s.from, all: mergeThread(s.all, res.rows) }))
       const next = mergeThread(shown.current, res.rows)
-      return { changed: signature(next) !== before, failed: false }
+      const changed = signature(next) !== before
+      // O canal pode ter perdido o gesto de um colega: o cabeçalho relê junto.
+      if (changed) header.request()
+      return { changed, failed: false }
     },
     onInbound: header.request,
   })

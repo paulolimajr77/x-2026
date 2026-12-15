@@ -5049,7 +5049,10 @@
       "reopen": "Reabrir",
       "reopenHint": "A conversa volta às abertas.",
       "reopenTitle": "Reabrir conversa",
-      "reopenText": "A conversa com {name} volta às abertas."
+      "reopenText": "A conversa com {name} volta às abertas.",
+      "assignTitle": "Atribuir reabre a conversa",
+      "assignText": "A conversa com {name} está encerrada. Atribuir reabre a conversa.",
+      "assignReopen": "Atribuir e reabrir"
     },
     "events": {
       "claimed": {
@@ -5103,7 +5106,8 @@
     "errors": {
       "invalid": "Verifique os valores: a espera vai de 0 a 240 minutos.",
       "forbidden": "Não tem permissão para isto.",
-      "clinicChanged": "A clínica ativa mudou. Recarregue a página."
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+      "generic": "Não foi possível guardar. Tente novamente."
     }
   }
 }

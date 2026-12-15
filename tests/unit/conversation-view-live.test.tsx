@@ -7,12 +7,13 @@ import type { InboxRow, ThreadMessage } from '@/lib/inbox/types'
 
 const mock = vi.hoisted(() => ({
   older: vi.fn(),
+  refresh: vi.fn(),
   handlers: null as unknown as {
     apply: (event: unknown) => boolean
     reread: () => Promise<{ changed: boolean; failed: boolean }>
   },
 }))
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mock.refresh }) }))
 vi.mock('next-intl', () => ({
   useLocale: () => 'pt-PT',
   useTranslations: () => Object.assign((key: string) => key, { has: () => true }),
@@ -68,13 +69,13 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-const view = (messages: ThreadMessage[]) => (
+const view = (messages: ThreadMessage[], ai = false) => (
   <ConversationView
     row={{ id: 'c1', shown_name: 'Rui', channel_name: 'Recepção', unread_count: 0 } as InboxRow}
     messages={messages}
     timezone="Europe/Lisbon"
     canReply={false}
-    ai={false}
+    ai={ai}
     me="u0"
     assignees={[]}
     side={null}
@@ -111,4 +112,55 @@ it('página do servidor mais velha que o evento não volta o estado', async () =
   })
   rerender(view([message(1, 'queued')]))
   expect(bubble(1)).toContain('status.sent')
+})
+
+// Linha de evento como `inbox_thread` a devolve: sem direção, autor, texto nem estado.
+const event = (n: number, event_kind: string, target_name: string | null = null) =>
+  ({
+    id: `e${n}`,
+    created_at: at(n),
+    event_kind,
+    author_name: 'Rita',
+    target_name,
+    direction: null,
+    author_kind: null,
+    message_text: null,
+    media_kind: null,
+    status: null,
+  }) as unknown as ThreadMessage
+const lines = () => screen.getAllByRole('listitem').map((li) => li.textContent ?? '')
+
+it('evento entra no lugar pela hora, numa linha própria e sem bolha vazia', () => {
+  render(view([message(3), event(2, 'claimed'), message(1)], true))
+  // O dia, a mensagem, o evento e a outra mensagem.
+  const [, first, middle, last] = lines()
+  expect(first).toContain('texto 1')
+  expect(middle).toBe('events.claimed.by')
+  expect(last).toContain('texto 3')
+  expect(screen.getAllByTestId('thread-event')).toHaveLength(1)
+  expect(lines()).toHaveLength(4)
+})
+
+it('pausa com responsável diz que ficou com a conversa', () => {
+  render(view([event(1, 'ai_paused', 'Rita')], true))
+  expect(screen.getByTestId('thread-event').textContent).toBe('events.ai_paused_claim.by')
+})
+
+it('sem o módulo os eventos da IA não aparecem; os da equipe sim', () => {
+  render(view([event(1, 'ai_paused'), event(2, 'ai_resumed'), event(3, 'closed')], false))
+  expect(screen.getAllByTestId('thread-event').map((e) => e.textContent)).toEqual([
+    'events.closed.by',
+  ])
+})
+
+it('releitura que traz novidade relê também o cabeçalho', async () => {
+  mock.refresh.mockClear()
+  render(view([message(1)]))
+  server = [message(1)]
+  await act(() => mock.handlers.reread())
+  await new Promise((done) => setTimeout(done, 1700))
+  expect(mock.refresh).not.toHaveBeenCalled()
+  server = [message(1), event(2, 'claimed')]
+  await act(() => mock.handlers.reread())
+  await vi.waitFor(() => expect(mock.refresh).toHaveBeenCalled(), { timeout: 3000 })
 })
