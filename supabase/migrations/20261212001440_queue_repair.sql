@@ -308,7 +308,7 @@ $$;
 create function public.claim_due_cron(p_limit integer)
 returns table (
   id uuid, contact_id uuid, kind text, interval_ms bigint, cron_expr text, tz text,
-  next_run_at timestamptz
+  next_run_at timestamptz, attempts integer
 )
 language plpgsql
 security definer
@@ -328,7 +328,7 @@ begin
         order by d.next_run_at
         limit greatest(p_limit, 0)
         for update skip locked)
-    returning c.id, c.contact_id, c.kind, c.interval_ms, c.cron_expr, c.tz, c.next_run_at;
+    returning c.id, c.contact_id, c.kind, c.interval_ms, c.cron_expr, c.tz, c.next_run_at, c.attempts;
 end;
 $$;
 

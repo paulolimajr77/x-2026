@@ -91,7 +91,7 @@ function setup(
     claim: vi.fn(async () => []),
     complete: vi.fn(async () => {}),
     fail: vi.fn(async () => {}),
-    extend: vi.fn(async () => {}),
+    extend: vi.fn(async () => true),
     beginEffect: vi.fn(async () => {
       events.push('effect')
       return true

@@ -3563,6 +3563,7 @@ export type Database = {
       claim_due_cron: {
         Args: { p_limit: number }
         Returns: {
+          attempts: number
           contact_id: string
           cron_expr: string
           id: string

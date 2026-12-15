@@ -49,16 +49,32 @@ describe('createWaker', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(current.done).toBe(true)
   })
+})
 
-  it('aviso que chega sem ninguém esperando vale para a próxima espera, uma vez', async () => {
+describe('createWaker: geração (soneca.ts do Deskcomm)', () => {
+  it('cada aviso muda a geração, com ou sem alguém esperando', () => {
+    const waker = createWaker()
+    waker.setListening(true)
+    const start = waker.generation()
+    waker.notify()
+    expect(waker.generation()).toBe(start + 1)
+  })
+
+  it('aviso sem ninguém esperando não corta a espera seguinte: quem vê é o laço', async () => {
     const waker = createWaker()
     waker.setListening(true)
     waker.notify()
-    const first = watch(waker.wait(30_000))
+    const next = watch(waker.wait(30_000))
     await vi.advanceTimersByTimeAsync(0)
-    expect(first.done).toBe(true)
-    const second = watch(waker.wait(30_000))
-    await vi.advanceTimersByTimeAsync(0)
-    expect(second.done).toBe(false)
+    expect(next.done).toBe(false)
+  })
+
+  it('sem o aviso do banco, o recuo alonga a olhada', async () => {
+    const waker = createWaker()
+    const state = watch(waker.wait(30_000, 8_000))
+    await vi.advanceTimersByTimeAsync(7_999)
+    expect(state.done).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(state.done).toBe(true)
   })
 })

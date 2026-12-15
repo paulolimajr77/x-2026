@@ -151,7 +151,8 @@ export async function indexSource(
       // Provedor ou rede fora do ar: não é culpa do material. Descarta o que ficou pela metade
       // (volta a pendente, a versão anterior segue) e deixa a fila tentar de novo.
       await db.markSource(org, sourceId, 'pending')
-      return { outcome: 'retry', reason: 'embed_unavailable' }
+      const reason = embedded.reason === 'no_credit' ? 'no_credit' : 'embed_unavailable'
+      return { outcome: 'retry', reason }
     }
     // Conferido AQUI também, antes de gravar: dimensão errada derrubaria o lote inteiro no banco.
     const vectors = embedded.embeddings

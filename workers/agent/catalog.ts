@@ -7,11 +7,16 @@ import type { AppSupabaseClient } from '@/lib/supabase/types'
 
 const EVERY_MS = 3_600_000
 
-export async function runCatalogSync(db: AppSupabaseClient, signal: AbortSignal): Promise<void> {
+export async function runCatalogSync(
+  db: AppSupabaseClient,
+  signal: AbortSignal,
+  onBeat: () => void = () => {},
+): Promise<void> {
   // Testes não saem na rede.
   if (isFakeTransport()) return
   const log = (entry: object) => process.stdout.write(`${JSON.stringify(entry)}\n`)
   while (!signal.aborted) {
+    onBeat()
     // Nada daqui pode derrubar o processo: ele também envia as mensagens.
     await syncStaleSources(db, { log }).catch(() => log({ event: 'catalog_sync_failed' }))
     // O aborto rejeita a espera: é o desligamento.

@@ -44,7 +44,9 @@ function render(
     | 'intake'
     | 'aiBudget'
     | 'aiBudgetOver'
-    | 'aiFallback',
+    | 'aiFallback'
+    | 'aiNoCredit'
+    | 'aiNoCreditIncluded',
   input: TemplateInput,
 ): Rendered {
   const cat = CATALOG[input.locale] ?? CATALOG['pt-BR']
@@ -109,4 +111,12 @@ export const aiFallbackEmail = (
   const name = i.name ? ` ${i.name}` : ''
   const reason = reasons[i.reason] ?? reasons.unknown
   return render('aiFallback', { ...i, vars: { name, reason, left: i.left } })
+}
+
+/** O provedor está sem saldo e ninguém respondeu (2.8r). A chave incluída é nossa, não da clínica. */
+export const aiNoCreditEmail = (
+  i: TemplateInput & { source: 'included' | 'own'; name: string | null },
+) => {
+  if (i.source === 'included') return render('aiNoCreditIncluded', i)
+  return render('aiNoCredit', { ...i, vars: { name: i.name ? ` ${i.name}` : '' } })
 }

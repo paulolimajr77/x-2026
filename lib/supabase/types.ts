@@ -14,7 +14,10 @@ type NullableArgs = {
   adjust_sale: 'p_total_cents' | 'p_quantity' // 20261208002300_pack_only.sql:501
   cancel_sale: 'p_reason' // 20261208001760_security_fixes.sql:1387
   change_appointment_status_reason: 'p_note' // 20261208002400_onda1_fixes_c.sql:406
-  fail_job: 'p_error' | 'p_retry_in' // 20261212000700_jobs.sql (erro nulo = adiamento; prazo nulo = 30 s)
+  fail_cron: 'p_retry_at' // 20261212001440_queue_repair.sql (nulo: desliga sem novo instante)
+  fail_job: 'p_error' | 'p_retry_in' // 20261212001440_queue_repair.sql (erro nulo = adiamento; prazo nulo = recuo)
+  fire_cron: 'p_next_run_at' // 20261212001440_queue_repair.sql (nulo = disparo único)
+  schedule_cron: 'p_contact_id' | 'p_interval_ms' | 'p_cron_expr' // 20261212001440 (conforme o tipo)
   ingest_inbound_message: 'p_display_name' | 'p_media_meta' // 20261212000100_channels_core.sql (nome e anexo são opcionais; a função trata o nulo)
   knowledge_match: 'p_source_ids' | 'p_model' // 20261212001400_knowledge.sql (fontes nulas = todos os materiais; modelo nulo = qualquer)
   knowledge_record_search: 'p_agent' | 'p_job' | 'p_source_ids' | 'p_top_score' // 20261212001400_knowledge.sql (telemetria; busca sem agente, sem job ou sem nenhum trecho)
