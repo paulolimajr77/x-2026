@@ -5004,7 +5004,9 @@
       "invalidRange": "Há um número fora da faixa permitida. Confira os campos.",
       "noticeTooLong": "O aviso vai até 500 caracteres.",
       "greetingTooLong": "A apresentação vai até 300 caracteres.",
-      "phrasesInvalid": "Use até 20 frases, cada uma com 1 a 100 caracteres."
+      "phrasesInvalid": "Use até 20 frases, cada uma com 1 a 100 caracteres.",
+      "modelRequired": "Escolha o modelo, ou volte a usar o do uso «Responder o paciente».",
+      "keywordsInvalid": "Use até 20 palavras, cada uma com 1 a 60 caracteres."
     },
     "page": {
       "publishedOn": "v{number} publicada em {date}",
@@ -5019,7 +5021,13 @@
       "modeText": {
         "automatic": "O agente responde sozinho aos pacientes.",
         "assisted": "O agente escreve a resposta e uma pessoa aprova antes de enviar."
-      }
+      },
+      "editor": "Editor",
+      "editors": {
+        "simple": "Simples",
+        "full": "Completo"
+      },
+      "advancedNotice": "Este agente tem ajustes do editor completo. O Simples só mostra o essencial; nada do resto se perde."
     },
     "editor": {
       "essentials": "O essencial",
@@ -5072,6 +5080,353 @@
       "backText": "Cria a v{next} igual à v{number}. Nenhuma versão é apagada.",
       "backBody": "Os pacientes passam a falar com a configuração de {date}.",
       "backConfirm": "Voltar para a v{number}"
+    },
+    "full": {
+      "nav": "Seções do editor completo",
+      "navLabel": "Nesta página:",
+      "sections": {
+        "identity": "Quem é",
+        "model": "Inteligência",
+        "number": "Número",
+        "trigger": "Quando entra em ação",
+        "tools": "O que pode fazer",
+        "handoff": "Passar para uma pessoa",
+        "style": "Estilo de resposta",
+        "materials": "Materiais",
+        "after": "Depois de marcar",
+        "safety": "Freios de segurança"
+      },
+      "discardTitle": "Descartar as alterações?",
+      "discardText": "O que escreveu e não guardou se perde. O rascunho salvo e o que está no ar não mudam.",
+      "always": "Sempre",
+      "identity": {
+        "title": "Quem é este agente",
+        "card": "Identidade",
+        "displayName": "Nome com que se apresenta",
+        "instructions": "Instruções",
+        "count": "{count} de {max} caracteres"
+      },
+      "model": {
+        "title": "A inteligência que ele usa",
+        "card": "Modelo deste agente",
+        "use": "Usar",
+        "point": "O do uso «Responder o paciente»",
+        "own": "Um próprio deste agente",
+        "hint": "Ao escolher «Um próprio», escolha a chave e o modelo abaixo.",
+        "key": "Chave",
+        "noKey": "Escolha uma chave",
+        "model": "Modelo",
+        "link": "Ver em Provedores de IA"
+      },
+      "number": {
+        "title": "Por qual número ele atende",
+        "card": "Onde este agente responde",
+        "hint": "Publicar exige pelo menos um canal.",
+        "none": "Ainda não há números. Conecte um em Canais.",
+        "connected": "Conectado",
+        "offline": "Desligado ou com erro",
+        "groups": "Não responder em grupos",
+        "self": "Ignorar o que sai do próprio número",
+        "alwaysOn": "Sempre ligado."
+      },
+      "trigger": {
+        "title": "Quando ele entra em ação",
+        "who": "Quem este agente atende",
+        "audience": "Público",
+        "audienceAll": "Todas as pessoas",
+        "audiencePatients": "Só pacientes",
+        "audienceUnknown": "Só quem não tem ficha",
+        "priority": "Prioridade entre agentes",
+        "priorityHint": "Quando dois agentes servem, ganha o número menor. Vale na hora, sem publicar.",
+        "byOrigin": "Por origem",
+        "rule": "Regra",
+        "ruleAll": "Atender todos",
+        "ruleOnly": "Atender só",
+        "ruleExcept": "Não atender",
+        "origins": "Origens",
+        "originsHint": "Origem de cadastro do paciente. Quem ainda não tem ficha não tem origem.",
+        "removed": "(removido)",
+        "when": "Quando responde",
+        "hoursOnly": "Só no horário de funcionamento",
+        "hoursOnlyHint": "Desligado: responde 24 horas por dia.",
+        "holidays": "Fechar também nos feriados da clínica",
+        "holidaysHint": "Os de Definições › Horários e feriados.",
+        "afterHours": "Fora do horário",
+        "afterNotice": "Envia um aviso",
+        "afterSilent": "Fica em silêncio",
+        "notice": "Aviso fora do horário",
+        "noticeHint": "Enviado no máximo uma vez por contato enquanto a clínica estiver fechada. A conversa é respondida na abertura."
+      },
+      "tools": {
+        "title": "O que o agente pode fazer",
+        "level": "Nível do agente",
+        "levels": {
+          "contained": {
+            "name": "Contida",
+            "text": "Agenda e dúvidas. Dinheiro passa para uma pessoa."
+          },
+          "intermediate": {
+            "name": "Intermediária",
+            "text": "Também diz preços e saldos."
+          },
+          "complete": {
+            "name": "Completa",
+            "text": "Também propõe vendas, em rascunho."
+          }
+        },
+        "agenda": "Agenda e atendimento",
+        "money": "Dinheiro",
+        "moneyHint": "Nunca: prontuário, nem lançar ou receber pagamentos.",
+        "attention": "Atenção",
+        "always": "Sempre",
+        "cannotOff": "Não se pode desligar.",
+        "alwaysOn": {
+          "handoff_to_human": {
+            "name": "Passar para uma pessoa"
+          },
+          "send_message": {
+            "name": "Responder ao paciente"
+          }
+        },
+        "items": {
+          "clinic_info": {
+            "name": "Informações da clínica",
+            "hint": "Endereço, horários, contatos."
+          },
+          "search_knowledge": {
+            "name": "Procurar na base de conhecimento",
+            "hint": "Responde com os materiais da clínica."
+          },
+          "list_services": {
+            "name": "Ver serviços",
+            "hint": "Lista o que a clínica faz."
+          },
+          "find_free_slots": {
+            "name": "Procurar horários livres",
+            "hint": "Só horários reais da agenda."
+          },
+          "book": {
+            "name": "Marcar",
+            "hint": "Marca na agenda, pelas regras da clínica."
+          },
+          "reschedule_appointment": {
+            "name": "Remarcar",
+            "hint": "Muda o dia ou a hora."
+          },
+          "cancel_appointment": {
+            "name": "Desmarcar",
+            "hint": "Pede o motivo."
+          },
+          "confirm_appointment": {
+            "name": "Confirmar presença",
+            "hint": "Registra a confirmação do paciente."
+          },
+          "my_appointments": {
+            "name": "Ver as marcações do paciente",
+            "hint": "As próximas sessões."
+          },
+          "set_subject_patient": {
+            "name": "Perguntar para quem é",
+            "hint": "Quando há dependentes no número."
+          },
+          "set_contact_name": {
+            "name": "Salvar o nome do contato",
+            "hint": "Quando a pessoa se apresenta."
+          },
+          "remember_note": {
+            "name": "Anotar na memória",
+            "hint": "Sem dados de saúde."
+          },
+          "ask_team": {
+            "name": "Pedir ajuda à equipe",
+            "hint": "Continua atendendo enquanto espera."
+          },
+          "schedule_return": {
+            "name": "Combinar um retorno",
+            "hint": "Volta falando na data combinada."
+          },
+          "service_prices": {
+            "name": "Dizer preços",
+            "hint": "Valor dos serviços."
+          },
+          "package_balance": {
+            "name": "Ver saldo do pacote",
+            "hint": "Sessões que restam."
+          },
+          "open_balance": {
+            "name": "Ver o que está em aberto",
+            "hint": "Valores por pagar."
+          },
+          "propose_sale": {
+            "name": "Propor uma venda",
+            "hint": "Nasce como rascunho para a equipe."
+          }
+        }
+      },
+      "handoff": {
+        "title": "Passar para uma pessoa",
+        "when": "Quando passa para uma pessoa",
+        "keywords": "Palavras que passam a conversa",
+        "keywordsHint": "Separadas por vírgula; palavra inteira. Até 20, cada uma com até 60 caracteres.",
+        "angry": "Paciente muito bravo",
+        "angryHint": "Por palavras do tom. Grátis.",
+        "legal": "Assuntos legais",
+        "legalHint": "«advogado», «processo», «livro de reclamações».",
+        "always": "Pedido de pessoa, risco para a própria pessoa, erro e falta de saldo de IA",
+        "alwaysHint": "Sempre passam.",
+        "alwaysTag": "Sempre",
+        "notice": "Aviso ao paciente",
+        "noticeHint": "Enviado uma vez por caso.",
+        "team": "Pessoa da equipe a responder",
+        "pause": "Pausa quando alguém responde pelo celular (minutos)",
+        "pauseHint": "De 5 a 1440. Cada nova mensagem renova.",
+        "commands": "Comandos #off e #on",
+        "commandsHint": "Pelo celular da clínica: desligar e voltar a ligar a IA.",
+        "autoReturn": "Devolver sozinho à IA",
+        "autoReturnHint": "Se ninguém responder durante o prazo.",
+        "resume": "Continuar a conversa quando a equipe devolver",
+        "resumeHint": "Ao devolver ao automático, a IA retoma de onde ficou.",
+        "ignore": "Mensagens do celular a ignorar",
+        "phrases": "Comandos e frases da equipe",
+        "phrasesHint": "Uma por linha, até 20. Enviadas do próprio número, a IA não as lê."
+      },
+      "style": {
+        "title": "Estilo de resposta",
+        "writes": "Como escreve",
+        "wait": "Esperar antes de responder (segundos)",
+        "waitHint": "De 3 a 30. Junta mensagens seguidas. Vazio: o padrão do sistema.",
+        "typing": "Mostrar «escrevendo…»",
+        "split": "Dividir a resposta em várias mensagens",
+        "splitHint": "Desligado de fábrica.",
+        "splitMax": "Máximo de mensagens por resposta",
+        "splitMaxHint": "De 1 a 5.",
+        "rhythm": "Ritmo e mídia",
+        "interval": "Intervalo mínimo entre mensagens (segundos)",
+        "rest": "Descanso depois de responder (segundos)",
+        "restHint": "De 0 a 600.",
+        "images": "Ver imagens",
+        "imagesHint": "Descreve a imagem recebida.",
+        "audio": "Ouvir áudios",
+        "audioHint": "Transcreve o áudio recebido."
+      },
+      "materials": {
+        "title": "De onde tira as respostas",
+        "card": "Materiais",
+        "use": "Usar a base de conhecimento neste agente",
+        "ready": "{count, plural, =0 {Nenhum material pronto.} one {# material pronto.} other {# materiais prontos.}}",
+        "link": "Abrir a base de conhecimento",
+        "which": "Que materiais lê",
+        "all": "Todos os materiais prontos",
+        "selected": "Só estes",
+        "pick": "Materiais que lê",
+        "none": "Ainda não há materiais prontos.",
+        "removed": "(removido)"
+      },
+      "after": {
+        "title": "Depois de marcar",
+        "card": "Depois da marcação dar certo",
+        "who": "Quem envia é o sistema, não a IA.",
+        "intake": "Enviar a ficha para completar",
+        "intakeHint": "O sistema envia o link.",
+        "when": "Quando",
+        "firstVisit": "Só na primeira consulta",
+        "alwaysSend": "Sempre",
+        "payment": "Enviar os dados de pagamento",
+        "paymentHint": "IBAN, MB Way ou Pix, de Formas de pagamento.",
+        "contract": "Enviar o contrato",
+        "contractHint": "Disponível quando houver documentos.",
+        "soon": "Em breve",
+        "keys": "Chaves da clínica",
+        "charge_on_booking": {
+          "name": "Lançar a cobrança do serviço ao marcar",
+          "hint": "Só o administrador liga. Fica registrado quem ligou."
+        },
+        "register_dependent": {
+          "name": "Cadastrar dependente e marcar",
+          "hint": "Filho ou cônjuge."
+        },
+        "on": "Conectado por {name} em {date}.",
+        "onNoName": "Conectado em {date}.",
+        "adminOnly": "Só o administrador da clínica liga estas chaves.",
+        "saveFirst": "Salve o rascunho antes de mexer nas chaves."
+      },
+      "safety": {
+        "title": "Freios de segurança",
+        "locks": "Travas",
+        "locksHint": "Verificadas em cada mensagem antes de sair. Não se desligam.",
+        "always": "Sempre",
+        "lock": {
+          "noInsist": {
+            "name": "Não insistir com quem pediu para parar",
+            "hint": "Passa logo para uma pessoa."
+          },
+          "introduce": {
+            "name": "Apresenta-se como assistente virtual",
+            "hint": "Na primeira mensagem a cada contato."
+          },
+          "sendRhythm": {
+            "name": "Ritmo de envio",
+            "hint": "O envio espera na fila."
+          },
+          "metaWindow": {
+            "name": "Janela de 24 horas da Meta",
+            "hint": "Só na API oficial."
+          },
+          "streak": {
+            "name": "Limite de falas seguidas",
+            "hint": "No máximo 6 sem resposta."
+          },
+          "noRepeat": {
+            "name": "Não repetir a mesma frase"
+          },
+          "noPromise": {
+            "name": "Não prometer o que não fez"
+          },
+          "bookingProof": {
+            "name": "Marcação só com comprovante",
+            "hint": "«Está marcado» exige a marcação feita."
+          },
+          "noAgenda": {
+            "name": "Não dizer que vai ver a agenda sem ver"
+          },
+          "noClinical": {
+            "name": "Sem orientação clínica",
+            "hint": "Diagnóstico, remédios, promessa de cura."
+          },
+          "noInternal": {
+            "name": "Sem falar do funcionamento interno"
+          },
+          "noHealth": {
+            "name": "Sem dados de saúde na mensagem"
+          },
+          "realSlots": {
+            "name": "Só horários que existem"
+          },
+          "moneyByLevel": {
+            "name": "Dinheiro conforme o nível"
+          }
+        },
+        "perCase": "Freios por atendimento",
+        "actions": "Ações por atendimento",
+        "actionsHint": "De 1 a 25",
+        "steps": "Passos por resposta",
+        "stepsHint": "De 2 a 12",
+        "volume": "Volume de texto da resposta",
+        "volumeHint": "De 200 a 2 000",
+        "cost": "Custo máximo (US$)",
+        "costHint": "Por atendimento, em dólares.",
+        "history": "Mensagens anteriores lidas",
+        "historyHint": "De 0 a 200",
+        "tokens": "Tamanho do que lê (tokens)",
+        "tokensHint": "De 0 a 50 000",
+        "cap": "Limite de conversa",
+        "capCount": "Respostas da IA",
+        "capCountHint": "De 3 a 50",
+        "capMinutes": "Em quantos minutos",
+        "capPause": "Pausa ao passar (minutos)",
+        "greeting": "Apresentação",
+        "first": "Primeira frase"
+      }
     }
   },
   "contacts": {

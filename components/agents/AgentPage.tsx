@@ -4,8 +4,9 @@
 import { Check, TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Orbit } from '@/components/layout/Orbit'
+import type { CredentialOption } from '@/components/settings/ai/view'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -13,21 +14,54 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { AgentDetail } from '@/lib/ai/agents/read'
 import { formatInstant } from '@/lib/dates'
 import { AgentHeaderActions } from './AgentHeaderActions'
+import { FullEditor } from './full/FullEditor'
 import { PublishDialog } from './PublishDialog'
-import { editorValues, type EditorValues } from '@/lib/ai/agents/form'
+import { editorValues, hasAdvanced, type EditorValues } from '@/lib/ai/agents/form'
 import { SimpleEditor } from './SimpleEditor'
 import { VersionHistory } from './VersionHistory'
+
+type Editor = 'simple' | 'full'
+const EDITOR_KEY = 'clinic-ai:agent-editor'
+const EDITOR_EVENT = 'clinic-ai:agent-editor-change'
+
+/** A última escolha da pessoa neste navegador (só serve para ligar o Completo). */
+function useStoredEditor(): [Editor | null, (next: Editor) => void] {
+  const stored = useSyncExternalStore(
+    (notify) => {
+      window.addEventListener(EDITOR_EVENT, notify)
+      window.addEventListener('storage', notify)
+      return () => {
+        window.removeEventListener(EDITOR_EVENT, notify)
+        window.removeEventListener('storage', notify)
+      }
+    },
+    () => window.localStorage.getItem(EDITOR_KEY),
+    () => null,
+  )
+  const choose = (next: Editor) => {
+    window.localStorage.setItem(EDITOR_KEY, next)
+    window.dispatchEvent(new Event(EDITOR_EVENT))
+  }
+  return [stored === 'full' || stored === 'simple' ? stored : null, choose]
+}
 
 export function AgentPage({
   agent,
   timezone,
   canEdit,
   canPublish,
+  canKeys,
+  credentials,
+  sources,
 }: {
   agent: AgentDetail
   timezone: string
   canEdit: boolean
   canPublish: boolean
+  /** Administrador da clínica com a permissão de publicar. */
+  canKeys: boolean
+  credentials: CredentialOption[]
+  sources: { id: string; name: string }[]
 }) {
   const t = useTranslations('agents')
   const locale = useLocale()
@@ -41,6 +75,26 @@ export function AgentPage({
     setValues(editorValues(agent.base, agent.priority))
   }
   const [savedAt, setSavedAt] = useState<Date | null>(null)
+  // Agente novo abre no Simples; quem já tem ajuste fora do Simples abre no Completo.
+  const [stored, remember] = useStoredEditor()
+  const advanced = hasAdvanced(values, agent.purpose)
+  const editor: Editor = stored ?? (advanced ? 'full' : 'simple')
+  const [scrollTo, setScrollTo] = useState<string | null>(null)
+  // Erro de validação num campo escondido liga o Completo e rola até o campo.
+  const goToField = (field: string) => {
+    if (editor !== 'full') remember('full')
+    setScrollTo(field)
+  }
+  useEffect(() => {
+    if (!scrollTo) return
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById(`agent-field-${scrollTo}`)
+      target?.scrollIntoView({ block: 'center' })
+      target?.focus()
+      setScrollTo(null)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [scrollTo, editor])
   const [publishing, setPublishing] = useState(false)
   const { published, draft } = agent
   const day = (iso: string) => formatInstant(iso, locale, timezone, 'dayMonth')
@@ -105,14 +159,61 @@ export function AgentPage({
           <TabsTrigger value="performance">{t('page.performance')}</TabsTrigger>
         </TabsList>
         <TabsContent value="config">
-          <SimpleEditor
-            agent={agent}
-            values={values}
-            onChange={setValues}
-            canEdit={canEdit}
-            savedAt={savedAt ? formatInstant(savedAt, locale, timezone, 'time') : null}
-            onSaved={() => setSavedAt(new Date())}
-          />
+          <div className="mb-4 flex flex-col gap-1.5">
+            <span id="agent-editor-label" className="text-sm font-bold text-ink">
+              {t('page.editor')}
+            </span>
+            <div
+              role="group"
+              aria-labelledby="agent-editor-label"
+              className="flex w-fit rounded-lg bg-muted p-[3px]"
+            >
+              {(['simple', 'full'] as const).map((key) => (
+                <Button
+                  key={key}
+                  type="button"
+                  size="sm"
+                  variant={editor === key ? 'outline' : 'ghost'}
+                  aria-pressed={editor === key}
+                  onClick={() => remember(key)}
+                  className="max-desk:min-h-11"
+                >
+                  {t(`page.editors.${key}`)}
+                </Button>
+              ))}
+            </div>
+          </div>
+          {editor === 'simple' && advanced ? (
+            <Alert variant="warn" className="mb-4">
+              <TriangleAlert aria-hidden="true" />
+              <p>{t('page.advancedNotice')}</p>
+            </Alert>
+          ) : null}
+          {editor === 'full' ? (
+            <FullEditor
+              agent={agent}
+              values={values}
+              onChange={setValues}
+              canEdit={canEdit}
+              canKeys={canKeys}
+              savedAt={savedAt ? formatInstant(savedAt, locale, timezone, 'time') : null}
+              onSaved={() => setSavedAt(new Date())}
+              onField={goToField}
+              timezone={timezone}
+              credentials={credentials}
+              sources={sources}
+            />
+          ) : (
+            <SimpleEditor
+              agent={agent}
+              values={values}
+              onChange={setValues}
+              canEdit={canEdit}
+              savedAt={savedAt ? formatInstant(savedAt, locale, timezone, 'time') : null}
+              onSaved={() => setSavedAt(new Date())}
+              onField={goToField}
+            />
+          )}
         </TabsContent>
         <TabsContent value="performance">
           <VersionHistory

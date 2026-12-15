@@ -2,7 +2,7 @@
 // gravam o mesmo estado, o Simples só esconde campos). Puro: serve ao navegador e ao servidor.
 import { mesmoRascunho } from './mesmo-rascunho'
 import type { AgentDetail, AgentVersion, VersionSettings } from './read'
-import { ALWAYS_ON_TOOLS } from './tools'
+import { ALWAYS_ON_TOOLS, defaultToolIds, type AgentPurpose } from './tools'
 
 /** Campo numérico em edição: vazio enquanto a pessoa apaga (o Zod recusa com a mensagem da faixa). */
 export type Num = number | ''
@@ -250,3 +250,23 @@ export const draftOf = (values: EditorValues) => ({
 
 export const unsaved = (agent: Pick<AgentDetail, 'base' | 'priority'>, values: EditorValues) =>
   !mesmoRascunho(values, editorValues(agent.base, agent.priority))
+
+/**
+ * O agente tem ajuste que o Simples não mostra (porte de temConfiguracaoAvancada do Deskcomm)?
+ * Compara com os padrões de fábrica; o Simples avisa e o Completo abre sozinho.
+ */
+export function hasAdvanced(values: EditorValues, purpose: AgentPurpose): boolean {
+  const base = editorValues(null)
+  const tools = (ids: string[]) => [...new Set(ids)].sort().join()
+  return (
+    values.model !== null ||
+    values.knowledgeChoice === 'selected' ||
+    values.audience !== base.audience ||
+    values.originRule !== base.originRule ||
+    values.businessHoursOnly !== base.businessHoursOnly ||
+    values.useHolidays !== base.useHolidays ||
+    values.afterHoursNotice !== base.afterHoursNotice ||
+    tools(values.toolIds) !== tools([...defaultToolIds(purpose), ...ALWAYS_ON_TOOLS]) ||
+    !mesmoRascunho(values.s, base.s)
+  )
+}

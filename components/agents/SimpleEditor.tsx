@@ -3,10 +3,8 @@
 // instruções. Guardar grava o rascunho; o que está no ar só muda ao publicar.
 import { Check } from 'lucide-react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useState, useSyncExternalStore, useTransition } from 'react'
-import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
+import { useSyncExternalStore } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -15,11 +13,10 @@ import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from '@/co
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { saveAgentDraft } from '@/lib/ai/agents/actions'
-import { draftOf, editorValues, unsaved, type EditorValues } from '@/lib/ai/agents/form'
+import { editorValues, unsaved, type EditorValues } from '@/lib/ai/agents/form'
 import type { AgentDetail } from '@/lib/ai/agents/read'
 import { PROMPT_MAX } from '@/lib/ai/agents/validation'
-import { useAgentError } from './use-agent-error'
+import { useSaveDraft } from './use-save-draft'
 
 const FORM = 'agent-simple'
 const noSubscription = () => () => {}
@@ -31,6 +28,7 @@ export function SimpleEditor({
   canEdit,
   savedAt,
   onSaved,
+  onField,
 }: {
   agent: AgentDetail
   values: EditorValues
@@ -38,13 +36,10 @@ export function SimpleEditor({
   canEdit: boolean
   savedAt: string | null
   onSaved: () => void
+  onField: (field: string) => void
 }) {
   const t = useTranslations('agents.editor')
-  const clinic = useRenderedClinic()
-  const router = useRouter()
-  const message = useAgentError()
-  const [error, setError] = useState<string | null>(null)
-  const [pending, startTransition] = useTransition()
+  const { save: saveDraft, pending, error } = useSaveDraft({ agent, values, onSaved, onField })
   const changed = unsaved(agent, values)
   // Campo travado até o React assumir a página: texto digitado antes se misturava com o gravado.
   const ready = useSyncExternalStore(
@@ -64,20 +59,7 @@ export function SimpleEditor({
 
   const save = (event: React.FormEvent) => {
     event.preventDefault()
-    setError(null)
-    startTransition(async () => {
-      const result = await saveAgentDraft(
-        clinic,
-        agent.id,
-        agent.draft?.id ?? null,
-        draftOf(values),
-        agent.draft?.updatedAt ?? null,
-      )
-      if (!result.ok) return setError(message(result.error))
-      onSaved()
-      // Dentro da transição: os campos só destravam com a página já atualizada.
-      startTransition(() => router.refresh())
-    })
+    saveDraft()
   }
 
   return (
@@ -92,9 +74,9 @@ export function SimpleEditor({
         <Card className="gap-4 p-5">
           <h2 className="text-lg font-bold text-ink">{t('essentials')}</h2>
           <Field>
-            <FieldLabel htmlFor={`${FORM}-name`}>{t('displayName')}</FieldLabel>
+            <FieldLabel htmlFor={'agent-field-displayName'}>{t('displayName')}</FieldLabel>
             <Input
-              id={`${FORM}-name`}
+              id={'agent-field-displayName'}
               value={values.displayName}
               maxLength={60}
               disabled={locked}
@@ -122,9 +104,9 @@ export function SimpleEditor({
             )}
           </FieldSet>
           <Field>
-            <FieldLabel htmlFor={`${FORM}-prompt`}>{t('instructions')}</FieldLabel>
+            <FieldLabel htmlFor={'agent-field-systemPrompt'}>{t('instructions')}</FieldLabel>
             <Textarea
-              id={`${FORM}-prompt`}
+              id={'agent-field-systemPrompt'}
               value={values.systemPrompt}
               maxLength={PROMPT_MAX}
               rows={8}
