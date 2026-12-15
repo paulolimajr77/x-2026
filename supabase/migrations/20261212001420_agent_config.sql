@@ -483,11 +483,11 @@ revoke all on function public.ai_agent_candidates_for_channel(uuid, uuid)
 grant execute on function public.ai_agent_candidates_for_channel(uuid, uuid) to service_role;
 
 -- ---------------------------------------------------------------------------
--- Voltar versão e publicar versão aposentada copiam as chaves do administrador da versão antiga.
--- Quem não é administrador não pode ligar, por esse caminho, uma chave que o ar não tem: o
--- administrador pode ter desligado depois. Rascunho preparado pelo administrador e voltar para uma
--- versão cuja chave já está ligada no ar passam. (publish_ai_agent_version e revert_ai_agent_version
--- da 2.9, com o acréscimo marcado.)
+-- Voltar versão, publicar aposentada e publicar rascunho clonado podem trazer as chaves do administrador
+-- de uma versão antiga. Quem não é administrador não publica versão que liga uma chave que a versão no
+-- ar não tem (o administrador pode tê-la desligado depois, e o "quem ligou" do clone não prova nada).
+-- Voltar ou publicar o que mantém a chave já ligada no ar passa; ligar uma chave nova é publicar pelo
+-- administrador. (publish_ai_agent_version e revert_ai_agent_version da 2.9, com o acréscimo marcado.)
 -- ---------------------------------------------------------------------------
 create function app.ai_agent_admin_keys_ok(p_org uuid, p_agent uuid, p_version uuid)
 returns boolean
@@ -530,10 +530,8 @@ begin
   ) then
     raise exception using errcode = 'P0001', message = 'version_changed';
   end if;
-  -- Acréscimo da 2.10a: versão aposentada (o rascunho vem do administrador ou da versão no ar).
-  if exists (select 1 from public.ai_agent_versions s
-              where s.id = p_version and s.agent_id = p_agent and s.status = 'superseded')
-     and not app.ai_agent_admin_keys_ok(p_org, p_agent, p_version) then
+  -- Acréscimo da 2.10a: rascunho ou versão aposentada que liga uma chave que o ar não tem.
+  if not app.ai_agent_admin_keys_ok(p_org, p_agent, p_version) then
     raise exception using errcode = 'P0001', message = 'admin_key_forbidden';
   end if;
   return app.ai_agent_publish(p_org, p_agent, p_version, p_note);

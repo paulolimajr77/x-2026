@@ -2,7 +2,7 @@
 -- padrões, trigger_config validado, chaves do administrador (lei 5), cópia ao duplicar e voltar,
 -- lista de candidatos do número. Duas clínicas, A e B. Tudo dentro de begin/rollback.
 begin;
-select plan(149);
+select plan(157);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -599,13 +599,35 @@ select is(pg_temp.rev(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta'), pg_temp.vi
   'o administrador volta para a versão com a chave (v5)');
 select is(pg_temp.key(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta'), 'register_dependent', true), 'ok', 'admin liga a outra chave no rascunho');
 select pg_temp.act_as('03');
+select is(pg_temp.pub(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta'), pg_temp.vid(pg_temp.a(), 'Volta', 6)), 'P0001 admin_key_forbidden',
+  'o gestor não publica rascunho que liga uma chave que o ar não tem (dependente)');
+select pg_temp.act_as('01');
 select is(pg_temp.pub(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta'), pg_temp.vid(pg_temp.a(), 'Volta', 6)), 'ok',
-  'o gestor publica o rascunho que o administrador preparou');
+  'o administrador publica esse rascunho');
+select pg_temp.act_as('03');
 select is(pg_temp.rev(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta'), pg_temp.vid(pg_temp.a(), 'Volta', 5)), 'ok',
   'e volta para versão cuja chave já está ligada no ar (nada novo é ligado)');
 reset role;
 select is(pg_temp.val($$ select concat_ws('|', charge_on_booking, register_dependent) from public.ai_agent_versions
     where id = pg_temp.vid(pg_temp.a(), 'Volta', 7) $$), 't|f', 'a v7 no ar: cobrança ligada, dependente desligado (voltou para a v5)');
+-- Rascunho clonado com a chave ligada não vira caminho de volta depois que o administrador republica versão sem ela.
+select pg_temp.act_as('01');
+select is(pg_temp.ready('Volta2', 2), 'ok / ok / ok', 'preparação: Volta2 no ar');
+select is(pg_temp.key(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta2'), 'charge_on_booking', true), 'ok', 'admin liga (v2 rascunho)');
+select is(pg_temp.pub(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta2'), pg_temp.vid(pg_temp.a(), 'Volta2', 2)), 'ok', 'v2 no ar com a chave');
+select pg_temp.act_as('03');
+select is(pg_temp.save(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta2'), null, '{"greeting":"x"}'), 'ok',
+  'o gestor guarda um rascunho (v3), clonado da versão no ar com a chave');
+select pg_temp.act_as('01');
+select is(pg_temp.pub(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta2'), pg_temp.vid(pg_temp.a(), 'Volta2', 1)), 'ok',
+  'o administrador republica a v1 (sem a chave): a v3 não fica obsoleta');
+select pg_temp.act_as('03');
+select is(pg_temp.pub(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta2'), pg_temp.vid(pg_temp.a(), 'Volta2', 3)), 'P0001 admin_key_forbidden',
+  'o gestor não publica o rascunho v3 que religaria a chave');
+select pg_temp.act_as('01');
+select is(pg_temp.pub(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta2'), pg_temp.vid(pg_temp.a(), 'Volta2', 3)), 'ok',
+  'o administrador publica a v3 (a decisão é dele)');
+reset role;
 -- UUID do canal de origem em maiúsculas também vale.
 set local role authenticated;
 select pg_temp.act_as('01');
@@ -683,7 +705,7 @@ select is(pg_temp.val($$ select string_agg(g.name, ',' order by c.ord) from (
   'canal 1 de A: menor prioridade primeiro, depois a data; pausado por último; sem rascunho, arquivado nem outro canal');
 select is(pg_temp.val($$ select string_agg(g.name, ',' order by g.name) from
       public.ai_agent_candidates_for_channel(pg_temp.a(), pg_temp.ch(2)) c
-    join public.ai_agents g on g.id = c.agent_id $$), 'Cobrança,Corrida,OutroCanal,Recepção,Volta', 'canal 2 de A');
+    join public.ai_agents g on g.id = c.agent_id $$), 'Cobrança,Corrida,OutroCanal,Recepção,Volta,Volta2', 'canal 2 de A');
 select is(pg_temp.val($$ select count(*)::text from public.ai_agent_candidates_for_channel(pg_temp.a(), pg_temp.ch(9)) $$), '0',
   'A pergunta pelo canal de B: nada');
 select is(pg_temp.val($$ select string_agg(g.name, ',') from public.ai_agent_candidates_for_channel(pg_temp.b(), pg_temp.ch(9)) c
