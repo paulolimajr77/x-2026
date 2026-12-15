@@ -2,7 +2,7 @@
 -- exclude_origin_channel_ids de trigger_config. Cada recusa de permissão e de outra clínica.
 -- Tudo em begin/rollback.
 begin;
-select plan(35);
+select plan(32);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6250000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-625-a', 'PT', 'EUR', 'pt-PT',

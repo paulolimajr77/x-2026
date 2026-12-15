@@ -1394,6 +1394,7 @@ export type Database = {
           handoff_at: string | null
           handoff_reason: string | null
           id: string
+          internal_changed_at: string | null
           last_inbound_at: string | null
           last_message_at: string | null
           last_outbound_at: string | null
@@ -1415,6 +1416,7 @@ export type Database = {
           handoff_at?: string | null
           handoff_reason?: string | null
           id?: string
+          internal_changed_at?: string | null
           last_inbound_at?: string | null
           last_message_at?: string | null
           last_outbound_at?: string | null
@@ -1435,6 +1437,7 @@ export type Database = {
           handoff_at?: string | null
           handoff_reason?: string | null
           id?: string
+          internal_changed_at?: string | null
           last_inbound_at?: string | null
           last_message_at?: string | null
           last_outbound_at?: string | null
@@ -3738,6 +3741,7 @@ export type Database = {
           display_name: string
           has_patient: boolean
           id: string
+          is_internal: boolean
           last_message_at: string
           preview: string
           preview_kind: string
@@ -3773,6 +3777,7 @@ export type Database = {
           display_name: string
           has_patient: boolean
           id: string
+          is_internal: boolean
           last_message_at: string
           preview: string
           preview_kind: string
@@ -4786,6 +4791,10 @@ export type Database = {
       }
       set_channel_secret: {
         Args: { p_channel_id: string; p_ciphertext: string }
+        Returns: undefined
+      }
+      set_contact_internal: {
+        Args: { p_conversation: string; p_on: boolean; p_org: string }
         Returns: undefined
       }
       set_conversation_status: {
