@@ -197,6 +197,7 @@ export function ConversationView({
         </header>
         <div
           ref={box}
+          data-testid="thread-scroll"
           className="min-h-0 flex-1 overflow-y-auto px-4 py-3 max-tab:px-3"
           onScroll={(e) => {
             const el = e.currentTarget
