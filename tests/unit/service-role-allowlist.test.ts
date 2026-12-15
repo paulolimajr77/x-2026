@@ -19,6 +19,8 @@ const ALLOWED: Record<string, string> = {
   'lib/auth/failure-log.ts': 'registro de falha de login, sem sessão',
   'lib/auth/recover.ts': 'recuperação de senha, sem sessão',
   'lib/email/settings.ts': 'segredo do e-mail da plataforma, lido só pelo servidor',
+  'lib/knowledge/storage.ts':
+    'chave de serviço para ler o arquivo do material no Storage (2.12b); o caminho é conferido contra a clínica antes',
   'lib/supabase/admin.ts': 'a fábrica do cliente service_role',
   'lib/supabase/ai-meter.ts':
     'medidor de IA (2.7): só callModel; a clínica vem da sessão ou do job',

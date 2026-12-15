@@ -1,5 +1,5 @@
 // Fila (2.8): duas conexões de verdade pedindo jobs ao mesmo tempo, no Supabase LOCAL. Sem navegador.
-// O worker do webServer também consome a fila: por isso o tipo é um que ele não pede.
+// O worker do webServer também consome a fila: por isso o tipo é um que nenhum handler registra.
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { Client } from 'pg'
@@ -8,7 +8,8 @@ import { db, DB_URL } from './helpers/db'
 test.describe.configure({ mode: 'serial' })
 
 const ORG = randomUUID()
-const KIND = 'kb_index'
+// Tipo válido na tabela mas SEM handler no worker (se um dia ganhar, trocar por outro da lista).
+const KIND = 'memory_compact'
 const CLAIM = 'select id from public.claim_jobs($1, array[$2]::text[], 10)'
 
 test.beforeAll(async () => {

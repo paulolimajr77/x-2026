@@ -6,6 +6,7 @@ import pg from 'pg'
 import { runCatalogSync } from './catalog'
 import { createWorkerDeps } from './deps'
 import { createAgentTurnHandler } from './handlers/agent-turn-stub'
+import { createKbIndexHandler } from './handlers/kb-index'
 import { createSendMessageHandler } from './handlers/send-message'
 import { createHealth } from './health'
 import { runWorker } from './loop'
@@ -19,9 +20,11 @@ const log = (event: string) => process.stdout.write(`${JSON.stringify({ event })
 
 const deps = createWorkerDeps()
 const onlyKinds = process.env.WORKER_KINDS?.split(',').map((k) => k.trim())
-const handlers = [createAgentTurnHandler(deps), createSendMessageHandler(deps)].filter(
-  (h) => !onlyKinds?.length || onlyKinds.includes(h.kind),
-)
+const handlers = [
+  createAgentTurnHandler(deps),
+  createSendMessageHandler(deps),
+  createKbIndexHandler(deps.knowledge),
+].filter((h) => !onlyKinds?.length || onlyKinds.includes(h.kind))
 
 const controller = new AbortController()
 const health = createHealth({ now: Date.now, version: process.env.APP_VERSION ?? 'dev' })

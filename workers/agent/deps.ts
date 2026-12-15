@@ -6,6 +6,11 @@ import { createWahaAdapter } from '@/lib/channels/adapters/waha'
 import { createChannelDb } from '@/lib/channels/db'
 import { getAdapter, registerAdapter } from '@/lib/channels/registry'
 import { decryptSecret } from '@/lib/crypto/aes-gcm'
+import { embedTexts } from '@/lib/ai/embed'
+import { resolveFamily } from '@/lib/knowledge/embedding-key'
+import type { IndexerDeps } from '@/lib/knowledge/indexer'
+import { createKnowledgeIndexDb } from '@/lib/knowledge/indexer-db'
+import { downloadKnowledgeFile } from '@/lib/knowledge/storage'
 import { createQueueDb } from '@/lib/queue/claim'
 import { createWorkerClient } from '@/lib/supabase/channels-admin'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
@@ -19,12 +24,20 @@ function check<T>(res: { data: T; error: unknown }): T {
 }
 
 export function createWorkerDeps(): SendMessageDeps &
-  AgentTurnDeps & { catalogDb: AppSupabaseClient } {
+  AgentTurnDeps & { catalogDb: AppSupabaseClient; knowledge: IndexerDeps } {
   const client = createWorkerClient()
   registerAdapter(createWahaAdapter({ loadRuntime: (id) => loadWahaRuntime(id, 15_000) }))
   return {
     // Só o catálogo de modelos (global, sem dado de clínica).
     catalogDb: client,
+    knowledge: {
+      db: createKnowledgeIndexDb(client),
+      resolveFamily: (organizationId) => resolveFamily(client, organizationId, 'kb_index'),
+      embed: (texts, family, organizationId) =>
+        embedTexts(client, { organizationId, family, texts, purpose: 'kb_index' }),
+      download: downloadKnowledgeFile,
+      warn: (message, detail) => console.warn(message, detail),
+    },
     db: createChannelDb(client),
     queue: createQueueDb(client),
     getAdapter,

@@ -20,6 +20,7 @@ export async function runJob(job: Job, handlers: JobHandler[], queue: QueueDb): 
       id: job.id,
       organizationId: job.organizationId,
       payload: payload.data,
+      attempts: job.attempts,
     })
   } catch {
     log('handler_error', job.id)
