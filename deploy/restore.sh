@@ -42,6 +42,11 @@ name="$(basename "$dump" .dump)"
 stamp="${name#clinic-ai-}"
 storage_tar="${dump%.dump}.storage.tar.gz"
 out=''
+# O .counts diz que o backup tinha arquivos do Storage (storage_files) mas o tar não veio junto: não dá para dizer CONFERE.
+if [ ! -e "$storage_tar" ] && sed -n 's/^storage_files=//p' "${dump%.dump}.counts" 2> /dev/null | grep -q .; then
+  echo "NÃO CONFERE: o .counts fala em arquivos do Storage, mas falta $storage_tar (copie-o junto com o dump)" >&2
+  exit 1
+fi
 if [ -e "$storage_tar" ]; then
   case "$stamp" in
     '' | "$name" | *[!A-Za-z0-9_-]*)
@@ -99,8 +104,11 @@ fi
 
 if [ -n "$out" ]; then
   # Só LÊ o tar e ESCREVE na pasta nova ao lado do backup; o volume do Storage de produção não é tocado.
-  mkdir "$out"
-  tar --force-local --no-same-owner -xzf "$storage_tar" -C "$out"
+  # Extrai numa pasta .partial e só então dá o nome final (extração cortada não deixa pasta com cara de boa).
+  mkdir "$out.partial"
+  tar --force-local --no-same-owner -xzf "$storage_tar" -C "$out.partial" \
+    || { echo "Falha ao extrair o tar do Storage (disco cheio?); sobrou $out.partial, remova-o à mão" >&2; exit 1; }
+  mv "$out.partial" "$out"
   got="$(find "$out" -type f | wc -l | tr -d '[:space:]')"
   want_files="$(sed -n 's/^storage_files=//p' "$counts" 2> /dev/null || true)"
   echo "Arquivos do Storage restaurados em $out: $got (esperado pelo menos: ${want_files:-?})"
@@ -143,4 +151,4 @@ echo
 echo "O banco de teste $target foi MANTIDO. Quando o dono confirmar, para remover:"
 echo "  docker exec -i $DB_CONTAINER psql -U $DB_USER -d postgres -c 'drop database \"$target\"'"
 [ -z "$out" ] || echo "A pasta com os arquivos do Storage também foi MANTIDA. Para remover (só com ordem do dono):
-  rm -rf '$out'"
+  rm -rf $(printf '%q' "$out")"

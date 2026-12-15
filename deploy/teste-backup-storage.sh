@@ -175,8 +175,10 @@ rs "$d" clinic_restore_t4b; rc=$?
 echo
 echo "== 5. Sabotagem: Storage parado -> código != 0, dump preservado, nada pela metade =="
 sleep 1
+touch -d '30 days ago' "$BK/clinic-ai-19990101-000000.dump" "$BK/clinic-ai-19990101-000000.storage.tar.gz"
 docker stop "$ST" > /dev/null
 bk; rc=$?
+check "Storage parado: a poda tirou o dump velho mas guardou o tar velho (não há tar novo)" bash -c "[ ! -e '$BK/clinic-ai-19990101-000000.dump' ] && [ -e '$BK/clinic-ai-19990101-000000.storage.tar.gz' ]"
 d="$(last_dump)"
 [ "$rc" != 0 ] && ok "backup.sh saiu com código $rc" || bad "backup.sh devia falhar com o Storage parado"
 check "a mensagem diz que o Storage não está rodando" grep -qi 'storage' "$W/out.txt"
@@ -188,6 +190,7 @@ echo
 echo "== 6. Duas vezes no mesmo segundo: o 2º recusa e nada é sobrescrito =="
 sleep 1
 bk; d="$(last_dump)"; stamp="$(basename "$d" .dump)"; stamp="${stamp#clinic-ai-}"
+check "backup bom seguinte: o tar velho foi podado" bash -c "[ ! -e '$BK/clinic-ai-19990101-000000.storage.tar.gz' ]"
 sum1="$(sha256sum "$d" | cut -d' ' -f1)"
 DB_CONTAINER="$DB" STORAGE_CONTAINER="$ST" BACKUP_DIR="$BK" BACKUP_STAMP="$stamp" "$HERE/backup.sh" > "$W/out.txt" 2>&1; rc=$?
 [ "$rc" != 0 ] && ok "2º backup com o mesmo stamp recusou (código $rc)" || bad "2º backup devia recusar"
@@ -247,7 +250,12 @@ check "nenhuma pasta restore-storage-* com o nome esquisito" bash -c "! ls -d '$
 
 echo
 echo "== 9. Restauração só do banco (sem tar ao lado) continua funcionando como antes; sem .counts NÃO é CONFERE =="
-cp "$W/good.dump" "$BK/clinic-ai-20200101-000000.dump"; cp "$W/good.counts" "$BK/clinic-ai-20200101-000000.counts"
+# Tar sumiu mas o .counts diz que havia arquivos: NÃO CONFERE, sem criar banco.
+cp "$W/good.dump" "$BK/clinic-ai-20190101-000000.dump"; cp "$W/good.counts" "$BK/clinic-ai-20190101-000000.counts"
+rs "$BK/clinic-ai-20190101-000000.dump" clinic_restore_t9a; rc=$?
+[ "$rc" = 1 ] && grep -q 'NÃO CONFERE' "$W/out.txt" && ok "tar ausente com storage_files no .counts: NÃO CONFERE (código 1)" || bad "tar ausente devia dar NÃO CONFERE (deu $rc)"
+# Backup antigo (sem storage_files no .counts e sem tar): continua valendo.
+cp "$W/good.dump" "$BK/clinic-ai-20200101-000000.dump"; grep -v '^storage_files=' "$W/good.counts" > "$BK/clinic-ai-20200101-000000.counts"
 rs "$BK/clinic-ai-20200101-000000.dump" clinic_restore_t9; rc=$?
 [ "$rc" = 0 ] && grep -q 'CONFERE' "$W/out.txt" && ok "CONFERE sem tar ao lado" || { bad "restore sem tar devia CONFERIR (deu $rc)"; sed 's/^/      | /' "$W/out.txt" | tail -8; }
 

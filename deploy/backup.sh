@@ -61,8 +61,9 @@ mv "$tmp" "$base.dump"
 printf 'organizations=%s\naudit_log=%s\nknowledge_files=%s\n' "$orgs" "$audit" "$knowledge" > "$base.counts"
 
 # Retenção: só arquivos deste script, por nome.
-find "$BACKUP_DIR" -maxdepth 1 -type f -name 'clinic-ai-*' -mtime "+$RETENTION_DAYS" -delete
-# (a poda roda ANTES da parte do Storage: Storage parado vários dias não pode deixar os dumps se acumularem)
+# Aqui só o que NÃO é do Storage: Storage parado vários dias não pode deixar os dumps se acumularem, mas também
+# não pode apagar os últimos tars bons sem haver um novo (os do Storage são podados no fim, depois de um novo OK).
+find "$BACKUP_DIR" -maxdepth 1 -type f -name 'clinic-ai-*' ! -name '*.storage.tar.gz*' -mtime "+$RETENTION_DAYS" -delete
 
 # --- Arquivos do Storage -------------------------------------------------------------------------
 # Daqui para a frente o dump já está gravado: qualquer falha sai com 1 SEM apagá-lo.
@@ -100,5 +101,7 @@ entries="$(tar --force-local -tzf "$tmp_storage" | grep -vc '/$' || true)"
 mv "$tmp_storage" "$base.storage.tar.gz"
 ( cd "$BACKUP_DIR" && sha256sum "clinic-ai-$stamp.storage.tar.gz" > "clinic-ai-$stamp.storage.tar.gz.sha256" )
 printf 'organizations=%s\naudit_log=%s\nknowledge_files=%s\nstorage_files=%s\n' "$orgs" "$audit" "$knowledge" "$files" > "$base.counts"
+
+find "$BACKUP_DIR" -maxdepth 1 -type f -name 'clinic-ai-*.storage.tar.gz*' -mtime "+$RETENTION_DAYS" -delete
 
 echo "OK $(basename "$base.dump") organizations=$orgs audit_log=$audit knowledge_files=$knowledge storage_files=$files"
