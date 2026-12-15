@@ -4,7 +4,7 @@
 -- Cobre cada recusa de permissão e de outra clínica. Tudo em begin/rollback; now() é o mesmo do
 -- começo ao fim, por isso os horários de pausa são comparados com igualdade.
 begin;
-select plan(92);
+select plan(96);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6110000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-611-a', 'PT', 'EUR', 'pt-PT',
@@ -395,6 +395,39 @@ insert into public.messages (id, organization_id, conversation_id, direction, au
   'out', 'agent', pg_temp.u('01'), 'Sou a IA', 'queued');
 select is(public.send_context(pg_temp.a(), pg_temp.id('e9')) ->> 'signatureName', null,
   'a IA não assina por aqui');
+
+-- ---------------------------------------------------------------- achados da revisão cega
+-- Cinco gestos travam a linha antes de ler: sem a trava, duas pessoas "assumiam" a mesma livre.
+reset role;
+select is((select count(*)::int from unnest(array['assign_conversation', 'set_ai_pause', 'resume_ai',
+      'set_conversation_status', 'set_channel_responsibles']) f
+    join pg_proc p on p.proname = f and p.pronamespace = 'public'::regnamespace
+   where p.prosrc ~ 'for update'), 5, 'as cinco funções travam a linha que leem');
+-- Duplo clique em duas transações: o segundo chega segundos depois e não é pausa maior.
+update public.conversations set assigned_user_id = pg_temp.u('02'), ai_paused_indefinitely = false,
+  ai_paused_until = now() + interval '29 minutes 50 seconds' where id = pg_temp.id('16');
+delete from public.conversation_events where conversation_id = pg_temp.id('16');
+set local role authenticated;
+select pg_temp.act_as('01');
+select public.set_ai_pause(pg_temp.a(), pg_temp.id('16'), 30);
+select is(pg_temp.ev('16'), '', 'duplo clique segundos depois não grava outra pausa');
+-- Responsável inativado não impede pausar.
+reset role;
+update public.memberships set status = 'inactive'
+ where organization_id = pg_temp.a() and user_id = pg_temp.u('02');
+set local role authenticated;
+select pg_temp.act_as('01');
+select is(pg_temp.code($$ select public.set_ai_pause(pg_temp.a(), pg_temp.id('16'), 120) $$), 'ok',
+  'pausa com o responsável inativado');
+-- Soltar uma encerrada reabre, e a reabertura fica no fio.
+reset role;
+update public.conversations set status = 'closed' where id = pg_temp.id('13');
+delete from public.conversation_events where conversation_id = pg_temp.id('13');
+set local role authenticated;
+select pg_temp.act_as('01');
+select public.assign_conversation(pg_temp.a(), pg_temp.id('13'), null,
+  (select c.assignee_id from public.inbox_conversation(pg_temp.a(), pg_temp.id('13')) c));
+select is(pg_temp.ev('13'), 'reopened,released', 'gesto que reabre grava a reabertura');
 
 select * from finish();
 rollback;

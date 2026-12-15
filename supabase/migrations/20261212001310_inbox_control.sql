@@ -69,6 +69,29 @@ create policy channel_responsibles_select on public.channel_responsibles
          or organization_id in (select app.orgs_with_permission('ai_channels.channels_connect'))
          or organization_id in (select app.orgs_with_permission('automations.whatsapp_connect')));
 
+-- O gatilho da 2.1 também dispara quando o UPDATE repete o mesmo responsável: se a pessoa foi
+-- inativada depois de assumir, pausar a conversa falhava. Só confere quando o responsável muda.
+create or replace function app.check_conversation_assignee()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' and new.assigned_user_id is not distinct from old.assigned_user_id then
+    return new;
+  end if;
+  if new.assigned_user_id is not null and not exists (
+    select 1 from public.memberships m
+     where m.organization_id = new.organization_id
+       and m.user_id = new.assigned_user_id
+       and m.status = 'active') then
+    raise exception using errcode = '23514', message = 'assignee_not_member';
+  end if;
+  return new;
+end;
+$$;
+
 -- Membro ativo da clínica que vê conversas: pode receber uma ou ser responsável por um número.
 create function app.can_receive_conversations(p_org uuid, p_user uuid)
 returns boolean
@@ -451,6 +474,9 @@ begin
          ai_paused_until = case
            when p_user_id is null and v.handoff_at is not null then v.ai_paused_until end
    where c.id = p_conversation_id and c.organization_id = p_org;
+  if v.status = 'closed' then
+    perform app.add_conversation_event(p_org, p_conversation_id, 'reopened');
+  end if;
   perform app.add_conversation_event(p_org, p_conversation_id,
     case when p_user_id is null then 'released'
          when p_user_id = auth.uid() then 'claimed'
