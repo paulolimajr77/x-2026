@@ -4914,5 +4914,93 @@
       "contactNotFound": "Contato não encontrado.",
       "patientNotFound": "Paciente não encontrado."
     }
+  },
+  "inbox": {
+    "title": "Conversas",
+    "channelLabel": "Canal",
+    "allChannels": "Todos os canais",
+    "search": "Procurar por nome ou número",
+    "filtersLabel": "Filtros",
+    "filters": {
+      "all": "Todas",
+      "mine": "Minhas",
+      "unassigned": "Sem responsável",
+      "no_patient": "Sem cadastro"
+    },
+    "empty": "Nenhuma conversa.",
+    "pickOne": "Escolha uma conversa.",
+    "loadMore": "Carregar mais",
+    "noPatient": "Sem cadastro",
+    "closed": "Encerrada",
+    "unread": "{count, plural, one {# mensagem não lida} other {# mensagens não lidas}}",
+    "back": "Voltar às conversas",
+    "channelKind": "WhatsApp",
+    "openCard": "Ver a ficha",
+    "cardTitle": "Ficha do paciente",
+    "close": "Fechar",
+    "today": "Hoje",
+    "older": "Carregar mensagens antigas",
+    "ai": "IA",
+    "automation": "Automática",
+    "transcript": "Transcrição",
+    "retry": "Tentar de novo",
+    "status": {
+      "queued": "Enviando",
+      "sent": "Enviada",
+      "delivered": "Entregue",
+      "read": "Lida",
+      "failed": "Não enviada"
+    },
+    "media": {
+      "image": "Imagem",
+      "audio": "Áudio",
+      "video": "Vídeo",
+      "document": "Documento",
+      "sticker": "Figurinha",
+      "location": "Localização",
+      "contact": "Contato",
+      "other": "Arquivo"
+    },
+    "composer": {
+      "label": "Mensagem",
+      "placeholder": "Escreva a mensagem. Enter envia, Shift+Enter muda de linha.",
+      "send": "Enviar",
+      "placeholderShort": "Escreva a mensagem"
+    },
+    "card": {
+      "age": "{age, plural, one {# ano} other {# anos}}",
+      "relation": {
+        "self": "titular",
+        "dependent": "dependente de {name}",
+        "linked": "ligado a este número"
+      },
+      "openRecord": "Abrir ficha",
+      "subject": "Para quem é?",
+      "subjectNone": "Não definido",
+      "subjectHint": "Há {count} pessoas neste número: {names}.",
+      "hidden": "{count, plural, one {Há # pessoa neste número que você não pode ver.} other {Há # pessoas neste número que você não pode ver.}}",
+      "appointments": "Próximos atendimentos",
+      "link": "Ligar a um paciente",
+      "linkPick": "Paciente",
+      "linkConfirm": "Ligar",
+      "noPatientText": "Este número não está em nenhuma ficha.",
+      "register": "Cadastrar paciente",
+      "quickTitle": "Cadastro rápido leva",
+      "quickPhone": "Telefone",
+      "quickName": "Nome",
+      "quickFromWhatsapp": "do WhatsApp, se houver"
+    },
+    "errors": {
+      "generic": "Não foi possível concluir. Tente de novo.",
+      "forbidden": "Você não tem permissão para isso.",
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+      "channelUnavailable": "Este canal está desligado. Ligue-o em Canais para responder.",
+      "conversationNotFound": "Conversa não encontrada.",
+      "notRetryable": "Esta mensagem não pode ser enviada de novo.",
+      "invalidText": "Escreva uma mensagem de até 4096 caracteres."
+    },
+    "team": "Equipe",
+    "maybeSent": "Pode já ter chegado, no todo ou em parte. Confira antes de escrever de novo.",
+    "numberRestricted": "O WhatsApp limitou o número da clínica para iniciar conversas novas. Não envie de novo: cada tentativa conta contra o número."
   }
 }

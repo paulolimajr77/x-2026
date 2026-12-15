@@ -33,6 +33,7 @@ import * as finance from '@/lib/finance/actions'
 import * as entryPanel from '@/lib/finance/entry-panel-actions'
 import * as home from '@/lib/home/actions'
 import * as importing from '@/lib/import/actions'
+import * as inbox from '@/lib/inbox/actions'
 import * as patients from '@/lib/patients/actions'
 import * as intake from '@/lib/patients/intake-actions'
 import * as returns from '@/lib/patients/return-actions'
@@ -181,6 +182,14 @@ const PROTECTED: Record<string, Record<string, Call>> = {
       ),
     publishAgent: (o) => agents.publishAgent(o, ID, ID, '', null),
     revertAgent: (o) => agents.revertAgent(o, ID, ID, ''),
+  },
+  'lib/inbox/actions.ts': {
+    loadInbox: (o) => inbox.loadInbox(o, { filter: 'all', channelId: null, search: '' }),
+    pollInbox: (o) => inbox.pollInbox(o, null),
+    loadOlderMessages: (o) => inbox.loadOlderMessages(o, ID, '2027-03-01T09:00:00Z'),
+    replyInConversation: (o) => inbox.replyInConversation(o, ID, 'Olá', ID),
+    retryMessage: (o) => inbox.retryMessage(o, ID),
+    markConversationRead: (o) => inbox.markConversationRead(o, ID),
   },
   'lib/contacts/actions.ts': {
     setConversationSubject: (o) => contacts.setConversationSubject(o, ID, ID),

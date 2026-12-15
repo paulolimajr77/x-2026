@@ -36,6 +36,8 @@ const CONTEXT = {
   lastInboundAt: '2026-12-14T11:00:00Z' as string | null,
   lastOutboundAt: null as string | null,
   recentTexts: [] as string[],
+  queuedAt: '2026-12-14T11:59:50Z',
+  teamWaitMinutes: 30,
 }
 
 type Reserve = { allowed: boolean; waitSeconds: number; reason: string }
@@ -49,12 +51,17 @@ function setup(
     reserves?: Reserve[]
     failAt?: number
     typing?: boolean
+    channelStatus?: OutboundRow['channel']['status']
   } = {},
 ) {
   const events: string[] = []
   let sent = 0
   const db = {
-    getOutboundMessage: vi.fn(async () => ({ ...ROW, status: over.status ?? 'queued' })),
+    getOutboundMessage: vi.fn(async () => ({
+      ...ROW,
+      status: over.status ?? 'queued',
+      channel: { ...ROW.channel, status: over.channelStatus ?? ROW.channel.status },
+    })),
     getChannelSecret: vi.fn(async () => null),
     markOutbound: vi.fn<ChannelDb['markOutbound']>(async () => {}),
   }
@@ -276,6 +283,50 @@ describe('createSendMessageHandler', () => {
     expect(t.db.markOutbound).toHaveBeenCalledTimes(1)
     expect(t.db.markOutbound).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'failed', errorCode: 'partial_send' }),
+    )
+  })
+})
+
+describe('canal fora do ar (mensagem da equipe)', () => {
+  it.each(['disconnected', 'error', 'pending', 'connecting'] as const)(
+    'canal %s dentro do prazo: fica na fila e volta em 30 s',
+    async (channelStatus) => {
+      const t = setup({ channelStatus })
+      await expect(t.run()).resolves.toEqual({ ok: false, error: null, retryInSeconds: 30 })
+      expect(t.reserve).not.toHaveBeenCalled()
+      expect(t.queue.beginEffect).not.toHaveBeenCalled()
+      expect(t.sendText).not.toHaveBeenCalled()
+      expect(t.db.markOutbound).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    ['passado o prazo', { queuedAt: '2026-12-14T11:30:00Z' }],
+    ['espera 0: na hora', { teamWaitMinutes: 0 }],
+  ])('%s: não enviada, channel_offline', async (_label, context) => {
+    const t = setup({ channelStatus: 'disconnected', context })
+    await expect(t.run()).resolves.toEqual({ ok: true })
+    expect(t.sendText).not.toHaveBeenCalled()
+    expect(t.db.markOutbound).toHaveBeenCalledWith({
+      messageId: ID,
+      status: 'failed',
+      externalId: null,
+      errorCode: 'channel_offline',
+    })
+  })
+
+  it('a IA não espera: segue o caminho de sempre', async () => {
+    const t = setup({ channelStatus: 'disconnected', context: { authorKind: 'agent' } })
+    await expect(t.run()).resolves.toEqual({ ok: true })
+    expect(t.sendText).toHaveBeenCalled()
+  })
+
+  it('canal desligado pelo dono continua falhando na hora, sem esperar', async () => {
+    const t = setup({ channelStatus: 'disabled' })
+    await t.run()
+    expect(t.sendText).not.toHaveBeenCalled()
+    expect(t.db.markOutbound).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'failed', errorCode: 'channel_disabled' }),
     )
   })
 })

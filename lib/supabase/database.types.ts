@@ -1845,6 +1845,7 @@ export type Database = {
           import_skipped_at: string | null
           late_cancel_forfeit: string
           organization_id: string
+          team_send_wait_minutes: number
         }
         ComputedFields: never
         Insert: {
@@ -1857,6 +1858,7 @@ export type Database = {
           import_skipped_at?: string | null
           late_cancel_forfeit?: string
           organization_id: string
+          team_send_wait_minutes?: number
         }
         Update: {
           booking_deposit_percent?: number | null
@@ -1868,6 +1870,7 @@ export type Database = {
           import_skipped_at?: string | null
           late_cancel_forfeit?: string
           organization_id?: string
+          team_send_wait_minutes?: number
         }
         Relationships: [
           {
@@ -3421,6 +3424,86 @@ export type Database = {
       home_overview: { Args: { p_org: string; p_scope: string }; Returns: Json }
       import_existing_patients: { Args: { p_org: string; p_rows: Json }; Returns: Json }
       import_patients: { Args: { p_job: Json; p_org: string; p_rows: Json }; Returns: string }
+      inbox_badge: { Args: { p_org: string }; Returns: number }
+      inbox_changes: {
+        Args: { p_org: string; p_since: string }
+        Returns: {
+          conversation_id: string
+          server_now: string
+          updated_at: string
+        }[]
+      }
+      inbox_conversation: {
+        Args: { p_conversation_id: string; p_org: string }
+        Returns: {
+          address: string
+          address_kind: string
+          ai_paused: boolean
+          assignee_id: string
+          assignee_name: string
+          channel_id: string
+          channel_name: string
+          channel_status: string
+          contact_id: string
+          display_name: string
+          has_patient: boolean
+          id: string
+          last_message_at: string
+          preview: string
+          preview_kind: string
+          shown_name: string
+          status: string
+          subject_patient_id: string
+          unread_count: number
+        }[]
+      }
+      inbox_counts: { Args: { p_channel_id?: string; p_org: string }; Returns: Json }
+      inbox_list: {
+        Args: {
+          p_before?: string
+          p_channel_id?: string
+          p_filter: string
+          p_limit?: number
+          p_org: string
+          p_search?: string
+        }
+        Returns: {
+          address: string
+          address_kind: string
+          ai_paused: boolean
+          assignee_id: string
+          assignee_name: string
+          channel_id: string
+          channel_name: string
+          channel_status: string
+          contact_id: string
+          display_name: string
+          has_patient: boolean
+          id: string
+          last_message_at: string
+          preview: string
+          preview_kind: string
+          shown_name: string
+          status: string
+          subject_patient_id: string
+          unread_count: number
+        }[]
+      }
+      inbox_thread: {
+        Args: { p_before?: string; p_conversation_id: string; p_limit?: number; p_org: string }
+        Returns: {
+          author_kind: string
+          author_name: string
+          created_at: string
+          direction: string
+          error_code: string
+          id: string
+          media_kind: string
+          message_text: string
+          status: string
+          transcript: string
+        }[]
+      }
       ingest_inbound_message: {
         Args: {
           p_address: string
@@ -3479,6 +3562,10 @@ export type Database = {
       log_patient_contact: {
         Args: { p_channel: string; p_org: string; p_outcome: string; p_patient_id: string }
         Returns: string
+      }
+      mark_conversation_read: {
+        Args: { p_conversation_id: string; p_org: string; p_seen?: string }
+        Returns: undefined
       }
       mark_entry_paid: {
         Args: { p_entry_id: string; p_method: string; p_org: string; p_paid_at: string }
@@ -3966,6 +4053,15 @@ export type Database = {
         Args: { p_entry_id: string; p_org: string; p_reason: string; p_seen_updated_at: string }
         Returns: undefined
       }
+      reply_in_conversation: {
+        Args: {
+          p_conversation_id: string
+          p_idempotency_key: string
+          p_org: string
+          p_text: string
+        }
+        Returns: string
+      }
       reschedule_appointment: {
         Args: {
           p_expected_updated_at: string
@@ -3989,6 +4085,7 @@ export type Database = {
         }[]
       }
       reset_ai_point_model: { Args: { p_org: string; p_point: string }; Returns: undefined }
+      retry_message: { Args: { p_message_id: string; p_org: string }; Returns: undefined }
       return_queue: {
         Args: {
           p_chip?: string

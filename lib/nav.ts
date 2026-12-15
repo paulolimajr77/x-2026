@@ -61,7 +61,6 @@ export const NAV: NavItem[] = [
     labelKey: 'nav.conversations',
     permission: 'ai_channels.conversations_view',
     group: 'care',
-    soon: true,
   },
   {
     key: 'patients',
