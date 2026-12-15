@@ -3525,6 +3525,7 @@ export type Database = {
         Returns: number
       }
       cancel_channel_pause: { Args: { p_org: string; p_pause_id: string }; Returns: undefined }
+      cancel_contact_crons: { Args: { p_contact_id: string; p_org: string }; Returns: number }
       cancel_sale: {
         Args: { p_org: string; p_reason: string; p_sale_id: string }
         Returns: undefined
@@ -3559,10 +3560,24 @@ export type Database = {
           valid_until: string
         }[]
       }
+      claim_due_cron: {
+        Args: { p_limit: number }
+        Returns: {
+          contact_id: string
+          cron_expr: string
+          id: string
+          interval_ms: number
+          kind: string
+          next_run_at: string
+          tz: string
+        }[]
+      }
       claim_jobs: {
         Args: { p_kinds: string[]; p_limit: number; p_worker: string }
         Returns: {
           attempts: number
+          claimed_at: string
+          created_at: string
           id: number
           kind: string
           organization_id: string
@@ -3570,7 +3585,10 @@ export type Database = {
         }[]
       }
       clear_professional_hours: { Args: { p_org: string; p_user: string }; Returns: undefined }
-      complete_job: { Args: { p_id: number }; Returns: undefined }
+      complete_job: {
+        Args: { p_claimed_at?: string; p_id: number; p_worker?: string }
+        Returns: undefined
+      }
       confirm_business_hours: { Args: { p_org: string }; Returns: undefined }
       connect_whatsapp_waha: {
         Args: { p_name: string; p_org: string }
@@ -3663,8 +3681,26 @@ export type Database = {
         }[]
       }
       expire_payment_holds_for: { Args: { p_org: string }; Returns: number }
-      extend_job_lock: { Args: { p_id: number }; Returns: undefined }
-      fail_job: { Args: { p_error: string; p_id: number; p_retry_in: number }; Returns: undefined }
+      extend_job_lock: {
+        Args: { p_claimed_at?: string; p_id: number; p_worker?: string }
+        Returns: boolean
+      }
+      fail_cron: {
+        Args: { p_error: string; p_id: string; p_permanent: boolean; p_retry_at: string }
+        Returns: string
+      }
+      fail_job: {
+        Args: {
+          p_claimed_at?: string
+          p_error: string
+          p_id: number
+          p_retry_in: number
+          p_terminal?: boolean
+          p_wait_reason?: string
+          p_worker?: string
+        }
+        Returns: undefined
+      }
       finance_earlier_overdue: {
         Args: { p_month: string; p_org: string }
         Returns: {
@@ -3708,6 +3744,7 @@ export type Database = {
           responsible_patient_id: string
         }[]
       }
+      fire_cron: { Args: { p_id: string; p_next_run_at: string }; Returns: string }
       get_channel_secret: { Args: { p_channel_id: string }; Returns: string }
       has_module: { Args: { p_key: string; p_org: string }; Returns: boolean }
       has_permission: { Args: { p_key: string; p_org: string }; Returns: boolean }
@@ -4697,6 +4734,21 @@ export type Database = {
       }
       schedule_channel_pause: {
         Args: { p_ends_at: string; p_org: string; p_starts_at: string }
+        Returns: string
+      }
+      schedule_cron: {
+        Args: {
+          p_contact_id?: string
+          p_cron_expr?: string
+          p_interval_ms?: number
+          p_job_kind: string
+          p_kind: string
+          p_max_attempts?: number
+          p_next_run_at: string
+          p_org: string
+          p_payload?: Json
+          p_tz?: string
+        }
         Returns: string
       }
       search_patient_labels: {
