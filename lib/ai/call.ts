@@ -197,13 +197,16 @@ function watchWrites(tools: ToolSet, readOnly: string[], onWrite: () => void): T
   )
 }
 
+/** O que uma tentativa devolve ao laço dos degraus: o valor, ou o erro cru e o que já foi cobrado. */
+export type Attempt<T> =
+  | { ok: true; value: T; steps: StepUsage[] }
+  | { ok: false; error: unknown; steps: StepUsage[]; acted: boolean }
+
 async function attempt(
   req: CallRequest,
-  provider: AiProvider,
   model: () => LanguageModel,
-  timeoutMs: number,
-) {
-  const signal = AbortSignal.timeout(timeoutMs)
+  signal: AbortSignal,
+): Promise<Attempt<string>> {
   // Passo a passo: o que o provedor já cobrou fica registrado mesmo se o seguinte falhar.
   const steps: StepUsage[] = []
   let acted = false
@@ -230,9 +233,9 @@ async function attempt(
         })
       },
     })
-    return { ok: true as const, text: result.text, steps }
+    return { ok: true, value: result.text, steps }
   } catch (error) {
-    return { ok: false as const, code: errorCode(error, signal, provider), steps, acted }
+    return { ok: false, error, steps, acted }
   }
 }
 
@@ -294,17 +297,42 @@ type Row = {
 
 type Failure = { source: AiSource; reason: ErrorCode; credentialId: string | null }
 
-export async function callModel(
+/** O que o laço dos degraus precisa saber do pedido, seja conversa ou embedding. */
+export type MeteredRequest = Pick<CallRequest, 'organizationId' | 'point' | 'purpose' | 'refs'> & {
+  /** Tamanho do pedido em caracteres, para a reserva. */
+  chars: number
+  maxOutputTokens: number
+  maxSteps: number
+}
+
+export type MeteredResult<T> =
+  | {
+      ok: true
+      value: T
+      source: AiSource
+      usage: StepUsage & { costMicros: number | null }
+      fellBackFrom: { source: AiSource; reason: ErrorCode }[]
+    }
+  | { ok: false; reason: FailReason }
+
+/**
+ * O laço dos degraus com reserva, registro e queda. `run` faz a chamada de verdade (conversa ou
+ * embedding); `prepare` deixa quem chama trocar ou tirar degraus (a família do embedding é fixa).
+ */
+export async function callMetered<T>(
   db: AppSupabaseClient,
-  req: CallRequest,
-  deps: CallDeps = {},
-): Promise<CallResult> {
+  req: MeteredRequest,
+  deps: Pick<CallDeps, 'sendEmail' | 'timeoutMs'>,
+  run: (step: ModelStep, signal: AbortSignal) => Promise<Attempt<T>>,
+  prepare: (steps: AiStep[]) => AiStep[] = (steps) => steps,
+): Promise<MeteredResult<T>> {
   const orgId = req.organizationId
   const chain = await resolveAiChain(db, orgId, req.point)
   if (!chain.ok) return chain
+  const steps = prepare(chain.steps)
+  if (!steps.length) return { ok: false, reason: 'not_configured' }
 
   const timeoutMs = deps.timeoutMs ?? CALL_TIMEOUT_MS
-  const makeModel = deps.model ?? defaultModels(timeoutMs)
   const failed: Failure[] = []
   let reason: FailReason | null = null
   let offReason: Extract<AiStep, { usable: false }>['reason'] | null = null
@@ -371,7 +399,7 @@ export async function callModel(
     }
   }
 
-  for (const step of chain.steps) {
+  for (const step of steps) {
     if (!step.usable) {
       offReason = step.reason
       if (step.reason === 'key_unreadable') {
@@ -392,10 +420,8 @@ export async function callModel(
       }
       // shortcut: a entrada conta só o texto do pedido; anexo em base64 ou resultado grande de
       // ferramenta pede outra conta.
-      const chars = req.system.length + JSON.stringify(req.messages).length
       // Cada passo com ferramenta é outra chamada cobrada: a reserva cobre todos.
-      const estimate =
-        maxStepsOf(req) * estimateMicros(price, chars, req.maxOutputTokens ?? MAX_OUTPUT_TOKENS)
+      const estimate = req.maxSteps * estimateMicros(price, req.chars, req.maxOutputTokens)
       const reservation = await reserve(db, orgId, estimate)
       if (!reservation.ok) {
         reason = reservation.outcome
@@ -407,17 +433,20 @@ export async function callModel(
     }
 
     const started = Date.now()
-    const done = await attempt(req, step.provider, () => makeModel(step), timeoutMs)
+    const signal = AbortSignal.timeout(timeoutMs)
+    const done = await run(step, signal)
+    // Só vale quando falhou.
+    const code: ErrorCode = done.ok ? 'unknown' : errorCode(done.error, signal, step.provider)
     const usage = sum(done.steps)
     // Tempo esgotado: o provedor pode ter cobrado o passo sem resposta. Na IA incluída a cota é o
     // teto do dinheiro da plataforma, então conta a reserva (pior caso); na chave própria, sem
     // nenhum passo, o custo fica nulo (desconhecido), não zero.
-    const timedOut = !done.ok && done.code === 'timeout'
+    const timedOut = code === 'timeout'
     const known =
       price && !(timedOut && done.steps.length === 0) ? costMicros(price, done.steps) : null
     const cost = timedOut && reserved !== null ? Math.max(reserved, known ?? 0) : known
     await settle(step, reservationId, {
-      ...(done.ok ? { status: 'ok' } : { status: 'error', error_code: done.code }),
+      ...(done.ok ? { status: 'ok' } : { status: 'error', error_code: code }),
       input_tokens: usage.inputTokens,
       output_tokens: usage.outputTokens,
       cached_tokens: usage.cachedTokens,
@@ -429,7 +458,7 @@ export async function callModel(
       await noteFallbacks(step.source)
       return {
         ok: true,
-        text: done.text,
+        value: done.value,
         source: step.source,
         usage: { ...usage, costMicros: cost },
         fellBackFrom: failed.map(({ source, reason }) => ({ source, reason })),
@@ -437,11 +466,37 @@ export async function callModel(
     }
     // Depois de uma ação, quem chama tem de saber que houve falha com efeito, não só demora.
     const acted = !done.ok && done.acted
-    reason = done.code === 'timeout' && !acted ? 'timeout' : 'provider_error'
-    if (acted || !FALLS.has(done.code)) break
-    failed.push({ source: step.source, reason: done.code, credentialId: step.credentialId })
+    reason = code === 'timeout' && !acted ? 'timeout' : 'provider_error'
+    if (acted || !FALLS.has(code)) break
+    failed.push({ source: step.source, reason: code, credentialId: step.credentialId })
   }
 
   const off = offReason === 'not_validated' ? null : offReason
   return { ok: false, reason: reason ?? off ?? 'not_configured' }
+}
+
+export async function callModel(
+  db: AppSupabaseClient,
+  req: CallRequest,
+  deps: CallDeps = {},
+): Promise<CallResult> {
+  const timeoutMs = deps.timeoutMs ?? CALL_TIMEOUT_MS
+  const makeModel = deps.model ?? defaultModels(timeoutMs)
+  const result = await callMetered(
+    db,
+    {
+      organizationId: req.organizationId,
+      point: req.point,
+      purpose: req.purpose,
+      refs: req.refs,
+      chars: req.system.length + JSON.stringify(req.messages).length,
+      maxOutputTokens: req.maxOutputTokens ?? MAX_OUTPUT_TOKENS,
+      maxSteps: maxStepsOf(req),
+    },
+    { ...deps, timeoutMs },
+    (step, signal) => attempt(req, () => makeModel(step), signal),
+  )
+  if (!result.ok) return result
+  const { value, ...rest } = result
+  return { ...rest, text: value }
 }
