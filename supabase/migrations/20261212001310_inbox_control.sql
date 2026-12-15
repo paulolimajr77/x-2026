@@ -574,7 +574,8 @@ begin
 end;
 $$;
 
--- Quem pode receber uma conversa ("Atribuir" e "Responsáveis por número").
+-- Quem pode receber uma conversa ("Atribuir" e "Responsáveis por número"). Sem e-mail: quem só vê
+-- conversas não vê a equipe; sem perfil o nome sai nulo.
 create function public.conversation_assignees(p_org uuid)
 returns table (user_id uuid, name text)
 language plpgsql
@@ -592,9 +593,8 @@ begin
   end if;
   return query
     select m.user_id,
-           coalesce(nullif(btrim(u.preferred_name), ''), u.full_name, a.email::text)
+           coalesce(nullif(btrim(u.preferred_name), ''), u.full_name)
       from public.memberships m
-      join auth.users a on a.id = m.user_id
       left join public.user_profiles u on u.user_id = m.user_id
      where m.organization_id = p_org and app.can_receive_conversations(p_org, m.user_id)
      order by 2, 1;

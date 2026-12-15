@@ -50,7 +50,9 @@ select o::uuid, ('61100000-0000-4000-8000-0000000000' || u)::uuid, 'administrati
     ('04', 'b6110000-0000-4000-8000-00000000000b', '04', 'active'),
     ('05', 'a6110000-0000-4000-8000-00000000000a', '05', 'active'),
     ('06', 'a6110000-0000-4000-8000-00000000000a', '06', 'active'),
-    ('07', 'a6110000-0000-4000-8000-00000000000a', '01', 'inactive')) v(u, o, role, s);
+    ('07', 'a6110000-0000-4000-8000-00000000000a', '01', 'inactive'),
+    -- 03 também trabalha na clínica B: não pode aparecer duas vezes na lista de A.
+    ('03', 'b6110000-0000-4000-8000-00000000000b', '04', 'active')) v(u, o, role, s);
 insert into public.user_profiles (user_id, full_name, preferred_name) values
   ('61100000-0000-4000-8000-000000000001', 'Rita Exemplo', 'Rita'),
   ('61100000-0000-4000-8000-000000000002', 'bruno exemplo', '  ')
@@ -329,9 +331,9 @@ set local role authenticated;
 
 -- ---------------------------------------------------------------- quem pode receber
 select pg_temp.act_as('06');
-select is((select string_agg(name, ',' order by name collate "C") from public.conversation_assignees(pg_temp.a())),
-  'Rita,bruno exemplo,u03@teste611.local',
-  'só membros ativos da clínica com conversations_view');
+select is((select string_agg(coalesce(name, '-'), ',' order by name collate "C") from public.conversation_assignees(pg_temp.a())),
+  'Rita,bruno exemplo,-',
+  'só membros ativos da clínica com conversations_view, uma vez, sem e-mail');
 select pg_temp.act_as('05');
 select is(pg_temp.code($$ select * from public.conversation_assignees(pg_temp.a()) $$),
   '42501:forbidden', 'sem conversas nem canal não lista a equipe');
@@ -389,8 +391,8 @@ select results_eq(
        from public.messages m where m.id = (select id from sent) $$,
   $$ values ('já vou', 10) $$, 'o histórico fica sem a assinatura e a espera vale');
 insert into public.messages (id, organization_id, conversation_id, direction, author_kind,
-  message_text, status) values (pg_temp.id('e9'), pg_temp.a(), pg_temp.id('16'), 'out', 'agent',
-  'Sou a IA', 'queued');
+  author_user_id, message_text, status) values (pg_temp.id('e9'), pg_temp.a(), pg_temp.id('16'),
+  'out', 'agent', pg_temp.u('01'), 'Sou a IA', 'queued');
 select is(public.send_context(pg_temp.a(), pg_temp.id('e9')) ->> 'signatureName', null,
   'a IA não assina por aqui');
 
