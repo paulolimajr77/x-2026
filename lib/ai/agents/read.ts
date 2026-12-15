@@ -242,7 +242,9 @@ export async function readAgent(
       knowledgeScope: v.knowledge_scope as AgentVersion['knowledgeScope'],
       knowledgeSourceIds: v.knowledge_source_ids,
       toolIds: v.tool_ids,
+      // Cast: o banco guarda jsonb (Json); a forma é garantida pelo check ai_trigger_config_valid.
       triggerConfig: (v.trigger_config ?? {}) as Record<string, unknown>,
+      // Cast: as chaves vêm de SETTING_KEYS (colunas da versão); o fromEntries perde o tipo por chave.
       settings: Object.fromEntries(SETTING_KEYS.map((key) => [key, v[key]])) as VersionSettings,
       adminKeys: {
         charge_on_booking: adminKey(

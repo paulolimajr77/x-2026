@@ -2,7 +2,7 @@
 -- exclude_origin_channel_ids de trigger_config. Cada recusa de permissão e de outra clínica.
 -- Tudo em begin/rollback.
 begin;
-select plan(33);
+select plan(34);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6250000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-625-a', 'PT', 'EUR', 'pt-PT',
@@ -49,6 +49,7 @@ create function pg_temp.lc(p integer) returns uuid language sql immutable as $$
 
 insert into public.channels (id, organization_id, kind, name, status, webhook_token_hash) values
   (pg_temp.id('d1'), pg_temp.a(), 'whatsapp_waha', 'Recepção', 'connected', repeat('5', 64)),
+  (pg_temp.id('d2'), pg_temp.a(), 'whatsapp_waha', 'Marketing', 'connected', repeat('7', 64)),
   (pg_temp.id('db'), pg_temp.b(), 'whatsapp_waha', 'B', 'connected', repeat('6', 64));
 insert into public.contacts (id, organization_id, address_kind, address, display_name) values
   (pg_temp.id('21'), pg_temp.a(), 'phone', '+351910006251', 'Contato 1'),
@@ -57,6 +58,7 @@ insert into public.contacts (id, organization_id, address_kind, address, display
 insert into public.conversations (id, organization_id, channel_id, contact_id, status) values
   (pg_temp.id('11'), pg_temp.a(), pg_temp.id('d1'), pg_temp.id('21'), 'open'),
   (pg_temp.id('12'), pg_temp.a(), pg_temp.id('d1'), pg_temp.id('22'), 'open'),
+  (pg_temp.id('13'), pg_temp.a(), pg_temp.id('d2'), pg_temp.id('21'), 'open'),
   (pg_temp.id('1b'), pg_temp.b(), pg_temp.id('db'), pg_temp.id('2b'), 'open');
 insert into public.lead_channels (id, organization_id, name) values
   (pg_temp.lc(1), pg_temp.a(), 'Instagram'), (pg_temp.lc(2), pg_temp.b(), 'Indicação de B');
@@ -127,6 +129,8 @@ select is(pg_temp.val($$ select is_internal::text from public.contacts where id 
   'true', 'a marca está no contato');
 select is(pg_temp.val($$ select (internal_changed_at is not null)::text from public.conversations
     where id = pg_temp.id('11') $$), 'true', 'a conversa foi tocada (o Realtime relê)');
+select is(pg_temp.val($$ select (internal_changed_at is not null)::text from public.conversations
+    where id = pg_temp.id('13') $$), 'true', 'a conversa do mesmo contato em outro canal também relê');
 select is(pg_temp.val($$ select is_internal::text from public.contacts where id = pg_temp.id('22') $$),
   'false', 'o outro contato da clínica não mudou');
 select is(pg_temp.val($$ select is_internal::text from public.contacts where id = pg_temp.id('2b') $$),
@@ -148,7 +152,7 @@ select is((select is_internal::text from public.inbox_conversation(pg_temp.a(), 
   'true', 'inbox_conversation devolve is_internal');
 select is((select string_agg(r.id::text || '=' || r.is_internal::text, ',' order by r.id)
              from public.inbox_list(pg_temp.a(), 'all', null, '', null, 50) r),
-  pg_temp.id('11')::text || '=true,' || pg_temp.id('12')::text || '=false',
+  pg_temp.id('11')::text || '=true,' || pg_temp.id('12')::text || '=false,' || pg_temp.id('13')::text || '=true',
   'inbox_list devolve is_internal de cada linha');
 
 -- ------------------------------------------------------------ desmarcar

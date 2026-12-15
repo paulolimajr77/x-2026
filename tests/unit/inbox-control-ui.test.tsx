@@ -114,6 +114,7 @@ describe('cabeçalho', () => {
   it('contato já interno: mostra a faixa e o item desmarca', async () => {
     header({
       is_internal: true,
+      // never: a linha real traz null; o tipo parcial do teste só aceita string.
       assignee_id: null as never,
       assignee_name: null as never,
       ai_paused_indefinitely: false,

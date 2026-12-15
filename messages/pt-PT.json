@@ -5339,16 +5339,24 @@
         "keys": "Chaves da clínica",
         "charge_on_booking": {
           "name": "Lançar a cobrança do serviço ao marcar",
-          "hint": "Só o administrador liga. Fica registado quem ligou."
+          "hint": "Só o administrador liga. Fica registado quem ligou.",
+          "confirmOn": "A IA passa a lançar a cobrança do serviço sozinha ao marcar. Fica registado que foi o utilizador a ligar, e quando.",
+          "confirmOff": "A IA deixa de lançar a cobrança ao marcar: fica como \"Cobrança a definir\" para uma pessoa decidir."
         },
         "register_dependent": {
           "name": "Registar dependente e marcar",
-          "hint": "Filho ou cônjuge."
+          "hint": "Filho ou cônjuge.",
+          "confirmOn": "A IA passa a registar o dependente (filho ou cônjuge) e a marcar por ele. Fica registado que foi o utilizador a ligar, e quando.",
+          "confirmOff": "A IA deixa de registar dependentes: passa a pedir a uma pessoa."
         },
         "on": "Ligado por {name} em {date}.",
         "onNoName": "Ligado em {date}.",
         "adminOnly": "Só o administrador da clínica liga estas chaves.",
-        "saveFirst": "Guarde o rascunho antes de mexer nas chaves."
+        "saveFirst": "Guarde o rascunho antes de mexer nas chaves.",
+        "confirmOnTitle": "Ligar esta chave?",
+        "confirmOffTitle": "Desligar esta chave?",
+        "turnOn": "Ligar",
+        "turnOff": "Desligar"
       },
       "safety": {
         "title": "Freios de segurança",

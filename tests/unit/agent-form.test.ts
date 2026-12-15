@@ -81,6 +81,7 @@ describe('unidades', () => {
 
   it('ida e volta: o que sai do banco, volta igual', () => {
     const settings = settingsOf(formSettings(undefined))
+    // never: settingsOf devolve as chaves do banco; formSettings espera o tipo da versão lida.
     expect(settingsOf(formSettings(settings as never))).toEqual(settings)
   })
 })

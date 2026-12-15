@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { Card } from '@/components/ui/card'
 import { setAgentClinicKey } from '@/lib/ai/agents/actions'
 import type { AdminKey, AgentDetail } from '@/lib/ai/agents/read'
@@ -32,6 +33,7 @@ export function AfterBookingSection({
   const message = useAgentError()
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  const [asking, setAsking] = useState<{ key: AdminKey; on: boolean } | null>(null)
   const s = values.s
   const keys = agent.base?.adminKeys
 
@@ -39,6 +41,7 @@ export function AfterBookingSection({
     setError(null)
     startTransition(async () => {
       const result = await setAgentClinicKey(clinic, agent.id, key, on)
+      setAsking(null)
       if (!result.ok) return setError(message(result.error))
       startTransition(() => router.refresh())
     })
@@ -114,7 +117,7 @@ export function AfterBookingSection({
                   hint={t(`${key}.hint` as 'charge_on_booking.hint')}
                   checked={state?.on ?? false}
                   disabled={keyLocked}
-                  onChange={(on) => flip(key, on)}
+                  onChange={(on) => setAsking({ key, on })}
                 />
                 {state?.on && state.at ? (
                   <p className="flex items-center gap-1.5 rounded-lg bg-primary-soft px-3 py-2 text-xs text-primary-ink">
@@ -139,6 +142,19 @@ export function AfterBookingSection({
           {error ? <Alert variant="danger">{error}</Alert> : null}
         </Card>
       </div>
+      {asking ? (
+        <ConfirmDialog
+          title={t(asking.on ? 'confirmOnTitle' : 'confirmOffTitle')}
+          description={t(
+            `${asking.key}.${asking.on ? 'confirmOn' : 'confirmOff'}` as 'charge_on_booking.confirmOn',
+          )}
+          confirmLabel={t(asking.on ? 'turnOn' : 'turnOff')}
+          onConfirm={() => flip(asking.key, asking.on)}
+          onClose={() => setAsking(null)}
+          pending={pending}
+          error={null}
+        />
+      ) : null}
     </Section>
   )
 }

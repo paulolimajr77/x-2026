@@ -171,6 +171,7 @@ describe('prioridade e chaves da clínica', () => {
     spies.rpc.mockClear()
     expect((await actions.setAgentClinicKey(ORG, ID, 'outra', true)).ok).toBe(false)
     expect(
+      // never: o teste passa de propósito um valor que o tipo recusa (o Zod tem de recusar também).
       (await actions.setAgentClinicKey(ORG, ID, 'register_dependent', 'sim' as never)).ok,
     ).toBe(false)
     expect(spies.rpc).not.toHaveBeenCalled()

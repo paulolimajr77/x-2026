@@ -37,8 +37,9 @@ begin
   end if;
   update public.contacts ct set is_internal = p_on
    where ct.id = v_contact and ct.organization_id = p_org;
+  -- O contato tem uma conversa por canal: todas relêem (a marca é do contato).
   update public.conversations c set internal_changed_at = now()
-   where c.id = p_conversation and c.organization_id = p_org;
+   where c.contact_id = v_contact and c.organization_id = p_org;
 end;
 $$;
 revoke all on function public.set_contact_internal(uuid, uuid, boolean)

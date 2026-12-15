@@ -480,6 +480,18 @@ test('editor Completo: configura, guarda, publica, troca de editor sem perder te
   const charge = page.getByRole('switch', { name: 'Lançar a cobrança do serviço ao marcar' })
   await expect(charge).toBeEnabled()
   await charge.click()
+  // Dinheiro (lei 5): pede confirmação, e cancelar não grava.
+  await expect(confirmModal(page)).toContainText('lançar a cobrança')
+  await confirmModal(page).getByRole('button', { name: 'Cancelar' }).click()
+  expect(
+    await db(
+      `select 1 from public.ai_agent_versions where agent_id = $1 and status = 'draft'
+          and charge_on_booking`,
+      [agentId],
+    ),
+  ).toHaveLength(0)
+  await charge.click()
+  await confirmModal(page).getByRole('button', { name: 'Ligar', exact: true }).click()
   await expect
     .poll(async () => {
       const [row] = await db<{ on: boolean; by: string | null }>(
