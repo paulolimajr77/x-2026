@@ -14,7 +14,7 @@ import { publishAgent } from '@/lib/ai/agents/actions'
 import { bloqueioDePublicacao, type MotivoDeBloqueio } from '@/lib/ai/agents/bloqueio-de-publicacao'
 import type { AgentDetail } from '@/lib/ai/agents/read'
 import { agentDraftSchema } from '@/lib/ai/agents/validation'
-import { draftOf, unsaved, type EditorValues } from './SimpleEditor'
+import { draftOf, unsaved, type EditorValues } from '@/lib/ai/agents/form'
 import { useAgentError } from './use-agent-error'
 
 const BLOCKED: Record<MotivoDeBloqueio['codigo'], string> = {
@@ -50,7 +50,7 @@ export function PublishDialog({
   const live = chosen.filter((ch) => ch.connected)
   const blocked = bloqueioDePublicacao({
     temRascunhoVigente: draft !== null,
-    formularioValido: agentDraftSchema.safeParse(draftOf(agent, values)).success,
+    formularioValido: agentDraftSchema.safeParse(draftOf(values)).success,
     alteracoesNaoSalvas: unsaved(agent, values),
     provedor: agent.base?.model?.provider ?? '',
     // shortcut: só o modelo do uso "Responder o paciente" (o editor Simples não escolhe chave);

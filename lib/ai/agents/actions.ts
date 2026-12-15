@@ -26,11 +26,14 @@ export type AgentActionResult = {
   id?: string
   /** Guardar rascunho: o número da versão em rascunho. */
   number?: number
+  /** Campo do editor que a validação recusou (a tela rola até ele). */
+  field?: string
 }
 
 type DbError = { code?: string; message: string } | null
 
-const fail = (error: string): AgentActionResult => ({ ok: false, error })
+const fail = (error: string, field?: string): AgentActionResult =>
+  field ? { ok: false, error, field } : { ok: false, error }
 
 const id = z.uuid('generic')
 
@@ -53,7 +56,11 @@ async function asClinic<T>(
 ): Promise<AgentActionResult> {
   const { org, refusal } = await getOrgForWrite(renderedOrgId)
   if (!org) return fail(refusal)
-  if (!input.success) return fail(input.error.issues[0].message)
+  if (!input.success) {
+    const issue = input.error.issues[0]
+    const last = issue.path.at(-1)
+    return fail(issue.message, typeof last === 'string' ? last : undefined)
+  }
   if (!(await checkPermission(permission)).allowed) return fail('forbidden')
   const db = await createAuditedServerClient()
   if (!db) return fail('forbidden')
@@ -176,6 +183,10 @@ export async function saveAgentDraft(
         provider: draft.model?.provider ?? null,
         model: draft.model?.model ?? null,
         knowledge_scope: draft.knowledgeScope,
+        knowledge_source_ids: draft.knowledgeSourceIds,
+        tool_ids: draft.toolIds,
+        trigger_config: draft.triggerConfig,
+        ...draft.settings,
       },
       p_channels: draft.channelIds,
       p_seen: data.seen ?? undefined,
@@ -184,6 +195,52 @@ export async function saveAgentDraft(
     if (saved.error || !row) return finish(saved.error ?? { message: 'empty' }, orgId)
     revalidatePath('/ia/agentes', 'layout')
     return { ok: true, id: row.version_id, number: row.version_number }
+  })
+}
+
+/** "Vale na hora": a prioridade é do agente, não da versão (set_ai_agent_priority). */
+export async function setAgentPriority(renderedOrgId: string, agentId: string, priority: unknown) {
+  const input = z
+    .object({
+      id,
+      priority: z.int('invalidPriority').min(0, 'invalidPriority').max(1000, 'invalidPriority'),
+    })
+    .safeParse({ id: agentId, priority })
+  return asClinic(renderedOrgId, 'ai_channels.agents_edit', input, async (data, db, orgId) => {
+    const { error } = await db.rpc('set_ai_agent_priority', {
+      p_org: orgId,
+      p_agent: data.id,
+      p_priority: data.priority,
+    })
+    return finish(error, orgId)
+  })
+}
+
+/**
+ * Chaves da clínica (lei 5: dinheiro só com a chave do administrador). Só quem é administrador
+ * e pode publicar liga; o banco confere de novo e registra quem e quando.
+ */
+export async function setAgentClinicKey(
+  renderedOrgId: string,
+  agentId: string,
+  key: string,
+  on: boolean,
+) {
+  const input = z
+    .object({
+      id,
+      key: z.enum(['charge_on_booking', 'register_dependent'], 'invalidKey'),
+      on: z.boolean('generic'),
+    })
+    .safeParse({ id: agentId, key, on })
+  return asClinic(renderedOrgId, 'ai_channels.agents_publish', input, async (data, db, orgId) => {
+    const { error } = await db.rpc('set_agent_clinic_key', {
+      p_org: orgId,
+      p_agent: data.id,
+      p_key: data.key,
+      p_on: data.on,
+    })
+    return finish(error, orgId)
   })
 }
 

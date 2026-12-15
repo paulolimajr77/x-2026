@@ -16,46 +16,10 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { saveAgentDraft } from '@/lib/ai/agents/actions'
-import { mesmoRascunho } from '@/lib/ai/agents/mesmo-rascunho'
-import type { AgentDetail, AgentVersion } from '@/lib/ai/agents/read'
+import { draftOf, editorValues, unsaved, type EditorValues } from '@/lib/ai/agents/form'
+import type { AgentDetail } from '@/lib/ai/agents/read'
 import { PROMPT_MAX } from '@/lib/ai/agents/validation'
 import { useAgentError } from './use-agent-error'
-
-export type EditorValues = {
-  displayName: string
-  systemPrompt: string
-  channelIds: string[]
-  /** "Usar a base de conhecimento": ligado = o agente lê os materiais da clínica. */
-  useKnowledge: boolean
-}
-
-export const editorValues = (version: AgentVersion | null): EditorValues => ({
-  displayName: version?.displayName ?? '',
-  systemPrompt: version?.systemPrompt ?? '',
-  channelIds: [...(version?.channelIds ?? [])].sort(),
-  useKnowledge: (version?.knowledgeScope ?? 'off') !== 'off',
-})
-
-/**
- * O que vai para o banco: o modelo continua o da versão de base (a escolha é da 2.10). Ligar a
- * base de conhecimento = todos os materiais; quem já lia só alguns (editor completo) continua assim.
- */
-export const draftOf = (agent: AgentDetail, values: EditorValues) => {
-  const { useKnowledge, ...rest } = values
-  const before = agent.base?.knowledgeScope ?? 'off'
-  return {
-    ...rest,
-    model: agent.base?.model ?? null,
-    knowledgeScope: useKnowledge
-      ? before === 'off'
-        ? ('all' as const)
-        : before
-      : ('off' as const),
-  }
-}
-
-export const unsaved = (agent: AgentDetail, values: EditorValues) =>
-  !mesmoRascunho(values, editorValues(agent.base))
 
 const FORM = 'agent-simple'
 const noSubscription = () => () => {}
@@ -106,7 +70,7 @@ export function SimpleEditor({
         clinic,
         agent.id,
         agent.draft?.id ?? null,
-        draftOf(agent, values),
+        draftOf(values),
         agent.draft?.updatedAt ?? null,
       )
       if (!result.ok) return setError(message(result.error))
@@ -200,7 +164,7 @@ export function SimpleEditor({
             type="button"
             variant="ghost"
             disabled={!changed || pending}
-            onClick={() => onChange(editorValues(agent.base))}
+            onClick={() => onChange(editorValues(agent.base, agent.priority))}
           >
             {t('discard')}
           </Button>

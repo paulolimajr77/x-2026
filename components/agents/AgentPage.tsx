@@ -14,7 +14,8 @@ import type { AgentDetail } from '@/lib/ai/agents/read'
 import { formatInstant } from '@/lib/dates'
 import { AgentHeaderActions } from './AgentHeaderActions'
 import { PublishDialog } from './PublishDialog'
-import { SimpleEditor, editorValues, type EditorValues } from './SimpleEditor'
+import { editorValues, type EditorValues } from '@/lib/ai/agents/form'
+import { SimpleEditor } from './SimpleEditor'
 import { VersionHistory } from './VersionHistory'
 
 export function AgentPage({
@@ -30,14 +31,14 @@ export function AgentPage({
 }) {
   const t = useTranslations('agents')
   const locale = useLocale()
-  const [values, setValues] = useState<EditorValues>(() => editorValues(agent.base))
+  const [values, setValues] = useState<EditorValues>(() => editorValues(agent.base, agent.priority))
   // O editor recomeça quando a versão de base muda (rascunho novo ou regravado, por esta pessoa ou
   // por outra; voltar a uma versão). Regravar traz o texto como o banco o guardou (aparado).
-  const stamp = `${agent.base?.id}:${agent.base?.updatedAt}`
+  const stamp = `${agent.base?.id}:${agent.base?.updatedAt}:${agent.priority}`
   const [valuesFor, setValuesFor] = useState(stamp)
   if (valuesFor !== stamp) {
     setValuesFor(stamp)
-    setValues(editorValues(agent.base))
+    setValues(editorValues(agent.base, agent.priority))
   }
   const [savedAt, setSavedAt] = useState<Date | null>(null)
   const [publishing, setPublishing] = useState(false)
