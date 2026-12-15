@@ -46,6 +46,8 @@ const message = (n: number, status = 'sent'): ThreadMessage => ({
   status,
   error_code: '',
   created_at: at(n),
+  event_kind: '',
+  target_name: '',
 })
 
 // Como `inbox_thread`: as mais novas primeiro, 50 por página, só antes do cursor.

@@ -844,6 +844,43 @@ export type Database = {
           },
         ]
       }
+      channel_responsibles: {
+        Row: {
+          channel_id: string
+          created_at: string
+          organization_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel_id: string
+          created_at?: string
+          organization_id: string
+          user_id: string
+        }
+        Update: {
+          channel_id?: string
+          created_at?: string
+          organization_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'channel_responsibles_channel_id_organization_id_fkey'
+            columns: ['channel_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'channels'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'channel_responsibles_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       channels: {
         Row: {
           ai_test_mode: boolean
@@ -1199,6 +1236,52 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: 'contacts_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      conversation_events: {
+        Row: {
+          actor_user_id: string | null
+          conversation_id: string
+          created_at: string
+          id: string
+          kind: string
+          organization_id: string
+          target_user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_user_id?: string | null
+          conversation_id: string
+          created_at?: string
+          id?: string
+          kind: string
+          organization_id: string
+          target_user_id?: string | null
+        }
+        Update: {
+          actor_user_id?: string | null
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          organization_id?: string
+          target_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'conversation_events_conversation_id_organization_id_fkey'
+            columns: ['conversation_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'conversations'
+            referencedColumns: ['id', 'organization_id']
+          },
+          {
+            foreignKeyName: 'conversation_events_organization_id_fkey'
             columns: ['organization_id']
             isOneToOne: false
             referencedRelation: 'organizations'
@@ -1845,6 +1928,7 @@ export type Database = {
           import_skipped_at: string | null
           late_cancel_forfeit: string
           organization_id: string
+          sign_team_messages: boolean
           team_send_wait_minutes: number
         }
         ComputedFields: never
@@ -1858,6 +1942,7 @@ export type Database = {
           import_skipped_at?: string | null
           late_cancel_forfeit?: string
           organization_id: string
+          sign_team_messages?: boolean
           team_send_wait_minutes?: number
         }
         Update: {
@@ -1870,6 +1955,7 @@ export type Database = {
           import_skipped_at?: string | null
           late_cancel_forfeit?: string
           organization_id?: string
+          sign_team_messages?: boolean
           team_send_wait_minutes?: number
         }
         Relationships: [
@@ -3237,6 +3323,10 @@ export type Database = {
         Returns: number
       }
       archived_patient_ids: { Args: { p_ids: string[]; p_org: string }; Returns: string[] }
+      assign_conversation: {
+        Args: { p_conversation_id: string; p_expected: string; p_org: string; p_user_id: string }
+        Returns: undefined
+      }
       auth_failure_note: { Args: { p_email_sha256: string }; Returns: boolean }
       begin_job_effect: { Args: { p_id: number }; Returns: boolean }
       bulk_update_appointments: {
@@ -3305,6 +3395,13 @@ export type Database = {
         Returns: {
           channel_id: string
           webhook_token: string
+        }[]
+      }
+      conversation_assignees: {
+        Args: { p_org: string }
+        Returns: {
+          name: string
+          user_id: string
         }[]
       }
       conversation_candidates: { Args: { p_conversation_id: string; p_org: string }; Returns: Json }
@@ -3439,6 +3536,8 @@ export type Database = {
           address: string
           address_kind: string
           ai_paused: boolean
+          ai_paused_indefinitely: boolean
+          ai_paused_until: string
           assignee_id: string
           assignee_name: string
           channel_id: string
@@ -3455,6 +3554,7 @@ export type Database = {
           status: string
           subject_patient_id: string
           unread_count: number
+          waiting_human: boolean
         }[]
       }
       inbox_counts: { Args: { p_channel_id?: string; p_org: string }; Returns: Json }
@@ -3471,6 +3571,8 @@ export type Database = {
           address: string
           address_kind: string
           ai_paused: boolean
+          ai_paused_indefinitely: boolean
+          ai_paused_until: string
           assignee_id: string
           assignee_name: string
           channel_id: string
@@ -3487,6 +3589,7 @@ export type Database = {
           status: string
           subject_patient_id: string
           unread_count: number
+          waiting_human: boolean
         }[]
       }
       inbox_thread: {
@@ -3497,10 +3600,12 @@ export type Database = {
           created_at: string
           direction: string
           error_code: string
+          event_kind: string
           id: string
           media_kind: string
           message_text: string
           status: string
+          target_name: string
           transcript: string
         }[]
       }
@@ -4085,6 +4190,7 @@ export type Database = {
         }[]
       }
       reset_ai_point_model: { Args: { p_org: string; p_point: string }; Returns: undefined }
+      resume_ai: { Args: { p_conversation_id: string; p_org: string }; Returns: undefined }
       retry_message: { Args: { p_message_id: string; p_org: string }; Returns: undefined }
       return_queue: {
         Args: {
@@ -4330,6 +4436,10 @@ export type Database = {
         Returns: undefined
       }
       set_ai_own_keys_first: { Args: { p_org: string; p_value: boolean }; Returns: undefined }
+      set_ai_pause: {
+        Args: { p_conversation_id: string; p_minutes: number; p_org: string }
+        Returns: undefined
+      }
       set_ai_point_model: {
         Args: { p_credential: string; p_model: string; p_org: string; p_point: string }
         Returns: undefined
@@ -4365,8 +4475,16 @@ export type Database = {
         Args: { p_channel_id: string; p_org: string; p_protection: Json }
         Returns: undefined
       }
+      set_channel_responsibles: {
+        Args: { p_channel_id: string; p_org: string; p_user_ids: string[] }
+        Returns: undefined
+      }
       set_channel_secret: {
         Args: { p_channel_id: string; p_ciphertext: string }
+        Returns: undefined
+      }
+      set_conversation_status: {
+        Args: { p_conversation_id: string; p_org: string; p_resume_ai?: boolean; p_status: string }
         Returns: undefined
       }
       set_conversation_subject: {
@@ -4380,6 +4498,10 @@ export type Database = {
       }
       set_patient_next_contact: {
         Args: { p_day: string; p_org: string; p_patient_id: string }
+        Returns: undefined
+      }
+      set_service_settings: {
+        Args: { p_org: string; p_sign_team_messages: boolean; p_team_send_wait_minutes: number }
         Returns: undefined
       }
       skip_import_step: { Args: { p_org: string }; Returns: undefined }
