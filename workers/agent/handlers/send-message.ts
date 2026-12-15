@@ -4,6 +4,7 @@ import { isInitiated, isRepeated, planSend, secondsUntilWindow } from '@/lib/age
 import type { ChannelDb } from '@/lib/channels/db'
 import { effectiveProtection, paceDelay, type Protection } from '@/lib/channels/pacing'
 import { sendOutbound, type SendDeps } from '@/lib/channels/send'
+import { signText } from '@/lib/channels/signature'
 import type { Address, ChannelRuntime } from '@/lib/channels/types'
 import type { QueueDb } from '@/lib/queue/claim'
 import type { JobHandler, JobResult } from '@/lib/queue/types'
@@ -21,6 +22,8 @@ export type SendContext = {
   /** Desde quando a mensagem espera (o job). */
   queuedAt: string
   teamWaitMinutes: number
+  /** Nome de quem escreveu, só quando a clínica liga a assinatura. */
+  signatureName: string | null
 }
 
 export type SendMessageDeps = SendDeps & {
@@ -111,6 +114,9 @@ export function createSendMessageHandler(
       }
 
       const bubbles = planSend(text, { ...protection, random: deps.random })
+      // Assina depois de dividir: o `*Nome*` no começo não desfaz o agrupamento de listas.
+      const signer = context.authorKind === 'user' ? context.signatureName : null
+      const outgoing = bubbles.map((b, i) => (i === 0 ? signText(signer, b.text) : b.text))
       await deps.sleep(protection.delayReadMs)
       // Daqui em diante, se o worker cair, o job não se repete.
       if (!(await deps.queue.beginEffect(job.id))) return { ok: true }
@@ -120,7 +126,7 @@ export function createSendMessageHandler(
         await adapter?.setTyping?.(runtime, to, on)?.catch(() => {})
       }
       await sendOutbound(deps.db, messageId, deps, {
-        bubbles: bubbles.map((b) => b.text),
+        bubbles: outgoing,
         async beforeBubble(runtime, to, index) {
           await typing(runtime, to, true)
           await deps.sleep(bubbles[index]?.typingMs ?? 0)

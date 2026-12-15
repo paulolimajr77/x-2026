@@ -155,9 +155,9 @@ select is(pg_temp.names(pg_temp.a(), 'no_patient'), '+351910000077,Ana Visitante
 select is(pg_temp.names(pg_temp.a(), 'all', null, pg_temp.id('d2')), 'Nuno Meu',
   'filtro por canal');
 select is(public.inbox_counts(pg_temp.a(), null),
-  '{"all": 4, "mine": 1, "unassigned": 3, "no_patient": 2}'::jsonb, 'contagens numa passada');
+  '{"all": 4, "mine": 1, "unassigned": 3, "no_patient": 2, "waiting_human": 0, "ai_paused": 0}'::jsonb, 'contagens numa passada');
 select is(public.inbox_counts(pg_temp.a(), pg_temp.id('d1')),
-  '{"all": 2, "mine": 1, "unassigned": 1, "no_patient": 1}'::jsonb, 'contagens do canal');
+  '{"all": 2, "mine": 1, "unassigned": 1, "no_patient": 1, "waiting_human": 0, "ai_paused": 0}'::jsonb, 'contagens do canal');
 
 -- Busca.
 select is(pg_temp.names(pg_temp.a(), 'all', 'ines araujo'), 'Inês Araújo', 'nome sem acento');
@@ -241,7 +241,7 @@ select is(public.reply_in_conversation(pg_temp.a(), pg_temp.id('12'), 'Olá!', '
   (select id from sent), 'mesma chave devolve a mesma mensagem');
 select results_eq(
   $$ select status, author_name, message_text from public.inbox_thread(pg_temp.a(),
-       pg_temp.id('12'), null, 50) $$,
+       pg_temp.id('12'), null, 50) where event_kind is null $$,
   $$ values ('queued', 'Rita', 'Olá!') $$,
   'uma mensagem, na fila, com o nome de quem respondeu e o texto aparado');
 reset role;

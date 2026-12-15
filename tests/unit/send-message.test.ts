@@ -38,6 +38,7 @@ const CONTEXT = {
   recentTexts: [] as string[],
   queuedAt: '2026-12-14T11:59:50Z',
   teamWaitMinutes: 30,
+  signatureName: null as string | null,
 }
 
 type Reserve = { allowed: boolean; waitSeconds: number; reason: string }
@@ -328,5 +329,45 @@ describe('canal fora do ar (mensagem da equipe)', () => {
     expect(t.db.markOutbound).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'failed', errorCode: 'channel_disabled' }),
     )
+  })
+})
+
+describe('assinatura do atendente', () => {
+  const signed = { context: { signatureName: 'rita' } }
+  const sends = (events: string[]) => events.filter((e) => e.startsWith('send:'))
+
+  it('só a primeira bolha leva o nome, e o que se grava não tem o texto', async () => {
+    const t = setup(signed)
+    await t.run()
+    expect(sends(t.events)).toEqual([
+      'send:*Rita*\nPrimeiro parágrafo da resposta.',
+      'send:Segundo parágrafo da resposta.',
+    ])
+    expect(t.db.markOutbound).toHaveBeenCalledWith({
+      messageId: ID,
+      status: 'sent',
+      externalId: 'ext-2',
+      errorCode: null,
+    })
+  })
+
+  it('cada tentativa monta de novo a partir do original: não assina duas vezes', async () => {
+    const t = setup(signed)
+    await t.run()
+    await t.run()
+    expect(sends(t.events)).toHaveLength(4)
+    expect(sends(t.events)[2]).toBe('send:*Rita*\nPrimeiro parágrafo da resposta.')
+  })
+
+  it('falha do provedor não grava a assinatura em lado nenhum', async () => {
+    const t = setup({ ...signed, failAt: 1 })
+    await t.run()
+    expect(JSON.stringify(t.db.markOutbound.mock.calls)).not.toContain('Rita')
+  })
+
+  it.each(['agent', 'automation'])('%s não assina por aqui', async (authorKind) => {
+    const t = setup({ context: { authorKind, signatureName: 'Rita' } })
+    await t.run()
+    expect(sends(t.events)[0]).toBe('send:Primeiro parágrafo da resposta.')
   })
 })
