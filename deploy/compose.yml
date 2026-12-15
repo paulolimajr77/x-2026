@@ -1,4 +1,4 @@
-# Clinic-AI em produção: Supabase enxuto (banco, Auth, REST, Realtime) + app. Sem Studio, Storage,
+# Clinic-AI em produção: Supabase enxuto (banco, Auth, REST, Realtime, Storage) + app. Sem Studio,
 # funções de borda nem pooler: o produto ainda não usa nada disso (entram junto com a tarefa que usar).
 # Tudo publica SÓ em 127.0.0.1; quem atende a internet é o nginx do host (nginx-clinicai.conf).
 # Segredos vêm do arquivo .env ao lado (gerado por gen-secrets.sh, permissão 600, nunca no git).
@@ -159,6 +159,44 @@ services:
     logging: *log
     networks: [internal]
 
+  # Guarda os arquivos do acervo de conhecimento (2.12a), no bucket privado "knowledge". SEM porta
+  # publicada e SEM rota no nginx: só o app e o worker falam com ele, pela rede interna, com a chave de
+  # serviço. Cria as próprias tabelas no schema storage na primeira subida (precisa da senha do papel
+  # supabase_storage_admin: ver README.txt). Suba-o ANTES de apply-migrations.sh (a migration cria o bucket).
+  storage:
+    image: supabase/storage-api:v1.110.0
+    container_name: clinic-ai-storage
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+      rest: { condition: service_started }
+    healthcheck:
+      test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://127.0.0.1:5000/status']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    environment:
+      ANON_KEY: ${ANON_KEY}
+      SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      AUTH_JWT_SECRET: ${JWT_SECRET}
+      DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      DB_INSTALL_ROLES: 'false'
+      POSTGREST_URL: http://rest:3000
+      STORAGE_BACKEND: file
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      # Teto de um arquivo (20 MB no acervo; o bucket também limita).
+      FILE_SIZE_LIMIT: '52428800'
+      TENANT_ID: clinic-ai
+      REGION: local
+      GLOBAL_S3_BUCKET: clinic-ai
+      ENABLE_IMAGE_TRANSFORMATION: 'false'
+    volumes:
+      - storage-data:/var/lib/storage
+    mem_limit: 256m
+    logging: *log
+    networks: [internal]
+
   app:
     build:
       context: ..
@@ -261,6 +299,7 @@ volumes:
   db-data:
   db-config:
   waha-sessions:
+  storage-data:
 
 networks:
   internal:

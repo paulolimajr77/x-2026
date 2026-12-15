@@ -86,6 +86,36 @@ REALTIME (clinic-ai-realtime, tarefa 2.4r1)
     curl -s -o /dev/null -w '%{http_code}\n' https://<dominio>/realtime/v1/websocket    (401: chegou ao Realtime, sem chave)
 - Voltar atrás: docker compose ... stop realtime (a tela continua certa, só atualiza mais devagar).
 
+STORAGE (clinic-ai-storage, tarefa 2.12a)
+- Serviço "storage" do compose.yml (supabase/storage-api): guarda os arquivos e os textos do acervo de
+  conhecimento, no bucket PRIVADO "knowledge". SEM porta publicada e SEM rota no nginx: só o app e o
+  worker falam com ele, pela rede interna (http://storage:5000), com a chave de serviço. O nginx responde 404 em
+  /storage/ (bloco novo do nginx-clinicai.conf: aplicar com cópia do atual, nginx -t e reload). Os arquivos ficam no volume storage-data.
+- Sem variável nova no .env: ele usa POSTGRES_PASSWORD, JWT_SECRET, ANON_KEY e SERVICE_ROLE_KEY.
+- O contêiner entra no banco como supabase_storage_admin, papel que a imagem do banco já cria mas SEM
+  senha. Banco de produção que já existe: definir a senha uma vez (a mesma POSTGRES_PASSWORD do .env):
+    docker exec -i clinic-ai-db psql -U supabase_admin -d postgres \
+      -c "alter role supabase_storage_admin with password '<POSTGRES_PASSWORD>'"
+  (Banco novo: db/roles.sql já faz isso na primeira subida.)
+- Publicar pela primeira vez (depois do dump e da cópia do .env), NESTA ordem:
+    0) memória: free -h (o contêiner usa perto de 80 MB, teto de 256 MB);
+    1) docker compose --env-file .env -f compose.yml pull storage
+    2) definir a senha do papel (acima);
+    3) docker compose --env-file .env -f compose.yml up -d storage
+       (na primeira subida ele cria as tabelas do schema storage; esperar ficar healthy);
+    4) ./apply-migrations.sh   (a migration 20261212001400 cria o bucket knowledge: sem o Storage ela
+       só avisa e o bucket não nasce; nesse caso suba o Storage e rode ./apply-migrations.sh de novo,
+       ou crie o bucket pela API com a chave de serviço);
+    5) o app e o worker novos só depois (a 2.12b ensina os dois a falar com o Storage).
+- Conferir:
+    docker inspect -f '{{.State.Health.Status}}' clinic-ai-storage            (healthy)
+    docker exec clinic-ai-db psql -U postgres -tAc "select id, public from storage.buckets"   (knowledge|f)
+    curl -s -o /dev/null -w '%{http_code}\n' https://<dominio>/storage/v1/bucket    (404: sem rota pública)
+- Voltar atrás: docker compose ... stop storage (o acervo continua no banco, só sem baixar arquivos).
+  Os arquivos NÃO estão no dump do banco e o backup.sh ainda não copia o volume
+  storage-data (lacuna anotada para a 2.12b): perdido o volume, o acervo continua lendo o que já foi
+  indexado, mas "Tentar de novo" falha até o material ser enviado outra vez.
+
 WHATSAPP POR QR CODE (WAHA, opcional)
 - Serviço "waha" do compose.yml, no perfil "waha": sem porta publicada, só a rede interna. O nginx
   responde 404 em /api/webhooks/waha/ (o WAHA chama o app direto, sem passar pela internet).
