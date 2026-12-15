@@ -291,6 +291,15 @@ test('encerrar devolve à IA por padrão; reabrir pede confirmação', async ({ 
   await expect(item(page, conversation)).toContainText(t.closed, { timeout: 30_000 })
   await expect(events(page).last()).toContainText('encerrou a conversa')
   expect(await state(conversation)).toMatchObject({ status: 'closed', assigned_user_id: null })
+  // Atribuir encerrada reabre: a janela pergunta antes; ao cancelar, a página segue clicável.
+  await choose(page, assignButton(page), 'Rita Colega')
+  await expect(confirmModal(page)).toContainText(c.assignTitle)
+  await page.keyboard.press('Escape')
+  await expect(confirmModal(page)).toHaveCount(0)
+  await expect
+    .poll(() => page.evaluate(() => getComputedStyle(document.body).pointerEvents))
+    .toBe('auto')
+  expect(await state(conversation)).toMatchObject({ status: 'closed', assigned_user_id: null })
   await choose(page, page.getByTestId('conversation-menu'), c.reopen)
   await accept(page, c.reopen)
   await expect(events(page).last()).toContainText('reabriu a conversa', { timeout: 30_000 })
