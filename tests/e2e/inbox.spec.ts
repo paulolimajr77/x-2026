@@ -165,6 +165,60 @@ async function reply(page: Page, text: string) {
   await box(page).press('Enter')
 }
 
+/** Espera a lista (e a conversa, se houver) assinarem o Realtime. */
+async function live(page: Page, conversation = false) {
+  const subscribed = 'data-realtime-status'
+  await expect(page.locator('main[data-realtime-status]')).toHaveAttribute(
+    subscribed,
+    'subscribed',
+    { timeout: 60_000 },
+  )
+  if (conversation)
+    await expect(page.getByTestId('conversation')).toHaveAttribute(subscribed, 'subscribed', {
+      timeout: 60_000,
+    })
+  // O servidor confirma a assinatura antes de começar a ler o banco para ela.
+  await page.waitForTimeout(1500)
+}
+
+/** `count` recados recebidos, de `from` segundos atrás em diante (um por segundo). */
+const filler = (conversation: string, from: number, count: number) =>
+  db(
+    `insert into public.messages (organization_id, conversation_id, direction, author_kind,
+       message_text, status, created_at)
+     select $1, $2, 'in', 'contact', 'Meio ' || $3::int || '.' || n, 'received',
+            now() - make_interval(secs => $3::int - n)
+       from generate_series(1, $4::int) n`,
+    [A.orgId, conversation, from, count],
+  )
+
+/** Mensagem da equipe gravada direto, há `secondsAgo` segundos. */
+async function team(conversation: string, text: string, status: string, secondsAgo: number) {
+  const [row] = await db<{ id: string }>(
+    `insert into public.messages (organization_id, conversation_id, direction, author_kind,
+       author_user_id, message_text, status, error_code, created_at)
+     values ($1, $2, 'out', 'user', $3, $4, $5::text,
+             case when $5::text = 'failed' then 'channel_offline' end,
+             now() - make_interval(secs => $6::int))
+     returning id`,
+    [A.orgId, conversation, A.userId, text, status, secondsAgo],
+  )
+  return row!.id
+}
+
+const setStatus = (id: string, status: string) =>
+  db('update public.messages set status = $2, error_code = null where id = $1', [id, status])
+
+/** Carrega o passado até a mensagem aparecer. */
+async function loadUpTo(page: Page, text: string) {
+  await expect(async () => {
+    // O botão some depois de carregar tudo.
+    const older = page.getByRole('button', { name: t.older })
+    if (await older.isVisible()) await older.click()
+    await expect(bubble(page, text)).toBeVisible({ timeout: 3000 })
+  }).toPass()
+}
+
 let maria = ''
 
 test('mensagem recebida aparece sem recarregar, com selo no menu', async ({ page }) => {
@@ -176,14 +230,11 @@ test('mensagem recebida aparece sem recarregar, com selo no menu', async ({ page
   await expect(
     page.getByTestId('sidebar-desktop').getByTestId('nav-badge-conversations'),
   ).toHaveText('1')
-  // A contagem dos 6 s começa com a tela já ligada (em desenvolvimento a 1.ª carga compila).
-  await page.waitForLoadState('networkidle')
+  // A contagem começa com a tela já ligada (em desenvolvimento a 1.ª carga compila).
+  await live(page)
   await receive(PHONE.unknown, 'Quanto custa a consulta?', 'Joana WhatsApp')
-  // 5 s entre perguntas + duas idas ao servidor. No CI (produção) vale o limite do plano; em
-  // desenvolvimento as idas passam de 1 s.
-  await expect(item(page, 'Quanto custa a consulta?')).toBeVisible({
-    timeout: process.env.CI ? 6000 : 9000,
-  })
+  // Muito antes dos 45 s da releitura de segurança: só o Realtime entrega.
+  await expect(item(page, 'Quanto custa a consulta?')).toBeVisible({ timeout: 10_000 })
   await expect(item(page, 'Quanto custa a consulta?')).toContainText(t.noPatient)
 })
 
@@ -249,8 +300,8 @@ test('número sem cadastro vira paciente pela conversa', async ({ page }) => {
   await expect(panel.locator('input[name="full_name"]')).toHaveValue('Joana WhatsApp')
   await expect(panel.locator('input[name="phone"]')).toHaveValue(PHONE.unknown)
   await panel.locator('input[name="full_name"]').fill('Joana Silva')
-  // Abrir marca como lida e isso já relê a lista: espera passar (2 voltas de 5 s), senão o nome
-  // apareceria mesmo que o cadastro não pedisse a releitura.
+  // Abrir marca como lida e isso já relê a lista: espera passar, senão o nome apareceria mesmo
+  // que o cadastro não pedisse a releitura.
   await page.waitForTimeout(12_000)
   await panel.locator('button[type="submit"]').click()
   await expect(card.getByRole('link', { name: t.card.openRecord })).toBeVisible({ timeout: 60_000 })
@@ -329,6 +380,128 @@ test('"Tentar de novo" numa mensagem antiga: o balão sai de "Não enviada"', as
   await old.getByRole('button', { name: t.retry }).click()
   await expect(old).toContainText(t.status.sent, { timeout: 60_000 })
   expect(waha.sentTexts().filter((s) => s.text === 'Recado antigo')).toHaveLength(1)
+})
+
+test('duas pessoas na mesma conversa: a resposta de uma chega à outra, na ordem', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(180_000)
+  const conversation = await receive('+351910055104', 'Olá, sou a Lia', 'Lia WhatsApp')
+  const other = await browser.newContext()
+  const viewer = await other.newPage()
+  await db(
+    `insert into public.user_profiles (user_id, full_name) values ($1, 'Ana Caixa')
+     on conflict (user_id) do update set full_name = excluded.full_name`,
+    [A.userId],
+  )
+  await login(viewer, VIEWER)
+  await open(viewer, conversation)
+  await live(viewer, true)
+  await login(page, A)
+  await open(page, conversation)
+  await live(page, true)
+  await reply(page, 'Resposta vista pelas duas')
+  const seen = bubble(viewer, 'Resposta vista pelas duas')
+  // Com o nome de quem escreveu (o evento não traz: a tela relê) e o estado do envio.
+  await expect(seen).toContainText(t.status.sent, { timeout: 20_000 })
+  await expect(seen).toContainText('Ana Caixa')
+  // Recado do paciente com a conversa aberta: aparece e fica lido sozinho.
+  await receive('+351910055104', 'Obrigada!')
+  await expect(bubble(viewer, 'Obrigada!')).toBeVisible({ timeout: 10_000 })
+  await expect(viewer.getByTestId('message').last()).toContainText('Obrigada!')
+  await expect
+    .poll(
+      async () => {
+        const [row] = await db<{ unread_count: number }>(
+          'select unread_count from public.conversations where id = $1',
+          [conversation],
+        )
+        return row!.unread_count
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(0)
+  await other.close()
+})
+
+test('mensagens antigas mudam na tela sem reabrir, e a rolagem não pula', async ({ page }) => {
+  test.setTimeout(180_000)
+  const conversation = await receive('+351910055105', 'Histórico longo', 'Nuno WhatsApp')
+  // Duas antigas com mais de uma página (50) entre elas e depois delas.
+  const first = await team(conversation, 'Primeira antiga', 'failed', 3000)
+  await filler(conversation, 2500, 55)
+  const second = await team(conversation, 'Segunda antiga', 'failed', 2000)
+  await filler(conversation, 1500, 55)
+  const delivered = await team(conversation, 'Antiga enviada', 'sent', 1000)
+  await filler(conversation, 500, 55)
+  await login(page, A)
+  await open(page, conversation)
+  await loadUpTo(page, 'Primeira antiga')
+  await live(page, true)
+  const scroller = page.getByTestId('thread-scroll')
+  await scroller.evaluate((el) => (el.scrollTop = 400))
+  // Outra pessoa repete as duas falhadas e o paciente lê a terceira.
+  await setStatus(first, 'sent')
+  await setStatus(second, 'sent')
+  await setStatus(delivered, 'delivered')
+  await expect(bubble(page, 'Primeira antiga')).toContainText(t.status.sent, { timeout: 10_000 })
+  await expect(bubble(page, 'Segunda antiga')).toContainText(t.status.sent)
+  await expect(bubble(page, 'Antiga enviada')).toContainText(t.status.delivered)
+  await setStatus(delivered, 'read')
+  await expect(bubble(page, 'Antiga enviada')).toContainText(t.status.read, { timeout: 10_000 })
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(300)
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBeLessThan(500)
+})
+
+test('sem WebSocket: ao voltar à aba a tela se acerta, sem erro', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.routeWebSocket(/\/realtime\/v1\//, (ws) => void ws.close())
+  const conversation = await receive('+351910055106', 'Antes da queda', 'Rita WhatsApp')
+  const old = await team(conversation, 'Antiga da Rita', 'sent', 3000)
+  await filler(conversation, 2000, 55)
+  await login(page, A)
+  await open(page, conversation)
+  await loadUpTo(page, 'Antiga da Rita')
+  await page.waitForLoadState('networkidle')
+  await expect(page.locator('main[data-realtime-status]')).not.toHaveAttribute(
+    'data-realtime-status',
+    'subscribed',
+  )
+  await receive('+351910055106', 'Chegou com o canal morto')
+  // Também a antiga, fora das 50 mais novas: a releitura cobre tudo o que a tela carregou.
+  await setStatus(old, 'delivered')
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(bubble(page, 'Chegou com o canal morto')).toBeVisible({ timeout: 20_000 })
+  await expect(item(page, 'Chegou com o canal morto')).toBeVisible({ timeout: 20_000 })
+  await expect(bubble(page, 'Antiga da Rita')).toContainText(t.status.delivered)
+  // Ninguém foi avisado pelo canal: a releitura conta a perda.
+  await expect(page.locator('main[data-refetch-divergences]')).not.toHaveAttribute(
+    'data-refetch-divergences',
+    '0',
+  )
+  await expect(page.getByTestId('conversation').getByRole('alert')).toHaveCount(0)
+})
+
+test('sair da caixa descarta o token do canal', async ({ page }) => {
+  test.setTimeout(120_000)
+  let asked = 0
+  page.on('request', (r) => {
+    if (r.url().includes('/api/v1/auth/realtime-token')) asked++
+  })
+  await login(page, A)
+  await page.goto('/conversas')
+  await live(page)
+  expect(asked).toBeGreaterThan(0)
+  const before = asked
+  // Navegação sem recarregar: a memória da página é a mesma.
+  const menu = page.getByTestId('sidebar-desktop')
+  await menu.getByRole('link', { name: pt.nav.home, exact: true }).click()
+  await expect(page.locator('main[data-realtime-status]')).toHaveCount(0)
+  await menu.getByRole('link', { name: pt.nav.conversations }).click()
+  await live(page)
+  // Sem descartar, o token de 1 h da pessoa anterior serviria ao próximo que entrasse nesta aba.
+  expect(asked).toBeGreaterThan(before)
 })
 
 async function switchToB(context: BrowserContext) {

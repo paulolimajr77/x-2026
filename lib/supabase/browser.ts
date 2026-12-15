@@ -23,6 +23,12 @@ export function resetRealtimeAuthentication(): void {
   inFlight = null
 }
 
+/** Sair da caixa ou trocar de clínica: o SDK guarda o último token, então os canais caem junto. */
+export function closeRealtime(): void {
+  resetRealtimeAuthentication()
+  void client?.removeAllChannels()
+}
+
 async function fetchToken(epoch: number): Promise<string | null> {
   try {
     const res = await fetch('/api/v1/auth/realtime-token', { credentials: 'include' })

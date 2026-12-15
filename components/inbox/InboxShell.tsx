@@ -1,12 +1,15 @@
 'use client'
-// Caixa de entrada: a lista fica de pé enquanto a conversa muda (layout da rota). A cada 5 s
-// pergunta o que mudou; havendo novidade, relê a lista e a conversa aberta.
+// Caixa de entrada: a lista fica de pé enquanto a conversa muda (layout da rota). O que muda chega
+// pelo Realtime; o que o evento não responde é relido do servidor, e a cada 45 s há uma conferência.
 import { useRouter, useSelectedLayoutSegment } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
+import { useConversationsRealtime } from '@/hooks/inbox/useConversationsRealtime'
+import { useReloader } from '@/hooks/inbox/useReloader'
 import { loadInbox, pollInbox } from '@/lib/inbox/actions'
 import { loadPages } from '@/lib/inbox/merge'
+import { applyConversationEvent } from '@/lib/inbox/realtime-list'
 import {
   INBOX_PAGE,
   type InboxChannel,
@@ -14,13 +17,19 @@ import {
   type InboxQuery,
   type InboxRow,
 } from '@/lib/inbox/types'
+import { closeRealtime } from '@/lib/supabase/browser'
 import { cn } from '@/lib/utils'
 import { ConversationList } from './ConversationList'
 
-const POLL_MS = 5000
 const SEARCH_MS = 300
+// Selo do menu e cabeçalho são desenhados no servidor: uma releitura por rajada.
+const SERVER_REFRESH_MS = 10_000
 // A pergunta seguinte recua um pouco: o que foi gravado durante a anterior não se perde.
 const OVERLAP_MS = 10_000
+
+/** O que caracteriza a lista: mudou sem o canal avisar, o canal perdeu. */
+const signature = (rows: InboxRow[]) =>
+  `${rows.length}:${rows.reduce((max, r) => (r.last_message_at > max ? r.last_message_at : max), '')}`
 
 const ReloadList = createContext<() => void>(() => {})
 
@@ -57,10 +66,10 @@ export function InboxShell({
   const since = useRef(new Date(Date.parse(loadedAt) - OVERLAP_MS).toISOString())
   const seen = useRef(new Map<string, string>())
 
-  // Quantas linhas a tela mostra: a releitura cobre todas, para nenhuma sumir.
-  const shown = useRef(rows.length)
+  // As linhas na tela, para o evento e a releitura lerem sem esperar o próximo desenho.
+  const rowsRef = useRef(rows)
   useEffect(() => {
-    shown.current = rows.length
+    rowsRef.current = rows
   }, [rows])
 
   /** `keep` = linhas a reler (0 = filtro novo, só a 1ª página). false = tente de novo depois. */
@@ -89,17 +98,13 @@ export function InboxShell({
         return false
       }
       setError(null)
+      rowsRef.current = res.rows
       setRows(res.rows)
       setMore(res.more)
       setCounts(latest)
       return true
     },
     [clinic],
-  )
-
-  const reloadShown = useCallback(
-    () => void reload(Math.max(shown.current, 1)).catch(() => setError('generic')),
-    [reload],
   )
 
   const typed = useRef(false)
@@ -111,32 +116,45 @@ export function InboxShell({
     return () => clearTimeout(timer)
   }, [query, reload])
 
-  useEffect(() => {
-    let busy = false
-    const tick = async () => {
-      if (busy || document.hidden) return
-      busy = true
-      try {
-        const res = await pollInbox(clinic, since.current)
-        if (!res.ok) return setError(res.error)
-        setError(null)
-        const news = res.changed.filter((c) => seen.current.get(c.id) !== c.at)
-        // Só dá por vista a novidade depois de relida: falhou, a próxima volta a traz de novo.
-        if (news.length > 0) {
-          if (!(await reload(Math.max(shown.current, 1)))) return
-          router.refresh()
-        }
-        for (const c of res.changed) seen.current.set(c.id, c.at)
-        since.current = new Date(Date.parse(res.serverNow) - OVERLAP_MS).toISOString()
-      } catch {
-        // Rede fora: a próxima volta tenta de novo.
-      } finally {
-        busy = false
+  const server = useReloader(async () => router.refresh(), SERVER_REFRESH_MS)
+  const live = useConversationsRealtime(clinic, {
+    apply: (payload) => {
+      const next = applyConversationEvent(rowsRef.current, queryRef.current, payload)
+      if (!next) return false
+      rowsRef.current = next
+      setRows(next)
+      return true
+    },
+    // A releitura cobre todas as linhas que a tela mostra, para nenhuma sumir.
+    reload: () =>
+      reload(Math.max(rowsRef.current.length, 1)).catch(() => {
+        setError('generic')
+        return false
+      }),
+    check: async (reread) => {
+      const res = await pollInbox(clinic, since.current)
+      if (!res.ok) {
+        setError(res.error)
+        return { changed: false, failed: true }
       }
-    }
-    const timer = setInterval(() => void tick(), POLL_MS)
-    return () => clearInterval(timer)
-  }, [clinic, reload, router])
+      setError(null)
+      const before = signature(rowsRef.current)
+      const news = res.changed.filter((c) => seen.current.get(c.id) !== c.at)
+      // Só dá por vista a novidade depois de relida: falhou, a próxima volta a traz de novo.
+      if (news.length > 0) {
+        if (!(await reread())) return { changed: false, failed: true }
+        router.refresh()
+      }
+      for (const c of res.changed) seen.current.set(c.id, c.at)
+      since.current = new Date(Date.parse(res.serverNow) - OVERLAP_MS).toISOString()
+      return { changed: signature(rowsRef.current) !== before, failed: false }
+    },
+    onEvent: server.request,
+  })
+  const { reload: reread } = live
+  const reloadShown = useCallback(() => void reread(), [reread])
+  // Depois do canal: ao sair ou trocar de clínica, o token guardado não serve ao próximo.
+  useEffect(() => () => closeRealtime(), [clinic])
 
   const loadMore = async () => {
     const mine = version.current
@@ -155,7 +173,11 @@ export function InboxShell({
   }
 
   return (
-    <main className="relative min-h-[480px] min-w-0 flex-1">
+    <main
+      className="relative min-h-[480px] min-w-0 flex-1"
+      data-realtime-status={live.status}
+      data-refetch-divergences={live.divergences}
+    >
       <div className="absolute inset-0 flex">
         <div
           className={cn(

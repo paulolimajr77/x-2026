@@ -125,4 +125,20 @@ describe('noRetryReason', () => {
     expect(noRetryReason('provider_error', null)).toBeNull()
     expect(noRetryReason('send_failed', 'a\n\nb')).toBeNull()
   })
+
+  it('o fio pagina pela criação da mensagem, não pela última da conversa', async () => {
+    const all = [3, 2, 1].map((n) => ({ id: `m${n}`, created_at: `2026-12-14T10:0${n}:00+00:00` }))
+    const cursors: (string | null)[] = []
+    const res = await loadPages(
+      async (before) => {
+        cursors.push(before)
+        return all.filter((m) => !before || m.created_at < before).slice(0, 2)
+      },
+      3,
+      2,
+      (m) => m.created_at,
+    )
+    expect(res?.rows.map((m) => m.id)).toEqual(['m3', 'm2', 'm1'])
+    expect(cursors).toEqual([null, all[1]!.created_at])
+  })
 })
