@@ -63,6 +63,43 @@ describe('createKbIndexHandler', () => {
     expect(markSource).not.toHaveBeenCalled()
   })
 
+  it('na última tentativa o material vira falha (retries_exhausted) em vez de ficar preso', async () => {
+    const { d, markSource } = deps({
+      loadSource: vi.fn(async () => {
+        throw new Error('banco caiu')
+      }),
+    })
+    const handler = createKbIndexHandler(d)
+    const base = { id: 1, organizationId: ORG, payload: { source_id: SRC } }
+    expect(await handler.run({ ...base, attempts: 4 })).toMatchObject({ ok: false })
+    expect(markSource).not.toHaveBeenCalled()
+    expect(await handler.run({ ...base, attempts: 5 })).toEqual({ ok: true })
+    expect(markSource).toHaveBeenCalledWith(ORG, SRC, 'failed', 'retries_exhausted')
+  })
+
+  it('na última tentativa com o provedor fora do ar (retry) também marca falha', async () => {
+    const { d, markSource } = deps({ loadSource: vi.fn(async () => null) })
+    d.download = vi.fn(async () => ({ ok: false as const, error: 'storage_unavailable' as const }))
+    d.db.loadSource = vi.fn(async () => ({
+      id: SRC,
+      organizationId: ORG,
+      status: 'pending' as const,
+      archived: false,
+      blobPath: `${ORG}/22222222-2222-4222-8222-222222222222.md`,
+      fileExt: 'md',
+      contentHash: null,
+      activeVersionId: null,
+    }))
+    const handler = createKbIndexHandler(d)
+    const base = { id: 1, organizationId: ORG, payload: { source_id: SRC } }
+    expect(await handler.run({ ...base, attempts: 2 })).toMatchObject({
+      ok: false,
+      retryInSeconds: 300,
+    })
+    expect(await handler.run({ ...base, attempts: 5 })).toEqual({ ok: true })
+    expect(markSource).toHaveBeenCalledWith(ORG, SRC, 'failed', 'retries_exhausted')
+  })
+
   it('Storage fora do ar: o job volta para a fila sem marcar o material como falho', async () => {
     const { d, markSource } = deps({
       loadSource: vi.fn(async () => ({

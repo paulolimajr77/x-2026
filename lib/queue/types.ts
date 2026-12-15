@@ -17,5 +17,11 @@ export type JobHandler<P = unknown> = {
   kind: string
   /** `strictObject`: campo a mais (ex.: organization_id) recusa o job. */
   payload: z.ZodType<P>
-  run(job: { id: number; organizationId: string; payload: P }): Promise<JobResult>
+  /** `attempts`: com que tentativa o job roda (1 a `max_attempts`); o handler que não pode morrer calado usa. */
+  run(job: {
+    id: number
+    organizationId: string
+    payload: P
+    attempts?: number
+  }): Promise<JobResult>
 }

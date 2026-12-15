@@ -38,7 +38,12 @@ describe('runJob', () => {
     const queue = queueOf()
     const handler = handlerOf()
     await runJob(job(1), [handler], queue)
-    expect(handler.run).toHaveBeenCalledWith({ id: 1, organizationId: 'org-a', payload: { n: 1 } })
+    expect(handler.run).toHaveBeenCalledWith({
+      id: 1,
+      organizationId: 'org-a',
+      payload: { n: 1 },
+      attempts: 1,
+    })
     expect(queue.complete).toHaveBeenCalledWith(1)
     expect(queue.fail).not.toHaveBeenCalled()
   })

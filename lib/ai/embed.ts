@@ -62,6 +62,7 @@ export async function embedTexts(
 
   let contractBroken = false
   const run = async (step: ModelStep, signal: AbortSignal): Promise<Attempt<number[][]>> => {
+    contractBroken = false // vale o último degrau tentado, não um anterior
     const steps: StepUsage[] = []
     try {
       const result = await embedMany({
