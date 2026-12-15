@@ -4,7 +4,7 @@
 -- Cobre cada recusa de permissão e de outra clínica. Tudo em begin/rollback; now() é o mesmo do
 -- começo ao fim, por isso os horários de pausa são comparados com igualdade.
 begin;
-select plan(96);
+select plan(97);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6110000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-611-a', 'PT', 'EUR', 'pt-PT',
@@ -428,6 +428,15 @@ select pg_temp.act_as('01');
 select public.assign_conversation(pg_temp.a(), pg_temp.id('13'), null,
   (select c.assignee_id from public.inbox_conversation(pg_temp.a(), pg_temp.id('13')) c));
 select is(pg_temp.ev('13'), 'reopened,released', 'gesto que reabre grava a reabertura');
+
+-- Responder a uma encerrada também a reabre.
+reset role;
+update public.conversations set status = 'closed' where id = pg_temp.id('13');
+delete from public.conversation_events where conversation_id = pg_temp.id('13');
+set local role authenticated;
+select pg_temp.act_as('01');
+select public.reply_in_conversation(pg_temp.a(), pg_temp.id('13'), 'oi', 'k-reabre');
+select is(pg_temp.ev('13'), 'reopened', 'responder a encerrada grava a reabertura');
 
 select * from finish();
 rollback;

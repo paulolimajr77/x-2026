@@ -376,6 +376,7 @@ declare
   v_text text := regexp_replace(coalesce(p_text, ''), '^\s+|\s+$', '', 'g');
   v_channel_status text;
   v_assignee uuid;
+  v_status text;
   -- Prefixo por pessoa: a chave da tela não esbarra na de outra pessoa nem na da IA.
   v_key text := 'ui:' || auth.uid() || ':' || p_idempotency_key;
   v_id uuid;
@@ -392,7 +393,7 @@ begin
     raise exception using errcode = '22023', message = 'invalid_key';
   end if;
   -- A trava da conversa serializa dois envios com a mesma chave.
-  select c.status, v.assigned_user_id into v_channel_status, v_assignee
+  select c.status, v.assigned_user_id, v.status into v_channel_status, v_assignee, v_status
     from public.conversations v
     join public.channels c on c.id = v.channel_id and c.organization_id = v.organization_id
    where v.id = p_conversation_id and v.organization_id = p_org
@@ -427,6 +428,9 @@ begin
            when coalesce(v_assignee = auth.uid(), false) or v.ai_paused_indefinitely then null
            else greatest(v.ai_paused_until, now() + interval '5 minutes') end
    where v.id = p_conversation_id and v.organization_id = p_org;
+  if v_status = 'closed' then
+    perform app.add_conversation_event(p_org, p_conversation_id, 'reopened');
+  end if;
   perform app.log_event(p_org, 'message_sent', 'message', v_id::text, null,
                         jsonb_build_object('conversation_id', p_conversation_id));
   return v_id;

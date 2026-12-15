@@ -46,7 +46,7 @@ select is_empty(
   'public não tem materialized view nem foreign table'
 );
 
--- conversation_events e channel_responsibles (2.4b): isolamento, permissão e travas no 611.
+-- conversation_events e channel_responsibles (2.4b): isolamento, permissão, travas e eventos no 611.
 -- 4. As tabelas desta tarefa existem (os testes acima não passam "por vazio"). Os agentes de IA
 --    (ai_agents, ai_agent_versions, ai_agent_version_channels) entraram na 2.9 (isolamento e permissão: 560_ai_agents, com o rascunho vigente único).
 select tables_are(

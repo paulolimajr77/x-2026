@@ -241,7 +241,7 @@ select is(public.reply_in_conversation(pg_temp.a(), pg_temp.id('12'), 'Olá!', '
   (select id from sent), 'mesma chave devolve a mesma mensagem');
 select results_eq(
   $$ select status, author_name, message_text from public.inbox_thread(pg_temp.a(),
-       pg_temp.id('12'), null, 50) $$,
+       pg_temp.id('12'), null, 50) where event_kind is null $$,
   $$ values ('queued', 'Rita', 'Olá!') $$,
   'uma mensagem, na fila, com o nome de quem respondeu e o texto aparado');
 reset role;
