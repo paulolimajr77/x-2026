@@ -1,6 +1,6 @@
 // SÓ SERVIDOR. Leitura do arquivo de um material no Storage privado (bucket `knowledge`), por fetch
 // direto: o serviço fala HTTP simples e a chave de serviço do app já existe no worker, então não
-// entra dependência nova. Envio e exclusão do arquivo ficam para a 2.12c (a tela).
+// entra dependência nova. Leitura (worker e app), envio e exclusão (rota de envio da tela, 2.12c).
 import 'server-only'
 
 export const MAX_FILE_BYTES = 20 * 1024 * 1024
@@ -52,5 +52,76 @@ export async function downloadKnowledgeFile(
     return { ok: true, bytes }
   } catch {
     return { ok: false, error: 'storage_unavailable' }
+  }
+}
+
+type Deps = { fetchImpl?: typeof fetch; env?: Record<string, string | undefined> }
+
+/** O tipo vai pela extensão, nunca pelo que o navegador disse: o bucket só aceita esta lista. */
+const MIME_BY_EXT = {
+  pdf: 'application/pdf',
+  md: 'text/markdown',
+  csv: 'text/csv',
+  txt: 'text/plain',
+} as const
+
+function storageTarget(organizationId: string, path: string, deps: Deps) {
+  if (!isOwnPath(organizationId, path)) return 'bad_path' as const
+  const env = deps.env ?? process.env
+  const base = env.STORAGE_URL?.replace(/\/+$/, '')
+  const key = env.SUPABASE_SERVICE_ROLE_KEY
+  if (!base || !key) return 'storage_unavailable' as const
+  return { url: `${base}/object/${BUCKET}/${path}`, key }
+}
+
+export type UploadResult = { ok: true } | { ok: false; error: 'bad_path' | 'storage_unavailable' }
+
+/** Grava o arquivo no caminho `<clínica>/<uuid>.<ext>`; nunca sobrescreve (`x-upsert: false`). */
+export async function uploadKnowledgeFile(
+  organizationId: string,
+  path: string,
+  bytes: Uint8Array,
+  ext: keyof typeof MIME_BY_EXT,
+  deps: Deps = {},
+): Promise<UploadResult> {
+  const target = storageTarget(organizationId, path, deps)
+  if (typeof target === 'string') return { ok: false, error: target }
+  try {
+    const response = await (deps.fetchImpl ?? fetch)(target.url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${target.key}`,
+        apikey: target.key,
+        'content-type': MIME_BY_EXT[ext],
+        'x-upsert': 'false',
+      },
+      body: bytes as BodyInit,
+      redirect: 'error',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    return response.ok ? { ok: true } : { ok: false, error: 'storage_unavailable' }
+  } catch {
+    return { ok: false, error: 'storage_unavailable' }
+  }
+}
+
+/** Apaga o arquivo; o que já não existe conta como apagado. `false` = ficou órfão (a rota registra). */
+export async function deleteKnowledgeFile(
+  organizationId: string,
+  path: string,
+  deps: Deps = {},
+): Promise<boolean> {
+  const target = storageTarget(organizationId, path, deps)
+  if (typeof target === 'string') return false
+  try {
+    const response = await (deps.fetchImpl ?? fetch)(target.url, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${target.key}`, apikey: target.key },
+      redirect: 'error',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    return response.ok || response.status === 404 || response.status === 400
+  } catch {
+    return false
   }
 }
