@@ -611,6 +611,7 @@ reset role;
 select is(pg_temp.val($$ select concat_ws('|', charge_on_booking, register_dependent) from public.ai_agent_versions
     where id = pg_temp.vid(pg_temp.a(), 'Volta', 7) $$), 't|f', 'a v7 no ar: cobrança ligada, dependente desligado (voltou para a v5)');
 -- Rascunho clonado com a chave ligada não vira caminho de volta depois que o administrador republica versão sem ela.
+set local role authenticated;
 select pg_temp.act_as('01');
 select is(pg_temp.ready('Volta2', 2), 'ok / ok / ok', 'preparação: Volta2 no ar');
 select is(pg_temp.key(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Volta2'), 'charge_on_booking', true), 'ok', 'admin liga (v2 rascunho)');
