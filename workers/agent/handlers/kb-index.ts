@@ -9,6 +9,8 @@ const payload = z.strictObject({ source_id: z.uuid() })
 
 // A fila desiste na 5.ª tentativa (`max_attempts` padrão) e só avisa quem sabe: o material não pode
 // ficar para sempre em "indexando" ou "pendente", então a última tentativa marca falha.
+// shortcut: não cobre a 5.ª tentativa que morre por trava vencida (o reaper mata sem o handler) nem
+// muda se o `max_attempts` mudar; upgrade: passar `maxAttempts` no contexto e varrer materiais presos.
 const LAST_ATTEMPT = 5
 
 export function createKbIndexHandler(deps: IndexerDeps): JobHandler<z.infer<typeof payload>> {

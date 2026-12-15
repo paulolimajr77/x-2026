@@ -77,6 +77,24 @@ describe('createKbIndexHandler', () => {
     expect(markSource).toHaveBeenCalledWith(ORG, SRC, 'failed', 'retries_exhausted')
   })
 
+  it('na última tentativa, se marcar a falha também falhar, o job falha (não finge sucesso)', async () => {
+    const { d } = deps({
+      loadSource: vi.fn(async () => {
+        throw new Error('banco caiu')
+      }),
+      markSource: vi.fn(async () => {
+        throw new Error('banco caiu de novo')
+      }),
+    })
+    const result = await createKbIndexHandler(d).run({
+      id: 1,
+      organizationId: ORG,
+      payload: { source_id: SRC },
+      attempts: 5,
+    })
+    expect(result).toMatchObject({ ok: false, error: 'worker_error' })
+  })
+
   it('na última tentativa com o provedor fora do ar (retry) também marca falha', async () => {
     const { d, markSource } = deps({ loadSource: vi.fn(async () => null) })
     d.download = vi.fn(async () => ({ ok: false as const, error: 'storage_unavailable' as const }))
