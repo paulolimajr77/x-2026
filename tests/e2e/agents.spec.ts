@@ -368,7 +368,13 @@ test('só com agents_view: vê lista e página, sem botões de mudar', async ({ 
   await expect(instructions(page)).toBeDisabled()
   await expect(page.getByLabel('Nome com que se apresenta')).toBeDisabled()
   // Sem permissão de canais, os números continuam à vista (nome e escolha da versão).
-  await expect(page.getByRole('checkbox', { name: new RegExp(CHANNEL) })).toBeChecked()
+  // Agente criado por SQL abre no Completo (interruptor); no Simples é caixa. O número está à vista
+  // nos dois, ligado e sem poder mudar.
+  const channelControl = page
+    .getByRole('checkbox', { name: new RegExp(CHANNEL) })
+    .or(page.getByRole('switch', { name: new RegExp(CHANNEL) }))
+  await expect(channelControl).toBeChecked()
+  await expect(channelControl).toBeDisabled()
   for (const name of ['Publicar', 'Pausar', 'Guardar rascunho', 'Descartar alterações']) {
     await expect(button(page, name), name).toHaveCount(0)
   }
