@@ -229,6 +229,27 @@ export async function resumeAi(
   })
 }
 
+/** Marca ou desmarca o contato da conversa como interno (a IA nunca responde a ele). */
+export async function setContactInternal(
+  renderedOrgId: string,
+  conversationId: string,
+  on: boolean,
+): Promise<InboxResult> {
+  const input = z
+    .object({ conversationId: id, on: z.boolean('generic') })
+    .safeParse({ conversationId, on })
+  return asClinic(renderedOrgId, REPLY, input, async (data, db, org) => {
+    check(
+      await db.rpc('set_contact_internal', {
+        p_org: org.id,
+        p_conversation: data.conversationId,
+        p_on: data.on,
+      }),
+    )
+    return {}
+  })
+}
+
 export async function setConversationStatus(
   renderedOrgId: string,
   conversationId: string,

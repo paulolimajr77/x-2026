@@ -32,7 +32,9 @@ export function applyConversationEvent(
     // Muda o que o servidor deriva da pausa e do pedido de pessoa (selos, filtros e contagens).
     next.ai_paused_indefinitely !== old.ai_paused_indefinitely ||
     !sameInstant(next.ai_paused_until as string | null, old.ai_paused_until) ||
-    !sameInstant(next.handoff_at as string | null, old.handoff_at)
+    !sameInstant(next.handoff_at as string | null, old.handoff_at) ||
+    // Contato interno marcado ou desmarcado (a marca mora no contato; a conversa só leva o carimbo).
+    !sameInstant(next.internal_changed_at as string | null, old.internal_changed_at)
   )
     return null
   const merged: InboxRow = {
@@ -52,6 +54,7 @@ export function rowCommandChanged(row: InboxRow, payload: unknown): boolean {
     next.status !== row.status ||
     next.ai_paused_indefinitely !== row.ai_paused_indefinitely ||
     !sameInstant(next.ai_paused_until as string | null, row.ai_paused_until) ||
-    !sameInstant(next.handoff_at as string | null, row.handoff_at)
+    !sameInstant(next.handoff_at as string | null, row.handoff_at) ||
+    !sameInstant(next.internal_changed_at as string | null, row.internal_changed_at)
   )
 }

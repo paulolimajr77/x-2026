@@ -109,6 +109,10 @@ describe('guardar rascunho: base de conhecimento', () => {
     systemPrompt: 'Responde com simpatia.',
     model: null,
     channelIds: [],
+    knowledgeSourceIds: [],
+    toolIds: ['handoff_to_human', 'send_message'],
+    triggerConfig: {},
+    settings: {},
   }
   const saved = { data: [{ version_id: ID, version_number: 2 }], error: null }
 
@@ -130,9 +134,67 @@ describe('guardar rascunho: base de conhecimento', () => {
   )
 
   it('sem o campo ou com valor fora da lista, recusa sem chamar o banco', async () => {
-    for (const bad of [values, { ...values, knowledgeScope: 'tudo' }]) {
+    const without: Record<string, unknown> = { ...values }
+    for (const bad of [without, { ...values, knowledgeScope: 'tudo' }]) {
       expect((await actions.saveAgentDraft(ORG, ID, null, bad, null)).ok).toBe(false)
     }
+    expect(spies.rpc).not.toHaveBeenCalled()
+  })
+})
+
+describe('prioridade e chaves da clínica', () => {
+  it('prioridade vai ao banco e fora de 0 a 1000 recusa sem chamar', async () => {
+    spies.rpc.mockResolvedValue({ data: null, error: null })
+    expect((await actions.setAgentPriority(ORG, ID, 5)).ok).toBe(true)
+    expect(spies.rpc).toHaveBeenCalledWith('set_ai_agent_priority', {
+      p_org: ORG,
+      p_agent: ID,
+      p_priority: 5,
+    })
+    spies.rpc.mockClear()
+    for (const bad of [-1, 1001, 1.5, 'x', null]) {
+      const result = await actions.setAgentPriority(ORG, ID, bad)
+      expect(result.error, String(bad)).toBe('invalidPriority')
+    }
+    expect(spies.rpc).not.toHaveBeenCalled()
+  })
+
+  it('chave: só as duas conhecidas, com liga/desliga booleano', async () => {
+    spies.rpc.mockResolvedValue({ data: null, error: null })
+    expect((await actions.setAgentClinicKey(ORG, ID, 'charge_on_booking', true)).ok).toBe(true)
+    expect(spies.rpc).toHaveBeenCalledWith('set_agent_clinic_key', {
+      p_org: ORG,
+      p_agent: ID,
+      p_key: 'charge_on_booking',
+      p_on: true,
+    })
+    spies.rpc.mockClear()
+    expect((await actions.setAgentClinicKey(ORG, ID, 'outra', true)).ok).toBe(false)
+    expect(
+      (await actions.setAgentClinicKey(ORG, ID, 'register_dependent', 'sim' as never)).ok,
+    ).toBe(false)
+    expect(spies.rpc).not.toHaveBeenCalled()
+  })
+
+  it('o campo que falhou volta para a tela rolar até ele', async () => {
+    const result = await actions.saveAgentDraft(
+      ORG,
+      ID,
+      null,
+      {
+        displayName: 'Sofia',
+        systemPrompt: 'curto',
+        model: null,
+        channelIds: [],
+        knowledgeScope: 'off',
+        knowledgeSourceIds: [],
+        toolIds: ['handoff_to_human', 'send_message'],
+        triggerConfig: {},
+        settings: {},
+      },
+      null,
+    )
+    expect(result.field).toBe('systemPrompt')
     expect(spies.rpc).not.toHaveBeenCalled()
   })
 })

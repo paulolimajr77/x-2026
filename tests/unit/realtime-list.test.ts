@@ -52,6 +52,7 @@ describe('evento na lista', () => {
     ['pausa com prazo', { ai_paused_until: '2999-01-01T00:00:00+00:00' }],
     ['pausa que acaba', { ai_paused_until: '2000-01-01T00:00:00+00:00' }],
     ['pediu uma pessoa', { handoff_at: '2026-12-14T09:00:00+00:00' }],
+    ['contato marcado como interno', { internal_changed_at: '2026-12-15T10:00:00+00:00' }],
   ])('pausa da IA muda o que o servidor deriva: %s relê', (_, over) => {
     expect(applyConversationEvent([line], ALL, update(over))).toBeNull()
   })

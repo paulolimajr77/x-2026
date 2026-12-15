@@ -7,6 +7,10 @@ const draft = {
   model: null,
   channelIds: [],
   knowledgeScope: 'off',
+  knowledgeSourceIds: [],
+  toolIds: ['handoff_to_human', 'send_message'],
+  triggerConfig: {},
+  settings: {},
 }
 
 describe('rascunho do agente', () => {
@@ -47,5 +51,35 @@ describe('publishErrorKey', () => {
     expect(publishErrorKey({ message: 'channel_session_offline' })).toBe('channelOffline')
     expect(publishErrorKey({ code: '42501', message: 'x' })).toBe('forbidden')
     expect(publishErrorKey({ message: 'boom' })).toBeNull()
+  })
+})
+
+describe('rascunho completo: ajustes e gatilho', () => {
+  const ok = (over: object) => agentDraftSchema.safeParse({ ...draft, ...over }).success
+  const settings = (over: object) => ({ settings: over })
+
+  it('faixas dos números', () => {
+    expect(ok(settings({ cost_budget_micros: 500_000 }))).toBe(true)
+    expect(ok(settings({ cost_budget_micros: 0 }))).toBe(false)
+    expect(ok(settings({ cost_budget_micros: '' }))).toBe(false)
+    expect(ok(settings({ history_message_window: 201 }))).toBe(false)
+    expect(ok(settings({ history_token_window: 50_001 }))).toBe(false)
+  })
+
+  it('palavras-chave: até 20, cada uma de 1 a 60', () => {
+    expect(ok(settings({ handoff_keywords: Array(20).fill('dor') }))).toBe(true)
+    expect(ok(settings({ handoff_keywords: Array(21).fill('dor') }))).toBe(false)
+    expect(ok(settings({ handoff_keywords: ['a'.repeat(61)] }))).toBe(false)
+    expect(ok(settings({ handoff_keywords: [''] }))).toBe(false)
+  })
+
+  it('ferramenta desconhecida é recusada', () => {
+    expect(ok({ toolIds: ['handoff_to_human', 'apagar_prontuario'] })).toBe(false)
+  })
+
+  it('origens de exclusão aceitam ids; texto solto não', () => {
+    const id = '2f3b6f0a-6d3e-4f57-9b0a-2b7f1d7f9a11'
+    expect(ok({ triggerConfig: { exclude_origin_channel_ids: [id] } })).toBe(true)
+    expect(ok({ triggerConfig: { exclude_origin_channel_ids: ['x'] } })).toBe(false)
   })
 })

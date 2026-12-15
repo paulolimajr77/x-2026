@@ -30,6 +30,7 @@ import {
   assignConversation,
   pauseAi,
   resumeAi,
+  setContactInternal,
   setConversationStatus,
   type InboxResult,
 } from '@/lib/inbox/actions'
@@ -66,7 +67,7 @@ export function ConversationHeader({
   const clinic = useRenderedClinic()
   const router = useRouter()
   const [pending, startTransition] = useTransition()
-  const [confirm, setConfirm] = useState<'close' | 'reopen' | 'assign' | null>(null)
+  const [confirm, setConfirm] = useState<'close' | 'reopen' | 'assign' | 'internal' | null>(null)
   /** Quem vai receber a conversa encerrada, depois do "sim". */
   const [pick, setPick] = useState('')
   const [resumeOnClose, setResumeOnClose] = useState(true)
@@ -88,6 +89,13 @@ export function ConversationHeader({
     act(() => assignConversation(clinic, row.id, userId, row.assignee_id))
   const pause = (minutes: 30 | 120 | null) => act(() => pauseAi(clinic, row.id, minutes))
   const resume = () => act(() => resumeAi(clinic, row.id))
+  const internal = row.is_internal
+  const chipKey =
+    command.who === 'internal'
+      ? 'control.chipInternal'
+      : command.aiActive
+        ? 'control.chipActive'
+        : 'control.chipPaused'
 
   const aiItems = [
     ...(command.canPauseTimed
@@ -120,11 +128,23 @@ export function ConversationHeader({
       className={cn(command.aiActive && 'border-transparent bg-ai-soft text-ai-ink')}
     >
       <Sparkles aria-hidden="true" />
-      {t(command.aiActive ? 'control.chipActive' : 'control.chipPaused')}
+      {t(chipKey)}
       {canReply ? <ChevronDown aria-hidden="true" /> : null}
     </Button>
   )
 
+  // Marcar o contato como interno (equipe, fornecedor): a IA nunca responde a ele.
+  const internalItem: MoreMenuItem[] =
+    canReply && ai
+      ? [
+          {
+            key: 'internal',
+            label: internal ? t('control.internalOff') : t('control.internalOn'),
+            description: internal ? t('control.internalOffHint') : t('control.internalOnHint'),
+            onSelect: () => setConfirm('internal'),
+          },
+        ]
+      : []
   const more: MoreMenuItem[] = !canReply
     ? []
     : closed
@@ -162,6 +182,17 @@ export function ConversationHeader({
               {t('control.take')}
             </Button>
           ) : null}
+        </div>
+      )
+    }
+    if (command.who === 'internal') {
+      return (
+        <div
+          className="flex flex-wrap items-center gap-2 border-b bg-muted px-4 py-2 text-sm"
+          data-testid="internal-strip"
+        >
+          <Sparkles aria-hidden="true" className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1 break-words">{t('control.internalStrip')}</span>
         </div>
       )
     }
@@ -268,10 +299,10 @@ export function ConversationHeader({
                 className="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-semibold"
               >
                 <Sparkles aria-hidden="true" className="size-4" />
-                {t(command.aiActive ? 'control.chipActive' : 'control.chipPaused')}
+                {t(chipKey)}
               </span>
             )}
-            <MoreMenu items={more} testId="conversation-menu" />
+            <MoreMenu items={[...more, ...internalItem]} testId="conversation-menu" />
           </div>
         ) : null}
         <Button
@@ -289,9 +320,24 @@ export function ConversationHeader({
       {strip()}
       {confirm ? (
         <ConfirmDialog
-          title={t(`control.${confirm}Title`)}
-          description={t(`control.${confirm}Text`, { name: row.shown_name })}
-          confirmLabel={t(confirm === 'assign' ? 'control.assignReopen' : `control.${confirm}`)}
+          title={t(confirm === 'internal' ? 'control.internalTitle' : `control.${confirm}Title`)}
+          description={t(
+            confirm === 'internal'
+              ? internal
+                ? 'control.internalOffText'
+                : 'control.internalOnText'
+              : `control.${confirm}Text`,
+            { name: row.shown_name },
+          )}
+          confirmLabel={t(
+            confirm === 'assign'
+              ? 'control.assignReopen'
+              : confirm === 'internal'
+                ? internal
+                  ? 'control.internalOff'
+                  : 'control.internalOn'
+                : `control.${confirm}`,
+          )}
           pending={pending}
           onClose={() => setConfirm(null)}
           onConfirm={() => {
@@ -299,6 +345,8 @@ export function ConversationHeader({
             const also = offerResume && resumeOnClose
             setConfirm(null)
             if (confirm === 'assign') return assign(pick)
+            if (confirm === 'internal')
+              return act(() => setContactInternal(clinic, row.id, !internal))
             act(() => setConversationStatus(clinic, row.id, status, also))
           }}
         >

@@ -3,8 +3,15 @@ import type { Database } from '@/lib/supabase/database.types'
 
 type Fn = Database['public']['Functions']
 
-/** `handoff_at` não vem das funções da caixa: o servidor completa (lib/inbox/read.ts). */
-export type InboxRow = Fn['inbox_list']['Returns'][number] & { handoff_at: string | null }
+/**
+ * `handoff_at` e `internal_changed_at` não vêm das funções da caixa: o servidor completa
+ * (lib/inbox/read.ts). O segundo é o carimbo de "contato interno" mexido: o Realtime só vê a
+ * conversa, não o contato.
+ */
+export type InboxRow = Fn['inbox_list']['Returns'][number] & {
+  handoff_at: string | null
+  internal_changed_at: string | null
+}
 export type ThreadMessage = Fn['inbox_thread']['Returns'][number]
 
 export type EventKind =

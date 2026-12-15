@@ -5537,7 +5537,8 @@
       "aiActive": "IA ativa",
       "aiPaused": "IA pausada",
       "aiPausedUntil": "IA pausada até {time}",
-      "waiting": "Aguarda pessoa"
+      "waiting": "Aguarda pessoa",
+      "internal": "Interno"
     },
     "pauseTomorrow": "amanhã, {time}",
     "noName": "Sem nome",
@@ -5565,7 +5566,16 @@
       "reopenText": "A conversa com {name} volta às abertas.",
       "assignTitle": "Atribuir reabre a conversa",
       "assignText": "A conversa com {name} está encerrada. Atribuir reabre a conversa.",
-      "assignReopen": "Atribuir e reabrir"
+      "assignReopen": "Atribuir e reabrir",
+      "internalOn": "Contato interno (a IA não responde)",
+      "internalOnHint": "Equipe, fornecedor: a IA nunca responde a este contato.",
+      "internalOff": "Deixar de ser contato interno",
+      "internalOffHint": "A IA volta a poder responder a este contato.",
+      "internalTitle": "Contato interno?",
+      "internalOnText": "A IA nunca vai responder a {name}, em nenhuma conversa. Pode desfazer quando quiser.",
+      "internalOffText": "A IA volta a poder responder a {name}.",
+      "internalStrip": "IA não responde (contato interno)",
+      "chipInternal": "IA não responde"
     },
     "events": {
       "claimed": {
