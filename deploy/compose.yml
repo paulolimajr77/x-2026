@@ -223,6 +223,8 @@ services:
       # Chave mestra da cifragem de segredos (AES-256-GCM, 32 bytes em base64). Vazia = a tela
       # /admin/email não consegue gravar a chave do Resend. Nunca troque depois de gravar.
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
+      # O arquivo dos materiais de conhecimento (2.12c), pela rede interna.
+      STORAGE_URL: http://storage:5000
       # Opcional: chave de IA reserva da plataforma (a tela /admin/ia tem prioridade).
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       # Opcionais: e-mail pelo ambiente (a tela /admin/email tem prioridade).
@@ -263,6 +265,8 @@ services:
       NEXT_PUBLIC_SUPABASE_URL: ${SITE_URL}
       SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
+      # O arquivo dos materiais de conhecimento (2.12b), pela rede interna.
+      STORAGE_URL: http://storage:5000
       # Sem WORKER_DATABASE_URL de propósito: nenhuma senha do banco entra no worker (a que existe é
       # a do superusuário). Ele olha a fila a cada 2 s.
     extra_hosts:

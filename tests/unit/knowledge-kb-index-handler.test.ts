@@ -1,0 +1,100 @@
+// Job kb_index (2.12b): o payload é só o id do material, a clínica é a da linha do job e o handler
+// nunca deixa uma falha do conteúdo derrubar o worker.
+import { describe, expect, it, vi } from 'vitest'
+import type { IndexerDeps, KnowledgeIndexDb } from '@/lib/knowledge/indexer'
+import { createKbIndexHandler } from '@/workers/agent/handlers/kb-index'
+
+const ORG = 'aaaaaaaa-0000-4000-8000-000000000001'
+const OTHER = 'bbbbbbbb-0000-4000-8000-000000000002'
+const SRC = '11111111-1111-4111-8111-111111111111'
+
+function deps(over: Partial<KnowledgeIndexDb> = {}) {
+  const loadSource = vi.fn(async () => null)
+  const markSource = vi.fn(async () => {})
+  const db: KnowledgeIndexDb = {
+    loadSource,
+    beginVersion: vi.fn(),
+    insertChunks: vi.fn(),
+    finishVersion: vi.fn(),
+    markSource,
+    ...over,
+  }
+  const d: IndexerDeps = {
+    db,
+    resolveFamily: vi.fn(),
+    embed: vi.fn(),
+    download: vi.fn(),
+    warn: vi.fn(),
+  }
+  return { d, loadSource, markSource }
+}
+
+describe('createKbIndexHandler', () => {
+  it('o payload só aceita source_id (uuid): campo a mais, como organization_id, recusa o job', () => {
+    const { payload } = createKbIndexHandler(deps().d)
+    expect(payload.safeParse({ source_id: SRC }).success).toBe(true)
+    expect(payload.safeParse({ source_id: SRC, organization_id: OTHER }).success).toBe(false)
+    expect(payload.safeParse({ source_id: 'nao-e-uuid' }).success).toBe(false)
+    expect(payload.safeParse({}).success).toBe(false)
+  })
+
+  it('a clínica é SEMPRE a da linha do job', async () => {
+    const { d, loadSource } = deps()
+    const handler = createKbIndexHandler(d)
+    expect(handler.kind).toBe('kb_index')
+    expect(await handler.run({ id: 1, organizationId: ORG, payload: { source_id: SRC } })).toEqual({
+      ok: true,
+    })
+    expect(loadSource).toHaveBeenCalledWith(ORG, SRC)
+  })
+
+  it('falha inesperada marca o material como falho e conclui o job (sem repetir à toa)', async () => {
+    const { d, markSource } = deps({
+      loadSource: vi.fn(async () => {
+        throw new Error('banco caiu')
+      }),
+    })
+    const result = await createKbIndexHandler(d).run({
+      id: 1,
+      organizationId: ORG,
+      payload: { source_id: SRC },
+    })
+    expect(result).toEqual({ ok: true })
+    expect(markSource).toHaveBeenCalledWith(ORG, SRC, 'failed', 'internal_error')
+  })
+
+  it('se nem marcar a falha for possível, o job volta para a fila', async () => {
+    const boom = vi.fn(async () => {
+      throw new Error('banco caiu')
+    })
+    const { d } = deps({ loadSource: boom, markSource: boom })
+    const result = await createKbIndexHandler(d).run({
+      id: 1,
+      organizationId: ORG,
+      payload: { source_id: SRC },
+    })
+    expect(result).toMatchObject({ ok: false, retryInSeconds: 60 })
+  })
+
+  it('Storage fora do ar: o job volta para a fila sem marcar o material como falho', async () => {
+    const { d, markSource } = deps({
+      loadSource: vi.fn(async () => ({
+        id: SRC,
+        status: 'pending',
+        archived: false,
+        blobPath: `${ORG}/22222222-2222-4222-8222-222222222222.md`,
+        fileExt: 'md',
+        contentHash: null,
+        activeVersionId: null,
+      })),
+    })
+    d.download = vi.fn(async () => ({ ok: false as const, error: 'storage_unavailable' as const }))
+    const result = await createKbIndexHandler(d).run({
+      id: 1,
+      organizationId: ORG,
+      payload: { source_id: SRC },
+    })
+    expect(result).toMatchObject({ ok: false, error: 'storage_unavailable', retryInSeconds: 300 })
+    expect(markSource).not.toHaveBeenCalled()
+  })
+})
