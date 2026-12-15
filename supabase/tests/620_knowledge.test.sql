@@ -1,4 +1,4 @@
--- Tarefa 2.12a (porte do DeskcommCRM): acervo de conhecimento da clínica (fontes, versões de índice,
+-- Tarefa 2.12a (porte do DeskcommCRM): acervo de conhecimento da clínica (fontes, versões de índice, 
 -- trechos, telemetria), funções de tela e do worker, busca por similaridade e as colunas de
 -- conhecimento da versão do agente. Três clínicas: A (módulo ligado), B (módulo ligado), C (sem módulo).
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.

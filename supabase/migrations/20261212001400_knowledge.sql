@@ -266,10 +266,16 @@ create function app.knowledge_match(
 returns table (chunk_id uuid, source_id uuid, source_name text, content text, similarity real)
 language plpgsql
 stable
+-- O índice HNSW devolve só os ~40 vizinhos mais próximos de TODAS as clínicas e o filtro da clínica vem
+-- depois: sem a varredura iterativa uma clínica pequena podia receber 0 resultados.
 set search_path = ''
 as $$
 #variable_conflict use_column
 begin
+  -- O índice HNSW devolve só os vizinhos mais próximos de TODAS as clínicas e o filtro da clínica vem depois:
+  -- com muito dado o planner pode escolher o HNSW, e uma clínica pequena receberia poucos resultados.
+  -- Sem teste: com pouco dado o planner usa o índice por clínica (ver nota de entrega).
+  perform set_config('hnsw.iterative_scan', 'relaxed_order', true);
   return query
   select c.id, s.id, s.name, c.content,
          (1 - (c.embedding operator(extensions.<=>) p_embedding))::real
