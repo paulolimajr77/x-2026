@@ -163,3 +163,21 @@ it('fechar a tela no meio da espera cancela a nova tentativa', async () => {
   unmount()
   expect(vi.getTimerCount()).toBe(0)
 })
+
+// O SDK devolve o canal que ainda está saindo quando o nome se repete (e esse não entrega).
+it('duas quedas seguidas nunca repetem o nome do canal', async () => {
+  const { unmount } = mount()
+  await tick()
+  for (let fall = 0; fall < 2; fall++) {
+    await act(async () => mock.status.at(-1)!('SUBSCRIBED'))
+    await act(async () => mock.status.at(-1)!('CHANNEL_ERROR'))
+    await tick(1000)
+  }
+  await act(async () => mock.status.at(-1)!('SUBSCRIBED'))
+  await act(async () => mock.status.at(-1)!('CHANNEL_ERROR'))
+  await tick(1000)
+  const names = mock.channel.mock.calls.map((c) => c[0])
+  expect(names).toHaveLength(4)
+  expect(new Set(names).size).toBe(names.length)
+  unmount()
+})

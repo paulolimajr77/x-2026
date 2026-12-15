@@ -78,3 +78,20 @@ export function applyMessageEvent(
     reload: kind === 'update' || added.author_kind === 'user',
   }
 }
+
+/** A página do servidor pode ser mais velha que o canal: o estado que veio por evento fica, e quem
+ *  o corrige é a releitura de segurança. */
+export function keepLive(current: ThreadMessage[], fresh: ThreadMessage[]): ThreadMessage[] {
+  const live = new Map<string, Entry>(current.map((m) => [m.id, m]))
+  return fresh.map((m) => {
+    const old = live.get(m.id)
+    if (!old?.event_at) return m
+    const kept: Entry = {
+      ...m,
+      status: old.status,
+      error_code: old.error_code,
+      event_at: old.event_at,
+    }
+    return kept
+  })
+}

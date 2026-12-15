@@ -2,7 +2,7 @@
 // Um canal do Realtime (porte de hooks/realtime/useRealtimeChannel.ts do Deskcomm). O token não
 // mora aqui: a callback `accessToken` de lib/supabase/browser.ts é a única fonte, e o primeiro join
 // só sai depois de ela ter um token (canal anônimo responde SUBSCRIBED e não entrega nada).
-import { useEffect, useId, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { createClient, prepareRealtimeAuthentication } from '@/lib/supabase/browser'
 
 export type RealtimeStatus = 'connecting' | 'subscribed' | 'channel_error' | 'timed_out' | 'closed'
@@ -14,16 +14,17 @@ const STATUS: Record<string, RealtimeStatus> = {
   CLOSED: 'closed',
 }
 
+// O SDK devolve o canal de mesmo nome que ainda esteja de pé ou saindo: o número nunca volta.
+let serial = 0
+
 export function useRealtimeChannel({
   name,
   postgresChanges,
   onChange,
-  enabled = true,
 }: {
   name: string
   postgresChanges: { event: 'INSERT' | 'UPDATE' | '*'; table: string; filter?: string }
   onChange: (payload: unknown) => void
-  enabled?: boolean
 }): {
   status: RealtimeStatus
   /** Ref, não valor: quem lê é um timer, fora do render. */
@@ -36,12 +37,9 @@ export function useRealtimeChannel({
   }, [onChange])
   const lastDelivery = useRef<number | null>(null)
   const [status, setStatus] = useState<RealtimeStatus>('connecting')
-  // Sufixo por instância: o SDK reaproveitaria o canal de mesmo nome.
-  const instance = useId()
   const { event, table, filter } = postgresChanges
 
   useEffect(() => {
-    if (!enabled) return
     const supabase = createClient()
     const deliver = (payload: unknown) => {
       lastDelivery.current = Date.now()
@@ -79,7 +77,7 @@ export function useRealtimeChannel({
         return
       }
       if (cancelled) return
-      const channel = supabase.channel(`${name}::${instance}#${attempts}`)
+      const channel = supabase.channel(`${name}#${++serial}`)
       channel.on(
         'postgres_changes',
         { event: event as '*', schema: 'public', table, ...(filter ? { filter } : {}) },
@@ -105,7 +103,7 @@ export function useRealtimeChannel({
       if (active) void supabase.removeChannel(active)
       active = null
     }
-  }, [name, enabled, instance, event, table, filter])
+  }, [name, event, table, filter])
 
-  return { status: enabled ? status : 'closed', lastDelivery }
+  return { status, lastDelivery }
 }

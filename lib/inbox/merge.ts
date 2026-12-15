@@ -2,13 +2,13 @@
 // realtime-list.ts e realtime-message.ts.
 
 /**
- * Relê a lista até cobrir as `atLeast` linhas que a tela já tinha (quem carregou mais não as
- * perde). `page` devolve null quando a leitura falha: aí nada muda na tela. `cursor` diz por onde
+ * Relê página a página até cobrir o que a tela já tinha (quem carregou mais não perde): `until` é
+ * a quantidade de linhas, ou diz se a última lida já alcançou o fim da tela. `page` devolve null quando a leitura falha: aí nada muda na tela. `cursor` diz por onde
  * a página seguinte começa.
  */
 export async function loadPages<T extends { id: string }>(
   page: (before: string | null) => Promise<T[] | null>,
-  atLeast: number,
+  until: number | ((last: T) => boolean),
   size: number,
   cursor: (row: T) => string = (row) => (row as T & { last_message_at: string }).last_message_at,
 ): Promise<{ rows: T[]; more: boolean } | null> {
@@ -19,7 +19,9 @@ export async function loadPages<T extends { id: string }>(
     if (!rows) return null
     for (const row of rows) byId.set(row.id, row)
     const more = rows.length === size
-    if (!more || byId.size >= atLeast) return { rows: [...byId.values()], more }
+    const covered =
+      more && (typeof until === 'number' ? byId.size >= until : until(rows[rows.length - 1]))
+    if (!more || covered) return { rows: [...byId.values()], more }
     before = cursor(rows[rows.length - 1])
   }
 }

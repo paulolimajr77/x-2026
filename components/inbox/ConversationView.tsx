@@ -11,8 +11,8 @@ import { useMessagesRealtime } from '@/hooks/inbox/useMessagesRealtime'
 import { useReloader } from '@/hooks/inbox/useReloader'
 import { formatInstant, todayIn } from '@/lib/dates'
 import { loadOlderMessages, markConversationRead, retryMessage } from '@/lib/inbox/actions'
-import { loadPages, mergeNewest, mergeThread } from '@/lib/inbox/merge'
-import { applyMessageEvent } from '@/lib/inbox/realtime-message'
+import { byCreation, loadPages, mergeNewest, mergeThread } from '@/lib/inbox/merge'
+import { applyMessageEvent, keepLive } from '@/lib/inbox/realtime-message'
 import { INBOX_PAGE, type InboxRow, type ThreadMessage } from '@/lib/inbox/types'
 import { Composer } from './Composer'
 import { MessageBubble } from './MessageBubble'
@@ -47,7 +47,7 @@ export function ConversationView({
   const [thread, setThread] = useState(() => ({ from: fresh, all: mergeThread([], fresh) }))
   const [more, setMore] = useState(fresh.length === INBOX_PAGE)
   if (thread.from !== fresh) {
-    const next = mergeNewest(thread.all, fresh, INBOX_PAGE)
+    const next = mergeNewest(thread.all, keepLive(thread.all, fresh), INBOX_PAGE)
     setThread({ from: fresh, all: next.all })
     if (next.reset) setMore(true)
   }
@@ -114,30 +114,22 @@ export function ConversationView({
     // Relê tudo o que a tela carregou, não só a página mais nova.
     reread: async () => {
       const before = signature(shown.current)
-      let failure = 'generic'
+      const oldest = shown.current[0]
       const res = await loadPages(
         async (cursor) => {
           const page = await loadOlderMessages(clinic, row.id, cursor)
-          if (!page.ok) {
-            failure = page.error
-            return null
-          }
-          return page.messages
+          return page.ok ? page.messages : null
         },
-        shown.current.length,
+        // Até alcançar a mais antiga da tela: por quantidade, cada recado novo deixaria uma de fora.
+        (last) => !oldest || byCreation(last, oldest) <= 0,
         INBOX_PAGE,
         (m) => m.created_at,
       )
-      if (!res) {
-        setError(failure)
-        return { changed: false, failed: true }
-      }
-      // Chegaram mais mensagens do que a tela tinha: há um buraco, recomeça do que veio.
-      const gap = res.more ? res.rows.length : res.rows.length + 1
-      const next = mergeNewest(shown.current, res.rows, gap)
-      if (next.reset) setMore(true)
-      setThread((s) => ({ from: s.from, all: mergeNewest(s.all, res.rows, gap).all }))
-      return { changed: signature(next.all) !== before, failed: false }
+      // Sem aviso aqui: a próxima volta tenta de novo, e o que é da pessoa a lista mostra.
+      if (!res) return { changed: false, failed: true }
+      setThread((s) => ({ from: s.from, all: mergeThread(s.all, res.rows) }))
+      const next = mergeThread(shown.current, res.rows)
+      return { changed: signature(next) !== before, failed: false }
     },
     onInbound: header.request,
   })
