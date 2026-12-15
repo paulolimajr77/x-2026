@@ -51,7 +51,8 @@ psql_scalar() {
 # Contagens ANTES do dump (o dump é um retrato consistente; a diferença, se houver, é de poucas linhas).
 orgs="$(psql_scalar 'select count(*) from public.organizations')"
 audit="$(psql_scalar 'select count(*) from app.audit_log')"
-knowledge="$(psql_scalar 'select count(*) from public.knowledge_sources')"
+# Sem a tabela (banco anterior à 2.12a) o contador não pode impedir o dump: vira 0.
+knowledge="$(psql_scalar 'select count(*) from public.knowledge_sources' 2> /dev/null)" || knowledge=0
 
 docker exec -i "$DB_CONTAINER" pg_dump -U "$DB_USER" -d "$DB_NAME" -Fc --no-owner --no-acl > "$tmp"
 [ -s "$tmp" ] || { echo "Dump vazio" >&2; exit 1; }

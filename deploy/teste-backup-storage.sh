@@ -254,8 +254,12 @@ echo "== 9. Restauração só do banco (sem tar ao lado) continua funcionando co
 cp "$W/good.dump" "$BK/clinic-ai-20190101-000000.dump"; cp "$W/good.counts" "$BK/clinic-ai-20190101-000000.counts"
 rs "$BK/clinic-ai-20190101-000000.dump" clinic_restore_t9a; rc=$?
 [ "$rc" = 1 ] && grep -q 'NÃO CONFERE' "$W/out.txt" && ok "tar ausente com storage_files no .counts: NÃO CONFERE (código 1)" || bad "tar ausente devia dar NÃO CONFERE (deu $rc)"
+# Storage falhou na noite do backup: .counts sem storage_files mas com knowledge_files=2 e sem tar.
+cp "$W/good.dump" "$BK/clinic-ai-20180101-000000.dump"; grep -v '^storage_files=' "$W/good.counts" > "$BK/clinic-ai-20180101-000000.counts"
+rs "$BK/clinic-ai-20180101-000000.dump" clinic_restore_t9c; rc=$?
+[ "$rc" = 1 ] && grep -q 'NÃO CONFERE' "$W/out.txt" && ok "Storage falhou na noite (dump sem tar, com fontes): NÃO CONFERE (código 1)" || bad "dump sem tar e com fontes devia dar NÃO CONFERE (deu $rc)"
 # Backup antigo (sem storage_files no .counts e sem tar): continua valendo.
-cp "$W/good.dump" "$BK/clinic-ai-20200101-000000.dump"; grep -v '^storage_files=' "$W/good.counts" > "$BK/clinic-ai-20200101-000000.counts"
+cp "$W/good.dump" "$BK/clinic-ai-20200101-000000.dump"; grep -v -e '^storage_files=' -e '^knowledge_files=' "$W/good.counts" > "$BK/clinic-ai-20200101-000000.counts"
 rs "$BK/clinic-ai-20200101-000000.dump" clinic_restore_t9; rc=$?
 [ "$rc" = 0 ] && grep -q 'CONFERE' "$W/out.txt" && ok "CONFERE sem tar ao lado" || { bad "restore sem tar devia CONFERIR (deu $rc)"; sed 's/^/      | /' "$W/out.txt" | tail -8; }
 

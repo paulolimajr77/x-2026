@@ -42,9 +42,10 @@ name="$(basename "$dump" .dump)"
 stamp="${name#clinic-ai-}"
 storage_tar="${dump%.dump}.storage.tar.gz"
 out=''
-# O .counts diz que o backup tinha arquivos do Storage (storage_files) mas o tar não veio junto: não dá para dizer CONFERE.
-if [ ! -e "$storage_tar" ] && sed -n 's/^storage_files=//p' "${dump%.dump}.counts" 2> /dev/null | grep -q .; then
-  echo "NÃO CONFERE: o .counts fala em arquivos do Storage, mas falta $storage_tar (copie-o junto com o dump)" >&2
+# O .counts diz que havia arquivos do Storage (storage_files) ou fontes do acervo (knowledge_files > 0), mas o tar não
+# veio junto (copiado errado, ou o Storage falhou na noite do backup): não dá para dizer CONFERE.
+if [ ! -e "$storage_tar" ] && sed -n -e 's/^storage_files=.*/x/p' -e 's/^knowledge_files=\([1-9].*\)$/x/p' "${dump%.dump}.counts" 2> /dev/null | grep -q .; then
+  echo "NÃO CONFERE: o .counts fala em arquivos do Storage ou fontes do acervo, mas falta $storage_tar (copie-o junto com o dump; se o Storage falhou nessa noite, o backup dos arquivos não existe)" >&2
   exit 1
 fi
 if [ -e "$storage_tar" ]; then
@@ -58,6 +59,7 @@ if [ -e "$storage_tar" ]; then
   gzip -t "$storage_tar" && tar --force-local -tzf "$storage_tar" > /dev/null \
     || { echo "O tar dos arquivos do Storage está incompleto ou corrompido" >&2; exit 1; }
   out="$(dirname "$dump")/restore-storage-$stamp"
+  [ ! -e "$out.partial" ] || { echo "Sobrou $out.partial de uma extração cortada: remova-a à mão (quem remove é uma pessoa)." >&2; exit 2; }
   [ ! -e "$out" ] || { echo "A pasta $out já existe. Escolha outro backup ou remova-a (quem remove é uma pessoa)." >&2; exit 2; }
 fi
 
