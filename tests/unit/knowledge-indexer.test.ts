@@ -418,6 +418,17 @@ describe('indexSource — a causa da falha fica gravada', () => {
     })
   })
 
+  it('falha de extração: o log leva só o código, nunca a mensagem do leitor de PDF', async () => {
+    const pdfPath = `${ORG}/${FILE}.pdf`
+    const { db } = fakeDb(source({ blobPath: pdfPath, fileExt: 'pdf' }))
+    const warn = vi.fn()
+    const d = deps({ db, warn }, { [pdfPath]: bytes('%PDF-1.4 nome do paciente: Maria Souza') })
+    expect(await indexSource(d, ARGS)).toMatchObject({ outcome: 'failed' })
+    expect(warn).toHaveBeenCalledTimes(1)
+    const detail = warn.mock.calls[0]?.[1] as Record<string, unknown>
+    expect(Object.keys(detail).sort()).toEqual(['code', 'sourceId'])
+  })
+
   it('arquivo vazio: file_empty; Storage fora do ar: tenta de novo (storage_unavailable), sem marcar falha', async () => {
     const { db, state } = fakeDb(source())
     expect(await indexSource(deps({ db }, { [FILE_PATH]: bytes('   \n ') }), ARGS)).toMatchObject({
