@@ -4991,7 +4991,15 @@
       "modelNotFound": "O modelo escolhido já não está disponível. Escolha outro.",
       "nothingToPublish": "Não há alterações para publicar. Mude o rascunho primeiro.",
       "fixFields": "Corrija os campos do editor antes de publicar.",
-      "saveFirst": "Salve o rascunho antes de publicar."
+      "saveFirst": "Salve o rascunho antes de publicar.",
+      "invalidTriggerConfig": "A configuração de \"Quando entra em ação\" está inválida. Confira os campos.",
+      "adminKeyForbidden": "Esta chave só pode ser mudada pelo administrador da clínica.",
+      "invalidKey": "Chave desconhecida. Recarregue a página.",
+      "invalidPriority": "A prioridade vai de 0 a 1000.",
+      "invalidRange": "Há um número fora da faixa permitida. Confira os campos.",
+      "noticeTooLong": "O aviso vai até 500 caracteres.",
+      "greetingTooLong": "A apresentação vai até 300 caracteres.",
+      "phrasesInvalid": "Use até 20 frases, cada uma com 1 a 100 caracteres."
     },
     "page": {
       "publishedOn": "v{number} publicada em {date}",
