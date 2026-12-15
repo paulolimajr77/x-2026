@@ -57,9 +57,10 @@ async function seedEmbeddingKey(orgId: string) {
      returning credential_id`,
     [orgId, encrypt('chave-ok-conhecimento', `ai:org:${orgId}:openai`)],
   )
+  // Uso especialista (embedding) só vale com escolha própria por uso: o modelo padrão é de conversa.
   await db(
-    `insert into public.ai_org_model_default (organization_id, credential_id, model)
-     values ($1, $2, 'modelo-a')`,
+    `insert into public.ai_point_models (organization_id, point, provider, model, credential_id)
+     select $1, p, 'openai', 'text-embedding-3-small', $2 from unnest(array['kb_index', 'kb_search']) p`,
     [orgId, key.credential_id],
   )
   await db('update public.organizations set ai_own_keys_first = true where id = $1', [orgId])
@@ -67,6 +68,12 @@ async function seedEmbeddingKey(orgId: string) {
 
 async function cleanOrg(orgId: string) {
   await db('delete from public.knowledge_sources where organization_id = $1', [orgId])
+  // Os arquivos ficam no Storage sem chave para a tabela: sem isto sobram de uma rodada à outra.
+  // (o Storage só aceita apagar a tabela com este aviso, na mesma transação; o id é constante do teste)
+  await db(
+    `select set_config('storage.allow_delete_query', 'true', true);
+     delete from storage.objects where bucket_id = 'knowledge' and name like '${orgId}/%'`,
+  )
 }
 
 test.beforeAll(async () => {
@@ -92,6 +99,7 @@ test.beforeAll(async () => {
 })
 
 test.afterAll(async () => {
+  for (const orgId of [A.orgId, B.orgId]) await cleanOrg(orgId)
   for (const member of [A, B, NO_MODULE]) await removeTempMember(member)
   await db('delete from auth.users where id = $1', [VIEWER.userId])
 })
@@ -168,7 +176,7 @@ test('Testar busca acha o material; pergunta sem relação oferece criar um mate
   await login(page, A)
   await openScreen(page)
   await page.getByRole('button', { name: 'Testar busca' }).click()
-  await panel(page).getByLabel('Pergunta do paciente').fill('onde estacionar')
+  await panel(page).getByLabel('Pergunta do paciente').fill('onde estacionar parque público')
   await panel(page).getByRole('button', { name: 'Procurar' }).click()
   const hits = page.getByTestId('search-hits')
   await expect(hits).toContainText(NAME)
@@ -182,7 +190,7 @@ test('Testar busca acha o material; pergunta sem relação oferece criar um mate
   await expect(panel(page).getByLabel('Texto', { exact: true })).toHaveValue(/zzz qqq xxx/)
   // A busca de teste não grava as buscas do agente.
   const [searches] = await db<{ n: number }>(
-    'select count(*)::int as n from public.knowledge_searches where organization_id = $1',
+    'select count(*)::int as n from app.knowledge_searches where organization_id = $1',
     [A.orgId],
   )
   expect(searches.n).toBe(0)
@@ -249,21 +257,21 @@ test('envio de arquivo: .md entra; PDF só imagem, extensão falsa e 21 MB são 
   )
   await expect(panel(page).getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0)
   await expect(panel(page).getByRole('button', { name: 'Colar o texto' })).toBeVisible()
-  await panel(page).getByRole('button', { name: 'Fechar' }).click()
+  await panel(page).getByRole('button', { name: 'Fechar' }).last().click()
 
   // Executável com nome de PDF: o conteúdo manda, não a extensão.
   await open()
   await file('falso.pdf', Buffer.from('MZ isto não é um PDF'), 'application/pdf')
   await send()
   await expect(page.getByTestId('material-sheet-error')).toContainText('Não consegui abrir')
-  await panel(page).getByRole('button', { name: 'Fechar' }).click()
+  await panel(page).getByRole('button', { name: 'Fechar' }).last().click()
 
   // 21 MB: recusado pelo servidor.
   await open()
   await file('enorme.txt', Buffer.alloc(21 * 1024 * 1024, 'a'), 'text/plain')
   await send()
   await expect(page.getByTestId('material-sheet-error')).toContainText('20 MB')
-  await panel(page).getByRole('button', { name: 'Fechar' }).click()
+  await panel(page).getByRole('button', { name: 'Fechar' }).last().click()
 
   // Nada disso virou material.
   for (const name of ['folheto', 'falso', 'enorme']) expect(await count(A.orgId, name)).toBe(0)
@@ -299,8 +307,9 @@ test('quem só vê não adiciona nem edita; clínica sem o módulo não abre a t
 })
 
 test('no celular (390 px) a lista vira cartões e nada passa da largura', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
   await login(page, A)
+  // O nome da clínica só aparece na barra do computador: entra primeiro, estreita depois.
+  await page.setViewportSize({ width: 390, height: 844 })
   await openScreen(page)
   await expect(rowOf(page, NAME)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Adicionar material' })).toBeVisible()

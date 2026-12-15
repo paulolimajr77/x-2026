@@ -125,7 +125,7 @@ export function KnowledgeView({
           {loadError}
         </Alert>
       ) : null}
-      {empty && !archivedTab && total === 0 ? (
+      {empty && !archivedTab && total === 0 && !screen.hasArchived ? (
         <EmptyState
           title={t('empty.title')}
           description={t('empty.text')}

@@ -24,7 +24,12 @@ export type MaterialRow = {
 
 export type MaterialCounts = { ready: number; pending: number; failed: number }
 
-export type KnowledgeScreen = { rows: MaterialRow[]; counts: MaterialCounts }
+export type KnowledgeScreen = {
+  rows: MaterialRow[]
+  counts: MaterialCounts
+  /** Só é exato quando não há material ativo: aí decide entre a tela de começo e as abas. */
+  hasArchived: boolean
+}
 
 export async function readKnowledge(
   db: AppSupabaseClient,
@@ -47,7 +52,16 @@ export async function readKnowledge(
   const names = new Map((directory.data ?? []).map((p) => [p.user_id, p.display_name]))
   const by = new Map((authors.data ?? []).map((a) => [a.id, a.updated_by]))
   const total = counts.data[0] ?? { ready: 0, pending: 0, failed: 0 }
+  // Clínica que arquivou tudo continua vendo as abas (senão não teria como restaurar).
+  let hasArchived = archived && list.data.length > 0
+  if (!archived && total.ready + total.pending + total.failed === 0) {
+    const old = await db.rpc('knowledge_list', { p_org: org.id, p_archived: true })
+    if (old.error)
+      throw new Error(`Conhecimento: falha ao ler (knowledge_list): ${old.error.message}`)
+    hasArchived = (old.data?.length ?? 0) > 0
+  }
   return {
+    hasArchived,
     counts: { ready: total.ready, pending: total.pending, failed: total.failed },
     rows: list.data.map((row) => {
       const author = by.get(row.id)

@@ -7,7 +7,9 @@ import type { AppSupabaseClient } from '@/lib/supabase/types'
 const ORG = 'aaaaaaaa-0000-4000-8000-000000000001'
 const SRC = '11111111-1111-4111-8111-111111111111'
 
-function client(options: { row?: unknown; rpcData?: unknown; fail?: boolean } = {}) {
+function client(
+  options: { row?: unknown; rpcData?: unknown; fail?: boolean; rpcError?: object } = {},
+) {
   const calls: { name: string; args: unknown }[] = []
   const eq: [string, unknown][] = []
   const query = {
@@ -28,6 +30,7 @@ function client(options: { row?: unknown; rpcData?: unknown; fail?: boolean } = 
     },
     rpc: async (name: string, args: unknown) => {
       calls.push({ name, args })
+      if (options.rpcError) return { data: null, error: options.rpcError }
       return options.fail
         ? { data: null, error: { code: 'XX000' } }
         : { data: options.rpcData ?? null, error: null }
@@ -112,5 +115,16 @@ describe('createKnowledgeIndexDb', () => {
     const db = createKnowledgeIndexDb(client({ fail: true }).fake)
     await expect(db.beginVersion(ORG, SRC, 'm')).rejects.toThrow(/knowledge_begin_version.*XX000/)
     await expect(db.markSource(ORG, SRC, 'failed')).rejects.toThrow(/knowledge_mark_source/)
+  })
+
+  it('marcar o estado de um material apagado no meio da leitura não é falha (nada a marcar)', async () => {
+    const gone = { code: 'P0001', message: 'not_found' }
+    const db = createKnowledgeIndexDb(client({ rpcError: gone }).fake)
+    await expect(db.markSource(ORG, SRC, 'failed', 'x')).resolves.toBeUndefined()
+    // Outro P0001 (estado inválido) continua sendo erro de verdade.
+    const bad = createKnowledgeIndexDb(
+      client({ rpcError: { code: 'P0001', message: 'invalid_status' } }).fake,
+    )
+    await expect(bad.markSource(ORG, SRC, 'failed')).rejects.toThrow(/knowledge_mark_source/)
   })
 })
