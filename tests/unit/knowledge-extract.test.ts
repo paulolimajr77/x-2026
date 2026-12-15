@@ -103,6 +103,13 @@ describe('extractText — CSV', () => {
     expect(await code(extractText(bytes(`nome\n${rows}`), 'csv'))).toBe('csv_too_many_rows')
   })
 
+  it('cabeçalho enorme repetido em cada linha estoura o teto (file_too_big)', async () => {
+    const header = Array.from({ length: 200 }, (_, i) => `coluna_${i}_${'x'.repeat(40)}`)
+    const row = header.map(() => 'v').join(',')
+    const csv = `${header.join(',')}\n${Array.from({ length: 1500 }, () => row).join('\n')}`
+    expect(await code(extractText(bytes(csv), 'csv'))).toBe('file_too_big')
+  })
+
   it('.xlsx renomeado para .csv é recusado como não-texto', async () => {
     const zip = Uint8Array.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0x06, 0xe7, 0xe3, 0x01, 0x02])
     expect(await code(extractText(zip, 'csv'))).toBe('file_not_text')

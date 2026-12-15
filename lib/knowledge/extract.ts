@@ -62,17 +62,23 @@ function csvText(bytes: Uint8Array): string {
   if (rows.length > CSV_MAX_DATA_ROWS) {
     throw new ExtractError('csv_too_many_rows', `${rows.length} linhas de dado`)
   }
-  const blocks = rows
-    .map((row) =>
-      header
-        .flatMap((column, i) => {
-          const name = column.trim()
-          const value = (row[i] ?? '').trim()
-          return name && value ? [`${name}: ${value}`] : []
-        })
-        .join('\n'),
-    )
-    .filter((block) => block.length > 0)
+  // O cabeçalho se repete em cada linha: o texto pode crescer muito além do arquivo. O total é
+  // conferido a cada bloco, para parar antes de montar tudo na memória.
+  const blocks: string[] = []
+  let total = 0
+  for (const row of rows) {
+    const block = header
+      .flatMap((column, i) => {
+        const name = column.trim()
+        const value = (row[i] ?? '').trim()
+        return name && value ? [`${name}: ${value}`] : []
+      })
+      .join('\n')
+    if (block.length === 0) continue
+    total += block.length + 2
+    if (total > MAX_TEXT_CHARS) throw new ExtractError('file_too_big')
+    blocks.push(block)
+  }
   if (blocks.length === 0) throw new ExtractError('csv_invalid', 'nenhuma linha com conteúdo')
   return blocks.join('\n\n')
 }
