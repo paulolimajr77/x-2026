@@ -74,7 +74,11 @@ export async function runWorker({
 }): Promise<void> {
   const kinds = handlers.map((h) => h.kind)
   const running = new Set<Promise<void>>()
+  const inFlight = new Set<number>()
   const start = (job: Job) => {
+    // Repego o que ainda está preso aqui (passou do teto): não duplica; o banco conta a tentativa.
+    if (inFlight.has(job.id)) return
+    inFlight.add(job.id)
     const lease = { id: job.id, worker: workerId, claimedAt: job.claimedAt }
     // Se gravar o resultado falhar, a trava vence e o banco decide o que fazer com o job.
     const done: Promise<void> = comLeaseVivo(
@@ -89,6 +93,7 @@ export async function runWorker({
       .catch(() => log('job_result_failed', job.id))
       .finally(() => {
         running.delete(done)
+        inFlight.delete(job.id)
       })
     running.add(done)
   }

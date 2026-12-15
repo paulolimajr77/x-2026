@@ -429,3 +429,57 @@ begin
   end loop;
 end;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- Aviso de sem saldo (2.8r): corpo da 20261212000710, mais a primeira falta de saldo do dia.
+-- ---------------------------------------------------------------------------
+create or replace function public.ai_note_fallback(
+  p_org uuid, p_source text, p_reason text, p_credential uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_day date;
+  v_label text;
+  v_first boolean;
+  v_previous text;
+  v_cents bigint;
+begin
+  if not app.is_trusted_db_role() then
+    raise exception using errcode = '42501', message = 'not_allowed';
+  end if;
+  select (now() at time zone o.timezone)::date, o.ai_monthly_allowance_cents
+    into v_day, v_cents
+    from public.organizations o where o.id = p_org;
+  -- O nome só da chave DA CLÍNICA; o da incluída a clínica nunca vê.
+  if p_source = 'own' then
+    select c.label into v_label from public.ai_credentials c
+     where c.id = p_credential and c.organization_id = p_org;
+  end if;
+
+  select f.reason into v_previous from app.ai_fallback_notices f
+   where f.organization_id = p_org and f.day = v_day and f.source = p_source
+     for update;
+
+  insert into app.ai_fallback_notices as n
+    (organization_id, day, source, reason, credential_label)
+  values (p_org, v_day, p_source, p_reason, v_label)
+  on conflict (organization_id, day, source) do update
+    set reason = excluded.reason, credential_label = excluded.credential_label,
+        updated_at = now(), cleared_at = null
+  returning (n.xmax = 0) into v_first;
+  -- Falta de saldo pede ação: outro aviso do dia (um timeout) não pode engolir o e-mail dela.
+  v_first := v_first or (p_reason = 'no_credit' and v_previous is distinct from 'no_credit');
+  if v_first then
+    perform app.log_event(p_org, 'update', 'public.ai_usage', 'fallback', null,
+      jsonb_build_object('source', p_source, 'reason', p_reason), null);
+  end if;
+
+  return jsonb_build_object('first_today', v_first, 'label', v_label,
+                            'used_micros', app.ai_month_used(p_org),
+                            'allowance_usd_cents', v_cents);
+end;
+$$;

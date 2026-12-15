@@ -27,7 +27,13 @@ export function AiFallbackNotice({ usage, admin }: { usage: AiUsage; admin?: boo
   return (
     <Alert variant="warn" data-testid="ai-fallback-notice">
       <TriangleAlertIcon aria-hidden="true" />
-      <span>{t(key, { label: label ?? t('unnamedKey'), reason: tReason(reason as never) })}</span>
+      {/* Sem saldo pode não ter havido queda nenhuma: o texto não diz quem respondeu. */}
+      <span>
+        {t(reason === 'no_credit' ? `${key}NoCredit` : key, {
+          label: label ?? t('unnamedKey'),
+          reason: tReason(reason as never),
+        })}
+      </span>
     </Alert>
   )
 }

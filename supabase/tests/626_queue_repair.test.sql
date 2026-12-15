@@ -2,7 +2,7 @@
 -- persistente (app.cron_jobs). Tudo em begin/rollback; UUIDs fixos (a626…/b626…). now() fica
 -- parado na transação: o tempo é simulado mudando as datas como postgres.
 begin;
-select plan(42);
+select plan(46);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6260000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-626-a', 'PT', 'EUR', 'pt-PT',
@@ -265,6 +265,22 @@ do $do$ begin
 end $do$;
 select is((select count(*)::text from public.claim_due_cron(20)), '20',
   'muitos vencidos: no máximo o limite por volta');
+
+-- Aviso de sem saldo (e-mail): outro aviso do mesmo dia não pode engolir o de falta de saldo.
+create function pg_temp.nota(p_reason text) returns text language sql as $$
+  select public.ai_note_fallback(pg_temp.a(), 'own', p_reason, null) ->> 'first_today'
+$$;
+select is(concat_ws('|', pg_temp.nota('timeout'), pg_temp.nota('no_credit'),
+    pg_temp.nota('no_credit')), 'true|true|false',
+  'sem saldo depois de outro aviso no dia ainda manda e-mail, e só uma vez');
+select is(concat_ws('|', pg_temp.nota('timeout'), pg_temp.nota('server_error')), 'false|false',
+  'os outros motivos seguem um por dia');
+
+-- Chaves do agendamento não mudam depois de criado.
+select is(pg_temp.code($$ update app.cron_jobs set organization_id = pg_temp.b()
+    where organization_id = pg_temp.a() $$), 'P0L02', 'agendamento não muda de clínica');
+select is(pg_temp.code($$ update app.cron_jobs set job_kind = 'send_message'
+    where organization_id = pg_temp.a() $$), 'P0L02', 'agendamento não muda de tipo de job');
 
 select * from finish();
 rollback;

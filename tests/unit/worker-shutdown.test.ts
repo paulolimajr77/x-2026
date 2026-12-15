@@ -47,3 +47,17 @@ describe('boot', () => {
     await expect(hasSchema(clientWith({ code: '08006' }))).resolves.toBe(true)
   })
 })
+
+describe('o que o processo precisa em produção (2.8r)', () => {
+  const compose = readFileSync('deploy/compose.yml', 'utf8')
+  const worker = compose.slice(compose.indexOf('container_name: clinic-ai-worker'))
+
+  it.each(['QUEUE_LEASE_MAX_MS', 'QUEUE_IDLE_MAX_INTERVAL_MS'])('%s chega ao contêiner', (name) => {
+    expect(worker).toContain(`${name}: \${${name}:-}`)
+  })
+
+  it('no sinal, a espera pendente é encerrada: ocioso, o processo sai sem o exit(1)', () => {
+    const main = readFileSync('workers/agent/main.ts', 'utf8')
+    expect(main).toMatch(/armShutdown\([^\n]*\n\s*waker\.notify\(\)/)
+  })
+})

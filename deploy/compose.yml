@@ -267,6 +267,9 @@ services:
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
       # O arquivo dos materiais de conhecimento (2.12b), pela rede interna.
       STORAGE_URL: http://storage:5000
+      # Opcionais da fila (2.8r); vazio = padrão.
+      QUEUE_LEASE_MAX_MS: ${QUEUE_LEASE_MAX_MS:-}
+      QUEUE_IDLE_MAX_INTERVAL_MS: ${QUEUE_IDLE_MAX_INTERVAL_MS:-}
       # Sem WORKER_DATABASE_URL de propósito: nenhuma senha do banco entra no worker (a que existe é
       # a do superusuário). Ele olha a fila a cada 2 s.
     extra_hosts:

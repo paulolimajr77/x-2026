@@ -343,3 +343,49 @@ describe('createHealth por laço', () => {
     expect(health.check()).toMatchObject({ status: 503, body: { ok: false } })
   })
 })
+
+describe('job repego pelo mesmo processo (2.8r)', () => {
+  it('handler preso além do teto não ganha uma segunda cópia ocupando outra vaga', async () => {
+    const controller = new AbortController()
+    let release = () => {}
+    const run = vi.fn(
+      () =>
+        new Promise<{ ok: true }>((resolve) => {
+          release = () => resolve({ ok: true })
+        }),
+    )
+    const job = {
+      id: 7,
+      organizationId: 'org',
+      kind: 'kb_index',
+      payload: {},
+      attempts: 1,
+      claimedAt: 'a',
+      createdAt: new Date().toISOString(),
+    }
+    let rounds = 0
+    const queue = {
+      claim: vi.fn(async () => (rounds++ < 3 ? [{ ...job, claimedAt: `a${rounds}` }] : [])),
+      complete: vi.fn(async () => {}),
+      fail: vi.fn(async () => {}),
+      extend: vi.fn(async () => false),
+      beginEffect: vi.fn(async () => true),
+      nextDelay: vi.fn(async () => 0),
+    }
+    const done = runWorker({
+      queue,
+      handlers: [{ kind: 'kb_index', payload: z.object({}), run }],
+      concurrency: 4,
+      waitForWake: async () => {
+        if (rounds >= 3) controller.abort()
+      },
+      onBeat: () => {},
+      signal: controller.signal,
+      workerId: 'w',
+    })
+    await vi.waitFor(() => expect(rounds).toBeGreaterThanOrEqual(3))
+    expect(run).toHaveBeenCalledTimes(1)
+    release()
+    await done
+  })
+})

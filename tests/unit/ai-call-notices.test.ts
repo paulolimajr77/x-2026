@@ -559,3 +559,17 @@ describe('provedor sem saldo (2.8r)', () => {
     expect(db.of('ai_note_fallback')).toEqual([])
   })
 })
+
+describe('sem saldo na própria e a incluída bloqueada por cota (2.8r)', () => {
+  const dry = fail(400, 'Your credit balance is too low to access the Anthropic API.')
+
+  it.each(['no_allowance', 'budget_exhausted'] as const)(
+    '%s depois da própria seca: quem roda na fila ainda espera a recarga',
+    async (reserve) => {
+      chain([step('own'), step('included')])
+      const t = setup({ own: dry })
+      const result = await callModel(fakeDb({ reserve }).client, REQ, t.deps)
+      expect(result).toEqual({ ok: false, reason: reserve, code: 'no_credit' })
+    },
+  )
+})

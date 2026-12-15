@@ -1275,12 +1275,12 @@
     "aiNoCredit": {
       "subject": "{clinicName}: a IA está sem saldo no provedor",
       "heading": "IA sem saldo",
-      "body": "A conta da chave de IA{name} no provedor está sem saldo. Recarregue na conta do provedor. As respostas do WhatsApp esperam até 6 horas e voltam sozinhas depois da recarga."
+      "body": "A conta da chave de IA{name} no provedor está sem saldo. Recarregue na conta do provedor. O que está na fila esperando a IA aguarda até 6 horas e volta sozinho depois da recarga."
     },
     "aiNoCreditIncluded": {
       "subject": "{clinicName}: a IA está sem saldo no provedor",
       "heading": "IA sem saldo",
-      "body": "A IA incluída está sem saldo no provedor. Fale com o suporte. As respostas do WhatsApp esperam até 6 horas e voltam sozinhas depois."
+      "body": "A IA incluída está sem saldo no provedor. Fale com o suporte. O que está na fila esperando a IA aguarda até 6 horas e volta sozinho depois."
     },
     "aiBudgetOver": {
       "subject": "{clinicName}: a cota de IA do mês acabou",
@@ -4351,6 +4351,9 @@
       "noticeOwnKey": "A sua chave de IA {label} falhou: {reason}. Estamos usando a IA incluída.",
       "noticeClinicKey": "A chave da clínica {label} falhou: {reason}. Respondeu a IA incluída.",
       "noticeIncluded": "A IA incluída falhou: {reason}. Respondeu a chave da clínica.",
+      "noticeOwnKeyNoCredit": "A sua chave de IA {label} está sem saldo no provedor. Recarregue na conta do provedor.",
+      "noticeClinicKeyNoCredit": "A chave da clínica {label} está sem saldo no provedor.",
+      "noticeIncludedNoCredit": "A IA incluída está sem saldo no provedor.",
       "unnamedKey": "da clínica"
     },
     "testReply": {

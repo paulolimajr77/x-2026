@@ -377,7 +377,6 @@ export async function callMetered<T>(
     await notifyBudget(db, orgId, alert, deps.sendEmail)
   }
 
-  // Só depois de outra fonte responder: é quando a queda aconteceu de fato.
   async function note(failure: Failure) {
     const { data, error } = await db.rpc('ai_note_fallback', {
       p_org: orgId,
@@ -397,6 +396,7 @@ export async function callMetered<T>(
     }
   }
 
+  // Só depois de outra fonte responder: é quando a queda aconteceu de fato.
   async function noteFallbacks(answered: AiSource) {
     for (const failure of failed) {
       const noted = await note(failure)
@@ -486,8 +486,11 @@ export async function callMetered<T>(
     if (!noted?.first_today) continue
     await notifyNoCredit(db, orgId, { source: failure.source, name: noted.label }, deps.sendEmail)
   }
-  if (reason === 'provider_error' && failed.at(-1)?.reason === 'no_credit') {
-    return { ok: false, reason, code: 'no_credit' }
+  // O degrau incluído barrado pela cota depois não muda o motivo: a recarga resolve.
+  const waits = ['provider_error', 'no_allowance', 'budget_exhausted'] as const
+  const waiting = waits.find((r) => r === reason)
+  if (waiting && failed.at(-1)?.reason === 'no_credit') {
+    return { ok: false, reason: waiting, code: 'no_credit' }
   }
 
   const off = offReason === 'not_validated' ? null : offReason

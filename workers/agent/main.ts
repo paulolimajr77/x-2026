@@ -103,6 +103,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
     log('stopping')
     armShutdown(controller, (code) => process.exit(code))
+    waker.notify()
   })
 }
 
