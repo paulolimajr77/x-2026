@@ -17,7 +17,19 @@ BACKUP (backup.sh, diário, na VPS)
      30 3 * * * <pasta>/backup.sh >> /var/backups/clinic-ai/backup.log 2>&1
 - Retenção: 14 dias (só arquivos clinic-ai-* dentro da pasta do backup).
 - O backup tem dado de clínica e hashes de senha: permissão 600, pasta 700, nunca vai para o git.
-- Variáveis opcionais: DB_CONTAINER, DB_USER, DB_NAME, BACKUP_DIR, RETENTION_DAYS (ver o cabeçalho).
+- Variáveis opcionais: DB_CONTAINER, DB_USER, DB_NAME, STORAGE_CONTAINER, BACKUP_DIR, RETENTION_DAYS (ver o cabeçalho).
+- Cada backup tem, com o mesmo carimbo: clinic-ai-<carimbo>.dump (banco), .storage.tar.gz (os arquivos do
+  Storage: /var/lib/storage do contêiner clinic-ai-storage, lido DENTRO dele, só leitura), um .sha256 de cada e o
+  .counts (organizations, audit_log, knowledge_files = fontes do acervo, arquivadas inclusive, e storage_files).
+  O banco é copiado ANTES dos arquivos: um arquivo a mais no tar é só órfão; fonte sem arquivo não acontece.
+- Storage parado ou tar falhando (disco cheio): o dump já gravado FICA, nada pela metade fica com nome final
+  (o .partial some) e o script sai com código 1 e uma mensagem dizendo que os ARQUIVOS não foram copiados.
+  Dois backups no mesmo segundo: o segundo recusa (código 2) e não sobrescreve nada.
+- Um arquivo gravado enquanto o tar lê só vira aviso do tar; o que decide é o tar gravado estar íntegro.
+- Limite conhecido: o tar do contêiner (busybox) não leva os atributos estendidos do arquivo, onde o Storage
+  guardava o tipo do conteúdo (Content-Type). Depois de restaurar, o arquivo volta com o mesmo conteúdo e o
+  tipo application/octet-stream; o tipo certo continua no banco (storage.objects) e o app lê pela extensão.
+- Roteiro de teste (pilha descartável, nome de projeto t212s, nada de produção): ./teste-backup-storage.sh
 
 CÓPIA FORA DA VPS
 - O computador do dono PUXA os arquivos com scp ou rsync para uma pasta local de backup e confere
@@ -28,6 +40,24 @@ RESTAURAR E CONFERIR (restore.sh, sempre num banco NOVO)
   Cria clinic_restore_<data>, restaura e compara organizations e app.audit_log com o .counts do
   backup (imprime CONFERE ou NÃO CONFERE). NÃO apaga nada; o comando para remover o banco de teste
   fica impresso e só roda com a confirmação do dono.
+  Se houver clinic-ai-<carimbo>.storage.tar.gz ao lado do dump, o restore.sh também: confere o sha256 do tar
+  (sem .sha256 ou diferente: recusa ANTES de criar o banco), extrai numa pasta NOVA
+  restore-storage-<carimbo> ao lado do backup (nunca no volume de produção), confere a quantidade de arquivos
+  contra storage_files e que todo blob_path de public.knowledge_sources do banco restaurado existe nela.
+  Faltou algum: NÃO CONFERE, código 1, com a lista dos caminhos. Fora esse caso, imprime CONFERE; o comando
+  para remover a pasta também só vem impresso.
+
+VOLTAR O STORAGE DE VERDADE (só com ordem do dono; quem roda é uma pessoa)
+  Só se o volume storage-data se perdeu ou ficou ruim. O backup do banco e o do volume são do mesmo carimbo.
+  1) ./restore.sh <backup>.dump   e esperar "CONFERE" (isso monta a pasta restore-storage-<carimbo>).
+  2) docker compose --env-file .env -f compose.yml stop storage
+  3) Volume perdido: recriá-lo VAZIO pelo compose (docker compose ... up --no-start storage). Volume com
+     conteúdo: NÃO apagar; o passo 4 só acrescenta/sobrescreve arquivos com o mesmo nome.
+  4) docker run --rm -v clinic-ai_storage-data:/data -v "$PWD/restore-storage-<carimbo>":/restore:ro \
+       --entrypoint cp supabase/storage-api:v1.110.0 -a /restore/. /data/
+     (o nome do volume é <projeto do compose>_storage-data; ver docker volume ls)
+  5) docker compose --env-file .env -f compose.yml up -d storage; esperar healthy e conferir um arquivo.
+  O banco de produção NÃO é tocado por estes passos. Voltar o banco é outra decisão (não coberta aqui).
 
 SUBIR DO ZERO (compose.yml)
 Pilha: banco (supabase/postgres), Auth (GoTrue), REST (PostgREST), Realtime, o app e o worker. Sem
@@ -115,9 +145,10 @@ STORAGE (clinic-ai-storage, tarefa 2.12a)
     docker exec clinic-ai-db psql -U postgres -tAc "select id, public from storage.buckets"   (knowledge|f)
     curl -s -o /dev/null -w '%{http_code}\n' https://<dominio>/storage/v1/bucket    (404: sem rota pública)
 - Voltar atrás: docker compose ... stop storage (o acervo continua no banco, só sem baixar arquivos).
-  Os arquivos NÃO estão no dump do banco e o backup.sh ainda não copia o volume
-  storage-data (lacuna anotada para a 2.12b): perdido o volume, o acervo continua lendo o que já foi
-  indexado, mas "Tentar de novo" falha até o material ser enviado outra vez.
+  Os arquivos NÃO estão no dump do banco: o backup.sh copia o volume storage-data num .storage.tar.gz ao lado
+  do dump (tarefa 2.12s; como voltar: "VOLTAR O STORAGE DE VERDADE" acima). Sem esse backup, perdido o
+  volume o acervo continuaria lendo o que já foi indexado, mas "Tentar de novo" falharia até o material ser
+  enviado outra vez.
 
 WHATSAPP POR QR CODE (WAHA, opcional)
 - Serviço "waha" do compose.yml, no perfil "waha": sem porta publicada, só a rede interna. O nginx
