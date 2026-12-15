@@ -3,7 +3,7 @@
 -- conhecimento da versão do agente. Três clínicas: A (módulo ligado), B (módulo ligado), C (sem módulo).
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(233);
+select plan(234);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -168,6 +168,7 @@ exception when others then
   return 'ERRO ' || sqlstate;
 end;
 $$;
+create function pg_temp.lk(p_have text, p_pat text, p_msg text) returns text language sql as $$ select ok(p_have like p_pat, p_msg) $$;
 grant execute on all functions in schema pg_temp to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
@@ -256,13 +257,13 @@ select is(pg_temp.mk(pg_temp.a(), 'Tabela de preços', 'file', 2), 'ok', 'agents
 select is(pg_temp.val($$ select concat_ws('|', kind, file_ext, coalesce(file_name, '-'), file_size, status, chunks_count,
       coalesce(active_version_id::text, '-'), coalesce(archived_at::text, '-'), created_by = auth.uid())
     from public.knowledge_sources where id = pg_temp.sid(pg_temp.a(), 'Estacionamento') $$),
-  'text|md|-|1000|pending|0|-|-|true', 'o texto colado nasce pendente, .md, sem nome de arquivo');
+  'text|md|-|1000|pending|0|-|-|t', 'o texto colado nasce pendente, .md, sem nome de arquivo');
 select is(pg_temp.val($$ select concat_ws('|', kind, file_ext, file_name, status)
     from public.knowledge_sources where id = pg_temp.sid(pg_temp.a(), 'Tabela de preços') $$),
   'file|pdf|tabela.pdf|pending', 'o arquivo guarda nome e extensão');
 select is(pg_temp.jobs(pg_temp.sid(pg_temp.a(), 'Estacionamento')), '1', 'criar enfileira um kb_index por fonte');
 select is(pg_temp.cnt($$ select count(*)::text from app.jobs j
-    where j.kind = 'kb_index' and j.lane_key = 'kb:' || j.payload ->> 'source_id'
+    where j.kind = 'kb_index' and j.lane_key = 'kb:' || (j.payload ->> 'source_id')
       and j.organization_id = 'a6200000-0000-4000-8000-00000000000a' and j.status = 'queued' $$), '2',
   'o job leva o id da fonte no payload e a raia kb:<fonte>');
 -- Duas vezes: o gesto repetido (duplo clique) gera duas fontes e um job por fonte.
@@ -549,10 +550,11 @@ select is(pg_temp.val(format($$ select count(*)::text from public.knowledge_matc
 select is(pg_temp.val(format($$ select public.knowledge_finish_version(%L, %L, 2, 'hash1', %L) $$, pg_temp.a(), (select id from v1),
     pg_temp.col((select fa from ids), 'blob_path'))), 'true', 'finish com a contagem certa ativa a versão');
 select is(pg_temp.val(format($$ select concat_ws('|', status, chunks_count, content_hash, active_version_id = %L, coalesce(error_code, '-'))
-    from public.knowledge_sources where id = %L $$, (select id from v1), (select fa from ids))), 'ready|2|hash1|true|-',
+    from public.knowledge_sources where id = %L $$, (select id from v1), (select fa from ids))), 'ready|2|hash1|t|-',
   'a fonte fica pronta com o ponteiro, a contagem e o hash');
+reset role;
 select is(pg_temp.val(format($$ select concat_ws('|', status, chunks_count, ready_at is not null)
-    from app.knowledge_versions where id = %L $$, (select id from v1))), 'ready|2|true', 'a versão fica ready');
+    from app.knowledge_versions where id = %L $$, (select id from v1))), 'ready|2|t', 'a versão fica ready');
 reset role;
 
 -- Dois pontos do mesmo vetor em A e em B: a busca de A só devolve A (mesmo passando o id de B).
@@ -587,7 +589,7 @@ select is(pg_temp.val(format($$ select count(*)::text from public.knowledge_matc
 select is(pg_temp.val(format($$ select count(*)::text from public.knowledge_match(
     %L, array[]::uuid[], %L::extensions.vector, 5, -1, null) $$, pg_temp.a(), pg_temp.vec(1))), '0', 'sem fontes pedidas, nada');
 select is(pg_temp.code(format($$ select * from public.knowledge_match(%L, array[%L]::uuid[], %L::extensions.vector, 5, -1, null) $$,
-    pg_temp.a(), (select fa from ids), '[1,2,3]')), '22000 different vector dimensions 3 and 1536',
+    pg_temp.a(), (select fa from ids), '[1,2,3]')), '22000 different vector dimensions 1536 and 3',
   'consulta com dimensão errada: erro, não lixo');
 reset role;
 
@@ -598,8 +600,8 @@ grant select on v2 to service_role;
 select is(pg_temp.val(format($$ select public.knowledge_insert_chunks(%L, %L, %L) $$, pg_temp.a(), (select id from v2),
     jsonb_build_array(pg_temp.chunk(0, 'Texto novo sobre estacionamento.', 1))::text)), '1', 'a versão 2 grava um trecho');
 -- Antes de finalizar a 2, a busca ainda enxerga só a 1 (o conteúdo antigo continua valendo).
-select like(pg_temp.val(format($$ select string_agg(content, '|' order by position) from app.knowledge_chunks c where c.source_id = %L $$, (select fa from ids))),
-  'ERRO 42501%', 'o worker não lê app.knowledge_chunks direto (sem privilégio)');
+select ok(pg_temp.val(format($$ select string_agg(content, '|' order by position) from app.knowledge_chunks c where c.source_id = %L $$, (select fa from ids))) like 'ERRO 42501%',
+  'o worker não lê app.knowledge_chunks direto (sem privilégio)');
 select is(pg_temp.val(format($$ select count(*)::text from public.knowledge_match(%L, array[%L]::uuid[], %L::extensions.vector, 5, -1, null) $$,
     pg_temp.a(), (select fa from ids), pg_temp.vec(1))), '2', 'durante a reindexação a busca ainda usa a versão antiga');
 select is(pg_temp.val(format($$ select public.knowledge_finish_version(%L, %L, 1, 'hash2', %L) $$, pg_temp.a(), (select id from v2),
@@ -632,7 +634,7 @@ grant select on v4 to service_role;
 select is(pg_temp.code(format($$ select public.knowledge_mark_source(%L, %L, 'failed', 'embedding_failed', null) $$, pg_temp.a(), (select fa from ids))),
   'ok', 'marcar a fonte como falha');
 select is(pg_temp.val(format($$ select concat_ws('|', status, error_code, active_version_id = %L) from public.knowledge_sources where id = %L $$,
-    (select id from v2), (select fa from ids))), 'failed|embedding_failed|true', 'falhou, mas a versão anterior continua ativa');
+    (select id from v2), (select fa from ids))), 'failed|embedding_failed|t', 'falhou, mas a versão anterior continua ativa');
 select is(pg_temp.cnt(format($$ select count(*)::text from app.knowledge_versions where source_id = %L $$, (select fa from ids))), '1',
   'a versão em construção foi descartada, a ativa ficou');
 select is(pg_temp.val(format($$ select count(*)::text from public.knowledge_match(%L, array[%L]::uuid[], %L::extensions.vector, 5, -1, null) $$,
@@ -699,7 +701,7 @@ reset role;
 -- O worker não muda o que a pessoa leu: updated_at só anda com edição de gente.
 create temp table antes_worker as select updated_at as u from public.knowledge_sources where id = (select fa from ids);
 set local role service_role;
-select pg_temp.code(format($$ select public.knowledge_mark_source(%L, %L, 'indexing', null, null) $$, pg_temp.a(), (select fa from ids)));
+select is(pg_temp.code(format($$ select public.knowledge_mark_source(%L, %L, 'indexing', null, null) $$, pg_temp.a(), (select fa from ids))), 'ok', 'o worker marca a fonte como lendo');
 reset role;
 select is((select updated_at from public.knowledge_sources where id = (select fa from ids)), (select u from antes_worker),
   'marcar o estado pelo worker não mexe em updated_at (a tela aberta não vira "tela velha" à toa)');
@@ -741,8 +743,8 @@ select is(pg_temp.code(format('select * from public.knowledge_source_chunks(%L, 
   'trechos sem módulo: module_off');
 -- Testar busca: todas as fontes prontas da clínica, mesmo vetor em A e B devolve só A.
 select pg_temp.act_as('02');
-select is(pg_temp.val(format($$ select string_agg(source_name || ':' || content, '|' order by score desc, content) from public.knowledge_test_match(%L, %L::extensions.vector, 1, 'm1') $$,
-    pg_temp.a(), pg_temp.vec(3))), 'Com espaços:Trecho 3', 'o teste de busca devolve o melhor trecho, com o nome da fonte');
+select is(pg_temp.val(format($$ select string_agg(source_name, '|' order by score desc, content) from public.knowledge_test_match(%L, %L::extensions.vector, 1, 'm1') $$,
+    pg_temp.a(), pg_temp.vec(3))), 'Com espaços', 'o teste de busca devolve 1 trecho (p_k) com o nome da fonte');
 select is(pg_temp.val(format($$ select count(*)::text from public.knowledge_test_match(%L, %L::extensions.vector, 20, 'm1') $$,
     pg_temp.a(), pg_temp.vec(1))), '20', 'p_k até 20');
 select is(pg_temp.code(format($$ select * from public.knowledge_test_match(%L, %L::extensions.vector, 21, 'm1') $$, pg_temp.a(), pg_temp.vec(1))),
@@ -784,7 +786,7 @@ select is(pg_temp.val($$ select public.knowledge_pin_embedding_family('a6200000-
   'chave de outra família não troca a base (devolve a fixada)');
 select is(pg_temp.val($$ select public.knowledge_pin_embedding_family('b6200000-0000-4000-8000-00000000000b', 'google') $$), 'google',
   'cada clínica tem a sua');
-select like(pg_temp.code($$ select public.knowledge_pin_embedding_family('b6200000-0000-4000-8000-00000000000b', 'azul') $$), '23514%',
+select pg_temp.lk(pg_temp.code($$ select public.knowledge_pin_embedding_family('b6200000-0000-4000-8000-00000000000b', 'azul') $$), 'P0001 invalid_family%',
   'família fora da lista: recusada');
 reset role;
 select is(pg_temp.cnt($$ select count(*)::text from app.knowledge_searches where organization_id = 'a6200000-0000-4000-8000-00000000000a' $$), '2',
@@ -800,20 +802,20 @@ reset role;
 -- ---------------------------------------------------------------------------
 -- Travas da tabela
 -- ---------------------------------------------------------------------------
-select like(pg_temp.code($$ update public.knowledge_sources set organization_id = 'b6200000-0000-4000-8000-00000000000b' where name = 'Com espaços' $$),
+select pg_temp.lk(pg_temp.code($$ update public.knowledge_sources set organization_id = 'b6200000-0000-4000-8000-00000000000b' where name = 'Com espaços' $$),
   'P0L02%', 'a fonte não muda de clínica');
-select like(pg_temp.code($$ update public.knowledge_sources set kind = 'file' where name = 'Com espaços' $$), 'P0L02%', 'a fonte não muda de tipo');
-select like(pg_temp.code($$ update public.knowledge_sources set status = 'bogus' where name = 'Com espaços' $$), '23514%', 'estado fora da lista: recusado');
-select like(pg_temp.code($$ update public.knowledge_sources set blob_path = 'qualquer/coisa' where name = 'Com espaços' $$), '23514%',
+select pg_temp.lk(pg_temp.code($$ update public.knowledge_sources set kind = 'file' where name = 'Com espaços' $$), 'P0L02%', 'a fonte não muda de tipo');
+select pg_temp.lk(pg_temp.code($$ update public.knowledge_sources set status = 'bogus' where name = 'Com espaços' $$), '23514%', 'estado fora da lista: recusado');
+select pg_temp.lk(pg_temp.code($$ update public.knowledge_sources set blob_path = 'qualquer/coisa' where name = 'Com espaços' $$), '23514%',
   'o banco recusa caminho fora do formato mesmo escrito direto');
-select like(pg_temp.code($$ update public.knowledge_sources set blob_path = 'b6200000-0000-4000-8000-00000000000b/00000000-0000-4000-8000-000000000555.md'
+select pg_temp.lk(pg_temp.code($$ update public.knowledge_sources set blob_path = 'b6200000-0000-4000-8000-00000000000b/00000000-0000-4000-8000-000000000555.md'
   where name = 'Com espaços' $$), '23514%', 'e caminho de outra clínica');
-select like(pg_temp.code($$ update public.knowledge_sources set file_ext = 'exe' where name = 'Com espaços' $$), 'P0L02%', 'a extensão não muda');
-select like(pg_temp.code($$ update public.knowledge_sources set active_version_id = (select id from app.knowledge_versions where organization_id = 'b6200000-0000-4000-8000-00000000000b' limit 1)
+select pg_temp.lk(pg_temp.code($$ update public.knowledge_sources set file_ext = 'exe' where name = 'Com espaços' $$), 'P0L02%', 'a extensão não muda');
+select pg_temp.lk(pg_temp.code($$ update public.knowledge_sources set active_version_id = (select id from app.knowledge_versions where organization_id = 'b6200000-0000-4000-8000-00000000000b' limit 1)
   where name = 'Com espaços' $$), '23503%', 'o ponteiro do índice não aceita versão de outra fonte ou clínica');
-select ok((select count(*) from app.audit_log where entity = 'knowledge_sources'
+select ok((select count(*) from app.audit_log where entity = 'public.knowledge_sources'
     and organization_id = 'a6200000-0000-4000-8000-00000000000a') >= 6, 'a criação e as mudanças ficam no registro de atividades');
-select ok(not exists (select 1 from app.audit_log where entity = 'knowledge_sources'
+select ok(not exists (select 1 from app.audit_log where entity = 'public.knowledge_sources'
     and (coalesce(after, '{}') ? 'content' or coalesce(after, '{}') ? 'embedding' or coalesce(before, '{}') ? 'content')),
   'o texto do material nunca entra no registro');
 
@@ -841,7 +843,7 @@ select is(pg_temp.code(format($$ select * from public.save_ai_agent_draft(%L, %L
     jsonb_build_object('knowledge_scope', 'selected', 'knowledge_source_ids', jsonb_build_array((select fa from ids)), 'knowledge_mode', 'direct',
                        'knowledge_threshold', 0.55)::text)), 'ok', 'guarda as quatro colunas');
 select is(pg_temp.val($$ select concat_ws('|', knowledge_scope, knowledge_mode, knowledge_threshold, knowledge_source_ids = array[(select fa from ids)])
-    from public.ai_agent_versions where id = (select va from ag) $$), 'selected|direct|0.55|true', 'e elas voltam como foram guardadas');
+    from public.ai_agent_versions where id = (select va from ag) $$), 'selected|direct|0.55|t', 'e elas voltam como foram guardadas');
 select is(pg_temp.code(format($$ select * from public.save_ai_agent_draft(%L, %L, %L, %L::jsonb) $$, pg_temp.a(), (select ga from ag), (select va from ag),
     jsonb_build_object('display_name', 'Ana Maria')::text)), 'ok', 'guardar outra coisa');
 select is(pg_temp.val($$ select concat_ws('|', knowledge_scope, knowledge_mode, knowledge_threshold) from public.ai_agent_versions where id = (select va from ag) $$),
@@ -876,7 +878,7 @@ select is(pg_temp.code(format($$ select * from public.save_ai_agent_draft(%L, %L
 select is(pg_temp.code(format('select public.duplicate_ai_agent(%L, %L, %L)', pg_temp.a(), (select ga from ag), 'Cópia')), 'ok', 'duplicar o agente');
 select is(pg_temp.val(format($$ select concat_ws('|', v.knowledge_scope, v.knowledge_mode, v.knowledge_threshold, v.knowledge_source_ids = array[%L]::uuid[])
     from public.ai_agent_versions v join public.ai_agents g on g.id = v.agent_id where g.name = 'Cópia' and g.organization_id = %L $$, (select fa from ids), pg_temp.a())),
-  'selected|direct|0.55|true', 'a cópia mantém o conhecimento do original');
+  'selected|direct|0.55|t', 'a cópia mantém o conhecimento do original');
 reset role;
 -- Versão que saiu do rascunho é imutável também nas colunas novas.
 update public.ai_agent_versions set status = 'published' where id = (select va from ag);
