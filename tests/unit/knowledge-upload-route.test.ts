@@ -88,8 +88,8 @@ describe('POST /api/knowledge/upload', () => {
     expect(spies.create).not.toHaveBeenCalled()
   })
 
-  it('arquivo de 21 MB dentro da folga do corpo: 413 pelo tamanho do arquivo', async () => {
-    const big = new Uint8Array(21 * 1024 * 1024)
+  it('arquivo de 20 MB + 1 byte, dentro da folga do corpo: 413 pelo tamanho do arquivo', async () => {
+    const big = new Uint8Array(20 * 1024 * 1024 + 1)
     const response = await POST(upload({ name: 'a.pdf', bytes: big }))
     expect(response.status).toBe(413)
     expect(spies.create).not.toHaveBeenCalled()
