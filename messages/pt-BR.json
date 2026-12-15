@@ -5092,7 +5092,7 @@
     "sign": {
       "label": "Assinar as mensagens da equipe",
       "hint": "O nome de quem respondeu vai no começo da mensagem, para o paciente saber com quem fala. Só a mensagem enviada leva o nome; o histórico daqui não muda. Padrão: desligado.",
-      "example": "Exemplo: o paciente recebe «*Rita:* Confirmado para quinta às 15h.»"
+      "example": "Exemplo: o paciente recebe «Rita» em negrito na primeira linha e, por baixo, «Confirmado para quinta às 15h.»"
     },
     "wait": {
       "label": "Espera quando o WhatsApp está fora do ar (minutos)",
