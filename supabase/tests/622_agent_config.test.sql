@@ -2,7 +2,7 @@
 -- padrões, trigger_config validado, chaves do administrador (lei 5), cópia ao duplicar e voltar,
 -- lista de candidatos do número. Duas clínicas, A e B. Tudo dentro de begin/rollback.
 begin;
-select plan(133);
+select plan(135);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -253,6 +253,32 @@ select is(pg_temp.val($$ select concat_ws('|', typing_indicator, split_max_messa
 -- ---------------------------------------------------------------------------
 -- Salvar rascunho com os campos novos
 -- ---------------------------------------------------------------------------
+-- Cada campo novo, com valor diferente do padrão, volta igual (o Deskcomm já perdeu chave em silêncio
+-- ao salvar: #3877). Campo que o salvar não conhece seria ignorado sem erro.
+set local role authenticated;
+select pg_temp.act_as('01');
+select is(pg_temp.save(pg_temp.a(), pg_temp.aid(pg_temp.a(), 'Padrão'), pg_temp.vid(pg_temp.a(), 'Padrão', 1), $j$ {
+  "typing_indicator": false, "split_max_messages": 5, "reply_rest_ms": 1234, "audio_transcription_enabled": false,
+  "handoff_sentiment_enabled": false, "handoff_notice": "Um instante.", "team_pause_minutes": 90,
+  "phone_commands_enabled": true, "auto_return_enabled": true, "resume_after_return": false,
+  "ignored_phone_phrases": ["ok", "valeu"], "send_intake_form": false, "send_intake_form_when": "always",
+  "send_payment_details": true, "send_payment_details_when": "always", "max_actions": 7,
+  "max_reply_chars": 1500, "reply_cap_count": 20, "reply_cap_minutes": 30, "reply_cap_pause_minutes": 120,
+  "greeting": "Olá!", "trigger_config": {"audience": "unknown", "use_holidays": false} } $j$::jsonb), 'ok',
+  'guardar todos os campos novos de uma vez');
+reset role;
+select is(pg_temp.val($$ select string_agg(e.key, ',') from jsonb_each($j$ {
+  "typing_indicator": false, "split_max_messages": 5, "reply_rest_ms": 1234, "audio_transcription_enabled": false,
+  "handoff_sentiment_enabled": false, "handoff_notice": "Um instante.", "team_pause_minutes": 90,
+  "phone_commands_enabled": true, "auto_return_enabled": true, "resume_after_return": false,
+  "ignored_phone_phrases": ["ok", "valeu"], "send_intake_form": false, "send_intake_form_when": "always",
+  "send_payment_details": true, "send_payment_details_when": "always", "max_actions": 7,
+  "max_reply_chars": 1500, "reply_cap_count": 20, "reply_cap_minutes": 30, "reply_cap_pause_minutes": 120,
+  "greeting": "Olá!", "trigger_config": {"audience": "unknown", "use_holidays": false} } $j$::jsonb) e
+   where (select to_jsonb(v) -> e.key from public.ai_agent_versions v
+           where v.id = pg_temp.vid(pg_temp.a(), 'Padrão', 1)) is distinct from e.value $$),
+  null, 'cada um dos 22 campos voltou igual ao que foi guardado');
+
 set local role authenticated;
 select pg_temp.act_as('01');
 select is(pg_temp.ready('Recepção', 2, jsonb_build_object(
