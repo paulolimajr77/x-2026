@@ -37,6 +37,7 @@ export function sourcesDb(rows: SourceRow[], options: { error?: boolean } = {}) 
     if (table !== 'knowledge_sources') throw new Error(`tabela inesperada: ${table}`)
     const eq: [string, unknown][] = []
     let ids: string[] | null = null
+    const orderBy: string[] = []
     const run = () => {
       queries += 1
       filters.push({ ...Object.fromEntries(eq), ...(ids ? { in_ids: ids } : {}) })
@@ -46,6 +47,15 @@ export function sourcesDb(rows: SourceRow[], options: { error?: boolean } = {}) 
           eq.every(([column, value]) => (row as Record<string, unknown>)[column] === value) &&
           (!ids || ids.includes(row.id)),
       )
+      const key = (row: SourceRow, column: string) =>
+        String((row as Record<string, unknown>)[column])
+      matched.sort((a, b) => {
+        for (const column of orderBy) {
+          const [x, y] = [key(a, column), key(b, column)]
+          if (x !== y) return x < y ? -1 : 1
+        }
+        return 0
+      })
       return { data: matched, error: null }
     }
     const query = {
@@ -58,7 +68,10 @@ export function sourcesDb(rows: SourceRow[], options: { error?: boolean } = {}) 
         ids = values
         return query
       },
-      order: () => query,
+      order: (column: string) => {
+        orderBy.push(column)
+        return query
+      },
       limit: () => query,
       maybeSingle: async () => {
         const { data, error } = run()
