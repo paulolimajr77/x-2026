@@ -4733,6 +4733,147 @@
     "unsignedCount": "{count, plural, one {# chegou sem assinatura.} other {# chegaram sem assinatura.}}",
     "defaultName": "Servidor {n}"
   },
+  "knowledge": {
+    "breadcrumb": "Inteligência / Conhecimento",
+    "title": "Conhecimento",
+    "subtitle": "O que a clínica já sabe responder: serviços, preços, regras, perguntas frequentes. O agente lê isto antes de responder ao paciente. Não ponha aqui dados de saúde.",
+    "add": "Adicionar material",
+    "testSearch": "Testar busca",
+    "show": "Mostrar",
+    "tabs": {
+      "active": "Ativos",
+      "archived": "Arquivados"
+    },
+    "summary": "{total, plural, one {# material} other {# materiais}} · {ready, plural, one {# pronto} other {# prontos}}, {pending} a ler, {failed} com erro",
+    "table": {
+      "material": "Material",
+      "state": "Estado",
+      "updated": "Atualizado",
+      "actions": "Ações"
+    },
+    "kind": {
+      "text": "Texto colado",
+      "file": "Ficheiro · {name} · {size}"
+    },
+    "updatedBy": "{when} · {who}",
+    "status": {
+      "ready": "Pronto",
+      "reading": "A ler…",
+      "failed": "Com erro",
+      "noKey": "Sem chave de IA",
+      "archived": "Arquivado"
+    },
+    "noKey": {
+      "admin": "Falta a chave de IA para ler este material.",
+      "member": "Falta a chave de IA. Peça a quem administra a clínica para a registar.",
+      "link": "Registar chave"
+    },
+    "empty": {
+      "title": "O agente ainda não conhece a clínica",
+      "text": "Comece pelo que os pacientes mais perguntam: preços, horários, como preparar a consulta, como cancelar. Pode pôr tudo de uma vez.",
+      "paste": "Colar um texto",
+      "file": "Enviar ficheiro",
+      "archived": "Nenhum material arquivado."
+    },
+    "row": {
+      "edit": "Editar",
+      "retry": "Tentar de novo",
+      "menu": "Mais ações de {name}",
+      "chunks": "Ver trechos",
+      "archive": "Arquivar",
+      "restore": "Restaurar"
+    },
+    "archive": {
+      "title": "Arquivar “{name}”?",
+      "text": "O agente deixa de ler este material. Dá para restaurar depois, em Arquivados.",
+      "confirm": "Arquivar"
+    },
+    "restore": {
+      "title": "Restaurar “{name}”?",
+      "text": "O agente volta a ler este material.",
+      "confirm": "Restaurar"
+    },
+    "new": {
+      "title": "Novo material",
+      "subtitle": "Ponha tudo de uma vez: o sistema divide sozinho.",
+      "how": "Como quer juntar",
+      "paste": "Colar o texto",
+      "file": "Enviar ficheiro",
+      "name": "Nome do material",
+      "text": "Texto",
+      "textHint": "Perguntas frequentes, serviços, regras, preços. Até 50 000 caracteres.",
+      "fileHint": "PDF, Markdown (.md), CSV ou texto (.txt), até 20 MB. PDF digitalizado (só imagem) não serve.",
+      "choose": "Escolher ficheiro",
+      "swap": "Trocar ficheiro",
+      "other": "Escolher outro ficheiro",
+      "ready": "{size} · pronto para enviar",
+      "save": "Guardar",
+      "send": "Enviar",
+      "sending": "A enviar…",
+      "close": "Fechar",
+      "pasteInstead": "Colar o texto",
+      "retry": "Tentar de novo"
+    },
+    "edit": {
+      "title": "Editar material",
+      "subtitleText": "Mude o nome ou o texto. O agente relê depois de guardar.",
+      "subtitleFile": "Mude o nome ou troque o ficheiro. O agente relê o novo.",
+      "loading": "A carregar o texto…",
+      "reread": "Reler o texto atual",
+      "swapHint": "O ficheiro antigo é arquivado e o novo entra no lugar."
+    },
+    "chunks": {
+      "title": "O que o agente lê de “{name}”",
+      "loading": "A carregar…",
+      "empty": "Ainda não há trechos: o material ainda não foi lido.",
+      "item": "Trecho {number}",
+      "limit": "A mostrar os primeiros {count} trechos."
+    },
+    "search": {
+      "title": "Testar busca",
+      "subtitle": "O que o agente encontraria. Nada é enviado a ninguém.",
+      "question": "Pergunta do paciente",
+      "go": "Procurar",
+      "going": "A procurar…",
+      "found": "{count, plural, one {Encontrou # material.} other {Encontrou # materiais.}}",
+      "none": "Nada parecido o suficiente.",
+      "noneText": "O agente diria que não sabe e pediria ajuda à equipa. Se esta pergunta é comum, escreva um material.",
+      "create": "Criar material com esta pergunta",
+      "high": "Muito parecido",
+      "medium": "Parecido"
+    },
+    "errors": {
+      "generic": "Não foi possível concluir. Tente de novo.",
+      "forbidden": "Não tem permissão para isto.",
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+      "moduleOff": "O agente de IA não está ativo nesta clínica.",
+      "versionChanged": "Outra pessoa mudou este texto enquanto editava. Reli o texto atual: confira e guarde de novo.",
+      "sourceArchived": "Este material está arquivado. Restaure para editar.",
+      "notText": "Só dá para editar o texto de materiais colados.",
+      "notFound": "Este material não existe mais.",
+      "invalidName": "Dê um nome de 2 a 120 caracteres.",
+      "invalidText": "Escreva o texto (até 50 000 caracteres).",
+      "invalidQuestion": "Escreva a pergunta (de 2 a 1000 caracteres).",
+      "rateLimited": "Muitas buscas seguidas. Espere um minuto e tente de novo.",
+      "noKey": "Falta a chave de IA da clínica para procurar.",
+      "aiBudget": "O limite de IA da clínica acabou. Tente quando renovar.",
+      "searchFailed": "A busca falhou. Tente de novo.",
+      "storageUnavailable": "O armazenamento de ficheiros está indisponível agora. Tente de novo em instantes.",
+      "fileMissing": "O ficheiro deste material sumiu. Envie de novo.",
+      "fileEmpty": "O ficheiro está vazio.",
+      "fileTooBig": "O ficheiro passa de 20 MB.",
+      "payloadTooLarge": "O ficheiro passa de 20 MB.",
+      "pdfNoText": "Não consegui ler o texto deste PDF. Parece ser só imagem (digitalizado). Envie o ficheiro original com texto, ou cole o texto.",
+      "pdfFailed": "Não consegui abrir este PDF. Envie outro ficheiro ou cole o texto.",
+      "csvInvalid": "Não consegui ler esta folha CSV.",
+      "csvTooMany": "A folha CSV tem linhas a mais.",
+      "unsupported": "Este tipo de ficheiro não serve. Use PDF, .md, .csv ou .txt.",
+      "excel": "Excel (.xlsx) não serve. Guarde como CSV e envie de novo.",
+      "badRequest": "Envio inválido. Escolha o ficheiro de novo.",
+      "indexFailed": "Não foi possível ler este material. Tente de novo.",
+      "embedFailed": "O provedor de IA não respondeu ao ler este material. Tente de novo."
+    }
+  },
   "agents": {
     "breadcrumb": "Inteligência / Agentes de IA",
     "title": "Agentes de IA",
@@ -4890,6 +5031,15 @@
       "instructionsHint": "{count} de {max} caracteres.",
       "save": "Guardar rascunho",
       "discard": "Descartar alterações",
+      "materials": "Materiais e pessoas",
+      "useKnowledge": "Usar a base de conhecimento",
+      "knowledgeReady": "{count, plural, =0 {Nenhum material pronto.} one {# material pronto.} other {# materiais prontos.}}",
+      "knowledgeLink": "Ver materiais",
+      "knowledgeState": {
+        "off": "desligada",
+        "all": "ligada (todos os materiais)",
+        "selected": "ligada (materiais escolhidos)"
+      },
       "savedAt": "Rascunho guardado às {time}"
     },
     "publish": {

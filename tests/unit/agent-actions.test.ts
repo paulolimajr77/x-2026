@@ -102,3 +102,37 @@ describe('erro do banco vira chave', () => {
     }
   })
 })
+
+describe('guardar rascunho: base de conhecimento', () => {
+  const values = {
+    displayName: 'Sofia',
+    systemPrompt: 'Responde com simpatia.',
+    model: null,
+    channelIds: [],
+  }
+  const saved = { data: [{ version_id: ID, version_number: 2 }], error: null }
+
+  it.each(['off', 'all', 'selected'] as const)(
+    'knowledge_scope %s vai em p_config',
+    async (scope) => {
+      spies.rpc.mockResolvedValue(saved)
+      const result = await actions.saveAgentDraft(
+        ORG,
+        ID,
+        null,
+        { ...values, knowledgeScope: scope },
+        null,
+      )
+      expect(result.ok).toBe(true)
+      const config = spies.rpc.mock.calls[0][1].p_config
+      expect(config.knowledge_scope).toBe(scope)
+    },
+  )
+
+  it('sem o campo ou com valor fora da lista, recusa sem chamar o banco', async () => {
+    for (const bad of [values, { ...values, knowledgeScope: 'tudo' }]) {
+      expect((await actions.saveAgentDraft(ORG, ID, null, bad, null)).ok).toBe(false)
+    }
+    expect(spies.rpc).not.toHaveBeenCalled()
+  })
+})

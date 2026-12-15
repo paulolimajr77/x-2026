@@ -10,10 +10,12 @@ select ok(
   exists (select 1 from pg_publication where pubname = 'supabase_realtime' and not puballtables),
   'publicação supabase_realtime existe e não é FOR ALL TABLES');
 select is(
-  (select coalesce(string_agg(schemaname || '.' || tablename, ',' order by 1), '-')
-     from pg_publication_tables where pubname = 'supabase_realtime'),
+  (select coalesce(string_agg(schemaname || '.' || tablename, ',' order by tablename), '-')
+     from pg_publication_tables where pubname = 'supabase_realtime'
+      -- Os materiais do acervo entram na 2.12c (migration 001405, teste 623).
+      and tablename <> 'knowledge_sources'),
   'public.conversations,public.messages',
-  'a publicação tem exatamente conversations e messages');
+  'a publicação tem exatamente conversations e messages (fora os materiais da 2.12c)');
 select is(
   (select string_agg(relname || ':' || relrowsecurity || ':' || relreplident::text, ',' order by relname)
      from pg_class where oid in ('public.conversations'::regclass, 'public.messages'::regclass)),

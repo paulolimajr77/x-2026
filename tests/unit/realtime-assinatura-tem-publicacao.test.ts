@@ -71,8 +71,8 @@ describe('realtime: assinatura sem publicação nunca recebe evento', () => {
     expect([...publicationOf(synthetic)].sort()).toEqual(['a', 'c'])
   })
 
-  it('a publicação das migrations é exatamente conversations e messages', () => {
-    expect([...publication()].sort()).toEqual(['conversations', 'messages'])
+  it('a publicação das migrations é exatamente conversations, knowledge_sources e messages', () => {
+    expect([...publication()].sort()).toEqual(['conversations', 'knowledge_sources', 'messages'])
   })
 
   it('nenhuma assinatura aponta para tabela fora da publicação', () => {

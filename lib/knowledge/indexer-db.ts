@@ -78,16 +78,16 @@ export function createKnowledgeIndexDb(client: AppSupabaseClient): KnowledgeInde
     },
 
     async markSource(organizationId, sourceId, status, errorCode, retryIn) {
-      check(
-        'knowledge_mark_source',
-        await client.rpc('knowledge_mark_source', {
-          p_org: organizationId,
-          p_source: sourceId,
-          p_status: status,
-          ...(errorCode ? { p_error_code: errorCode } : {}),
-          ...(retryIn ? { p_retry_in: retryIn } : {}),
-        }),
-      )
+      const res = await client.rpc('knowledge_mark_source', {
+        p_org: organizationId,
+        p_source: sourceId,
+        p_status: status,
+        ...(errorCode ? { p_error_code: errorCode } : {}),
+        ...(retryIn ? { p_retry_in: retryIn } : {}),
+      })
+      // Material apagado no meio da leitura: não há o que marcar (falhar só faria a fila repetir).
+      if (res.error?.code === 'P0001' && res.error.message === 'not_found') return
+      check('knowledge_mark_source', res)
     },
   }
 }

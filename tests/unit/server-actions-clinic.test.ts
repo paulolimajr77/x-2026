@@ -34,6 +34,7 @@ import * as entryPanel from '@/lib/finance/entry-panel-actions'
 import * as home from '@/lib/home/actions'
 import * as importing from '@/lib/import/actions'
 import * as inbox from '@/lib/inbox/actions'
+import * as knowledge from '@/lib/knowledge/actions'
 import * as patients from '@/lib/patients/actions'
 import * as intake from '@/lib/patients/intake-actions'
 import * as returns from '@/lib/patients/return-actions'
@@ -177,11 +178,26 @@ const PROTECTED: Record<string, Record<string, Call>> = {
           systemPrompt: 'Responde com simpatia.',
           model: null,
           channelIds: [],
+          knowledgeScope: 'off',
         },
         null,
       ),
     publishAgent: (o) => agents.publishAgent(o, ID, ID, '', null),
     revertAgent: (o) => agents.revertAgent(o, ID, ID, ''),
+  },
+  'lib/knowledge/actions.ts': {
+    loadKnowledge: (o) => knowledge.loadKnowledge(o, false),
+    createTextMaterial: (o) =>
+      knowledge.createTextMaterial(o, { name: 'Estacionamento', text: 'Há vagas.' }),
+    readTextMaterial: (o) => knowledge.readTextMaterial(o, ID),
+    saveTextMaterial: (o) =>
+      knowledge.saveTextMaterial(o, ID, { text: 'Novo' }, '2027-03-01T09:00:00Z'),
+    renameMaterial: (o) => knowledge.renameMaterial(o, ID, 'Novo nome'),
+    archiveMaterial: (o) => knowledge.archiveMaterial(o, ID),
+    restoreMaterial: (o) => knowledge.restoreMaterial(o, ID),
+    reindexMaterial: (o) => knowledge.reindexMaterial(o, ID),
+    listMaterialChunks: (o) => knowledge.listMaterialChunks(o, ID),
+    testKnowledgeSearch: (o) => knowledge.testKnowledgeSearch(o, 'onde estacionar'),
   },
   'lib/inbox/actions.ts': {
     loadInbox: (o) => inbox.loadInbox(o, { filter: 'all', channelId: null, search: '' }),

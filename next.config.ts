@@ -9,7 +9,9 @@ const nextConfig: NextConfig = {
   agentRules: false,
   poweredByHeader: false,
   // A planilha de pacientes (até 5 MB) vai inteira numa Server Action; o padrão é 1 MB.
-  experimental: { serverActions: { bodySizeLimit: '6mb' } },
+  // O arquivo de um material (até 20 MB + 1 MB do multipart, 2.12c) passa pelo proxy: o padrão do
+  // proxy é 10 MB e corta o corpo em silêncio, o que quebraria o arquivo no meio.
+  experimental: { serverActions: { bodySizeLimit: '6mb' }, proxyClientMaxBodySize: '22mb' },
   async headers() {
     // O link do e-mail traz o token na URL: a página intermediária não manda a URL como Referer.
     return [

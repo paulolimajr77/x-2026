@@ -30,6 +30,8 @@ export const agentDraftSchema = z.object({
     })
     .nullable(),
   channelIds: z.array(z.uuid('generic')).max(20, 'generic'),
+  // Ligar a base de conhecimento na tela = todos os materiais ("all"); "selected" fica como está.
+  knowledgeScope: z.enum(['off', 'all', 'selected'], 'generic'),
 })
 
 // "Quando entra em ação": mesma forma de app.ai_trigger_config_valid. ignore_groups e ignore_self

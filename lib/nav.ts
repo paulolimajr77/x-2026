@@ -129,12 +129,11 @@ export const NAV: NavItem[] = [
   },
   {
     key: 'knowledge',
-    href: '/ia/base-de-conhecimento',
+    href: '/ia/conhecimento',
     labelKey: 'nav.knowledge',
     permission: 'ai_channels.agents_view',
     module: 'ai_agent',
     group: 'ai',
-    soon: true,
   },
   {
     key: 'aiProviders',

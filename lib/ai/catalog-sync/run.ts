@@ -66,8 +66,12 @@ export async function syncModelsDev(
   fetcher: Fetcher = fetchModelsDev,
 ): Promise<SyncResult> {
   const rows = translateModelsDev(await fetcher())
-  // Resposta no formato certo, mas filtrada até sobrar nada, não é sucesso.
-  if (!['openai', 'anthropic', 'google'].every((p) => rows.some((r) => r.provider === p))) {
+  // Resposta no formato certo, mas sem modelo de conversa utilizável, não é sucesso.
+  if (
+    !['openai', 'anthropic', 'google'].every((p) =>
+      rows.some((r) => r.provider === p && r.supports_tools),
+    )
+  ) {
     throw new Error('catalogo_nativo_vazio')
   }
   const done = await apply(db, 'models.dev', rows, [])
