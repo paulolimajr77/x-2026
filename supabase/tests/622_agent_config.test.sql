@@ -2,7 +2,7 @@
 -- padrões, trigger_config validado, chaves do administrador (lei 5), cópia ao duplicar e voltar,
 -- lista de candidatos do número. Duas clínicas, A e B. Tudo dentro de begin/rollback.
 begin;
-select plan(131);
+select plan(133);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres)
@@ -635,6 +635,23 @@ select is(pg_temp.val($$ select count(*)::text from public.ai_agent_candidates_f
   'sempre a versão publicada, nunca o rascunho');
 select is(pg_temp.val($$ select count(*)::text from public.ai_agent_candidates_for_channel(pg_temp.a(), null) $$), '0',
   'canal nulo: nada');
+-- Módulo de IA desligado ou clínica suspensa: ninguém responde.
+reset role;
+update public.org_modules set enabled = false
+ where organization_id = 'a6220000-0000-4000-8000-00000000000a' and module_key = 'ai_agent';
+set local role service_role;
+select is(pg_temp.val($$ select count(*)::text from public.ai_agent_candidates_for_channel(pg_temp.a(), pg_temp.ch(1)) $$), '0',
+  'módulo de IA desligado: nenhum candidato');
+reset role;
+update public.org_modules set enabled = true
+ where organization_id = 'a6220000-0000-4000-8000-00000000000a' and module_key = 'ai_agent';
+update public.organizations set status = 'suspended' where id = 'a6220000-0000-4000-8000-00000000000a';
+set local role service_role;
+select is(pg_temp.val($$ select count(*)::text from public.ai_agent_candidates_for_channel(pg_temp.a(), pg_temp.ch(1)) $$), '0',
+  'clínica suspensa: nenhum candidato');
+reset role;
+update public.organizations set status = 'active' where id = 'a6220000-0000-4000-8000-00000000000a';
+set local role service_role;
 -- O canal de origem apagado depois de guardado não derruba a lista.
 reset role;
 delete from public.lead_channels where id = pg_temp.lc(1);
