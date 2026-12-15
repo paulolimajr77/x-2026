@@ -157,4 +157,31 @@ describe('createMaterial', () => {
     const result = await createMaterial(db, ORG, input(), d)
     expect(JSON.stringify(result)).not.toContain('detalhe interno')
   })
+
+  it('executável renomeado para .pdf (extração de verdade): recusado e arquivo apagado', async () => {
+    const d = deps()
+    const real = { ...d, extract: undefined }
+    const db = dbWith({ data: SOURCE, error: null })
+    const result = await createMaterial(
+      db,
+      ORG,
+      input({ ext: 'pdf', bytes: new TextEncoder().encode('MZ\x90\x00\x03 isto não é um PDF') }),
+      real,
+    )
+    expect(result).toEqual({ ok: false, error: 'pdfFailed' })
+    expect(d.remove).toHaveBeenCalledTimes(1)
+    expect((db as { rpc: ReturnType<typeof vi.fn> }).rpc).not.toHaveBeenCalled()
+  })
+
+  it('texto de verdade em .md passa pela extração de verdade', async () => {
+    const d = deps()
+    const real = { ...d, extract: undefined }
+    const result = await createMaterial(
+      dbWith({ data: SOURCE, error: null }),
+      ORG,
+      input({ ext: 'md', kind: 'text', fileName: null, bytes: new TextEncoder().encode('# Olá') }),
+      real,
+    )
+    expect(result).toEqual({ ok: true, id: SOURCE })
+  })
 })
