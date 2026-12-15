@@ -25,6 +25,9 @@ const isCI = Boolean(process.env.CI)
 const APP_ENCRYPTION_KEY = 'dGVzdGUtZTJlLWNoYXZlLWZhbHNhLTMyLWJ5dGVzISE='
 // Saúde do worker da fila: porta própria, longe da do app.
 const WORKER_PORT = PORT + 1000
+// Storage do Supabase local (os arquivos do Conhecimento, 2.12b/2.12c): o app e o worker o chamam.
+const STORAGE_URL =
+  process.env.STORAGE_URL ?? `${process.env.NEXT_PUBLIC_SUPABASE_URL ?? ''}/storage/v1`
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -39,13 +42,13 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: /(queue-worker|inbox|inbox-control)\.spec/,
+      testIgnore: /(queue-worker|inbox|inbox-control|knowledge)\.spec/,
       use: { ...devices['Desktop Chrome'] },
     },
     // Depois dos outros: grava um servidor em app.waha_servers, que é do whatsapp-qr.spec.
     {
       name: 'worker',
-      testMatch: /(queue-worker|inbox|inbox-control)\.spec/,
+      testMatch: /(queue-worker|inbox|inbox-control|knowledge)\.spec/,
       dependencies: ['chromium'],
     },
   ],
@@ -75,6 +78,7 @@ export default defineConfig({
         SUPPORT_EMAIL: 'suporte@teste.local',
         SUPPORT_WHATSAPP: '+351 912 000 000',
         APP_ENCRYPTION_KEY,
+        STORAGE_URL,
         // Assinatura FALSA do link de troca de senha, só dos testes (1.32-F).
         AUTH_LINK_SECRET: 'segredo-falso-dos-testes-e2e-nao-usar-em-producao',
       },
@@ -91,6 +95,7 @@ export default defineConfig({
         // Sem rede nos testes: o catálogo de modelos não é buscado.
         AI_TRANSPORT: 'fake',
         AI_ALLOW_FAKE_IN_PRODUCTION: '1',
+        STORAGE_URL,
         WORKER_DATABASE_URL:
           process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres',
       },

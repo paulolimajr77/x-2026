@@ -2,7 +2,6 @@
 // Ações de Inteligência › Conhecimento (2.12c). A clínica é a ativa (getOrgForWrite); o banco
 // confere de novo permissão e módulo em cada função. Os erros são chaves de knowledge.errors.
 import { randomUUID } from 'node:crypto'
-import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { checkPermission, hasModule } from '@/lib/auth/guards'
 import { logError } from '@/lib/observability/log-error'
@@ -52,10 +51,9 @@ function dbFailure(error: { code?: string; message: string }, orgId: string) {
   return fail(key ?? 'generic')
 }
 
-const done = <R extends object>(extra?: R) => {
-  revalidatePath('/ia/conhecimento')
-  return { ok: true as const, ...extra } as KnowledgeResult<R>
-}
+// Sem revalidatePath: a tela relê a lista por `loadKnowledge` (e pelo Realtime) depois de cada ação.
+const done = <R extends object>(extra?: R) =>
+  ({ ok: true as const, ...extra }) as KnowledgeResult<R>
 
 /** Lista e contadores (a tela relê no Realtime e ao trocar de aba). */
 export async function loadKnowledge(

@@ -4,7 +4,7 @@
 import { BookOpen, Check, Plus, Search, TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
@@ -78,18 +78,11 @@ export function KnowledgeView({
     }
   }, [clinic, message])
 
-  useEffect(() => {
-    tabRef.current = tab
-  }, [tab])
-  const first = useRef(true)
-  useEffect(() => {
-    // O servidor já trouxe a aba "Ativos".
-    if (first.current) {
-      first.current = false
-      return
-    }
+  const changeTab = (next: Tab) => {
+    tabRef.current = next
+    setTab(next)
     void reload()
-  }, [tab, reload])
+  }
 
   useRealtimeChannel({
     name: `knowledge-sources:${clinic}`,
@@ -160,7 +153,7 @@ export function KnowledgeView({
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="flex flex-col gap-1.5">
               <span className="text-sm font-medium text-ink">{t('show')}</span>
-              <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)}>
+              <Tabs value={tab} onValueChange={(next) => changeTab(next as Tab)}>
                 <TabsList variant="default" aria-label={t('show')}>
                   <TabsTrigger value="active">{t('tabs.active')}</TabsTrigger>
                   <TabsTrigger value="archived">{t('tabs.archived')}</TabsTrigger>

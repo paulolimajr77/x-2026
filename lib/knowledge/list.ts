@@ -38,10 +38,12 @@ export async function readKnowledge(
     db.from('knowledge_sources').select('id, updated_by').eq('organization_id', org.id),
     db.rpc('org_directory', { p_org: org.id }),
   ])
-  const failed = list.error ?? counts.error ?? authors.error
-  if (failed || !list.data || !counts.data) {
-    throw new Error(`Conhecimento: falha ao ler: ${failed?.message ?? 'sem dados'}`)
+  const steps = { knowledge_list: list, knowledge_counts: counts, updated_by: authors }
+  for (const [step, result] of Object.entries(steps)) {
+    if (result.error)
+      throw new Error(`Conhecimento: falha ao ler (${step}): ${result.error.message}`)
   }
+  if (!list.data || !counts.data) throw new Error('Conhecimento: falha ao ler: sem dados')
   const names = new Map((directory.data ?? []).map((p) => [p.user_id, p.display_name]))
   const by = new Map((authors.data ?? []).map((a) => [a.id, a.updated_by]))
   const total = counts.data[0] ?? { ready: 0, pending: 0, failed: 0 }
