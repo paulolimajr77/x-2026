@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { Logo } from '@/components/brand/Logo'
+import { ConnectionHealthDot } from '@/components/channels/ConnectionHealthDot'
 import { Button } from '@/components/ui/button'
 import {
   SidebarContent,
@@ -21,6 +22,7 @@ import { cn } from '@/lib/utils'
 import { ClinicCard, type ShellOrg } from './ClinicCard'
 import { NAV_ICONS } from './nav-icons'
 import type { SupportContacts } from '@/lib/account/support'
+import type { ConnectionHealth } from '@/lib/channels/connection-health'
 import { UserCard } from './UserCard'
 
 export type SidebarItem = {
@@ -30,6 +32,8 @@ export type SidebarItem = {
   group: NavGroup
   /** Selo com número (ex.: conversas com mensagem nova). */
   badge?: number
+  /** Ponto de saúde das conexões (item Canais). */
+  health?: ConnectionHealth
 }
 
 export type ShellUser = { name: string; roleName: string; support: SupportContacts | null }
@@ -165,6 +169,9 @@ export function MenuContent({
                             />
                           ) : null}
                           <span className="flex-1 truncate rail:sr-only">{item.label}</span>
+                          {item.health ? (
+                            <ConnectionHealthDot orgId={org.id} health={item.health} />
+                          ) : null}
                           {item.badge ? (
                             <span
                               data-testid={`nav-badge-${item.key}`}

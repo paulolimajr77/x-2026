@@ -2,6 +2,7 @@
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { useConnectionTest, TestResult } from '@/components/admin/waha-connection-test'
+import { ProxyBlock, type ProxyView } from '@/components/admin/waha-proxy'
 import { RowMenu } from '@/components/layout/RowMenu'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
@@ -21,6 +22,7 @@ export type ServerView = {
   signs: boolean
   signedCount: number
   unsignedCount: number
+  proxy: ProxyView | null
 }
 
 export function ServerCard({
@@ -90,6 +92,9 @@ export function ServerCard({
           <Progress value={s.usedSessions} max={s.maxSessions} aria-label={used} />
         </div>
         <p>{t('engine', { engine: s.engine })}</p>
+        <div className="border-t pt-3">
+          <ProxyBlock target="server" id={s.id} name={t('proxy.default')} proxy={s.proxy} />
+        </div>
         <div className="flex items-center justify-between gap-3 border-t pt-3">
           <div className="min-w-0">
             <p className="font-semibold">{t('signsCard')}</p>

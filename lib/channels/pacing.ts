@@ -1,6 +1,7 @@
 // Ritmo e proteção de envio. Puro.
 import { z } from 'zod'
 import { todayIn } from '@/lib/dates'
+import { HEALTH_DEFAULTS, type HealthKnobs } from './circuit'
 
 // O que fazer com a resposta de public.reserve_send_slot.
 const MAX_INLINE_WAIT_SECONDS = 60
@@ -68,6 +69,9 @@ export const PROTECTION_DEFAULTS: Protection = {
   timezone: null,
 }
 
+/** O jsonb gravado no canal: o ritmo e os limiares do disjuntor (padrões em circuit.ts). */
+export type StoredProtection = Partial<Protection & HealthKnobs>
+
 export function effectiveProtection(stored: Partial<Protection>): Protection {
   return { ...PROTECTION_DEFAULTS, ...stored }
 }
@@ -110,6 +114,12 @@ export const protectionSchema = z
     delayMinMs: int(0, 15000),
     delayMaxMs: int(1200, 30000),
     timezone: z.string().refine(isTimeZone).optional(),
+    healthWindowMs: int(60_000, 86_400_000),
+    blockRateThreshold: num(0, 1),
+    blockRateMinSends: int(1, 1000),
+    responseRateFloor: num(0, 1),
+    responseRateMinSends: int(1, 1000),
+    healthCooldownMs: int(0, 86_400_000),
   })
   .refine((stored) => {
     const p = effectiveProtection(stored)
@@ -117,9 +127,9 @@ export const protectionSchema = z
   })
 
 /** Ficou mais solto que o padrão: aumenta o risco de o WhatsApp bloquear o número. */
-export function isLoosening(stored: Partial<Protection>): boolean {
-  const p = effectiveProtection(stored)
-  const d = PROTECTION_DEFAULTS
+export function isLoosening(stored: StoredProtection): boolean {
+  const p = { ...HEALTH_DEFAULTS, ...effectiveProtection(stored), ...stored }
+  const d = { ...HEALTH_DEFAULTS, ...PROTECTION_DEFAULTS }
   return (
     p.dailyCap > d.dailyCap ||
     p.maxPerHour > d.maxPerHour ||
@@ -127,6 +137,9 @@ export function isLoosening(stored: Partial<Protection>): boolean {
     p.repeatCopies > d.repeatCopies ||
     p.repeatSimilarity > d.repeatSimilarity ||
     p.repeatWindow < d.repeatWindow ||
+    p.blockRateThreshold > d.blockRateThreshold ||
+    p.blockRateMinSends > d.blockRateMinSends ||
+    p.healthCooldownMs < d.healthCooldownMs ||
     p.warmedUp
   )
 }

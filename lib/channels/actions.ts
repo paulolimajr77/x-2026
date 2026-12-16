@@ -22,6 +22,7 @@ import {
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import { SESSION_STATES } from './adapters/waha'
+import { CODIGO_NUMERO_RESTRITO, restricaoQuePedeConfirmacao } from './restricao-na-reconexao'
 import { configComProxy, proxyConfereNaConfig, proxyParaConfigDoWaha } from './proxy/proxy-de-saida'
 import type { ChannelStatus } from './types'
 import { createWahaClient, WahaError } from './waha-client'
@@ -100,7 +101,7 @@ async function asClinic<T>(
 async function ownChannel(db: AppSupabaseClient, orgId: string, channelId: string) {
   const { data, error } = await db
     .from('channels')
-    .select('id, status, phone_e164')
+    .select('id, status, phone_e164, restricted_at, restricted_code')
     .eq('id', channelId)
     .eq('organization_id', orgId)
     .eq('kind', 'whatsapp_waha')
@@ -233,13 +234,27 @@ export async function renameChannel(renderedOrgId: string, channelId: string, na
   })
 }
 
-export async function reconnectChannel(renderedOrgId: string, channelId: string) {
-  const input = id.safeParse(channelId)
-  return asClinic(renderedOrgId, CONNECT, input, async (channel, db, org) => {
-    if (!(await ownChannel(db, org.id, channel))) return fail('generic')
+export async function reconnectChannel(
+  renderedOrgId: string,
+  channelId: string,
+  confirmRestricted = false,
+) {
+  const input = z
+    .object({ channelId: id, confirmed: z.boolean('generic') })
+    .safeParse({ channelId, confirmed: confirmRestricted })
+  return asClinic(renderedOrgId, CONNECT, input, async (data, db, org) => {
+    const channel = data.channelId
+    const row = await ownChannel(db, org.id, channel)
+    if (!row) return fail('generic')
     const { client, session } = await wahaFor(channel)
     const remote = (await client.listSessions()).find((s) => s.name === session)
     if (!remote) return fail('sessionLost')
+    // Relido agora: a tela que pediu pode ser de antes da restrição.
+    const restricted = restricaoQuePedeConfirmacao(row, {
+      conectado: remote.status === 'WORKING',
+      confirmou: data.confirmed,
+    })
+    if (restricted) return fail(CODIGO_NUMERO_RESTRITO)
     if (!(await claimChannelRestart(channel, RECONNECT_EVERY_SECONDS))) {
       return done({ channelId: channel })
     }

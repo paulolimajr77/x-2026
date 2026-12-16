@@ -29,7 +29,12 @@ const spies = vi.hoisted(() => ({
   proxy: vi.fn(),
   updateChannelHealth: vi.fn(),
 }))
-const row = vi.hoisted(() => ({ status: 'connected', phone_e164: '+351910000001' }))
+const row = vi.hoisted(() => ({
+  status: 'connected',
+  phone_e164: '+351910000001',
+  restricted_at: null as string | null,
+  restricted_code: null as string | null,
+}))
 const org = vi.hoisted(() => ({
   id: 'b0000000-0000-4000-8000-00000000000b',
   name: 'Clínica B',
@@ -89,6 +94,8 @@ beforeEach(() => {
   spies.logout.mockResolvedValue(undefined)
   spies.proxy.mockReturnValue(null)
   row.status = 'connected'
+  row.restricted_at = null
+  row.restricted_code = null
   spies.rpc.mockImplementation(async () => ({
     data: dbError ? null : [{ channel_id: ID, webhook_token: 'token-novo' }],
     error: dbError,
@@ -184,6 +191,17 @@ describe('religar a sessão', () => {
       webhooks: [],
       proxy: { scheme: 'http', server: 'p:1' },
     })
+    expect(spies.start).toHaveBeenCalledWith(SESSION)
+  })
+
+  it('número restrito: sem confirmar não toca no WAHA; confirmando, religa', async () => {
+    row.restricted_at = new Date().toISOString()
+    row.restricted_code = '463'
+    spies.listSessions.mockResolvedValue(session('WORKING'))
+    expect(await reconnectChannel(ORG, ID)).toMatchObject({ ok: false, error: 'numero_restrito' })
+    expect(spies.claim).not.toHaveBeenCalled()
+    expect(spies.logout).not.toHaveBeenCalled()
+    expect(await reconnectChannel(ORG, ID, true)).toMatchObject({ ok: true })
     expect(spies.start).toHaveBeenCalledWith(SESSION)
   })
 

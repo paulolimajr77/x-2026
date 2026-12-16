@@ -6,15 +6,26 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { asPlatform } from '@/lib/admin/platform-action'
 import { encryptSecret } from '@/lib/crypto/aes-gcm'
+import {
+  destinoConferidoDoProxy,
+  verificarSaidaPeloProxy,
+  transporteHttp,
+  urlDoEco,
+} from '@/lib/channels/proxy/saida-pelo-proxy'
 import { createWahaClient, WahaError } from '@/lib/channels/waha-client'
 import { logError } from '@/lib/observability/log-error'
-import { loadWahaServerRuntime } from '@/lib/supabase/waha-admin'
+import { loadChannelRuntime, loadWahaServerRuntime, runtimeProxy } from '@/lib/supabase/waha-admin'
 
 export type WahaActionResult = { ok: boolean; error?: string }
 
 const DB_ERRORS: Record<string, string> = {
   key_required: 'keyRequired',
   server_in_use: 'serverInUse',
+  invalid_proxy: 'invalid_proxy',
+  password_required: 'password_required',
+  stale_proxy: 'stale_proxy',
+  channel_not_found: 'channel_not_found',
+  server_not_found: 'server_not_found',
 }
 
 const fail = (error: string): WahaActionResult => ({ ok: false, error })
@@ -108,4 +119,102 @@ export async function deleteWahaServer(serverId: string) {
     const { error } = await db.rpc('platform_delete_waha_server', { p_id: id })
     return finish(error)
   })
+}
+
+// Campos vazios = sem proxy. A senha só entra (cifrada no contexto do dono do proxy): nunca volta.
+const proxySchema = z.object({
+  target: z.enum(['channel', 'server'], 'generic'),
+  id: z.guid('generic'),
+  scheme: z.enum(['http', 'https', 'socks5'], 'invalid_proxy'),
+  server: z
+    .string('invalid_proxy')
+    .trim()
+    .max(200, 'invalid_proxy')
+    .regex(/^$|^[a-z0-9]([a-z0-9.-]*[a-z0-9])?:[0-9]{1,5}$/i, 'invalid_proxy'),
+  username: z
+    .string('invalid_proxy')
+    .trim()
+    .regex(/^$|^[^\s:]{1,200}$/, 'invalid_proxy')
+    .default(''),
+  password: z.string('invalid_proxy').max(200, 'invalid_proxy').default(''),
+  hasPassword: z.enum(['true', 'false'], 'generic').default('false'),
+  /** updated_at que a tela viu; vazio = nunca salvo. */
+  expected: z.string('generic').default(''),
+})
+
+export async function saveWahaProxy(_prev: unknown, fd: FormData) {
+  return asPlatform(proxySchema.safeParse(Object.fromEntries(fd)), async (data, db) => {
+    let cipher: string | null = null
+    try {
+      if (data.password && data.server && data.username) {
+        cipher = encryptSecret(
+          data.password,
+          process.env.APP_ENCRYPTION_KEY ?? '',
+          `proxy:${data.target}:${data.id}`,
+        )
+      }
+    } catch {
+      return fail('encryptionKey')
+    }
+    // O gerador de tipos não marca argumento anulável: a função aceita nulo nestes dois.
+    const args = {
+      p_scheme: data.scheme,
+      p_server: data.server,
+      p_username: data.username,
+      p_password_ciphertext: cipher as string,
+      p_keep_password: data.password === '',
+      p_expected: (data.expected || null) as string,
+    }
+    const { error } =
+      data.target === 'channel'
+        ? await db.rpc('platform_set_channel_proxy', { p_channel_id: data.id, ...args })
+        : await db.rpc('platform_set_waha_default_proxy', { p_server_id: data.id, ...args })
+    return finish(error)
+  })
+}
+
+export type ProxyTestResult =
+  { ok: true; ip: string; directIp: string; city: string | null } | { ok: false; error: string }
+
+/**
+ * "Testar saída": o IP direto contra o IP pelo proxy digitado. A senha gravada só vai para o mesmo
+ * endereço e usuário; a do padrão do servidor não é lida (só a do número).
+ */
+export async function testWahaProxy(_prev: unknown, fd: FormData) {
+  return asPlatform(
+    proxySchema.safeParse(Object.fromEntries(fd)),
+    async (data): Promise<ProxyTestResult> => {
+      if (!data.server) return { ok: false, error: 'sem_proxy' }
+      const proxy = {
+        scheme: data.scheme,
+        servidor: data.server,
+        usuario: data.username || null,
+        senha: data.username ? data.password : null,
+      }
+      if (data.username && !data.password && data.hasPassword === 'true') {
+        let saved = null
+        try {
+          const row = data.target === 'channel' ? await loadChannelRuntime(data.id) : null
+          saved = row ? runtimeProxy(row) : null
+        } catch {
+          return { ok: false, error: 'generic' }
+        }
+        if (
+          !saved ||
+          saved.scheme !== proxy.scheme ||
+          saved.servidor.toLowerCase() !== proxy.servidor.toLowerCase() ||
+          saved.usuario !== proxy.usuario
+        ) {
+          return { ok: false, error: 'password_required' }
+        }
+        proxy.senha = saved.senha
+      }
+      const addresses = await destinoConferidoDoProxy(proxy)
+      if (!addresses) return { ok: false, error: 'destino_recusado' }
+      const result = await verificarSaidaPeloProxy(proxy, transporteHttp, urlDoEco(), addresses)
+      return result.ok
+        ? { ok: true, ip: result.ip, directIp: result.ipDireto, city: result.cidade }
+        : { ok: false, error: result.motivo }
+    },
+  )
 }

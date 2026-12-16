@@ -7,6 +7,7 @@ import type { SidebarItem } from '@/components/layout/Sidebar'
 import { ShellClinic } from '@/components/tenancy/ClinicScope'
 import { menuCan } from '@/lib/import/access'
 import { loadInboxBadge } from '@/lib/inbox/read'
+import { loadConnectionHealth } from '@/lib/channels/connection-health'
 import { supportContacts } from '@/lib/account/support'
 import { loadAppearance } from '@/lib/appearance/read'
 import { THEME_COOKIE, rootAppearance } from '@/lib/appearance/schema'
@@ -44,6 +45,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     h,
     isAdmin,
     unread,
+    health,
   ] = await Promise.all([
     getMyPermissions(),
     Promise.all(moduleKeys.map((m) => hasModule(m))),
@@ -57,6 +59,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     headers(),
     isClinicAdmin(db, org.id),
     loadInboxBadge(db, org.id),
+    loadConnectionHealth(db, org.id),
   ])
   // Aparência da clínica ativa; o tema que a pessoa escolheu neste navegador vale por cima.
   const look = rootAppearance(appearance, cookieStore.get(THEME_COOKIE)?.value)
@@ -74,6 +77,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     label: t(i.labelKey as Parameters<typeof t>[0]),
     group: i.group ?? 'main',
     badge: i.key === 'conversations' ? unread : undefined,
+    health: i.key === 'channels' ? health : undefined,
   }))
 
   return (

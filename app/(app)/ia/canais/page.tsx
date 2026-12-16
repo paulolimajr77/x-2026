@@ -4,6 +4,7 @@ import { ChannelsList } from '@/components/channels/ChannelsList'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import { getActiveOrg, getMyPermissions } from '@/lib/auth/guards'
 import { protectionSchema } from '@/lib/channels/pacing'
+import { restricaoQuePedeConfirmacao } from '@/lib/channels/restricao-na-reconexao'
 import { formatInstant, todayIn, type InstantPreset } from '@/lib/dates'
 import { loadAssignees } from '@/lib/inbox/read'
 import { NAV, visibleNav } from '@/lib/nav'
@@ -35,7 +36,9 @@ export default async function ChannelsPage() {
   const [channels, pauses, clinic, waha, isAdmin] = await Promise.all([
     db
       .from('channels')
-      .select('id, kind, name, status, phone_e164, last_status_at, ai_test_mode, paused_at, config')
+      .select(
+        'id, kind, name, status, phone_e164, last_status_at, ai_test_mode, paused_at, config, restricted_at, restricted_code, health_hold_reason, health_hold_until',
+      )
       .eq('organization_id', org.id)
       .in('kind', ['whatsapp_waha', 'whatsapp_meta'])
       .order('created_at'),
@@ -101,6 +104,18 @@ export default async function ChannelsPage() {
               changedAt: c.last_status_at ? at(c.last_status_at, 'dateTime') : null,
               changedDay: c.last_status_at ? at(c.last_status_at, 'dayMonthYear') : null,
               testMode: c.ai_test_mode,
+              restricted: restricaoQuePedeConfirmacao(c, {
+                conectado: c.status === 'connected',
+                confirmou: false,
+              }),
+              hold:
+                c.status !== 'disabled' &&
+                (c.health_hold_reason === 'block_rate' || c.health_hold_reason === 'response_rate')
+                  ? {
+                      reason: c.health_hold_reason,
+                      until: c.health_hold_until ? at(c.health_hold_until, 'dateTime') : null,
+                    }
+                  : null,
               paused: Boolean(c.paused_at),
               protection: storedProtection(c.config),
               responsibles: responsibles.data
