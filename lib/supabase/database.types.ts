@@ -985,6 +985,7 @@ export type Database = {
           health_checked_at: string | null
           health_hold_reason: string | null
           health_hold_until: string | null
+          health_reset_at: string | null
           health_restarts: number
           id: string
           kind: string
@@ -1012,6 +1013,7 @@ export type Database = {
           health_checked_at?: string | null
           health_hold_reason?: string | null
           health_hold_until?: string | null
+          health_reset_at?: string | null
           health_restarts?: number
           id?: string
           kind: string
@@ -1038,6 +1040,7 @@ export type Database = {
           health_checked_at?: string | null
           health_hold_reason?: string | null
           health_hold_until?: string | null
+          health_reset_at?: string | null
           health_restarts?: number
           id?: string
           kind?: string

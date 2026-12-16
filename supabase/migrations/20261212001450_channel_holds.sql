@@ -12,7 +12,9 @@ alter table public.channels
   add column health_hold_until timestamptz,
   add column health_hold_reason text check (health_hold_reason in ('block_rate', 'response_rate')),
   add column health_checked_at timestamptz,
-  add column restarted_at timestamptz;
+  add column restarted_at timestamptz,
+  -- Religado: o que falhou antes (talvez com outro número) não conta no disjuntor.
+  add column health_reset_at timestamptz;
 
 -- Quantas vezes o provedor pediu para ir devagar nesta mensagem (reenvio desacelerado).
 alter table public.messages add column resend_count smallint not null default 0;
@@ -344,7 +346,7 @@ begin
         join public.conversations v on v.channel_id = c.id and v.organization_id = c.organization_id
         join public.messages x
           on x.conversation_id = v.id and x.organization_id = v.organization_id
-       where c.id = p_channel_id and x.created_at >= (select t from cut)
+       where c.id = p_channel_id and x.created_at >= greatest((select t from cut), c.health_reset_at)
     )
     select
       count(*) filter (where m.direction = 'out'
@@ -705,6 +707,7 @@ begin
   new.health_hold_reason := null;
   new.health_checked_at := null;
   new.restarted_at := null;
+  new.health_reset_at := now();
   return new;
 end;
 $$;

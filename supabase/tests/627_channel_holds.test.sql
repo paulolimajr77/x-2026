@@ -2,7 +2,7 @@
 -- reenvio desacelerado, proxy de saída (só a plataforma grava; a clínica não lê) e a publicação
 -- do Realtime. Tudo em begin/rollback; UUIDs fixos (a627…/b627…).
 begin;
-select plan(58);
+select plan(59);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6270000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-627-a', 'PT', 'EUR', 'pt-PT',
@@ -72,18 +72,18 @@ insert into public.conversations (id, organization_id, channel_id, contact_id) v
   ('e6270000-0000-4000-8000-00000000000a', pg_temp.a(), pg_temp.ca(), 'd6270000-0000-4000-8000-00000000000a'),
   ('e6270000-0000-4000-8000-00000000000b', pg_temp.b(), pg_temp.cb(), 'd6270000-0000-4000-8000-00000000000b');
 insert into public.messages
-  (id, organization_id, conversation_id, direction, author_kind, message_text, status, error_code, sent_at)
+  (id, organization_id, conversation_id, direction, author_kind, message_text, status, error_code, sent_at, created_at)
 values
   ('f6270000-0000-4000-8000-000000000001', pg_temp.a(), 'e6270000-0000-4000-8000-00000000000a',
-   'out', 'agent', 'um', 'queued', null, null),
+   'out', 'agent', 'um', 'queued', null, null, now() - interval '1 minute'),
   ('f6270000-0000-4000-8000-000000000002', pg_temp.a(), 'e6270000-0000-4000-8000-00000000000a',
-   'out', 'agent', 'dois', 'sent', null, now()),
+   'out', 'agent', 'dois', 'sent', null, now(), now() - interval '1 minute'),
   ('f6270000-0000-4000-8000-000000000003', pg_temp.a(), 'e6270000-0000-4000-8000-00000000000a',
-   'out', 'agent', 'três', 'failed', 'number_restricted', null),
+   'out', 'agent', 'três', 'failed', 'number_restricted', null, now() - interval '1 minute'),
   ('f6270000-0000-4000-8000-000000000004', pg_temp.a(), 'e6270000-0000-4000-8000-00000000000a',
-   'in', 'contact', 'olá', 'received', null, now()),
+   'in', 'contact', 'olá', 'received', null, now(), now() - interval '1 minute'),
   ('f6270000-0000-4000-8000-000000000005', pg_temp.b(), 'e6270000-0000-4000-8000-00000000000b',
-   'out', 'agent', 'outro', 'queued', null, null);
+   'out', 'agent', 'outro', 'queued', null, null, now() - interval '1 minute');
 
 create function pg_temp.ctx(p_org uuid, p_msg uuid, p_key text) returns text language sql as $$
   select pg_temp.val(format('select public.send_context(%L, %L) ->> %L', p_org, p_msg, p_key)) $$;
@@ -268,6 +268,9 @@ update public.channels set status = 'connecting', disabled_at = null where id = 
 select is(pg_temp.val($$ select concat_ws('|', coalesce(restricted_at::text, '-'),
     coalesce(health_hold_reason, '-'), coalesce(restarted_at::text, '-'))
     from public.channels where id = pg_temp.ca() $$), '-|-|-', 'religado sem retenção antiga');
+select is(pg_temp.val($$ select concat_ws('|', total_sends, blocked_sends)
+    from public.channel_health_rates(pg_temp.ca(), 3600000) $$), '0|0',
+  'as falhas do número antigo não entram no disjuntor');
 
 update public.messages set status = 'failed', error_code = 'channel_throttled', resend_count = 5
  where id = 'f6270000-0000-4000-8000-000000000001';
