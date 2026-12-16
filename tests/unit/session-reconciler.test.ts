@@ -92,6 +92,15 @@ describe('vigia das sessões', () => {
     expect(client.start).not.toHaveBeenCalled()
   })
 
+  it.each(['SCAN_QR_CODE', 'STOPPED', 'FAILED'])(
+    '%s zera a contagem da sessão presa',
+    async (waha) => {
+      const stuck = channel({ status: 'connecting', starting_since: iso(1000), health_restarts: 2 })
+      const { fields } = await run([stuck], [session(waha)])
+      expect(fields).toMatchObject({ starting_since: null, health_restarts: 0 })
+    },
+  )
+
   it('STOPPED: religa', async () => {
     const { client, fields } = await run([channel()], [session('STOPPED')])
     expect(client.start).toHaveBeenCalledWith('s1')

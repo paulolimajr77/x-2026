@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 import { ServerCard, type ServerView } from '@/components/admin/waha-server-card'
 import { ServerForm } from '@/components/admin/waha-server-form'
+import { ChannelProxies, type ProxyView } from '@/components/admin/waha-proxy'
 import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/alert'
@@ -30,10 +31,12 @@ function saveSwitches(server: ServerView) {
 
 export function WahaServersForm({
   servers,
+  channels,
   defaultUrl,
   defaultServerUp,
 }: {
   servers: ServerView[]
+  channels: { id: string; name: string; proxy: ProxyView | null }[]
   defaultUrl: string
   /** Só quando não há servidor: o do endereço padrão responde? */
   defaultServerUp: boolean | null
@@ -135,6 +138,7 @@ export function WahaServersForm({
             ))}
           </div>
         )}
+        {servers.length ? <ChannelProxies channels={channels} /> : null}
         {editing === 'new' || current ? (
           <ServerForm
             key={current ? `${current.id}-${current.enabled}-${current.signs}` : 'new'}

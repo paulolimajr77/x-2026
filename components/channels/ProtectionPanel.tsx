@@ -7,6 +7,7 @@ import { SidePanel } from '@/components/layout/SidePanel'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { HelpTip } from '@/components/ui/help-tip'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -16,8 +17,9 @@ import {
   isLoosening,
   PROTECTION_DEFAULTS,
   PROTECTION_PROFILES,
-  type Protection,
+  type StoredProtection,
 } from '@/lib/channels/pacing'
+import { HEALTH_DEFAULTS } from '@/lib/channels/circuit'
 import { saveChannelProtection } from '@/lib/channels/protection-actions'
 
 const HOURS = ['replyFrom', 'replyTo', 'initiateFrom', 'initiateTo'] as const
@@ -39,7 +41,23 @@ const DELAY = [
   ['delayMinMs', 0, 15000, 1],
   ['delayMaxMs', 1200, 30000, 1],
 ] as const
-const NUMBERS = [...PACE, ...REPEAT, ...DELAY]
+// Disjuntor do número. Os dois tempos são em minutos na tela e em ms no banco (SCALE).
+const HEALTH = [
+  ['healthWindowMs', 1, 1440, 1],
+  ['blockRateThreshold', 0, 1, 'any'],
+  ['blockRateMinSends', 1, 1000, 1],
+  ['responseRateFloor', 0, 1, 'any'],
+  ['responseRateMinSends', 1, 1000, 1],
+  ['healthCooldownMs', 0, 1440, 1],
+] as const
+const SCALE: Partial<Record<string, number>> = {
+  healthWindowMs: 60_000,
+  healthCooldownMs: 60_000,
+}
+// Os perfis mexem só no ritmo; o disjuntor fica como está.
+const RHYTHM = [...PACE, ...REPEAT, ...DELAY]
+const NUMBERS = [...RHYTHM, ...HEALTH]
+const DEFAULTS = { ...PROTECTION_DEFAULTS, ...HEALTH_DEFAULTS }
 const DAYS = [1, 2, 3, 4, 5, 6] as const
 const PROFILES = ['careful', 'normal', 'fast'] as const
 
@@ -54,11 +72,15 @@ type Draft = Record<TextKey, string> & {
 
 const TEXT_KEYS: TextKey[] = [...HOURS, ...NUMBERS.map((n) => n[0]), 'numberStartedOn', 'timezone']
 
-function toDraft(stored: Partial<Protection>): Draft {
+function toDraft(stored: StoredProtection): Draft {
   const text = Object.fromEntries(TEXT_KEYS.map((k) => [k, String(stored[k] ?? '')])) as Record<
     TextKey,
     string
   > // fromEntries perde as chaves no tipo; TEXT_KEYS tem todas.
+  for (const [key] of HEALTH) {
+    const scale = SCALE[key]
+    if (scale && stored[key] !== undefined) text[key] = String(stored[key] / scale)
+  }
   return {
     ...text,
     warmedUp: stored.warmedUp ?? false,
@@ -68,10 +90,10 @@ function toDraft(stored: Partial<Protection>): Draft {
 }
 
 /** Só o que difere de "campo vazio" vira chave gravada. */
-function toStored(draft: Draft): Partial<Protection> {
-  const out: Partial<Protection> = {}
+function toStored(draft: Draft): StoredProtection {
+  const out: StoredProtection = {}
   for (const key of [...HOURS, ...NUMBERS.map((n) => n[0])]) {
-    if (draft[key] !== '') out[key] = Number(draft[key])
+    if (draft[key] !== '') out[key] = Number(draft[key]) * (SCALE[key] ?? 1)
   }
   if (draft.numberStartedOn) out.numberStartedOn = draft.numberStartedOn
   if (draft.timezone.trim()) out.timezone = draft.timezone.trim()
@@ -104,7 +126,7 @@ export function ProtectionPanel({
 }: {
   channelId: string
   channelName: string
-  stored: Partial<Protection>
+  stored: StoredProtection
   today: string
   timezone: string
   onClose: () => void
@@ -134,12 +156,12 @@ export function ProtectionPanel({
     setProfile(key)
     setDraft((d) => ({
       ...d,
-      ...Object.fromEntries(NUMBERS.map(([k]) => [k, String(values[k])])),
+      ...Object.fromEntries(RHYTHM.map(([k]) => [k, String(values[k])])),
       warmedUp: values.warmedUp ?? false,
     }))
   }
 
-  const save = (protection: Partial<Protection>) => {
+  const save = (protection: StoredProtection) => {
     setError(null)
     startTransition(async () => {
       const result = await saveChannelProtection(clinic, channelId, protection)
@@ -151,21 +173,22 @@ export function ProtectionPanel({
   /** Rótulo, controle, "o que é" e o padrão. */
   const field = (key: keyof Draft, fallback: string, control: React.ReactNode) => (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <Label htmlFor={`${id}-${key}`}>{t(`fields.${key}.label`)}</Label>
+      <div className="flex items-center gap-1">
+        <Label htmlFor={`${id}-${key}`}>{t(`fields.${key}.label`)}</Label>
+        <HelpTip label={t(`fields.${key}.label`)}>{t(`fields.${key}.help`)}</HelpTip>
+      </div>
       {control}
-      <p className="text-xs text-muted-foreground">
-        {t(`fields.${key}.help`)} {t('default', { value: fallback })}
-      </p>
+      <p className="text-xs text-muted-foreground">{t('default', { value: fallback })}</p>
     </div>
   )
 
-  const numbers = (rows: typeof PACE | typeof REPEAT | typeof DELAY) => (
+  const numbers = (rows: typeof PACE | typeof REPEAT | typeof DELAY | typeof HEALTH) => (
     <div className="grid gap-3 tab:grid-cols-2">
       {rows.map(([key, min, max, step]) => (
         <div key={key} className="min-w-0">
           {field(
             key,
-            t('number', { value: PROTECTION_DEFAULTS[key] }),
+            t('number', { value: DEFAULTS[key] / (SCALE[key] ?? 1) }),
             <Input
               id={`${id}-${key}`}
               type="number"
@@ -346,6 +369,7 @@ export function ProtectionPanel({
             <Group title={t('groups.pace')}>{numbers(PACE)}</Group>
             <Group title={t('groups.repeat')}>{numbers(REPEAT)}</Group>
             <Group title={t('groups.delay')}>{numbers(DELAY)}</Group>
+            <Group title={t('groups.health')}>{numbers(HEALTH)}</Group>
             <Group title={t('groups.zone')}>
               {field(
                 'timezone',

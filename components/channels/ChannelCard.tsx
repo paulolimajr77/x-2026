@@ -21,8 +21,10 @@ import {
   setChannelPaused,
   type ChannelActionResult,
 } from '@/lib/channels/actions'
+import { CODIGO_NUMERO_RESTRITO } from '@/lib/channels/restricao-na-reconexao'
 import { effectiveProtection, type Protection } from '@/lib/channels/pacing'
 import type { Assignee } from '@/lib/inbox/types'
+import { ChannelHealthNotice, type ChannelHold } from './ChannelHealthNotice'
 import { ChannelStatusBadge } from './ChannelStatusBadge'
 import { ProtectionPanel } from './ProtectionPanel'
 import { ResponsiblesDialog } from './ResponsiblesDialog'
@@ -37,13 +39,21 @@ export type ChannelView = {
   changedAt: string | null
   changedDay: string | null
   testMode: boolean
+  /** 463 ou 475 enquanto a restrição do WhatsApp vale; o status continua "conectado". */
+  restricted: string | null
+  hold: ChannelHold | null
   paused: boolean
   protection: Partial<Protection>
   /** Ids guardados em channel_responsibles, inclusive quem já saiu. */
   responsibles: string[]
 }
 
-type Confirm = 'whatsappDisconnect' | 'whatsappPause' | 'whatsappReconnect' | 'whatsappReenable'
+type Confirm =
+  | 'whatsappDisconnect'
+  | 'whatsappPause'
+  | 'whatsappReconnect'
+  | 'whatsappReconnectRestricted'
+  | 'whatsappReenable'
 
 // Piso do banco (reserve_send_slot) entre conversas começadas pela clínica.
 const MIN_INITIATED_GAP_SECONDS = 5
@@ -153,6 +163,11 @@ export function ChannelCard({
     setWarning(null)
     startTransition(async () => {
       const result = await call()
+      // Tela velha: o número foi restrito depois que ela abriu. Pergunta de novo, com o aviso.
+      if (result.error === CODIGO_NUMERO_RESTRITO) {
+        router.refresh()
+        return setConfirm('whatsappReconnectRestricted')
+      }
       if (!result.ok) return setError(result.error ?? 'generic')
       if (result.warning) setWarning(result.warning)
       then?.()
@@ -171,13 +186,15 @@ export function ChannelCard({
         () =>
           what === 'whatsappReenable'
             ? reenableChannel(clinic, channel.id, { riskAccepted: true })
-            : reconnectChannel(clinic, channel.id),
+            : reconnectChannel(clinic, channel.id, what === 'whatsappReconnectRestricted'),
         () => onReconnected(channel.id),
       )
     }
   }
 
   const off = channel.status === 'disabled'
+  const askReconnect = () =>
+    setConfirm(channel.restricted ? 'whatsappReconnectRestricted' : 'whatsappReconnect')
   const activeNames = people
     .filter((p) => channel.responsibles.includes(p.user_id))
     .map((p) => p.name || ti('noName'))
@@ -201,7 +218,7 @@ export function ChannelCard({
         key: 'reconnect',
         label: t('menu.reconnect'),
         description: t('menu.reconnectHint'),
-        onSelect: () => setConfirm('whatsappReconnect'),
+        onSelect: askReconnect,
       },
     )
   }
@@ -253,6 +270,8 @@ export function ChannelCard({
           </p>
         ) : null}
 
+        {off ? null : <ChannelHealthNotice restricted={channel.restricted} hold={channel.hold} />}
+
         {disconnecting ? (
           <p role="status" className="text-sm font-semibold" data-testid="channel-disconnecting">
             {t('disconnecting')}
@@ -289,11 +308,7 @@ export function ChannelCard({
               <p>{t('failed')}</p>
             </Alert>
             {canConnect ? (
-              <Button
-                type="button"
-                disabled={pending}
-                onClick={() => setConfirm('whatsappReconnect')}
-              >
+              <Button type="button" disabled={pending} onClick={askReconnect}>
                 <RefreshCw aria-hidden="true" />
                 {t('menu.reconnect')}
               </Button>

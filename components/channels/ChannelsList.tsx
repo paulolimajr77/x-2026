@@ -1,11 +1,14 @@
 'use client'
 import { Lock, MessageCircle, Plus, Power, TriangleAlert } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { EmptyState } from '@/components/layout/EmptyState'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { useRealtimeChannel } from '@/hooks/realtime/useRealtimeChannel'
 import { ChannelCard, type ChannelView } from './ChannelCard'
 import { ConnectWhatsAppPanel } from './ConnectWhatsAppPanel'
 import { PauseBanner, SchedulePauseDialog, type PauseView } from './ScheduledPause'
@@ -44,6 +47,14 @@ export function ChannelsList({
   const [panel, setPanel] = useState<string | null>(null)
   const [scheduling, setScheduling] = useState(false)
   const limitReached = usedChannels >= maxChannels
+  // Restrição, retenção e queda chegam pelo vigia do worker: os cartões se redesenham sozinhos.
+  const clinic = useRenderedClinic()
+  const router = useRouter()
+  useRealtimeChannel({
+    name: `channels:${clinic}`,
+    postgresChanges: { event: '*', table: 'channels', filter: `organization_id=eq.${clinic}` },
+    onChange: () => router.refresh(),
+  })
 
   const actions =
     isAdmin || canConnect ? (

@@ -42,13 +42,13 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: /(queue-worker|inbox|inbox-control|knowledge)\.spec/,
+      testIgnore: /(queue-worker|inbox|inbox-control|knowledge|channels-restricted)\.spec/,
       use: { ...devices['Desktop Chrome'] },
     },
     // Depois dos outros: grava um servidor em app.waha_servers, que é do whatsapp-qr.spec.
     {
       name: 'worker',
-      testMatch: /(queue-worker|inbox|inbox-control|knowledge)\.spec/,
+      testMatch: /(queue-worker|inbox|inbox-control|knowledge|channels-restricted)\.spec/,
       dependencies: ['chromium'],
     },
   ],

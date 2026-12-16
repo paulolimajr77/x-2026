@@ -140,6 +140,9 @@ describe('isLoosening', () => {
     { repeatSimilarity: 0.81 },
     { repeatWindow: 19 },
     { warmedUp: true },
+    { healthWindowMs: 60_000 },
+    { blockRateThreshold: 1 },
+    { healthCooldownMs: 0 },
   ])('%j afrouxa', (value) => {
     expect(isLoosening(value)).toBe(true)
   })

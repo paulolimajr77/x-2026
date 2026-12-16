@@ -20,8 +20,27 @@ export function newNonce(): string {
   return btoa(bin)
 }
 
+/**
+ * Origem do WebSocket do Realtime, só quando o Supabase fica fora da origem do app (CI e dev). Em
+ * produção é a mesma e 'self' já a cobre. Endereço vazio ou inválido não acrescenta nada.
+ */
+function realtimeOrigin(supabaseUrl: string | undefined, appUrl: string | undefined): string {
+  try {
+    const supabase = new URL(supabaseUrl ?? '')
+    if (!['http:', 'https:'].includes(supabase.protocol)) return ''
+    if (!/^([a-z0-9.-]+|\[[0-9a-f:]+\])$/.test(supabase.hostname)) return ''
+    if (appUrl && new URL(appUrl).origin === supabase.origin) return ''
+    return ` ${supabase.protocol === 'https:' ? 'wss' : 'ws'}://${supabase.host}`
+  } catch {
+    return ''
+  }
+}
+
 /** Política com o nonce do pedido. `dev`: o React usa eval só em desenvolvimento. */
-export function buildCsp(nonce: string, options: { dev?: boolean } = {}): string {
+export function buildCsp(
+  nonce: string,
+  options: { dev?: boolean; appUrl?: string; supabaseUrl?: string } = {},
+): string {
   const script = `'self' 'nonce-${nonce}' 'strict-dynamic'${options.dev ? " 'unsafe-eval'" : ''}`
   return [
     "default-src 'self'",
@@ -29,7 +48,7 @@ export function buildCsp(nonce: string, options: { dev?: boolean } = {}): string
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self'${realtimeOrigin(options.supabaseUrl, options.appUrl)}`,
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",

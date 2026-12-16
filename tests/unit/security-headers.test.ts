@@ -50,6 +50,30 @@ describe('CSP (só relatório)', () => {
   })
 })
 
+describe('connect-src: origem do Realtime (2.2r)', () => {
+  const app = 'https://clinica.test'
+  const today = buildCsp('n')
+  const csp = (supabaseUrl?: string, appUrl = app) => buildCsp('n', { appUrl, supabaseUrl })
+
+  it.each([app, `${app}/`, `${app}:443/rest/v1`])('mesma origem (%s): CSP idêntica', (url) => {
+    expect(csp(url)).toBe(today)
+  })
+
+  it.each([
+    ['http://127.0.0.1:54321/x?k=1', 'ws://127.0.0.1:54321'],
+    ['https://banco.test', 'wss://banco.test'],
+  ])('outra origem (%s): entra só %s', (url, socket) => {
+    expect(csp(url)).toBe(today.replace("connect-src 'self'", `connect-src 'self' ${socket}`))
+  })
+
+  it.each([undefined, '', 'banco.test', 'ftp://banco.test', 'https://*.banco.test', 'http://a;b'])(
+    'endereço vazio ou inválido (%s): nada entra',
+    (url) => {
+      expect(csp(url)).toBe(today)
+    },
+  )
+})
+
 describe('página pública do link (/c)', () => {
   it('sem referrer, fora dos buscadores e sem cache', async () => {
     const rules = await nextConfig.headers!()

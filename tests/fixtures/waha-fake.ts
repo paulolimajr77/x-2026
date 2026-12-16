@@ -25,6 +25,7 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
 export async function startWahaFake(apiKey: string) {
   const sessions = new Map<string, Session>()
   let sent = 0
+  const actions: string[] = []
   const texts: { session: string; chatId: string; text: string }[] = []
 
   async function handle(req: IncomingMessage, res: ServerResponse) {
@@ -59,6 +60,7 @@ export async function startWahaFake(apiKey: string) {
       if (!session) return reply(404)
       if (req.method === 'DELETE') sessions.delete(own[1]!)
       else if (own[2]) {
+        actions.push(own[2])
         session.status = own[2] === 'logout' ? 'STOPPED' : 'SCAN_QR_CODE'
         session.me = null
       }
@@ -104,6 +106,8 @@ export async function startWahaFake(apiKey: string) {
     url,
     sessionNames: () => [...sessions.keys()],
     session,
+    /** Os pedidos de start, restart e logout, na ordem. */
+    sessionActions: () => [...actions],
     /** Os textos que o app (ou o worker) mandou enviar, na ordem. */
     sentTexts: () => [...texts],
     /** Cria uma sessão já pronta, como se o app a tivesse ligado. */
