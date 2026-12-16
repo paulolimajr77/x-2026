@@ -130,6 +130,9 @@ export function createWahaAdapter(
     fetchImpl?: typeof fetch
   } = {},
 ): ChannelAdapter {
+  // Ligar, enviar e desligar o "digitando" perguntam o mesmo número: o WhatsApp responde uma vez.
+  const known = new Map<string, string>()
+
   async function chatOf(channelId: string, to: Address) {
     if (to.kind !== 'phone') throw new WahaError('invalid_address')
     const server = await options.loadRuntime?.(channelId)
@@ -137,9 +140,14 @@ export function createWahaAdapter(
     const client = createWahaClient(server, options.fetchImpl)
     const digits = to.value.slice(1)
     // Celular BR tem duas grafias: o WhatsApp diz qual existe.
-    const known =
-      phoneVariants(to.value).length > 1 ? await client.checkExists(server.session, digits) : null
-    return { client, session: server.session, chatId: known ?? `${digits}@c.us` }
+    const key = `${server.session}:${digits}`
+    let chatId = known.get(key)
+    if (!chatId && phoneVariants(to.value).length > 1) {
+      chatId = (await client.checkExists(server.session, digits)) ?? undefined
+      if (known.size >= 500) known.clear()
+      if (chatId) known.set(key, chatId)
+    }
+    return { client, session: server.session, chatId: chatId ?? `${digits}@c.us` }
   }
 
   return {

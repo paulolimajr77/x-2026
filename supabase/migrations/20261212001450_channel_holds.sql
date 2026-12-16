@@ -691,3 +691,42 @@ begin
      and coalesce((p ->> 'delayMinMs')::numeric, 1200) <= coalesce((p ->> 'delayMaxMs')::numeric, 7500);
 end;
 $$;
+
+-- Religar pode trazer outro número: as retenções do antigo não vão junto.
+create function app.clear_channel_holds()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.restricted_at := null;
+  new.restricted_code := null;
+  new.health_hold_until := null;
+  new.health_hold_reason := null;
+  new.health_checked_at := null;
+  new.restarted_at := null;
+  return new;
+end;
+$$;
+revoke all on function app.clear_channel_holds() from public, anon, authenticated, service_role;
+create trigger clear_channel_holds
+  before update of status on public.channels
+  for each row when (old.status = 'disabled' and new.status <> 'disabled')
+  execute function app.clear_channel_holds();
+
+-- "Tentar de novo" recomeça a contagem do reenvio desacelerado.
+create function app.reset_resend_count()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.resend_count := 0;
+  return new;
+end;
+$$;
+revoke all on function app.reset_resend_count() from public, anon, authenticated, service_role;
+create trigger reset_resend_count
+  before update of status on public.messages
+  for each row when (old.status = 'failed' and new.status = 'queued')
+  execute function app.reset_resend_count();

@@ -347,3 +347,25 @@ describe('rotas de webhook', () => {
     )
   })
 })
+
+describe('número BR: o WhatsApp é perguntado uma vez', () => {
+  it('"digitando" ligado e desligado não repete o check-exists', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async (url) =>
+      Response.json(
+        String(url).includes('check-exists')
+          ? { numberExists: true, chatId: '553188887777@c.us' }
+          : {},
+      ),
+    )
+    const adapter = createWahaAdapter({
+      fetchImpl,
+      loadRuntime: async () => ({ baseUrl: 'http://waha', apiKey: 'k', session: 's' }),
+    })
+    const runtime = { id: 'ch' } as ChannelRuntime
+    const to = { kind: 'phone', value: '+5531988887777' } as const
+    await adapter.setTyping!(runtime, to, true)
+    await adapter.setTyping!(runtime, to, false)
+    const asked = fetchImpl.mock.calls.filter(([url]) => String(url).includes('check-exists'))
+    expect(asked).toHaveLength(1)
+  })
+})

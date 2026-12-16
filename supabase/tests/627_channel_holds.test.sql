@@ -2,7 +2,7 @@
 -- reenvio desacelerado, proxy de saída (só a plataforma grava; a clínica não lê) e a publicação
 -- do Realtime. Tudo em begin/rollback; UUIDs fixos (a627…/b627…).
 begin;
-select plan(54);
+select plan(58);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6270000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-627-a', 'PT', 'EUR', 'pt-PT',
@@ -259,6 +259,59 @@ insert into freed (id) select c.id from public.claim_jobs('w627', array['memory_
   where c.id in (select id from held);
 select is((select concat_ws('|', count(*), bool_and(f.n = h.n)) from freed f join held h using (id)),
   '30|t', 'saem os 30, na ordem');
+
+-- Religar um canal desligado não herda as retenções do número antigo.
+select public.set_channel_restriction(pg_temp.ca(), '463');
+select public.set_channel_health(pg_temp.ca(), 'block_rate', 3600000);
+update public.channels set status = 'disabled', disabled_at = now() where id = pg_temp.ca();
+update public.channels set status = 'connecting', disabled_at = null where id = pg_temp.ca();
+select is(pg_temp.val($$ select concat_ws('|', coalesce(restricted_at::text, '-'),
+    coalesce(health_hold_reason, '-'), coalesce(restarted_at::text, '-'))
+    from public.channels where id = pg_temp.ca() $$), '-|-|-', 'religado sem retenção antiga');
+
+update public.messages set status = 'failed', error_code = 'channel_throttled', resend_count = 5
+ where id = 'f6270000-0000-4000-8000-000000000001';
+update public.messages set status = 'queued', error_code = null
+ where id = 'f6270000-0000-4000-8000-000000000001';
+select is((select resend_count::text from public.messages
+            where id = 'f6270000-0000-4000-8000-000000000001'), '0', 'reenvio manual zera a contagem');
+
+-- Fila de 30 envios da mesma conversa: adiada a primeira, ninguém passa à frente.
+create temp table bubbles as
+select g as n, gen_random_uuid() as message_id from generate_series(1, 30) g;
+insert into public.messages
+  (id, organization_id, conversation_id, direction, author_kind, message_text, status)
+select message_id, pg_temp.a(), 'e6270000-0000-4000-8000-00000000000a', 'out', 'agent', 'f' || n,
+       'queued' from bubbles;
+create temp table sends (n int, id bigint);
+insert into sends
+select n, app.enqueue_job(pg_temp.a(), 'send_message', 'conv:627',
+                          jsonb_build_object('messageId', message_id), 's627-' || n,
+                          now() - interval '1 minute')
+  from bubbles order by n;
+create temp table sent_order (n serial, id bigint);
+do $do$ declare r record; begin
+  for r in select * from public.claim_jobs('w627', array['send_message'], 100) loop
+    if r.id in (select id from sends) then
+      perform public.fail_job(r.id, null, 30, 'w627', r.claimed_at);
+    end if;
+  end loop;
+end $do$;
+select is((select count(*)::text from public.claim_jobs('w627', array['send_message'], 100) c
+            where c.id in (select id from sends)), '0', 'com a primeira retida, nenhuma passa');
+update app.jobs set run_after = run_after - interval '1 minute' where id in (select id from sends);
+do $do$ declare r record; begin
+  for i in 1..40 loop
+    for r in select * from public.claim_jobs('w627', array['send_message'], 100) loop
+      if r.id in (select id from sends) then
+        insert into sent_order (id) values (r.id);
+        perform public.complete_job(r.id, 'w627', r.claimed_at);
+      end if;
+    end loop;
+  end loop;
+end $do$;
+select is((select concat_ws('|', count(*), bool_and(o.n = s.n)) from sent_order o join sends s using (id)),
+  '30|t', 'saem as 30 mensagens, na ordem');
 
 -- Disjuntor: os limiares entram na proteção do canal.
 select is(app.channel_protection_valid(

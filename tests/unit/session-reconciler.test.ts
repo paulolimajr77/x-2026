@@ -187,5 +187,7 @@ describe('vigia das sessões', () => {
     )
     expect(log).toHaveBeenCalledWith({ event: 'channel_reconcile_failed', channel_id: 'ch-1' })
     expect(update).toHaveBeenCalledWith('ch-2', expect.objectContaining({ status: 'connecting' }))
+    // O que falhou fica "desligado" no banco: os envios dele esperam.
+    expect(update).toHaveBeenCalledWith('ch-1', expect.objectContaining({ status: 'disconnected' }))
   })
 })

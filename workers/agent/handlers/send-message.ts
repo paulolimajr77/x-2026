@@ -85,7 +85,9 @@ export function createSendMessageHandler(
           messageId,
           status: 'failed',
           externalId: null,
-          errorCode: context.hold === 'restricted' ? 'number_restricted' : 'channel_offline',
+          // Nada saiu: código repetível. number_restricted é só a resposta do próprio WhatsApp
+          // (bloqueia o "Tentar de novo" e conta na taxa de bloqueio).
+          errorCode: 'channel_offline',
         })
         return { ok: true }
       }

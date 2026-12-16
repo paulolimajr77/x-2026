@@ -43,6 +43,8 @@ export type Protection = {
   timezone: string | null
 }
 
+// Envio iniciado (9h–19h, seg a sex): mais curto que o do Deskcomm (7h–22h, todos os dias) de
+// propósito; não se manda mensagem a paciente à noite nem no domingo. A clínica pode mudar.
 export const PROTECTION_DEFAULTS: Protection = {
   replyFrom: 7,
   replyTo: 22,

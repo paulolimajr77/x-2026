@@ -24,6 +24,7 @@ export async function watchChannelsOnce(
       proxy: runtimeProxy,
       claim: async (p_channel_id, p_min_seconds) =>
         ok(await db.rpc('claim_channel_restart', { p_channel_id, p_min_seconds })) === true,
+      // `as string`: o banco aceita nulo (limpa a marca), o tipo gerado não sabe.
       restrict: async (p_channel_id, code) => {
         ok(
           await db.rpc('set_channel_restriction', {

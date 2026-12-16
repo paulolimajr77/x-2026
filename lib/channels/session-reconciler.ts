@@ -47,6 +47,12 @@ async function reconcileChannel(
   let status = state ? (SESSION_STATES[state] ?? 'connecting') : 'disconnected'
   let since: number | null = null
   let restarts = 0
+  // O pedido ao WAHA que falhar não impede de gravar o que foi visto (e segurar os envios).
+  let failure: unknown
+  const act = (work: () => Promise<void>) =>
+    work().catch((error: unknown) => {
+      failure = error
+    })
   const claim = () => deps.claim(channel.channel_id, INTERVALO_ENTRE_RESTARTS_MS / 1000)
 
   if (session && state === 'STARTING') {
@@ -60,19 +66,23 @@ async function reconcileChannel(
     since ??= now
     if (decision.acao === 'esgotado') status = 'error'
     else if (decision.acao === 'reiniciar' && (await claim())) {
-      await deps.client(channel).restart(session.name)
-      since = now
-      restarts = decision.tentativas
+      await act(async () => {
+        await deps.client(channel).restart(session.name)
+        since = now
+        restarts = decision.tentativas
+      })
     }
   } else if (session && state === 'STOPPED' && (await claim())) {
-    const client = deps.client(channel)
-    const proxy = deps.proxy(channel)
-    // Parada é a hora de acertar o proxy: trocar a config com a sessão no ar a reinicia.
-    if (!proxyConfereNaConfig(session.config, proxy)) {
-      await client.updateSessionConfig(session.name, configComProxy(session.config, proxy))
-    }
-    await client.start(session.name)
-    status = 'connecting'
+    await act(async () => {
+      const client = deps.client(channel)
+      const proxy = deps.proxy(channel)
+      // Parada é a hora de acertar o proxy: trocar a config com a sessão no ar a reinicia.
+      if (!proxyConfereNaConfig(session.config, proxy)) {
+        await client.updateSessionConfig(session.name, configComProxy(session.config, proxy))
+      }
+      await client.start(session.name)
+      status = 'connecting'
+    })
   } else if (session?.me && state === 'WORKING') {
     const { codigo, semMedida } = lerRestricaoDoNumero(session.me)
     const markedAt = channel.restricted_at ? Date.parse(channel.restricted_at) : null
@@ -96,6 +106,7 @@ async function reconcileChannel(
   }
   if (restarts !== channel.health_restarts) fields.health_restarts = restarts
   if (Object.keys(fields).length) await deps.update(channel.channel_id, fields)
+  if (failure) throw failure
 }
 
 export async function reconcileSessions(

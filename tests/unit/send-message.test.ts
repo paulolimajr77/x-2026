@@ -408,11 +408,11 @@ describe('retenção do número (2.2r)', () => {
     },
   )
 
-  it('equipe com o número restrito além do prazo: não enviada, number_restricted', async () => {
+  it('equipe com o número restrito além do prazo: não enviada, repetível', async () => {
     const t = setup({ context: { hold: 'restricted', queuedAt: '2026-12-14T11:00:00Z' } })
     expect(await run(t)).toEqual({ ok: true })
     expect(t.db.markOutbound).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'failed', errorCode: 'number_restricted' }),
+      expect.objectContaining({ status: 'failed', errorCode: 'channel_offline' }),
     )
   })
 
