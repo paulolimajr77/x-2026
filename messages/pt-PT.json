@@ -366,7 +366,8 @@
     "openFullMenu": "Abrir menu completo",
     "userMenu": "Menu do utilizador: {name}",
     "useDarkTheme": "Usar tema escuro",
-    "useLightTheme": "Usar tema claro"
+    "useLightTheme": "Usar tema claro",
+    "help": "Ajuda: {field}"
   },
   "playground": {
     "title": "Mostruário das peças",
@@ -4041,6 +4042,16 @@
       "title": "Eliminar preço",
       "text": "O preço manual de {model} é apagado e volta a aplicar-se o do catálogo. Se o catálogo não tiver este modelo, a IA incluída com ele deixa de responder.",
       "yes": "Eliminar"
+    },
+    "whatsappReconnectRestricted": {
+      "title": "Voltar a ligar não anula a restrição",
+      "text": "O WhatsApp restringiu o número de {name} para contactos novos. Voltar a ligar não tira a restrição: o número pode desligar-se e os aparelhos podem ser desassociados. O que resolve é esperar.",
+      "yes": "Voltar a ligar mesmo assim"
+    },
+    "proxyRemove": {
+      "title": "Remover o proxy?",
+      "text": "{name}: sem proxy próprio, vale a predefinição do servidor; sem predefinição, o número sai pelo IP da instalação.",
+      "yes": "Remover"
     }
   },
   "statusReasons": {
@@ -4499,7 +4510,8 @@
       "sessionLost": "A sessão deste número já não existe. Desligue o canal e ligue de novo.",
       "invalidName": "Informe um nome com até 80 caracteres.",
       "invalidPhone": "Informe um número de telefone válido.",
-      "generic": "Não foi possível concluir agora. Tente novamente."
+      "generic": "Não foi possível concluir agora. Tente novamente.",
+      "numero_restrito": "Número restringido pelo WhatsApp: confirme antes de voltar a ligar."
     },
     "connectedSince": "Ligado desde {at}",
     "offSince": "Desligado em {date}. As conversas continuam guardadas.",
@@ -4587,7 +4599,8 @@
         "pace": "Ritmo e limites",
         "repeat": "Trava de repetição",
         "delay": "Atraso humano antes da primeira resposta",
-        "zone": "Fuso"
+        "zone": "Fuso",
+        "health": "Disjuntor de saúde do número"
       },
       "fields": {
         "numberStartedOn": {
@@ -4669,6 +4682,30 @@
         "timezone": {
           "label": "Fuso",
           "help": "Relógio usado para os horários acima, por exemplo Europe/Lisbon."
+        },
+        "healthWindowMs": {
+          "label": "Janela de análise (minutos)",
+          "help": "Período das mensagens que entram na conta."
+        },
+        "blockRateThreshold": {
+          "label": "Limite de bloqueio (0 a 1)",
+          "help": "Parte das mensagens bloqueadas que retém o envio. 0,1 é 10%."
+        },
+        "blockRateMinSends": {
+          "label": "Envios mínimos para medir bloqueio",
+          "help": "Com menos envios do que isto, o bloqueio não retém."
+        },
+        "responseRateFloor": {
+          "label": "Mínimo de resposta (0 a 1)",
+          "help": "Abaixo desta parte de pessoas a responder, o envio é retido. 0 desliga."
+        },
+        "responseRateMinSends": {
+          "label": "Pessoas mínimas para medir resposta",
+          "help": "Com menos pessoas do que isto, a resposta não retém."
+        },
+        "healthCooldownMs": {
+          "label": "Espera antes de libertar (minutos)",
+          "help": "Tempo mínimo retido antes de medir de novo."
         }
       }
     },
@@ -4682,6 +4719,29 @@
       "nobody": "Ninguém da equipa pode ver conversas. Dê a permissão «Ver conversas» a alguém em Equipa e acessos.",
       "cancel": "Cancelar",
       "save": "Guardar"
+    },
+    "health": {
+      "holdUntil": "Nova avaliação a partir de {at}.",
+      "r463": {
+        "title": "Número restringido (463)",
+        "text": "O WhatsApp restringiu este número para contactos novos (código 463). Não volte a ligar: a restrição desaparece sozinha.",
+        "help": "A sessão continua ligada. Os envios deste número aguardam na fila e saem depois; nada é descartado."
+      },
+      "r475": {
+        "title": "Quota de contactos novos (475)",
+        "text": "A quota de contactos novos deste número esgotou-se (código 475). Não volte a ligar: a quota volta no próximo ciclo.",
+        "help": "A sessão continua ligada. Os envios deste número aguardam na fila e saem depois; nada é descartado."
+      },
+      "block_rate": {
+        "title": "Envios retidos por bloqueio",
+        "text": "Os envios deste número estão retidos: muitas mensagens foram bloqueadas.",
+        "help": "Passada a espera, se os números voltarem ao normal, o envio é libertado sozinho. Os limites ficam na proteção do número."
+      },
+      "response_rate": {
+        "title": "Envios retidos por falta de resposta",
+        "text": "Os envios deste número estão retidos: poucas pessoas estão a responder.",
+        "help": "Passada a espera, se os números voltarem ao normal, o envio é libertado sozinho. Os limites ficam na proteção do número."
+      }
     }
   },
   "adminWaha": {
@@ -4714,7 +4774,20 @@
       "encryptionKey": "A cifra das chaves não está disponível no servidor. Fale com o suporte.",
       "keyRefused": "O servidor responde, mas recusou a chave.",
       "noAnswer": "O servidor não responde.",
-      "generic": "Não foi possível concluir agora. Tente novamente."
+      "generic": "Não foi possível concluir agora. Tente novamente.",
+      "invalid_proxy": "Confirme o proxy: endereço no formato servidor:porta e utilizador sem espaços nem dois pontos.",
+      "password_required": "Escreva a palavra-passe: a gravada só vale para o mesmo endereço e utilizador, e a da predefinição do servidor não é lida para teste.",
+      "stale_proxy": "Outra pessoa alterou este proxy. Atualize a página e tente novamente.",
+      "channel_not_found": "Número não encontrado.",
+      "server_not_found": "Servidor não encontrado.",
+      "sem_proxy": "Preencha o endereço do proxy.",
+      "esquema_nao_testavel": "O teste não abrange este tipo de proxy ou de endereço de consulta. Guardar continua a valer.",
+      "identidade_indisponivel": "Não foi possível obter o IP direto da instalação, por isso nada ficou comprovado.",
+      "proxy_indisponivel": "O proxy não respondeu.",
+      "proxy_recusou": "O proxy recusou o utilizador ou a palavra-passe.",
+      "resposta_invalida": "A resposta pelo proxy não trouxe um IP.",
+      "nao_passou_pelo_proxy": "O IP pelo proxy é igual ao direto: a saída não passou pelo proxy.",
+      "destino_recusado": "Endereço recusado: só são testados proxies em endereço público."
     },
     "purposeTitle": "Para que serve",
     "purpose": "Para ligar um WhatsApp por QR code é preciso um programa à parte (o WAHA), que fica a correr na VPS da plataforma. Aqui indica ao Clinic-AI onde ele está e qual é a chave dele. Sem isso, nenhuma clínica consegue ligar um número.",
@@ -4744,7 +4817,40 @@
     "signsCard": "Exigir mensagens assinadas",
     "signedCount": "{count, plural, =0 {Nenhuma mensagem assinada ainda. Ligue só depois de ver chegarem.} one {# mensagem chegou assinada.} other {# mensagens chegaram assinadas.}}",
     "unsignedCount": "{count, plural, one {# chegou sem assinatura.} other {# chegaram sem assinatura.}}",
-    "defaultName": "Servidor {n}"
+    "defaultName": "Servidor {n}",
+    "proxy": {
+      "default": "Proxy de saída predefinido",
+      "perNumber": "Proxy de saída por número",
+      "perNumberText": "O proxy do número prevalece sobre a predefinição do servidor.",
+      "connectedWarning": "Atenção: o proxy guardado não se aplica a um número já ligado. Só é aplicado quando a sessão para; \"Voltar a ligar\" desliga o número e pede o código QR novamente.",
+      "none": "Sem proxy",
+      "noNumbers": "Nenhum número ligado.",
+      "edit": "Editar",
+      "editOf": "Editar proxy de {name}",
+      "close": "Fechar",
+      "closeOf": "Fechar proxy de {name}",
+      "save": "Guardar proxy",
+      "test": "Testar saída",
+      "testOk": "Saída comprovada. IP direto: {direct}. IP pelo proxy: {ip}. Cidade: {city}.",
+      "unknownCity": "não identificada",
+      "keepPassword": "Em branco, mantém a gravada",
+      "scheme": {
+        "label": "Tipo",
+        "help": "Protocolo do proxy, tal como o fornecedor indicou."
+      },
+      "server": {
+        "label": "Endereço (servidor:porta)",
+        "help": "Deixe em branco para não usar proxy."
+      },
+      "username": {
+        "label": "Utilizador",
+        "help": "Só se o proxy pedir. Apagar o utilizador apaga a palavra-passe."
+      },
+      "password": {
+        "label": "Palavra-passe",
+        "help": "Guardada cifrada; nunca volta ao ecrã."
+      }
+    }
   },
   "knowledge": {
     "breadcrumb": "Inteligência / Conhecimento",
@@ -5653,5 +5759,12 @@
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
       "generic": "Não foi possível guardar. Tente novamente."
     }
+  },
+  "connectionHealth": {
+    "connected": "Todas as ligações ativas",
+    "connecting": "A ligar…",
+    "attention": "Um número com restrição ou envios retidos",
+    "down": "Uma ligação caiu",
+    "none": "Nenhuma ligação"
   }
 }
