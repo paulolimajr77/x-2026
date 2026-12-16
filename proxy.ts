@@ -35,7 +35,12 @@ function isPublic(pathname: string): boolean {
 
 export async function proxy(request: NextRequest) {
   const nonce = newNonce()
-  const csp = buildCsp(nonce, { dev: process.env.NODE_ENV === 'development' })
+  const { url, anonKey } = supabasePublicEnv()
+  const csp = buildCsp(nonce, {
+    dev: process.env.NODE_ENV === 'development',
+    appUrl: process.env.SITE_URL || request.nextUrl.origin,
+    supabaseUrl: url,
+  })
   // O Next lê o nonce do cabeçalho do PEDIDO (Content-Security-Policy ou o Report-Only) e o põe
   // nos scripts dele; x-nonce serve aos nossos scripts (RootAppearance).
   const next = () => {
@@ -50,7 +55,6 @@ export async function proxy(request: NextRequest) {
   }
 
   let response = next()
-  const { url, anonKey } = supabasePublicEnv()
 
   const supabase = createServerClient(url, anonKey, {
     // Cookie de sessão HttpOnly, Secure e de 7 dias (1.32-A).
