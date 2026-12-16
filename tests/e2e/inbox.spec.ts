@@ -324,10 +324,13 @@ test('canal fora do ar: "Não enviada", e "Tentar de novo" envia quando volta', 
   )
   await login(page, A)
   await open(page, maria)
+  // O WAHA também diz que caiu, senão o vigia do worker religa o canal no banco.
+  waha.setStatus(SESSION, 'FAILED')
   await db("update public.channels set status = 'disconnected' where id = $1", [CHANNEL_ID])
   await reply(page, 'Mensagem com o canal fora')
   const failed = bubble(page, 'Mensagem com o canal fora')
   await expect(failed).toContainText(t.status.failed, { timeout: 60_000 })
+  waha.setStatus(SESSION, 'WORKING')
   await db("update public.channels set status = 'connected' where id = $1", [CHANNEL_ID])
   // Duplo clique: um envio só, e nenhum aviso de erro pelo segundo.
   await failed.getByRole('button', { name: t.retry }).dblclick()

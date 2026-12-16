@@ -12,14 +12,17 @@ import { createAuditedServerClient } from '@/lib/supabase/server'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
 import {
   abortWahaChannel,
+  claimChannelRestart,
+  loadChannelRuntime,
   loadWahaRuntime,
+  runtimeProxy,
   saveChannelSecret,
   updateChannelHealth,
 } from '@/lib/supabase/waha-admin'
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import { getOrgForWrite } from '@/lib/tenancy/write-org'
 import { SESSION_STATES } from './adapters/waha'
-import { evaluateStarting } from './health-rules'
+import { configComProxy, proxyConfereNaConfig, proxyParaConfigDoWaha } from './proxy/proxy-de-saida'
 import type { ChannelStatus } from './types'
 import { createWahaClient, WahaError } from './waha-client'
 
@@ -48,6 +51,9 @@ const DB_ERRORS: Record<string, string> = {
   channel_limit_reached: 'channel_limit_reached',
   channel_not_found: 'channel_not_found',
 }
+
+// Dois cliques em "Religar" viram um reinício só.
+const RECONNECT_EVERY_SECONDS = 30
 
 const id = z.guid('generic')
 const channelName = z.string('invalidName').trim().min(1, 'invalidName').max(80, 'invalidName')
@@ -94,7 +100,7 @@ async function asClinic<T>(
 async function ownChannel(db: AppSupabaseClient, orgId: string, channelId: string) {
   const { data, error } = await db
     .from('channels')
-    .select('id, status, phone_e164, starting_since, health_restarts')
+    .select('id, status, phone_e164')
     .eq('id', channelId)
     .eq('organization_id', orgId)
     .eq('kind', 'whatsapp_waha')
@@ -121,7 +127,14 @@ async function openSession(
     const hmacKey = randomBytes(32).toString('hex')
     await saveChannelSecret(row.channel_id, orgId, hmacKey)
     const base = process.env.WAHA_WEBHOOK_BASE_URL || 'http://clinic-ai-app:3000'
-    await client.startSession(session, `${base}/api/webhooks/waha/${row.webhook_token}`, hmacKey)
+    const runtime = await loadChannelRuntime(row.channel_id)
+    const proxy = runtime && runtimeProxy(runtime)
+    await client.startSession(
+      session,
+      `${base}/api/webhooks/waha/${row.webhook_token}`,
+      hmacKey,
+      proxy && proxyParaConfigDoWaha(proxy),
+    )
   } catch (cause) {
     // Sem sessão no WAHA o canal não presta: apaga o que tiver sido criado e libera a vaga.
     await wahaFor(row.channel_id)
@@ -167,7 +180,7 @@ export async function reenableChannel(
 const channelStatusOf = (wahaStatus: string): ChannelStatus =>
   SESSION_STATES[wahaStatus] ?? 'connecting'
 
-/** Consulta o WAHA, aplica a regra de sessão presa em STARTING e grava o que mudou. */
+/** Consulta o WAHA e grava o que mudou; quem reinicia sessão presa é o vigia do worker. */
 export async function getConnectionState(renderedOrgId: string, channelId: string, withQr = false) {
   const input = id.safeParse(channelId)
   return asClinic(renderedOrgId, CONNECT, input, async (channel, db, org) => {
@@ -176,28 +189,15 @@ export async function getConnectionState(renderedOrgId: string, channelId: strin
     const { client, session } = await wahaFor(channel)
     const remote = await client.getSession(session)
     const wahaStatus = remote?.status ?? 'STOPPED'
-    const health = evaluateStarting({
-      wahaStatus,
-      startingSince: row.starting_since ? new Date(row.starting_since) : null,
-      restarts: row.health_restarts,
-      now: new Date(),
-    })
-    if (health.action === 'restart') await client.restart(session)
-    const status = health.action === 'fail' ? 'error' : channelStatusOf(wahaStatus)
+    // O vigia desistiu de uma sessão presa: continua "erro" enquanto ela estiver presa.
+    const status =
+      wahaStatus === 'STARTING' && row.status === 'error' ? 'error' : channelStatusOf(wahaStatus)
     const phone = remote?.phone ?? row.phone_e164
-    const statusChanged = status !== row.status || phone !== row.phone_e164
-    // health.startingSince só é um Date novo quando começa a contar ou reinicia.
-    const startingSince = health.startingSince?.toISOString() ?? null
-    const clockChanged =
-      (health.startingSince?.getTime() ?? null) !==
-        (row.starting_since ? Date.parse(row.starting_since) : null) ||
-      health.restarts !== row.health_restarts
-    if (statusChanged || clockChanged) {
+    const statusChanged = status !== row.status
+    if (statusChanged || phone !== row.phone_e164) {
       await updateChannelHealth(channel, {
         status,
         phone_e164: phone,
-        starting_since: startingSince,
-        health_restarts: health.restarts,
         ...(statusChanged ? { last_status_at: new Date().toISOString() } : {}),
       })
     }
@@ -238,13 +238,20 @@ export async function reconnectChannel(renderedOrgId: string, channelId: string)
   return asClinic(renderedOrgId, CONNECT, input, async (channel, db, org) => {
     if (!(await ownChannel(db, org.id, channel))) return fail('generic')
     const { client, session } = await wahaFor(channel)
-    const remote = await client.getSession(session)
+    const remote = (await client.listSessions()).find((s) => s.name === session)
     if (!remote) return fail('sessionLost')
-    if (remote.status === 'FAILED') await client.restart(session)
-    else {
-      await client.logout(session)
-      await client.start(session)
+    if (!(await claimChannelRestart(channel, RECONNECT_EVERY_SECONDS))) {
+      return done({ channelId: channel })
     }
+    const failed = remote.status === 'FAILED'
+    if (!failed) await client.logout(session)
+    const runtime = await loadChannelRuntime(channel)
+    const proxy = runtime && runtimeProxy(runtime)
+    if (runtime && !proxyConfereNaConfig(remote.config, proxy)) {
+      await client.updateSessionConfig(session, configComProxy(remote.config, proxy))
+    }
+    if (failed) await client.restart(session)
+    else await client.start(session)
     await updateChannelHealth(channel, {
       status: 'connecting',
       starting_since: null,

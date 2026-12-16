@@ -1,6 +1,8 @@
 // SÓ SERVIDOR. O que o WAHA precisa do banco com a chave de serviço: chave do servidor, segredo do
 // canal, saúde e webhook. Quem chama das telas confere ANTES, com a sessão, a permissão e o canal.
 import 'server-only'
+import { lerProxyGravado } from '@/lib/channels/proxy/proxy-de-saida'
+import { createWahaClient } from '@/lib/channels/waha-client'
 import { decryptSecret, encryptSecret } from '@/lib/crypto/aes-gcm'
 import { createSupabaseAdminClient } from './admin'
 import type { Database } from './types'
@@ -29,6 +31,37 @@ export async function loadWahaRuntime(channelId: string, timeoutMs?: number) {
     apiKey: decryptSecret(row.api_key_ciphertext, masterKey(), `waha:${row.server_id}`),
   }
 }
+
+type RuntimeRow = Database['public']['Functions']['channel_runtime_list']['Returns'][number]
+
+/** O canal com o servidor e o proxy que valem para ele; null = desligado ou sem servidor. */
+export async function loadChannelRuntime(channelId: string) {
+  const rows = check(
+    await createSupabaseAdminClient().rpc('channel_runtime_list', { p_channel_id: channelId }),
+  )
+  return rows?.[0] ?? null
+}
+
+/** A vez de reiniciar o número: no máximo um pedido a cada `minSeconds`, por tela ou vigia. */
+export async function claimChannelRestart(channelId: string, minSeconds: number) {
+  return (
+    check(
+      await createSupabaseAdminClient().rpc('claim_channel_restart', {
+        p_channel_id: channelId,
+        p_min_seconds: minSeconds,
+      }),
+    ) === true
+  )
+}
+
+export const runtimeClient = (row: RuntimeRow) =>
+  createWahaClient({
+    baseUrl: row.base_url,
+    apiKey: decryptSecret(row.api_key_ciphertext, masterKey(), `waha:${row.server_id}`),
+  })
+
+export const runtimeProxy = (row: RuntimeRow) =>
+  lerProxyGravado(row.proxy, (cipher) => decryptSecret(cipher, masterKey(), row.proxy_context))
 
 /** Endereço e chave GRAVADOS de um servidor (tela da plataforma, depois de requirePlatformAdmin). */
 export async function loadWahaServerRuntime(serverId: string) {
