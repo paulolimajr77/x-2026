@@ -2,7 +2,7 @@
 -- reenvio desacelerado, proxy de saída (só a plataforma grava; a clínica não lê) e a publicação
 -- do Realtime. Tudo em begin/rollback; UUIDs fixos (a627…/b627…).
 begin;
-select plan(53);
+select plan(54);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6270000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-627-a', 'PT', 'EUR', 'pt-PT',
@@ -145,6 +145,8 @@ select public.set_channel_health(pg_temp.ca(), 'block_rate', 3600000);
 select is(pg_temp.ctx(pg_temp.a(), 'f6270000-0000-4000-8000-000000000001', 'hold'), 'health',
   'disjuntor retém');
 select is(pg_temp.slot(pg_temp.ca()), 'f|health_hold', 'reserve_send_slot respeita o disjuntor');
+select is(pg_temp.ctx(pg_temp.b(), 'f6270000-0000-4000-8000-000000000005', 'hold'), null,
+  'o disjuntor de A não segura o número de B');
 select is(pg_temp.val($$ select (health_hold_until between now() + interval '59 minutes'
     and now() + interval '61 minutes')::text from public.channels where id = pg_temp.ca() $$), 'true',
   'retenção com o tempo de espera');
