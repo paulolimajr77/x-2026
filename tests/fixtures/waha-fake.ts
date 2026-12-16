@@ -46,6 +46,13 @@ export async function startWahaFake(apiKey: string) {
       })
       return reply(201, { name: body.name, status: 'STARTING' })
     }
+    // O vigia do worker lê todas de uma vez.
+    if (req.method === 'GET' && path === '/api/sessions') {
+      return reply(
+        200,
+        [...sessions].map(([name, s]) => ({ name, status: s.status, me: s.me, config: {} })),
+      )
+    }
     const own = /^\/api\/sessions\/([^/]+)(?:\/(start|restart|logout))?$/.exec(path)
     if (own) {
       const session = sessions.get(own[1]!)

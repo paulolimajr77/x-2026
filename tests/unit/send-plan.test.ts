@@ -134,6 +134,12 @@ describe('isRepeated', () => {
     expect(isRepeated('abcde fghij klmn', Array(5).fill('abcde fghij klmn'), p)).toBe(true)
   })
 
+  it('link do Meet diferente não faz o texto ser outro', () => {
+    const text = (code: string) => `Sala da consulta: https://meet.google.com/${code}`
+    const sent = [text('aaa-bbbb-ccc'), text('ddd-eeee-fff')]
+    expect(isRepeated(text('ggg-hhhh-iii'), sent, effectiveProtection({}))).toBe(true)
+  })
+
   it('só olha os primeiros repeatWindow (mais novos primeiro)', () => {
     const small = effectiveProtection({ repeatWindow: 5 })
     expect(isRepeated(text, [...Array(5).fill(other), text, text], small)).toBe(false)

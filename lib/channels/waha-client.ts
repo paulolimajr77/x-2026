@@ -26,8 +26,19 @@ const NEVER_LEFT = new Set([
 // 475 (Message Capping) vêm no corpo de um 500.
 const NUMBER_RESTRICTED = /server returned error\s+(463|475)\b/i
 
+/** `Retry-After` em segundos; ausente ou torto: quem lê usa o padrão. */
+function retryAfterMs(res: Response): number | undefined {
+  const seconds = Number(res.headers.get('retry-after'))
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined
+}
+
 export class WahaError extends Error {
-  constructor(readonly code: string) {
+  constructor(
+    readonly code: string,
+    /** 463 ou 475 quando o número foi restringido. */
+    readonly detail?: string,
+    readonly retryAfterMs?: number,
+  ) {
     super(code)
     this.name = 'WahaError'
   }
@@ -46,6 +57,13 @@ export function canonicalMessageId(value: unknown): string | null {
   return id ? externalIdForms(id).at(-1)! : null
 }
 
+export type WahaSessionState = {
+  name: string
+  status: string
+  me: Record<string, unknown> | null
+  config: Record<string, unknown>
+}
+
 export function createWahaClient(
   server: { baseUrl: string; apiKey: string },
   fetchImpl: typeof fetch = fetch,
@@ -54,7 +72,7 @@ export function createWahaClient(
   const enc = encodeURIComponent
 
   async function call<T>(
-    method: 'GET' | 'POST' | 'DELETE',
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     path: string,
     read: (res: Response) => Promise<T>,
     body?: unknown,
@@ -74,9 +92,12 @@ export function createWahaClient(
         // Envio com 5xx: ninguém sabe se saiu antes de o WAHA falhar. O corpo nunca vai no erro.
         if (path === SEND_TEXT && res.status >= 500) {
           const text = await res.text().catch(() => '')
-          throw new WahaError(
-            NUMBER_RESTRICTED.test(text) ? 'number_restricted' : 'send_unconfirmed',
-          )
+          const restricted = NUMBER_RESTRICTED.exec(text)?.[1]
+          throw new WahaError(restricted ? 'number_restricted' : 'send_unconfirmed', restricted)
+        }
+        // "Vá devagar": o WhatsApp recusou antes de mandar, então repetir não duplica.
+        if (path === SEND_TEXT && res.status === 429) {
+          throw new WahaError('throttled', undefined, retryAfterMs(res))
         }
         throw new WahaError(`waha_http_${res.status}`)
       }
@@ -100,11 +121,12 @@ export function createWahaClient(
     /** Só confere se o servidor responde e aceita a chave. */
     ping: () => call('GET', '/api/sessions', nothing),
 
-    startSession: (name: string, webhookUrl: string, hmacKey: string) =>
+    startSession: (name: string, webhookUrl: string, hmacKey: string, proxy?: object | null) =>
       post('/api/sessions', {
         name,
         start: true,
         config: {
+          ...(proxy ? { proxy } : {}),
           webhooks: [
             {
               url: webhookUrl,
@@ -127,6 +149,23 @@ export function createWahaClient(
         throw error
       }
     },
+
+    /** Todas as sessões do servidor, com o status real (o vigia). */
+    async listSessions(): Promise<WahaSessionState[]> {
+      const data: unknown = await call('GET', '/api/sessions?all=true', (res) => res.json())
+      if (!Array.isArray(data)) throw new WahaError('waha_bad_response')
+      return (data as Record<string, unknown>[]).map((s) => ({
+        name: String(s.name),
+        status: String(s.status),
+        me: s.me && typeof s.me === 'object' ? (s.me as Record<string, unknown>) : null,
+        config:
+          s.config && typeof s.config === 'object' ? (s.config as Record<string, unknown>) : {},
+      }))
+    },
+
+    /** Troca a configuração inteira da sessão (o WAHA reinicia a sessão). */
+    updateSessionConfig: (name: string, config: object) =>
+      call('PUT', session(name), nothing, { name, config }),
 
     getQr: (name: string) =>
       call(

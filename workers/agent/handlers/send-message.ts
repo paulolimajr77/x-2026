@@ -2,10 +2,11 @@
 import { z } from 'zod'
 import { isInitiated, isRepeated, planSend, secondsUntilWindow } from '@/lib/agent/send-plan'
 import type { ChannelDb } from '@/lib/channels/db'
+import { createTyping } from '@/lib/channels/presenca'
+import { esperaDoPedido, MAX_REENVIOS } from '@/lib/channels/reenvio-desacelerado'
 import { effectiveProtection, paceDelay, type Protection } from '@/lib/channels/pacing'
 import { sendOutbound, type SendDeps } from '@/lib/channels/send'
 import { signText } from '@/lib/channels/signature'
-import type { Address, ChannelRuntime } from '@/lib/channels/types'
 import type { QueueDb } from '@/lib/queue/claim'
 import type { JobHandler, JobResult } from '@/lib/queue/types'
 
@@ -24,6 +25,9 @@ export type SendContext = {
   teamWaitMinutes: number
   /** Nome de quem escreveu, só quando a clínica liga a assinatura. */
   signatureName: string | null
+  /** Por que o número não envia agora (app.channel_hold). */
+  hold: 'offline' | 'restricted' | 'health' | null
+  typingIndicator: boolean
 }
 
 export type SendMessageDeps = SendDeps & {
@@ -34,6 +38,9 @@ export type SendMessageDeps = SendDeps & {
     channelId: string,
     initiated: boolean,
   ): Promise<{ allowed: boolean; waitSeconds: number; reason: string }>
+  markRestriction(channelId: string, code: string): Promise<void>
+  /** Quantas vezes o provedor já mandou ir devagar com esta mensagem; null = já não está na fila. */
+  noteThrottled(organizationId: string, messageId: string): Promise<number | null>
   sleep(ms: number): Promise<void>
   now(): Date
   random?: () => number
@@ -67,16 +74,19 @@ export function createSendMessageHandler(
       if (context.status !== 'queued') return { ok: true }
 
       const now = deps.now()
-      // Canal caído: a mensagem da equipe espera o prazo da clínica; IA e automáticas seguem.
-      // Canal desligado pelo dono falha no envio (sendOutbound), sem esperar.
-      const { status } = row.channel
-      if (context.authorKind === 'user' && status !== 'connected' && status !== 'disabled') {
+      // Número fora do ar, restrito ou retido: espera sem gastar tentativa e nunca descarta (porte
+      // do enforceHolds do Deskcomm). A mensagem da equipe espera o prazo da clínica; com a saúde
+      // retida (que se solta sozinha) não há prazo. Canal desligado falha no envio, sem esperar.
+      if (context.hold && row.channel.status !== 'disabled') {
         const deadline = Date.parse(context.queuedAt) + context.teamWaitMinutes * 60_000
-        if (now.getTime() < deadline) return later(30)
+        const expired = context.authorKind === 'user' && context.hold !== 'health'
+        if (!expired || now.getTime() < deadline) return later(30)
         await deps.db.markOutbound({
           messageId,
           status: 'failed',
           externalId: null,
+          // Nada saiu: código repetível. number_restricted é só a resposta do próprio WhatsApp
+          // (bloqueia o "Tentar de novo" e conta na taxa de bloqueio).
           errorCode: 'channel_offline',
         })
         return { ok: true }
@@ -120,12 +130,8 @@ export function createSendMessageHandler(
       await deps.sleep(protection.delayReadMs)
       // Daqui em diante, se o worker cair, o job não se repete.
       if (!(await deps.queue.beginEffect(job.id))) return { ok: true }
-      const adapter = deps.getAdapter(row.channel.kind)
-      // "A escrever" é enfeite: se falhar, a mensagem sai do mesmo jeito.
-      const typing = async (runtime: ChannelRuntime, to: Address, on: boolean) => {
-        await adapter?.setTyping?.(runtime, to, on)?.catch(() => {})
-      }
-      await sendOutbound(deps.db, messageId, deps, {
+      const typing = createTyping(deps.getAdapter(row.channel.kind), context)
+      const sent = await sendOutbound(deps.db, messageId, deps, {
         bubbles: outgoing,
         async beforeBubble(runtime, to, index) {
           await typing(runtime, to, true)
@@ -134,6 +140,20 @@ export function createSendMessageHandler(
         async afterBubble(runtime, to) {
           await typing(runtime, to, false)
         },
+      })
+      if (sent.ok) return { ok: true }
+      if (sent.reason === 'number_restricted' && sent.detail) {
+        await deps.markRestriction(context.channelId, sent.detail)
+      }
+      if (sent.reason !== 'throttled') return { ok: true }
+      const times = await deps.noteThrottled(job.organizationId, messageId)
+      if (times === null) return { ok: true }
+      if (times <= MAX_REENVIOS) return later(esperaDoPedido(sent.retryAfterMs) / 1000)
+      await deps.db.markOutbound({
+        messageId,
+        status: 'failed',
+        externalId: null,
+        errorCode: 'channel_throttled',
       })
       return { ok: true }
     },

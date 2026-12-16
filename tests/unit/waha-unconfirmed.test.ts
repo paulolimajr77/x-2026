@@ -24,7 +24,7 @@ const ROW = {
   to: { kind: 'phone', value: '+351910000001' },
 }
 
-async function errorCodeFor(fetchImpl: typeof fetch) {
+async function send(fetchImpl: typeof fetch) {
   const markOutbound = vi.fn<ChannelDb['markOutbound']>(async () => {})
   const db = {
     getOutboundMessage: async () => ROW,
@@ -35,8 +35,12 @@ async function errorCodeFor(fetchImpl: typeof fetch) {
     fetchImpl,
     loadRuntime: async () => ({ baseUrl: 'http://waha:3000', apiKey: 'k', session: 's1' }),
   })
-  await sendOutbound(db, 'm-1', { getAdapter: () => adapter, decrypt: () => '' })
-  return markOutbound.mock.calls.at(-1)?.[0].errorCode
+  const result = await sendOutbound(db, 'm-1', { getAdapter: () => adapter, decrypt: () => '' })
+  return { result, markOutbound }
+}
+
+async function errorCodeFor(fetchImpl: typeof fetch) {
+  return (await send(fetchImpl)).markOutbound.mock.calls.at(-1)?.[0].errorCode
 }
 
 const throws = (error: Error) =>
@@ -75,8 +79,14 @@ describe('envio que pode ter chegado ao paciente', () => {
     await expect(errorCodeFor(reply(500, refusal(code)))).resolves.toBe('number_restricted')
   })
 
-  it.each([401, 422, 429])('%i é recusa clara: nada saiu, continua repetível', async (status) => {
+  it.each([401, 422])('%i é recusa clara: nada saiu, continua repetível', async (status) => {
     await expect(errorCodeFor(reply(status))).resolves.toBe(`waha_http_${status}`)
+  })
+
+  it('429 é "vá devagar": nada saiu e a mensagem continua na fila', async () => {
+    const { result, markOutbound } = await send(reply(429))
+    expect(result).toMatchObject({ ok: false, reason: 'throttled' })
+    expect(markOutbound.mock.calls.map(([call]) => call.status)).not.toContain('failed')
   })
 
   it.each([

@@ -8,6 +8,7 @@ import { isFakeTransport } from '@/lib/ai/fake-model'
 import { intervaloDoPollingDoEnv, tetoDoRecuoDoEnv } from '@/lib/queue/recuo'
 import { armShutdown, hasSchema } from './boot'
 import { runCatalogSync } from './catalog'
+import { runChannelWatch } from './channels'
 import { createWorkerDeps } from './deps'
 import { createAgentTurnHandler } from './handlers/agent-turn-stub'
 import { createKbIndexHandler } from './handlers/kb-index'
@@ -51,6 +52,7 @@ const health = createHealth({
     // Com o recuo ligado a fila dorme até o teto dele.
     queue: Math.max(60_000, (idleMaxMs ?? 0) + 30_000),
     cron: 5 * 60_000,
+    channels: 5 * 60_000,
     // De hora em hora; no transporte falso o catálogo não roda.
     ...(isFakeTransport() ? {} : { catalog: 2 * 3_600_000 }),
   },
@@ -119,6 +121,7 @@ if (!(await hasSchema(deps.catalogDb))) {
 log('started')
 // Fora dos laços esperados no desligamento.
 void runCatalogSync(deps.catalogDb, controller.signal, () => health.beat('catalog'))
+void runChannelWatch(deps.catalogDb, controller.signal, () => health.beat('channels'))
 await Promise.all([
   runWorker({
     queue: deps.queue,

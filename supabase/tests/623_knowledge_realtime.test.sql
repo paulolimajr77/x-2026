@@ -19,8 +19,8 @@ select ok(
 select is(
   (select string_agg(tablename, ',' order by tablename) from pg_publication_tables
     where pubname = 'supabase_realtime'),
-  'conversations,knowledge_sources,messages',
-  'a publicação tem exatamente conversas, mensagens e materiais');
+  'channels,conversations,knowledge_sources,messages',
+  'a publicação tem exatamente canais, conversas, mensagens e materiais');
 select is(
   (select relrowsecurity::text || ':' || relreplident::text
      from pg_class where oid = 'public.knowledge_sources'::regclass),

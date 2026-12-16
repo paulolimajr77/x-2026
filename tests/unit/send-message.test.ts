@@ -39,6 +39,8 @@ const CONTEXT = {
   queuedAt: '2026-12-14T11:59:50Z',
   teamWaitMinutes: 30,
   signatureName: null as string | null,
+  hold: null as 'offline' | 'restricted' | 'health' | null,
+  typingIndicator: true,
 }
 
 type Reserve = { allowed: boolean; waitSeconds: number; reason: string }
@@ -52,6 +54,8 @@ function setup(
     reserves?: Reserve[]
     failAt?: number
     typing?: boolean
+    restrictedCode?: string
+    throttleMs?: number
     channelStatus?: OutboundRow['channel']['status']
   } = {},
 ) {
@@ -67,6 +71,13 @@ function setup(
     markOutbound: vi.fn<ChannelDb['markOutbound']>(async () => {}),
   }
   const sendText = vi.fn(async (_runtime: unknown, _to: unknown, text: string) => {
+    if (over.restrictedCode)
+      throw Object.assign(new Error('x'), {
+        code: 'number_restricted',
+        detail: over.restrictedCode,
+      })
+    if (over.throttleMs)
+      throw Object.assign(new Error('x'), { code: 'throttled', retryAfterMs: over.throttleMs })
     sent += 1
     if (sent === over.failAt) throw Object.assign(new Error('corpo'), { code: 'rate_limited' })
     events.push(`send:${text}`)
@@ -98,10 +109,19 @@ function setup(
     }),
     nextDelay: vi.fn(async () => null),
   }
+  // O banco calcula a retenção a partir do estado do canal (app.channel_hold).
+  const channelHeld = over.channelStatus && !['connected', 'disabled'].includes(over.channelStatus)
   const sendContext = vi.fn(async () =>
-    over.context === null ? null : { ...CONTEXT, ...over.context },
+    over.context === null
+      ? null
+      : { ...CONTEXT, ...(channelHeld ? { hold: 'offline' as const } : {}), ...over.context },
   )
+  const markRestriction = vi.fn(async () => {})
+  let throttles = 0
+  const noteThrottled = vi.fn(async () => (throttles += 1))
   const handler = createSendMessageHandler({
+    markRestriction,
+    noteThrottled,
     db: db as unknown as ChannelDb,
     queue,
     sendContext,
@@ -122,6 +142,9 @@ function setup(
     sendContext,
     events,
     handler,
+    setTyping,
+    markRestriction,
+    noteThrottled,
     run: () => handler.run({ id: 1, organizationId: 'org-a', payload: { messageId: ID } }),
   }
 }
@@ -137,7 +160,7 @@ describe('createSendMessageHandler', () => {
   })
 
   it('envia em bolhas, com "a escrever", e marca uma vez com o id da última', async () => {
-    const t = setup()
+    const t = setup({ context: { authorKind: 'agent', recentTexts: [] } })
     await expect(t.run()).resolves.toEqual({ ok: true })
     expect(t.sendContext).toHaveBeenCalledWith('org-a', ID)
     expect(t.reserve).toHaveBeenCalledTimes(1)
@@ -316,10 +339,10 @@ describe('canal fora do ar (mensagem da equipe)', () => {
     })
   })
 
-  it('a IA não espera: segue o caminho de sempre', async () => {
+  it('a IA também espera, sem prazo: o envio nunca se perde (2.2r)', async () => {
     const t = setup({ channelStatus: 'disconnected', context: { authorKind: 'agent' } })
-    await expect(t.run()).resolves.toEqual({ ok: true })
-    expect(t.sendText).toHaveBeenCalled()
+    await expect(t.run()).resolves.toEqual({ ok: false, error: null, retryInSeconds: 30 })
+    expect(t.sendText).not.toHaveBeenCalled()
   })
 
   it('canal desligado pelo dono continua falhando na hora, sem esperar', async () => {
@@ -369,5 +392,67 @@ describe('assinatura do atendente', () => {
     const t = setup({ context: { authorKind, signatureName: 'Rita' } })
     await t.run()
     expect(sends(t.events)[0]).toBe('send:Primeiro parágrafo da resposta.')
+  })
+})
+
+describe('retenção do número (2.2r)', () => {
+  const run = async (t: ReturnType<typeof setup>) => t.run()
+
+  it.each(['offline', 'restricted', 'health'] as const)(
+    'IA com o número %s: espera, sem falhar, sem reservar',
+    async (hold) => {
+      const t = setup({ context: { authorKind: 'agent', hold } })
+      expect(await run(t)).toEqual({ ok: false, error: null, retryInSeconds: 30 })
+      expect(t.db.markOutbound).not.toHaveBeenCalled()
+      expect(t.reserve).not.toHaveBeenCalled()
+    },
+  )
+
+  it('equipe com o número restrito além do prazo: não enviada, repetível', async () => {
+    const t = setup({ context: { hold: 'restricted', queuedAt: '2026-12-14T11:00:00Z' } })
+    expect(await run(t)).toEqual({ ok: true })
+    expect(t.db.markOutbound).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'failed', errorCode: 'channel_offline' }),
+    )
+  })
+
+  it('equipe com a saúde retida: espera sem prazo', async () => {
+    const t = setup({ context: { hold: 'health', queuedAt: '2026-12-14T08:00:00Z' } })
+    expect(await run(t)).toEqual({ ok: false, error: null, retryInSeconds: 30 })
+  })
+
+  it('o WhatsApp restringe no envio: marca o canal com o código', async () => {
+    const t = setup({ context: { authorKind: 'agent' }, restrictedCode: '475' })
+    await run(t)
+    expect(t.markRestriction).toHaveBeenCalledWith('ch-1', '475')
+    expect(t.db.markOutbound).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'failed', errorCode: 'number_restricted' }),
+    )
+  })
+
+  it('"vá devagar": a mesma linha fica na fila e volta depois do tempo pedido', async () => {
+    const t = setup({ context: { authorKind: 'agent' }, throttleMs: 90_000 })
+    expect(await run(t)).toEqual({ ok: false, error: null, retryInSeconds: 90 })
+    expect(t.db.markOutbound).not.toHaveBeenCalled()
+  })
+
+  it('"vá devagar" para sempre: falha depois do teto', async () => {
+    const t = setup({ context: { authorKind: 'agent' }, throttleMs: 1 })
+    for (let i = 0; i < 4; i += 1) {
+      expect(await run(t)).toEqual({ ok: false, error: null, retryInSeconds: 30 })
+    }
+    expect(await run(t)).toEqual({ ok: true })
+    expect(t.db.markOutbound).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'failed', errorCode: 'channel_throttled' }),
+    )
+  })
+
+  it.each([
+    ['user', true],
+    ['agent', false],
+  ] as const)('%s (indicador %s): sem "a escrever"', async (authorKind, typingIndicator) => {
+    const t = setup({ context: { authorKind, typingIndicator } })
+    await run(t)
+    expect(t.setTyping).not.toHaveBeenCalled()
   })
 })

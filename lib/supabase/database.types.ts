@@ -982,6 +982,10 @@ export type Database = {
           created_by: string | null
           disabled_at: string | null
           external_id: string | null
+          health_checked_at: string | null
+          health_hold_reason: string | null
+          health_hold_until: string | null
+          health_reset_at: string | null
           health_restarts: number
           id: string
           kind: string
@@ -990,6 +994,9 @@ export type Database = {
           organization_id: string
           paused_at: string | null
           phone_e164: string | null
+          restarted_at: string | null
+          restricted_at: string | null
+          restricted_code: string | null
           starting_since: string | null
           status: string
           updated_at: string
@@ -1003,6 +1010,10 @@ export type Database = {
           created_by?: string | null
           disabled_at?: string | null
           external_id?: string | null
+          health_checked_at?: string | null
+          health_hold_reason?: string | null
+          health_hold_until?: string | null
+          health_reset_at?: string | null
           health_restarts?: number
           id?: string
           kind: string
@@ -1011,6 +1022,9 @@ export type Database = {
           organization_id: string
           paused_at?: string | null
           phone_e164?: string | null
+          restarted_at?: string | null
+          restricted_at?: string | null
+          restricted_code?: string | null
           starting_since?: string | null
           status?: string
           updated_at?: string
@@ -1023,6 +1037,10 @@ export type Database = {
           created_by?: string | null
           disabled_at?: string | null
           external_id?: string | null
+          health_checked_at?: string | null
+          health_hold_reason?: string | null
+          health_hold_until?: string | null
+          health_reset_at?: string | null
           health_restarts?: number
           id?: string
           kind?: string
@@ -1031,6 +1049,9 @@ export type Database = {
           organization_id?: string
           paused_at?: string | null
           phone_e164?: string | null
+          restarted_at?: string | null
+          restricted_at?: string | null
+          restricted_code?: string | null
           starting_since?: string | null
           status?: string
           updated_at?: string
@@ -1948,6 +1969,7 @@ export type Database = {
           message_text: string | null
           organization_id: string
           reply_to_message_id: string | null
+          resend_count: number
           sent_at: string | null
           status: string
         }
@@ -1969,6 +1991,7 @@ export type Database = {
           message_text?: string | null
           organization_id: string
           reply_to_message_id?: string | null
+          resend_count?: number
           sent_at?: string | null
           status: string
         }
@@ -1989,6 +2012,7 @@ export type Database = {
           message_text?: string | null
           organization_id?: string
           reply_to_message_id?: string | null
+          resend_count?: number
           sent_at?: string | null
           status?: string
         }
@@ -3545,6 +3569,36 @@ export type Database = {
         }
         Returns: string
       }
+      channel_health_rates: {
+        Args: { p_channel_id: string; p_window_ms: number }
+        Returns: {
+          blocked_sends: number
+          responded_leads: number
+          sent_leads: number
+          total_sends: number
+        }[]
+      }
+      channel_runtime_list: {
+        Args: { p_channel_id?: string }
+        Returns: {
+          api_key_ciphertext: string
+          base_url: string
+          channel_id: string
+          health_hold_reason: string
+          health_hold_until: string
+          health_restarts: number
+          organization_id: string
+          phone_e164: string
+          protection: Json
+          proxy: Json
+          proxy_context: string
+          restricted_at: string
+          server_id: string
+          session: string
+          starting_since: string
+          status: string
+        }[]
+      }
       charge_options: {
         Args: { p_day: string; p_org: string; p_patient_id: string; p_service_id: string }
         Returns: {
@@ -3559,6 +3613,10 @@ export type Database = {
           unscheduled: number
           valid_until: string
         }[]
+      }
+      claim_channel_restart: {
+        Args: { p_channel_id: string; p_min_seconds: number }
+        Returns: boolean
       }
       claim_due_cron: {
         Args: { p_limit: number }
@@ -4065,6 +4123,7 @@ export type Database = {
         }[]
       }
       next_job_delay: { Args: { p_kinds: string[] }; Returns: number }
+      note_message_throttled: { Args: { p_message_id: string; p_org: string }; Returns: number }
       note_waha_webhook: { Args: { p_channel_id: string; p_signed: boolean }; Returns: undefined }
       org_directory: {
         Args: { p_org: string }
@@ -4234,6 +4293,20 @@ export type Database = {
           notice_source: string
           own_used_micros: number
           unpriced_calls: number
+        }[]
+      }
+      platform_channel_proxies: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          channel_id: string
+          channel_name: string
+          has_password: boolean
+          organization_id: string
+          organization_name: string
+          scheme: string
+          server: string
+          updated_at: string
+          username: string
         }[]
       }
       platform_channel_usage: {
@@ -4427,6 +4500,18 @@ export type Database = {
         }
         Returns: undefined
       }
+      platform_set_channel_proxy: {
+        Args: {
+          p_channel_id: string
+          p_expected: string
+          p_keep_password: boolean
+          p_password_ciphertext: string
+          p_scheme: string
+          p_server: string
+          p_username: string
+        }
+        Returns: undefined
+      }
       platform_set_email_settings: {
         Args: {
           p_api_key_ciphertext: string
@@ -4442,6 +4527,29 @@ export type Database = {
       platform_set_module: {
         Args: { p_allowance_cents: number; p_enabled: boolean; p_key: string; p_org: string }
         Returns: undefined
+      }
+      platform_set_waha_default_proxy: {
+        Args: {
+          p_expected: string
+          p_keep_password: boolean
+          p_password_ciphertext: string
+          p_scheme: string
+          p_server: string
+          p_server_id: string
+          p_username: string
+        }
+        Returns: undefined
+      }
+      platform_waha_default_proxies: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          has_password: boolean
+          scheme: string
+          server: string
+          server_id: string
+          updated_at: string
+          username: string
+        }[]
       }
       publish_ai_agent_version: {
         Args: { p_agent: string; p_note: string; p_org: string; p_seen?: string; p_version: string }
@@ -4830,6 +4938,10 @@ export type Database = {
         Returns: undefined
       }
       set_cancel_deadline: { Args: { p_hours: number; p_org: string }; Returns: undefined }
+      set_channel_health: {
+        Args: { p_channel_id: string; p_cooldown_ms: number; p_reason: string }
+        Returns: undefined
+      }
       set_channel_paused: {
         Args: { p_channel_id: string; p_org: string; p_paused: boolean }
         Returns: undefined
@@ -4840,6 +4952,10 @@ export type Database = {
       }
       set_channel_responsibles: {
         Args: { p_channel_id: string; p_org: string; p_user_ids: string[] }
+        Returns: undefined
+      }
+      set_channel_restriction: {
+        Args: { p_channel_id: string; p_code: string }
         Returns: undefined
       }
       set_channel_secret: {

@@ -43,6 +43,19 @@ export function createWorkerDeps(): SendMessageDeps &
     getAdapter,
     decrypt: (cipher, context) =>
       decryptSecret(cipher, process.env.APP_ENCRYPTION_KEY ?? '', context),
+    async markRestriction(channelId, code) {
+      check(await client.rpc('set_channel_restriction', { p_channel_id: channelId, p_code: code }))
+    },
+
+    async noteThrottled(organizationId, messageId) {
+      return check(
+        await client.rpc('note_message_throttled', {
+          p_org: organizationId,
+          p_message_id: messageId,
+        }),
+      )
+    },
+
     sleep: (ms) => sleep(ms),
     now: () => new Date(),
 

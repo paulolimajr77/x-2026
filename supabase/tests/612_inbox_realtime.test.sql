@@ -14,8 +14,8 @@ select is(
      from pg_publication_tables where pubname = 'supabase_realtime'
       -- Os materiais do acervo entram na 2.12c (migration 001405, teste 623).
       and tablename <> 'knowledge_sources'),
-  'public.conversations,public.messages',
-  'a publicação tem exatamente conversations e messages (fora os materiais da 2.12c)');
+  'public.channels,public.conversations,public.messages',
+  'a publicação tem exatamente channels (2.2r), conversations e messages (fora os materiais)');
 select is(
   (select string_agg(relname || ':' || relrowsecurity || ':' || relreplident::text, ',' order by relname)
      from pg_class where oid in ('public.conversations'::regclass, 'public.messages'::regclass)),

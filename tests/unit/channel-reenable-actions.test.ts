@@ -1,7 +1,12 @@
 // Religar um número desligado (2.2c). Banco e WAHA falsos: o teste olha o que a ação manda gravar,
 // o que sai para o WAHA e a chave de erro que chega à tela.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { disconnectChannel, reenableChannel } from '@/lib/channels/actions'
+import {
+  disconnectChannel,
+  getConnectionState,
+  reconnectChannel,
+  reenableChannel,
+} from '@/lib/channels/actions'
 import { WahaError } from '@/lib/channels/waha-client'
 
 const ORG = 'b0000000-0000-4000-8000-00000000000b'
@@ -15,7 +20,16 @@ const spies = vi.hoisted(() => ({
   startSession: vi.fn(),
   deleteSession: vi.fn(),
   logout: vi.fn(),
+  getSession: vi.fn(),
+  listSessions: vi.fn(),
+  start: vi.fn(),
+  restart: vi.fn(),
+  updateSessionConfig: vi.fn(),
+  claim: vi.fn(),
+  proxy: vi.fn(),
+  updateChannelHealth: vi.fn(),
 }))
+const row = vi.hoisted(() => ({ status: 'connected', phone_e164: '+351910000001' }))
 const org = vi.hoisted(() => ({
   id: 'b0000000-0000-4000-8000-00000000000b',
   name: 'Clínica B',
@@ -27,7 +41,13 @@ const org = vi.hoisted(() => ({
 vi.mock('@/lib/auth/guards', () => ({ checkPermission: async () => ({ allowed: true }) }))
 vi.mock('@/lib/tenancy/active-org', () => ({ getActiveOrg: async () => org }))
 vi.mock('@/lib/supabase/server', () => ({
-  createAuditedServerClient: async () => ({ rpc: spies.rpc }),
+  createAuditedServerClient: async () => {
+    const query: Record<string, unknown> = {
+      maybeSingle: async () => ({ data: { ...row }, error: null }),
+    }
+    for (const name of ['select', 'eq', 'neq']) query[name] = () => query
+    return { rpc: spies.rpc, from: () => query }
+  },
 }))
 vi.mock('@/lib/supabase/waha-admin', () => ({
   loadWahaRuntime: async () => ({
@@ -38,7 +58,10 @@ vi.mock('@/lib/supabase/waha-admin', () => ({
   }),
   saveChannelSecret: spies.saveChannelSecret,
   abortWahaChannel: spies.abortWahaChannel,
-  updateChannelHealth: vi.fn(),
+  updateChannelHealth: spies.updateChannelHealth,
+  claimChannelRestart: spies.claim,
+  loadChannelRuntime: async () => ({}),
+  runtimeProxy: spies.proxy,
 }))
 vi.mock('@/lib/channels/waha-client', async (original) => ({
   ...(await original<typeof import('@/lib/channels/waha-client')>()),
@@ -46,6 +69,11 @@ vi.mock('@/lib/channels/waha-client', async (original) => ({
     startSession: spies.startSession,
     deleteSession: spies.deleteSession,
     logout: spies.logout,
+    getSession: spies.getSession,
+    listSessions: spies.listSessions,
+    start: spies.start,
+    restart: spies.restart,
+    updateSessionConfig: spies.updateSessionConfig,
   }),
 }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
@@ -59,6 +87,8 @@ beforeEach(() => {
   spies.startSession.mockResolvedValue(undefined)
   spies.deleteSession.mockResolvedValue(undefined)
   spies.logout.mockResolvedValue(undefined)
+  spies.proxy.mockReturnValue(null)
+  row.status = 'connected'
   spies.rpc.mockImplementation(async () => ({
     data: dbError ? null : [{ channel_id: ID, webhook_token: 'token-novo' }],
     error: dbError,
@@ -89,6 +119,7 @@ describe('religar um número desligado', () => {
       SESSION,
       expect.stringMatching(/\/api\/webhooks\/waha\/token-novo$/),
       secret,
+      null,
     )
     expect(spies.abortWahaChannel).not.toHaveBeenCalled()
   })
@@ -119,5 +150,58 @@ describe('desligar', () => {
     expect(await disconnectChannel(ORG, ID)).toEqual({ ok: true })
     expect(spies.deleteSession).toHaveBeenCalledWith(SESSION)
     expect(spies.logout).not.toHaveBeenCalled()
+  })
+})
+
+const PROXY = { scheme: 'http', servidor: 'p:1', usuario: null, senha: null }
+const session = (status: string, config = {}) => [{ name: SESSION, status, me: null, config }]
+
+describe('proxy do número', () => {
+  it('a sessão nova nasce com o proxy', async () => {
+    spies.proxy.mockReturnValue(PROXY)
+    await reenable()
+    expect(spies.startSession.mock.calls[0]![3]).toEqual({ scheme: 'http', server: 'p:1' })
+  })
+})
+
+describe('religar a sessão', () => {
+  beforeEach(() => spies.claim.mockResolvedValue(true))
+
+  it('duas vezes seguidas: um reinício só', async () => {
+    spies.listSessions.mockResolvedValue(session('FAILED'))
+    spies.claim.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    expect(await reconnectChannel(ORG, ID)).toMatchObject({ ok: true })
+    expect(await reconnectChannel(ORG, ID)).toMatchObject({ ok: true })
+    expect(spies.restart).toHaveBeenCalledTimes(1)
+    expect(spies.claim).toHaveBeenCalledWith(ID, 30)
+  })
+
+  it('acerta o proxy antes de ligar', async () => {
+    spies.listSessions.mockResolvedValue(session('STOPPED', { webhooks: [] }))
+    spies.proxy.mockReturnValue(PROXY)
+    await reconnectChannel(ORG, ID)
+    expect(spies.updateSessionConfig).toHaveBeenCalledWith(SESSION, {
+      webhooks: [],
+      proxy: { scheme: 'http', server: 'p:1' },
+    })
+    expect(spies.start).toHaveBeenCalledWith(SESSION)
+  })
+
+  it('sessão que sumiu: nada é tocado', async () => {
+    spies.listSessions.mockResolvedValue([])
+    expect(await reconnectChannel(ORG, ID)).toMatchObject({ ok: false, error: 'sessionLost' })
+    expect(spies.claim).not.toHaveBeenCalled()
+  })
+})
+
+describe('a tela não reinicia sessão', () => {
+  it.each([
+    ['connecting', 'connecting'],
+    ['error', 'error'],
+  ])('canal %s com sessão em STARTING fica %s', async (before, after) => {
+    row.status = before
+    spies.getSession.mockResolvedValue({ status: 'STARTING', phone: null })
+    expect(await getConnectionState(ORG, ID)).toMatchObject({ ok: true, status: after })
+    expect(spies.restart).not.toHaveBeenCalled()
   })
 })

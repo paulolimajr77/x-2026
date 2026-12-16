@@ -12,10 +12,12 @@ export function armShutdown(controller: AbortController, exit: (code: number) =>
 }
 
 /**
- * O banco já tem a migration desta versão? `p_limit 0` não pega nada. Só "função não existe" conta:
+ * O banco já tem a migration desta versão? O canal nulo não devolve nada. Só "função não existe" conta:
  * banco ou PostgREST fora do ar não é esquema velho, os laços tentam de novo sozinhos.
  */
 export async function hasSchema(client: AppSupabaseClient): Promise<boolean> {
-  const { error } = await client.rpc('claim_due_cron', { p_limit: 0 })
+  const { error } = await client.rpc('channel_runtime_list', {
+    p_channel_id: '00000000-0000-0000-0000-000000000000',
+  })
   return error?.code !== 'PGRST202'
 }

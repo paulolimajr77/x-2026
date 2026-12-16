@@ -78,7 +78,13 @@ export function secondsUntilWindow(
   return 86_400
 }
 
-const normalize = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim()
+// Link de reunião muda a cada conversa: não faz um texto ser "outro" (spinning/engine.ts do Deskcomm).
+const normalize = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/https:\/\/meet\.google\.com\/[a-z0-9-]+\/?/g, '[meet-link]')
+    .replace(/\s+/g, ' ')
+    .trim()
 
 /** Mesma coisa (quase) que já saiu várias vezes por este número? `recent`: mais novas primeiro. */
 export function isRepeated(text: string, recent: string[], protection: Protection): boolean {

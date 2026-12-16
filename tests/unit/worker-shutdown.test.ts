@@ -38,7 +38,7 @@ describe('boot', () => {
   const clientWith = (error: unknown) =>
     ({ rpc: vi.fn(async () => ({ data: [], error })) }) as unknown as AppSupabaseClient
 
-  it('sem a função do agendador no banco, o esquema está ausente', async () => {
+  it('sem a função do vigia no banco, o esquema está ausente', async () => {
     await expect(hasSchema(clientWith({ code: 'PGRST202' }))).resolves.toBe(false)
   })
 
