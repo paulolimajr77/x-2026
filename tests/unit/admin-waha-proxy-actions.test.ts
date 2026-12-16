@@ -63,6 +63,12 @@ describe('proxy de saída na plataforma', () => {
     expect(decryptSecret(args.p_password_ciphertext, master, `proxy:channel:${ID}`)).toBe(SECRET)
   })
 
+  it('senha sem utilizador é recusada, não descartada', async () => {
+    const result = await saveWahaProxy(null, form({ username: '' }))
+    expect(result).toEqual({ ok: false, error: 'invalid_proxy' })
+    expect(spies.userRpc).not.toHaveBeenCalled()
+  })
+
   it('servidor, sem senha digitada: mantém a gravada', async () => {
     await saveWahaProxy(null, form({ target: 'server', password: '' }))
     expect(spies.userRpc).toHaveBeenCalledWith(

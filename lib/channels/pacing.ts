@@ -140,6 +140,10 @@ export function isLoosening(stored: StoredProtection): boolean {
     p.blockRateThreshold > d.blockRateThreshold ||
     p.blockRateMinSends > d.blockRateMinSends ||
     p.healthCooldownMs < d.healthCooldownMs ||
+    // Janela curta nunca junta o mínimo de envios: o disjuntor deixa de segurar.
+    p.healthWindowMs < d.healthWindowMs ||
+    p.responseRateFloor < d.responseRateFloor ||
+    p.responseRateMinSends > d.responseRateMinSends ||
     p.warmedUp
   )
 }

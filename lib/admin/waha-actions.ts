@@ -122,25 +122,28 @@ export async function deleteWahaServer(serverId: string) {
 }
 
 // Campos vazios = sem proxy. A senha só entra (cifrada no contexto do dono do proxy): nunca volta.
-const proxySchema = z.object({
-  target: z.enum(['channel', 'server'], 'generic'),
-  id: z.guid('generic'),
-  scheme: z.enum(['http', 'https', 'socks5'], 'invalid_proxy'),
-  server: z
-    .string('invalid_proxy')
-    .trim()
-    .max(200, 'invalid_proxy')
-    .regex(/^$|^[a-z0-9]([a-z0-9.-]*[a-z0-9])?:[0-9]{1,5}$/i, 'invalid_proxy'),
-  username: z
-    .string('invalid_proxy')
-    .trim()
-    .regex(/^$|^[^\s:]{1,200}$/, 'invalid_proxy')
-    .default(''),
-  password: z.string('invalid_proxy').max(200, 'invalid_proxy').default(''),
-  hasPassword: z.enum(['true', 'false'], 'generic').default('false'),
-  /** updated_at que a tela viu; vazio = nunca salvo. */
-  expected: z.string('generic').default(''),
-})
+const proxySchema = z
+  .object({
+    target: z.enum(['channel', 'server'], 'generic'),
+    id: z.guid('generic'),
+    scheme: z.enum(['http', 'https', 'socks5'], 'invalid_proxy'),
+    server: z
+      .string('invalid_proxy')
+      .trim()
+      .max(200, 'invalid_proxy')
+      .regex(/^$|^[a-z0-9]([a-z0-9.-]*[a-z0-9])?:[0-9]{1,5}$/i, 'invalid_proxy'),
+    username: z
+      .string('invalid_proxy')
+      .trim()
+      .regex(/^$|^[^\s:]{1,200}$/, 'invalid_proxy')
+      .default(''),
+    password: z.string('invalid_proxy').max(200, 'invalid_proxy').default(''),
+    hasPassword: z.enum(['true', 'false'], 'generic').default('false'),
+    /** updated_at que a tela viu; vazio = nunca salvo. */
+    expected: z.string('generic').default(''),
+  })
+  // Senha sem utilizador seria descartada calada.
+  .refine((d) => !d.password || d.username, 'invalid_proxy')
 
 export async function saveWahaProxy(_prev: unknown, fd: FormData) {
   return asPlatform(proxySchema.safeParse(Object.fromEntries(fd)), async (data, db) => {

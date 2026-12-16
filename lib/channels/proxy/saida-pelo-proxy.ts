@@ -295,21 +295,24 @@ export const transporteHttp: TransporteDeSaida = (url, proxy, enderecosDoProxy) 
           }
 
     const disparar = proxy?.scheme === 'https' ? httpsRequest : httpRequest
-    const req = disparar({ ...opcoes, signal: AbortSignal.timeout(TETO_DE_SAIDA_MS) }, (res) => {
-      const partes: Buffer[] = []
-      let tamanho = 0
-      res.on('data', (pedaco: Buffer) => {
-        if (tamanho >= CORPO_MAXIMO) return
-        tamanho += pedaco.length
-        partes.push(pedaco)
-      })
-      res.on('end', () => {
-        resolve({ status: res.statusCode ?? 0, corpo: Buffer.concat(partes).toString('utf8') })
-      })
-      res.on('error', () =>
-        reject(new ErroDeTransporte(proxy ? 'proxy_indisponivel' : 'identidade_indisponivel')),
-      )
-    })
+    const req = disparar(
+      { ...opcoes, agent: false, signal: AbortSignal.timeout(TETO_DE_SAIDA_MS) },
+      (res) => {
+        const partes: Buffer[] = []
+        let tamanho = 0
+        res.on('data', (pedaco: Buffer) => {
+          if (tamanho >= CORPO_MAXIMO) return
+          tamanho += pedaco.length
+          partes.push(pedaco)
+        })
+        res.on('end', () => {
+          resolve({ status: res.statusCode ?? 0, corpo: Buffer.concat(partes).toString('utf8') })
+        })
+        res.on('error', () =>
+          reject(new ErroDeTransporte(proxy ? 'proxy_indisponivel' : 'identidade_indisponivel')),
+        )
+      },
+    )
     req.on('error', (erro) => {
       reject(
         erro instanceof ErroDeTransporte
