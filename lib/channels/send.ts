@@ -17,7 +17,10 @@ export type SendOptions = {
   afterBubble?: BubbleHook
 }
 
-export type SendResult = { ok: true; reason?: 'already_processed' } | { ok: false; reason: string }
+export type SendResult =
+  | { ok: true; reason?: 'already_processed' }
+  /** `detail`: 463/475; `retryAfterMs`: a mensagem continua `queued` (throttled). */
+  | { ok: false; reason: string; detail?: string; retryAfterMs?: number }
 
 export async function sendOutbound(
   db: ChannelDb,
@@ -29,9 +32,9 @@ export async function sendOutbound(
   if (!row || row.direction !== 'out') return { ok: false, reason: 'not_found' }
   if (row.status !== 'queued') return { ok: true, reason: 'already_processed' }
 
-  const fail = async (errorCode: string): Promise<SendResult> => {
+  const fail = async (errorCode: string) => {
     await db.markOutbound({ messageId, status: 'failed', externalId: null, errorCode })
-    return { ok: false, reason: errorCode }
+    return { ok: false as const, reason: errorCode }
   }
 
   const { channel } = row
@@ -67,8 +70,14 @@ export async function sendOutbound(
   } catch (error) {
     // Parte já chegou: não se repete nem se diz "enviada".
     if (sentBubbles > 0) return fail('partial_send')
+    const thrown = error as { code?: unknown; detail?: string; retryAfterMs?: number } | null
+    // O provedor mandou ir devagar: nada saiu, a linha fica na fila para o mesmo job.
+    if (thrown?.code === 'throttled') {
+      return { ok: false, reason: 'throttled', retryAfterMs: thrown.retryAfterMs }
+    }
     // Nunca o corpo do erro: só um código curto, se o adaptador deu um válido.
-    return fail(shortErrorCode((error as { code?: unknown } | null)?.code) ?? 'send_failed')
+    const failed = await fail(shortErrorCode(thrown?.code) ?? 'send_failed')
+    return { ...failed, detail: thrown?.detail }
   }
   // A mensagem já saiu: perder esta gravação mostraria "falhou" e convidaria a mandar de novo.
   for (let attempt = 1; ; attempt += 1) {

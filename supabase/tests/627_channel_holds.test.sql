@@ -2,7 +2,7 @@
 -- reenvio desacelerado, proxy de saída (só a plataforma grava; a clínica não lê) e a publicação
 -- do Realtime. Tudo em begin/rollback; UUIDs fixos (a627…/b627…).
 begin;
-select plan(51);
+select plan(53);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6270000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-627-a', 'PT', 'EUR', 'pt-PT',
@@ -237,6 +237,26 @@ select is(pg_temp.set_proxy(null, null), 'ok', 'endereço vazio remove');
 reset role;
 select is(pg_temp.val($$ select count(*)::text from app.channel_proxies where channel_id = pg_temp.ca() $$),
   '0', 'removido');
+
+-- Retidos saem todos, na ordem em que entraram.
+create temp table held (n int, id bigint);
+insert into held
+select g, app.enqueue_job(pg_temp.a(), 'memory_compact', 'h627-' || g, '{}', 'h627-' || g,
+                          now() - interval '1 minute')
+  from generate_series(1, 30) g;
+do $do$ declare r record; begin
+  for r in select * from public.claim_jobs('w627', array['memory_compact'], 30) loop
+    perform public.fail_job(r.id, null, 30, 'w627', r.claimed_at);
+  end loop;
+end $do$;
+select is((select count(*)::text from app.jobs j join held h using (id)
+            where j.status = 'queued' and j.attempts = 0), '30', '30 retidos, sem gastar tentativa');
+update app.jobs set run_after = run_after - interval '1 minute' where id in (select id from held);
+create temp table freed (n serial, id bigint);
+insert into freed (id) select c.id from public.claim_jobs('w627', array['memory_compact'], 100) c
+  where c.id in (select id from held);
+select is((select concat_ws('|', count(*), bool_and(f.n = h.n)) from freed f join held h using (id)),
+  '30|t', 'saem os 30, na ordem');
 
 -- Disjuntor: os limiares entram na proteção do canal.
 select is(app.channel_protection_valid(
