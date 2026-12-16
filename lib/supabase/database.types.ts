@@ -3318,6 +3318,35 @@ export type Database = {
           day: string
         }[]
       }
+      agent_clinic_info: { Args: { p_job_id: number }; Returns: Json }
+      agent_queue_reply: {
+        Args: { p_bubble_index: number; p_job_id: number; p_key?: string; p_text: string }
+        Returns: Json
+      }
+      agent_request_handoff: { Args: { p_job_id: number; p_reason: string }; Returns: undefined }
+      agent_turn_begin: {
+        Args: {
+          p_agent_id: string
+          p_conversation_id: string
+          p_job_id: number
+          p_org: string
+          p_version_id: string
+        }
+        Returns: string
+      }
+      agent_turn_context: { Args: { p_job_id: number; p_limit?: number }; Returns: Json }
+      agent_turn_finish: {
+        Args: {
+          p_cost_micros: number
+          p_job_id: number
+          p_outcome_code: string
+          p_sends: Json
+          p_status: string
+          p_steps: number
+          p_tool_calls: Json
+        }
+        Returns: undefined
+      }
       ai_agent_candidate: {
         Args: { p_agent: string; p_org: string }
         Returns: {
@@ -3422,6 +3451,13 @@ export type Database = {
         Returns: {
           credential_id: string
           use: string
+        }[]
+      }
+      ai_dry_recipients: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          locale: string
         }[]
       }
       ai_included_overview: {
