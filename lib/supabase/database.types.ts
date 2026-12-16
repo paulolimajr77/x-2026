@@ -3326,24 +3326,24 @@ export type Database = {
       agent_request_handoff: { Args: { p_job_id: number; p_reason: string }; Returns: undefined }
       agent_turn_begin: {
         Args: {
-          p_agent_id: string
+          p_agent_id?: string
           p_conversation_id: string
           p_job_id: number
           p_org: string
-          p_version_id: string
+          p_version_id?: string
         }
         Returns: string
       }
       agent_turn_context: { Args: { p_job_id: number; p_limit?: number }; Returns: Json }
       agent_turn_finish: {
         Args: {
-          p_cost_micros: number
+          p_cost_micros?: number
           p_job_id: number
-          p_outcome_code: string
-          p_sends: Json
+          p_outcome_code?: string
+          p_sends?: Json
           p_status: string
-          p_steps: number
-          p_tool_calls: Json
+          p_steps?: number
+          p_tool_calls?: Json
         }
         Returns: undefined
       }

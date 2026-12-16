@@ -114,9 +114,9 @@ export function createWorkerDeps(): SendMessageDeps &
           p_job_id: jobId,
           p_org: organizationId,
           p_conversation_id: conversationId,
-          // Sem agente publicado o traço nasce sem agente: o banco aceita nulo.
-          p_agent_id: agentId as string,
-          p_version_id: versionId as string,
+          // Sem agente publicado o traço nasce sem agente: o banco aceita ausente (default null).
+          p_agent_id: agentId ?? undefined,
+          p_version_id: versionId ?? undefined,
         }),
       )
       return data as 'started' | 'done'
@@ -127,11 +127,11 @@ export function createWorkerDeps(): SendMessageDeps &
         await client.rpc('agent_turn_finish', {
           p_job_id: jobId,
           p_status: row.status,
-          p_outcome_code: row.outcomeCode as string,
+          p_outcome_code: row.outcomeCode ?? undefined,
           p_steps: row.steps,
           p_tool_calls: row.toolCalls,
           p_sends: row.sends,
-          p_cost_micros: row.costMicros as number,
+          p_cost_micros: row.costMicros ?? undefined,
         }),
       )
     },
@@ -142,7 +142,7 @@ export function createWorkerDeps(): SendMessageDeps &
           p_job_id: jobId,
           p_text: text,
           p_bubble_index: index,
-          p_key: key as string,
+          p_key: key,
         }),
       )
       return data as Awaited<ReturnType<TurnDeps['queueReply']>>

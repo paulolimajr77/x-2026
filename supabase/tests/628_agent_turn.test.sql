@@ -2,7 +2,7 @@
 -- service_role), contexto sem outra clínica nem campo clínico, resposta que respeita a equipe,
 -- passagem e a espera de inbound_debounce_ms. Tudo em begin/rollback; UUIDs fixos (a628…/b628…).
 begin;
-select plan(43);
+select plan(50);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -328,6 +328,32 @@ set local role authenticated;
 select is(pg_temp.val($$ select count(*)::text from app.agent_turn_traces $$), '0',
   'membro de A sem conversations_view não lê');
 reset role;
+
+-- ---------------------------------------------------------------------------
+-- Aviso à plataforma (IA incluída sem saldo): quem lê os e-mails e um aviso por dia
+-- ---------------------------------------------------------------------------
+select is(
+  (select concat_ws('|',
+     has_function_privilege('anon', 'public.ai_dry_recipients()', 'EXECUTE'),
+     has_function_privilege('authenticated', 'public.ai_dry_recipients()', 'EXECUTE'),
+     has_function_privilege('service_role', 'public.ai_dry_recipients()', 'EXECUTE'))),
+  'f|f|t', 'ai_dry_recipients só para service_role');
+select is(
+  (select has_table_privilege('authenticated', 'app.ai_platform_dry', 'SELECT')
+       or has_table_privilege('service_role', 'app.ai_platform_dry', 'SELECT')),
+  false, 'app.ai_platform_dry sem acesso direto');
+select is(pg_temp.val($$ select public.ai_note_fallback(pg_temp.a(), 'included', 'no_credit', null)
+    ->> 'platform_first' $$), 'true', 'primeiro sem saldo incluído do dia avisa a plataforma');
+select is(pg_temp.val($$ select public.ai_note_fallback(pg_temp.b(), 'included', 'no_credit', null)
+    ->> 'platform_first' $$), 'false', 'o segundo do dia (outra clínica) não repete');
+select is(pg_temp.val($$ select public.ai_note_fallback(pg_temp.a(), 'own', 'no_credit', null)
+    ->> 'platform_first' $$), 'false', 'chave própria da clínica não avisa a plataforma');
+update app.ai_fallback_notices set cleared_at = now()
+ where organization_id = pg_temp.a() and source = 'included';
+select is(pg_temp.val($$ select public.ai_note_fallback(pg_temp.b(), 'included', 'no_credit', null)
+    ->> 'platform_first' $$), 'true', 'saldo voltou e faltou de novo: avisa outra vez');
+select is((select count(*) from app.ai_platform_dry where cleared_at is null), 1::bigint,
+  'um aviso aberto por dia');
 
 select * from finish();
 rollback;

@@ -66,7 +66,8 @@ $$;
 revoke all on function app.agent_turn_job(bigint) from public, anon, authenticated, service_role;
 
 create function public.agent_turn_begin(
-  p_job_id bigint, p_org uuid, p_conversation_id uuid, p_agent_id uuid, p_version_id uuid)
+  p_job_id bigint, p_org uuid, p_conversation_id uuid, p_agent_id uuid default null,
+  p_version_id uuid default null)
 returns text
 language plpgsql
 security definer
@@ -98,8 +99,8 @@ revoke all on function public.agent_turn_begin(bigint, uuid, uuid, uuid, uuid)
 grant execute on function public.agent_turn_begin(bigint, uuid, uuid, uuid, uuid) to service_role;
 
 create function public.agent_turn_finish(
-  p_job_id bigint, p_status text, p_outcome_code text, p_steps integer, p_tool_calls jsonb,
-  p_sends jsonb, p_cost_micros bigint)
+  p_job_id bigint, p_status text, p_outcome_code text default null, p_steps integer default 0,
+  p_tool_calls jsonb default '[]', p_sends jsonb default '[]', p_cost_micros bigint default null)
 returns void
 language plpgsql
 security definer

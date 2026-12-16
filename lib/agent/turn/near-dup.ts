@@ -161,59 +161,25 @@ function encontraDuplicado(
 }
 
 /**
- * A trava de envio do turno — memória durável + reserva EM VOO (#2996, item 6).
- *
- * O SDK executa as tool calls de um MESMO passo em paralelo: sem a reserva,
- * três `send_message` quase idênticos passariam todos pela checagem antes de
- * qualquer envio terminar de registrar. A disciplina é:
- *
- *  - `checar(candidato)` — compara contra `aceitos ∪ emVoo` (não se auto-
- *    suprime: o candidato ainda não foi reservado quando é checado);
- *  - `reservar(candidato)` — síncrono, imediatamente após o `checar` vazio e
- *    antes de QUALQUER await; a partir daqui a candidata vale como "em envio"
- *    para as chamadas paralelas;
- *  - `promover(candidato)` — envio aceito (sent/already_sent/queued): sai de
- *    `emVoo` e entra em `aceitos` — transição exatamente uma vez;
- *  - `liberar(candidato)` — veto, falha ou exceção: só sai de `emVoo`; nada
- *    é promovido, então a próxima tentativa legítima não fica bloqueada por
- *    uma reserva órfã.
- *
- * Puro e síncrono por construção — sem lock, sem tempo: o fechamento da
- * corrida vem do check-then-reserve ser atômico no event loop (uma chamada
- * reserva na mesma tick em que passa, antes de ceder o event loop).
+ * A trava de envio do turno: memória do que já saiu. As chamadas de ferramenta do turno rodam uma
+ * de cada vez (`run()` em tools.ts), então não há reserva "em voo" como no Deskcomm.
  */
 interface TravaDeDuplicata {
   checar(candidato: string): string | null
-  reservar(candidato: string): void
   promover(candidato: string): void
-  liberar(candidato: string): void
-  /** Semeia a memória durável com o histórico do banco (janela desde a última inbound). */
+  /** Semeia a memória com o histórico do banco. */
   semear(corpos: readonly string[]): void
-  aceitos(): readonly string[]
-  emVoo(): readonly string[]
 }
 
 export function criarTravaDeDuplicata(limiar: number = LIMIAR_DUPLICADO_PROXIMO): TravaDeDuplicata {
   const aceitos: string[] = []
-  const emVoo: string[] = []
   return {
-    checar: (candidato) => encontraDuplicado(candidato, [...aceitos, ...emVoo], limiar),
-    reservar: (candidato) => {
-      emVoo.push(candidato)
-    },
+    checar: (candidato) => encontraDuplicado(candidato, aceitos, limiar),
     promover: (candidato) => {
-      const i = emVoo.indexOf(candidato)
-      if (i >= 0) emVoo.splice(i, 1)
       if (!aceitos.includes(candidato)) aceitos.push(candidato)
-    },
-    liberar: (candidato) => {
-      const i = emVoo.indexOf(candidato)
-      if (i >= 0) emVoo.splice(i, 1)
     },
     semear: (corpos) => {
       for (const c of corpos) if (!aceitos.includes(c)) aceitos.push(c)
     },
-    aceitos: () => [...aceitos],
-    emVoo: () => [...emVoo],
   }
 }
