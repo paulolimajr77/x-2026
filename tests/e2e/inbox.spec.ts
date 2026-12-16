@@ -373,12 +373,14 @@ test('"Tentar de novo" numa mensagem antiga: o balão sai de "Não enviada"', as
        on conflict (organization_id) do update set team_send_wait_minutes = excluded.team_send_wait_minutes`,
       [A.orgId, minutes],
     )
+  waha.setStatus(SESSION, 'FAILED') // senão o vigia religa o canal no banco
   await db("update public.channels set status = 'disconnected' where id = $1", [CHANNEL_ID])
   await wait(10)
   await old.getByRole('button', { name: t.retry }).click()
   await expect(old).toContainText(t.status.queued)
   await wait(0)
   await expect(old).toContainText(t.status.failed, { timeout: 60_000 })
+  waha.setStatus(SESSION, 'WORKING')
   await db("update public.channels set status = 'connected' where id = $1", [CHANNEL_ID])
   await old.getByRole('button', { name: t.retry }).click()
   await expect(old).toContainText(t.status.sent, { timeout: 60_000 })
