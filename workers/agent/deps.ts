@@ -6,6 +6,8 @@ import { createWahaAdapter } from '@/lib/channels/adapters/waha'
 import { createChannelDb } from '@/lib/channels/db'
 import { getAdapter, registerAdapter } from '@/lib/channels/registry'
 import { decryptSecret } from '@/lib/crypto/aes-gcm'
+import type { ClinicInfo, TurnContext, TurnDeps } from '@/lib/agent/turn/contract'
+import { callModel } from '@/lib/ai/call'
 import { embedTexts } from '@/lib/ai/embed'
 import { resolveFamily } from '@/lib/knowledge/embedding-key'
 import type { IndexerDeps } from '@/lib/knowledge/indexer'
@@ -24,7 +26,8 @@ function check<T>(res: { data: T; error: unknown }): T {
 }
 
 export function createWorkerDeps(): SendMessageDeps &
-  AgentTurnDeps & { catalogDb: AppSupabaseClient; knowledge: IndexerDeps } {
+  AgentTurnDeps &
+  TurnDeps & { catalogDb: AppSupabaseClient; knowledge: IndexerDeps } {
   const client = createWorkerClient()
   registerAdapter(createWahaAdapter({ loadRuntime: (id) => loadWahaRuntime(id, 15_000) }))
   return {
@@ -97,5 +100,62 @@ export function createWorkerDeps(): SendMessageDeps &
         }),
       )
     },
+
+    async turnContext(jobId, limit) {
+      const data = check(
+        await client.rpc('agent_turn_context', { p_job_id: jobId, p_limit: limit }),
+      )
+      return data as TurnContext | null
+    },
+
+    async turnBegin(jobId, organizationId, conversationId, agentId, versionId) {
+      const data = check(
+        await client.rpc('agent_turn_begin', {
+          p_job_id: jobId,
+          p_org: organizationId,
+          p_conversation_id: conversationId,
+          // Sem agente publicado o traço nasce sem agente: o banco aceita nulo.
+          p_agent_id: agentId as string,
+          p_version_id: versionId as string,
+        }),
+      )
+      return data as 'started' | 'done'
+    },
+
+    async turnFinish(jobId, row) {
+      check(
+        await client.rpc('agent_turn_finish', {
+          p_job_id: jobId,
+          p_status: row.status,
+          p_outcome_code: row.outcomeCode as string,
+          p_steps: row.steps,
+          p_tool_calls: row.toolCalls,
+          p_sends: row.sends,
+          p_cost_micros: row.costMicros as number,
+        }),
+      )
+    },
+
+    async queueReply(jobId, text, index, key) {
+      const data = check(
+        await client.rpc('agent_queue_reply', {
+          p_job_id: jobId,
+          p_text: text,
+          p_bubble_index: index,
+          p_key: key as string,
+        }),
+      )
+      return data as Awaited<ReturnType<TurnDeps['queueReply']>>
+    },
+
+    async requestHandoff(jobId, reason) {
+      check(await client.rpc('agent_request_handoff', { p_job_id: jobId, p_reason: reason }))
+    },
+
+    async clinicInfo(jobId) {
+      return check(await client.rpc('agent_clinic_info', { p_job_id: jobId })) as ClinicInfo
+    },
+
+    callModel: (request) => callModel(client, request),
   }
 }

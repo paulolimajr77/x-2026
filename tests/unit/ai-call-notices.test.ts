@@ -51,6 +51,7 @@ type DbOptions = {
   reserve?: 'ok' | 'no_allowance' | 'budget_exhausted'
   alert?: 80 | 100 | null
   firstToday?: boolean
+  platformFirst?: boolean
 }
 
 let events: string[] = []
@@ -89,7 +90,10 @@ function fakeDb(options: DbOptions = {}) {
           label: args.p_source === 'own' ? 'Principal' : null,
           used_micros: 0,
           allowance_usd_cents: 2000,
+          platform_first: options.platformFirst ?? false,
         }
+      case 'ai_dry_recipients':
+        return [{ email: 'plataforma@a.local', locale: 'pt-BR' }]
       case 'ai_alert_recipients':
         return [
           { email: 'dona@a.local', locale: 'pt-PT', clinic_name: 'Clínica A' },
@@ -572,4 +576,25 @@ describe('sem saldo na própria e a incluída bloqueada por cota (2.8r)', () => 
       expect(result).toEqual({ ok: false, reason: reserve, code: 'no_credit' })
     },
   )
+})
+
+describe('IA incluída sem saldo: aviso à plataforma', () => {
+  const dry = fail(402, 'sem crédito')
+
+  it('o primeiro do dia da plataforma avisa quem administra, mesmo sem ser o primeiro da clínica', async () => {
+    chain([step('included')])
+    const db = fakeDb({ firstToday: false, platformFirst: true })
+    const t = setup({ included: dry })
+    await callModel(db.client, REQ, t.deps)
+    await vi.waitFor(() => expect(t.send).toHaveBeenCalledTimes(1))
+    expect(t.send.mock.calls[0][0].to).toBe('plataforma@a.local')
+    expect(t.send.mock.calls[0][0].text).toContain('IA incluída')
+  })
+
+  it('já avisada hoje: ninguém recebe e-mail', async () => {
+    chain([step('included')])
+    const t = setup({ included: dry })
+    await callModel(fakeDb({ firstToday: false }).client, REQ, t.deps)
+    expect(t.send).not.toHaveBeenCalled()
+  })
 })

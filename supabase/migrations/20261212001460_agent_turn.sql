@@ -515,3 +515,73 @@ begin
                             'allowance_usd_cents', v_cents, 'platform_first', v_platform);
 end;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- send_context (001450) mais o estilo da versão do agente que escreveu a mensagem.
+-- ---------------------------------------------------------------------------
+create or replace function public.send_context(p_org uuid, p_message_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not app.is_trusted_db_role() then
+    raise exception using errcode = '42501', message = 'forbidden';
+  end if;
+  return (
+    select jsonb_build_object(
+      'status', m.status,
+      'authorKind', m.author_kind,
+      'hold', app.channel_hold(c.status, c.restricted_at, c.health_hold_reason),
+      -- A fala do agente usa a versão que a escreveu; as demais, o indicador dos publicados.
+      'typingIndicator', coalesce(tv.typing_indicator, (select bool_and(av.typing_indicator)
+          from public.ai_agents g
+          join public.ai_agent_versions av on av.id = g.published_version_id
+         where g.organization_id = p_org and g.archived_at is null), true),
+      'agentStyle', case when tv.id is not null then jsonb_build_object(
+          'splitMessages', tv.split_messages, 'maxMessages', tv.split_max_messages,
+          'maxChars', tv.split_max_chars) end,
+      'channelId', v.channel_id,
+      'timezone', o.timezone,
+      'protection', coalesce(c.config -> 'protection', '{}'),
+      'lastInboundAt', v.last_inbound_at,
+      'lastOutboundAt', v.last_outbound_at,
+      'queuedAt', coalesce((
+        select j.created_at from app.jobs j
+         where j.organization_id = p_org and j.kind = 'send_message'
+           and j.payload ->> 'messageId' = m.id::text
+         order by j.id desc limit 1), m.created_at),
+      'teamWaitMinutes', coalesce((select s.team_send_wait_minutes from public.org_settings s
+                                    where s.organization_id = p_org), 30),
+      'signatureName', (
+        select coalesce(nullif(btrim(u.preferred_name), ''), u.full_name)
+          from public.org_settings s
+          join public.user_profiles u on u.user_id = m.author_user_id
+         where s.organization_id = p_org and s.sign_team_messages and m.author_kind = 'user'),
+      'recentTexts', coalesce((
+        select jsonb_agg(r.message_text order by r.sent_at desc)
+          from (select x.message_text, x.sent_at
+                  from public.messages x
+                  join public.conversations xv
+                    on xv.id = x.conversation_id and xv.organization_id = x.organization_id
+                 where x.organization_id = p_org and xv.channel_id = v.channel_id
+                   and x.direction = 'out' and x.status in ('sent', 'delivered', 'read')
+                   and x.id <> m.id and x.message_text is not null
+                 order by x.sent_at desc
+                 limit 100) r), '[]'))
+      from public.messages m
+      join public.conversations v
+        on v.id = m.conversation_id and v.organization_id = m.organization_id
+      join public.channels c on c.id = v.channel_id and c.organization_id = v.organization_id
+      join public.organizations o on o.id = v.organization_id
+      left join app.agent_turn_traces t
+        on t.id = m.agent_turn_id and t.organization_id = m.organization_id
+       and m.author_kind = 'agent'
+      left join public.ai_agent_versions tv
+        on tv.id = t.agent_version_id and tv.organization_id = m.organization_id
+     where m.id = p_message_id and m.organization_id = p_org and m.direction = 'out'
+  );
+end;
+$$;

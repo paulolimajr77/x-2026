@@ -10,7 +10,8 @@ import { armShutdown, hasSchema } from './boot'
 import { runCatalogSync } from './catalog'
 import { runChannelWatch } from './channels'
 import { createWorkerDeps } from './deps'
-import { createAgentTurnHandler } from './handlers/agent-turn-stub'
+import { createAgentTurnHandler } from './handlers/agent-turn'
+import { createAgentTurnHandler as createTurnCheckHandler } from './handlers/agent-turn-stub'
 import { createKbIndexHandler } from './handlers/kb-index'
 import { createSendMessageHandler } from './handlers/send-message'
 import { createHealth } from './health'
@@ -39,7 +40,10 @@ const leaseMaxMs = intervaloDoPollingDoEnv(process.env.QUEUE_LEASE_MAX_MS, {
 const deps = createWorkerDeps()
 const onlyKinds = process.env.WORKER_KINDS?.split(',').map((k) => k.trim())
 const handlers = [
-  createAgentTurnHandler(deps),
+  // Desligado, o job só registra se a IA podia responder.
+  process.env.AGENT_TURN_ENABLED === 'true'
+    ? createAgentTurnHandler(deps)
+    : createTurnCheckHandler(deps),
   createSendMessageHandler(deps),
   createKbIndexHandler(deps.knowledge),
 ].filter((h) => !onlyKinds?.length || onlyKinds.includes(h.kind))

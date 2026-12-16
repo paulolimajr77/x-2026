@@ -535,7 +535,7 @@ update public.conversations set last_outbound_at = now() - interval '2 days' whe
 
 select is(pg_temp.sctx(pg_temp.a(), pg_temp.mid('atual'),
     $$ select string_agg(k, ',' order by k collate "C") from jsonb_object_keys(s) k $$),
-  'authorKind,channelId,hold,lastInboundAt,lastOutboundAt,protection,queuedAt,recentTexts,signatureName,status,teamWaitMinutes,timezone,typingIndicator',
+  'agentStyle,authorKind,channelId,hold,lastInboundAt,lastOutboundAt,protection,queuedAt,recentTexts,signatureName,status,teamWaitMinutes,timezone,typingIndicator',
   'send_context tem as chaves do contrato');
 select is(pg_temp.sctx(pg_temp.a(), pg_temp.mid('atual'), $$ concat_ws('|', s ->> 'status', s ->> 'authorKind',
       s ->> 'channelId', s ->> 'timezone', s -> 'protection', s ->> 'lastInboundAt' is not null,

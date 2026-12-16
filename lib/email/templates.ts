@@ -46,7 +46,8 @@ function render(
     | 'aiBudgetOver'
     | 'aiFallback'
     | 'aiNoCredit'
-    | 'aiNoCreditIncluded',
+    | 'aiNoCreditIncluded'
+    | 'aiPlatformDry',
   input: TemplateInput,
 ): Rendered {
   const cat = CATALOG[input.locale] ?? CATALOG['pt-BR']
@@ -120,3 +121,6 @@ export const aiNoCreditEmail = (
   if (i.source === 'included') return render('aiNoCreditIncluded', i)
   return render('aiNoCredit', { ...i, vars: { name: i.name ? ` ${i.name}` : '' } })
 }
+
+/** A chave incluída (nossa) ficou sem saldo: vai para quem administra a plataforma (dono, 16/12). */
+export const aiPlatformDryEmail = (i: TemplateInput) => render('aiPlatformDry', i)

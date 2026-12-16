@@ -95,6 +95,7 @@ export default defineConfig({
         // Sem rede nos testes: o catálogo de modelos não é buscado.
         AI_TRANSPORT: 'fake',
         AI_ALLOW_FAKE_IN_PRODUCTION: '1',
+        AGENT_TURN_ENABLED: 'true',
         STORAGE_URL,
         WORKER_DATABASE_URL:
           process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres',

@@ -159,9 +159,7 @@ export function ConversationView({
   useConversationRowRealtime(row, refresh)
   const now = usePauseClock([row.ai_paused_until])
   // Os eventos da IA só existem para quem tem o módulo.
-  const visible = ai
-    ? messages
-    : messages.filter((m) => m.event_kind !== 'ai_paused' && m.event_kind !== 'ai_resumed')
+  const visible = ai ? messages : messages.filter((m) => !m.event_kind?.startsWith('ai_'))
 
   const retry = async (messageId: string) => {
     // Se o evento do novo envio chegar antes desta resposta, vale o do canal.
