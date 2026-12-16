@@ -1,6 +1,7 @@
 // Job send_message: aplica a proteção de envio do canal (2.2b) e manda a mensagem.
 import { z } from 'zod'
 import { isInitiated, isRepeated, planSend, secondsUntilWindow } from '@/lib/agent/send-plan'
+import { splitForSend } from '@/lib/agent/turn/split-message'
 import type { ChannelDb } from '@/lib/channels/db'
 import { createTyping } from '@/lib/channels/presenca'
 import { esperaDoPedido, MAX_REENVIOS } from '@/lib/channels/reenvio-desacelerado'
@@ -28,6 +29,8 @@ export type SendContext = {
   /** Por que o número não envia agora (app.channel_hold). */
   hold: 'offline' | 'restricted' | 'health' | null
   typingIndicator: boolean
+  /** Divisão em bolhas da versão que escreveu (só mensagem do agente). */
+  agentStyle?: { splitMessages: boolean; maxMessages: number; maxChars: number } | null
 }
 
 export type SendMessageDeps = SendDeps & {
@@ -123,7 +126,14 @@ export function createSendMessageHandler(
         await deps.sleep(pace.waitMs)
       }
 
-      const bubbles = planSend(text, { ...protection, random: deps.random })
+      const pace = { ...protection, random: deps.random }
+      const style = context.authorKind === 'agent' ? context.agentStyle : null
+      // Fala do agente: a divisão é a da versão (desligada = uma bolha só).
+      const bubbles = style
+        ? splitForSend(text, style.splitMessages, style.maxChars, style.maxMessages).flatMap(
+            (part) => planSend(part, { ...pace, maxBubbles: 1 }),
+          )
+        : planSend(text, pace)
       // Assina depois de dividir: o `*Nome*` no começo não desfaz o agrupamento de listas.
       const signer = context.authorKind === 'user' ? context.signatureName : null
       const outgoing = bubbles.map((b, i) => (i === 0 ? signText(signer, b.text) : b.text))

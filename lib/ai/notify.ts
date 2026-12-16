@@ -5,6 +5,7 @@ import {
   aiBudgetEmail,
   aiFallbackEmail,
   aiNoCreditEmail,
+  aiPlatformDryEmail,
   type EmailLocale,
   type Rendered,
 } from '@/lib/email/templates'
@@ -77,4 +78,23 @@ export function notifyNoCredit(
   return mailAdmins(db, orgId, send, (locale, clinicName) =>
     aiNoCreditEmail({ locale, clinicName, ...dry }),
   )
+}
+
+/** A IA incluída sem saldo: quem recarrega é a plataforma, não a clínica. */
+export async function notifyPlatformDry(db: AppSupabaseClient, send = sendEmail) {
+  try {
+    const { data, error } = await db.rpc('ai_dry_recipients')
+    if (error) throw new Error(`ai_dry_recipients falhou: ${error.code}`)
+    const results = await Promise.all(
+      data.map(({ email, locale }) =>
+        send({
+          to: email,
+          ...aiPlatformDryEmail({ locale: locale === 'pt-PT' ? 'pt-PT' : 'pt-BR' }),
+        }),
+      ),
+    )
+    if (results.some((result) => !result.ok)) logError(new Error('aviso de IA não enviado'), {})
+  } catch (error) {
+    logError(error, {})
+  }
 }

@@ -270,6 +270,8 @@ services:
       # Opcionais da fila (2.8r); vazio = padrão.
       QUEUE_LEASE_MAX_MS: ${QUEUE_LEASE_MAX_MS:-}
       QUEUE_IDLE_MAX_INTERVAL_MS: ${QUEUE_IDLE_MAX_INTERVAL_MS:-}
+      # O agente de IA responde às conversas (2.11a); desligado, o worker só confere o turno.
+      AGENT_TURN_ENABLED: ${AGENT_TURN_ENABLED:-false}
       # Sem WORKER_DATABASE_URL de propósito: nenhuma senha do banco entra no worker (a que existe é
       # a do superusuário). Ele olha a fila a cada 2 s.
     extra_hosts:

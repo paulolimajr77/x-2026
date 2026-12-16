@@ -1,0 +1,122 @@
+// Contrato do turno do agente (2.11a): o que o banco devolve e o que o handler precisa. Só tipos.
+import type { TurnSnapshot } from '@/lib/agent/eligibility'
+import type { CallRequest, CallResult } from '@/lib/ai/call'
+
+export type TurnStatus = 'replied' | 'silent' | 'deferred' | 'ineligible' | 'handoff' | 'failed'
+
+/** Versão publicada de um agente candidato (colunas de public.ai_agent_versions, snake_case). */
+export type AgentCandidate = {
+  agentId: string
+  versionId: string
+  priority: number
+  /** Números ligados à versão; vazio = agente genérico. */
+  channelIds: string[]
+  config: {
+    display_name: string
+    system_prompt: string
+    credential_id: string | null
+    provider: string | null
+    model: string | null
+    tool_ids: string[]
+    trigger_config: {
+      audience?: 'all' | 'patients' | 'unknown'
+      origin_channel_ids?: string[]
+      exclude_origin_channel_ids?: string[]
+      business_hours_only?: boolean
+      use_holidays?: boolean
+      after_hours?: 'notice' | 'silent'
+      after_hours_notice?: string
+    }
+    max_steps: number
+    max_actions: number
+    max_reply_chars: number
+    cost_budget_micros: number
+    history_message_window: number
+    history_token_window: number
+    reply_cap_count: number
+    reply_cap_minutes: number
+    reply_cap_pause_minutes: number
+    greeting: string | null
+    reply_min_interval_ms: number | null
+    reply_rest_ms: number
+  }
+}
+
+/** O que public.agent_turn_context(job, limite) devolve. Nunca prontuário (lei 4). */
+export type TurnContext = {
+  conversationId: string
+  channelId: string
+  /** Só conteúdo visível, do mais antigo para o mais novo. */
+  messages: { from: 'patient' | 'agent' | 'team' | 'automation'; text: string; at: string }[]
+  contact: {
+    name: string | null
+    /** Primeiro nome dos pacientes ligados ao número (2.5); vazio = desconhecido. */
+    candidates: string[]
+    /** Canal de origem (public.lead_channels) do contato, se houver. */
+    originChannelId: string | null
+  }
+  /** Agente do último turno desta conversa. */
+  lastAgentId: string | null
+  agents: AgentCandidate[]
+  clinic: {
+    name: string
+    address: string | null
+    phone: string | null
+    timezone: string
+    country: string
+    locale: string
+  }
+  /** Já houve resposta (agente ou equipe) depois da última mensagem do paciente. */
+  answered: boolean
+  /** Envios do agente nesta conversa nas últimas 24 h, do mais novo para o mais antigo. */
+  agentReplies: { text: string; at: string }[]
+}
+
+export type ClinicInfo = {
+  name: string
+  address: string | null
+  phone: string | null
+  timezone: string
+  country: string
+  hours: TurnSnapshot['hours']
+  holidays: TurnSnapshot['holidays']
+  services: { name: string; durationMinutes: number; priceCents: number | null }[]
+  currency: string
+}
+
+export type QueueReplyResult =
+  | { ok: true; messageId: string }
+  /** waiting_human/pausa/responsável (a equipe assumiu) ou já há turno novo na fila. */
+  | { ok: false; reason: 'human' | 'superseded' }
+
+export type TurnDeps = {
+  turnSnapshot(organizationId: string, conversationId: string): Promise<TurnSnapshot | null>
+  recordTurnCheck(jobId: number, eligible: boolean, reason: string | null): Promise<void>
+  turnContext(jobId: number, limit: number): Promise<TurnContext | null>
+  /** `done`: este job já terminou um turno (entrega repetida). */
+  turnBegin(
+    jobId: number,
+    organizationId: string,
+    conversationId: string,
+    agentId: string | null,
+    versionId: string | null,
+  ): Promise<'started' | 'done'>
+  turnFinish(
+    jobId: number,
+    row: {
+      status: TurnStatus
+      outcomeCode: string | null
+      steps: number
+      toolCalls: { name: string; ok: boolean; code?: string }[]
+      sends: { messageId: string; index: number }[]
+      costMicros: number | null
+    },
+  ): Promise<void>
+  /** `key` troca a chave de idempotência (padrão: job + índice). */
+  queueReply(jobId: number, text: string, index: number, key?: string): Promise<QueueReplyResult>
+  requestHandoff(jobId: number, reason: string): Promise<void>
+  clinicInfo(jobId: number): Promise<ClinicInfo>
+  /** lib/ai/call.ts › callModel, já com o banco do worker. */
+  callModel(request: CallRequest): Promise<CallResult>
+  now(): Date
+}

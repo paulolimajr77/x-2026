@@ -16,7 +16,7 @@ export function isFakeTransport(): boolean {
 export function fakeModel({ model, apiKey }: { model: string; apiKey: string }) {
   return new MockLanguageModelV4({
     modelId: model,
-    doGenerate: async ({ tools }) => {
+    doGenerate: async ({ tools, prompt }) => {
       const noTools = model === 'modelo-sem-ferramentas' && tools?.length
       const status = /-(400|401|403|429|500)/.exec(apiKey)?.[1] ?? (noTools ? '400' : undefined)
       if (status) {
@@ -28,9 +28,12 @@ export function fakeModel({ model, apiKey }: { model: string; apiKey: string }) 
           isRetryable: false,
         })
       }
+      const call = tools?.some((t) => t.name === 'send_message') ? agentScript(prompt, tools) : null
       return {
-        content: [{ type: 'text', text: 'Resposta de teste.' }],
-        finishReason: { unified: 'stop', raw: undefined },
+        content: call
+          ? [{ type: 'tool-call', toolCallId: `fake-${call.toolName}`, ...call }]
+          : [{ type: 'text', text: 'Resposta de teste.' }],
+        finishReason: { unified: call ? 'tool-calls' : 'stop', raw: undefined },
         usage: {
           inputTokens: { total: 1000, noCache: 1000, cacheRead: 0, cacheWrite: 0 },
           outputTokens: { total: 500, text: 500, reasoning: 0 },
@@ -39,6 +42,25 @@ export function fakeModel({ model, apiKey }: { model: string; apiKey: string }) 
       }
     },
   })
+}
+
+type Generate = Parameters<MockLanguageModelV4['doGenerate']>[0]
+
+/** Turno do agente: consulta a clínica se perguntam a morada, envia uma vez e termina. */
+function agentScript(prompt: Generate['prompt'], tools: NonNullable<Generate['tools']>) {
+  const results = prompt.flatMap((m) =>
+    m.role === 'tool' ? m.content.filter((part) => part.type === 'tool-result') : [],
+  )
+  if (results.some((r) => r.toolName === 'send_message')) return null
+  const info = results.find((r) => r.toolName === 'clinic_info')
+  const asked = JSON.stringify(prompt.findLast((m) => m.role === 'user')?.content ?? '')
+  if (!info && /endere|morada/i.test(asked) && tools.some((t) => t.name === 'clinic_info')) {
+    return { toolName: 'clinic_info', input: '{}' }
+  }
+  const value = info?.output.type === 'json' ? info.output.value : null
+  const address = (value as { address?: string | null } | null)?.address
+  const text = address || 'Resposta de teste.'
+  return { toolName: 'send_message', input: JSON.stringify({ text }) }
 }
 
 const FAKE_EMBEDDING_DIMENSIONS = 1536

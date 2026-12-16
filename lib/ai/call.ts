@@ -23,7 +23,7 @@ import type { AiProvider } from './catalog'
 import { withLongTier } from './catalog-sync/long-tier'
 import type { AiSource } from './choice'
 import { fakeModel, isFakeTransport } from './fake-model'
-import { notifyBudget, notifyFallback, notifyNoCredit } from './notify'
+import { notifyBudget, notifyFallback, notifyNoCredit, notifyPlatformDry } from './notify'
 import type { AiPoint } from './points'
 import { costMicros, estimateMicros, type ModelPrice, type StepUsage } from './pricing'
 import { resolveAiChain, type AiResolution, type AiStep } from './resolve'
@@ -55,6 +55,11 @@ export type CallRequest = {
   readOnlyTools?: string[]
   maxSteps?: number
   maxOutputTokens?: number
+  /** Perguntado depois de cada passo: verdadeiro encerra sem chamar o modelo de novo. */
+  stopWhen?: () => boolean
+  /** Teto de custo do pedido: ao alcançar, não há passo seguinte (sem preço não há como contar). */
+  costBudgetMicros?: number
+  /** `agentId` também escolhe o modelo da versão publicada do agente (credencial da própria clínica). */
   refs?: { agentId?: string; conversationId?: string; turnId?: string }
 }
 
@@ -94,6 +99,8 @@ export type CallResult =
       source: AiSource
       usage: StepUsage & { costMicros: number | null }
       fellBackFrom: { source: AiSource; reason: ErrorCode }[]
+      /** Passos cobrados pelo provedor, somadas as tentativas. */
+      steps?: number
     }
   | { ok: false; reason: FailReason; code?: 'no_credit' }
 
@@ -209,6 +216,7 @@ async function attempt(
   req: CallRequest,
   model: () => LanguageModel,
   signal: AbortSignal,
+  price: ModelPrice | null,
 ): Promise<Attempt<string>> {
   // Passo a passo: o que o provedor já cobrou fica registrado mesmo se o seguinte falhar.
   const steps: StepUsage[] = []
@@ -222,7 +230,14 @@ async function attempt(
       instructions: req.system,
       messages: req.messages,
       tools: req.tools && watchWrites(req.tools, req.readOnlyTools ?? [], onWrite),
-      stopWhen: isStepCount(maxStepsOf(req)),
+      stopWhen: [
+        isStepCount(maxStepsOf(req)),
+        () =>
+          req.stopWhen?.() === true ||
+          (req.costBudgetMicros !== undefined &&
+            price !== null &&
+            costMicros(price, steps) >= req.costBudgetMicros),
+      ],
       maxOutputTokens: req.maxOutputTokens ?? MAX_OUTPUT_TOKENS,
       // A queda é nossa.
       maxRetries: 0,
@@ -327,11 +342,11 @@ export async function callMetered<T>(
   db: AppSupabaseClient,
   req: MeteredRequest,
   deps: Pick<CallDeps, 'sendEmail' | 'timeoutMs'>,
-  run: (step: ModelStep, signal: AbortSignal) => Promise<Attempt<T>>,
+  run: (step: ModelStep, signal: AbortSignal, price: ModelPrice | null) => Promise<Attempt<T>>,
   prepare: (steps: AiStep[]) => AiStep[] = (steps) => steps,
 ): Promise<MeteredResult<T>> {
   const orgId = req.organizationId
-  const chain = await resolveAiChain(db, orgId, req.point)
+  const chain = await resolveAiChain(db, orgId, req.point, process.env, req.refs?.agentId)
   if (!chain.ok) return chain
   const steps = prepare(chain.steps)
   if (!steps.length) return { ok: false, reason: 'not_configured' }
@@ -389,6 +404,7 @@ export async function callMetered<T>(
       return null
     }
     return data as {
+      platform_first?: boolean
       first_today: boolean
       label: string | null
       used_micros: number
@@ -400,6 +416,7 @@ export async function callMetered<T>(
   async function noteFallbacks(answered: AiSource) {
     for (const failure of failed) {
       const noted = await note(failure)
+      if (noted?.platform_first) await notifyPlatformDry(db, deps.sendEmail)
       if (failure.source !== 'own' || answered !== 'included' || !noted?.first_today) continue
       const left = (noted.allowance_usd_cents ?? 0) * 10_000 - noted.used_micros
       const fall = { name: noted.label, reason: failure.reason, leftMicros: Math.max(0, left) }
@@ -442,7 +459,7 @@ export async function callMetered<T>(
 
     const started = Date.now()
     const signal = AbortSignal.timeout(timeoutMs)
-    const done = await run(step, signal)
+    const done = await run(step, signal, price)
     // Só vale quando falhou.
     const code: ErrorCode = done.ok ? 'unknown' : errorCode(done.error, signal, step.provider)
     const usage = sum(done.steps)
@@ -483,6 +500,7 @@ export async function callMetered<T>(
   const dry = failed.filter((f) => f.reason === 'no_credit')
   for (const failure of dry) {
     const noted = await note(failure)
+    if (noted?.platform_first) await notifyPlatformDry(db, deps.sendEmail)
     if (!noted?.first_today) continue
     await notifyNoCredit(db, orgId, { source: failure.source, name: noted.label }, deps.sendEmail)
   }
@@ -504,6 +522,7 @@ export async function callModel(
 ): Promise<CallResult> {
   const timeoutMs = deps.timeoutMs ?? CALL_TIMEOUT_MS
   const makeModel = deps.model ?? defaultModels(timeoutMs)
+  let steps = 0
   const result = await callMetered(
     db,
     {
@@ -516,9 +535,13 @@ export async function callModel(
       maxSteps: maxStepsOf(req),
     },
     { ...deps, timeoutMs },
-    (step, signal) => attempt(req, () => makeModel(step), signal),
+    async (step, signal, price) => {
+      const done = await attempt(req, () => makeModel(step), signal, price)
+      steps += done.steps.length
+      return done
+    },
   )
   if (!result.ok) return result
   const { value, ...rest } = result
-  return { ...rest, text: value }
+  return { ...rest, text: value, steps }
 }

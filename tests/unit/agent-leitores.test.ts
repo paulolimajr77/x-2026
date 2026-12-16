@@ -35,7 +35,7 @@ describe('mapa campo → quem lê (lição do Deskcomm: controle que ninguém l�
     expect(LEITORES.send_payment_details_when).toEqual(['2.17'])
     expect(LEITORES.charge_on_booking).toEqual(['2.11b'])
     expect(LEITORES.register_dependent_at).toEqual(['2.11b'])
-    expect(LEITORES.knowledge_scope).toEqual(['2.11a'])
+    expect(LEITORES.knowledge_scope).toEqual(['2.12b'])
     expect(LEITORES.split_max_messages).toEqual(['2.11a'])
     expect(LEITORES.max_actions).toEqual(['2.11a', '2.13'])
     expect(LEITORES.reply_cap_count).toEqual(['2.11a', '2.13'])

@@ -12,6 +12,8 @@ export const QUEM_LE = {
   '2.9': 'Telas de versões, comparar, publicar e voltar (já entregue)',
   '2.11a': 'Turno do agente: escolha do agente, janela, aviso, bolhas, atraso, ferramentas',
   '2.11b': 'Agendar pela IA: ferramentas que mexem em agenda, cobrança e cadastro',
+  '2.12b': 'Materiais no turno: busca no conhecimento',
+  pendente: 'Ainda sem leitor: áudio e imagem no turno do agente',
   '2.13': 'Freios de segurança: passos, ações, tamanho da resposta, orçamento, limite de conversa',
   '2.14': 'Passar para uma pessoa: palavras, aviso, pausa, comandos do celular, devolução',
   '2.17': 'Depois de marcar: formulário de cadastro e dados de pagamento',
@@ -23,6 +25,8 @@ type Leitor = keyof typeof QUEM_LE
 const ciclo = ['2.9'] as const
 const turno = ['2.11a'] as const
 const freios = ['2.11a', '2.13'] as const
+const materiais = ['2.12b'] as const
+const semLeitor = ['pendente'] as const
 const passagem = ['2.14'] as const
 const ritmo = ['2.11a', '2.2r'] as const
 const depoisDeMarcar = ['2.17'] as const
@@ -69,15 +73,15 @@ export const LEITORES = {
   split_messages: turno,
   split_max_messages: turno,
   split_max_chars: turno,
-  image_vision_enabled: turno,
-  audio_transcription_enabled: turno,
+  image_vision_enabled: semLeitor,
+  audio_transcription_enabled: semLeitor,
   reply_min_interval_ms: ritmo,
   reply_rest_ms: ritmo,
   // Materiais (as ferramentas de busca são da 2.12b).
-  knowledge_scope: turno,
-  knowledge_source_ids: turno,
-  knowledge_mode: turno,
-  knowledge_threshold: turno,
+  knowledge_scope: materiais,
+  knowledge_source_ids: materiais,
+  knowledge_mode: materiais,
+  knowledge_threshold: materiais,
   // Depois de marcar.
   send_intake_form: depoisDeMarcar,
   send_intake_form_when: depoisDeMarcar,
@@ -99,7 +103,7 @@ export const LEITORES = {
   history_token_window: freios,
   reply_cap_count: freios,
   reply_cap_minutes: freios,
-  reply_cap_pause_minutes: freios,
+  reply_cap_pause_minutes: ['2.13'],
   greeting: freios,
   token_budget: ['2.13'],
 } as const satisfies Record<VersionColumn, readonly Leitor[]>

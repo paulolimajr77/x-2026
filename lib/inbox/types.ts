@@ -15,7 +15,14 @@ export type InboxRow = Fn['inbox_list']['Returns'][number] & {
 export type ThreadMessage = Fn['inbox_thread']['Returns'][number]
 
 export type EventKind =
-  'claimed' | 'transferred' | 'released' | 'ai_paused' | 'ai_resumed' | 'closed' | 'reopened'
+  | 'claimed'
+  | 'transferred'
+  | 'released'
+  | 'ai_paused'
+  | 'ai_resumed'
+  | 'ai_handoff'
+  | 'closed'
+  | 'reopened'
 
 /** Linha de evento do fio: sem direção, autor, texto nem estado de envio (os tipos gerados mentem). */
 export type ThreadEvent = {

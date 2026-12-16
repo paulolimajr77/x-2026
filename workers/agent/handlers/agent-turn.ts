@@ -1,0 +1,209 @@
+// Job agent_turn (2.11a): escolhe o agente, confere se pode responder, chama o modelo e fecha o
+// traço. A resposta só sai por send_message; nada do texto do paciente vai a log.
+import { z } from 'zod'
+import { checkEligibility, nextOpening } from '@/lib/agent/eligibility'
+import type { AgentCandidate, TurnContext, TurnDeps, TurnStatus } from '@/lib/agent/turn/contract'
+import { pickAgent } from '@/lib/agent/turn/pick-agent'
+import { history, systemPrompt, turnTexts } from '@/lib/agent/turn/prompt'
+import { turnTools, type TurnState } from '@/lib/agent/turn/tools'
+import {
+  CORRECAO_DO_TURNO_MUDO,
+  PASSOS_DA_CORRECAO,
+  turnoMudoPedeCorrecao,
+} from '@/lib/agent/turn/turno-mudo'
+import { deveEsperarSaldo } from '@/lib/queue/espera-de-saldo'
+import type { JobHandler, JobResult } from '@/lib/queue/types'
+
+const payload = z.strictObject({ conversationId: z.uuid(), triggerMessageId: z.uuid() })
+
+// O histórico pedido ao banco; a janela da versão corta depois.
+const HISTORY_LIMIT = 100
+// Envios mais antigos que isto podem repetir-se (a mesma pergunta mais tarde).
+const REPEAT_WINDOW_MS = 10 * 60_000
+
+type Job = Parameters<JobHandler<z.infer<typeof payload>>['run']>[0]
+type Turn = { deps: TurnDeps; job: Job; context: TurnContext; agent: AgentCandidate }
+type Extra = { state?: TurnState; steps?: number; costMicros?: number | null }
+
+const later = (ms: number): JobResult => ({
+  ok: false,
+  error: null,
+  retryInSeconds: Math.ceil(ms / 1000),
+})
+
+const since = (turn: Turn, ms: number) =>
+  turn.context.agentReplies.filter((r) => Date.parse(r.at) > turn.deps.now().getTime() - ms)
+
+function finish(
+  deps: TurnDeps,
+  jobId: number,
+  status: TurnStatus,
+  outcomeCode: string | null = null,
+  extra: Extra = {},
+) {
+  return deps.turnFinish(jobId, {
+    status,
+    outcomeCode,
+    steps: extra.steps ?? 0,
+    toolCalls: extra.state?.toolCalls ?? [],
+    sends: extra.state?.sends ?? [],
+    costMicros: extra.costMicros ?? null,
+  })
+}
+
+/** Passa a uma pessoa e fecha o traço. */
+async function handOver(
+  turn: Turn,
+  reason: string,
+  status: 'handoff' | 'failed',
+  extra?: Extra,
+): Promise<JobResult> {
+  await turn.deps.requestHandoff(turn.job.id, reason)
+  await finish(turn.deps, turn.job.id, status, reason, extra)
+  return { ok: true }
+}
+
+async function answer(turn: Turn): Promise<JobResult> {
+  const { deps, job, context, agent } = turn
+  const { config } = agent
+  const { tools, state } = turnTools({
+    deps,
+    jobId: job.id,
+    agent,
+    locale: context.clinic.locale,
+    recentReplies: since(turn, REPEAT_WINDOW_MS).map((r) => r.text),
+  })
+  const system = systemPrompt(context, agent, deps.now())
+  const messages = history(context, agent)
+  let cost: number | null = null
+  let steps = 0
+  const extra = (): Extra => ({ state, steps, costMicros: cost })
+  const close = async (status: TurnStatus, code: string | null = null): Promise<JobResult> => {
+    await finish(deps, job.id, status, code, extra())
+    return { ok: true }
+  }
+
+  // A segunda volta é a única correção do turno mudo.
+  for (const correction of [false, true]) {
+    const result = await deps.callModel({
+      organizationId: job.organizationId,
+      point: 'agent_turn',
+      purpose: 'turn',
+      system: correction ? `${system}\n\n${CORRECAO_DO_TURNO_MUDO}` : system,
+      messages,
+      tools,
+      readOnlyTools: ['clinic_info'],
+      maxSteps: correction ? Math.min(config.max_steps, PASSOS_DA_CORRECAO) : config.max_steps,
+      stopWhen: () =>
+        state.sends.length > 0 || state.handoff || state.stopped !== null || state.broken,
+      costBudgetMicros: config.cost_budget_micros - (cost ?? 0),
+      refs: { agentId: agent.agentId, conversationId: context.conversationId },
+    })
+    if (result.ok) {
+      steps += result.steps ?? 0
+      if (result.usage.costMicros !== null) cost = (cost ?? 0) + result.usage.costMicros
+    }
+    if (state.handoff) return close('handoff', 'ai_request')
+    if (state.broken) return handOver(turn, 'breaker', 'handoff', extra())
+    if (state.sends.length > 0) return close('replied')
+    if (state.stopped) {
+      return close('silent', state.stopped === 'human' ? 'human_took_over' : 'superseded')
+    }
+    if (!result.ok) {
+      if (result.code === 'no_credit') {
+        // A fila espera a recarga sem gastar tentativa; passado o teto, uma pessoa assume.
+        if (!deveEsperarSaldo(job, 'no_credit', deps.now().getTime())) {
+          return handOver(turn, 'no_credit', 'failed', extra())
+        }
+        await finish(deps, job.id, 'deferred', 'no_credit', extra())
+        return { ok: false, error: 'no_credit' }
+      }
+      if (result.reason === 'budget_exhausted' || result.reason === 'no_allowance') {
+        return handOver(turn, 'budget', 'handoff', extra())
+      }
+      return handOver(turn, result.reason, 'failed', extra())
+    }
+    if ((cost ?? 0) >= config.cost_budget_micros) {
+      return handOver(turn, 'breaker', 'handoff', extra())
+    }
+    const mute = turnoMudoPedeCorrecao({
+      tentativasDeEnvio: state.attempts,
+      vetoIrrevogavel: false,
+      enviadas: state.sends.length,
+      turnoDescartado: false,
+      passouParaAEquipe: state.handoff,
+      capDeEnvio: false,
+    })
+    if (!mute) break
+  }
+  return handOver(turn, 'no_reply', 'handoff', extra())
+}
+
+/** Fora do horário: avisa uma vez por período (se a versão pedir) e volta na abertura. */
+async function afterHours(turn: Turn, opening: Date): Promise<JobResult> {
+  const { deps, job, context, agent } = turn
+  const rules = agent.config.trigger_config
+  if (rules.after_hours !== 'silent') {
+    const text =
+      rules.after_hours_notice?.trim() || turnTexts(context.clinic.locale).afterHoursNotice
+    const key = `afterhours:${context.conversationId}:${opening.toISOString()}`
+    await deps.queueReply(job.id, text, 0, key)
+  }
+  await finish(deps, job.id, 'deferred', 'after_hours')
+  return later(opening.getTime() - deps.now().getTime())
+}
+
+export function createAgentTurnHandler(deps: TurnDeps): JobHandler<z.infer<typeof payload>> {
+  return {
+    kind: 'agent_turn',
+    payload,
+    async run(job) {
+      const { conversationId } = job.payload
+      // Falha de leitura lança: o job é repetido, nunca tratado como "pode responder".
+      const snapshot = await deps.turnSnapshot(job.organizationId, conversationId)
+      const context = await deps.turnContext(job.id, HISTORY_LIMIT)
+      const agent = context && pickAgent(context)
+      const rules = agent?.config.trigger_config ?? {}
+      const now = deps.now()
+      const check = checkEligibility(snapshot, now, rules)
+      await deps.recordTurnCheck(job.id, check.eligible, check.eligible ? null : check.reason)
+      if (!context) return { ok: true }
+
+      const begun = await deps.turnBegin(
+        job.id,
+        job.organizationId,
+        conversationId,
+        agent?.agentId ?? null,
+        agent?.versionId ?? null,
+      )
+      if (begun === 'done') return { ok: true }
+      const stop = async (status: TurnStatus, code: string): Promise<JobResult> => {
+        await finish(deps, job.id, status, code)
+        return { ok: true }
+      }
+      if (!check.eligible && check.reason !== 'after_hours') {
+        return stop('ineligible', check.reason)
+      }
+      if (!agent) return stop('silent', 'no_agent')
+      if (context.answered) return stop('silent', 'answered')
+      const turn: Turn = { deps, job, context, agent }
+      if (!check.eligible) {
+        const opening = snapshot && nextOpening(snapshot, rules, now)
+        return opening ? afterHours(turn, opening) : stop('ineligible', 'after_hours')
+      }
+
+      const { config } = agent
+      const [lastReply] = context.agentReplies
+      const rest = Math.max(config.reply_min_interval_ms ?? 0, config.reply_rest_ms)
+      const wait = lastReply ? Date.parse(lastReply.at) + rest - now.getTime() : 0
+      if (wait > 0) {
+        await finish(deps, job.id, 'deferred', 'reply_interval')
+        return later(wait)
+      }
+      if (since(turn, config.reply_cap_minutes * 60_000).length >= config.reply_cap_count) {
+        return handOver(turn, 'reply_cap', 'handoff')
+      }
+      return answer(turn)
+    },
+  }
+}

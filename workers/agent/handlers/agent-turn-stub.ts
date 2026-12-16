@@ -1,4 +1,4 @@
-// Job agent_turn PROVISÓRIO: só registra se a IA podia responder e por quê. O agente é a 2.11a.
+// Job agent_turn com AGENT_TURN_ENABLED desligado: só registra se a IA podia responder e por quê.
 import { z } from 'zod'
 import { checkEligibility, type TurnSnapshot } from '@/lib/agent/eligibility'
 import type { JobHandler } from '@/lib/queue/types'

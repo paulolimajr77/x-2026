@@ -42,13 +42,15 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: /(queue-worker|inbox|inbox-control|knowledge|channels-restricted)\.spec/,
+      testIgnore:
+        /(queue-worker|inbox|inbox-control|knowledge|channels-restricted|agent-turn)\.spec/,
       use: { ...devices['Desktop Chrome'] },
     },
     // Depois dos outros: grava um servidor em app.waha_servers, que é do whatsapp-qr.spec.
     {
       name: 'worker',
-      testMatch: /(queue-worker|inbox|inbox-control|knowledge|channels-restricted)\.spec/,
+      testMatch:
+        /(queue-worker|inbox|inbox-control|knowledge|channels-restricted|agent-turn)\.spec/,
       dependencies: ['chromium'],
     },
   ],
@@ -95,6 +97,7 @@ export default defineConfig({
         // Sem rede nos testes: o catálogo de modelos não é buscado.
         AI_TRANSPORT: 'fake',
         AI_ALLOW_FAKE_IN_PRODUCTION: '1',
+        AGENT_TURN_ENABLED: 'true',
         STORAGE_URL,
         WORKER_DATABASE_URL:
           process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres',

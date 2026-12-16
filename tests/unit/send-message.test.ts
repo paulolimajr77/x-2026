@@ -456,3 +456,35 @@ describe('retenção do número (2.2r)', () => {
     expect(t.setTyping).not.toHaveBeenCalled()
   })
 })
+
+describe('estilo da versão do agente (2.11a)', () => {
+  const sentTexts = (t: ReturnType<typeof setup>) =>
+    t.events.filter((e) => e.startsWith('send:')).map((e) => e.slice(5))
+  const style = (
+    over: Partial<{ splitMessages: boolean; maxMessages: number; maxChars: number }>,
+  ) => ({
+    authorKind: 'agent',
+    agentStyle: { splitMessages: true, maxMessages: 3, maxChars: 500, ...over },
+  })
+
+  it('divisão ligada: uma bolha por parágrafo, no teto da versão', async () => {
+    const t = setup({ context: style({}) })
+    await t.run()
+    expect(sentTexts(t)).toEqual([
+      'Primeiro parágrafo da resposta.',
+      'Segundo parágrafo da resposta.',
+    ])
+  })
+
+  it('divisão desligada: uma bolha só, com os parágrafos', async () => {
+    const t = setup({ context: style({ splitMessages: false }) })
+    await t.run()
+    expect(sentTexts(t)).toEqual([TEXT])
+  })
+
+  it('teto de bolhas da versão: o resto segue junto na última', async () => {
+    const t = setup({ context: style({ maxMessages: 1 }) })
+    await t.run()
+    expect(sentTexts(t)).toEqual([TEXT])
+  })
+})
