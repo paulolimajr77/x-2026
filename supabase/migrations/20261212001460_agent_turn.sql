@@ -586,3 +586,62 @@ begin
   );
 end;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- Job que morre sem terminar o turno: o traço "running" vira "failed" no mesmo
+-- ponto onde a fila o mata (esgotou as tentativas, ou o lease expirou).
+-- ---------------------------------------------------------------------------
+create function app.agent_turn_job_dead()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update app.agent_turn_traces
+     set status = 'failed', outcome_code = 'job_dead', finished_at = now()
+   where job_id = new.id and organization_id = new.organization_id and status = 'running';
+  return new;
+end;
+$$;
+revoke all on function app.agent_turn_job_dead() from public, anon, authenticated, service_role;
+create trigger agent_turn_job_dead
+  after update of status on app.jobs
+  for each row
+  when (new.status = 'dead' and old.status is distinct from 'dead' and new.kind = 'agent_turn')
+  execute function app.agent_turn_job_dead();
+
+-- ---------------------------------------------------------------------------
+-- Prazo do traço do turno (porte da 9021 do Deskcomm): 400 dias, nunca menos de
+-- 100; apaga em lotes, os mais velhos primeiro. Sem seletor de linha nem de clínica.
+-- ---------------------------------------------------------------------------
+create index agent_turn_traces_expurgo_idx on app.agent_turn_traces (started_at);
+
+create function public.purge_agent_turn_traces(
+  p_retention_days integer default null, p_limit integer default null)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_days integer := greatest(coalesce(p_retention_days, 400), 100);
+  v_limit integer := least(greatest(coalesce(p_limit, 1000), 1), 10000);
+  v_deleted integer;
+begin
+  if not app.is_trusted_db_role() then
+    raise exception using errcode = '42501', message = 'forbidden';
+  end if;
+  with old_rows as (
+    select id from app.agent_turn_traces
+     where started_at < now() - make_interval(days => v_days)
+     order by started_at
+     limit v_limit)
+  delete from app.agent_turn_traces t using old_rows where t.id = old_rows.id;
+  get diagnostics v_deleted = row_count;
+  return v_deleted;
+end;
+$$;
+revoke all on function public.purge_agent_turn_traces(integer, integer)
+  from public, anon, authenticated, service_role;
+grant execute on function public.purge_agent_turn_traces(integer, integer) to service_role;

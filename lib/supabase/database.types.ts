@@ -4591,6 +4591,10 @@ export type Database = {
         Args: { p_agent: string; p_note: string; p_org: string; p_seen?: string; p_version: string }
         Returns: string
       }
+      purge_agent_turn_traces: {
+        Args: { p_limit?: number; p_retention_days?: number }
+        Returns: number
+      }
       record_ai_credential_test: {
         Args: { p_id: string; p_models: string[]; p_org: string; p_status: string }
         Returns: undefined

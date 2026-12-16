@@ -8,6 +8,7 @@ import { isFakeTransport } from '@/lib/ai/fake-model'
 import { intervaloDoPollingDoEnv, tetoDoRecuoDoEnv } from '@/lib/queue/recuo'
 import { armShutdown, hasSchema } from './boot'
 import { runCatalogSync } from './catalog'
+import { runTracePurge } from './trace-purge'
 import { runChannelWatch } from './channels'
 import { createWorkerDeps } from './deps'
 import { createAgentTurnHandler } from './handlers/agent-turn'
@@ -126,6 +127,7 @@ log('started')
 // Fora dos laços esperados no desligamento.
 void runCatalogSync(deps.catalogDb, controller.signal, () => health.beat('catalog'))
 void runChannelWatch(deps.catalogDb, controller.signal, () => health.beat('channels'))
+void runTracePurge(deps.catalogDb, controller.signal)
 await Promise.all([
   runWorker({
     queue: deps.queue,

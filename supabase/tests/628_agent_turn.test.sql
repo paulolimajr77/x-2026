@@ -2,7 +2,7 @@
 -- service_role), contexto sem outra clínica nem campo clínico, resposta que respeita a equipe,
 -- passagem e a espera de inbound_debounce_ms. Tudo em begin/rollback; UUIDs fixos (a628…/b628…).
 begin;
-select plan(50);
+select plan(59);
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal, B = Brasil
@@ -354,6 +354,47 @@ select is(pg_temp.val($$ select public.ai_note_fallback(pg_temp.b(), 'included',
     ->> 'platform_first' $$), 'true', 'saldo voltou e faltou de novo: avisa outra vez');
 select is((select count(*) from app.ai_platform_dry where cleared_at is null), 1::bigint,
   'um aviso aberto por dia');
+
+-- ---------------------------------------------------------------------------
+-- Job morto: o traço "running" vira "failed/job_dead"; o resto não muda
+-- ---------------------------------------------------------------------------
+select is(pg_temp.begin_turn('t.a2', pg_temp.a(), '02'), 'started', 'começa o turno do job que vai morrer');
+select pg_temp.val(format($q$ select public.fail_job(%s, 'tentar de novo', 5, 'w628') $q$,
+  current_setting('t.a2'))) is null as x \gset
+select is((select status from app.agent_turn_traces where job_id = current_setting('t.a2')::bigint),
+  'running', 'job que só vai tentar de novo: o traço segue running');
+update app.jobs set run_after = now() - interval '1 minute' where id = current_setting('t.a2')::bigint;
+do $do$ begin perform count(*) from public.claim_jobs('w628', array['agent_turn'], 100); end $do$;
+select pg_temp.val(format($q$ select public.fail_job(%s, 'acabou', 0, 'w628', null, true) $q$,
+  current_setting('t.a2'))) is null as x \gset
+select is((select concat_ws('|', j.status, t.status, t.outcome_code, t.finished_at is not null)
+             from app.jobs j join app.agent_turn_traces t on t.job_id = j.id
+            where j.id = current_setting('t.a2')::bigint),
+  'dead|failed|job_dead|t', 'job morto: traço failed com job_dead');
+select is((select status from app.agent_turn_traces where job_id = current_setting('t.b')::bigint),
+  'running', 'o traço de outro job não muda');
+
+-- ---------------------------------------------------------------------------
+-- Prazo do traço: 400 dias, piso de 100, em lotes
+-- ---------------------------------------------------------------------------
+insert into app.agent_turn_traces (organization_id, job_id, conversation_id, status, started_at)
+select pg_temp.a(), 9000000 + n, pg_temp.cv('01'), 'replied', now() - make_interval(days => d)
+  from (values (1, 450), (2, 450), (3, 450), (4, 120), (5, 60), (6, 20)) v(n, d);
+select is(pg_temp.val($$ select public.purge_agent_turn_traces() $$), '3',
+  'padrão: apaga só o que passou de 400 dias');
+select is(pg_temp.val($$ select public.purge_agent_turn_traces(1, 1000) $$), '1',
+  'prazo menor que 100 dias vira 100: apaga o de 120, deixa os de 60 e 20');
+insert into app.agent_turn_traces (organization_id, job_id, conversation_id, status, started_at)
+select pg_temp.a(), 9000000 + n, pg_temp.cv('01'), 'replied', now() - interval '450 days'
+  from generate_series(7, 8) n;
+select is(pg_temp.val($$ select public.purge_agent_turn_traces(null, 1) $$), '1',
+  'lote de 1: apaga um por vez');
+select is((select count(*) from app.agent_turn_traces where job_id in (9000007, 9000008)), 1::bigint,
+  'o outro do lote fica para a próxima rodada');
+set local role authenticated;
+select is(pg_temp.code($$ select public.purge_agent_turn_traces() $$), '42501',
+  'authenticated não apaga traço');
+reset role;
 
 select * from finish();
 rollback;
