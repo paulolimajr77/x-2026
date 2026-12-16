@@ -186,8 +186,9 @@ update public.channels set status = 'disabled',
 update app.waha_servers set max_sessions = 50 where id = 'f5030000-0000-4000-8000-000000000001';
 select is(pg_temp.row_of(pg_temp.ch('1')), current_setting('t.before1'),
   'nenhuma recusa mexeu no canal de A');
-select is(pg_temp.row_of(pg_temp.ch('2'))::jsonb - 'updated_at' - 'last_status_at',
-  current_setting('t.before2')::jsonb - 'updated_at' - 'last_status_at',
+-- health_reset_at: a própria preparação acima religou B (status direto), e isso o carimba.
+select is(pg_temp.row_of(pg_temp.ch('2'))::jsonb - 'updated_at' - 'last_status_at' - 'health_reset_at',
+  current_setting('t.before2')::jsonb - 'updated_at' - 'last_status_at' - 'health_reset_at',
   'o canal de B continua como estava');
 
 -- ---------------------------------------------------------------------------
