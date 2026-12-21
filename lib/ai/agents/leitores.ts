@@ -3,6 +3,10 @@
 // respondia às 21h55 com a janela 08–18). Toda coluna da versão tem leitor nomeado aqui; o teste
 // `tests/unit/agent-leitores.test.ts` falha se a tabela ganhar coluna fora do mapa. A tarefa que passa
 // a ler a coluna tira o próprio nome da lista dela (ou o de outra que já lê continua).
+// FONTE ÚNICA DO "TEM EFEITO" (2.0r): a tela só deixa ligar o controle cuja coluna tem leitor em
+// `PUBLICADAS`; os demais aparecem "Em breve" (ORDENS 5). A tarefa que passa a ler uma coluna entra em
+// `PUBLICADAS` no próprio PR e o controle liga sozinho. O teste de varredura confere que quem diz "lê"
+// lê de verdade (`tests/unit/agent-leitores.test.ts`).
 import type { Database } from '@/lib/supabase/database.types'
 
 type VersionColumn = keyof Database['public']['Tables']['ai_agent_versions']['Row']
@@ -12,7 +16,8 @@ export const QUEM_LE = {
   '2.9': 'Telas de versões, comparar, publicar e voltar (já entregue)',
   '2.11a': 'Turno do agente: escolha do agente, janela, aviso, bolhas, atraso, ferramentas',
   '2.11b': 'Agendar pela IA: ferramentas que mexem em agenda, cobrança e cadastro',
-  '2.12b': 'Materiais no turno: busca no conhecimento',
+  '2.12b': 'Indexar e buscar materiais (o "Testar busca"; o turno ainda não busca)',
+  '2.12-busca': 'Busca no conhecimento dentro do turno do agente',
   pendente: 'Ainda sem leitor: áudio e imagem no turno do agente',
   '2.13': 'Freios de segurança: passos, ações, tamanho da resposta, orçamento, limite de conversa',
   '2.14': 'Passar para uma pessoa: palavras, aviso, pausa, comandos do celular, devolução',
@@ -22,10 +27,13 @@ export const QUEM_LE = {
 
 type Leitor = keyof typeof QUEM_LE
 
+/** Tarefas cuja leitura já está em produção. `'2.9'` = estrutura e ciclo de vida das versões. */
+export const PUBLICADAS: readonly Leitor[] = ['2.9', '2.11a', '2.12b', '2.2r']
+
 const ciclo = ['2.9'] as const
 const turno = ['2.11a'] as const
 const freios = ['2.11a', '2.13'] as const
-const materiais = ['2.12b'] as const
+const materiais = ['2.12-busca'] as const
 const semLeitor = ['pendente'] as const
 const passagem = ['2.14'] as const
 const ritmo = ['2.11a', '2.2r'] as const
@@ -77,7 +85,7 @@ export const LEITORES = {
   audio_transcription_enabled: semLeitor,
   reply_min_interval_ms: ritmo,
   reply_rest_ms: ritmo,
-  // Materiais (as ferramentas de busca são da 2.12b).
+  // Materiais: o turno ainda não busca (a 2.12b só indexa e atende o "Testar busca").
   knowledge_scope: materiais,
   knowledge_source_ids: materiais,
   knowledge_mode: materiais,
@@ -107,3 +115,8 @@ export const LEITORES = {
   greeting: freios,
   token_budget: ['2.13'],
 } as const satisfies Record<VersionColumn, readonly Leitor[]>
+
+/** Nenhuma tarefa publicada lê a coluna: o controle fica desabilitado, "Em breve". */
+export function semEfeito(coluna: keyof typeof LEITORES): boolean {
+  return !(LEITORES[coluna] as readonly Leitor[]).some((leitor) => PUBLICADAS.includes(leitor))
+}
