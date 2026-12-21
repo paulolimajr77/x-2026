@@ -98,6 +98,9 @@ begin
       insert into public.conversation_events
         (organization_id, conversation_id, kind, gate, blocked_text)
       values (v_job.org, v_job.conversation, 'ai_veto', v_gate, left(p_blocked_text, 4000));
+      -- A caixa relê a conversa quando ela muda (o Realtime não publica os eventos).
+      update public.conversations c set updated_at = now()
+       where c.id = v_job.conversation and c.organization_id = v_job.org;
     end if;
   end if;
 end;
@@ -206,6 +209,8 @@ begin
   raise exception using errcode = '42501', message = 'disclosure_version_immutable';
 end;
 $$;
+revoke all on function app.disclosure_version_immutable()
+  from public, anon, authenticated, service_role;
 create trigger zz_disclosure_version_immutable
   before update or delete on app.disclosure_template_versions
   for each row execute function app.disclosure_version_immutable();
@@ -273,6 +278,7 @@ begin
   return new;
 end;
 $$;
+revoke all on function app.seed_disclosure_on_org() from public, anon, authenticated, service_role;
 create trigger zz_seed_disclosure after insert on public.organizations
   for each row execute function app.seed_disclosure_on_org();
 -- Clínicas que já existem.

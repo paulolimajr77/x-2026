@@ -28,6 +28,9 @@ export default async function AgentDetailPage({ params }: { params: Promise<{ id
     db.rpc('disclosure_text', { p_org: org.id }),
   ])
   if (!agent) notFound()
+  if (disclosure.error) {
+    throw new Error(`Agente: falha ao ler a apresentação: ${disclosure.error.message}`)
+  }
   if (credentials.error || catalog.error) {
     throw new Error(
       `Agente: falha ao ler as chaves: ${(credentials.error ?? catalog.error)?.message}`,

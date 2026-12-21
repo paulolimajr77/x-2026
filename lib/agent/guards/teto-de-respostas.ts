@@ -1,10 +1,9 @@
 /**
  * Teto de respostas automáticas por conversa numa janela (#4590). PARTE PURA.
  *
- * Porte do Deskcomm (`lib/agent-engine/agent/teto-de-respostas.ts`), só o que decide sem
- * banco: os números (knobs), a leitura do `organizations.settings.anti_ban` e o gate.
- * A contagem no banco, o silêncio da conversa, o aviso na Central e a leitura sob o lock
- * do número ficam para o runner da cadeia (PR B da 2.13).
+ * Porte do Deskcomm (`lib/agent-engine/agent/teto-de-respostas.ts`), só o gate puro. Aqui os
+ * números vêm de `reply_cap_*` da versão do agente (`gate-context.ts`), não de
+ * `organizations.settings.anti_ban`; a contagem, a pausa e o aviso estão em `tools.ts`.
  *
  * O veto conta RESPOSTAS da IA na janela (outbound, `sent_via = 'ai'`, não falhadas) e
  * não substitui pacing, spinning ou stop: soma-se a eles. O texto do veto manda encerrar
@@ -53,29 +52,6 @@ export interface RespostasDaConversa extends TetoDeRespostasKnobs {
   naJanela: number | null
   /** Carimbo da resposta mais antiga AINDA dentro da janela — base do `nextAllowedAt`. */
   maisAntigaEm: Date | null
-}
-
-/**
- * Os knobs com os defaults deste arquivo. Número inválido (zero, negativo, NaN
- * vindo de um env digitado à mão) cai no padrão: um teto que aceita `0` viraria
- * "não responda nunca", e um `NaN` viraria "não compare nada" — os dois calariam
- * o atendimento por um erro de digitação.
- */
-export function knobsDoTetoDeRespostas(
-  parcial?: Partial<TetoDeRespostasKnobs> | null,
-): TetoDeRespostasKnobs {
-  const n = parcial?.porConversa
-  const w = parcial?.janelaMinutos
-  return {
-    porConversa:
-      typeof n === 'number' && Number.isFinite(n) && n >= 1
-        ? Math.floor(n)
-        : TETO_DE_RESPOSTAS_PADRAO,
-    janelaMinutos:
-      typeof w === 'number' && Number.isFinite(w) && w >= 1
-        ? Math.floor(w)
-        : JANELA_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO,
-  }
 }
 
 /** Veredito mínimo do gate; o runner da cadeia (PR B) liga ao tipo do `before-send` real. */
@@ -132,8 +108,7 @@ export const tetoDeRespostasGate = {
         // #5924 — o texto NÃO manda passar a conversa a uma pessoa: lendo "deixe a
         // conversa para uma pessoa", o modelo chamava request_human_handoff, que grava
         // 'infinity' (medido: 58 de 60 turnos em dois modelos; 0 de 60 sem a frase).
-        // O aviso à equipe é do próprio teto (`avisarEquipeDoTetoDeRespostas`), e a
-        // pausa, quando ligada, também; a passagem não é decisão deste veto.
+        // O aviso à equipe e a pausa são feitos pelo turno (`tools.ts`); a passagem não é decisão deste veto.
         'Encerre o turno sem chamar nenhuma ferramenta: o sistema já avisa a equipe.',
       detail: {
         na_janela: estado.naJanela,
@@ -143,86 +118,4 @@ export const tetoDeRespostasGate = {
       ...(nextAllowedAt !== undefined ? { nextAllowedAt } : {}),
     }
   },
-}
-
-// ─── O TETO POR ORGANIZAÇÃO, E O SILÊNCIO QUE ELE DEIXA ─────────────────────
-//
-// Até aqui os dois números vinham do env da INSTALAÇÃO
-// (`TETO_DE_RESPOSTAS_POR_CONVERSA` / `TETO_DE_RESPOSTAS_JANELA_MIN`), um valor
-// para todo mundo que roda na mesma máquina. Numa instalação self-host com mais
-// de uma empresa, isso obriga uma decisão de negócio (quanto é "conversa demais"
-// no atendimento DELA) a ser tomada mexendo em arquivo de servidor e
-// reiniciando o worker. A chave passa a morar em
-// `organizations.settings.anti_ban.teto_de_respostas` — o mesmo jsonb que já
-// guarda `crm`, `llm` e `voz`, sem coluna nova e sem migration: organização que
-// nunca configurou lê `null` e cai no padrão conservador (20 em 60 min).
-//
-// O env NÃO morre: ele continua sendo o padrão da instalação e o piso de quem
-// não configurou nada, que é o que mantém instalações existentes idênticas às de
-// hoje.
-
-/**
- * Silêncio padrão ao bater o teto, em minutos — a MESMA largura da janela, para
- * o pingue-pongue não voltar no minuto seguinte.
- *
- * O silêncio é LIMITADO e nunca `'infinity'`: é o `conversations.bot_silenced_until`
- * que o atendente liga e desliga na conversa (o mesmo que `pause-ai` grava), então
- * quem discorda da pausa devolve o atendimento à IA em um clique. `'infinity'` é
- * o silêncio do HANDOFF — durável por decisão humana —, e o teto não pode se
- * apropriar dele para uma decisão automática.
- *
- * `0` desliga o silêncio: o veto continua (a resposta não sai) e o aviso na
- * Central continua abrindo; o que não acontece é a pausa da conversa.
- */
-export const SILENCIO_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO = 60
-
-/** Teto de sanidade do silêncio: 24 h. Acima disso é `'infinity'` disfarçado. */
-export const SILENCIO_DO_TETO_DE_RESPOSTAS_MINUTOS_MAXIMO = 1_440
-
-/** O que a organização pode ajustar — o N, a janela e o silêncio. */
-export interface TetoDeRespostasDaOrganizacao extends TetoDeRespostasKnobs {
-  /** Minutos de silêncio ao bater o teto. `0` = não silencia (só veta e avisa). */
-  silenciarMinutos: number
-}
-
-/** Objeto jsonb, ou `null` para qualquer outra coisa (jsonb é escrito à mão). */
-function objetoJson(valor: unknown): Record<string, unknown> | null {
-  if (valor === null || typeof valor !== 'object' || Array.isArray(valor)) return null
-  return valor as Record<string, unknown>
-}
-
-/** Número inteiro de um campo jsonb — `null` para ausência, texto, NaN. */
-function numeroJson(valor: unknown): number | null {
-  const n = typeof valor === 'number' ? valor : typeof valor === 'string' ? Number(valor) : NaN
-  return Number.isFinite(n) ? Math.floor(n) : null
-}
-
-/**
- * Lê a subárvore `teto_de_respostas` do Anti-ban.
- *
- * Trata jsonb torto como AUSÊNCIA de cada campo, não do bloco inteiro: quem
- * gravou só `janela_minutos` mantém o N do padrão. Campo inválido nunca vira
- * teto — um `0` de digitação viraria "não responda nunca", e é justamente o
- * desfecho que este arquivo existe para não causar por acidente.
- */
-export function lerTetoDoAntiBan(
-  valor: unknown,
-  base?: Partial<TetoDeRespostasKnobs> | null,
-): TetoDeRespostasDaOrganizacao {
-  const bruto = objetoJson(valor)
-  const padrao = knobsDoTetoDeRespostas(base)
-  const n = numeroJson(bruto?.por_conversa)
-  const w = numeroJson(bruto?.janela_minutos)
-  const s = numeroJson(bruto?.silenciar_minutos)
-  const janelaMinutos = w !== null && w >= 1 ? w : padrao.janelaMinutos
-  return {
-    porConversa: n !== null && n >= 1 ? n : padrao.porConversa,
-    janelaMinutos,
-    // O silêncio padrão acompanha a JANELA da organização (a pausa não pode ser
-    // maior que o período em que o pingue-pongue foi medido), limitado a 1 h.
-    silenciarMinutos:
-      s !== null && s >= 0
-        ? Math.min(s, SILENCIO_DO_TETO_DE_RESPOSTAS_MINUTOS_MAXIMO)
-        : Math.min(janelaMinutos, SILENCIO_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO),
-  }
 }

@@ -1,27 +1,10 @@
 /**
  * A janela de atendimento de 24 horas — **derivada**, nunca guardada.
  *
- * Canais com hetero-restrição (WhatsApp Cloud API) só aceitam texto livre enquanto
- * a janela está aberta; fora dela, apenas template aprovado. Ver
- * `docs/doctrine/restricao-de-canal.md`.
- *
- * ─── Por que NÃO existe coluna `conversation_window_expires_at` ───────────────
- * O TomikCRM guarda essa coluna, e o desenho inicial desta fase copiou. Está errado
- * para este repo, e a doutrina DIRC do `CLAUDE.md` responde por quê: para a pergunta
- * "a janela está aberta?", a resposta é **Calcular**, não Duplicar.
- *
- * `conversations.last_inbound_at` já existe e é a verdade. Uma coluna de expiração
- * seria:
- *   - **segunda fonte da verdade** — exige cron para expirar, e deriva no minuto em
- *     que qualquer caminho de escrita de inbound esquecer de atualizá-la;
- *   - **falsamente tranquilizadora** — uma data no futuro parece autoritativa mesmo
- *     quando o `last_inbound_at` já a contradiz, e ninguém desconfia de um campo que
- *     "diz" que está tudo certo.
- *
- * É a mesma lição do contrato de parâmetros da Fase 3a, num eixo diferente: o que é
- * derivável não se armazena.
- *
- * Puro e síncrono — quem lê banco é o chamador.
+ * Canais com restrição (WhatsApp Cloud API) só aceitam texto livre enquanto a janela está
+ * aberta; fora dela, apenas template aprovado. Não há coluna de expiração: o que se deriva
+ * de `conversations.last_inbound_at` (a verdade) não se armazena, para não haver segunda
+ * fonte que envelheça. Puro e síncrono — quem lê banco é o chamador.
  */
 
 /** Largura da janela imposta pela Meta. Constante nomeada: número solto vira mistério. */

@@ -2,7 +2,7 @@
 -- respostas, apresentação de fábrica e linha "a IA não enviou" no fio da caixa.
 -- Tudo em begin/rollback; UUIDs fixos (a630…/b630…).
 begin;
-select plan(67);
+select plan(74);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6300000-0000-4000-8000-00000000000a', 'Clínica A630', 'teste-630-a', 'PT', 'EUR', 'pt-PT',
@@ -15,11 +15,12 @@ select app.seed_default_roles(id) from public.organizations where slug like 'tes
 -- conversas.
 insert into auth.users (id, email)
 select ('63000000-0000-4000-8000-0000000000' || n)::uuid, 'u' || n || '@teste630.local'
-  from unnest(array['01', '02', '03']) as n;
+  from unnest(array['01', '02', '03', '04']) as n;
 insert into public.roles (id, organization_id, name) values
   ('c6300000-0000-4000-8000-000000000001', 'a6300000-0000-4000-8000-00000000000a', 'Admin'),
   ('c6300000-0000-4000-8000-000000000002', 'b6300000-0000-4000-8000-00000000000b', 'Admin'),
-  ('c6300000-0000-4000-8000-000000000003', 'a6300000-0000-4000-8000-00000000000a', 'Só conversas');
+  ('c6300000-0000-4000-8000-000000000003', 'a6300000-0000-4000-8000-00000000000a', 'Só conversas'),
+  ('c6300000-0000-4000-8000-000000000004', 'a6300000-0000-4000-8000-00000000000a', 'Só agentes');
 insert into public.role_permissions (role_id, organization_id, permission_key)
 select r.id, r.organization_id, k
   from public.roles r
@@ -29,7 +30,9 @@ select r.id, r.organization_id, k
                       'c6300000-0000-4000-8000-000000000002');
 insert into public.role_permissions (role_id, organization_id, permission_key) values
   ('c6300000-0000-4000-8000-000000000003', 'a6300000-0000-4000-8000-00000000000a',
-   'ai_channels.conversations_view');
+   'ai_channels.conversations_view'),
+  ('c6300000-0000-4000-8000-000000000004', 'a6300000-0000-4000-8000-00000000000a',
+   'ai_channels.agents_view');
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
 select r.organization_id, ('63000000-0000-4000-8000-0000000000' || right(r.id::text, 2))::uuid,
        'administrative', 'active', r.id
@@ -317,6 +320,31 @@ select pg_temp.act_as('03');
 set local role authenticated;
 select is(pg_temp.code(format($$ select public.set_disclosure_text(%L, 'Texto de quem não pode.') $$,
   pg_temp.a())), '42501', 'quem só vê conversas não troca o texto');
+reset role;
+
+-- RLS direta (como authenticated, sem passar pelas funções): isolamento e permissão.
+select pg_temp.act_as('01');
+set local role authenticated;
+select is(pg_temp.val($$ select count(*)::text from app.disclosure_template_pointers $$), '1',
+  'o administrador de A lê só o ponteiro de A');
+select is(pg_temp.val($$ select count(*)::text from app.disclosure_template_versions
+    where organization_id = pg_temp.b() $$), '0', 'e nenhuma versão da apresentação de B');
+reset role;
+select pg_temp.act_as('04');
+set local role authenticated;
+select is(pg_temp.val($$ select count(*)::text from app.before_send_traces $$), '0',
+  'quem só vê agentes não lê o rastro das conversas');
+select is(pg_temp.val($$ select count(*)::text from app.disclosure_template_pointers $$), '1',
+  'quem vê agentes lê a apresentação');
+reset role;
+select pg_temp.act_as('03');
+set local role authenticated;
+select is(pg_temp.val($$ select count(*)::text from app.disclosure_template_pointers $$), '0',
+  'quem só vê conversas não lê o ponteiro da apresentação');
+select is(pg_temp.val($$ select count(*)::text from app.disclosure_template_versions $$), '0',
+  'nem as versões');
+select is(pg_temp.code(format($$ select public.disclosure_text(%L) $$, pg_temp.a())), '42501',
+  'nem pela função');
 reset role;
 
 select is(pg_temp.code(format($$ delete from public.organizations where id = %L $$, pg_temp.a())),

@@ -19,11 +19,7 @@ import { describe, expect, it } from 'vitest'
 import {
   JANELA_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO,
   CODIGO_DO_TETO_DE_RESPOSTAS,
-  SILENCIO_DO_TETO_DE_RESPOSTAS_MINUTOS_MAXIMO,
-  SILENCIO_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO,
   TETO_DE_RESPOSTAS_PADRAO,
-  knobsDoTetoDeRespostas,
-  lerTetoDoAntiBan,
   tetoDeRespostasGate,
   type RespostasDaConversa,
 } from '@/lib/agent/guards/teto-de-respostas'
@@ -52,29 +48,6 @@ function veto(e: RespostasDaConversa) {
   if (r.pass) throw new Error('esperava veto e o gate passou')
   return r
 }
-
-describe('knobs: número inválido cai no padrão conservador', () => {
-  it('sem nada informado, vale o padrão (20 em 60 min)', () => {
-    expect(knobsDoTetoDeRespostas(null)).toEqual({
-      porConversa: TETO_DE_RESPOSTAS_PADRAO,
-      janelaMinutos: JANELA_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO,
-    })
-  })
-
-  it('zero e negativo não viram teto: caem no padrão', () => {
-    expect(knobsDoTetoDeRespostas({ porConversa: 0, janelaMinutos: -5 })).toEqual({
-      porConversa: TETO_DE_RESPOSTAS_PADRAO,
-      janelaMinutos: JANELA_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO,
-    })
-  })
-
-  it('fração é arredondada para baixo, sem virar zero', () => {
-    expect(knobsDoTetoDeRespostas({ porConversa: 3.9, janelaMinutos: 15 })).toEqual({
-      porConversa: 3,
-      janelaMinutos: 15,
-    })
-  })
-})
 
 describe('gate: três estados', () => {
   it('ausente (follow-up, template, resposta aprovada): no-op', () => {
@@ -126,46 +99,5 @@ describe('o veto diz QUANDO a conta volta a caber', () => {
   it('sem carimbo da mais antiga, o veto sai sem horário (não inventa um)', () => {
     const r = veto(estado({ naJanela: TETO_DE_RESPOSTAS_PADRAO, maisAntigaEm: null }))
     expect(r).not.toHaveProperty('nextAllowedAt')
-  })
-})
-
-describe('jsonb da organização: lido campo a campo', () => {
-  it('organização que nunca configurou lê o padrão, com silêncio de 60 min', () => {
-    expect(lerTetoDoAntiBan(null)).toEqual({
-      porConversa: TETO_DE_RESPOSTAS_PADRAO,
-      janelaMinutos: JANELA_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO,
-      silenciarMinutos: SILENCIO_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO,
-    })
-  })
-
-  it('a chave da organização manda sobre o padrão da instalação', () => {
-    expect(
-      lerTetoDoAntiBan(
-        { por_conversa: 5, janela_minutos: 30, silenciar_minutos: 15 },
-        { porConversa: 20, janelaMinutos: 60 },
-      ),
-    ).toEqual({ porConversa: 5, janelaMinutos: 30, silenciarMinutos: 15 })
-  })
-
-  it('jsonb torto cai no padrão campo a campo, e o silêncio acompanha a janela da organização', () => {
-    expect(lerTetoDoAntiBan({ por_conversa: 0, janela_minutos: 15 })).toEqual({
-      porConversa: TETO_DE_RESPOSTAS_PADRAO,
-      janelaMinutos: 15,
-      silenciarMinutos: 15,
-    })
-    expect(lerTetoDoAntiBan('lixo')).toEqual({
-      porConversa: TETO_DE_RESPOSTAS_PADRAO,
-      janelaMinutos: JANELA_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO,
-      silenciarMinutos: SILENCIO_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO,
-    })
-  })
-
-  it('silêncio nunca é negativo e nunca passa de 24 h (acima disso vira "para sempre")', () => {
-    expect(lerTetoDoAntiBan({ silenciar_minutos: -1 }).silenciarMinutos).toBe(
-      SILENCIO_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO,
-    )
-    expect(lerTetoDoAntiBan({ silenciar_minutos: 99_999 }).silenciarMinutos).toBe(
-      SILENCIO_DO_TETO_DE_RESPOSTAS_MINUTOS_MAXIMO,
-    )
   })
 })
