@@ -503,4 +503,48 @@ describe('conhecimento no turno (2.12e)', () => {
       expect.arrayContaining(['clinic_info', 'search_knowledge', 'read_source']),
     )
   })
+
+  it('o disjuntor trata a busca como leitura: a mesma pergunta de novo e de novo é barrada', async () => {
+    const turn = withKnowledge(
+      { knowledge_scope: 'all' },
+      {
+        search: { ok: true, results: [hit] },
+        scripts: [
+          async (use) => {
+            for (let i = 0; i < 5; i++) await use('search_knowledge', { query: 'preço' })
+          },
+        ],
+      },
+    )
+    await turn.run()
+    expect(
+      turn.results.some((r) => JSON.stringify(r).includes('circuit_breaker_no_progress')),
+    ).toBe(true)
+    expect(turn.deps.turnKnowledge.search).toHaveBeenCalledTimes(1)
+  })
+
+  it('escopo fora do vocabulário cai no mais fechado: nenhuma ferramenta, nenhum índice', async () => {
+    const turn = withKnowledge(
+      { knowledge_scope: 'tudo', knowledge_source_ids: [SOURCE_A], knowledge_mode: 'direct' },
+      { index: 'ÍNDICE' },
+    )
+    await turn.run()
+    expect(toolNames(turn)).toEqual(['clinic_info', 'handoff_to_human', 'send_message'])
+    expect(turn.deps.turnKnowledge.index).not.toHaveBeenCalled()
+  })
+
+  it.each([[Number.NaN], [null], [undefined]])(
+    'limiar %s volta ao padrão de 0,4 em vez de passar lixo à busca',
+    async (threshold) => {
+      const turn = withKnowledge(
+        { knowledge_scope: 'all', knowledge_threshold: threshold },
+        {
+          search: { ok: true, results: [] },
+          scripts: [async (use) => use('search_knowledge', { query: 'preço' })],
+        },
+      )
+      await turn.run()
+      expect(turn.deps.turnKnowledge.search.mock.calls[0]?.[0].threshold).toBe(0.4)
+    },
+  )
 })
