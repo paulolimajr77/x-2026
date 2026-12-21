@@ -44,9 +44,6 @@ export const PONTOS_SEM_CHAMADOR: readonly AiPoint[] = [
   'records_transcribe',
 ]
 
-/** Só o "Testar busca" usa o ponto; o turno do agente ainda não busca (some com a 2.12-busca). */
-export const PONTOS_SO_NO_TESTE: readonly AiPoint[] = ['kb_search']
-
 type Point = { role: AiRole; module: ModuleKey; specialist: 'embedding' | 'transcription' | null }
 
 const point = (

@@ -16,7 +16,7 @@ export const QUEM_LE = {
   '2.9': 'Telas de versões, comparar, publicar e voltar (já entregue)',
   '2.11a': 'Turno do agente: escolha do agente, janela, aviso, bolhas, atraso, ferramentas',
   '2.11b': 'Agendar pela IA: ferramentas que mexem em agenda, cobrança e cadastro',
-  '2.12b': 'Indexar e buscar materiais (o "Testar busca"; o turno ainda não busca)',
+  '2.12b': 'Indexar e buscar materiais (o "Testar busca")',
   '2.12-busca': 'Busca no conhecimento dentro do turno do agente',
   pendente: 'Ainda sem leitor: áudio e imagem no turno do agente',
   '2.13': 'Freios de segurança: passos, ações, tamanho da resposta, orçamento, limite de conversa',
@@ -28,7 +28,7 @@ export const QUEM_LE = {
 type Leitor = keyof typeof QUEM_LE
 
 /** Tarefas cuja leitura já está em produção. `'2.9'` = estrutura e ciclo de vida das versões. */
-export const PUBLICADAS: readonly Leitor[] = ['2.9', '2.11a', '2.12b', '2.2r']
+export const PUBLICADAS: readonly Leitor[] = ['2.9', '2.11a', '2.12b', '2.2r', '2.12-busca']
 
 const ciclo = ['2.9'] as const
 const turno = ['2.11a'] as const
@@ -85,7 +85,7 @@ export const LEITORES = {
   audio_transcription_enabled: semLeitor,
   reply_min_interval_ms: ritmo,
   reply_rest_ms: ritmo,
-  // Materiais: o turno ainda não busca (a 2.12b só indexa e atende o "Testar busca").
+  // Materiais: o turno busca e lê (`lib/agent/turn/knowledge.ts`, 2.12e).
   knowledge_scope: materiais,
   knowledge_source_ids: materiais,
   knowledge_mode: materiais,

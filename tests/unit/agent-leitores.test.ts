@@ -151,8 +151,8 @@ describe('varredura: tarefa publicada que diz ler a coluna lê de verdade', () =
     expect(colunasSemLeitor({ published_at: ['2.9'] }, PUBLICADAS, fontes)).toEqual([])
   })
 
-  it('o conserto do mapa: o turno ainda não busca no conhecimento nem pausa o limite', () => {
-    expect(PUBLICADAS).not.toContain('2.12-busca')
+  it('o mapa: o turno busca no conhecimento (2.12e) e ainda não pausa o limite', () => {
+    expect(PUBLICADAS).toContain('2.12-busca')
     expect(PUBLICADAS).not.toContain('2.13')
     for (const coluna of [
       'knowledge_source_ids',
@@ -170,8 +170,6 @@ describe('semEfeito: fonte única do "tem efeito" da tela', () => {
     'reply_cap_pause_minutes',
     'image_vision_enabled',
     'audio_transcription_enabled',
-    'knowledge_source_ids',
-    'knowledge_scope',
     'handoff_keywords',
     'handoff_legal_enabled',
     'handoff_sentiment_enabled',
@@ -189,7 +187,7 @@ describe('semEfeito: fonte única do "tem efeito" da tela', () => {
     'register_dependent',
   ] as const
 
-  it('as 20 colunas dos controles sem efeito são "em breve"', () => {
+  it('as 18 colunas que seguem sem efeito são "em breve"', () => {
     for (const coluna of OS_20) expect(semEfeito(coluna), coluna).toBe(true)
   })
 
@@ -202,14 +200,21 @@ describe('semEfeito: fonte única do "tem efeito" da tela', () => {
       'reply_rest_ms',
       'max_actions',
       'status',
+      'knowledge_scope',
+      'knowledge_source_ids',
+      'knowledge_mode',
+      'knowledge_threshold',
     ] as const)
       expect(semEfeito(coluna), coluna).toBe(false)
   })
 
   it('quando a tarefa dona publica, o controle liga sozinho (leitor passa a estar em PUBLICADAS)', () => {
-    expect(semEfeito('knowledge_scope')).toBe(true)
+    expect(semEfeito('knowledge_scope')).toBe(false)
+    expect(semEfeito('reply_cap_pause_minutes')).toBe(true)
     expect(
-      LEITORES.knowledge_scope.some((l) => ([...PUBLICADAS, '2.12-busca'] as string[]).includes(l)),
+      LEITORES.reply_cap_pause_minutes.some((l) =>
+        ([...PUBLICADAS, '2.13'] as string[]).includes(l),
+      ),
     ).toBe(true)
   })
 })

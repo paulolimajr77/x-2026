@@ -61,9 +61,8 @@ it('grupo misto: o ponto vivo continua com a escolha; o resto espera', () => {
   expect(screen.getByTestId('ai-point-agent_turn').textContent).not.toContain('group.soon')
 })
 
-it('kb_search segue com a escolha e avisa que só roda no "Testar busca"', () => {
+it('kb_search segue com a escolha e já não avisa "só no Testar busca" (o turno busca)', () => {
   mount('memory', [use('kb_index'), use('kb_search')])
   expect(screen.getAllByTestId('ai-point-key')).toHaveLength(2)
-  expect(screen.getByTestId('ai-point-kb_search').textContent).toContain('group.onlyTest')
-  expect(screen.getByTestId('ai-point-kb_index').textContent).not.toContain('group.onlyTest')
+  expect(screen.getByTestId('ai-point-kb_search').textContent).not.toContain('group.onlyTest')
 })

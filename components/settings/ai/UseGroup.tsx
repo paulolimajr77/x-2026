@@ -15,7 +15,6 @@ import { HelpTip } from '@/components/ui/help-tip'
 import {
   POINTS,
   PONTOS_SEM_CHAMADOR,
-  PONTOS_SO_NO_TESTE,
   providerServes,
   type AiPoint,
   type AiRole,
@@ -205,9 +204,6 @@ export function UseGroup({
                   <div>
                     <h3 className="font-semibold">{name}</h3>
                     <p className="text-xs text-muted-foreground">{t(`pointHints.${use.point}`)}</p>
-                    {PONTOS_SO_NO_TESTE.includes(use.point) ? (
-                      <p className="text-xs text-muted-foreground">{t('group.onlyTest')}</p>
-                    ) : null}
                   </div>
                   {soon(use.point) ? (
                     <p className="flex items-center gap-2 text-muted-foreground desk:col-span-2">
