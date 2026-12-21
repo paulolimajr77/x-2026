@@ -109,7 +109,7 @@ const fontesReais = (): Fontes => {
 const camel = (nome: string) => nome.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase())
 
 /** Colunas que alguma tarefa publicada (fora o ciclo de vida) diz ler e nenhum arquivo do motor lê. */
-export function colunasSemLeitor(
+function colunasSemLeitor(
   mapa: Record<string, readonly string[]>,
   publicadas: readonly string[],
   fontes: Fontes,

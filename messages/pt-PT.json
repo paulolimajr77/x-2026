@@ -4262,7 +4262,11 @@
         "other": "Depois da quota, esta utilização fica sem modelo. Escolha um modelo especialista."
       },
       "origin": "Origem",
-      "keyAndModel": "Chave e modelo"
+      "keyAndModel": "Chave e modelo",
+      "soon": "Em breve",
+      "allSoon": "Ainda não está ativo: nenhum destes usos existe no sistema por enquanto.",
+      "soonHelp": "Este uso da IA ainda não existe no sistema. Quando existir, o modelo dele é escolhido aqui; por enquanto não há o que escolher.",
+      "onlyTest": "Hoje só o “Testar busca” usa este ponto: o atendimento ainda não busca no conhecimento."
     },
     "included": {
       "title": "IA incluída no plano",

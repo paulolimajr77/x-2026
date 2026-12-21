@@ -26,6 +26,27 @@ export const AI_POINTS = [
 
 export type AiPoint = (typeof AI_POINTS)[number]
 
+/**
+ * Pontos que nenhum código chama ainda (varredura de 16/12, ORDENS 5): a tela os mostra "Em breve" e
+ * sem escolha de modelo. A tarefa que passa a chamar o ponto o tira daqui; `tests/unit/ai-points.test.ts`
+ * obriga.
+ */
+export const PONTOS_SEM_CHAMADOR: readonly AiPoint[] = [
+  'audio_transcribe',
+  'image_describe',
+  'followup_turn',
+  'conversation_classify',
+  'memory_summarize',
+  'improve_judge',
+  'improve_distill',
+  'assistant',
+  'records_draft',
+  'records_transcribe',
+]
+
+/** Só o "Testar busca" usa o ponto; o turno do agente ainda não busca (some com a 2.12-busca). */
+export const PONTOS_SO_NO_TESTE: readonly AiPoint[] = ['kb_search']
+
 type Point = { role: AiRole; module: ModuleKey; specialist: 'embedding' | 'transcription' | null }
 
 const point = (

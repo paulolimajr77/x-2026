@@ -11,7 +11,15 @@ import { Card, CardContent } from '@/components/ui/card'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import type { AiActionResult } from '@/lib/ai/catalog'
 import type { OriginLabel } from '@/lib/ai/choice'
-import { POINTS, providerServes, type AiPoint, type AiRole } from '@/lib/ai/points'
+import { HelpTip } from '@/components/ui/help-tip'
+import {
+  POINTS,
+  PONTOS_SEM_CHAMADOR,
+  PONTOS_SO_NO_TESTE,
+  providerServes,
+  type AiPoint,
+  type AiRole,
+} from '@/lib/ai/points'
 import { ModelPicker } from './ModelPicker'
 import type { Choice, CredentialOption, UseView } from './view'
 
@@ -71,9 +79,14 @@ export function UseGroup({
   const [pending, startTransition] = useTransition()
 
   const list = (items: string[]) => new Intl.ListFormat(locale).format(items)
-  const on = uses.filter((u) => u.moduleOn)
+  // Ponto que nenhum código chama ainda fica "Em breve": não entra na conta do que está em uso.
+  const soon = (point: AiPoint) => PONTOS_SEM_CHAMADOR.includes(point)
+  const allSoon = uses.every((u) => soon(u.point))
+  const on = uses.filter((u) => u.moduleOn && !soon(u.point))
   const offModules = [
-    ...new Set(uses.filter((u) => !u.moduleOn).map((u) => POINTS[u.point].module)),
+    ...new Set(
+      uses.filter((u) => !u.moduleOn && !soon(u.point)).map((u) => POINTS[u.point].module),
+    ),
   ]
   const moduleNames = (keys: string[]) =>
     new Intl.ListFormat(locale, { type: 'disjunction' }).format(
@@ -129,7 +142,12 @@ export function UseGroup({
           <h2 className="text-[1.1em] font-semibold">{t(`roles.${role}.title`)}</h2>
           <p className="text-xs text-muted-foreground">{t(`roles.${role}.hint`)}</p>
         </div>
-        {on.length === 0 ? (
+        {allSoon ? (
+          <p className="flex items-center gap-2 text-muted-foreground">
+            <Badge variant="neutral">{t('group.soon')}</Badge>
+            {t('group.allSoon')}
+          </p>
+        ) : on.length === 0 ? (
           <p className="flex items-center gap-2 text-muted-foreground">
             <LockIcon aria-hidden="true" className="size-4 flex-none" />
             {t('group.moduleOff', { module: moduleNames(offModules) })}
@@ -187,8 +205,16 @@ export function UseGroup({
                   <div>
                     <h3 className="font-semibold">{name}</h3>
                     <p className="text-xs text-muted-foreground">{t(`pointHints.${use.point}`)}</p>
+                    {PONTOS_SO_NO_TESTE.includes(use.point) ? (
+                      <p className="text-xs text-muted-foreground">{t('group.onlyTest')}</p>
+                    ) : null}
                   </div>
-                  {use.moduleOn ? (
+                  {soon(use.point) ? (
+                    <p className="flex items-center gap-2 text-muted-foreground desk:col-span-2">
+                      <Badge variant="neutral">{t('group.soon')}</Badge>
+                      <HelpTip label={name}>{t('group.soonHelp')}</HelpTip>
+                    </p>
+                  ) : use.moduleOn ? (
                     <>
                       <div className="flex min-w-0 flex-col items-start gap-1.5">
                         <span className="text-xs font-bold text-muted-foreground uppercase">
