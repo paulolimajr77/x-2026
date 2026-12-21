@@ -191,6 +191,7 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     setAgentPriority: (o) => agents.setAgentPriority(o, ID, 100),
     setAgentClinicKey: (o) => agents.setAgentClinicKey(o, ID, 'charge_on_booking', true),
     setDisclosureText: (o) => agents.setDisclosureText(o, 'Sou a assistente virtual da clínica.'),
+    setPromiseLimits: (o) => agents.setPromiseLimits(o, 10, 5000),
   },
   'lib/knowledge/actions.ts': {
     loadKnowledge: (o) => knowledge.loadKnowledge(o, false),

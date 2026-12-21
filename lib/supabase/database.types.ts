@@ -5048,7 +5048,7 @@ export type Database = {
         Returns: undefined
       }
       set_promise_limits: {
-        Args: { p_max_discount_percent: number; p_min_price_cents: number; p_org: string }
+        Args: { p_max_discount_percent: number; p_min_price_cents?: number; p_org: string }
         Returns: undefined
       }
       set_service_settings: {

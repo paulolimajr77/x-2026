@@ -135,7 +135,7 @@ grant execute on function public.promise_limits(uuid) to authenticated;
 -- O administrador troca os limites (versão nova; o ponteiro vence o último). Só o portão de
 -- publicar o agente: o que a IA pode citar ao paciente é decisão de quem publica.
 create function public.set_promise_limits(
-  p_org uuid, p_max_discount_percent integer, p_min_price_cents bigint)
+  p_org uuid, p_max_discount_percent integer, p_min_price_cents bigint default null)
 returns void
 language plpgsql
 security definer

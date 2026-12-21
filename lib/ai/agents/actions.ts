@@ -231,6 +231,38 @@ export async function setDisclosureText(renderedOrgId: string, text: string) {
 }
 
 /**
+ * O que a IA pode citar ao paciente (2.13): desconto máximo em % e menor preço em centavos (nulo =
+ * sem piso). Só quem publica agentes; cada troca cria uma versão nova e o banco confere de novo.
+ */
+export async function setPromiseLimits(
+  renderedOrgId: string,
+  maxDiscountPercent: number,
+  minPriceCents: number | null,
+) {
+  const input = z
+    .object({
+      percent: z
+        .int('promiseLimitsInvalid')
+        .min(0, 'promiseLimitsInvalid')
+        .max(100, 'promiseLimitsInvalid'),
+      minCents: z
+        .int('promiseLimitsInvalid')
+        .min(0, 'promiseLimitsInvalid')
+        .max(100_000_000, 'promiseLimitsInvalid')
+        .nullable(),
+    })
+    .safeParse({ percent: maxDiscountPercent, minCents: minPriceCents })
+  return asClinic(renderedOrgId, 'ai_channels.agents_publish', input, async (data, db, orgId) => {
+    const { error } = await db.rpc('set_promise_limits', {
+      p_org: orgId,
+      p_max_discount_percent: data.percent,
+      p_min_price_cents: data.minCents ?? undefined,
+    })
+    return finish(error, orgId)
+  })
+}
+
+/**
  * Chaves da clínica (lei 5: dinheiro só com a chave do administrador). Só quem é administrador
  * e pode publicar liga; o banco confere de novo e registra quem e quando.
  */
