@@ -1,5 +1,5 @@
 'use client'
-import { MessageCircle, Power, RefreshCw, Sparkles, TriangleAlert } from 'lucide-react'
+import { MessageCircle, Power, RefreshCw, TriangleAlert } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useEffect, useId, useState, useTransition } from 'react'
@@ -38,7 +38,6 @@ export type ChannelView = {
   phone: string | null
   changedAt: string | null
   changedDay: string | null
-  testMode: boolean
   /** 463 ou 475 enquanto a restrição do WhatsApp vale; o status continua "conectado". */
   restricted: string | null
   hold: ChannelHold | null
@@ -340,12 +339,6 @@ export function ChannelCard({
 
         {off || failed ? null : (
           <>
-            {channel.testMode ? (
-              <Alert variant="ai" role="note">
-                <Sparkles aria-hidden="true" />
-                <p className="font-bold">{t('testMode')}</p>
-              </Alert>
-            ) : null}
             <div className="w-full">
               <ProtectionSummary
                 stored={channel.protection}

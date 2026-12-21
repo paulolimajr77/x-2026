@@ -4441,7 +4441,6 @@
     "type": "WhatsApp por código QR",
     "save": "Salvar",
     "paused": "Pausado",
-    "testMode": "IA em modo de teste",
     "changedAt": "Última mudança: {at}",
     "empty": {
       "title": "Nenhum canal conectado",
@@ -4555,7 +4554,6 @@
       "title": "WhatsApp conectado",
       "hint": "Já pode receber mensagens neste número.",
       "channel": "Canal <b>{name}</b>",
-      "testMode": "A IA começa em <b>modo de teste</b>: só responde aos números que autorizar.",
       "done": "Concluir"
     },
     "protection": {
