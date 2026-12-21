@@ -3,6 +3,12 @@ import { tool, type ToolSet } from '@/lib/ai/turn-tool'
 import { z } from 'zod'
 import { addDaysISO } from '@/lib/agenda/view'
 import { levelOfTools } from '@/lib/ai/agents/tools'
+import {
+  BEFORE_SEND_CHAIN_VERSION,
+  evaluateBeforeSend,
+  VETOS_IRREVOGAVEIS,
+} from '@/lib/agent/guards/before-send'
+import { buildGateContext, sendGateRawSchema } from '@/lib/agent/guards/gate-context'
 import { effectiveHolidays } from '@/lib/clinic/holidays'
 import type { CountryCode } from '@/lib/country'
 import { todayIn } from '@/lib/dates'
@@ -39,9 +45,17 @@ export type TurnState = {
   attempts: number
   /** O que a busca e a leitura de materiais devolveram ao modelo neste turno. */
   citations: Citation[]
+  /** Veto irrevogável da cadeia antes de enviar (opt-out, teto, robô do outro lado): o turno cala. */
+  vetoStop: string | null
+  /** Motivo da passagem a uma pessoa pedida pelo motor (o mesmo veto duas vezes); nulo = pedida pelo modelo. */
+  handoffCode: string | null
 }
 
-export type Outcome = { ok: boolean; error?: { code: string }; [key: string]: unknown }
+export type Outcome = {
+  ok: boolean
+  error?: { code: string; message?: string }
+  [key: string]: unknown
+}
 export type Run = (name: string, action: () => Promise<Outcome>) => Promise<Outcome>
 const refuse = (code: string) => ({ ok: false, error: { code } })
 
@@ -95,7 +109,10 @@ export function turnTools(input: {
     broken: false,
     attempts: 0,
     citations: [],
+    vetoStop: null,
+    handoffCode: null,
   }
+  const vetoCounts: Record<string, number> = {}
   const trava = criarTravaDeDuplicata()
   trava.semear(input.recentReplies)
 
@@ -115,13 +132,77 @@ export function turnTools(input: {
     return next
   }
 
-  async function send(raw: string) {
-    if (state.stopped || state.handoff) return refuse('turn_closed')
+  /** Roda a cadeia antes de enviar sobre o que o banco diz AGORA; qualquer falha recusa o envio. */
+  async function runGates(text: string, attempt: number) {
+    let result: ReturnType<typeof evaluateBeforeSend>
+    try {
+      const raw = sendGateRawSchema.parse(await deps.sendGateContext(jobId))
+      const config = {
+        replyCapCount: agent.config.reply_cap_count,
+        replyCapMinutes: agent.config.reply_cap_minutes,
+      }
+      result = evaluateBeforeSend(buildGateContext(raw, { now: deps.now(), body: text, config }))
+    } catch {
+      return {
+        ok: false as const,
+        code: 'gate_unavailable',
+        message: 'Não foi possível conferir a mensagem agora. Encerre o turno sem enviar.',
+      }
+    }
+    // O rastro nunca decide: falhar ao gravá-lo não solta nem segura a mensagem.
+    await deps
+      .recordGateTrace(
+        jobId,
+        attempt,
+        BEFORE_SEND_CHAIN_VERSION,
+        result.trace,
+        result.status === 'vetoed' ? text : null,
+      )
+      .catch(() => console.warn('rastro das travas não gravado', { jobId }))
+    if (result.status === 'ok') return { ok: true as const, body: result.body }
+    return { ok: false as const, code: result.code, message: result.message }
+  }
+
+  /** O que cada veto faz além de recusar: calar o turno, pausar a IA, avisar a equipe ou passar a uma pessoa. */
+  async function afterVeto(code: string) {
+    if (VETOS_IRREVOGAVEIS.has(code)) {
+      state.vetoStop = code
+      if (code === 'teto_de_respostas' || code === 'interlocutor_automatico') {
+        try {
+          if (await deps.pauseForReplyCap(jobId, agent.config.reply_cap_pause_minutes)) {
+            await deps.noticeVeto(input.organizationId, {
+              kind: code,
+              minutes: agent.config.reply_cap_pause_minutes,
+            })
+          }
+        } catch {
+          console.warn('pausa pelo veto não concluída', { jobId })
+        }
+      }
+      return
+    }
+    vetoCounts[code] = (vetoCounts[code] ?? 0) + 1
+    // O mesmo veto duas vezes no turno: o modelo não consegue; uma pessoa assume (spec §10.5).
+    if (vetoCounts[code] >= 2) {
+      await deps.requestHandoff(jobId, `veto:${code}`.slice(0, 200))
+      state.handoff = true
+      state.handoffCode = `veto_${code}`.slice(0, 60)
+    }
+  }
+
+  async function send(raw: string, attempt: number) {
+    if (state.stopped || state.handoff || state.vetoStop) return refuse('turn_closed')
     if (state.sends.length >= agent.config.max_actions) return refuse('max_actions')
-    const text = formatarParaWhatsApp(raw)
-    if (semConteudoVisivel(text)) return refuse('empty_text')
-    if (text.length > agent.config.max_reply_chars) return refuse('reply_too_long')
-    if (trava.checar(text)) return refuse('duplicate_reply')
+    const candidate = formatarParaWhatsApp(raw)
+    if (semConteudoVisivel(candidate)) return refuse('empty_text')
+    if (candidate.length > agent.config.max_reply_chars) return refuse('reply_too_long')
+    if (trava.checar(candidate)) return refuse('duplicate_reply')
+    const gated = await runGates(candidate, attempt)
+    if (!gated.ok) {
+      await afterVeto(gated.code)
+      return { ok: false, error: { code: gated.code, message: gated.message } }
+    }
+    const text = gated.body
     const index = state.sends.length
     const queued = await deps.queueReply(jobId, text, index)
     if (!queued.ok) {
@@ -139,7 +220,8 @@ export function turnTools(input: {
       inputSchema: z.object({ text: z.string() }),
       execute: ({ text }) => {
         state.attempts += 1
-        return run('send_message', () => send(String(text ?? '')))
+        const attempt = state.attempts
+        return run('send_message', () => send(String(text ?? ''), attempt))
       },
     }),
     handoff_to_human: tool({

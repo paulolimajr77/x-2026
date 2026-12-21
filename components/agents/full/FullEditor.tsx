@@ -15,6 +15,7 @@ import { useSaveDraft } from '../use-save-draft'
 import { AfterBookingSection } from './AfterBookingSection'
 import { sectionId } from './parts'
 import { HandoffSection } from './HandoffSection'
+import { DisclosureCard } from './DisclosureCard'
 import { SafetySection } from './SafetySection'
 import { MaterialsSection, StyleSection } from './StyleSection'
 import { ToolsSection } from './ToolsSection'
@@ -49,6 +50,7 @@ export function FullEditor({
   timezone,
   credentials,
   sources,
+  disclosureText,
 }: {
   agent: AgentDetail
   values: EditorValues
@@ -62,6 +64,7 @@ export function FullEditor({
   timezone: string
   credentials: CredentialOption[]
   sources: { id: string; name: string }[]
+  disclosureText: string
 }) {
   const t = useTranslations('agents.full')
   const te = useTranslations('agents.editor')
@@ -129,7 +132,9 @@ export function FullEditor({
         dirty={changed}
         timezone={timezone}
       />
-      <SafetySection {...props} />
+      <SafetySection {...props}>
+        <DisclosureCard text={disclosureText} canEdit={canKeys} />
+      </SafetySection>
       {error ? <Alert variant="danger">{error}</Alert> : null}
       {canEdit ? (
         <div className="flex flex-wrap justify-end gap-2.5 max-tab:*:flex-1">

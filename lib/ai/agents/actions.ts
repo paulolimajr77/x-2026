@@ -216,6 +216,20 @@ export async function setAgentPriority(renderedOrgId: string, agentId: string, p
   })
 }
 
+/** Texto de apresentação da IA (2.13): vale para toda a clínica; cada gravação cria uma versão. */
+export async function setDisclosureText(renderedOrgId: string, text: string) {
+  const input = z
+    .string('generic')
+    .trim()
+    .min(10, 'disclosureSize')
+    .max(500, 'disclosureSize')
+    .safeParse(text)
+  return asClinic(renderedOrgId, 'ai_channels.agents_publish', input, async (value, db, orgId) => {
+    const { error } = await db.rpc('set_disclosure_text', { p_org: orgId, p_text: value })
+    return finish(error, orgId)
+  })
+}
+
 /**
  * Chaves da clínica (lei 5: dinheiro só com a chave do administrador). Só quem é administrador
  * e pode publicar liga; o banco confere de novo e registra quem e quando.

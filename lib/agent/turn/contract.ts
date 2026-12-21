@@ -1,5 +1,7 @@
 // Contrato do turno do agente (2.11a): o que o banco devolve e o que o handler precisa. Só tipos.
 import type { TurnSnapshot } from '@/lib/agent/eligibility'
+import type { GateTraceEntry } from '@/lib/agent/guards/before-send'
+import type { SendGateRaw } from '@/lib/agent/guards/gate-context'
 import type { CallRequest, CallResult } from '@/lib/ai/call'
 import type { KnowledgeMode, KnowledgeScope } from '@/lib/knowledge/mode'
 import type { ReadSourceResult } from '@/lib/knowledge/read'
@@ -31,6 +33,8 @@ export type AgentCandidate = {
       after_hours_notice?: string
     }
     max_steps: number
+    /** Teto de tokens (entrada + saída) do turno (2.13). */
+    token_budget: number
     max_actions: number
     max_reply_chars: number
     cost_budget_micros: number
@@ -153,6 +157,23 @@ export type TurnDeps = {
   /** `key` troca a chave de idempotência (padrão: job + índice). */
   queueReply(jobId: number, text: string, index: number, key?: string): Promise<QueueReplyResult>
   requestHandoff(jobId: number, reason: string): Promise<void>
+  /** O que as travas leem no instante do envio (2.13); falha lança e o envio é recusado. */
+  sendGateContext(jobId: number): Promise<SendGateRaw>
+  /** Grava o rastro da tentativa; veto abre a linha "a IA não enviou" no fio. */
+  recordGateTrace(
+    jobId: number,
+    attempt: number,
+    chainVersion: number,
+    entries: GateTraceEntry[],
+    blockedText: string | null,
+  ): Promise<void>
+  /** Pausa a IA por `minutes`; falso quando já estava pausada (o aviso sai uma vez só). */
+  pauseForReplyCap(jobId: number, minutes: number): Promise<boolean>
+  /** Avisa os administradores da clínica de um veto que cala a conversa. */
+  noticeVeto(
+    organizationId: string,
+    veto: { kind: 'teto_de_respostas' | 'interlocutor_automatico'; minutes: number },
+  ): Promise<void>
   clinicInfo(jobId: number): Promise<ClinicInfo>
   /** lib/ai/call.ts › callModel, já com o banco do worker. */
   callModel(request: CallRequest): Promise<CallResult>

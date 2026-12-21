@@ -6,7 +6,14 @@ import { ageInYears } from '@/lib/patients/record'
 import { pickFocus } from './merge'
 import { withMemberNames } from '@/lib/team/member-name'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
-import { INBOX_PAGE, type InboxCounts, type InboxQuery, type InboxRow } from './types'
+import {
+  INBOX_PAGE,
+  vetoDetailOf,
+  type InboxCounts,
+  type InboxQuery,
+  type InboxRow,
+  type ThreadMessage,
+} from './types'
 
 function check<T>(res: { data: T | null; error: { message: string } | null }, what: string): T {
   if (res.error) throw new Error(`Conversas: falha ao ler ${what}: ${res.error.message}`)
@@ -84,7 +91,7 @@ export async function loadThread(
   conversationId: string,
   before: string | null = null,
 ) {
-  return check(
+  const rows = check(
     await db.rpc('inbox_thread', {
       p_org: orgId,
       p_conversation_id: conversationId,
@@ -93,6 +100,7 @@ export async function loadThread(
     }),
     'a conversa',
   )
+  return rows.map((r): ThreadMessage => ({ ...r, event_detail: vetoDetailOf(r.event_detail) }))
 }
 
 export async function loadConversation(

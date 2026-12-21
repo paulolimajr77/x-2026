@@ -6,8 +6,10 @@ import { createWahaAdapter } from '@/lib/channels/adapters/waha'
 import { createChannelDb } from '@/lib/channels/db'
 import { getAdapter, registerAdapter } from '@/lib/channels/registry'
 import { decryptSecret } from '@/lib/crypto/aes-gcm'
+import { sendGateRawSchema } from '@/lib/agent/guards/gate-context'
 import type { ClinicInfo, TurnContext, TurnDeps } from '@/lib/agent/turn/contract'
 import { callModel } from '@/lib/ai/call'
+import { notifyVeto } from '@/lib/ai/notify'
 import { embedTexts } from '@/lib/ai/embed'
 import { resolveFamily } from '@/lib/knowledge/embedding-key'
 import { buildKnowledgeIndex } from '@/lib/knowledge/index'
@@ -154,6 +156,34 @@ export function createWorkerDeps(): SendMessageDeps &
 
     async requestHandoff(jobId, reason) {
       check(await client.rpc('agent_request_handoff', { p_job_id: jobId, p_reason: reason }))
+    },
+
+    async sendGateContext(jobId) {
+      const data = check(await client.rpc('agent_send_gate_context', { p_job_id: jobId }))
+      return sendGateRawSchema.parse(data)
+    },
+
+    async recordGateTrace(jobId, attempt, chainVersion, entries, blockedText) {
+      check(
+        await client.rpc('agent_record_gate_trace', {
+          p_job_id: jobId,
+          p_attempt: attempt,
+          p_chain_version: chainVersion,
+          p_entries: entries.map((entry) => ({ ...entry })),
+          p_blocked_text: blockedText ?? undefined,
+        }),
+      )
+    },
+
+    async pauseForReplyCap(jobId, minutes) {
+      const paused = check(
+        await client.rpc('agent_pause_for_reply_cap', { p_job_id: jobId, p_minutes: minutes }),
+      )
+      return paused === true
+    },
+
+    async noticeVeto(organizationId, veto) {
+      await notifyVeto(client, organizationId, veto)
     },
 
     async clinicInfo(jobId) {

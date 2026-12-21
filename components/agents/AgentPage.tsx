@@ -53,6 +53,7 @@ export function AgentPage({
   canKeys,
   credentials,
   sources,
+  disclosureText,
 }: {
   agent: AgentDetail
   timezone: string
@@ -62,6 +63,8 @@ export function AgentPage({
   canKeys: boolean
   credentials: CredentialOption[]
   sources: { id: string; name: string }[]
+  /** Texto de apresentação da IA, da clínica (2.13). */
+  disclosureText: string
 }) {
   const t = useTranslations('agents')
   const locale = useLocale()
@@ -202,6 +205,7 @@ export function AgentPage({
               timezone={timezone}
               credentials={credentials}
               sources={sources}
+              disclosureText={disclosureText}
             />
           ) : (
             <SimpleEditor

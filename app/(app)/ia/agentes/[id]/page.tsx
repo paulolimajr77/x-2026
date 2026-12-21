@@ -19,14 +19,18 @@ export default async function AgentDetailPage({ params }: { params: Promise<{ id
   if (!grants.has('ai_channels.agents_view') || !moduleOn) notFound()
 
   const db = await createSupabaseServerClient()
-  const [agent, isAdmin, credentials, catalog, materials] = await Promise.all([
+  const [agent, isAdmin, credentials, catalog, materials, disclosure] = await Promise.all([
     readAgent(db, org.id, id),
     isClinicAdmin(db, org.id),
     db.rpc('ai_selectable_credentials', { p_org: org.id }),
     db.rpc('ai_catalog_list'),
     readKnowledge(db, org, false),
+    db.rpc('disclosure_text', { p_org: org.id }),
   ])
   if (!agent) notFound()
+  if (disclosure.error) {
+    throw new Error(`Agente: falha ao ler a apresentação: ${disclosure.error.message}`)
+  }
   if (credentials.error || catalog.error) {
     throw new Error(
       `Agente: falha ao ler as chaves: ${(credentials.error ?? catalog.error)?.message}`,
@@ -51,6 +55,7 @@ export default async function AgentDetailPage({ params }: { params: Promise<{ id
             enabled: c.enabled,
             catalog: catalogs[c.provider],
           }))}
+          disclosureText={disclosure.data ?? ''}
           sources={materials.rows
             .filter((m) => m.status === 'ready')
             .map((m) => ({ id: m.id, name: m.name }))}

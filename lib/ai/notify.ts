@@ -3,9 +3,11 @@ import 'server-only'
 import { sendEmail } from '@/lib/email/send'
 import {
   aiBudgetEmail,
+  aiAutomaticInterlocutorEmail,
   aiFallbackEmail,
   aiNoCreditEmail,
   aiPlatformDryEmail,
+  aiReplyCapEmail,
   type EmailLocale,
   type Rendered,
 } from '@/lib/email/templates'
@@ -77,6 +79,19 @@ export function notifyNoCredit(
 ) {
   return mailAdmins(db, orgId, send, (locale, clinicName) =>
     aiNoCreditEmail({ locale, clinicName, ...dry }),
+  )
+}
+
+/** A IA foi pausada pelo teto de respostas ou por um robô do outro lado (2.13). */
+export function notifyVeto(
+  db: AppSupabaseClient,
+  orgId: string,
+  veto: { kind: 'teto_de_respostas' | 'interlocutor_automatico'; minutes: number },
+  send = sendEmail,
+) {
+  const render = veto.kind === 'teto_de_respostas' ? aiReplyCapEmail : aiAutomaticInterlocutorEmail
+  return mailAdmins(db, orgId, send, (locale, clinicName) =>
+    render({ locale, clinicName, minutes: veto.minutes }),
   )
 }
 

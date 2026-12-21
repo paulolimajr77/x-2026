@@ -1360,8 +1360,10 @@ export type Database = {
       conversation_events: {
         Row: {
           actor_user_id: string | null
+          blocked_text: string | null
           conversation_id: string
           created_at: string
+          gate: string | null
           id: string
           kind: string
           organization_id: string
@@ -1370,8 +1372,10 @@ export type Database = {
         ComputedFields: never
         Insert: {
           actor_user_id?: string | null
+          blocked_text?: string | null
           conversation_id: string
           created_at?: string
+          gate?: string | null
           id?: string
           kind: string
           organization_id: string
@@ -1379,8 +1383,10 @@ export type Database = {
         }
         Update: {
           actor_user_id?: string | null
+          blocked_text?: string | null
           conversation_id?: string
           created_at?: string
+          gate?: string | null
           id?: string
           kind?: string
           organization_id?: string
@@ -3319,11 +3325,23 @@ export type Database = {
         }[]
       }
       agent_clinic_info: { Args: { p_job_id: number }; Returns: Json }
+      agent_pause_for_reply_cap: { Args: { p_job_id: number; p_minutes: number }; Returns: boolean }
       agent_queue_reply: {
         Args: { p_bubble_index: number; p_job_id: number; p_key?: string; p_text: string }
         Returns: Json
       }
+      agent_record_gate_trace: {
+        Args: {
+          p_attempt: number
+          p_blocked_text?: string
+          p_chain_version: number
+          p_entries: Json
+          p_job_id: number
+        }
+        Returns: undefined
+      }
       agent_request_handoff: { Args: { p_job_id: number; p_reason: string }; Returns: undefined }
+      agent_send_gate_context: { Args: { p_job_id: number }; Returns: Json }
       agent_turn_begin: {
         Args: {
           p_agent_id?: string
@@ -3746,6 +3764,7 @@ export type Database = {
         Returns: boolean
       }
       delete_role: { Args: { p_org: string; p_role_id: string }; Returns: undefined }
+      disclosure_text: { Args: { p_org: string }; Returns: string }
       disconnect_channel: { Args: { p_channel_id: string; p_org: string }; Returns: undefined }
       duplicate_ai_agent: {
         Args: { p_agent: string; p_name: string; p_org: string }
@@ -3930,6 +3949,7 @@ export type Database = {
           created_at: string
           direction: string
           error_code: string
+          event_detail: Json
           event_kind: string
           id: string
           media_kind: string
@@ -5016,6 +5036,7 @@ export type Database = {
         Args: { p_conversation_id: string; p_org: string; p_patient_id: string }
         Returns: undefined
       }
+      set_disclosure_text: { Args: { p_org: string; p_text: string }; Returns: undefined }
       set_entry_reopen_days: { Args: { p_days: number; p_org: string }; Returns: undefined }
       set_my_membership_prefs: {
         Args: { p_agenda_color: string; p_agenda_default_view: string; p_org: string }

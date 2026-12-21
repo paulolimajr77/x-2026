@@ -54,6 +54,7 @@ const message = (n: number, status = 'sent'): ThreadMessage => ({
   error_code: '',
   created_at: at(n),
   event_kind: '',
+  event_detail: null,
   target_name: '',
 })
 
