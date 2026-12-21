@@ -221,10 +221,10 @@ export async function setDisclosureText(renderedOrgId: string, text: string) {
   const input = z
     .string('generic')
     .trim()
-    .min(1, 'disclosureSize')
+    .min(10, 'disclosureSize')
     .max(500, 'disclosureSize')
     .safeParse(text)
-  return asClinic(renderedOrgId, 'ai_channels.agents_edit', input, async (value, db, orgId) => {
+  return asClinic(renderedOrgId, 'ai_channels.agents_publish', input, async (value, db, orgId) => {
     const { error } = await db.rpc('set_disclosure_text', { p_org: orgId, p_text: value })
     return finish(error, orgId)
   })

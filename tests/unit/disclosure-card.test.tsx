@@ -79,5 +79,5 @@ it('mostra o erro da ação', async () => {
     b.textContent?.includes('Guardar apresentação'),
   ) as HTMLButtonElement
   await act(async () => save.click())
-  expect(el.textContent).toContain('entre 1 e 500')
+  expect(el.textContent).toContain('entre 10 e 500')
 })

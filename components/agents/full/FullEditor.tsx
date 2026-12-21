@@ -133,7 +133,7 @@ export function FullEditor({
         timezone={timezone}
       />
       <SafetySection {...props}>
-        <DisclosureCard text={disclosureText} canEdit={canEdit} />
+        <DisclosureCard text={disclosureText} canEdit={canKeys} />
       </SafetySection>
       {error ? <Alert variant="danger">{error}</Alert> : null}
       {canEdit ? (

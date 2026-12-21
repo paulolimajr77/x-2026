@@ -5113,7 +5113,7 @@
       "generic": "Não foi possível concluir agora. Tente de novo.",
       "invalidName": "Dê um nome ao agente, com até 120 caracteres.",
       "nameTaken": "Já existe um agente com este nome.",
-      "disclosureSize": "A apresentação tem de ter entre 1 e 500 caracteres.",
+      "disclosureSize": "A apresentação tem de ter entre 10 e 500 caracteres.",
       "invalidDisplayName": "Escreva o nome com que se apresenta, com até 60 caracteres.",
       "promptSize": "As instruções têm de ter entre 10 e 8 000 caracteres.",
       "noteTooLong": "A nota vai até 200 caracteres.",
@@ -5612,7 +5612,7 @@
         "disclosure": "Apresentação como assistente virtual",
         "disclosureText": "Texto de apresentação",
         "disclosureHelp": "O que a IA escreve antes da primeira resposta a cada contato, para ele saber que fala com uma assistente virtual (exigência de transparência). Vale para todos os agentes da clínica e não se repete nas mensagens seguintes.",
-        "disclosureHint": "De 1 a 500 caracteres. Cada alteração guarda uma versão nova.",
+        "disclosureHint": "De 10 a 500 caracteres. Só o administrador altera. Cada alteração guarda uma versão nova.",
         "disclosureSave": "Guardar apresentação"
       },
       "soon": "Em breve",

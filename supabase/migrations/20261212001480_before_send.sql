@@ -194,9 +194,15 @@ create table app.disclosure_template_pointers (
 create function app.disclosure_version_immutable()
 returns trigger
 language plpgsql
+security definer
 set search_path = ''
 as $$
 begin
+  -- Exclusão da clínica em cascata passa: a clínica já não existe.
+  if tg_op = 'DELETE'
+     and not exists (select 1 from public.organizations o where o.id = old.organization_id) then
+    return old;
+  end if;
   raise exception using errcode = '42501', message = 'disclosure_version_immutable';
 end;
 $$;
@@ -305,10 +311,11 @@ declare
   v_version uuid;
 begin
   if p_org is null or p_org not in (select app.user_org_ids())
-     or not app.has_permission(p_org, 'ai_channels.agents_edit') then
+     or not app.has_permission(p_org, 'ai_channels.agents_publish') then
     raise exception using errcode = '42501', message = 'forbidden';
   end if;
-  if char_length(v_text) not between 1 and 500 then
+  -- Texto de transparência que o paciente lê: o mesmo portão de publicar o agente; mínimo de 10.
+  if char_length(v_text) not between 10 and 500 then
     raise exception using errcode = '22023', message = 'invalid_text';
   end if;
   -- Texto igual ao que vale: não cria versão.

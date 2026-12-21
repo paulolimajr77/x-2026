@@ -2,7 +2,7 @@
 -- respostas, apresentação de fábrica e linha "a IA não enviou" no fio da caixa.
 -- Tudo em begin/rollback; UUIDs fixos (a630…/b630…).
 begin;
-select plan(64);
+select plan(67);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6300000-0000-4000-8000-00000000000a', 'Clínica A630', 'teste-630-a', 'PT', 'EUR', 'pt-PT',
@@ -24,7 +24,7 @@ insert into public.role_permissions (role_id, organization_id, permission_key)
 select r.id, r.organization_id, k
   from public.roles r
  cross join unnest(array['ai_channels.conversations_view', 'ai_channels.agents_view',
-                         'ai_channels.agents_edit']) as k
+                         'ai_channels.agents_edit', 'ai_channels.agents_publish']) as k
  where r.id::text in ('c6300000-0000-4000-8000-000000000001',
                       'c6300000-0000-4000-8000-000000000002');
 insert into public.role_permissions (role_id, organization_id, permission_key) values
@@ -298,6 +298,8 @@ select is(pg_temp.code(format($$ select public.set_disclosure_text(%L, 'Oi, sou 
   pg_temp.b())), '42501', 'nem troca o de outra clínica');
 select is(pg_temp.code(format($$ select public.set_disclosure_text(%L, '   ') $$, pg_temp.a())),
   '22023', 'texto vazio: recusado');
+select is(pg_temp.code(format($$ select public.set_disclosure_text(%L, 'Oi, eu') $$, pg_temp.a())),
+  '22023', 'texto com menos de 10 caracteres: recusado');
 select is(pg_temp.code(format($$ select public.set_disclosure_text(%L, %L) $$, pg_temp.a(), repeat('x', 501))),
   '22023', 'texto acima de 500 caracteres: recusado');
 select is(pg_temp.code(format($$ select public.set_disclosure_text(%L, 'Olá! Sou a assistente virtual.') $$,
@@ -316,6 +318,11 @@ set local role authenticated;
 select is(pg_temp.code(format($$ select public.set_disclosure_text(%L, 'Texto de quem não pode.') $$,
   pg_temp.a())), '42501', 'quem só vê conversas não troca o texto');
 reset role;
+
+select is(pg_temp.code(format($$ delete from public.organizations where id = %L $$, pg_temp.a())),
+  'ok', 'apagar a clínica leva as versões da apresentação junto');
+select is(pg_temp.val(format($$ select count(*)::text from app.disclosure_template_versions where organization_id = %L $$, pg_temp.a())),
+  '0', 'e nenhuma versão sobra');
 
 select * from finish();
 rollback;

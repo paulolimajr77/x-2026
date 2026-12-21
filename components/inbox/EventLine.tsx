@@ -2,6 +2,7 @@
 // Linha pequena no meio do fio: quem assumiu, passou, pausou, devolveu, encerrou ou reabriu.
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
+import { Button } from '@/components/ui/button'
 import type { ThreadEvent } from '@/lib/inbox/types'
 
 const PILL =
@@ -17,14 +18,16 @@ function VetoLine({ detail }: { detail: NonNullable<ThreadEvent['event_detail']>
     <li className="my-0.5 text-center" data-testid="thread-event">
       <span className={PILL}>{t('events.ai_veto.line', { gate })}</span>
       <div>
-        <button
+        <Button
           type="button"
-          className="text-xs text-muted-foreground underline"
+          variant="ghost"
+          size="xs"
+          className="text-muted-foreground underline"
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
           {t(open ? 'events.ai_veto.hide' : 'events.ai_veto.show')}
-        </button>
+        </Button>
         {open && (
           <p className="mx-auto mt-1 max-w-md rounded-md border bg-card px-3 py-1 text-xs break-words whitespace-pre-wrap text-muted-foreground">
             {detail.text}
