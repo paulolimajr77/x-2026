@@ -49,6 +49,7 @@ const message = (n: number, status = 'sent'): ThreadMessage => ({
   message_text: `texto ${n}`,
   media_kind: 'none',
   transcript: '',
+  citations: null,
   status,
   error_code: '',
   created_at: at(n),

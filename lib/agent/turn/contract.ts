@@ -97,6 +97,9 @@ export type QueueReplyResult =
   /** waiting_human/pausa/responsável (a equipe assumiu) ou já há turno novo na fila. */
   | { ok: false; reason: 'human' | 'superseded' }
 
+/** Uma fonte da resposta, como a equipe vê em "Fontes". */
+export type Citation = { material: string; text: string; similarity?: number }
+
 /** Conhecimento no turno (2.12e): o worker liga ao banco; a clínica vem sempre da linha do job. */
 export type TurnKnowledge = {
   search(args: {
@@ -143,6 +146,8 @@ export type TurnDeps = {
       toolCalls: { name: string; ok: boolean; code?: string }[]
       sends: { messageId: string; index: number }[]
       costMicros: number | null
+      /** De onde veio a resposta (2.12e): material e trecho, sem id interno. */
+      citations: Citation[]
     },
   ): Promise<void>
   /** `key` troca a chave de idempotência (padrão: job + índice). */

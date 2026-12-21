@@ -9,7 +9,7 @@ import {
   type KnowledgeScope,
   type KnowledgeTurnContext,
 } from '@/lib/knowledge/mode'
-import type { AgentCandidate, TurnDeps } from './contract'
+import type { AgentCandidate, Citation, TurnDeps } from './contract'
 import { turnTexts } from './prompt'
 import { SEARCH_THRESHOLD } from '@/lib/knowledge/search-test'
 import type { Outcome, Run } from './tools'
@@ -18,6 +18,19 @@ import type { Outcome, Run } from './tools'
 export const KNOWLEDGE_INDEX_BUDGET_TOKENS = 600
 const SEARCH_TOP_K = 5
 const QUERY_MAX_CHARS = 1000
+/** O traço guarda até 16 KB: 8 trechos de 500 caracteres cabem com folga. */
+const MAX_CITATIONS = 8
+const CITATION_TEXT_CHARS = 500
+
+/** Soma as fontes novas à lista do turno: sem repetir e no teto (as primeiras valem mais). */
+export function addCitations(list: Citation[], found: Citation[]): void {
+  for (const item of found) {
+    if (list.length >= MAX_CITATIONS) return
+    const text = item.text.slice(0, CITATION_TEXT_CHARS)
+    if (!text.trim() || list.some((c) => c.material === item.material && c.text === text)) continue
+    list.push({ ...item, text })
+  }
+}
 
 const SCOPES: readonly KnowledgeScope[] = ['off', 'all', 'selected']
 
@@ -43,8 +56,9 @@ export function knowledgeTools(input: {
   agent: AgentCandidate
   locale: string
   run: Run
+  cite: (found: Citation[]) => void
 }): { tools: ToolSet } {
-  const { deps, jobId, agent, run } = input
+  const { deps, jobId, agent, run, cite } = input
   const ctx = knowledgeOf(agent)
   const t = turnTexts(input.locale)
   const sources = sourcesOf(ctx)
@@ -77,6 +91,13 @@ export function knowledgeTools(input: {
               agentId: agent.agentId,
             })
             if (!found.ok) return found
+            cite(
+              found.results.map((hit) => ({
+                material: hit.sourceName,
+                text: hit.content,
+                similarity: hit.similarity,
+              })),
+            )
             // Sem id interno: nenhuma ferramenta os aceita de volta.
             return {
               ok: true,
@@ -106,6 +127,7 @@ export function knowledgeTools(input: {
             sourceId: String(sourceId ?? ''),
             allowedIds: sources,
           })
+          if (out.ok) cite([{ material: out.name, text: out.content }])
           return out.ok ? { ...out, dataNote: t.knowledgeData } : out
         }),
     }),

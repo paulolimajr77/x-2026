@@ -523,6 +523,85 @@ describe('conhecimento no turno (2.12e)', () => {
     expect(turn.deps.turnKnowledge.search).toHaveBeenCalledTimes(1)
   })
 
+  it('o traço leva as citações: material e trecho do que a busca devolveu, sem id', async () => {
+    const turn = withKnowledge(
+      { knowledge_scope: 'all' },
+      {
+        search: {
+          ok: true,
+          results: [hit, { ...hit, sourceName: 'FAQ', content: 'Abrimos às 9h.' }],
+        },
+        scripts: [
+          async (use) => {
+            await use('search_knowledge', { query: 'preço' })
+            await use('send_message', { text: 'São 40 euros.' })
+          },
+        ],
+      },
+    )
+    await turn.run()
+    expect(turn.finished()?.citations).toEqual([
+      { material: 'Tabela', text: 'Consulta de fisioterapia: 40 euros.', similarity: 0.82 },
+      { material: 'FAQ', text: 'Abrimos às 9h.', similarity: 0.82 },
+    ])
+    expect(JSON.stringify(turn.finished()?.citations)).not.toContain(SOURCE_A)
+  })
+
+  it('read_source também cita; a mesma citação duas vezes entra uma vez; trecho enorme é cortado', async () => {
+    const turn = withKnowledge(
+      { knowledge_scope: 'all', knowledge_mode: 'direct' },
+      {
+        read: {
+          ok: true,
+          sourceId: SOURCE_A,
+          name: 'Tabela',
+          content: 'x'.repeat(5000),
+          truncated: false,
+          note: null,
+        },
+        scripts: [
+          async (use) => {
+            await use('read_source', { source_id: SOURCE_A })
+            await use('read_source', { source_id: SOURCE_A })
+          },
+        ],
+      },
+    )
+    await turn.run()
+    const citations = turn.finished()?.citations ?? []
+    expect(citations).toHaveLength(1)
+    expect(citations[0]).toMatchObject({ material: 'Tabela' })
+    expect(citations[0]?.text.length).toBeLessThanOrEqual(500)
+  })
+
+  it('busca sem resultado, com erro ou sem busca nenhuma: sem citações', async () => {
+    const empty = withKnowledge(
+      { knowledge_scope: 'all' },
+      {
+        search: { ok: true, results: [] },
+        scripts: [async (use) => use('search_knowledge', { query: 'preço' })],
+      },
+    )
+    await empty.run()
+    expect(empty.finished()?.citations).toEqual([])
+    const none = withKnowledge({ knowledge_scope: 'off' })
+    await none.run()
+    expect(none.finished()?.citations).toEqual([])
+  })
+
+  it('no máximo 8 citações por turno, mesmo com muitos resultados', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ ...hit, content: `Trecho ${i}` }))
+    const turn = withKnowledge(
+      { knowledge_scope: 'all' },
+      {
+        search: { ok: true, results: many },
+        scripts: [async (use) => use('search_knowledge', { query: 'preço' })],
+      },
+    )
+    await turn.run()
+    expect(turn.finished()?.citations).toHaveLength(8)
+  })
+
   it('escopo fora do vocabulário cai no mais fechado: nenhuma ferramenta, nenhum índice', async () => {
     const turn = withKnowledge(
       { knowledge_scope: 'tudo', knowledge_source_ids: [SOURCE_A], knowledge_mode: 'direct' },

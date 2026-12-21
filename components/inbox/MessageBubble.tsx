@@ -3,9 +3,11 @@ import { TriangleAlert } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { citationsOf } from '@/lib/inbox/citations'
 import { formatInstant } from '@/lib/dates'
 import { mediaLabelKey, noRetryReason } from '@/lib/inbox/merge'
 import type { ThreadMessage } from '@/lib/inbox/types'
+import { CitationsButton } from './CitationsButton'
 import { cn } from '@/lib/utils'
 
 /** Balão: paciente à esquerda; equipe, IA e automáticas à direita. */
@@ -64,6 +66,7 @@ export function MessageBubble({
             {t('transcript')}: {message.transcript}
           </p>
         ) : null}
+        {ai ? <CitationsButton citations={citationsOf(message.citations)} /> : null}
         <span className="flex flex-wrap items-center justify-end gap-x-1.5 text-xs text-muted-foreground">
           <span>{formatInstant(message.created_at, locale, timezone, 'time')}</span>
           {out && !failed && t.has(status as never) ? <span>{t(status as never)}</span> : null}
