@@ -10,6 +10,7 @@ import { formatMoney, type Currency } from '@/lib/money'
 import { semConteudoVisivel } from './conteudo-visivel'
 import type { AgentCandidate, TurnDeps } from './contract'
 import { formatarParaWhatsApp } from './formato-whatsapp'
+import { knowledgeTools } from './knowledge'
 import { criarTravaDeDuplicata } from './near-dup'
 import { wrapToolsWithBreaker } from './tool-breaker'
 
@@ -21,6 +22,8 @@ const BREAKER = {
   noProgressWarn: 2,
   noProgressBlock: 3,
 }
+/** Só leem: o medidor e o disjuntor as tratam como consulta (lista explícita, nunca heurística). */
+export const READ_ONLY_TOOLS = ['clinic_info', 'search_knowledge', 'read_source']
 const HOLIDAY_DAYS = 30
 const MAX_SERVICES = 60
 
@@ -36,7 +39,8 @@ export type TurnState = {
   attempts: number
 }
 
-type Outcome = { ok: boolean; error?: { code: string } }
+export type Outcome = { ok: boolean; error?: { code: string }; [key: string]: unknown }
+export type Run = (name: string, action: () => Promise<Outcome>) => Promise<Outcome>
 const refuse = (code: string) => ({ ok: false, error: { code } })
 
 async function clinicFacts(deps: TurnDeps, jobId: number, agent: AgentCandidate, locale: string) {
@@ -74,6 +78,7 @@ async function clinicFacts(deps: TurnDeps, jobId: number, agent: AgentCandidate,
 export function turnTools(input: {
   deps: TurnDeps
   jobId: number
+  organizationId: string
   agent: AgentCandidate
   locale: string
   /** Textos já enviados há pouco: repetição quase igual é recusada. */
@@ -154,9 +159,22 @@ export function turnTools(input: {
     })
   }
 
+  // Conhecimento (2.12e): a mesma decisão do turno monta as ferramentas e o índice do prompt.
+  Object.assign(
+    all,
+    knowledgeTools({
+      deps,
+      jobId,
+      organizationId: input.organizationId,
+      agent,
+      locale: input.locale,
+      run,
+    }).tools,
+  )
+
   const tools = wrapToolsWithBreaker(all, {
     thresholds: BREAKER,
-    readOnlyTools: ['clinic_info'],
+    readOnlyTools: READ_ONLY_TOOLS,
     log: { warn: (message, fields) => console.warn(message, fields) },
     logFields: { jobId },
     onHalt: () => {

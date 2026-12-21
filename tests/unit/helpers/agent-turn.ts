@@ -3,11 +3,15 @@ import { vi } from 'vitest'
 import type { TurnSnapshot } from '@/lib/agent/eligibility'
 import type { AgentCandidate, TurnContext, TurnDeps } from '@/lib/agent/turn/contract'
 import type { CallRequest, CallResult } from '@/lib/ai/call'
+import type { ReadSourceResult } from '@/lib/knowledge/read'
+import type { SearchKnowledgeResult } from '@/lib/knowledge/search'
 import { createAgentTurnHandler } from '@/workers/agent/handlers/agent-turn'
 
 export const JOB_ID = 7
 export const ORG = 'org-a'
 export const CONV = 'a0000000-0000-4000-8000-000000000001'
+export const SOURCE_A = 'b0000000-0000-4000-8000-00000000000a'
+export const SOURCE_B = 'b0000000-0000-4000-8000-00000000000b'
 export const MSG = 'a0000000-0000-4000-8000-000000000002'
 // Segunda-feira, 10:00 em Lisboa (UTC no inverno).
 export const NOW = new Date('2026-12-14T10:00:00Z')
@@ -70,6 +74,10 @@ export function agent(
       greeting: null,
       reply_min_interval_ms: null,
       reply_rest_ms: 0,
+      knowledge_scope: 'off',
+      knowledge_source_ids: [],
+      knowledge_mode: 'search',
+      knowledge_threshold: 0.4,
       ...over.config,
     },
   }
@@ -126,6 +134,10 @@ export type Setup = {
   scripts?: Script[]
   result?: CallResult
   now?: Date
+  /** Respostas da busca, da leitura e do índice (2.12e). */
+  search?: SearchKnowledgeResult | Error
+  read?: ReadSourceResult | Error
+  index?: string
 }
 
 export function setup(over: Setup = {}) {
@@ -175,6 +187,26 @@ export function setup(over: Setup = {}) {
       await script?.(use, request)
       return over.result ?? ANSWER
     }),
+    turnKnowledge: {
+      search: vi.fn<TurnDeps['turnKnowledge']['search']>(async () => {
+        if (over.search instanceof Error) throw over.search
+        return over.search ?? { ok: true, results: [] }
+      }),
+      read: vi.fn<TurnDeps['turnKnowledge']['read']>(async () => {
+        if (over.read instanceof Error) throw over.read
+        return (
+          over.read ?? {
+            ok: true,
+            sourceId: SOURCE_A,
+            name: 'Tabela',
+            content: 'Consulta: 60 euros.',
+            truncated: false,
+            note: null,
+          }
+        )
+      }),
+      index: vi.fn<TurnDeps['turnKnowledge']['index']>(async () => over.index ?? ''),
+    },
     now: () => over.now ?? NOW,
   } satisfies TurnDeps
   const handler = createAgentTurnHandler(deps)
