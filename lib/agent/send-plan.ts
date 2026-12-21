@@ -86,11 +86,14 @@ const normalize = (text: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
+// Link de pagamento, Pix, checkout ou cobrança repete-se legitimamente (allowlist do spinning do Deskcomm).
+const EXEMPT = /https?:\/\/\S*(pay|pag|checkout|pix|boleto|cobranc)/i
+
 /** Mesma coisa (quase) que já saiu várias vezes por este número? `recent`: mais novas primeiro. */
 export function isRepeated(text: string, recent: string[], protection: Protection): boolean {
   const mine = normalize(text)
   // "Sim", "Bom dia!": texto curto repete-se naturalmente.
-  if (mine.length <= 15) return false
+  if (mine.length <= 15 || EXEMPT.test(mine)) return false
   const words = new Set(mine.split(' '))
   const copies = recent.slice(0, protection.repeatWindow).filter((other) => {
     const theirs = new Set(normalize(other).split(' '))

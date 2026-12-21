@@ -109,7 +109,7 @@ export async function renameAgent(renderedOrgId: string, agentId: string, name: 
 
 export async function setAgentMode(renderedOrgId: string, agentId: string, mode: string) {
   const input = z
-    .object({ id, change: z.object({ p_mode: z.enum(['automatic', 'assisted'], 'generic') }) })
+    .object({ id, change: z.object({ p_mode: z.enum(['automatic'], 'generic') }) })
     .safeParse({ id: agentId, change: { p_mode: mode } })
   return updateAgent(renderedOrgId, input)
 }
@@ -226,6 +226,38 @@ export async function setDisclosureText(renderedOrgId: string, text: string) {
     .safeParse(text)
   return asClinic(renderedOrgId, 'ai_channels.agents_publish', input, async (value, db, orgId) => {
     const { error } = await db.rpc('set_disclosure_text', { p_org: orgId, p_text: value })
+    return finish(error, orgId)
+  })
+}
+
+/**
+ * O que a IA pode citar ao paciente (2.13): desconto máximo em % e menor preço em centavos (nulo =
+ * sem piso). Só quem publica agentes; cada troca cria uma versão nova e o banco confere de novo.
+ */
+export async function setPromiseLimits(
+  renderedOrgId: string,
+  maxDiscountPercent: number,
+  minPriceCents: number | null,
+) {
+  const input = z
+    .object({
+      percent: z
+        .int('promiseLimitsInvalid')
+        .min(0, 'promiseLimitsInvalid')
+        .max(100, 'promiseLimitsInvalid'),
+      minCents: z
+        .int('promiseLimitsInvalid')
+        .min(0, 'promiseLimitsInvalid')
+        .max(100_000_000, 'promiseLimitsInvalid')
+        .nullable(),
+    })
+    .safeParse({ percent: maxDiscountPercent, minCents: minPriceCents })
+  return asClinic(renderedOrgId, 'ai_channels.agents_publish', input, async (data, db, orgId) => {
+    const { error } = await db.rpc('set_promise_limits', {
+      p_org: orgId,
+      p_max_discount_percent: data.percent,
+      p_min_price_cents: data.minCents ?? undefined,
+    })
     return finish(error, orgId)
   })
 }

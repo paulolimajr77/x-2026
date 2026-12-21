@@ -5114,6 +5114,7 @@
       "invalidName": "Dê um nome ao agente, com até 120 caracteres.",
       "nameTaken": "Já existe um agente com este nome.",
       "disclosureSize": "A apresentação tem de ter entre 10 e 500 caracteres.",
+      "promiseLimitsInvalid": "O desconto vai de 0 a 100 % e o menor preço tem de ser um valor válido.",
       "invalidDisplayName": "Escreva o nome com que se apresenta, com até 60 caracteres.",
       "promptSize": "As instruções têm de ter entre 10 e 8 000 caracteres.",
       "noteTooLong": "A nota vai até 200 caracteres.",
@@ -5154,6 +5155,10 @@
       "config": "Configuração",
       "performance": "Desempenho",
       "modeTitle": "Mudar para {mode}?",
+      "modeSoonHelp": "O modo Assistido (a IA escreve e uma pessoa aprova antes de enviar) ainda não existe: com ele escolhido, a IA ficaria muda e o paciente sem resposta. Chega numa próxima atualização.",
+      "assistedBanner": "A IA não está a responder.",
+      "assistedBannerText": "Este agente está no modo Assistido, que ainda não funciona: ninguém aprova rascunhos e o paciente fica sem resposta. Volte ao automático para a IA responder.",
+      "backToAutomatic": "Voltar ao automático",
       "modeText": {
         "automatic": "O agente responde sozinho aos pacientes.",
         "assisted": "O agente escreve a resposta e uma pessoa aprova antes de enviar."
@@ -5199,6 +5204,12 @@
     },
     "history": {
       "inTab": "Nesta aba:",
+      "runsTitle": "Execuções",
+      "runsText": "Cada atendimento da IA, passo a passo: o que ela leu, o que respondeu, quanto custou e o que as travas barraram.",
+      "runsSoon": "Chega com o painel de execuções da IA, numa próxima atualização.",
+      "proposalsTitle": "Propostas",
+      "proposalsText": "Melhorias sugeridas a partir das conversas reais, para aprovação antes de entrarem no agente.",
+      "proposalsSoon": "Chega com a melhoria contínua do agente, numa próxima atualização.",
       "title": "Histórico de versões",
       "version": "Versão",
       "publishedAt": "Publicada em",
@@ -5317,6 +5328,7 @@
         "attention": "Atenção",
         "always": "Sempre",
         "cannotOff": "Não se pode desligar.",
+        "soonHelp": "A IA ainda não sabe usar esta ferramenta: ela chega com a marcação e a consulta de preços e horários pela IA. Até lá, ligada ou desligada, não muda nada no atendimento.",
         "alwaysOn": {
           "handoff_to_human": {
             "name": "Passar para uma pessoa"
@@ -5613,7 +5625,14 @@
         "disclosureText": "Texto de apresentação",
         "disclosureHelp": "O que a IA escreve antes da primeira resposta a cada contacto, para ele saber que fala com uma assistente virtual (exigência de transparência). Vale para todos os agentes da clínica e não se repete nas mensagens seguintes.",
         "disclosureHint": "De 10 a 500 caracteres. Só o administrador altera. Cada alteração guarda uma versão nova.",
-        "disclosureSave": "Guardar apresentação"
+        "disclosureSave": "Guardar apresentação",
+        "promise": "O que a IA pode citar de preço",
+        "promiseDiscount": "Desconto máximo que a IA pode citar (%)",
+        "promiseDiscountHelp": "O maior desconto, em percentagem, que a IA pode oferecer ou confirmar ao paciente. Com 0 a IA não cita desconto nenhum e, se o paciente pedir, a mensagem não sai e uma pessoa assume. Um desconto que só o paciente escreveu não vale.",
+        "promiseMin": "Menor preço que a IA pode citar ({currency})",
+        "promiseMinHelp": "O menor valor que a IA pode dizer por um atendimento. Se ela escrever um preço abaixo disto, a mensagem não é enviada e uma pessoa assume. Deixe vazio para não ter piso.",
+        "promiseHint": "Só o administrador altera. Cada alteração guarda uma versão nova.",
+        "promiseSave": "Guardar limites"
       },
       "soon": "Em breve",
       "soonHelp": "Ainda não está ativo: a IA só passa a usar este ajuste numa próxima atualização. O valor guardado não muda."
@@ -5820,7 +5839,17 @@
           "teto_de_respostas": "limite de respostas da IA",
           "interlocutor_automatico": "parece haver um robô do outro lado",
           "spinning": "mensagem repetida",
-          "disclosure": "apresentação como assistente virtual"
+          "disclosure": "apresentação como assistente virtual",
+          "promise": "preço ou condição fora do que a clínica permite",
+          "concessao_sem_lastro": "desconto ou condição sem lastro",
+          "case_promise": "promessa de resolver o caso sem uma pessoa",
+          "internal_vocabulary": "termo interno do sistema",
+          "clinical_claim": "afirmação clínica (diagnóstico, receita ou cura)",
+          "health_data": "dado de saúde do paciente",
+          "commercial_restriction": "assunto de preço reservado à equipa",
+          "agenda_stall": "promessa de verificar a agenda sem consultar",
+          "horario_da_agenda": "horário que não saiu da agenda",
+          "registro_sem_efeito": "registro anunciado sem efeito"
         }
       }
     }

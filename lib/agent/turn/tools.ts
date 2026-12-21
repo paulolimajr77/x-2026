@@ -9,6 +9,8 @@ import {
   VETOS_IRREVOGAVEIS,
 } from '@/lib/agent/guards/before-send'
 import { buildGateContext, sendGateRawSchema } from '@/lib/agent/guards/gate-context'
+import { CODIGO_DA_PROMESSA_DE_RETORNO, prometeuHumano } from '@/lib/agent/guards/gates-de-conteudo'
+import { deveAbrirCasoDoFailsafe } from '@/lib/agent/guards/failsafe-do-caso'
 import { effectiveHolidays } from '@/lib/clinic/holidays'
 import type { CountryCode } from '@/lib/country'
 import { todayIn } from '@/lib/dates'
@@ -30,6 +32,9 @@ const BREAKER = {
 }
 /** Só leem: o medidor e o disjuntor as tratam como consulta (lista explícita, nunca heurística). */
 export const READ_ONLY_TOOLS = ['clinic_info', 'search_knowledge', 'read_source']
+/** Contido sem a ferramenta de preços: valor e negociação são da equipe (a trava comercial). */
+export const restrictsCommerce = (toolIds: readonly string[]) =>
+  levelOfTools(toolIds) === 'contained' && !toolIds.includes('service_prices')
 const HOLIDAY_DAYS = 30
 const MAX_SERVICES = 60
 
@@ -49,6 +54,8 @@ export type TurnState = {
   vetoStop: string | null
   /** Motivo da passagem a uma pessoa pedida pelo motor (o mesmo veto duas vezes); nulo = pedida pelo modelo. */
   handoffCode: string | null
+  /** Uma resposta enviada prometeu passar a conversa a uma pessoa: o fim do turno cumpre (2.13). */
+  humanPromised: boolean
 }
 
 export type Outcome = {
@@ -111,6 +118,7 @@ export function turnTools(input: {
     citations: [],
     vetoStop: null,
     handoffCode: null,
+    humanPromised: false,
   }
   const vetoCounts: Record<string, number> = {}
   const trava = criarTravaDeDuplicata()
@@ -132,6 +140,9 @@ export function turnTools(input: {
     return next
   }
 
+  /** A conversa como a cadeia a leu no último envio (o failsafe do caso precisa dela). */
+  let conversation: { direction: 'in' | 'out'; body: string }[] = []
+
   /** Roda a cadeia antes de enviar sobre o que o banco diz AGORA; qualquer falha recusa o envio. */
   async function runGates(text: string, attempt: number) {
     let result: ReturnType<typeof evaluateBeforeSend>
@@ -141,7 +152,15 @@ export function turnTools(input: {
         replyCapCount: agent.config.reply_cap_count,
         replyCapMinutes: agent.config.reply_cap_minutes,
       }
-      result = evaluateBeforeSend(buildGateContext(raw, { now: deps.now(), body: text, config }))
+      const turn = {
+        toolCalls: state.toolCalls,
+        citedTexts: state.citations.map((c) => c.text),
+        commercialRestricted: restrictsCommerce(agent.config.tool_ids),
+      }
+      conversation = raw.history.map((h) => ({ direction: h.direction, body: h.text }))
+      result = evaluateBeforeSend(
+        buildGateContext(raw, { now: deps.now(), body: text, config, turn }),
+      )
     } catch {
       return {
         ok: false as const,
@@ -164,7 +183,7 @@ export function turnTools(input: {
   }
 
   /** O que cada veto faz além de recusar: calar o turno, pausar a IA, avisar a equipe ou passar a uma pessoa. */
-  async function afterVeto(code: string) {
+  async function afterVeto(code: string, body: string) {
     if (VETOS_IRREVOGAVEIS.has(code)) {
       state.vetoStop = code
       if (code === 'teto_de_respostas' || code === 'interlocutor_automatico') {
@@ -182,8 +201,19 @@ export function turnTools(input: {
       return
     }
     vetoCounts[code] = (vetoCounts[code] ?? 0) + 1
-    // O mesmo veto duas vezes no turno: o modelo não consegue; uma pessoa assume (spec §10.5).
-    if (vetoCounts[code] >= 2) {
+    // O mesmo veto duas vezes no turno: o modelo não consegue; uma pessoa assume (spec §10.5). A
+    // promessa de retorno só abre a passagem se o paciente pediu uma pessoa (failsafe do caso).
+    if (
+      vetoCounts[code] >= 2 &&
+      (code !== CODIGO_DA_PROMESSA_DE_RETORNO ||
+        deveAbrirCasoDoFailsafe({
+          mensagens: conversation.map((m) => ({
+            direction: m.direction === 'in' ? 'inbound' : 'outbound',
+            body: m.body,
+          })),
+          corpo: body,
+        }))
+    ) {
       await deps.requestHandoff(jobId, `veto:${code}`.slice(0, 200))
       state.handoff = true
       state.handoffCode = `veto_${code}`.slice(0, 60)
@@ -199,7 +229,7 @@ export function turnTools(input: {
     if (trava.checar(candidate)) return refuse('duplicate_reply')
     const gated = await runGates(candidate, attempt)
     if (!gated.ok) {
-      await afterVeto(gated.code)
+      await afterVeto(gated.code, candidate)
       return { ok: false, error: { code: gated.code, message: gated.message } }
     }
     const text = gated.body
@@ -210,6 +240,7 @@ export function turnTools(input: {
       return refuse('turn_closed')
     }
     trava.promover(text)
+    if (prometeuHumano(text)) state.humanPromised = true
     state.sends.push({ messageId: queued.messageId, index })
     return { ok: true }
   }

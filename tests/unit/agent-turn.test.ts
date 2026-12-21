@@ -1,4 +1,6 @@
 // Turno do agente (2.11a): ferramentas, o que vai ao modelo, desfechos e escolha do agente.
+import { AGENT_TOOL_IDS } from '@/lib/ai/agents/tools'
+import { EXECUTED_TOOL_IDS } from '@/lib/agent/turn/executed-tools'
 import { describe, expect, it } from 'vitest'
 import type { TurnContext } from '@/lib/agent/turn/contract'
 import {
@@ -324,6 +326,8 @@ describe('conhecimento no turno (2.12e)', () => {
         knowledge_scope: 'selected',
         knowledge_source_ids: [SOURCE_A],
         knowledge_threshold: 0.55,
+        // Contido sem a ferramenta de preços não cita valor (trava comercial, 2.13): este teste cita.
+        tool_ids: ['send_message', 'clinic_info', 'handoff_to_human', 'service_prices'],
       },
       {
         search: { ok: true, results: [hit] },
@@ -388,7 +392,7 @@ describe('conhecimento no turno (2.12e)', () => {
           scripts: [
             async (use) => {
               await use('search_knowledge', { query: 'preço' })
-              await use('send_message', { text: 'Vou confirmar com a equipe.' })
+              await use('send_message', { text: 'Não encontrei esse dado agora.' })
             },
           ],
         },
@@ -663,4 +667,60 @@ describe('conhecimento no turno (2.12e)', () => {
       expect(turn.deps.turnKnowledge.search.mock.calls[0]?.[0].threshold).toBe(0.4)
     },
   )
+})
+
+describe('ferramentas do catálogo × execução (2.13 P6b)', () => {
+  it('todo id do catálogo sem execução fica fora da lista; todo executado existe no turno', async () => {
+    const turn = setup({
+      context: {
+        agents: [
+          agent('ag-1', {
+            config: {
+              tool_ids: [...AGENT_TOOL_IDS],
+              knowledge_scope: 'all',
+              knowledge_mode: 'search',
+            },
+          }),
+        ],
+      },
+    })
+    await turn.run()
+    const built = toolNames(turn).filter((name) => name !== 'read_source')
+    // Montadas = executadas: ferramenta nova sem entrar na lista (ou o contrário) reprova aqui.
+    expect(built).toEqual([...EXECUTED_TOOL_IDS].sort())
+    // E todas as executadas são do catálogo (a tela só desenha o que o catálogo tem).
+    for (const id of EXECUTED_TOOL_IDS) expect(AGENT_TOOL_IDS as string[]).toContain(id)
+  })
+})
+
+describe('assunto comercial na entrada (2.13 P6)', () => {
+  const asking = (text: string, tool_ids: string[]) =>
+    setup({
+      context: {
+        agents: [agent('ag-1', { config: { tool_ids } })],
+        messages: [{ from: 'patient', text, at: new Date().toISOString() }],
+      },
+    })
+  const CONTIDA = ['send_message', 'clinic_info', 'handoff_to_human']
+
+  it('Contida: "quanto custa?" passa a uma pessoa antes do modelo', async () => {
+    const turn = asking('Quanto custa a consulta?', CONTIDA)
+    await turn.run()
+    expect(turn.deps.callModel).not.toHaveBeenCalled()
+    expect(turn.deps.requestHandoff).toHaveBeenCalledWith(JOB_ID, 'commercial_requires_human')
+    expect(turn.finished()).toMatchObject({ status: 'handoff' })
+  })
+
+  it('Contida: pergunta sem valor segue para o modelo', async () => {
+    const turn = asking('Qual é o horário de sábado?', CONTIDA)
+    await turn.run()
+    expect(turn.deps.callModel).toHaveBeenCalled()
+  })
+
+  it('com a ferramenta de preços o modelo atende o pedido de valor', async () => {
+    const turn = asking('Quanto custa a consulta?', [...CONTIDA, 'service_prices'])
+    await turn.run()
+    expect(turn.deps.callModel).toHaveBeenCalled()
+    expect(turn.deps.requestHandoff).not.toHaveBeenCalled()
+  })
 })

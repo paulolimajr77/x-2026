@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { setAgentMode } from '@/lib/ai/agents/actions'
 import type { AgentDetail } from '@/lib/ai/agents/read'
 import { PauseToggle } from './PauseToggle'
+import { SoonTag, Help } from './full/parts'
 import { useAgentError } from './use-agent-error'
 
 const MODES = ['automatic', 'assisted'] as const
@@ -43,7 +44,8 @@ export function AgentHeaderActions({ agent, canEdit }: { agent: AgentDetail; can
               size="sm"
               variant={agent.mode === key ? 'outline' : 'ghost'}
               aria-pressed={agent.mode === key}
-              disabled={!canEdit || pending}
+              // "Assistido" ainda não funciona (2.11a2): não se escolhe; só se sai dele (banner).
+              disabled={!canEdit || pending || key === 'assisted'}
               onClick={() => {
                 if (agent.mode === key) return
                 setError(null)
@@ -51,8 +53,10 @@ export function AgentHeaderActions({ agent, canEdit }: { agent: AgentDetail; can
               }}
             >
               {t(`mode.${key}`)}
+              {key === 'assisted' ? <SoonTag /> : null}
             </Button>
           ))}
+          <Help label={t('mode.assisted')} text={t('page.modeSoonHelp')} />
         </div>
       </div>
       {canEdit ? <PauseToggle agent={agent} className="max-desk:min-h-11" /> : null}

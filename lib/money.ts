@@ -119,3 +119,80 @@ export function usdMicrosToInput(micros: number): string {
     .replace(/0{1,4}$/, '')
   return `${Math.floor(micros / 1_000_000)},${fraction}`
 }
+
+// --- Leitura e escrita de preço em texto livre (travas da IA, porte do Deskcomm lib/money.ts) ---
+
+/** Moedas que a clínica usa; o texto da IA só lê o sinal de moeda de quem a clínica serve. */
+export const MOEDAS_SERVIDAS = ['BRL', 'EUR'] as const
+
+const LOCALE_DA_MOEDA: Readonly<Record<string, string>> = { BRL: 'pt-BR', EUR: 'pt-PT' }
+const localeDa = (moeda: string) => LOCALE_DA_MOEDA[moeda] ?? 'pt-BR'
+
+/** Separadores da moeda pelo mesmo Intl que a escreve (BRL: "," e "."; EUR: "," e espaço). */
+function separadoresDaMoeda(moeda: string): { decimal: string; grupo: string } {
+  const partes = new Intl.NumberFormat(localeDa(moeda), {
+    style: 'currency',
+    currency: moeda in LOCALE_DA_MOEDA ? moeda : 'BRL',
+  }).formatToParts(12345.6)
+  return {
+    grupo: partes.find((p) => p.type === 'group')?.value ?? '.',
+    decimal: partes.find((p) => p.type === 'decimal')?.value ?? ',',
+  }
+}
+
+/**
+ * Valor digitado ou escrito pela IA -> centavos ("249,90", "249.90", "1.234,56", "1,234.56").
+ * Grupo de milhar tem sempre 3 dígitos; o último sinal é o decimal quando os dois aparecem; o
+ * sinal solitário segue a moeda. Null quando não dá para ler. Porte do Deskcomm.
+ */
+export function parseReaisToCents(input: string, moeda = 'BRL'): number | null {
+  const raw = input.trim()
+  if (raw.length === 0 || !/^[\d.,\s]+$/.test(raw)) return null
+  const s = raw.replace(/\s/g, '')
+  const { decimal: decimalDaMoeda, grupo: grupoDaMoeda } = separadoresDaMoeda(moeda)
+  const lastComma = s.lastIndexOf(',')
+  const lastDot = s.lastIndexOf('.')
+  const papelDoSinal = (sinal: ',' | '.'): 'decimal' | 'grupo' | 'semRegra' =>
+    sinal === decimalDaMoeda ? 'decimal' : sinal === grupoDaMoeda ? 'grupo' : 'semRegra'
+
+  let decimalSep = ''
+  if (lastComma >= 0 && lastDot >= 0) {
+    decimalSep = lastComma > lastDot ? ',' : '.'
+  } else if (lastComma >= 0 || lastDot >= 0) {
+    const sinal: ',' | '.' = lastComma >= 0 ? ',' : '.'
+    const pos = lastComma >= 0 ? lastComma : lastDot
+    const digitosDepois = s.length - pos - 1
+    const papel = s.indexOf(sinal) !== pos ? 'grupo' : papelDoSinal(sinal)
+    if (papel === 'grupo') decimalSep = digitosDepois === 3 ? '' : sinal
+    else if (papel === 'decimal') decimalSep = sinal
+    else decimalSep = sinal === ',' ? ',' : digitosDepois === 3 ? '' : '.'
+  }
+
+  let normalized: string
+  if (decimalSep === '') {
+    normalized = s.replace(/[.,]/g, '')
+  } else {
+    const cut = decimalSep === ',' ? lastComma : lastDot
+    const inteiro = s.slice(0, cut).replace(/[.,]/g, '')
+    const frac = s.slice(cut + 1)
+    if (!/^\d*$/.test(frac)) return null
+    normalized = `${inteiro || '0'}.${frac}`
+  }
+  const n = Number(normalized)
+  if (!Number.isFinite(n) || n < 0) return null
+  return Math.round(n * 100)
+}
+
+/** Centavos -> "100,00 €" / "R$ 100,00" na moeda dada (moeda fora das servidas cai no real). */
+export function formatCents(cents: number, moeda: string): string {
+  const servida = (MOEDAS_SERVIDAS as readonly string[]).includes(moeda) ? moeda : 'BRL'
+  return new Intl.NumberFormat(localeDa(servida), { style: 'currency', currency: servida }).format(
+    cents / 100,
+  )
+}
+
+/** Centavos -> "€ 1000,00" / "R$ 100,00": símbolo antes, vírgula decimal e sem milhar, a forma que as travas da IA leem como preço. */
+export function centsAsPriceText(cents: number, moeda: string): string {
+  const simbolo = moeda === 'EUR' ? '€' : 'R$'
+  return `${simbolo} ${centsToInput(cents)}`
+}

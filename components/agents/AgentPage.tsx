@@ -14,7 +14,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { AgentDetail } from '@/lib/ai/agents/read'
 import { formatInstant } from '@/lib/dates'
 import { AgentHeaderActions } from './AgentHeaderActions'
+import { AssistedBanner } from './AssistedBanner'
+import { PerformanceSoon } from './PerformanceSoon'
 import { FullEditor } from './full/FullEditor'
+import type { PromiseLimits } from './full/PromiseCard'
 import { PublishDialog } from './PublishDialog'
 import { editorValues, hasAdvanced, type EditorValues } from '@/lib/ai/agents/form'
 import { SimpleEditor } from './SimpleEditor'
@@ -54,6 +57,8 @@ export function AgentPage({
   credentials,
   sources,
   disclosureText,
+  promiseLimits,
+  currency,
 }: {
   agent: AgentDetail
   timezone: string
@@ -65,6 +70,9 @@ export function AgentPage({
   sources: { id: string; name: string }[]
   /** Texto de apresentação da IA, da clínica (2.13). */
   disclosureText: string
+  /** Desconto máximo e menor preço que a IA pode citar, da clínica (2.13). */
+  promiseLimits: PromiseLimits
+  currency: string
 }) {
   const t = useTranslations('agents')
   const locale = useLocale()
@@ -146,6 +154,8 @@ export function AgentPage({
         </div>
       </header>
 
+      {agent.mode === 'assisted' ? <AssistedBanner agentId={agent.id} canEdit={canEdit} /> : null}
+
       {published && draft ? (
         <Alert variant="warn" className="mb-4">
           <TriangleAlert aria-hidden="true" />
@@ -206,6 +216,8 @@ export function AgentPage({
               credentials={credentials}
               sources={sources}
               disclosureText={disclosureText}
+              promiseLimits={promiseLimits}
+              currency={currency}
             />
           ) : (
             <SimpleEditor
@@ -227,6 +239,7 @@ export function AgentPage({
             dayOf={day}
             timezone={timezone}
           />
+          <PerformanceSoon />
         </TabsContent>
       </Tabs>
 

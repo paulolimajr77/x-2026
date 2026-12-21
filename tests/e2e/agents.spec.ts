@@ -437,8 +437,8 @@ test('editor Completo: configura, guarda, publica, troca de editor sem perder te
   await page.getByRole('switch', { name: 'Só no horário de funcionamento' }).check()
   await page.getByLabel('Aviso fora do horário').fill('Estamos fechados. Respondemos na abertura.')
   await page.getByRole('radio', { name: /Intermediária/ }).click()
-  await page.getByRole('switch', { name: /Ver o que está em aberto/ }).check()
-  await page.getByRole('switch', { name: /Ver o que está em aberto/ }).uncheck()
+  // Ferramenta que a IA ainda não executa (2.13 P6b) não se liga: fica desabilitada.
+  await expect(page.getByRole('switch', { name: /Ver o que está em aberto/ })).toBeDisabled()
 
   // Trocar de editor não perde o que foi escrito (um estado só).
   await page.getByRole('button', { name: 'Simples', exact: true }).click()
@@ -532,4 +532,59 @@ test('editor Completo: 834 e 390 px abrem e não rolam de lado', async ({ page }
     await expect(page.getByRole('heading', { name: 'O que o agente pode fazer' })).toBeVisible()
     await noSideScroll(page, `completo a ${width} px`)
   }
+})
+
+test('2.13 PR B: Assistido e ferramentas sem execução ficam "Em breve", Desempenho com 3 seções e limites de preço gravam', async ({
+  page,
+}) => {
+  test.setTimeout(300_000)
+  const agentId = await seedAgent(A.orgId, NAME)
+  await seedTurnKey(A.orgId)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await login(page, A)
+  await page.goto(`${PATH}/${agentId}`)
+  await expect(page.getByRole('heading', { level: 1, name: NAME })).toBeVisible({ timeout: 60_000 })
+
+  // Modo Assistido: não se escolhe (a IA ficaria muda), com a etiqueta "Em breve".
+  const assisted = page.getByRole('button', { name: /^Assistido/ })
+  await expect(assisted).toBeDisabled()
+  await expect(assisted).toContainText('Em breve')
+
+  // Desempenho: Execuções e Propostas "Em breve", o Histórico segue de pé.
+  await openHistory(page)
+  await expect(page.getByRole('heading', { name: 'Execuções' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Propostas' })).toBeVisible()
+  // Assistido (cabeçalho) + Execuções + Propostas.
+  await expect(page.getByText('Em breve')).toHaveCount(3)
+
+  // Editor Completo: ferramenta que a IA ainda não executa não aparece ligável.
+  await page.getByRole('tab', { name: 'Configuração' }).click()
+  await page.getByRole('button', { name: 'Completo', exact: true }).click()
+  const marcar = page.getByRole('switch', { name: /Marcar$/ }).first()
+  await expect(marcar).toBeDisabled()
+
+  // Limites de preço: campos com "?" e gravação só do administrador.
+  const discount = page.getByRole('textbox', { name: /Desconto máximo que a IA pode citar/ })
+  const minPrice = page.getByRole('textbox', { name: /Menor preço que a IA pode citar/ })
+  await expect(discount).toBeVisible()
+  await expect(minPrice).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: /Ajuda: Desconto máximo que a IA pode citar/ }),
+  ).toBeVisible()
+  await discount.fill('10')
+  await minPrice.fill('80')
+  await page.getByRole('button', { name: 'Guardar limites' }).click()
+  await expect
+    .poll(async () => {
+      const [row] = await db<{ d: string | null; m: string | null }>(
+        `select v.limits->>'maxDiscountPercent' as d, v.limits->>'minPriceCents' as m
+           from app.promise_table_pointers p
+           join app.promise_table_versions v
+             on v.id = p.version_id and v.organization_id = p.organization_id
+          where p.organization_id = $1`,
+        [A.orgId],
+      )
+      return `${row?.d}/${row?.m}`
+    })
+    .toBe('10/8000')
 })

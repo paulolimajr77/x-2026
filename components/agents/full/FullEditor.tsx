@@ -16,6 +16,7 @@ import { AfterBookingSection } from './AfterBookingSection'
 import { sectionId } from './parts'
 import { HandoffSection } from './HandoffSection'
 import { DisclosureCard } from './DisclosureCard'
+import { PromiseCard, type PromiseLimits } from './PromiseCard'
 import { SafetySection } from './SafetySection'
 import { MaterialsSection, StyleSection } from './StyleSection'
 import { ToolsSection } from './ToolsSection'
@@ -51,6 +52,8 @@ export function FullEditor({
   credentials,
   sources,
   disclosureText,
+  promiseLimits,
+  currency,
 }: {
   agent: AgentDetail
   values: EditorValues
@@ -65,6 +68,8 @@ export function FullEditor({
   credentials: CredentialOption[]
   sources: { id: string; name: string }[]
   disclosureText: string
+  promiseLimits: PromiseLimits
+  currency: string
 }) {
   const t = useTranslations('agents.full')
   const te = useTranslations('agents.editor')
@@ -134,6 +139,7 @@ export function FullEditor({
       />
       <SafetySection {...props}>
         <DisclosureCard text={disclosureText} canEdit={canKeys} />
+        <PromiseCard limits={promiseLimits} currency={currency} canEdit={canKeys} />
       </SafetySection>
       {error ? <Alert variant="danger">{error}</Alert> : null}
       {canEdit ? (

@@ -4,6 +4,7 @@ import { AgentPage } from '@/components/agents/AgentPage'
 import { ClinicScope } from '@/components/tenancy/ClinicScope'
 import type { AiProvider } from '@/lib/ai/catalog'
 import { catalogsByProvider } from '@/lib/ai/catalog-sync/picker'
+import { promiseLimitsOf } from '@/lib/ai/agents/promise-limits'
 import { readAgent } from '@/lib/ai/agents/read'
 import { readKnowledge } from '@/lib/knowledge/list'
 import { isClinicAdmin } from '@/lib/roles/admin'
@@ -19,17 +20,21 @@ export default async function AgentDetailPage({ params }: { params: Promise<{ id
   if (!grants.has('ai_channels.agents_view') || !moduleOn) notFound()
 
   const db = await createSupabaseServerClient()
-  const [agent, isAdmin, credentials, catalog, materials, disclosure] = await Promise.all([
+  const [agent, isAdmin, credentials, catalog, materials, disclosure, promise] = await Promise.all([
     readAgent(db, org.id, id),
     isClinicAdmin(db, org.id),
     db.rpc('ai_selectable_credentials', { p_org: org.id }),
     db.rpc('ai_catalog_list'),
     readKnowledge(db, org, false),
     db.rpc('disclosure_text', { p_org: org.id }),
+    db.rpc('promise_limits', { p_org: org.id }),
   ])
   if (!agent) notFound()
   if (disclosure.error) {
     throw new Error(`Agente: falha ao ler a apresentação: ${disclosure.error.message}`)
+  }
+  if (promise.error) {
+    throw new Error(`Agente: falha ao ler os limites de preço: ${promise.error.message}`)
   }
   if (credentials.error || catalog.error) {
     throw new Error(
@@ -56,6 +61,8 @@ export default async function AgentDetailPage({ params }: { params: Promise<{ id
             catalog: catalogs[c.provider],
           }))}
           disclosureText={disclosure.data ?? ''}
+          promiseLimits={promiseLimitsOf(promise.data)}
+          currency={org.currency}
           sources={materials.rows
             .filter((m) => m.status === 'ready')
             .map((m) => ({ id: m.id, name: m.name }))}

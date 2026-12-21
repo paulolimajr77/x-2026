@@ -14,13 +14,26 @@ import {
 } from './interlocutor-automatico'
 import { isWindowOpen } from './messaging-window'
 import {
+  agendaStallGate,
+  casePromiseGate,
+  clinicalClaimGate,
+  commercialRestrictionGate,
+  healthDataGate,
+  horarioDaAgendaGate,
+  internalVocabularyGate,
+  registroSemEfeitoGate,
+} from './gates-de-conteudo'
+import { concessaoSemLastroGate, promiseGate } from './gates-de-dinheiro'
+import type { LastroComercial } from './lastro-comercial'
+import type { PromiseTable } from './promise/table'
+import {
   CODIGO_DO_TETO_DE_RESPOSTAS,
   tetoDeRespostasGate,
   type RespostasDaConversa,
 } from './teto-de-respostas'
 
 /** Sobe a cada trava nova ou mudança de ordem; o teste de forma cobra. */
-export const BEFORE_SEND_CHAIN_VERSION = 1
+export const BEFORE_SEND_CHAIN_VERSION = 2
 
 /** POR QUE o `stop` veta (o código vai ao modelo e ao rastro: é contrato). */
 export type MotivoDoStop = 'contato_bloqueado' | 'contato_interno' | 'atendimento_com_humano'
@@ -41,6 +54,16 @@ export interface GateContext {
   tetoDeRespostas?: RespostasDaConversa
   interlocutorAutomatico?: QuadroDoInterlocutor
   disclosure: { template: string | null; isFirstOutbound: boolean; mode: DisclosureMode }
+  /** Fuso da clínica: o "dia 15/10 às 9h" do texto é lido nele. */
+  timezone?: string
+  /** Tabela de promessa da clínica (desconto máximo, menor preço) e a moeda dela. */
+  promise?: { table: PromiseTable; moeda?: string }
+  /** Quem escreveu cada valor primeiro (clínica ou paciente), para a condição sem lastro. */
+  lastroComercial?: LastroComercial
+  /** Agente Contido, sem preços: valor e negociação são da equipe. */
+  commercialRestricted?: boolean
+  /** Ferramentas chamadas neste turno (o "já registrei" só vale com escrita que teve efeito). */
+  turnToolCalls?: readonly { name: string; ok: boolean }[]
 }
 
 export type GateVerdict =
@@ -186,6 +209,16 @@ export const BEFORE_SEND_GATES: readonly Gate[] = [
   tetoDeRespostasGate,
   interlocutorAutomaticoGate,
   spinningGate,
+  promiseGate,
+  concessaoSemLastroGate,
+  casePromiseGate,
+  internalVocabularyGate,
+  clinicalClaimGate,
+  healthDataGate,
+  commercialRestrictionGate,
+  agendaStallGate,
+  horarioDaAgendaGate,
+  registroSemEfeitoGate,
   disclosureGate,
 ]
 
