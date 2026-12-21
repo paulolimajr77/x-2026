@@ -7,7 +7,7 @@ import { createChannelDb } from '@/lib/channels/db'
 import { getAdapter, registerAdapter } from '@/lib/channels/registry'
 import { decryptSecret } from '@/lib/crypto/aes-gcm'
 import { sendGateRawSchema } from '@/lib/agent/guards/gate-context'
-import type { ClinicInfo, TurnContext, TurnDeps } from '@/lib/agent/turn/contract'
+import type { AgentService, ClinicInfo, TurnContext, TurnDeps } from '@/lib/agent/turn/contract'
 import { callModel } from '@/lib/ai/call'
 import { notifyVeto } from '@/lib/ai/notify'
 import { embedTexts } from '@/lib/ai/embed'
@@ -186,6 +186,9 @@ export function createWorkerDeps(): SendMessageDeps &
       await notifyVeto(client, organizationId, veto)
     },
 
+    async services(jobId) {
+      return check(await client.rpc('agent_services', { p_job_id: jobId })) as AgentService[]
+    },
     async clinicInfo(jobId) {
       return check(await client.rpc('agent_clinic_info', { p_job_id: jobId })) as ClinicInfo
     },

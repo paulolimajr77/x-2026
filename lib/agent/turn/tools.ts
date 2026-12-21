@@ -20,6 +20,7 @@ import type { AgentCandidate, Citation, TurnDeps } from './contract'
 import { formatarParaWhatsApp } from './formato-whatsapp'
 import { addCitations, knowledgeTools } from './knowledge'
 import { criarTravaDeDuplicata } from './near-dup'
+import { readTools } from './read-tools'
 import { wrapToolsWithBreaker } from './tool-breaker'
 
 const BREAKER = {
@@ -31,7 +32,13 @@ const BREAKER = {
   noProgressBlock: 3,
 }
 /** Só leem: o medidor e o disjuntor as tratam como consulta (lista explícita, nunca heurística). */
-export const READ_ONLY_TOOLS = ['clinic_info', 'search_knowledge', 'read_source']
+export const READ_ONLY_TOOLS = [
+  'clinic_info',
+  'search_knowledge',
+  'read_source',
+  'list_services',
+  'service_prices',
+]
 /** Contido sem a ferramenta de preços: valor e negociação são da equipe (a trava comercial). */
 export const restrictsCommerce = (toolIds: readonly string[]) =>
   levelOfTools(toolIds) === 'contained' && !toolIds.includes('service_prices')
@@ -274,6 +281,9 @@ export function turnTools(input: {
       execute: () => run('clinic_info', () => clinicFacts(deps, jobId, agent, input.locale)),
     })
   }
+
+  // Serviços e preços sob consulta (2.11b-A).
+  Object.assign(all, readTools({ deps, jobId, agent, locale: input.locale, run }))
 
   // Conhecimento (2.12e): a mesma decisão do turno monta as ferramentas e o índice do prompt.
   Object.assign(

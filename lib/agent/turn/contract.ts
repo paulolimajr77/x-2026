@@ -96,6 +96,25 @@ export type ClinicInfo = {
   currency: string
 }
 
+/** Um serviço como a ferramenta o lê (public.agent_services); só valores gravados, em centavos. */
+export type AgentService = {
+  id: string
+  name: string
+  description: string | null
+  durationMinutes: number
+  isGroupClass: boolean
+  sellsSingle: boolean
+  singlePriceCents: number | null
+  packs: { sessions: number; totalCents: number }[]
+  plans: { months: number; monthlyPriceCents: number }[]
+  professionals: {
+    id: string
+    name: string
+    singlePriceCents: number | null
+    packs: { sessions: number; totalCents: number }[]
+  }[]
+}
+
 export type QueueReplyResult =
   | { ok: true; messageId: string }
   /** waiting_human/pausa/responsável (a equipe assumiu) ou já há turno novo na fila. */
@@ -175,6 +194,8 @@ export type TurnDeps = {
     veto: { kind: 'teto_de_respostas' | 'interlocutor_automatico'; minutes: number },
   ): Promise<void>
   clinicInfo(jobId: number): Promise<ClinicInfo>
+  /** Os serviços ativos da clínica do job, com preços (2.11b-A); falha lança. */
+  services(jobId: number): Promise<AgentService[]>
   /** lib/ai/call.ts › callModel, já com o banco do worker. */
   callModel(request: CallRequest): Promise<CallResult>
   turnKnowledge: TurnKnowledge

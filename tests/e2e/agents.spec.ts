@@ -562,6 +562,8 @@ test('2.13 PR B: Assistido e ferramentas sem execução ficam "Em breve", Desemp
   await page.getByRole('button', { name: 'Completo', exact: true }).click()
   const marcar = page.getByRole('switch', { name: /Marcar$/ }).first()
   await expect(marcar).toBeDisabled()
+  // Serviços e preços a IA já consulta (2.11b-A): ligáveis, sem "Em breve".
+  await expect(page.getByRole('switch', { name: /Ver serviços/ })).toBeEnabled()
 
   // Limites de preço: campos com "?" e gravação só do administrador.
   const discount = page.getByRole('textbox', { name: /Desconto máximo que a IA pode citar/ })

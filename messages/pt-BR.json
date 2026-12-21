@@ -5348,7 +5348,7 @@
           },
           "list_services": {
             "name": "Ver serviços",
-            "hint": "Lista o que a clínica faz."
+            "hint": "Mostra o que a clínica atende: o que dá para marcar, quanto dura e quem faz. Com preços ligados, mostra também o avulso, os packs e o plano mensal do cadastro."
           },
           "find_free_slots": {
             "name": "Procurar horários livres",
@@ -5396,7 +5396,7 @@
           },
           "service_prices": {
             "name": "Dizer preços",
-            "hint": "Valor dos serviços."
+            "hint": "Consulta o valor de cada serviço: avulso, packs (sessões e total) e plano mensal, como está no cadastro. A IA não calcula preço por sessão nem desconto."
           },
           "package_balance": {
             "name": "Ver saldo do pacote",
