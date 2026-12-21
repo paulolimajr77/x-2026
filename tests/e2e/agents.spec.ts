@@ -437,8 +437,8 @@ test('editor Completo: configura, guarda, publica, troca de editor sem perder te
   await page.getByRole('switch', { name: 'Só no horário de funcionamento' }).check()
   await page.getByLabel('Aviso fora do horário').fill('Estamos fechados. Respondemos na abertura.')
   await page.getByRole('radio', { name: /Intermediária/ }).click()
-  await page.getByRole('switch', { name: /Ver o que está em aberto/ }).check()
-  await page.getByRole('switch', { name: /Ver o que está em aberto/ }).uncheck()
+  // Ferramenta que a IA ainda não executa (2.13 P6b) não se liga: fica desabilitada.
+  await expect(page.getByRole('switch', { name: /Ver o que está em aberto/ })).toBeDisabled()
 
   // Trocar de editor não perde o que foi escrito (um estado só).
   await page.getByRole('button', { name: 'Simples', exact: true }).click()
