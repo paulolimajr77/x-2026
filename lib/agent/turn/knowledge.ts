@@ -6,19 +6,17 @@ import { z } from 'zod'
 import {
   applyKnowledgeGate,
   parseKnowledgeMode,
-  planKnowledgeForTurn,
-  type KnowledgePlan,
   type KnowledgeScope,
   type KnowledgeTurnContext,
 } from '@/lib/knowledge/mode'
 import type { AgentCandidate, TurnDeps } from './contract'
 import { turnTexts } from './prompt'
+import { SEARCH_THRESHOLD } from '@/lib/knowledge/search-test'
 import type { Outcome, Run } from './tools'
 
 /** Régua do Deskcomm (`ORCAMENTO_PADRAO_DO_INDICE`) e `ragTopK` padrão. */
 export const KNOWLEDGE_INDEX_BUDGET_TOKENS = 600
 const SEARCH_TOP_K = 5
-const DEFAULT_THRESHOLD = 0.4
 const QUERY_MAX_CHARS = 1000
 
 const SCOPES: readonly KnowledgeScope[] = ['off', 'all', 'selected']
@@ -45,15 +43,14 @@ export function knowledgeTools(input: {
   agent: AgentCandidate
   locale: string
   run: Run
-}): { tools: ToolSet; plan: KnowledgePlan } {
+}): { tools: ToolSet } {
   const { deps, jobId, agent, run } = input
   const ctx = knowledgeOf(agent)
-  const plan = planKnowledgeForTurn(ctx)
   const t = turnTexts(input.locale)
   const sources = sourcesOf(ctx)
   const threshold = Number.isFinite(agent.config.knowledge_threshold)
     ? agent.config.knowledge_threshold
-    : DEFAULT_THRESHOLD
+    : SEARCH_THRESHOLD
   // A mesma pergunta duas vezes no turno gasta um embedding só.
   const seen = new Map<string, Promise<Outcome>>()
 
@@ -114,5 +111,5 @@ export function knowledgeTools(input: {
     }),
   }
   applyKnowledgeGate(tools, ctx)
-  return { tools, plan }
+  return { tools }
 }
