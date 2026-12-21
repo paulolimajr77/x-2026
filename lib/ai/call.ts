@@ -1,6 +1,7 @@
 // SÓ SERVIDOR. Toda chamada de modelo passa por aqui: degraus, reserva da cota, queda por falha de
 // conta, registro do uso e avisos. Nada do pedido, da resposta, do erro ou da chave é gravado.
 // O worker usa este arquivo: nada de next/* aqui nem no que ele importa.
+import { identificarConteudoBloqueado } from './conteudo-bloqueado'
 import 'server-only'
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogle } from '@ai-sdk/google'
@@ -84,6 +85,7 @@ export type ErrorCode =
   | 'bad_request'
   | 'unknown'
   | 'key_unreadable'
+  | 'content_blocked'
 
 type FailReason =
   | Extract<AiResolution, { ok: false }>['reason']
@@ -93,6 +95,7 @@ type FailReason =
   | 'no_allowance'
   | 'provider_error'
   | 'timeout'
+  | 'content_blocked'
 
 export type CallResult =
   | {
@@ -130,6 +133,8 @@ const BY_STATUS: Record<number, ErrorCode> = {
 
 export function errorCode(error: unknown, signal: AbortSignal, provider: AiProvider): ErrorCode {
   if (signal.aborted) return 'timeout'
+  // O provedor recusou o conteúdo (segurança): outra fonte recusaria igual; vai a uma pessoa.
+  if (identificarConteudoBloqueado(error)) return 'content_blocked'
   if (!APICallError.isInstance(error)) return 'unknown'
   const status = error.statusCode
   if (status === undefined) return 'network'
@@ -497,7 +502,12 @@ export async function callMetered<T>(
     }
     // Depois de uma ação, quem chama tem de saber que houve falha com efeito, não só demora.
     const acted = !done.ok && done.acted
-    reason = code === 'timeout' && !acted ? 'timeout' : 'provider_error'
+    reason =
+      code === 'content_blocked'
+        ? 'content_blocked'
+        : code === 'timeout' && !acted
+          ? 'timeout'
+          : 'provider_error'
     if (acted || !FALLS.has(code)) break
     failed.push({ source: step.source, reason: code, credentialId: step.credentialId })
   }

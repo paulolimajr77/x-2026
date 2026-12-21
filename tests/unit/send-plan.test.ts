@@ -112,6 +112,14 @@ describe('isRepeated', () => {
   const text = 'alfa beta gama delta epsilon zeta eta teta iota capa'
   const other = 'um texto completamente diferente do primeiro'
 
+  it('link de pagamento ou Pix repetido não conta como repetição (como no Deskcomm)', () => {
+    const link =
+      'Segue o link para pagar a sua consulta: https://pay.clinica.example/abc123 obrigada!'
+    expect(isRepeated(link, [link, link, link], p)).toBe(false)
+    const plain = 'Segue o endereço da clínica: https://clinica.example/onde-estamos obrigada!'
+    expect(isRepeated(plain, [plain, plain, plain], p)).toBe(true)
+  })
+
   it('duas cópias recentes (padrão) já é repetido; uma não', () => {
     expect(isRepeated(text, [text], p)).toBe(false)
     expect(isRepeated(text, [text, other, text], p)).toBe(true)
