@@ -127,7 +127,8 @@ export function AfterBookingSection({
                   label={t(`${key}.name` as 'charge_on_booking.name')}
                   hint={t(`${key}.hint` as 'charge_on_booking.hint')}
                   help={t(`${key}.help` as 'charge_on_booking.help')}
-                  soon={semEfeito(key)}
+                  // Chave já ligada continua desligável: o administrador sempre pode recuar (lei 5).
+                  soon={semEfeito(key) && !state?.on}
                   checked={state?.on ?? false}
                   disabled={keyLocked}
                   onChange={(on) => setAsking({ key, on })}

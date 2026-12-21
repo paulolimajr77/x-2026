@@ -10,7 +10,7 @@ import { SafetySection } from '@/components/agents/full/SafetySection'
 import { MaterialsSection, StyleSection } from '@/components/agents/full/StyleSection'
 import { SimpleEditor } from '@/components/agents/SimpleEditor'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { draftOf, editorValues, type EditorValues } from '@/lib/ai/agents/form'
+import { editorValues, type EditorValues } from '@/lib/ai/agents/form'
 import type { AgentDetail } from '@/lib/ai/agents/read'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
@@ -156,8 +156,7 @@ it('mexer num controle em breve não grava nada e o rascunho guarda o valor que 
     if (alvo) fireEvent.click(alvo)
   }
   // Texto desabilitado: o navegador não deixa digitar (o teste de cima confere o `disabled`).
-  // O que vai ao servidor é o estado, e ele não mudou: salvar duas vezes grava o mesmo valor.
-  expect(draftOf(values).settings).toEqual(draftOf(editorValues(null) && { ...values }).settings)
+  expect(setS).not.toHaveBeenCalled()
 })
 
 it('Simples: a base de conhecimento espera, com "?" e etiqueta', () => {
