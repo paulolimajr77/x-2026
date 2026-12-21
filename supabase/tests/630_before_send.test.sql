@@ -2,7 +2,7 @@
 -- respostas, apresentação de fábrica e linha "a IA não enviou" no fio da caixa.
 -- Tudo em begin/rollback; UUIDs fixos (a630…/b630…).
 begin;
-select plan(59);
+select plan(62);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6300000-0000-4000-8000-00000000000a', 'Clínica A630', 'teste-630-a', 'PT', 'EUR', 'pt-PT',
@@ -146,6 +146,12 @@ select is(pg_temp.val($$ select count(*)::text from public.conversation_events
 select is(pg_temp.val($$ select gate || '|' || blocked_text from public.conversation_events
     where conversation_id = pg_temp.cv('0a') and kind = 'ai_veto' $$),
   'teto_de_respostas|Posso marcar para amanhã às 9h.', 'a linha guarda a trava e o texto barrado');
+select is(pg_temp.val($$ select count(*)::text from app.audit_log
+    where entity like '%conversation_events%' and after::text like '%Posso marcar%' $$), '0',
+  'o texto barrado nunca vai para o registro de atividades');
+select is(pg_temp.val($$ select count(*)::text from app.audit_log
+    where entity like '%conversation_events%' and after::text like '%teto_de_respostas%' $$), '1',
+  'mas o registro sabe que houve o veto (a trava)');
 select is(pg_temp.trace('t.a', 3, jsonb_build_array(jsonb_build_object('gate', 'x', 'verdict', 'oops')), null),
   '23514', 'veredito fora da lista: recusado');
 select is(pg_temp.code(format('select public.agent_record_gate_trace(%s, 3, 1, %L, null)', 999999999,
@@ -221,6 +227,9 @@ select is(pg_temp.code($$ select public.agent_send_gate_context(current_setting(
   'ok', 'service_role lê o contexto');
 select is(has_function_privilege('authenticated',
     'public.agent_send_gate_context(bigint)', 'execute'), false, 'quem está logado não lê o contexto de envio');
+
+select is(pg_temp.val($$ select public.agent_send_gate_context(current_setting('t.a')::bigint)
+    ->> 'protection' $$), '{}', 'número sem proteção configurada: vazio (vale o padrão)');
 
 -- Apresentação: o padrão da língua da clínica e a 1.ª mensagem ao contato.
 select is(pg_temp.val($$ select public.agent_send_gate_context(current_setting('t.a')::bigint)

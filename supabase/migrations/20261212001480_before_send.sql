@@ -58,6 +58,10 @@ alter table public.conversation_events add constraint conversation_events_kind_c
 alter table public.conversation_events
   add column gate text check (char_length(gate) between 1 and 60),
   add column blocked_text text check (char_length(blocked_text) <= 4000);
+-- O texto barrado pode citar dado do paciente: nunca vai para o registro de atividades (como o
+-- texto das mensagens), só para o fio de quem vê a conversa.
+insert into app.audit_redacted_columns (column_name) values ('blocked_text')
+  on conflict do nothing;
 
 create function public.agent_record_gate_trace(
   p_job_id bigint, p_attempt integer, p_chain_version integer, p_entries jsonb,
@@ -359,6 +363,9 @@ begin
   end;
   return jsonb_build_object(
     'stop', jsonb_build_object('optedOut', v_reason is not null, 'reason', v_reason),
+    -- A proteção do número (repetição e ritmo) como o envio a lê.
+    'protection', (select coalesce(c.config -> 'protection', '{}') from public.channels c
+                    where c.id = v_conv.channel_id and c.organization_id = v_job.org),
     'lastInboundAt', (select max(m.created_at) from public.messages m
                        where m.organization_id = v_job.org and m.conversation_id = v_conv.id
                          and m.direction = 'in'),
