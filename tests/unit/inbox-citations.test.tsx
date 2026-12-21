@@ -34,6 +34,7 @@ const message = (over: Partial<ThreadMessage> = {}): ThreadMessage => ({
   error_code: '',
   created_at: '2026-12-01T10:00:00.000Z',
   event_kind: '',
+  event_detail: null,
   target_name: '',
   ...over,
 })

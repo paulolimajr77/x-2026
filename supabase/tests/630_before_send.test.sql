@@ -2,7 +2,7 @@
 -- respostas, apresentação de fábrica e linha "a IA não enviou" no fio da caixa.
 -- Tudo em begin/rollback; UUIDs fixos (a630…/b630…).
 begin;
-select plan(62);
+select plan(64);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6300000-0000-4000-8000-00000000000a', 'Clínica A630', 'teste-630-a', 'PT', 'EUR', 'pt-PT',
@@ -194,8 +194,13 @@ select is(pg_temp.val($$ select count(*)::text from pg_constraint
     where conrelid = 'app.before_send_traces'::regclass and contype = 'f' and confdeltype = 'c' $$),
   '3', 'clínica, conversa e traço do turno: as três chaves apagam em cascata');
 
+-- O prazo do traço do turno leva o rastro junto (o expurgo apaga o traço; o rastro some por cascata).
+delete from app.agent_turn_traces where job_id = current_setting('t.b')::bigint;
+select is(pg_temp.val($$ select count(*)::text from app.before_send_traces
+    where organization_id = pg_temp.b() $$), '0', 'apagado o traço do turno, o rastro vai junto');
+
 -- ---------------------------------------------------------------------------
--- Linha "a IA não enviou" no fio (só quem vê a conversa)
+-- Linha "a IA não enviou" (só quem vê a conversa)
 -- ---------------------------------------------------------------------------
 select pg_temp.act_as('01');
 set local role authenticated;
@@ -242,15 +247,22 @@ select is(pg_temp.val($$ select public.agent_send_gate_context(current_setting('
     -> 'disclosure' ->> 'isFirstOutbound' $$), 'true', 'nunca falamos com este contato: é a 1.ª mensagem');
 insert into public.messages (organization_id, conversation_id, direction, author_kind, message_text,
                              status, idempotency_key)
+values (pg_temp.a(), pg_temp.cv('0a'), 'out', 'agent', 'Estamos fora do horário.', 'sent',
+        'afterhours:' || pg_temp.cv('0a') || ':x');
+select is(pg_temp.val($$ select public.agent_send_gate_context(current_setting('t.a')::bigint)
+    -> 'disclosure' ->> 'isFirstOutbound' $$), 'true',
+  'o aviso fora do horário não é apresentação: a 1.ª resposta de verdade ainda se apresenta');
+insert into public.messages (organization_id, conversation_id, direction, author_kind, message_text,
+                             status, idempotency_key)
 values (pg_temp.a(), pg_temp.cv('0a'), 'out', 'agent', 'Olá!', 'sent',
         'turn:' || current_setting('t.a') || ':0');
 select is(pg_temp.val($$ select public.agent_send_gate_context(current_setting('t.a')::bigint)
-    -> 'disclosure' ->> 'isFirstOutbound' $$), 'true',
-  'a 1.ª bolha do próprio turno não conta: a 2.ª ainda é a 1.ª mensagem (uma apresentação por contato)');
+    -> 'disclosure' ->> 'isFirstOutbound' $$), 'false',
+  'a 1.ª bolha do próprio turno já se apresentou: a 2.ª não repete (uma apresentação por contato)');
 insert into public.messages (organization_id, conversation_id, direction, author_kind, message_text,
                              status, idempotency_key)
-values (pg_temp.a(), pg_temp.cv('0a'), 'out', 'user', 'Bom dia, aqui é a recepção.', 'sent', 'user:1');
-select is(pg_temp.val($$ select public.agent_send_gate_context(current_setting('t.a')::bigint)
+values (pg_temp.b(), pg_temp.cv('0b'), 'out', 'user', 'Bom dia, aqui é a recepção.', 'sent', 'user:1');
+select is(pg_temp.val($$ select public.agent_send_gate_context(current_setting('t.b')::bigint)
     -> 'disclosure' ->> 'isFirstOutbound' $$), 'false', 'a equipe já falou com o contato: não repete a apresentação');
 
 -- Pausa pelo teto de respostas: uma vez, com linha no fio.

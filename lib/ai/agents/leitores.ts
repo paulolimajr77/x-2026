@@ -28,7 +28,7 @@ export const QUEM_LE = {
 type Leitor = keyof typeof QUEM_LE
 
 /** Tarefas cuja leitura já está em produção. `'2.9'` = estrutura e ciclo de vida das versões. */
-export const PUBLICADAS: readonly Leitor[] = ['2.9', '2.11a', '2.12b', '2.2r', '2.12-busca']
+export const PUBLICADAS: readonly Leitor[] = ['2.9', '2.11a', '2.12b', '2.2r', '2.12-busca', '2.13']
 
 const ciclo = ['2.9'] as const
 const turno = ['2.11a'] as const

@@ -146,14 +146,14 @@ describe('varredura: tarefa publicada que diz ler a coluna lê de verdade', () =
     expect(colunasSemLeitor({ coluna_morta: ['2.11a'] }, PUBLICADAS, fontes)).toEqual([
       'coluna_morta',
     ])
-    expect(colunasSemLeitor({ coluna_morta: ['2.13'] }, PUBLICADAS, fontes)).toEqual([])
+    expect(colunasSemLeitor({ coluna_morta: ['2.14'] }, PUBLICADAS, fontes)).toEqual([])
     // Só ciclo de vida (telas de versão) não precisa de leitor no motor.
     expect(colunasSemLeitor({ published_at: ['2.9'] }, PUBLICADAS, fontes)).toEqual([])
   })
 
-  it('o mapa: o turno busca no conhecimento (2.12e) e ainda não pausa o limite', () => {
+  it('o mapa: o turno busca no conhecimento (2.12e) e as travas da 2.13 leem o limite e os tokens', () => {
     expect(PUBLICADAS).toContain('2.12-busca')
-    expect(PUBLICADAS).not.toContain('2.13')
+    expect(PUBLICADAS).toContain('2.13')
     for (const coluna of [
       'knowledge_source_ids',
       'knowledge_scope',
@@ -167,7 +167,6 @@ describe('varredura: tarefa publicada que diz ler a coluna lê de verdade', () =
 
 describe('semEfeito: fonte única do "tem efeito" da tela', () => {
   const OS_20 = [
-    'reply_cap_pause_minutes',
     'image_vision_enabled',
     'audio_transcription_enabled',
     'handoff_keywords',
@@ -187,7 +186,7 @@ describe('semEfeito: fonte única do "tem efeito" da tela', () => {
     'register_dependent',
   ] as const
 
-  it('as 18 colunas que seguem sem efeito são "em breve"', () => {
+  it('as colunas que seguem sem efeito são "em breve"', () => {
     for (const coluna of OS_20) expect(semEfeito(coluna), coluna).toBe(true)
   })
 
@@ -210,11 +209,9 @@ describe('semEfeito: fonte única do "tem efeito" da tela', () => {
 
   it('quando a tarefa dona publica, o controle liga sozinho (leitor passa a estar em PUBLICADAS)', () => {
     expect(semEfeito('knowledge_scope')).toBe(false)
-    expect(semEfeito('reply_cap_pause_minutes')).toBe(true)
-    expect(
-      LEITORES.reply_cap_pause_minutes.some((l) =>
-        ([...PUBLICADAS, '2.13'] as string[]).includes(l),
-      ),
-    ).toBe(true)
+    // 2.13 (PR A): o teto pausa a IA e o limite de tokens corta o turno.
+    expect(semEfeito('reply_cap_pause_minutes')).toBe(false)
+    expect(semEfeito('token_budget')).toBe(false)
+    expect(semEfeito('handoff_keywords')).toBe(true)
   })
 })

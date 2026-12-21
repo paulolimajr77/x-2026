@@ -1,6 +1,7 @@
 // Turno do agente (2.11a): contexto, dependências falsas e um modelo que segue um roteiro.
 import { vi } from 'vitest'
 import type { TurnSnapshot } from '@/lib/agent/eligibility'
+import type { SendGateRaw } from '@/lib/agent/guards/gate-context'
 import type { AgentCandidate, TurnContext, TurnDeps } from '@/lib/agent/turn/contract'
 import type { CallRequest, CallResult } from '@/lib/ai/call'
 import type { ReadSourceResult } from '@/lib/knowledge/read'
@@ -63,6 +64,7 @@ export function agent(
       tool_ids: ['send_message', 'clinic_info', 'handoff_to_human'],
       trigger_config: {},
       max_steps: 10,
+      token_budget: 100_000,
       max_actions: 5,
       max_reply_chars: 1000,
       cost_budget_micros: 500_000,
@@ -81,6 +83,17 @@ export function agent(
       ...over.config,
     },
   }
+}
+
+/** O que o banco devolve no instante do envio: contato livre, conversa humana normal, 1.ª mensagem já feita. */
+export const GATE_RAW: SendGateRaw = {
+  stop: { optedOut: false, reason: null },
+  protection: {},
+  lastInboundAt: ago(10),
+  agentReplies: [],
+  recentMessages: [{ from: 'patient', text: 'Qual é o horário?', at: ago(10) }],
+  channelTexts: [],
+  disclosure: { text: 'Olá! Sou o assistente virtual da clínica.', isFirstOutbound: false },
 }
 
 export const CONTEXT: TurnContext = {
@@ -138,6 +151,8 @@ export type Setup = {
   search?: SearchKnowledgeResult | Error
   read?: ReadSourceResult | Error
   index?: string
+  /** O que o banco diz no instante do envio (2.13); o padrão é a conversa normal. */
+  gate?: Partial<SendGateRaw>
 }
 
 export function setup(over: Setup = {}) {
@@ -159,6 +174,13 @@ export function setup(over: Setup = {}) {
       messageId: `m${++sent}`,
     })),
     requestHandoff: vi.fn<TurnDeps['requestHandoff']>(async () => {}),
+    sendGateContext: vi.fn<TurnDeps['sendGateContext']>(async () => ({
+      ...GATE_RAW,
+      ...over.gate,
+    })),
+    recordGateTrace: vi.fn<TurnDeps['recordGateTrace']>(async () => {}),
+    pauseForReplyCap: vi.fn<TurnDeps['pauseForReplyCap']>(async () => true),
+    noticeVeto: vi.fn<TurnDeps['noticeVeto']>(async () => {}),
     clinicInfo: vi.fn<TurnDeps['clinicInfo']>(async () => ({
       name: 'Clínica Aurora',
       address: 'Rua das Flores 12',

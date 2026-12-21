@@ -1,11 +1,11 @@
 'use client'
 // "Freios de segurança" (B7Config3): as travas fixas e os limites por atendimento e por conversa.
 import { useTranslations } from 'next-intl'
+import type { ReactNode } from 'react'
 import { Card } from '@/components/ui/card'
 import { Field, FieldDescription } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { semEfeito } from '@/lib/ai/agents/leitores'
 import {
   FieldTitle,
   fieldId,
@@ -34,7 +34,12 @@ const LOCKS = [
   'moneyByLevel',
 ] as const
 
-export function SafetySection({ values, setS, locked }: SectionProps) {
+export function SafetySection({
+  values,
+  setS,
+  locked,
+  children,
+}: SectionProps & { children?: ReactNode }) {
   const t = useTranslations('agents.full.safety')
   const s = values.s
   return (
@@ -150,7 +155,6 @@ export function SafetySection({ values, setS, locked }: SectionProps) {
                 id="reply_cap_pause_minutes"
                 label={t('capPause')}
                 help={t('capPauseHelp')}
-                soon={semEfeito('reply_cap_pause_minutes')}
                 value={s.reply_cap_pause_minutes}
                 disabled={locked}
                 onChange={(v) => setS({ reply_cap_pause_minutes: v })}
@@ -170,6 +174,7 @@ export function SafetySection({ values, setS, locked }: SectionProps) {
               />
             </Field>
           </Card>
+          {children}
         </div>
       </div>
     </Section>

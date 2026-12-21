@@ -45,6 +45,8 @@ function render(
     | 'aiBudget'
     | 'aiBudgetOver'
     | 'aiFallback'
+    | 'aiReplyCap'
+    | 'aiAutomaticInterlocutor'
     | 'aiNoCredit'
     | 'aiNoCreditIncluded'
     | 'aiPlatformDry',
@@ -121,6 +123,14 @@ export const aiNoCreditEmail = (
   if (i.source === 'included') return render('aiNoCreditIncluded', i)
   return render('aiNoCredit', { ...i, vars: { name: i.name ? ` ${i.name}` : '' } })
 }
+
+/** O teto de respostas pausou a IA numa conversa (2.13). Sem nome nem texto de paciente. */
+export const aiReplyCapEmail = (i: TemplateInput & { minutes: number }) =>
+  render('aiReplyCap', { ...i, vars: { minutes: String(i.minutes) } })
+
+/** Parece haver um robô do outro lado: a IA foi pausada na conversa (2.13). */
+export const aiAutomaticInterlocutorEmail = (i: TemplateInput & { minutes: number }) =>
+  render('aiAutomaticInterlocutor', { ...i, vars: { minutes: String(i.minutes) } })
 
 /** A chave incluída (nossa) ficou sem saldo: vai para quem administra a plataforma (dono, 16/12). */
 export const aiPlatformDryEmail = (i: TemplateInput) => render('aiPlatformDry', i)

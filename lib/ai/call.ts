@@ -59,6 +59,8 @@ export type CallRequest = {
   stopWhen?: () => boolean
   /** Teto de custo do pedido: ao alcançar, não há passo seguinte (sem preço não há como contar). */
   costBudgetMicros?: number
+  /** Teto de tokens (entrada + saída) do pedido: ao alcançar, não há passo seguinte. */
+  tokenBudget?: number
   /** `agentId` também escolhe o modelo da versão publicada do agente (credencial da própria clínica). */
   refs?: { agentId?: string; conversationId?: string; turnId?: string }
 }
@@ -236,7 +238,8 @@ async function attempt(
           req.stopWhen?.() === true ||
           (req.costBudgetMicros !== undefined &&
             price !== null &&
-            costMicros(price, steps) >= req.costBudgetMicros),
+            costMicros(price, steps) >= req.costBudgetMicros) ||
+          (req.tokenBudget !== undefined && tokensOf(steps) >= req.tokenBudget),
       ],
       maxOutputTokens: req.maxOutputTokens ?? MAX_OUTPUT_TOKENS,
       // A queda é nossa.
@@ -256,6 +259,9 @@ async function attempt(
     return { ok: false, error, steps, acted }
   }
 }
+
+const tokensOf = (steps: StepUsage[]) =>
+  steps.reduce((total, step) => total + step.inputTokens + step.outputTokens, 0)
 
 const sum = (steps: StepUsage[]): StepUsage =>
   steps.reduce(

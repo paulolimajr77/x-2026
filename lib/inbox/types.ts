@@ -12,9 +12,22 @@ export type InboxRow = Fn['inbox_list']['Returns'][number] & {
   handoff_at: string | null
   internal_changed_at: string | null
 }
-export type ThreadMessage = Fn['inbox_thread']['Returns'][number]
+/** O que a IA tentou enviar e qual trava barrou (só em `ai_veto`). */
+export type VetoDetail = { gate: string; text: string }
+
+/** `event_detail` chega como json do banco; lib/inbox/read.ts o valida e o estreita. */
+export type ThreadMessage = Omit<Fn['inbox_thread']['Returns'][number], 'event_detail'> & {
+  event_detail: VetoDetail | null
+}
+
+export const vetoDetailOf = (v: unknown): VetoDetail | null => {
+  if (!v || typeof v !== 'object') return null
+  const { gate, text } = v as Record<string, unknown>
+  return typeof gate === 'string' && typeof text === 'string' ? { gate, text } : null
+}
 
 export type EventKind =
+  | 'ai_veto'
   | 'claimed'
   | 'transferred'
   | 'released'
@@ -31,6 +44,7 @@ export type ThreadEvent = {
   event_kind: EventKind
   author_name: string | null
   target_name: string | null
+  event_detail: VetoDetail | null
 }
 
 export const isEvent = (m: ThreadMessage): m is ThreadMessage & ThreadEvent => !!m.event_kind

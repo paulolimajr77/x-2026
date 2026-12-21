@@ -70,6 +70,7 @@ export function applyMessageEvent(
     transcript: null,
     error_code: null,
     event_kind: null,
+    event_detail: null,
     target_name: null,
     ...fields(row),
     event_at: at,

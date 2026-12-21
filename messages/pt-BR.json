@@ -1273,6 +1273,16 @@
       "heading": "Chave de IA com falha",
       "body": "A sua chave de IA{name} falhou: {reason}. Estamos usando a IA incluída; restam {left} este mês."
     },
+    "aiReplyCap": {
+      "subject": "{clinicName}: a IA foi pausada numa conversa",
+      "heading": "IA pausada por excesso de respostas",
+      "body": "A IA atingiu o limite de respostas automáticas numa conversa e foi pausada por {minutes} minutos. Abra a caixa de entrada e veja se há alguém precisando de uma pessoa."
+    },
+    "aiAutomaticInterlocutor": {
+      "subject": "{clinicName}: parece haver um robô do outro lado de uma conversa",
+      "heading": "Conversa com atendimento automático",
+      "body": "Uma conversa parece estar com um atendimento automático do outro lado (menu numerado ou respostas repetidas). A IA foi pausada nela por {minutes} minutos. Abra a caixa de entrada para conferir."
+    },
     "aiNoCredit": {
       "subject": "{clinicName}: a IA está sem saldo no provedor",
       "heading": "IA sem saldo",
@@ -5103,6 +5113,7 @@
       "generic": "Não foi possível concluir agora. Tente de novo.",
       "invalidName": "Dê um nome ao agente, com até 120 caracteres.",
       "nameTaken": "Já existe um agente com este nome.",
+      "disclosureSize": "A apresentação tem de ter entre 1 e 500 caracteres.",
       "invalidDisplayName": "Escreva o nome com que se apresenta, com até 60 caracteres.",
       "promptSize": "As instruções têm de ter entre 10 e 8 000 caracteres.",
       "noteTooLong": "A nota vai até 200 caracteres.",
@@ -5597,7 +5608,12 @@
         "capCountHelp": "Máximo de respostas da IA dentro do período ao lado. Evita que a IA converse sem parar.",
         "capMinutesHelp": "Período, em minutos, em que se contam as respostas do limite.",
         "capPauseHelp": "Por quanto tempo a IA fica em pausa na conversa depois de atingir o limite.",
-        "firstHelp": "A frase com que a IA abre a primeira conversa com um contato novo."
+        "firstHelp": "A frase com que a IA abre a primeira conversa com um contato novo.",
+        "disclosure": "Apresentação como assistente virtual",
+        "disclosureText": "Texto de apresentação",
+        "disclosureHelp": "O que a IA escreve antes da primeira resposta a cada contato, para ele saber que fala com uma assistente virtual (exigência de transparência). Vale para todos os agentes da clínica e não se repete nas mensagens seguintes.",
+        "disclosureHint": "De 1 a 500 caracteres. Cada alteração guarda uma versão nova.",
+        "disclosureSave": "Guardar apresentação"
       },
       "soon": "Em breve",
       "soonHelp": "Ainda não está ativo: a IA só passa a usar este ajuste numa próxima atualização. O valor guardado não muda."
@@ -5791,6 +5807,21 @@
       "ai_handoff": {
         "by": "A IA pediu para uma pessoa assumir",
         "anon": "A IA pediu para uma pessoa assumir"
+      },
+      "ai_veto": {
+        "line": "A IA não enviou uma resposta: {gate}",
+        "show": "Ver o texto barrado",
+        "hide": "Esconder o texto barrado",
+        "gates": {
+          "stop": "o contato pediu para sair ou a conversa está com a equipe",
+          "lgpd": "proteção de dados",
+          "pacing": "ritmo do número",
+          "messaging_window": "janela de 24 horas",
+          "teto_de_respostas": "limite de respostas da IA",
+          "interlocutor_automatico": "parece haver um robô do outro lado",
+          "spinning": "mensagem repetida",
+          "disclosure": "apresentação como assistente virtual"
+        }
       }
     }
   },

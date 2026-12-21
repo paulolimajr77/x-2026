@@ -406,14 +406,14 @@ begin
                  join app.disclosure_template_versions v
                    on v.id = p.version_id and v.organization_id = p.organization_id
                 where p.organization_id = v_job.org),
-      -- A 1.ª mensagem a este contato (a apresentação sai uma vez, mesmo com duas bolhas no turno).
+      -- A 1.ª mensagem a este contato. A bolha já na fila deste mesmo turno conta: a apresentação
+      -- abre a 1.ª bolha e a 2.ª não a repete. O aviso fora do horário não é apresentação.
       'isFirstOutbound', not exists (
         select 1 from public.messages m
           join public.conversations c
             on c.id = m.conversation_id and c.organization_id = m.organization_id
          where m.organization_id = v_job.org and c.contact_id = v_conv.contact_id
            and m.direction = 'out' and m.status not in ('draft', 'failed')
-           and coalesce(m.idempotency_key, '') not like 'turn:' || p_job_id || ':%'
            and coalesce(m.idempotency_key, '') not like 'afterhours:%')));
 end;
 $$;

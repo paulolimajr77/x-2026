@@ -56,7 +56,6 @@ const el = (root: HTMLElement, id: string) => root.querySelector<HTMLElement>(`#
 
 /** Os controles que a tela desenha para cada coluna: [id do elemento, tipo]. */
 const CONTROLES: Record<string, [string, 'campo' | 'grupo']> = {
-  reply_cap_pause_minutes: ['reply_cap_pause_minutes', 'campo'],
   image_vision_enabled: ['image_vision_enabled', 'campo'],
   audio_transcription_enabled: ['audio_transcription_enabled', 'campo'],
   handoff_keywords: ['handoff_keywords', 'campo'],

@@ -4,6 +4,7 @@ import { deveEsperarSaldo } from '@/lib/queue/espera-de-saldo'
 import {
   JOB_ID,
   NIGHT,
+  ORG,
   NOW,
   agent,
   ago,
@@ -92,24 +93,31 @@ describe('turno mudo', () => {
 })
 
 describe('travas de envio', () => {
-  const replies = (...seconds: number[]) =>
-    seconds.map((s, i) => ({ text: `resposta anterior número ${i}`, at: ago(s) }))
+  // O teto conta as respostas no banco no instante do envio (2.13), não as carregadas no começo do turno.
+  const replies = (...seconds: number[]) => seconds.map((s) => ({ at: ago(s) }))
   const cap = (agentReplies: ReturnType<typeof replies>): Setup => ({
-    context: { ...withConfig({ reply_cap_count: 3, reply_cap_minutes: 10 }), agentReplies },
+    context: withConfig({ reply_cap_count: 3, reply_cap_minutes: 10 }),
+    gate: { agentReplies },
   })
 
-  it('teto de respostas na janela: não envia e passa a uma pessoa', async () => {
+  it('teto de respostas na janela: não envia, pausa a IA, avisa a equipe e cala o turno', async () => {
     const turn = setup(cap(replies(60, 120, 180)))
     await turn.run()
     expect(turn.deps.queueReply).not.toHaveBeenCalled()
-    expect(turn.deps.requestHandoff).toHaveBeenCalledWith(JOB_ID, expect.any(String))
-    expect(turn.finished()).toMatchObject({ status: 'handoff' })
+    expect(turn.deps.pauseForReplyCap).toHaveBeenCalledWith(JOB_ID, 60)
+    expect(turn.deps.noticeVeto).toHaveBeenCalledWith(ORG, {
+      kind: 'teto_de_respostas',
+      minutes: 60,
+    })
+    expect(turn.deps.requestHandoff).not.toHaveBeenCalled()
+    expect(turn.finished()).toMatchObject({ status: 'silent', outcomeCode: 'teto_de_respostas' })
   })
 
   it('respostas fora da janela não contam para o teto', async () => {
     const turn = setup(cap(replies(3600, 3700, 3800)))
     await turn.run()
     expect(turn.deps.queueReply).toHaveBeenCalledTimes(1)
+    expect(turn.deps.pauseForReplyCap).not.toHaveBeenCalled()
   })
 
   it('quase duplicata de um envio recente é recusada ao modelo', async () => {
@@ -134,7 +142,10 @@ describe('travas de envio', () => {
 
   it('intervalo mínimo desde o último envio: adia sem chamar o modelo', async () => {
     const turn = setup({
-      context: { ...withConfig({ reply_min_interval_ms: 60_000 }), agentReplies: replies(10) },
+      context: {
+        ...withConfig({ reply_min_interval_ms: 60_000 }),
+        agentReplies: replies(10).map((r) => ({ ...r, text: 'oi' })),
+      },
     })
     const result = await turn.run()
     expect(result).toMatchObject({ ok: false, error: null })

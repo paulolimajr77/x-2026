@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import ptPT from '@/messages/pt-PT.json'
 import {
   aiBudgetEmail,
+  aiAutomaticInterlocutorEmail,
   aiNoCreditEmail,
+  aiReplyCapEmail,
   inviteEmail,
   resetPasswordEmail,
   testEmail,
@@ -71,6 +73,24 @@ describe('aviso de provedor sem saldo', () => {
       expect(own.text).toContain('6 horas')
       expect(included.text).toContain('suporte')
       expect(own.text + included.text).not.toMatch(/\{\w+\}/)
+    },
+  )
+})
+
+describe('aviso de IA pausada pelas travas (2.13)', () => {
+  it.each(['pt-BR', 'pt-PT'] as const)(
+    '%s: diz o tempo da pausa e não leva dado do paciente',
+    (locale) => {
+      const cap = aiReplyCapEmail({ locale, clinicName: 'Clínica Aurora', minutes: 60 })
+      const robot = aiAutomaticInterlocutorEmail({
+        locale,
+        clinicName: 'Clínica Aurora',
+        minutes: 45,
+      })
+      expect(cap.text).toContain('60')
+      expect(robot.text).toContain('45')
+      expect(cap.subject).toContain('Clínica Aurora')
+      expect(cap.text + robot.text + cap.html + robot.html).not.toMatch(/\{\w+\}/)
     },
   )
 })

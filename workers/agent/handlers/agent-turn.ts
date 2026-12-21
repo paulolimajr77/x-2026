@@ -89,6 +89,7 @@ async function answer(turn: Turn): Promise<JobResult> {
   const system = systemPrompt(context, agent, deps.now(), await knowledgeIndex(turn))
   const messages = history(context, agent)
   let cost: number | null = null
+  let tokens = 0
   let steps = 0
   const extra = (): Extra => ({ state, steps, costMicros: cost })
   const close = async (status: TurnStatus, code: string | null = null): Promise<JobResult> => {
@@ -108,17 +109,25 @@ async function answer(turn: Turn): Promise<JobResult> {
       readOnlyTools: READ_ONLY_TOOLS,
       maxSteps: correction ? Math.min(config.max_steps, PASSOS_DA_CORRECAO) : config.max_steps,
       stopWhen: () =>
-        state.sends.length > 0 || state.handoff || state.stopped !== null || state.broken,
+        state.sends.length > 0 ||
+        state.handoff ||
+        state.stopped !== null ||
+        state.broken ||
+        state.vetoStop !== null,
       costBudgetMicros: config.cost_budget_micros - (cost ?? 0),
+      tokenBudget: config.token_budget - tokens,
       refs: { agentId: agent.agentId, conversationId: context.conversationId },
     })
     if (result.ok) {
       steps += result.steps ?? 0
       if (result.usage.costMicros !== null) cost = (cost ?? 0) + result.usage.costMicros
+      tokens += result.usage.inputTokens + result.usage.outputTokens
     }
-    if (state.handoff) return close('handoff', 'ai_request')
+    if (state.handoff) return close('handoff', state.handoffCode ?? 'ai_request')
     if (state.broken) return handOver(turn, 'breaker', 'handoff', extra())
     if (state.sends.length > 0) return close('replied')
+    // Veto que cala o turno (opt-out, teto de respostas, robô do outro lado): nada mais a tentar.
+    if (state.vetoStop) return close('silent', state.vetoStop)
     if (state.stopped) {
       return close('silent', state.stopped === 'human' ? 'human_took_over' : 'superseded')
     }
@@ -141,7 +150,7 @@ async function answer(turn: Turn): Promise<JobResult> {
     }
     const mute = turnoMudoPedeCorrecao({
       tentativasDeEnvio: state.attempts,
-      vetoIrrevogavel: false,
+      vetoIrrevogavel: state.vetoStop !== null,
       enviadas: state.sends.length,
       turnoDescartado: false,
       passouParaAEquipe: state.handoff,
@@ -213,9 +222,7 @@ export function createAgentTurnHandler(deps: TurnDeps): JobHandler<z.infer<typeo
         await finish(deps, job.id, 'deferred', 'reply_interval')
         return later(wait)
       }
-      if (since(turn, config.reply_cap_minutes * 60_000).length >= config.reply_cap_count) {
-        return handOver(turn, 'reply_cap', 'handoff')
-      }
+      // O teto de respostas é trava da cadeia antes de enviar (2.13): conta no envio e pausa a IA.
       return answer(turn)
     },
   }
