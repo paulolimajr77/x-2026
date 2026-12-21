@@ -39,7 +39,7 @@ const run = (raw: Partial<SendGateRaw> = {}, body?: string) => evaluateBeforeSen
 const vetoed = (r: ReturnType<typeof run>) => (r.status === 'vetoed' ? r : null)
 
 describe('cadeia antes de enviar', () => {
-  it('conversa normal: passa e o rastro mostra as 8 travas na ordem', () => {
+  it('conversa normal: passa e o rastro mostra as 18 travas na ordem', () => {
     const r = run()
     expect(r.status).toBe('ok')
     expect(r.trace.map((t) => t.gate)).toEqual(BEFORE_SEND_GATES.map((g) => g.name))

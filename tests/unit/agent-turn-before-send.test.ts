@@ -15,7 +15,7 @@ describe('cadeia antes de enviar no turno', () => {
     const [jobId, attempt, version, entries, blocked] =
       turn.deps.recordGateTrace.mock.calls[0] ?? []
     expect([jobId, attempt, version, blocked]).toEqual([JOB_ID, 1, BEFORE_SEND_CHAIN_VERSION, null])
-    expect(entries).toHaveLength(8)
+    expect(entries).toHaveLength(18)
     expect(turn.deps.queueReply).toHaveBeenCalledTimes(1)
   })
 
