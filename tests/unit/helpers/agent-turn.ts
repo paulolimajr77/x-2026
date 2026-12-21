@@ -94,6 +94,12 @@ export const GATE_RAW: SendGateRaw = {
   recentMessages: [{ from: 'patient', text: 'Qual é o horário?', at: ago(10) }],
   channelTexts: [],
   disclosure: { text: 'Olá! Sou o assistente virtual da clínica.', isFirstOutbound: false },
+  timezone: 'Europe/Lisbon',
+  currency: 'EUR',
+  promise: null,
+  catalogCents: [],
+  history: [],
+  contactName: null,
 }
 
 export const CONTEXT: TurnContext = {

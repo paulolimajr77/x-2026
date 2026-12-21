@@ -14,6 +14,16 @@ const ORDEM = [
   'teto_de_respostas',
   'interlocutor_automatico',
   'spinning',
+  'promise',
+  'concessao_sem_lastro',
+  'case_promise',
+  'internal_vocabulary',
+  'clinical_claim',
+  'health_data',
+  'commercial_restriction',
+  'agenda_stall',
+  'horario_da_agenda',
+  'registro_sem_efeito',
   'disclosure',
 ]
 
@@ -36,6 +46,6 @@ describe('forma da cadeia antes de enviar', () => {
   })
 
   it('a versão da cadeia é a esperada (muda junto com a ordem)', () => {
-    expect(BEFORE_SEND_CHAIN_VERSION).toBe(1)
+    expect(BEFORE_SEND_CHAIN_VERSION).toBe(2)
   })
 })

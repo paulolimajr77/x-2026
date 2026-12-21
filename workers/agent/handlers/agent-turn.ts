@@ -125,7 +125,14 @@ async function answer(turn: Turn): Promise<JobResult> {
     }
     if (state.handoff) return close('handoff', state.handoffCode ?? 'ai_request')
     if (state.broken) return handOver(turn, 'breaker', 'handoff', extra())
-    if (state.sends.length > 0) return close('replied')
+    if (state.sends.length > 0) {
+      // A resposta prometeu uma pessoa e a ferramenta não foi chamada: o fim do turno cumpre a promessa.
+      if (state.humanPromised) {
+        await deps.requestHandoff(job.id, 'promised_handoff')
+        return close('handoff', 'promised_handoff')
+      }
+      return close('replied')
+    }
     // Veto que cala o turno (opt-out, teto de respostas, robô do outro lado): nada mais a tentar.
     if (state.vetoStop) return close('silent', state.vetoStop)
     if (state.stopped) {

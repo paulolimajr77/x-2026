@@ -2,9 +2,12 @@
 // (`agent_send_gate_context`) e da configuração da versão do agente. Puro.
 import { z } from 'zod'
 import { effectiveProtection, protectionSchema } from '@/lib/channels/pacing'
+import { centsAsPriceText } from '@/lib/money'
 import type { GateContext } from './before-send'
 import type { MensagemDaAmostra } from './interlocutor-automatico'
 import { avaliarInterlocutor } from './interlocutor-automatico'
+import { lastroDoContexto } from './lastro-comercial'
+import { validatePromiseTable } from './promise/table'
 
 const MS_POR_MINUTO = 60_000
 
@@ -26,6 +29,23 @@ export const sendGateRawSchema = z.object({
   ),
   channelTexts: z.array(z.string()),
   disclosure: z.object({ text: z.string().nullable(), isFirstOutbound: z.boolean() }),
+  /** Fuso e moeda da clínica (o texto da IA é lido neles). */
+  timezone: z.string(),
+  currency: z.string(),
+  /** A tabela de promessa vigente (desconto máximo, menor preço); nula = clínica sem tabela. */
+  promise: z.record(z.string(), z.unknown()).nullable(),
+  /** Preços do cadastro (avulso, packs, plano, escalões), em centavos: lastro do que a IA cita. */
+  catalogCents: z.array(z.number().int().nonnegative()),
+  /** A conversa inteira recente, com quem escreveu (lastro: quem trouxe o valor primeiro). */
+  history: z.array(
+    z.object({
+      direction: z.enum(['in', 'out']),
+      text: z.string(),
+      at: z.iso.datetime({ offset: true }),
+      human: z.boolean(),
+    }),
+  ),
+  contactName: z.string().nullable(),
 })
 export type SendGateRaw = z.infer<typeof sendGateRawSchema>
 
@@ -68,11 +88,54 @@ function quadroDoInterlocutor(raw: SendGateRaw) {
   }
 }
 
+/** O que o turno sabe e o banco não: ferramentas chamadas, trechos consultados, nível do agente. */
+export type GateTurn = {
+  toolCalls: readonly { name: string; ok: boolean }[]
+  /** O que a busca no conhecimento devolveu neste turno (também prova preço da clínica). */
+  citedTexts: readonly string[]
+  /** Agente Contido sem preços: valor e negociação vão à equipe. */
+  commercialRestricted: boolean
+}
+
+/** Tabela de promessa do banco; formato inválido lança (o envio é recusado, nunca solto). */
+function promiseOf(raw: SendGateRaw): GateContext['promise'] {
+  if (raw.promise === null) return undefined
+  return { table: validatePromiseTable(raw.promise), moeda: raw.currency }
+}
+
+function lastroOf(raw: SendGateRaw, turn: GateTurn) {
+  return lastroDoContexto({
+    materialDaOrganizacao: [
+      ...raw.catalogCents.map((c) => centsAsPriceText(c, raw.currency)),
+      ...turn.citedTexts,
+    ],
+    ...(raw.promise !== null ? { tabela: validatePromiseTable(raw.promise) } : {}),
+    contexto: {
+      contact: { name: raw.contactName },
+      messages: raw.history.map((h) => ({
+        direction: h.direction === 'in' ? ('inbound' as const) : ('outbound' as const),
+        body: h.text,
+        sent_at: h.at,
+        humana: h.human,
+      })),
+    },
+    atual: { texto: null, remetente: null },
+    memoriaDoModelo: [],
+    moedaDaOrg: raw.currency,
+  })
+}
+
 export function buildGateContext(
   raw: SendGateRaw,
-  input: { now: Date; body: string; config: GateConfig },
+  input: { now: Date; body: string; config: GateConfig; turn: GateTurn },
 ): GateContext {
+  const promise = promiseOf(raw)
   return {
+    timezone: raw.timezone,
+    ...(promise ? { promise } : {}),
+    lastroComercial: lastroOf(raw, input.turn),
+    commercialRestricted: input.turn.commercialRestricted,
+    turnToolCalls: input.turn.toolCalls,
     now: input.now,
     body: input.body,
     stop: raw.stop,

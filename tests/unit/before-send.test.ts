@@ -24,10 +24,17 @@ const RAW: SendGateRaw = {
   recentMessages: [{ from: 'patient', text: 'Qual é o horário?', at: iso(30) }],
   channelTexts: [],
   disclosure: { text: 'Olá! Sou o assistente virtual da clínica.', isFirstOutbound: false },
+  timezone: 'Europe/Lisbon',
+  currency: 'EUR',
+  promise: null,
+  catalogCents: [],
+  history: [],
+  contactName: null,
 }
 const CONFIG = { replyCapCount: 3, replyCapMinutes: 10 }
+const TURN = { toolCalls: [], citedTexts: [], commercialRestricted: false }
 const ctx = (raw: Partial<SendGateRaw> = {}, body = 'Abrimos às 8h.'): GateContext =>
-  buildGateContext({ ...RAW, ...raw }, { now: NOW, body, config: CONFIG })
+  buildGateContext({ ...RAW, ...raw }, { now: NOW, body, config: CONFIG, turn: TURN })
 const run = (raw: Partial<SendGateRaw> = {}, body?: string) => evaluateBeforeSend(ctx(raw, body))
 const vetoed = (r: ReturnType<typeof run>) => (r.status === 'vetoed' ? r : null)
 

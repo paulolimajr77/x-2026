@@ -4609,6 +4609,7 @@ export type Database = {
           username: string
         }[]
       }
+      promise_limits: { Args: { p_org: string }; Returns: Json }
       publish_ai_agent_version: {
         Args: { p_agent: string; p_note: string; p_org: string; p_seen?: string; p_version: string }
         Returns: string
@@ -5044,6 +5045,10 @@ export type Database = {
       }
       set_patient_next_contact: {
         Args: { p_day: string; p_org: string; p_patient_id: string }
+        Returns: undefined
+      }
+      set_promise_limits: {
+        Args: { p_max_discount_percent: number; p_min_price_cents: number; p_org: string }
         Returns: undefined
       }
       set_service_settings: {

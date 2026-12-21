@@ -324,6 +324,8 @@ describe('conhecimento no turno (2.12e)', () => {
         knowledge_scope: 'selected',
         knowledge_source_ids: [SOURCE_A],
         knowledge_threshold: 0.55,
+        // Contido sem a ferramenta de preços não cita valor (trava comercial, 2.13): este teste cita.
+        tool_ids: ['send_message', 'clinic_info', 'handoff_to_human', 'service_prices'],
       },
       {
         search: { ok: true, results: [hit] },
@@ -388,7 +390,7 @@ describe('conhecimento no turno (2.12e)', () => {
           scripts: [
             async (use) => {
               await use('search_knowledge', { query: 'preço' })
-              await use('send_message', { text: 'Vou confirmar com a equipe.' })
+              await use('send_message', { text: 'Não encontrei esse dado agora.' })
             },
           ],
         },
