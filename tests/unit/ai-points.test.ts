@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { AI_POINTS, PONTOS_SEM_CHAMADOR, PONTOS_SO_NO_TESTE } from '@/lib/ai/points'
+import { AI_POINTS, PONTOS_SEM_CHAMADOR } from '@/lib/ai/points'
 
 const walk = (path: string): string[] =>
   statSync(path).isDirectory() ? readdirSync(path).flatMap((n) => walk(join(path, n))) : [path]
@@ -30,7 +30,7 @@ const temChamador = (ponto: string, texto: string[]): boolean => {
 
 it('a lista só tem pontos que existem, sem repetir', () => {
   expect(new Set(PONTOS_SEM_CHAMADOR).size).toBe(PONTOS_SEM_CHAMADOR.length)
-  for (const p of [...PONTOS_SEM_CHAMADOR, ...PONTOS_SO_NO_TESTE]) expect(AI_POINTS).toContain(p)
+  for (const p of PONTOS_SEM_CHAMADOR) expect(AI_POINTS).toContain(p)
 })
 
 it('os 10 pontos da varredura de 16/12 estão na lista', () => {
@@ -68,6 +68,7 @@ it('sabotagem: chamador novo no código derruba a lista; o nome solto em texto n
   expect(temChamador('kb_index', ["resolveFamily(db, org, 'kb_index')"])).toBe(true)
 })
 
-it('a busca no conhecimento só roda no "Testar busca" até a busca entrar no turno', () => {
-  expect(PONTOS_SO_NO_TESTE).toEqual(['kb_search'])
+it('a busca no conhecimento roda no turno do agente: kb_search não é mais "só no teste"', () => {
+  expect(PONTOS_SEM_CHAMADOR).not.toContain('kb_search')
+  expect(AI_POINTS).toContain('kb_search')
 })

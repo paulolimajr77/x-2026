@@ -10,6 +10,9 @@ import type { ClinicInfo, TurnContext, TurnDeps } from '@/lib/agent/turn/contrac
 import { callModel } from '@/lib/ai/call'
 import { embedTexts } from '@/lib/ai/embed'
 import { resolveFamily } from '@/lib/knowledge/embedding-key'
+import { buildKnowledgeIndex } from '@/lib/knowledge/index'
+import { readSource } from '@/lib/knowledge/read'
+import { searchKnowledge } from '@/lib/knowledge/search'
 import type { IndexerDeps } from '@/lib/knowledge/indexer'
 import { createKnowledgeIndexDb } from '@/lib/knowledge/indexer-db'
 import { downloadKnowledgeFile } from '@/lib/knowledge/storage'
@@ -157,5 +160,16 @@ export function createWorkerDeps(): SendMessageDeps &
     },
 
     callModel: (request) => callModel(client, request),
+
+    // Conhecimento no turno (2.12e): sempre a clínica da linha do job.
+    turnKnowledge: {
+      search: (args) =>
+        searchKnowledge(client, args, { warn: (message, detail) => console.warn(message, detail) }),
+      read: (args) => readSource(client, args),
+      index: (organizationId, sourceIds, budgetTokens) =>
+        buildKnowledgeIndex(client, organizationId, sourceIds, budgetTokens, {
+          warn: (message) => console.warn(message),
+        }),
+    },
   }
 }

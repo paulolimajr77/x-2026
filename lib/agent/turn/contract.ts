@@ -1,6 +1,9 @@
 // Contrato do turno do agente (2.11a): o que o banco devolve e o que o handler precisa. Só tipos.
 import type { TurnSnapshot } from '@/lib/agent/eligibility'
 import type { CallRequest, CallResult } from '@/lib/ai/call'
+import type { KnowledgeMode, KnowledgeScope } from '@/lib/knowledge/mode'
+import type { ReadSourceResult } from '@/lib/knowledge/read'
+import type { SearchKnowledgeResult } from '@/lib/knowledge/search'
 
 export type TurnStatus = 'replied' | 'silent' | 'deferred' | 'ineligible' | 'handoff' | 'failed'
 
@@ -39,6 +42,11 @@ export type AgentCandidate = {
     greeting: string | null
     reply_min_interval_ms: number | null
     reply_rest_ms: number
+    /** Materiais (2.12e): o turno lê o que a versão publicada diz, não o rascunho aberto. */
+    knowledge_scope: KnowledgeScope
+    knowledge_source_ids: string[]
+    knowledge_mode: KnowledgeMode
+    knowledge_threshold: number
   }
 }
 
@@ -89,6 +97,31 @@ export type QueueReplyResult =
   /** waiting_human/pausa/responsável (a equipe assumiu) ou já há turno novo na fila. */
   | { ok: false; reason: 'human' | 'superseded' }
 
+/** Conhecimento no turno (2.12e): o worker liga ao banco; a clínica vem sempre da linha do job. */
+export type TurnKnowledge = {
+  search(args: {
+    organizationId: string
+    /** Nulo = todos os materiais da clínica. */
+    sourceIds: string[] | null
+    query: string
+    topK: number
+    threshold: number
+    jobId: number
+    agentId: string
+  }): Promise<SearchKnowledgeResult>
+  read(args: {
+    organizationId: string
+    sourceId: string
+    allowedIds: readonly string[] | null
+  }): Promise<ReadSourceResult>
+  /** Bloco do índice dos materiais (modo direto); vazio quando não há material pronto. */
+  index(
+    organizationId: string,
+    sourceIds: readonly string[] | null,
+    budgetTokens: number,
+  ): Promise<string>
+}
+
 export type TurnDeps = {
   turnSnapshot(organizationId: string, conversationId: string): Promise<TurnSnapshot | null>
   recordTurnCheck(jobId: number, eligible: boolean, reason: string | null): Promise<void>
@@ -118,5 +151,6 @@ export type TurnDeps = {
   clinicInfo(jobId: number): Promise<ClinicInfo>
   /** lib/ai/call.ts › callModel, já com o banco do worker. */
   callModel(request: CallRequest): Promise<CallResult>
+  turnKnowledge: TurnKnowledge
   now(): Date
 }

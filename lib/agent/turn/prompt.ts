@@ -10,7 +10,13 @@ export const turnTexts = (locale: string) => (locale === 'pt-PT' ? ptPT : ptBR).
 
 const fill = (template: string, value: string) => template.replace(/\{\w+\}/, () => value)
 
-export function systemPrompt(context: TurnContext, agent: AgentCandidate, now: Date): string {
+export function systemPrompt(
+  context: TurnContext,
+  agent: AgentCandidate,
+  now: Date,
+  /** Bloco do índice dos materiais (só no modo direto); vazio deixa o prompt como era. */
+  knowledgeIndex = '',
+): string {
   const { clinic, messages } = context
   const t = turnTexts(clinic.locale)
   const { config } = agent
@@ -24,6 +30,7 @@ export function systemPrompt(context: TurnContext, agent: AgentCandidate, now: D
     clinic.phone && fill(t.phone, clinic.phone),
     fill(t.now, formatInstant(now, clinic.locale, clinic.timezone, 'weekdayDayMonthTime')),
     firstReply && config.greeting && fill(t.greeting, config.greeting),
+    knowledgeIndex && `${knowledgeIndex}\n${t.knowledgeData}`,
   ]
     .filter(Boolean)
     .join('\n\n')

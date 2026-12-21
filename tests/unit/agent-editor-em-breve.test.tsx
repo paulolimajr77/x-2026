@@ -59,7 +59,6 @@ const CONTROLES: Record<string, [string, 'campo' | 'grupo']> = {
   reply_cap_pause_minutes: ['reply_cap_pause_minutes', 'campo'],
   image_vision_enabled: ['image_vision_enabled', 'campo'],
   audio_transcription_enabled: ['audio_transcription_enabled', 'campo'],
-  knowledge_scope: ['useKnowledge', 'campo'],
   handoff_keywords: ['handoff_keywords', 'campo'],
   handoff_legal_enabled: ['handoff_legal_enabled', 'campo'],
   handoff_sentiment_enabled: ['handoff_sentiment_enabled', 'campo'],
@@ -75,7 +74,6 @@ const CONTROLES: Record<string, [string, 'campo' | 'grupo']> = {
   send_payment_details_when: ['send_payment_details_when', 'grupo'],
   charge_on_booking: ['key-charge_on_booking', 'campo'],
   register_dependent: ['key-register_dependent', 'campo'],
-  knowledge_choice: ['knowledgeChoice', 'grupo'],
 }
 
 function tela() {
@@ -121,12 +119,18 @@ it('cada controle sem leitor publicado aparece desabilitado, com "Em breve" e o 
   }
 })
 
-it('as fontes escolhidas do conhecimento também esperam', () => {
+it('o conhecimento tem leitor no turno (2.12e): liga, escolhe a fonte e sem "Em breve"', () => {
   const root = tela()
+  for (const id of ['useKnowledge', 'knowledgeChoice']) {
+    const alvo = el(root, id)
+    expect(alvo, id).not.toBeNull()
+    expect(alvo?.hasAttribute('disabled'), id).toBe(false)
+    expect(alvo?.getAttribute('data-disabled'), id).toBeNull()
+  }
   const caixa = root.querySelector<HTMLElement>('input[type="checkbox"], button[role="checkbox"]')
-  expect(caixa?.hasAttribute('disabled') || caixa?.getAttribute('data-disabled') !== null).toBe(
-    true,
-  )
+  expect(caixa, 'fonte').not.toBeNull()
+  expect(caixa?.hasAttribute('disabled')).toBe(false)
+  expect(caixa?.getAttribute('data-disabled')).toBeNull()
 })
 
 it('quem tem efeito continua ligável e com "?"', () => {
@@ -159,7 +163,7 @@ it('mexer num controle em breve não grava nada e o rascunho guarda o valor que 
   expect(setS).not.toHaveBeenCalled()
 })
 
-it('Simples: a base de conhecimento espera, com "?" e etiqueta', () => {
+it('Simples: a base de conhecimento já liga, com "?" e sem etiqueta', () => {
   const root = mount(
     <SimpleEditor
       agent={agent}
@@ -172,7 +176,8 @@ it('Simples: a base de conhecimento espera, com "?" e etiqueta', () => {
     />,
   )
   const alvo = root.querySelector<HTMLElement>('#agent-simple-knowledge')
-  expect(alvo?.hasAttribute('disabled') || alvo?.getAttribute('data-disabled') !== null).toBe(true)
-  expect(alvo?.parentElement?.textContent).toContain('soon')
+  expect(alvo?.hasAttribute('disabled')).toBe(false)
+  expect(alvo?.getAttribute('data-disabled')).toBeNull()
+  expect(alvo?.parentElement?.parentElement?.textContent).not.toContain('soon')
   expect(root.querySelector('button[aria-label]')).not.toBeNull()
 })

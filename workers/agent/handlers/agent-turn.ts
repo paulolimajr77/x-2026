@@ -4,8 +4,10 @@ import { z } from 'zod'
 import { checkEligibility, nextOpening } from '@/lib/agent/eligibility'
 import type { AgentCandidate, TurnContext, TurnDeps, TurnStatus } from '@/lib/agent/turn/contract'
 import { pickAgent } from '@/lib/agent/turn/pick-agent'
+import { planKnowledgeForTurn } from '@/lib/knowledge/mode'
 import { history, systemPrompt, turnTexts } from '@/lib/agent/turn/prompt'
-import { turnTools, type TurnState } from '@/lib/agent/turn/tools'
+import { KNOWLEDGE_INDEX_BUDGET_TOKENS, knowledgeOf, sourcesOf } from '@/lib/agent/turn/knowledge'
+import { READ_ONLY_TOOLS, turnTools, type TurnState } from '@/lib/agent/turn/tools'
 import {
   CORRECAO_DO_TURNO_MUDO,
   PASSOS_DA_CORRECAO,
@@ -63,17 +65,27 @@ async function handOver(
   return { ok: true }
 }
 
+/** Modo direto: o índice dos materiais entra no prompt. Falha dele não derruba o turno. */
+async function knowledgeIndex({ deps, job, agent }: Turn): Promise<string> {
+  const ctx = knowledgeOf(agent)
+  if (!planKnowledgeForTurn(ctx).injectIndex) return ''
+  return deps.turnKnowledge
+    .index(job.organizationId, sourcesOf(ctx), KNOWLEDGE_INDEX_BUDGET_TOKENS)
+    .catch(() => '')
+}
+
 async function answer(turn: Turn): Promise<JobResult> {
   const { deps, job, context, agent } = turn
   const { config } = agent
   const { tools, state } = turnTools({
     deps,
     jobId: job.id,
+    organizationId: job.organizationId,
     agent,
     locale: context.clinic.locale,
     recentReplies: since(turn, REPEAT_WINDOW_MS).map((r) => r.text),
   })
-  const system = systemPrompt(context, agent, deps.now())
+  const system = systemPrompt(context, agent, deps.now(), await knowledgeIndex(turn))
   const messages = history(context, agent)
   let cost: number | null = null
   let steps = 0
@@ -92,7 +104,7 @@ async function answer(turn: Turn): Promise<JobResult> {
       system: correction ? `${system}\n\n${CORRECAO_DO_TURNO_MUDO}` : system,
       messages,
       tools,
-      readOnlyTools: ['clinic_info'],
+      readOnlyTools: READ_ONLY_TOOLS,
       maxSteps: correction ? Math.min(config.max_steps, PASSOS_DA_CORRECAO) : config.max_steps,
       stopWhen: () =>
         state.sends.length > 0 || state.handoff || state.stopped !== null || state.broken,

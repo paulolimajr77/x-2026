@@ -51,7 +51,6 @@ export function SimpleEditor({
   )
   // Também travado enquanto guarda: a atualização da página apagaria o que se digitasse no meio.
   const locked = !canEdit || !ready || pending
-  // O turno ainda não busca no conhecimento (2.12-busca): o controle espera, com o valor guardado.
   const noKnowledge = semEfeito('knowledge_scope')
   const set = (patch: Partial<EditorValues>) => onChange({ ...values, ...patch })
   const toggleChannel = (id: string, on: boolean) =>
