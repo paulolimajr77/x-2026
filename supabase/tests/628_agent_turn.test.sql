@@ -185,7 +185,7 @@ returns text language sql as $$
 -- ---------------------------------------------------------------------------
 select is(pg_temp.val($$ select count(*)::text from unnest(array[
       'public.agent_turn_begin(bigint, uuid, uuid, uuid, uuid)',
-      'public.agent_turn_finish(bigint, text, text, integer, jsonb, jsonb, bigint)',
+      'public.agent_turn_finish(bigint, text, text, integer, jsonb, jsonb, bigint, jsonb)',
       'public.agent_turn_context(bigint, integer)', 'public.agent_queue_reply(bigint, text, integer, text)',
       'public.agent_request_handoff(bigint, text)', 'public.agent_clinic_info(bigint)']) f
     join pg_proc p on p.oid = f::regprocedure
