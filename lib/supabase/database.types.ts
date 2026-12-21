@@ -3337,6 +3337,7 @@ export type Database = {
       agent_turn_context: { Args: { p_job_id: number; p_limit?: number }; Returns: Json }
       agent_turn_finish: {
         Args: {
+          p_citations?: Json
           p_cost_micros?: number
           p_job_id: number
           p_outcome_code?: string
@@ -3925,6 +3926,7 @@ export type Database = {
         Returns: {
           author_kind: string
           author_name: string
+          citations: Json
           created_at: string
           direction: string
           error_code: string
