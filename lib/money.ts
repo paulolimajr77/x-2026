@@ -91,11 +91,13 @@ export function formatUsdPerMtok(micros: number | null | undefined, locale: stri
   }).format(micros / 1_000_000)
 }
 
-/** 4200000 -> "US$ 4,20". Arredonda para cima: gasto pequeno nunca aparece como zero. */
-export function formatUsdMicros(micros: number): string {
-  const amount = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 }).format(
-    Math.ceil(micros / 10_000) / 100,
-  )
+/** 4200000 -> "US$ 4,20"; 600 -> "US$ 0,0006". Até 6 casas (1 micro) e no mínimo 2: gasto de fração de centavo aparece. */
+export function formatUsdMicros(micros: number, locale = 'pt-BR'): string {
+  const safe = Number.isFinite(micros) && micros > 0 ? micros : 0
+  const amount = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 6,
+  }).format(safe / 1_000_000)
   return `${AI_CURRENCY_SYMBOL} ${amount}`
 }
 

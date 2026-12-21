@@ -250,7 +250,12 @@ test('duas chaves, padrão pela lista, troca de um uso; chave em uso não deslig
   await attend.getByTestId('ai-advanced-attend').click()
   await expect(turn.getByTestId('ai-point-model')).toHaveText('modelo-b')
   await expect(turn).toContainText(t.origin.point)
-  await expect(attend.getByTestId('ai-point-followup_turn')).toContainText(t.origin.orgDefault)
+  await expect(attend.getByTestId('ai-point-agent_preview')).toContainText(t.origin.orgDefault)
+  // Ponto que nenhum código chama ainda (2.0r): "Em breve", sem origem e sem escolha de modelo.
+  const followup = attend.getByTestId('ai-point-followup_turn')
+  await expect(followup).toContainText(t.group.soon)
+  await expect(followup).not.toContainText(t.origin.orgDefault)
+  await expect(followup.getByTestId('ai-point-key')).toHaveCount(0)
 
   // A tela velha ainda oferece: quem recusa é o banco, dizendo onde a chave está.
   await spare.getByTestId('ai-key-delete').click()

@@ -39,11 +39,28 @@ describe('formatMoney', () => {
 })
 
 describe('dólar da IA (micros)', () => {
-  it('formata para cima: gasto pequeno nunca vira zero', () => {
+  it('mostra a fração: até 6 casas e no mínimo 2 (gasto pequeno não some nem sobe ao centavo)', () => {
     expect(formatUsdMicros(4_200_000)).toBe('US$ 4,20')
     expect(formatUsdMicros(1_234_560_000)).toBe('US$ 1.234,56')
-    expect(formatUsdMicros(1)).toBe('US$ 0,01')
+    expect(formatUsdMicros(600)).toBe('US$ 0,0006')
+    expect(formatUsdMicros(584)).toBe('US$ 0,000584')
+    expect(formatUsdMicros(1)).toBe('US$ 0,000001')
+    expect(formatUsdMicros(10_000)).toBe('US$ 0,01')
     expect(formatUsdMicros(0)).toBe('US$ 0,00')
+  })
+
+  it('segue o idioma da clínica (pt-PT usa o mesmo separador, en usa ponto) e padrão pt-BR', () => {
+    expect(formatUsdMicros(600, 'pt-PT')).toBe('US$ 0,0006')
+    expect(formatUsdMicros(4_200_000, 'en-US')).toBe('US$ 4.20')
+    expect(formatUsdMicros(600)).toBe(formatUsdMicros(600, 'pt-BR'))
+  })
+
+  it('valor esquisito do banco não quebra a tela', () => {
+    expect(formatUsdMicros(Number.NaN)).toBe('US$ 0,00')
+    expect(formatUsdMicros(null as unknown as number)).toBe('US$ 0,00')
+    expect(formatUsdMicros(-5)).toBe('US$ 0,00')
+    expect(formatUsdMicros(Number.POSITIVE_INFINITY)).toBe('US$ 0,00')
+    expect(formatUsdMicros(9_999_999_000_000)).toBe('US$ 9.999.999,00')
   })
 
   it('lê o preço por milhão de tokens e volta', () => {

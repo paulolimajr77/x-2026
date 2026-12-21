@@ -119,9 +119,6 @@ export function ConnectWhatsAppPanel({
             })}
             <Badge variant="ok">{t('status.connected')}</Badge>
           </p>
-          <Alert variant="ai" role="note">
-            <p>{t.rich('connected.testMode', { b: (chunks) => <strong>{chunks}</strong> })}</p>
-          </Alert>
         </div>
       </CenterDialog>
     )

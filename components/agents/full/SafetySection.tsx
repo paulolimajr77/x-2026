@@ -2,10 +2,19 @@
 // "Freios de segurança" (B7Config3): as travas fixas e os limites por atendimento e por conversa.
 import { useTranslations } from 'next-intl'
 import { Card } from '@/components/ui/card'
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { fieldId, NumberField, Section, SwitchRow, Tag, type SectionProps } from './parts'
+import { semEfeito } from '@/lib/ai/agents/leitores'
+import {
+  FieldTitle,
+  fieldId,
+  NumberField,
+  Section,
+  SwitchRow,
+  Tag,
+  type SectionProps,
+} from './parts'
 
 // As travas em si são da 2.13; aqui só se listam (desenho: todas "Sempre").
 const LOCKS = [
@@ -46,6 +55,7 @@ export function SafetySection({ values, setS, locked }: SectionProps) {
                   ? t(`lock.${key}.hint` as 'lock.noInsist.hint')
                   : undefined
               }
+              help={t('lockHelp')}
               tag={<Tag locked>{t('always')}</Tag>}
             />
           ))}
@@ -58,6 +68,7 @@ export function SafetySection({ values, setS, locked }: SectionProps) {
                 id="max_actions"
                 label={t('actions')}
                 hint={t('actionsHint')}
+                help={t('actionsHelp')}
                 value={s.max_actions}
                 disabled={locked}
                 onChange={(v) => setS({ max_actions: v })}
@@ -66,6 +77,7 @@ export function SafetySection({ values, setS, locked }: SectionProps) {
                 id="max_steps"
                 label={t('steps')}
                 hint={t('stepsHint')}
+                help={t('stepsHelp')}
                 value={s.max_steps}
                 disabled={locked}
                 onChange={(v) => setS({ max_steps: v })}
@@ -74,12 +86,17 @@ export function SafetySection({ values, setS, locked }: SectionProps) {
                 id="max_reply_chars"
                 label={t('volume')}
                 hint={t('volumeHint')}
+                help={t('volumeHelp')}
                 value={s.max_reply_chars}
                 disabled={locked}
                 onChange={(v) => setS({ max_reply_chars: v })}
               />
               <Field>
-                <FieldLabel htmlFor={fieldId('cost_budget_micros')}>{t('cost')}</FieldLabel>
+                <FieldTitle
+                  htmlFor={fieldId('cost_budget_micros')}
+                  label={t('cost')}
+                  help={t('costHelp')}
+                />
                 <Input
                   id={fieldId('cost_budget_micros')}
                   inputMode="decimal"
@@ -93,6 +110,7 @@ export function SafetySection({ values, setS, locked }: SectionProps) {
                 id="history_message_window"
                 label={t('history')}
                 hint={t('historyHint')}
+                help={t('historyHelp')}
                 value={s.history_message_window}
                 disabled={locked}
                 onChange={(v) => setS({ history_message_window: v })}
@@ -101,6 +119,7 @@ export function SafetySection({ values, setS, locked }: SectionProps) {
                 id="history_token_window"
                 label={t('tokens')}
                 hint={t('tokensHint')}
+                help={t('tokensHelp')}
                 value={s.history_token_window}
                 disabled={locked}
                 onChange={(v) => setS({ history_token_window: v })}
@@ -114,6 +133,7 @@ export function SafetySection({ values, setS, locked }: SectionProps) {
                 id="reply_cap_count"
                 label={t('capCount')}
                 hint={t('capCountHint')}
+                help={t('capCountHelp')}
                 value={s.reply_cap_count}
                 disabled={locked}
                 onChange={(v) => setS({ reply_cap_count: v })}
@@ -121,6 +141,7 @@ export function SafetySection({ values, setS, locked }: SectionProps) {
               <NumberField
                 id="reply_cap_minutes"
                 label={t('capMinutes')}
+                help={t('capMinutesHelp')}
                 value={s.reply_cap_minutes}
                 disabled={locked}
                 onChange={(v) => setS({ reply_cap_minutes: v })}
@@ -128,6 +149,8 @@ export function SafetySection({ values, setS, locked }: SectionProps) {
               <NumberField
                 id="reply_cap_pause_minutes"
                 label={t('capPause')}
+                help={t('capPauseHelp')}
+                soon={semEfeito('reply_cap_pause_minutes')}
                 value={s.reply_cap_pause_minutes}
                 disabled={locked}
                 onChange={(v) => setS({ reply_cap_pause_minutes: v })}
@@ -137,7 +160,7 @@ export function SafetySection({ values, setS, locked }: SectionProps) {
           <Card className="gap-4 p-5">
             <h3 className="text-lg font-bold text-ink">{t('greeting')}</h3>
             <Field>
-              <FieldLabel htmlFor={fieldId('greeting')}>{t('first')}</FieldLabel>
+              <FieldTitle htmlFor={fieldId('greeting')} label={t('first')} help={t('firstHelp')} />
               <Textarea
                 id={fieldId('greeting')}
                 value={s.greeting}

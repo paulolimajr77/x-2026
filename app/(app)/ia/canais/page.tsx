@@ -37,7 +37,7 @@ export default async function ChannelsPage() {
     db
       .from('channels')
       .select(
-        'id, kind, name, status, phone_e164, last_status_at, ai_test_mode, paused_at, config, restricted_at, restricted_code, health_hold_reason, health_hold_until',
+        'id, kind, name, status, phone_e164, last_status_at, paused_at, config, restricted_at, restricted_code, health_hold_reason, health_hold_until',
       )
       .eq('organization_id', org.id)
       .in('kind', ['whatsapp_waha', 'whatsapp_meta'])
@@ -103,7 +103,6 @@ export default async function ChannelsPage() {
               phone: c.phone_e164,
               changedAt: c.last_status_at ? at(c.last_status_at, 'dateTime') : null,
               changedDay: c.last_status_at ? at(c.last_status_at, 'dayMonthYear') : null,
-              testMode: c.ai_test_mode,
               restricted: restricaoQuePedeConfirmacao(c, {
                 conectado: c.status === 'connected',
                 confirmou: false,

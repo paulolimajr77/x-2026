@@ -26,15 +26,21 @@ import {
   testPlatformAiCredential,
 } from '@/lib/admin/ai-actions'
 import type { AiActionResult } from '@/lib/ai/catalog'
-import { AI_POINTS, AI_ROLES, POINTS, providerServes, type AiPoint } from '@/lib/ai/points'
+import {
+  AI_POINTS,
+  AI_ROLES,
+  POINTS,
+  PONTOS_SEM_CHAMADOR,
+  providerServes,
+  type AiPoint,
+} from '@/lib/ai/points'
 import type { IncludedAiView } from './included-ai-view'
 
 // A busca na base indexa e pesquisa com o mesmo modelo: uma linha grava os dois usos.
-const SPECIALISTS: readonly AiPoint[][] = [
-  ['kb_index', 'kb_search'],
-  ['audio_transcribe'],
-  ['records_transcribe'],
-]
+// Ponto sem chamador não aparece: não há o que escolher (2.0r); volta quando a tarefa o liga.
+const SPECIALISTS: readonly AiPoint[][] = (
+  [['kb_index', 'kb_search'], ['audio_transcribe'], ['records_transcribe']] as AiPoint[][]
+).filter((points) => !PONTOS_SEM_CHAMADOR.includes(points[0] as AiPoint))
 
 function Specialists({
   uses,

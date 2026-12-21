@@ -1,7 +1,7 @@
 'use client'
 // O consumo de IA do mês (2.7), na tela da clínica e na ficha dela em /admin. Sempre em US$.
 import { TriangleAlertIcon } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
@@ -40,14 +40,15 @@ export function AiFallbackNotice({ usage, admin }: { usage: AiUsage; admin?: boo
 
 export function AiUsageSummary({ usage, admin }: { usage: AiUsage; admin?: boolean }) {
   const t = useTranslations('aiSettings.usage')
+  const locale = useLocale()
   // Os tipos gerados não sabem que a cota pode ser nula.
   const quota = ((usage.allowance_usd_cents as number | null) ?? 0) * 10_000
-  const used = formatUsdMicros(usage.included_used_micros)
+  const used = formatUsdMicros(usage.included_used_micros, locale)
   return (
     <div className="flex flex-col gap-2" data-testid="ai-usage">
       <p className="font-semibold">
         {quota > 0
-          ? t('used', { used, total: formatUsdMicros(quota) })
+          ? t('used', { used, total: formatUsdMicros(quota, locale) })
           : t('usedNoQuota', { used })}
       </p>
       {quota > 0 ? (
@@ -58,7 +59,7 @@ export function AiUsageSummary({ usage, admin }: { usage: AiUsage; admin?: boole
         />
       ) : null}
       <ul className="text-xs text-muted-foreground">
-        <li>{t('own', { value: formatUsdMicros(usage.own_used_micros) })}</li>
+        <li>{t('own', { value: formatUsdMicros(usage.own_used_micros, locale) })}</li>
         {usage.unpriced_calls > 0 ? (
           <li>{t('unpriced', { count: usage.unpriced_calls })}</li>
         ) : null}

@@ -46,8 +46,8 @@ export function notifyBudget(
       locale,
       clinicName,
       percent: alert.percent,
-      used: formatUsdMicros(alert.usedMicros),
-      total: formatUsdMicros(alert.allowanceCents * 10_000),
+      used: formatUsdMicros(alert.usedMicros, locale),
+      total: formatUsdMicros(alert.allowanceCents * 10_000, locale),
     }),
   )
 }
@@ -64,7 +64,7 @@ export function notifyFallback(
       clinicName,
       name: fall.name,
       reason: fall.reason,
-      left: formatUsdMicros(fall.leftMicros),
+      left: formatUsdMicros(fall.leftMicros, locale),
     }),
   )
 }
