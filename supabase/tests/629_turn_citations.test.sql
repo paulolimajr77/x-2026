@@ -3,7 +3,7 @@
 -- caixa (inbox_thread) só para quem vê conversas da clínica e sem vazar outra clínica.
 -- Tudo em begin/rollback; UUIDs fixos (a629…/b629…).
 begin;
-select plan(22);
+select plan(23);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6290000-0000-4000-8000-00000000000a', 'Clínica A629', 'teste-629-a', 'PT', 'EUR', 'pt-PT',
@@ -149,6 +149,9 @@ select is(pg_temp.val(format($$ select jsonb_array_length(citations)::text
 select is(pg_temp.val(format($$ select (citations is null)::text
     from public.inbox_thread(%L, %L) where author_kind = 'user' $$, pg_temp.a(), pg_temp.cv('0a'))),
   'true', 'mensagem da equipe e mensagem sem busca: sem citações');
+select is(pg_temp.val(format($$ select count(*)::text from public.inbox_thread(%L, %L)
+    where citations = '[]'::jsonb $$, pg_temp.a(), pg_temp.cv('0a'))),
+  '0', 'nunca devolve lista vazia: sem busca é nulo');
 select is(pg_temp.val(format($$ select (citations -> 0 ->> 'material') || '|' || (citations -> 0 ->> 'text')
     from public.inbox_thread(%L, %L) where author_kind = 'agent' $$, pg_temp.a(), pg_temp.cv('0a'))),
   'Tabela 1|Consulta de fisioterapia: 40 euros.', 'material e trecho, sem id interno');

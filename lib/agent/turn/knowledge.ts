@@ -18,17 +18,31 @@ import type { Outcome, Run } from './tools'
 export const KNOWLEDGE_INDEX_BUDGET_TOKENS = 600
 const SEARCH_TOP_K = 5
 const QUERY_MAX_CHARS = 1000
-/** O traço guarda até 16 KB: 8 trechos de 500 caracteres cabem com folga. */
+/** O traço guarda até 16 KB: com folga, 8 trechos de 500 caracteres e no máximo 12 KB juntos. */
 const MAX_CITATIONS = 8
 const CITATION_TEXT_CHARS = 500
+const CITATIONS_MAX_BYTES = 12_000
+
+/** Corta por caractere (nunca no meio de um emoji): meio par faz o Postgres recusar o JSON. */
+const clip = (text: string, max: number) => Array.from(text.toWellFormed()).slice(0, max).join('')
 
 /** Soma as fontes novas à lista do turno: sem repetir e no teto (as primeiras valem mais). */
 export function addCitations(list: Citation[], found: Citation[]): void {
   for (const item of found) {
     if (list.length >= MAX_CITATIONS) return
-    const text = item.text.slice(0, CITATION_TEXT_CHARS)
-    if (!text.trim() || list.some((c) => c.material === item.material && c.text === text)) continue
-    list.push({ ...item, text })
+    const next = {
+      ...item,
+      material: clip(item.material, 120),
+      text: clip(item.text, CITATION_TEXT_CHARS),
+    }
+    if (
+      !next.text.trim() ||
+      list.some((c) => c.material === next.material && c.text === next.text)
+    ) {
+      continue
+    }
+    if (Buffer.byteLength(JSON.stringify([...list, next])) > CITATIONS_MAX_BYTES) continue
+    list.push(next)
   }
 }
 

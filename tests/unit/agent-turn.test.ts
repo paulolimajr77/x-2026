@@ -589,6 +589,43 @@ describe('conhecimento no turno (2.12e)', () => {
     expect(none.finished()?.citations).toEqual([])
   })
 
+  it('trecho cortado no meio de um emoji não deixa meio par: o JSON continua válido', async () => {
+    const turn = withKnowledge(
+      { knowledge_scope: 'all' },
+      {
+        search: {
+          ok: true,
+          results: [{ ...hit, sourceName: 'Tabela 😀', content: `${'a'.repeat(499)}😀x` }],
+        },
+        scripts: [async (use) => use('search_knowledge', { query: 'preço' })],
+      },
+    )
+    await turn.run()
+    const text = turn.finished()?.citations[0]?.text ?? ''
+    // Sem surrogate solto, o Postgres aceita o texto como jsonb.
+    expect(text.isWellFormed()).toBe(true)
+    expect(JSON.parse(JSON.stringify(turn.finished()?.citations))).toHaveLength(1)
+  })
+
+  it('só emoji (4 bytes cada): o conjunto nunca passa do que o traço aceita', async () => {
+    const heavy = Array.from({ length: 8 }, (_, i) => ({
+      ...hit,
+      sourceName: `Material ${i} ${'😀'.repeat(30)}`,
+      content: '😀'.repeat(600) + i,
+    }))
+    const turn = withKnowledge(
+      { knowledge_scope: 'all' },
+      {
+        search: { ok: true, results: heavy },
+        scripts: [async (use) => use('search_knowledge', { query: 'preço' })],
+      },
+    )
+    await turn.run()
+    const citations = turn.finished()?.citations ?? []
+    expect(citations.length).toBeGreaterThan(0)
+    expect(Buffer.byteLength(JSON.stringify(citations))).toBeLessThan(13_000)
+  })
+
   it('no máximo 8 citações por turno, mesmo com muitos resultados', async () => {
     const many = Array.from({ length: 12 }, (_, i) => ({ ...hit, content: `Trecho ${i}` }))
     const turn = withKnowledge(
