@@ -3,6 +3,7 @@
 // ferramenta. O nível não é coluna: sai de tool_ids (lib/ai/agents/tools.ts). Porte do ToolPicker.
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
+import { EXECUTED_TOOL_IDS } from '@/lib/agent/turn/executed-tools'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import {
@@ -62,6 +63,8 @@ export function ToolsSection({ values, set, locked }: SectionProps) {
   const render = (row: Row) => {
     const needed = AGENT_TOOLS[row.tools[0]].level
     const blocked = RANK[needed] > RANK[level]
+    // Sem execução no turno ainda: não aparece ligável (guarda o valor, mostra "Em breve").
+    const soon = !row.tools.every((id) => EXECUTED_TOOL_IDS.includes(id))
     return (
       <SwitchRow
         key={row.key}
@@ -77,6 +80,8 @@ export function ToolsSection({ values, set, locked }: SectionProps) {
         }
         checked={on(row) && !blocked}
         disabled={locked}
+        soon={soon}
+        help={soon ? t('soonHelp') : undefined}
         tag={
           blocked ? (
             <Tag locked>{t(`levels.${needed}.name` as 'levels.complete.name')}</Tag>

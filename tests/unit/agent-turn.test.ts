@@ -1,4 +1,6 @@
 // Turno do agente (2.11a): ferramentas, o que vai ao modelo, desfechos e escolha do agente.
+import { AGENT_TOOL_IDS } from '@/lib/ai/agents/tools'
+import { EXECUTED_TOOL_IDS } from '@/lib/agent/turn/executed-tools'
 import { describe, expect, it } from 'vitest'
 import type { TurnContext } from '@/lib/agent/turn/contract'
 import {
@@ -665,4 +667,28 @@ describe('conhecimento no turno (2.12e)', () => {
       expect(turn.deps.turnKnowledge.search.mock.calls[0]?.[0].threshold).toBe(0.4)
     },
   )
+})
+
+describe('ferramentas do catálogo × execução (2.13 P6b)', () => {
+  it('todo id do catálogo sem execução fica fora da lista; todo executado existe no turno', async () => {
+    const turn = setup({
+      context: {
+        agents: [
+          agent('ag-1', {
+            config: {
+              tool_ids: [...AGENT_TOOL_IDS],
+              knowledge_scope: 'all',
+              knowledge_mode: 'search',
+            },
+          }),
+        ],
+      },
+    })
+    await turn.run()
+    const built = toolNames(turn).filter((name) => name !== 'read_source')
+    // Montadas = executadas: ferramenta nova sem entrar na lista (ou o contrário) reprova aqui.
+    expect(built).toEqual([...EXECUTED_TOOL_IDS].sort())
+    // E todas as executadas são do catálogo (a tela só desenha o que o catálogo tem).
+    for (const id of EXECUTED_TOOL_IDS) expect(AGENT_TOOL_IDS as string[]).toContain(id)
+  })
 })

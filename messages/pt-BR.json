@@ -5155,6 +5155,10 @@
       "config": "Configuração",
       "performance": "Desempenho",
       "modeTitle": "Mudar para {mode}?",
+      "modeSoonHelp": "O modo Assistido (a IA escreve e uma pessoa aprova antes de enviar) ainda não existe: com ele escolhido a IA ficaria muda e o paciente sem resposta. Chega numa próxima atualização.",
+      "assistedBanner": "A IA não está respondendo.",
+      "assistedBannerText": "Este agente está no modo Assistido, que ainda não funciona: ninguém aprova rascunhos e o paciente fica sem resposta. Volte ao automático para a IA responder.",
+      "backToAutomatic": "Voltar ao automático",
       "modeText": {
         "automatic": "O agente responde sozinho aos pacientes.",
         "assisted": "O agente escreve a resposta e uma pessoa aprova antes de enviar."
@@ -5200,6 +5204,12 @@
     },
     "history": {
       "inTab": "Nesta aba:",
+      "runsTitle": "Execuções",
+      "runsText": "Cada atendimento da IA, passo a passo: o que ela leu, o que respondeu, quanto custou e o que as travas barraram.",
+      "runsSoon": "Chega com o painel de execuções da IA, numa próxima atualização.",
+      "proposalsTitle": "Propostas",
+      "proposalsText": "Melhorias sugeridas a partir das conversas reais, para aprovação antes de entrarem no agente.",
+      "proposalsSoon": "Chega com a melhoria contínua do agente, numa próxima atualização.",
       "title": "Histórico de versões",
       "version": "Versão",
       "publishedAt": "Publicada em",
@@ -5318,6 +5328,7 @@
         "attention": "Atenção",
         "always": "Sempre",
         "cannotOff": "Não se pode desligar.",
+        "soonHelp": "A IA ainda não sabe usar esta ferramenta: ela chega com a marcação e a consulta de preços e horários pela IA. Até lá, ligada ou desligada, não muda nada no atendimento.",
         "alwaysOn": {
           "handoff_to_human": {
             "name": "Passar para uma pessoa"

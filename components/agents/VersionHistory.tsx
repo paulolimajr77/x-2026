@@ -64,7 +64,9 @@ export function VersionHistory({
     <div className="flex flex-col gap-4">
       <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         {t('inTab')}
+        <Badge variant="neutral">{t('runsTitle')}</Badge>
         <Badge variant="neutral">{t('title')}</Badge>
+        <Badge variant="neutral">{t('proposalsTitle')}</Badge>
       </p>
       <h2 className="text-lg font-bold text-ink">{t('title')}</h2>
       {rows.length === 0 ? (
