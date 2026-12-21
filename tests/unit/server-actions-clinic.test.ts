@@ -164,7 +164,7 @@ const PROTECTED: Record<string, Record<string, Call>> = {
   'lib/ai/agents/actions.ts': {
     createAgent: (o) => agents.createAgent(o, { name: 'Receção', purpose: 'reception' }),
     renameAgent: (o) => agents.renameAgent(o, ID, 'Receção'),
-    setAgentMode: (o) => agents.setAgentMode(o, ID, 'assisted'),
+    setAgentMode: (o) => agents.setAgentMode(o, ID, 'automatic'),
     setAgentPaused: (o) => agents.setAgentPaused(o, ID, true),
     archiveAgent: (o) => agents.archiveAgent(o, ID),
     duplicateAgent: (o) => agents.duplicateAgent(o, ID),

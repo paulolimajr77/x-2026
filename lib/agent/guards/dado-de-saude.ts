@@ -29,7 +29,7 @@ const VOCE = String.raw`(?:voce|vc|tu|o\s+senhor|a\s+senhora|o\s+paciente|a\s+pa
 const CONDICAO = String.raw`(?:hiv|aids|sida|hepatite|cancer|cancro|tumor|leucemia|depress\w*|ansiedade|panico|bipolar|esquizofreni\w*|transtorno\w*|perturbac\w*|burnout|anorexia|bulimia|autis\w*|tdah|dependencia\s+quimica|alcoolis\w*|diabet\w*|hipertens\w*|epilep\w*|convuls\w*|gravid\w*|gestante|gestacao|aborto|infertil\w*|sifilis|herpes|hpv|tuberculose|covid|avc|infarto|cardiopati\w*|insuficiencia\s+\w+)`
 
 const REGISTRO = new RegExp(
-  String.raw`\b${POSSESSIVO}\s+(?:diagnostico|laudo|prontuario|historico\s+(?:clinico|medico)|ficha\s+(?:clinica|medica)|relatorio\s+(?:clinico|medico)|processo\s+(?:clinico|medico)|historial\s+(?:clinico|medico)|receita|prescricao|atestado|exames?\s+de\s+\w+|tratamento\s+(?:de|para|da|do)|medicacao|medicamentos?|doenca|quadro\s+clinico)\b`,
+  String.raw`\b${POSSESSIVO}\s+(?:diagnostico|laudo|prontuario|historico\s+(?:clinico|medico)|ficha\s+(?:clinica|medica)|relatorio\s+(?:clinico|medico)|processo\s+(?:clinico|medico)|historial\s+(?:clinico|medico)|receita|prescricao|atestado|exames?\s+de\s+\w+|tratamento\s+(?:de|para|da|do)|medicacao|medicamentos?|doenca|quadro\s+clinico|internamento\s+(?:foi|por|devido))\b|\b(?:pelo|no|segundo)\s+(?:seu|teu)\s+(?:processo|prontuario)\b`,
 )
 
 const RESULTADO = [
@@ -38,6 +38,10 @@ const RESULTADO = [
     String.raw`\b(?:o\s+)?resultados?\s+(?:d[oa]s?\s+)?(?:seus?\s+|suas?\s+)?(?:exames?|analises?|biopsia|ressonancia|tomografia|ecografia|ultrassom|hemograma|teste)\b`,
   ),
   /\b(?:exame|analise|teste|biopsia|ecografia|ressonancia|tomografia|hemograma)\s+(?:\w+\s+){0,3}(?:deu|veio|acusou|detectou|mostrou|revelou|indica|indicou|confirmou)\b/,
+  // "o seu exame está normal", "a sua análise ficou alterada"
+  new RegExp(
+    String.raw`\b${POSSESSIVO}\s+(?:exames?|analises?|teste|biopsia|ecografia|ressonancia|tomografia|hemograma)\s+(?:\w+\s+){0,2}(?:esta|estao|ficou|ficaram|e|foi)\s+(?:\w+\s+)?(?:normal|normais|alterad\w+|bom|boa|bons|boas|ruim|ruins)`,
+  ),
   /\b(?:deu|veio|testou|ficou)\s+(?:positivo|negativo|alterado|reagente)\b/,
 ]
 

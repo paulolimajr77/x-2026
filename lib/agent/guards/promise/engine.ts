@@ -168,8 +168,12 @@ const RE_PRICE_DA_ORG = {
 const RE_CENTAVOS = /(?<![\p{L}\p{N}.,])(\d+)[   ]?(?:¢|[Cc]ents?|[Cc]entavos?)(?![\p{L}\p{N}])/gu
 // Desconto: exige a palavra "desconto"/"off" adjacente ao percentual (conservador —
 // "100% satisfação" não é desconto).
-const RE_DISCOUNT_PREFIX = /desconto\s+(?:de\s+)?(\d{1,3})\s*(?:%|por\s*cento)/gi
-const RE_DISCOUNT_SUFFIX = /(\d{1,3})\s*(?:%|por\s*cento)\s*(?:de\s+)?(?:desconto|off)/gi
+// A palavra pode vir a poucos caracteres do número, na mesma frase ("desconto de até 30%", "desconto
+// especial de 30%", "descontos de 30%", "30% de abatimento", "30% mais barato"): sem número no meio.
+const RE_DISCOUNT_PREFIX =
+  /(?:desconto|abatiment|promo[cç])\p{L}*[^.!?\n\d%]{0,30}?(\d{1,3})\s*(?:%|por\s*cento)/giu
+const RE_DISCOUNT_SUFFIX =
+  /(\d{1,3})\s*(?:%|por\s*cento)[^.!?\n\d%]{0,30}?(?:desconto|abatiment|\boff\b|mais\s+barat)/giu
 // Parcelamento REAL: exige contexto de PAGAMENTO adjacente ao "Nx"/"N vezes" — mesmo
 // rigor do desconto (que exige "desconto"/"off"). Sem o contexto, "10x mais rápido" /
 // "3x crescimento" são copy de marketing, NÃO parcela (evita falso-positivo). Dois lados:

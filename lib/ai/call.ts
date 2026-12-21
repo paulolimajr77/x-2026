@@ -1,8 +1,8 @@
 // SÓ SERVIDOR. Toda chamada de modelo passa por aqui: degraus, reserva da cota, queda por falha de
 // conta, registro do uso e avisos. Nada do pedido, da resposta, do erro ou da chave é gravado.
 // O worker usa este arquivo: nada de next/* aqui nem no que ele importa.
-import { identificarConteudoBloqueado } from './conteudo-bloqueado'
 import 'server-only'
+import { identificarConteudoBloqueado } from './conteudo-bloqueado'
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogle } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'

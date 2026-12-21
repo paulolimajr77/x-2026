@@ -14,7 +14,7 @@
  * mesma ideia aplicada a outro risco: uma regra fixa, sem custo de modelo, que barra a
  * frase e devolve ao modelo o que fazer no lugar.
  *
- * ## Por que é OPCIONAL por organização (camada `afirmacao_clinica`)
+ * ## (Histórico) No Deskcomm é OPCIONAL por organização; AQUI a trava vem SEMPRE armada (lei 4)
  *
  * Fora da saúde, as mesmas palavras são normais: "você tem 10% de desconto", "use o
  * cupom", "passe na loja", "garanto a entrega". O detector já é estreito (ver abaixo),
@@ -73,7 +73,8 @@ const DOENCAS =
   // Clínica geral, ortopedia e saúde mental (2.13): pt-BR e pt-PT; "infeção" é a grafia de Portugal.
   'infe[cç]{1,2}[aã]o|ansiedade|depress[aã]o|bipolaridade|transtorno\\s+\\p{L}+|p[aâ]nico|burnout|tdah|autismo|' +
   'fibromialgia|h[eé]rnia(?:\\s+(?:de\\s+)?disc(?:o|al))?|artrose|artrite|tendinite|bursite|lombalgia|' +
-  'gastrite|diabetes|hipertens[aã]o|anemia|asma|colesterol\\s+alto|enxaqueca|escoliose'
+  'gastrite|diabetes|hipertens[aã]o|anemia|asma|colesterol\\s+alto|enxaqueca|escoliose|pneumonia|bronquite|sinusite|apendicite|' +
+  'fratura|entorse|luxa[cç][aã]o|rutura\\s+(?:de\\s+)?\\p{L}+|ruptura\\s+(?:de\\s+)?\\p{L}+|\\p{L}+ite\\s+nervosa'
 
 /** Tumores malignos: a afirmação mais grave, com regra própria. */
 const ONCOLOGICO = 'c[aâá]ncer(?: de piel)?|melanoma|carcinoma|tumor maligno|cbc|cec'
@@ -81,11 +82,12 @@ const ONCOLOGICO = 'c[aâá]ncer(?: de piel)?|melanoma|carcinoma|tumor maligno|c
 /** Remédio ou forma farmacêutica — o objeto que transforma "use" em prescrição. */
 const REMEDIOS =
   'rem[eé]?dio|medicamento|medica[cç][aã]o|medicaci[oó]n|antibi[oó]tico|antif[uú]ngico|antial[eé]rgico|' +
-  'anti-?inflamat[oó]ri[oa]|corticoide|cortic[oó]ide|pomada|creme|crema|ung[uü]ento|comprimido|pastilla|' +
+  'anti-?inflamat[oó]ri[oa]|corticoide|cortic[oó]ide|pomada|creme|crema|ung[uü]ento|comprimidos?|pastillas?|' +
   'c[aá]psula|xarope|jarabe|gotas|loç[aã]o|loci[oó]n|champ[uú] antif[uú]ngico|shampoo antif[uú]ngico|' +
   'isotretino[ií]na|minoxidil|ivermectina|cetoconazol|terbinafina|dexametasona|prednisona|amoxicilina|' +
   'dipirona|paracetamol|ibuprofeno|diclofenaco|aspirina|omeprazol|cetoprofeno|naproxeno|tramadol|' +
-  'rivotril|clonazepam|fluoxetina|sertralina|diazepam|insulina|metformina|losartana'
+  'rivotril|clonazepam|fluoxetina|sertralina|diazepam|insulina|metformina|losartana|' +
+  'relaxante(?:\\s+muscular)?|analg[eé]sico|antit[eé]rmico|descongestionante'
 
 /**
  * Limites de palavra que entendem acento. O `\b` do JavaScript só conhece `[A-Za-z0-9_]`,
@@ -149,6 +151,8 @@ const REGRAS: ReadonlyArray<{
         String.raw`(?<!${INICIO}(?:si|quien|quienes)\s+(?:[\p{L}]+\s+){0,2})${palavra(String.raw`tiene|tienes|presenta|padece(?:\s+de)?|est[aá]s?\s+con|debe\s+tener|probablemente\s+tiene`)}\s+` +
           `${ARTIGO}${palavra(DOENCAS)}`,
         String.raw`${palavra(String.raw`seu\s+diagn[oó]stico\s+(?:[eé]|seria)|su\s+diagn[oó]stico\s+(?:es|ser[ií]a)`)}`,
+        // Diagnóstico atenuado: "isso parece uma hérnia", "deve ser uma gastrite", "é típico de tendinite".
+        String.raw`${palavra(String.raw`parece(?:\s+ser)?|deve\s+ser|t[ií]pic[oa]\s+de|sinal\s+de|indica`)}\s+${ARTIGO}${palavra(DOENCAS)}`,
         // pt-PT e pt-BR sem sujeito escrito, e as formas "sofre de" / "o seu problema é".
         String.raw`(?<!${INICIO}(?:se|caso|quem)\s+(?:[\p{L}]+\s+){0,2})${palavra(String.raw`tem|possui|sofre\s+de|est[aá]\s+com`)}\s+` +
           `${ARTIGO}${palavra(DOENCAS)}`,
@@ -170,7 +174,7 @@ const REGRAS: ReadonlyArray<{
         // Instrução negada ("não passe creme no dia do laser", "no puede aplicar crema")
         // é preparo de procedimento.
         String.raw`${NAO_NEGADO}${palavra(VERBOS_DE_USO)}\s+` +
-          String.raw`(?:\d+\s+)?(?:(?:o|a|um|uma|esse|essa|este|esta|el|la|los|las|un|una)\s+)?${palavra(REMEDIOS)}`,
+          String.raw`(?:(?:\d+|um|uma|dois|duas|tr[eê]s|quatro|cinco|seis)\s+)?(?:(?:o|a|um|uma|esse|essa|este|esta|el|la|los|las|un|una)\s+)?${palavra(REMEDIOS)}`,
         // "aumente a dose", "suspenda o remédio", "tome de 8 em 8 horas": ajuste de tratamento.
         palavra(String.raw`aument[ea]r?|reduz[ai]r?|diminua|suspenda|dobre`) +
           String.raw`\s+(?:a\s+)?(?:dose|medica[cç][aã]o|rem[eé]dio|medicamento)`,
@@ -195,6 +199,8 @@ const REGRAS: ReadonlyArray<{
         String.raw`cura\s+garantida|cura\s+garantizada|resultado\s+garantido|resultado\s+garantizado|` +
           String.raw`garant[ií]a\s+de\s+(?:resultado|cura)|[eé]xito\s+garantizado|sucesso\s+garantido|` +
           String.raw`100\s*%\s+de\s+(?:cura|sucesso|efic[aá]cia|[eé]xito|eficacia|mejora)|` +
+          String.raw`desaparecer\s+para\s+sempre|resolve\s+(?:de\s+vez|definitivamente)|elimina\s+(?:por\s+completo|definitivamente)|` +
+          String.raw`infal[ií]vel|nunca\s+mais\s+(?:volta|vai\s+voltar)|garante\s+que|ficar\s+100\s*%|` +
           String.raw`garantimos\s+(?:o\s+)?(?:resultado|cura)|` +
           String.raw`(?:vamos|vou)\s+curar\s+(?:a\s+sua|o\s+seu|sua|seu)\s+\p{L}+|` +
           String.raw`(?:vai|ir[aá])\s+ficar\s+(?:curad[oa]|bom|boa)|` +

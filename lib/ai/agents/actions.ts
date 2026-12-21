@@ -109,7 +109,7 @@ export async function renameAgent(renderedOrgId: string, agentId: string, name: 
 
 export async function setAgentMode(renderedOrgId: string, agentId: string, mode: string) {
   const input = z
-    .object({ id, change: z.object({ p_mode: z.enum(['automatic', 'assisted'], 'generic') }) })
+    .object({ id, change: z.object({ p_mode: z.enum(['automatic'], 'generic') }) })
     .safeParse({ id: agentId, change: { p_mode: mode } })
   return updateAgent(renderedOrgId, input)
 }

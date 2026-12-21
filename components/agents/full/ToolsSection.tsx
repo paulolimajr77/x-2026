@@ -3,7 +3,7 @@
 // ferramenta. O nível não é coluna: sai de tool_ids (lib/ai/agents/tools.ts). Porte do ToolPicker.
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { EXECUTED_TOOL_IDS } from '@/lib/agent/turn/executed-tools'
+import { EXECUTED_TOOL_IDS, TURN_FLAG_TOOL_IDS } from '@/lib/agent/turn/executed-tools'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import {
@@ -64,7 +64,9 @@ export function ToolsSection({ values, set, locked }: SectionProps) {
     const needed = AGENT_TOOLS[row.tools[0]].level
     const blocked = RANK[needed] > RANK[level]
     // Sem execução no turno ainda: não aparece ligável (guarda o valor, mostra "Em breve").
-    const soon = !row.tools.every((id) => EXECUTED_TOOL_IDS.includes(id))
+    const soon = !row.tools.every(
+      (id) => EXECUTED_TOOL_IDS.includes(id) || TURN_FLAG_TOOL_IDS.includes(id),
+    )
     return (
       <SwitchRow
         key={row.key}

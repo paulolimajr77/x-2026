@@ -2,7 +2,7 @@
 -- citar) e o contexto de envio ampliado (fuso, moeda, tabela, preços do cadastro, conversa).
 -- Tudo em begin/rollback; UUIDs fixos (a631…/b631…).
 begin;
-select plan(35);
+select plan(36);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6310000-0000-4000-8000-00000000000a', 'Clínica A631', 'teste-631-a', 'PT', 'EUR', 'pt-PT',
@@ -15,19 +15,21 @@ select app.seed_default_roles(id) from public.organizations where slug like 'tes
 -- (não publica) · 04 membro de A sem permissão de IA.
 insert into auth.users (id, email)
 select ('63100000-0000-4000-8000-0000000000' || n)::uuid, 'u' || n || '@teste631.local'
-  from unnest(array['01', '02', '03', '04']) as n;
+  from unnest(array['01', '02', '03', '04', '05']) as n;
 insert into public.roles (id, organization_id, name) values
   ('c6310000-0000-4000-8000-000000000001', 'a6310000-0000-4000-8000-00000000000a', 'Admin'),
   ('c6310000-0000-4000-8000-000000000002', 'b6310000-0000-4000-8000-00000000000b', 'Admin'),
   ('c6310000-0000-4000-8000-000000000003', 'a6310000-0000-4000-8000-00000000000a', 'Só vê agentes'),
-  ('c6310000-0000-4000-8000-000000000004', 'a6310000-0000-4000-8000-00000000000a', 'Sem IA');
+  ('c6310000-0000-4000-8000-000000000004', 'a6310000-0000-4000-8000-00000000000a', 'Sem IA'),
+  ('c6310000-0000-4000-8000-000000000005', 'a6310000-0000-4000-8000-00000000000a', 'Publica sem ser admin');
 insert into public.role_permissions (role_id, organization_id, permission_key)
 select r.id, r.organization_id, k
   from public.roles r
  cross join unnest(array['ai_channels.conversations_view', 'ai_channels.agents_view',
                          'ai_channels.agents_edit', 'ai_channels.agents_publish']) as k
  where r.id::text in ('c6310000-0000-4000-8000-000000000001',
-                      'c6310000-0000-4000-8000-000000000002');
+                      'c6310000-0000-4000-8000-000000000002',
+                      'c6310000-0000-4000-8000-000000000005');
 insert into public.role_permissions (role_id, organization_id, permission_key) values
   ('c6310000-0000-4000-8000-000000000003', 'a6310000-0000-4000-8000-00000000000a',
    'ai_channels.agents_view'),
@@ -37,6 +39,12 @@ insert into public.memberships (organization_id, user_id, collaborator_type, sta
 select r.organization_id, ('63100000-0000-4000-8000-0000000000' || right(r.id::text, 2))::uuid,
        'administrative', 'active', r.id
   from public.roles r where r.id::text like 'c6310000%';
+-- 01 e 02 administram de verdade (perfil protegido); 05 publica agentes sem ser administrador.
+update public.memberships m
+   set role_id = (select r.id from public.roles r
+                   where r.organization_id = m.organization_id and r.is_protected)
+ where m.user_id in ('63100000-0000-4000-8000-000000000001',
+                     '63100000-0000-4000-8000-000000000002');
 
 create function pg_temp.a() returns uuid language sql immutable as $$
   select 'a6310000-0000-4000-8000-00000000000a'::uuid $$;
@@ -112,6 +120,11 @@ select is(pg_temp.val(format($$ select public.promise_limits(%L)::text $$, pg_te
   '{"minPriceCents": 5000, "maxDiscountPercent": 10}', 'os limites vigentes são os novos');
 select is(pg_temp.code(format($$ select public.set_promise_limits(%L, 10, 5000) $$, pg_temp.a())),
   'ok', 'repetir os mesmos limites é aceito');
+reset role;
+select pg_temp.act_as('05');
+set local role authenticated;
+select is(pg_temp.code(format($$ select public.set_promise_limits(%L, 100, null) $$, pg_temp.a())),
+  '42501', 'quem publica agentes sem ser administrador não troca os limites de dinheiro');
 reset role;
 select is(pg_temp.val($$ select count(*)::text from app.promise_table_versions
     where organization_id = pg_temp.a() $$), '2', 'repetir não cria versão (a de fábrica e a nova)');

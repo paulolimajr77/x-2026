@@ -2,6 +2,7 @@
 // a IA escreve ao paciente. Posições e códigos como no Deskcomm; adaptado ao que o Clinic-AI tem
 // hoje: sem ferramenta de agenda (2.11b), sem retorno agendado (2.20) e a passagem a uma pessoa
 // como "caso aberto" (a promessa de humano se cumpre: o fim do turno abre a passagem, ver `tools.ts`).
+import { citaDiaEHoraSemData } from './horario-sem-data'
 import { afirmaConfirmacaoDeAgenda, anunciaVerificacaoDeAgenda } from './agenda-stall'
 import { detectarAfirmacaoClinica, renderVetoDeAfirmacaoClinica } from './afirmacao-clinica'
 import { renderVetoDeDadoDeSaude, detectHealthData } from './dado-de-saude'
@@ -147,7 +148,16 @@ export const horarioDaAgendaGate: Gate = {
       // 2 = a saída é sempre a equipe (não há ferramenta de agenda para a correção do 1.º veto).
       vetosAnteriores: 2,
     })
-    return v.pass ? { pass: true } : { pass: false, code: v.code, reason: v.reason }
+    if (!v.pass) return { pass: false, code: v.code, reason: v.reason }
+    if (!citaDiaEHoraSemData(ctx.body)) return { pass: true }
+    return {
+      pass: false,
+      code: 'horario_sem_fonte',
+      reason:
+        'Você citou um dia e uma hora que nenhuma agenda confirmou: você não consulta a agenda por ' +
+        'aqui, então esse horário pode não existir. Não cite dia nem hora; diga que a equipe ' +
+        'confirma os horários e chame handoff_to_human.',
+    }
   },
 }
 

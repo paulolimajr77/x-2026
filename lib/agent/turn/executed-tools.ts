@@ -7,3 +7,7 @@ export const EXECUTED_TOOL_IDS: readonly string[] = [
   'send_message',
   'handoff_to_human',
 ]
+
+// Não são ferramenta do modelo, mas ligar/desligar muda o turno (`restrictsCommerce`: sem ela, o agente
+// Contido manda valor à equipe), então a tela a mostra ligável.
+export const TURN_FLAG_TOOL_IDS: readonly string[] = ['service_prices']

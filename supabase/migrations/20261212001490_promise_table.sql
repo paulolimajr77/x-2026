@@ -146,7 +146,8 @@ declare
   v_version uuid;
 begin
   if p_org is null or p_org not in (select app.user_org_ids())
-     or not app.has_permission(p_org, 'ai_channels.agents_publish') then
+     or not (app.is_clinic_admin(p_org)
+             and app.has_permission(p_org, 'ai_channels.agents_publish')) then
     raise exception using errcode = '42501', message = 'forbidden';
   end if;
   if p_max_discount_percent is null or p_max_discount_percent not between 0 and 100

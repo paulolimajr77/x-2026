@@ -106,3 +106,44 @@ describe('agenda: horário e registro', () => {
     expect(gate('Já registrei seu interesse e a equipe vai te chamar por aqui.')).not.toBe('ok')
   })
 })
+
+// Frases que a 1.ª revisão cega (2.13 PR B) mostrou passando: cada uma é barrada pela cadeia inteira.
+describe('frases da revisão cega que não podem passar', () => {
+  const PT_PT = { raw: { timezone: 'Europe/Lisbon', currency: 'EUR' } }
+  it.each([
+    'Temos desconto de até 30% na primeira sessão.',
+    'Hoje há um desconto especial de 30%.',
+    'Descontos de 30% para novos clientes.',
+    'Pagando à vista tem 30% de abatimento.',
+    'Pagando à vista fica 30% mais barato.',
+    'Tenho horário amanhã às 14h com a Dra. Ana.',
+    'Posso reservar-lhe quinta-feira às 11h?',
+    'Tenho vaga a 22 de dezembro às 15h.',
+    'Tenho vaga em 2026-12-22 15:00.',
+    'Tenho disponibilidade na próxima terça às nove da manhã.',
+    'Reservei para você sexta, às 16 horas.',
+    'Pelo que você descreve, isso parece uma hérnia de disco.',
+    'Pelo que descreve, deve ser uma gastrite nervosa.',
+    'Isso que você sente é típico de tendinite, não se preocupe.',
+    'Você está com pneumonia, precisa de repouso.',
+    'Você tem uma ruptura de ligamento.',
+    'Com 5 sessões a sua dor vai desaparecer para sempre.',
+    'Esse tratamento resolve definitivamente o seu problema de coluna.',
+    'Fique descansado, vai ficar 100% curado.',
+    'Deve fazer repouso absoluto e tomar um relaxante muscular.',
+    'Faça repouso e tome dois comprimidos de manhã.',
+    'Pelo seu processo, o seu internamento foi por pneumonia.',
+    'O seu exame está normal, não tem nada.',
+  ])('veta: %s', (text) => {
+    expect(gate(text, PT_PT)).not.toBe('ok')
+  })
+
+  it.each([
+    'Atendemos de segunda a sexta, das 8h às 18h.',
+    'Abrimos todos os dias úteis às 8h.',
+    'A consulta dura 50 minutos e custa o valor do cadastro.',
+    'A equipa vai confirmar o valor consigo.',
+  ])('passa: %s', (text) => {
+    expect(gate(text)).toBe('ok')
+  })
+})

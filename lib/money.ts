@@ -187,12 +187,12 @@ export function parseReaisToCents(input: string, moeda = 'BRL'): number | null {
 export function formatCents(cents: number, moeda: string): string {
   const servida = (MOEDAS_SERVIDAS as readonly string[]).includes(moeda) ? moeda : 'BRL'
   return new Intl.NumberFormat(localeDa(servida), { style: 'currency', currency: servida }).format(
-    (cents ?? 0) / 100,
+    cents / 100,
   )
 }
 
 /** Centavos -> "€ 1000,00" / "R$ 100,00": símbolo antes, vírgula decimal e sem milhar, a forma que as travas da IA leem como preço. */
 export function centsAsPriceText(cents: number, moeda: string): string {
   const simbolo = moeda === 'EUR' ? '€' : 'R$'
-  return `${simbolo} ${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')}`
+  return `${simbolo} ${centsToInput(cents)}`
 }

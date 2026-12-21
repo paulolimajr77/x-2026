@@ -40,7 +40,8 @@ export interface HorarioCitado {
   rotulo: string
 }
 
-import { todayIn, zoneOffsetMs } from '@/lib/dates'
+import { todayIn } from '@/lib/dates'
+import { toUtc } from '@/lib/agenda/time'
 
 const DATA_DM = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g
 // "9h", "9h15", "09:15", "11:00" — não casa "1/2", "R$ 10,00" nem o "15" de "15/11".
@@ -112,7 +113,7 @@ function semAcento(texto: string): string {
   return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
 
-/** Hora de parede no fuso → instante. Duas passadas cobrem a virada de horário de verão. */
+/** Hora de parede no fuso → instante (`toUtc` da agenda). Hora que não existe (salto do horário de verão) vira NaN: nenhuma agenda a devolve, então a trava a veta. */
 export function instanteLocal(
   ano: number,
   mes: number,
@@ -121,10 +122,12 @@ export function instanteLocal(
   minuto: number,
   fuso: string,
 ): number {
-  const ingenuo = Date.UTC(ano, mes - 1, dia, hora, minuto)
-  let t = ingenuo - zoneOffsetMs(ingenuo, fuso)
-  t = ingenuo - zoneOffsetMs(t, fuso)
-  return t
+  const p = (n: number, w = 2) => String(n).padStart(w, '0')
+  try {
+    return toUtc(`${p(ano, 4)}-${p(mes)}-${p(dia)}`, `${p(hora)}:${p(minuto)}`, fuso).getTime()
+  } catch {
+    return Number.NaN
+  }
 }
 
 function anoLocal(instante: number, fuso: string): { ano: number; mes: number; dia: number } {
