@@ -6,8 +6,10 @@ export const EXECUTED_TOOL_IDS: readonly string[] = [
   'search_knowledge',
   'send_message',
   'handoff_to_human',
+  'list_services',
+  'service_prices',
 ]
 
-// Não são ferramenta do modelo, mas ligar/desligar muda o turno (`restrictsCommerce`: sem ela, o agente
-// Contido manda valor à equipe), então a tela a mostra ligável.
-export const TURN_FLAG_TOOL_IDS: readonly string[] = ['service_prices']
+// Chaves que não são ferramenta do modelo mas mudam o turno, e por isso a tela mostra ligáveis. Vazia desde a
+// 2.11b-A: `service_prices` (a chave da trava comercial, `restrictsCommerce`) passou a ser ferramenta executada.
+export const TURN_FLAG_TOOL_IDS: readonly string[] = []

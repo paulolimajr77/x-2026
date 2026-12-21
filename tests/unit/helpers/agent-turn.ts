@@ -2,7 +2,7 @@
 import { vi } from 'vitest'
 import type { TurnSnapshot } from '@/lib/agent/eligibility'
 import type { SendGateRaw } from '@/lib/agent/guards/gate-context'
-import type { AgentCandidate, TurnContext, TurnDeps } from '@/lib/agent/turn/contract'
+import type { AgentCandidate, AgentService, TurnContext, TurnDeps } from '@/lib/agent/turn/contract'
 import type { CallRequest, CallResult } from '@/lib/ai/call'
 import type { ReadSourceResult } from '@/lib/knowledge/read'
 import type { SearchKnowledgeResult } from '@/lib/knowledge/search'
@@ -159,6 +159,8 @@ export type Setup = {
   index?: string
   /** O que o banco diz no instante do envio (2.13); o padrão é a conversa normal. */
   gate?: Partial<SendGateRaw>
+  /** Os serviços que a ferramenta lê (2.11b-A); erro = o banco falhou. */
+  services?: AgentService[] | Error
 }
 
 export function setup(over: Setup = {}) {
@@ -198,6 +200,10 @@ export function setup(over: Setup = {}) {
       services: [{ name: 'Fisioterapia', durationMinutes: 50, priceCents: 4000 }],
       currency: 'EUR',
     })),
+    services: vi.fn<TurnDeps['services']>(async () => {
+      if (over.services instanceof Error) throw over.services
+      return over.services ?? []
+    }),
     callModel: vi.fn<TurnDeps['callModel']>(async (request) => {
       const script = scripts[Math.min(calls++, scripts.length - 1)]
       const use: Use = async (name, args = {}) => {

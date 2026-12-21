@@ -3342,6 +3342,7 @@ export type Database = {
       }
       agent_request_handoff: { Args: { p_job_id: number; p_reason: string }; Returns: undefined }
       agent_send_gate_context: { Args: { p_job_id: number }; Returns: Json }
+      agent_services: { Args: { p_job_id: number }; Returns: Json }
       agent_turn_begin: {
         Args: {
           p_agent_id?: string

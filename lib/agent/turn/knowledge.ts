@@ -24,7 +24,8 @@ const CITATION_TEXT_CHARS = 500
 const CITATIONS_MAX_BYTES = 12_000
 
 /** Corta por caractere (nunca no meio de um emoji): meio par faz o Postgres recusar o JSON. */
-const clip = (text: string, max: number) => Array.from(text.toWellFormed()).slice(0, max).join('')
+export const clip = (text: string, max: number) =>
+  Array.from(text.toWellFormed()).slice(0, max).join('')
 
 /** Soma as fontes novas à lista do turno: sem repetir e no teto (as primeiras valem mais). */
 export function addCitations(list: Citation[], found: Citation[]): void {
