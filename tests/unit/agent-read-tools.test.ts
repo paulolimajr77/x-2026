@@ -190,7 +190,7 @@ describe('service_prices', () => {
     const out = await call(INTERMEDIARIA, 'service_prices', {})
     const text = JSON.stringify(out)
     // 270,00 ÷ 5 = 54,00 · 500,00 ÷ 10 = 50,00 · 28000 ÷ 8 = 35,00: nenhum aparece.
-    expect(text).not.toMatch(/54,00|50,00 |35,00|desconto|discount|perSession/i)
+    expect(text).not.toMatch(/54,00|(?<![0-9])50,00|35,00|desconto|discount|perSession/i)
   })
 
   it('sem serviceId: todos; serviceId que não existe: recusa', async () => {
