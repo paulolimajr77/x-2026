@@ -2,10 +2,12 @@
 // Peças do editor Completo (B7Config1–3): seção com atalho, grupo de opções, linha com interruptor e
 // campo numérico. Os ids dos campos são as chaves do erro de validação (a tela rola até o campo).
 import { LockIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { HelpTip } from '@/components/ui/help-tip'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import type { EditorValues, FormSettings, Num } from '@/lib/ai/agents/form'
@@ -45,6 +47,8 @@ export function Segmented<T extends string>({
   options,
   onChange,
   disabled,
+  help,
+  soon,
 }: {
   id: string
   label: string
@@ -52,12 +56,18 @@ export function Segmented<T extends string>({
   options: { value: T; label: string }[]
   onChange: (value: T) => void
   disabled: boolean
+  help?: string
+  soon?: boolean
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span id={fieldId(id)} className="text-sm font-bold text-ink">
-        {label}
-      </span>
+      <div className="flex flex-wrap items-center gap-1">
+        <span id={fieldId(id)} className="text-sm font-bold text-ink">
+          {label}
+        </span>
+        <Help label={label} text={help} soon={soon} />
+        {soon ? <SoonTag /> : null}
+      </div>
       <div
         role="group"
         aria-labelledby={fieldId(id)}
@@ -70,7 +80,7 @@ export function Segmented<T extends string>({
             size="sm"
             variant={value === option.value ? 'outline' : 'ghost'}
             aria-pressed={value === option.value}
-            disabled={disabled}
+            disabled={disabled || soon}
             onClick={() => onChange(option.value)}
             className="max-desk:min-h-11"
           >
@@ -92,6 +102,45 @@ export function Tag({ children, locked }: { children: ReactNode; locked?: boolea
   )
 }
 
+/** O "?" do controle: o que faz e, se ainda não funciona, o aviso de "ainda não está ativo". */
+export function Help({ label, text, soon }: { label: string; text?: string; soon?: boolean }) {
+  const t = useTranslations('agents.full')
+  if (!text && !soon) return null
+  return (
+    <HelpTip label={label}>
+      {text}
+      {soon ? <span className="mt-1 block">{t('soonHelp')}</span> : null}
+    </HelpTip>
+  )
+}
+
+/** Controle cuja coluna nenhuma tarefa publicada lê (`semEfeito`): "Em breve" no lugar do interruptor. */
+export function SoonTag() {
+  const t = useTranslations('agents.full')
+  return <Tag>{t('soon')}</Tag>
+}
+
+/** Nome do campo com o "?" e, quando ainda não funciona, a etiqueta "Em breve". */
+export function FieldTitle({
+  htmlFor,
+  label,
+  help,
+  soon,
+}: {
+  htmlFor: string
+  label: string
+  help?: string
+  soon?: boolean
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
+      <Help label={label} text={help} soon={soon} />
+      {soon ? <SoonTag /> : null}
+    </div>
+  )
+}
+
 export function SwitchRow({
   id,
   label,
@@ -101,6 +150,8 @@ export function SwitchRow({
   disabled,
   tag,
   mark,
+  help,
+  soon,
 }: {
   id: string
   label: string
@@ -112,6 +163,10 @@ export function SwitchRow({
   tag?: ReactNode
   /** Ao lado do nome ("Atenção"). */
   mark?: ReactNode
+  /** O que o controle faz, no "?". */
+  help?: string
+  /** Ainda sem leitor publicado: desabilitado, com o valor guardado e a etiqueta "Em breve". */
+  soon?: boolean
 }) {
   return (
     <Field
@@ -119,19 +174,25 @@ export function SwitchRow({
       className="justify-between gap-3 border-t pt-3 first:border-t-0"
     >
       <div className="min-w-0">
-        <FieldLabel htmlFor={fieldId(id)} className="flex-wrap">
-          {label}
-          {mark}
-        </FieldLabel>
+        <div className="flex flex-wrap items-center gap-1">
+          <FieldLabel htmlFor={fieldId(id)} className="flex-wrap">
+            {label}
+            {mark}
+          </FieldLabel>
+          <Help label={label} text={help} soon={soon} />
+        </div>
         {hint ? <FieldDescription>{hint}</FieldDescription> : null}
       </div>
       {tag ?? (
-        <Switch
-          id={fieldId(id)}
-          checked={checked ?? false}
-          disabled={disabled}
-          onCheckedChange={onChange}
-        />
+        <div className="flex flex-none items-center gap-2">
+          {soon ? <SoonTag /> : null}
+          <Switch
+            id={fieldId(id)}
+            checked={checked ?? false}
+            disabled={disabled || soon}
+            onCheckedChange={onChange}
+          />
+        </div>
       )}
     </Field>
   )
@@ -145,6 +206,8 @@ export function NumberField({
   onChange,
   disabled,
   step,
+  help,
+  soon,
 }: {
   id: string
   label: string
@@ -153,17 +216,19 @@ export function NumberField({
   onChange: (value: Num) => void
   disabled: boolean
   step?: number
+  help?: string
+  soon?: boolean
 }) {
   return (
     <Field>
-      <FieldLabel htmlFor={fieldId(id)}>{label}</FieldLabel>
+      <FieldTitle htmlFor={fieldId(id)} label={label} help={help} soon={soon} />
       <Input
         id={fieldId(id)}
         type="number"
         inputMode="decimal"
         step={step}
         value={value}
-        disabled={disabled}
+        disabled={disabled || soon}
         onChange={(event) => {
           const next = event.target.valueAsNumber
           onChange(event.target.value === '' || Number.isNaN(next) ? '' : next)

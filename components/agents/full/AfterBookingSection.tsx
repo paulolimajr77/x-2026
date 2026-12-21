@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { Card } from '@/components/ui/card'
 import { setAgentClinicKey } from '@/lib/ai/agents/actions'
 import type { AdminKey, AgentDetail } from '@/lib/ai/agents/read'
+import { semEfeito } from '@/lib/ai/agents/leitores'
 import { formatInstant } from '@/lib/dates'
 import { useAgentError } from '../use-agent-error'
 import { Section, Segmented, SwitchRow, Tag, type SectionProps } from './parts'
@@ -60,6 +61,8 @@ export function AfterBookingSection({
             id="send_intake_form"
             label={t('intake')}
             hint={t('intakeHint')}
+            help={t('intakeHelp')}
+            soon={semEfeito('send_intake_form')}
             checked={s.send_intake_form}
             disabled={locked}
             onChange={(on) => setS({ send_intake_form: on })}
@@ -68,6 +71,8 @@ export function AfterBookingSection({
             <Segmented
               id="send_intake_form_when"
               label={t('when')}
+              help={t('whenHelp')}
+              soon={semEfeito('send_intake_form_when')}
               value={s.send_intake_form_when}
               disabled={locked}
               options={[
@@ -81,6 +86,8 @@ export function AfterBookingSection({
             id="send_payment_details"
             label={t('payment')}
             hint={t('paymentHint')}
+            help={t('paymentHelp')}
+            soon={semEfeito('send_payment_details')}
             checked={s.send_payment_details}
             disabled={locked}
             onChange={(on) => setS({ send_payment_details: on })}
@@ -89,6 +96,8 @@ export function AfterBookingSection({
             <Segmented
               id="send_payment_details_when"
               label={t('when')}
+              help={t('whenHelp')}
+              soon={semEfeito('send_payment_details_when')}
               value={s.send_payment_details_when}
               disabled={locked}
               options={[
@@ -102,6 +111,8 @@ export function AfterBookingSection({
             id="contract"
             label={t('contract')}
             hint={t('contractHint')}
+            help={t('contractHelp')}
+            soon
             tag={<Tag>{t('soon')}</Tag>}
           />
         </Card>
@@ -115,6 +126,8 @@ export function AfterBookingSection({
                   id={`key-${key}`}
                   label={t(`${key}.name` as 'charge_on_booking.name')}
                   hint={t(`${key}.hint` as 'charge_on_booking.hint')}
+                  help={t(`${key}.help` as 'charge_on_booking.help')}
+                  soon={semEfeito(key)}
                   checked={state?.on ?? false}
                   disabled={keyLocked}
                   onChange={(on) => setAsking({ key, on })}

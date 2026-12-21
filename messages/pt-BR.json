@@ -5172,7 +5172,8 @@
         "all": "ligada (todos os materiais)",
         "selected": "ligada (materiais escolhidos)"
       },
-      "savedAt": "Rascunho salvo às {time}"
+      "savedAt": "Rascunho salvo às {time}",
+      "useKnowledgeHelp": "Deixa a IA consultar os materiais da base de conhecimento (preços, preparos, regras da clínica) ao responder."
     },
     "publish": {
       "title": "Publicar a v{number}?",
@@ -5412,7 +5413,17 @@
         "resumeHint": "Ao devolver ao automático, a IA retoma de onde ficou.",
         "ignore": "Mensagens do celular a ignorar",
         "phrases": "Comandos e frases da equipe",
-        "phrasesHint": "Uma por linha, até 20. Enviadas do próprio número, a IA não as lê."
+        "phrasesHint": "Uma por linha, até 20. Enviadas do próprio número, a IA não as lê.",
+        "keywordsHelp": "Se o paciente escrever uma destas palavras, a IA para de responder e passa a conversa para uma pessoa da equipe.",
+        "angryHelp": "Passa a conversa para uma pessoa quando o tom da mensagem mostra que o paciente está muito irritado.",
+        "legalHelp": "Passa a conversa para uma pessoa quando o assunto é jurídico (advogado, processo, livro de reclamações), para a IA não responder por conta própria.",
+        "alwaysHelp": "Fixo por segurança: estes casos não se desligam.",
+        "noticeHelp": "Mensagem que o paciente recebe, uma vez por caso, quando a conversa passa para uma pessoa.",
+        "pauseHelp": "Quando alguém da equipe responde pelo celular da clínica, a IA espera este tempo antes de voltar a responder. Cada nova mensagem da equipe renova a espera.",
+        "commandsHelp": "Permite à equipe escrever #off e #on, pelo celular da clínica, para desligar e voltar a ligar a IA numa conversa.",
+        "autoReturnHelp": "Se ninguém da equipe responder durante a pausa, a conversa volta sozinha para a IA.",
+        "resumeHelp": "Quando a equipe devolve a conversa ao automático, a IA retoma de onde parou, em vez de recomeçar.",
+        "phrasesHelp": "Mensagens da equipe enviadas do próprio número que a IA ignora (por exemplo, os comandos). Uma por linha."
       },
       "style": {
         "title": "Estilo de resposta",
@@ -5431,7 +5442,15 @@
         "images": "Ver imagens",
         "imagesHint": "Descreve a imagem recebida.",
         "audio": "Ouvir áudios",
-        "audioHint": "Transcreve o áudio recebido."
+        "audioHint": "Transcreve o áudio recebido.",
+        "waitHelp": "Tempo que a IA espera depois da última mensagem do paciente, para juntar mensagens seguidas numa só resposta. Vazio usa o padrão do sistema.",
+        "typingHelp": "Mostra ao paciente o aviso “escrevendo…” enquanto a IA prepara a resposta.",
+        "splitHelp": "Ligado, uma resposta longa sai em várias mensagens curtas, como uma pessoa escreveria. Desligado, sai uma mensagem só.",
+        "splitMaxHelp": "Quantas mensagens, no máximo, uma resposta pode virar quando a divisão está ligada.",
+        "intervalHelp": "Tempo mínimo entre uma mensagem da IA e a seguinte na mesma conversa. Evita rajadas.",
+        "restHelp": "Tempo que a IA espera, depois de responder, antes de poder responder de novo na mesma conversa.",
+        "imagesHelp": "A IA descreve as imagens que o paciente envia, para entender o pedido.",
+        "audioHelp": "A IA transcreve os áudios que o paciente envia, para entender o pedido."
       },
       "materials": {
         "title": "De onde tira as respostas",
@@ -5444,7 +5463,10 @@
         "selected": "Só estes",
         "pick": "Materiais que lê",
         "none": "Ainda não há materiais prontos.",
-        "removed": "(removido)"
+        "removed": "(removido)",
+        "useHelp": "Deixa a IA consultar os materiais da base de conhecimento (preços, preparos, regras da clínica) ao responder.",
+        "whichHelp": "Escolha se a IA lê todos os materiais prontos ou só os que você marcar.",
+        "pickHelp": "Só os materiais marcados são consultados por este agente."
       },
       "after": {
         "title": "Depois de marcar",
@@ -5465,13 +5487,15 @@
           "name": "Lançar a cobrança do serviço ao marcar",
           "hint": "Só o administrador liga. Fica registrado quem ligou.",
           "confirmOn": "A IA passa a lançar a cobrança do serviço sozinha ao marcar. Fica registrado que foi você quem ligou, e quando.",
-          "confirmOff": "A IA deixa de lançar a cobrança ao marcar: fica como \"Cobrança a definir\" para uma pessoa decidir."
+          "confirmOff": "A IA deixa de lançar a cobrança ao marcar: fica como \"Cobrança a definir\" para uma pessoa decidir.",
+          "help": "Só o administrador liga. Ligado, a IA lança a cobrança do serviço sozinha ao marcar; desligado, fica “Cobrança a definir” para uma pessoa decidir. Fica registrado quem ligou e quando."
         },
         "register_dependent": {
           "name": "Cadastrar dependente e marcar",
           "hint": "Filho ou cônjuge.",
           "confirmOn": "A IA passa a cadastrar o dependente (filho ou cônjuge) e a marcar por ele. Fica registrado que foi você quem ligou, e quando.",
-          "confirmOff": "A IA deixa de cadastrar dependentes: passa a pedir a uma pessoa."
+          "confirmOff": "A IA deixa de cadastrar dependentes: passa a pedir a uma pessoa.",
+          "help": "Só o administrador liga. Ligado, a IA cadastra o dependente (filho ou cônjuge) e marca a consulta por ele; desligado, pede a uma pessoa."
         },
         "on": "Conectado por {name} em {date}.",
         "onNoName": "Conectado em {date}.",
@@ -5480,7 +5504,11 @@
         "confirmOnTitle": "Ligar esta chave?",
         "confirmOffTitle": "Desligar esta chave?",
         "turnOn": "Ligar",
-        "turnOff": "Desligar"
+        "turnOff": "Desligar",
+        "intakeHelp": "Depois de marcar, o sistema envia ao paciente o link da ficha de cadastro para completar. Quem envia é o sistema, não a IA.",
+        "whenHelp": "Escolha se o envio acontece só na primeira consulta do paciente ou em toda marcação.",
+        "paymentHelp": "Depois de marcar, o sistema envia os dados de pagamento da clínica (IBAN, MB Way ou Pix, de Formas de pagamento).",
+        "contractHelp": "Enviará o contrato do atendimento ao paciente depois de marcar."
       },
       "safety": {
         "title": "Freios de segurança",
@@ -5557,8 +5585,21 @@
         "capMinutes": "Em quantos minutos",
         "capPause": "Pausa ao passar (minutos)",
         "greeting": "Apresentação",
-        "first": "Primeira frase"
-      }
+        "first": "Primeira frase",
+        "lockHelp": "Trava fixa do sistema, por segurança: não se desliga.",
+        "actionsHelp": "Quantas ações (como marcar, remarcar ou passar para uma pessoa) a IA pode fazer num mesmo atendimento.",
+        "stepsHelp": "Quantas vezes a IA pode consultar ferramentas e raciocinar antes de responder. Mais passos permitem respostas mais elaboradas e custam mais.",
+        "volumeHelp": "Tamanho máximo do texto de cada resposta da IA, em caracteres.",
+        "costHelp": "Teto de gasto de IA por atendimento, em dólares.",
+        "historyHelp": "Quantas mensagens anteriores da conversa a IA lê antes de responder.",
+        "tokensHelp": "Limite do tamanho do histórico que a IA lê, em tokens (pedaços de texto). Mais tokens dão mais contexto e custam mais.",
+        "capCountHelp": "Máximo de respostas da IA dentro do período ao lado. Evita que a IA converse sem parar.",
+        "capMinutesHelp": "Período, em minutos, em que se contam as respostas do limite.",
+        "capPauseHelp": "Por quanto tempo a IA fica em pausa na conversa depois de atingir o limite.",
+        "firstHelp": "A frase com que a IA abre a primeira conversa com um contato novo."
+      },
+      "soon": "Em breve",
+      "soonHelp": "Ainda não está ativo: a IA só passa a usar este ajuste numa próxima atualização. O valor guardado não muda."
     }
   },
   "contacts": {

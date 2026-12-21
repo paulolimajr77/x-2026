@@ -14,8 +14,10 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { editorValues, unsaved, type EditorValues } from '@/lib/ai/agents/form'
+import { semEfeito } from '@/lib/ai/agents/leitores'
 import type { AgentDetail } from '@/lib/ai/agents/read'
 import { PROMPT_MAX } from '@/lib/ai/agents/validation'
+import { Help, SoonTag } from './full/parts'
 import { useSaveDraft } from './use-save-draft'
 
 const FORM = 'agent-simple'
@@ -49,6 +51,8 @@ export function SimpleEditor({
   )
   // Também travado enquanto guarda: a atualização da página apagaria o que se digitasse no meio.
   const locked = !canEdit || !ready || pending
+  // O turno ainda não busca no conhecimento (2.12-busca): o controle espera, com o valor guardado.
+  const noKnowledge = semEfeito('knowledge_scope')
   const set = (patch: Partial<EditorValues>) => onChange({ ...values, ...patch })
   const toggleChannel = (id: string, on: boolean) =>
     set({
@@ -123,7 +127,10 @@ export function SimpleEditor({
           <h2 className="text-lg font-bold text-ink">{t('materials')}</h2>
           <Field orientation="horizontal" className="justify-between border-t pt-4">
             <div className="min-w-0">
-              <FieldLabel htmlFor={`${FORM}-knowledge`}>{t('useKnowledge')}</FieldLabel>
+              <div className="flex flex-wrap items-center gap-1">
+                <FieldLabel htmlFor={`${FORM}-knowledge`}>{t('useKnowledge')}</FieldLabel>
+                <Help label={t('useKnowledge')} text={t('useKnowledgeHelp')} soon={noKnowledge} />
+              </div>
               <FieldDescription>
                 {t('knowledgeReady', { count: agent.knowledgeReady })}{' '}
                 <Link href="/ia/conhecimento" className="underline">
@@ -131,12 +138,15 @@ export function SimpleEditor({
                 </Link>
               </FieldDescription>
             </div>
-            <Switch
-              id={`${FORM}-knowledge`}
-              checked={values.useKnowledge}
-              disabled={locked}
-              onCheckedChange={(on) => set({ useKnowledge: on })}
-            />
+            <div className="flex flex-none items-center gap-2">
+              {noKnowledge ? <SoonTag /> : null}
+              <Switch
+                id={`${FORM}-knowledge`}
+                checked={values.useKnowledge}
+                disabled={locked || noKnowledge}
+                onCheckedChange={(on) => set({ useKnowledge: on })}
+              />
+            </div>
           </Field>
         </Card>
       </div>

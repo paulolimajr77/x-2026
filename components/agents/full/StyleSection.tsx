@@ -5,7 +5,17 @@ import { useTranslations } from 'next-intl'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
-import { fieldId, NumberField, Section, Segmented, SwitchRow, type SectionProps } from './parts'
+import { semEfeito } from '@/lib/ai/agents/leitores'
+import {
+  fieldId,
+  Help,
+  NumberField,
+  Section,
+  Segmented,
+  SoonTag,
+  SwitchRow,
+  type SectionProps,
+} from './parts'
 
 export function StyleSection({ values, setS, locked }: SectionProps) {
   const t = useTranslations('agents.full.style')
@@ -19,6 +29,7 @@ export function StyleSection({ values, setS, locked }: SectionProps) {
             id="inbound_debounce_ms"
             label={t('wait')}
             hint={t('waitHint')}
+            help={t('waitHelp')}
             value={s.inbound_debounce_s}
             disabled={locked}
             onChange={(v) => setS({ inbound_debounce_s: v })}
@@ -26,6 +37,7 @@ export function StyleSection({ values, setS, locked }: SectionProps) {
           <SwitchRow
             id="typing_indicator"
             label={t('typing')}
+            help={t('typingHelp')}
             checked={s.typing_indicator}
             disabled={locked}
             onChange={(on) => setS({ typing_indicator: on })}
@@ -34,6 +46,7 @@ export function StyleSection({ values, setS, locked }: SectionProps) {
             id="split_messages"
             label={t('split')}
             hint={t('splitHint')}
+            help={t('splitHelp')}
             checked={s.split_messages}
             disabled={locked}
             onChange={(on) => setS({ split_messages: on })}
@@ -42,6 +55,7 @@ export function StyleSection({ values, setS, locked }: SectionProps) {
             id="split_max_messages"
             label={t('splitMax')}
             hint={t('splitMaxHint')}
+            help={t('splitMaxHelp')}
             value={s.split_max_messages}
             disabled={locked}
             onChange={(v) => setS({ split_max_messages: v })}
@@ -52,6 +66,7 @@ export function StyleSection({ values, setS, locked }: SectionProps) {
           <NumberField
             id="reply_min_interval_ms"
             label={t('interval')}
+            help={t('intervalHelp')}
             value={s.reply_min_interval_s}
             disabled={locked}
             onChange={(v) => setS({ reply_min_interval_s: v })}
@@ -60,6 +75,7 @@ export function StyleSection({ values, setS, locked }: SectionProps) {
             id="reply_rest_ms"
             label={t('rest')}
             hint={t('restHint')}
+            help={t('restHelp')}
             value={s.reply_rest_s}
             disabled={locked}
             onChange={(v) => setS({ reply_rest_s: v })}
@@ -68,6 +84,8 @@ export function StyleSection({ values, setS, locked }: SectionProps) {
             id="image_vision_enabled"
             label={t('images')}
             hint={t('imagesHint')}
+            help={t('imagesHelp')}
+            soon={semEfeito('image_vision_enabled')}
             checked={s.image_vision_enabled}
             disabled={locked}
             onChange={(on) => setS({ image_vision_enabled: on })}
@@ -76,6 +94,8 @@ export function StyleSection({ values, setS, locked }: SectionProps) {
             id="audio_transcription_enabled"
             label={t('audio')}
             hint={t('audioHint')}
+            help={t('audioHelp')}
+            soon={semEfeito('audio_transcription_enabled')}
             checked={s.audio_transcription_enabled}
             disabled={locked}
             onChange={(on) => setS({ audio_transcription_enabled: on })}
@@ -108,6 +128,8 @@ export function MaterialsSection({
         <SwitchRow
           id="useKnowledge"
           label={t('use')}
+          help={t('useHelp')}
+          soon={semEfeito('knowledge_scope')}
           hint={
             <>
               {t('ready', { count: ready })}{' '}
@@ -124,6 +146,8 @@ export function MaterialsSection({
           <Segmented
             id="knowledgeChoice"
             label={t('which')}
+            help={t('whichHelp')}
+            soon={semEfeito('knowledge_scope')}
             value={values.knowledgeChoice}
             disabled={locked}
             options={[
@@ -135,14 +159,22 @@ export function MaterialsSection({
         ) : null}
         {values.useKnowledge && values.knowledgeChoice === 'selected' ? (
           <FieldSet id={fieldId('knowledgeSourceIds')}>
-            <FieldLegend variant="label">{t('pick')}</FieldLegend>
+            <FieldLegend variant="label">
+              {t('pick')}
+              <Help
+                label={t('pick')}
+                text={t('pickHelp')}
+                soon={semEfeito('knowledge_source_ids')}
+              />
+              {semEfeito('knowledge_source_ids') ? <SoonTag /> : null}
+            </FieldLegend>
             {sources.length === 0 ? <FieldDescription>{t('none')}</FieldDescription> : null}
             {sources.map((m) => (
               <Field key={m.id} orientation="horizontal">
                 <Checkbox
                   id={`${fieldId('source')}-${m.id}`}
                   checked={values.knowledgeSourceIds.includes(m.id)}
-                  disabled={locked}
+                  disabled={locked || semEfeito('knowledge_source_ids')}
                   onCheckedChange={(on) => toggle(m.id, on === true)}
                 />
                 <FieldLabel htmlFor={`${fieldId('source')}-${m.id}`} className="font-normal">
@@ -157,7 +189,7 @@ export function MaterialsSection({
                   <Checkbox
                     id={`${fieldId('source')}-${id}`}
                     checked
-                    disabled={locked}
+                    disabled={locked || semEfeito('knowledge_source_ids')}
                     onCheckedChange={() => toggle(id, false)}
                   />
                   <FieldLabel htmlFor={`${fieldId('source')}-${id}`} className="font-normal">
