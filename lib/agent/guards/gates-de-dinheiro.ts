@@ -2,7 +2,12 @@
 // desconto e parcela que a IA escreve contra a tabela de promessa da clínica, e condição comercial
 // que só o paciente escreveu (sem lastro). Posição como no Deskcomm: depois do ritmo e da repetição,
 // antes das travas de conteúdo.
-import { concessoesSemLastro, renderVetoDeConcessaoSemLastro } from './lastro-comercial'
+import {
+  concessoesSemLastro,
+  precosSemLastro,
+  renderVetoDeConcessaoSemLastro,
+  renderVetoDePrecoSemLastro,
+} from './lastro-comercial'
 import { decidePromise } from './promise/engine'
 import type { Gate } from './before-send'
 
@@ -33,14 +38,24 @@ export const concessaoSemLastroGate: Gate = {
   evaluate: (ctx) => {
     if (ctx.lastroComercial === undefined) return { pass: true }
     const achados = concessoesSemLastro(ctx.body, ctx.lastroComercial)
-    return achados.length === 0
-      ? { pass: true }
-      : {
-          pass: false,
-          code: 'concessao_sem_lastro',
-          reason: renderVetoDeConcessaoSemLastro(achados),
-          // Só os átomos (tipo, moeda, número, nome do termo), nunca o corpo.
-          detail: { sem_lastro: achados.join(',') },
-        }
+    if (achados.length === 0) {
+      // O preço que não vem do cadastro nem do material não vai ao paciente (consulta antes de citar).
+      const precos = precosSemLastro(ctx.body, ctx.lastroComercial)
+      return precos.length === 0
+        ? { pass: true }
+        : {
+            pass: false,
+            code: 'preco_sem_lastro',
+            reason: renderVetoDePrecoSemLastro(precos),
+            detail: { sem_lastro: precos.join(',') },
+          }
+    }
+    return {
+      pass: false,
+      code: 'concessao_sem_lastro',
+      reason: renderVetoDeConcessaoSemLastro(achados),
+      // Só os átomos (tipo, moeda, número, nome do termo), nunca o corpo.
+      detail: { sem_lastro: achados.join(',') },
+    }
   },
 }

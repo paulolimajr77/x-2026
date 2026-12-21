@@ -33,7 +33,7 @@ const BREAKER = {
 /** Só leem: o medidor e o disjuntor as tratam como consulta (lista explícita, nunca heurística). */
 export const READ_ONLY_TOOLS = ['clinic_info', 'search_knowledge', 'read_source']
 /** Contido sem a ferramenta de preços: valor e negociação são da equipe (a trava comercial). */
-const restrictsCommerce = (toolIds: readonly string[]) =>
+export const restrictsCommerce = (toolIds: readonly string[]) =>
   levelOfTools(toolIds) === 'contained' && !toolIds.includes('service_prices')
 const HOLIDAY_DAYS = 30
 const MAX_SERVICES = 60

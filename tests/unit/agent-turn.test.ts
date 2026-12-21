@@ -692,3 +692,35 @@ describe('ferramentas do catálogo × execução (2.13 P6b)', () => {
     for (const id of EXECUTED_TOOL_IDS) expect(AGENT_TOOL_IDS as string[]).toContain(id)
   })
 })
+
+describe('assunto comercial na entrada (2.13 P6)', () => {
+  const asking = (text: string, tool_ids: string[]) =>
+    setup({
+      context: {
+        agents: [agent('ag-1', { config: { tool_ids } })],
+        messages: [{ from: 'patient', text, at: new Date().toISOString() }],
+      },
+    })
+  const CONTIDA = ['send_message', 'clinic_info', 'handoff_to_human']
+
+  it('Contida: "quanto custa?" passa a uma pessoa antes do modelo', async () => {
+    const turn = asking('Quanto custa a consulta?', CONTIDA)
+    await turn.run()
+    expect(turn.deps.callModel).not.toHaveBeenCalled()
+    expect(turn.deps.requestHandoff).toHaveBeenCalledWith(JOB_ID, 'commercial_requires_human')
+    expect(turn.finished()).toMatchObject({ status: 'handoff' })
+  })
+
+  it('Contida: pergunta sem valor segue para o modelo', async () => {
+    const turn = asking('Qual é o horário de sábado?', CONTIDA)
+    await turn.run()
+    expect(turn.deps.callModel).toHaveBeenCalled()
+  })
+
+  it('com a ferramenta de preços o modelo atende o pedido de valor', async () => {
+    const turn = asking('Quanto custa a consulta?', [...CONTIDA, 'service_prices'])
+    await turn.run()
+    expect(turn.deps.callModel).toHaveBeenCalled()
+    expect(turn.deps.requestHandoff).not.toHaveBeenCalled()
+  })
+})

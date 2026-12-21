@@ -169,30 +169,6 @@ function valores(cru: string, daEmpresa = false, moedaDaOrg?: string): Set<strin
   return out
 }
 
-/**
- * Valores de um REGISTRO da organização devolvido por ferramenta (pedido, parcela,
- * produto): todo campo `*_cents`, na moeda da própria linha, e o `preco` já formatado.
- * Só para ferramentas que leem registro da empresa — nunca para texto livre do cliente.
- */
-export function valoresDoRegistro(resultado: unknown): string[] {
-  const out: string[] = []
-  const visitar = (v: unknown): void => {
-    if (Array.isArray(v)) return v.forEach(visitar)
-    if (v === null || typeof v !== 'object') return
-    const o = v as Record<string, unknown>
-    const moeda =
-      typeof o.currency === 'string' ? o.currency : typeof o.moeda === 'string' ? o.moeda : 'BRL'
-    for (const [k, x] of Object.entries(o)) {
-      if (k.endsWith('_cents') && typeof x === 'number' && Number.isFinite(x))
-        out.push(formatCents(x, moeda))
-      else if (k === 'preco' && typeof x === 'string') out.push(x)
-      else visitar(x)
-    }
-  }
-  visitar(resultado)
-  return out
-}
-
 export interface LastroComercial {
   /** Átomos do material da organização e da última proposta: dão lastro em qualquer ordem. */
   daOrganizacao: ReadonlySet<string>
@@ -378,12 +354,31 @@ export function concessoesSemLastro(candidata: string, lastro: LastroComercial):
   return [...achados]
 }
 
+/**
+ * Os preços (em dinheiro) que a resposta cita e que a clínica nunca escreveu: nem no cadastro, nem
+ * no material, nem numa mensagem dela. Preço dito de cabeça, sem consulta, é invenção (2.13 P6).
+ */
+export function precosSemLastro(candidata: string, lastro: LastroComercial): string[] {
+  return [...valores(candidata, false, lastro.moedaDaOrg)].filter(
+    (v) => v.startsWith('price:') && !lastro.daOrganizacao.has(v) && !lastro.enviadoEm.has(v),
+  )
+}
+
 function rotulo(atomo: string): string {
   const [tipo, a, b] = atomo.split(':')
   if (tipo === 'termo') return TERMOS.find(([nome]) => nome === a)?.[1] ?? a ?? ''
   if (tipo === 'price') return formatCents(Number(b), a ?? 'BRL')
   if (tipo === 'installments') return `${a ?? ''}x`
   return `${(a ?? '').replace('.', ',')}%`
+}
+
+/** Erro de ensino do preço sem lastro: manda consultar antes de citar valor. */
+export function renderVetoDePrecoSemLastro(achados: readonly string[]): string {
+  return (
+    `A resposta cita ${achados.map(rotulo).join(', ')}, mas esse valor não está no cadastro nem no ` +
+    'material da clínica. Não cite preço de memória: chame clinic_info (ou search_knowledge) e use ' +
+    'só o valor que ela devolver; se não houver, diga que a equipe confirma o valor.'
+  )
 }
 
 /** Erro de ensino que volta ao MODELO. O trace leva só os átomos. */

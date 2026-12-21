@@ -2,12 +2,18 @@
 // traço. A resposta só sai por send_message; nada do texto do paciente vai a log.
 import { z } from 'zod'
 import { checkEligibility, nextOpening } from '@/lib/agent/eligibility'
+import { contemAssuntoComercialRestrito } from '@/lib/agent/guards/assunto-comercial'
 import type { AgentCandidate, TurnContext, TurnDeps, TurnStatus } from '@/lib/agent/turn/contract'
 import { pickAgent } from '@/lib/agent/turn/pick-agent'
 import { planKnowledgeForTurn } from '@/lib/knowledge/mode'
 import { history, systemPrompt, turnTexts } from '@/lib/agent/turn/prompt'
 import { KNOWLEDGE_INDEX_BUDGET_TOKENS, knowledgeOf, sourcesOf } from '@/lib/agent/turn/knowledge'
-import { READ_ONLY_TOOLS, turnTools, type TurnState } from '@/lib/agent/turn/tools'
+import {
+  READ_ONLY_TOOLS,
+  restrictsCommerce,
+  turnTools,
+  type TurnState,
+} from '@/lib/agent/turn/tools'
 import {
   CORRECAO_DO_TURNO_MUDO,
   PASSOS_DA_CORRECAO,
@@ -86,6 +92,12 @@ async function answer(turn: Turn): Promise<JobResult> {
     locale: context.clinic.locale,
     recentReplies: since(turn, REPEAT_WINDOW_MS).map((r) => r.text),
   })
+  // Agente Contido sem a ferramenta de preços: pedido de valor ou negociação na entrada vai a uma
+  // pessoa antes do modelo (a equipe fala de dinheiro; a trava do envio é a segunda defesa).
+  const asked = [...context.messages].reverse().find((m) => m.from === 'patient')?.text ?? ''
+  if (restrictsCommerce(config.tool_ids) && contemAssuntoComercialRestrito(asked)) {
+    return handOver(turn, 'commercial_requires_human', 'handoff', { state })
+  }
   const system = systemPrompt(context, agent, deps.now(), await knowledgeIndex(turn))
   const messages = history(context, agent)
   let cost: number | null = null

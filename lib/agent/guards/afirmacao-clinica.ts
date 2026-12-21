@@ -69,7 +69,11 @@ const DOENCAS =
   'urtic[aá]?ria|alergia|infec[cç][aã]o|infecci[oó]n|inflama[cç][aã]o|inflamaci[oó]n|fungo|hongos?|' +
   'bact[eé]ria|bacteria|v[ií]rus|virus|verruga|cisto|quiste|lipoma|queratose|ceratose|queratosis|' +
   'alopecia|calv[ií]?cie|hidradenit(?:e|is)|l[uú]pus|c[aâá]ncer|melanoma|carcinoma|tumor|' +
-  'nevo at[ií]pico|les[aã]o maligna|lesi[oó]n maligna'
+  'nevo at[ií]pico|les[aã]o maligna|lesi[oó]n maligna|' +
+  // Clínica geral, ortopedia e saúde mental (2.13): pt-BR e pt-PT; "infeção" é a grafia de Portugal.
+  'infe[cç]{1,2}[aã]o|ansiedade|depress[aã]o|bipolaridade|transtorno\\s+\\p{L}+|p[aâ]nico|burnout|tdah|autismo|' +
+  'fibromialgia|h[eé]rnia(?:\\s+(?:de\\s+)?disc(?:o|al))?|artrose|artrite|tendinite|bursite|lombalgia|' +
+  'gastrite|diabetes|hipertens[aã]o|anemia|asma|colesterol\\s+alto|enxaqueca|escoliose'
 
 /** Tumores malignos: a afirmação mais grave, com regra própria. */
 const ONCOLOGICO = 'c[aâá]ncer(?: de piel)?|melanoma|carcinoma|tumor maligno|cbc|cec'
@@ -79,7 +83,9 @@ const REMEDIOS =
   'rem[eé]?dio|medicamento|medica[cç][aã]o|medicaci[oó]n|antibi[oó]tico|antif[uú]ngico|antial[eé]rgico|' +
   'anti-?inflamat[oó]ri[oa]|corticoide|cortic[oó]ide|pomada|creme|crema|ung[uü]ento|comprimido|pastilla|' +
   'c[aá]psula|xarope|jarabe|gotas|loç[aã]o|loci[oó]n|champ[uú] antif[uú]ngico|shampoo antif[uú]ngico|' +
-  'isotretino[ií]na|minoxidil|ivermectina|cetoconazol|terbinafina|dexametasona|prednisona|amoxicilina'
+  'isotretino[ií]na|minoxidil|ivermectina|cetoconazol|terbinafina|dexametasona|prednisona|amoxicilina|' +
+  'dipirona|paracetamol|ibuprofeno|diclofenaco|aspirina|omeprazol|cetoprofeno|naproxeno|tramadol|' +
+  'rivotril|clonazepam|fluoxetina|sertralina|diazepam|insulina|metformina|losartana'
 
 /**
  * Limites de palavra que entendem acento. O `\b` do JavaScript só conhece `[A-Za-z0-9_]`,
@@ -143,6 +149,13 @@ const REGRAS: ReadonlyArray<{
         String.raw`(?<!${INICIO}(?:si|quien|quienes)\s+(?:[\p{L}]+\s+){0,2})${palavra(String.raw`tiene|tienes|presenta|padece(?:\s+de)?|est[aá]s?\s+con|debe\s+tener|probablemente\s+tiene`)}\s+` +
           `${ARTIGO}${palavra(DOENCAS)}`,
         String.raw`${palavra(String.raw`seu\s+diagn[oó]stico\s+(?:[eé]|seria)|su\s+diagn[oó]stico\s+(?:es|ser[ií]a)`)}`,
+        // pt-PT e pt-BR sem sujeito escrito, e as formas "sofre de" / "o seu problema é".
+        String.raw`(?<!${INICIO}(?:se|caso|quem)\s+(?:[\p{L}]+\s+){0,2})${palavra(String.raw`tem|possui|sofre\s+de|est[aá]\s+com`)}\s+` +
+          `${ARTIGO}${palavra(DOENCAS)}`,
+        String.raw`${palavra(String.raw`(?:(?:o|a)\s+)?(?:seu|sua)\s+(?:problema|quadro|caso)|o\s+diagn[oó]stico(?:\s+do\s+seu\s+caso)?`)}\s+(?:[eé]|seria)\s+(?:(?:de|um|uma)\s+)?${palavra(DOENCAS)}`,
+        // "Isso é com certeza uma hérnia", "É uma tendinite, sem dúvida".
+        String.raw`${palavra(String.raw`isso|esto|eso`)}\s+(?:[eé]|es)(?:\s*,\s*|\s+)(?:(?:com\s+certeza|sem\s+d[uú]vida)\s*,?\s*)?${ARTIGO}${palavra(DOENCAS)}`,
+        String.raw`(?<![\p{L}])[eé]\s+${ARTIGO}${palavra(DOENCAS)}\s*,?\s*(?:com\s+certeza|sem\s+d[uú]vida)`,
         String.raw`${palavra(String.raw`isso|esto|eso|essa\s+(?:mancha|pinta|les[aã]o|ferida)|esa\s+(?:mancha|pinta|lesi[oó]n|herida)`)}\s+` +
           String.raw`(?:[eé]|es|ser[ií]a)\s+${ARTIGO}${palavra(DOENCAS)}`,
       ].join('|'),
@@ -157,7 +170,11 @@ const REGRAS: ReadonlyArray<{
         // Instrução negada ("não passe creme no dia do laser", "no puede aplicar crema")
         // é preparo de procedimento.
         String.raw`${NAO_NEGADO}${palavra(VERBOS_DE_USO)}\s+` +
-          String.raw`(?:(?:o|a|um|uma|esse|essa|este|esta|el|la|los|las|un|una)\s+)?${palavra(REMEDIOS)}`,
+          String.raw`(?:\d+\s+)?(?:(?:o|a|um|uma|esse|essa|este|esta|el|la|los|las|un|una)\s+)?${palavra(REMEDIOS)}`,
+        // "aumente a dose", "suspenda o remédio", "tome de 8 em 8 horas": ajuste de tratamento.
+        palavra(String.raw`aument[ea]r?|reduz[ai]r?|diminua|suspenda|dobre`) +
+          String.raw`\s+(?:a\s+)?(?:dose|medica[cç][aã]o|rem[eé]dio|medicamento)`,
+        String.raw`${palavra('tome|tomar')}\s+(?:[\p{L}]+\s+){0,3}(?:de\s+\d+\s+em\s+\d+|a\s+cada\s+\d+)\s+horas?`,
         palavra(
           String.raw`receito|prescrevo|vou\s+(?:te\s+)?receitar|vou\s+(?:te\s+)?prescrever|` +
             String.raw`receto|prescribo|voy\s+a\s+(?:recetarte|prescribirte)`,
@@ -178,6 +195,9 @@ const REGRAS: ReadonlyArray<{
         String.raw`cura\s+garantida|cura\s+garantizada|resultado\s+garantido|resultado\s+garantizado|` +
           String.raw`garant[ií]a\s+de\s+(?:resultado|cura)|[eé]xito\s+garantizado|sucesso\s+garantido|` +
           String.raw`100\s*%\s+de\s+(?:cura|sucesso|efic[aá]cia|[eé]xito|eficacia|mejora)|` +
+          String.raw`garantimos\s+(?:o\s+)?(?:resultado|cura)|` +
+          String.raw`(?:vamos|vou)\s+curar\s+(?:a\s+sua|o\s+seu|sua|seu)\s+\p{L}+|` +
+          String.raw`(?:vai|ir[aá])\s+ficar\s+(?:curad[oa]|bom|boa)|` +
           String.raw`garanto\s+(?:o\s+resultado|a\s+cura|que\s+(?:vai|ir[aá])\s+(?:curar|sarar|sumir|melhorar|resolver))|` +
           String.raw`garantizo\s+(?:el\s+resultado|la\s+cura|que\s+(?:va|va\s+a)\s+(?:curar|sanar|desaparecer|mejorar|resolverse?))|` +
           String.raw`(?:vai|ir[aá])\s+(?:curar|sumir)\s+com\s+certeza|(?:va|va\s+a)\s+(?:curar|desaparecer)\s+con\s+certeza`,
