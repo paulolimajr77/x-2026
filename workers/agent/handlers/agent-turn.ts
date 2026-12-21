@@ -50,6 +50,7 @@ function finish(
     toolCalls: extra.state?.toolCalls ?? [],
     sends: extra.state?.sends ?? [],
     costMicros: extra.costMicros ?? null,
+    citations: extra.state?.citations ?? [],
   })
 }
 

@@ -8,9 +8,9 @@ import type { CountryCode } from '@/lib/country'
 import { todayIn } from '@/lib/dates'
 import { formatMoney, type Currency } from '@/lib/money'
 import { semConteudoVisivel } from './conteudo-visivel'
-import type { AgentCandidate, TurnDeps } from './contract'
+import type { AgentCandidate, Citation, TurnDeps } from './contract'
 import { formatarParaWhatsApp } from './formato-whatsapp'
-import { knowledgeTools } from './knowledge'
+import { addCitations, knowledgeTools } from './knowledge'
 import { criarTravaDeDuplicata } from './near-dup'
 import { wrapToolsWithBreaker } from './tool-breaker'
 
@@ -37,6 +37,8 @@ export type TurnState = {
   broken: boolean
   /** `send_message` chamados, recusados inclusive. */
   attempts: number
+  /** O que a busca e a leitura de materiais devolveram ao modelo neste turno. */
+  citations: Citation[]
 }
 
 export type Outcome = { ok: boolean; error?: { code: string }; [key: string]: unknown }
@@ -92,6 +94,7 @@ export function turnTools(input: {
     stopped: null,
     broken: false,
     attempts: 0,
+    citations: [],
   }
   const trava = criarTravaDeDuplicata()
   trava.semear(input.recentReplies)
@@ -169,6 +172,7 @@ export function turnTools(input: {
       agent,
       locale: input.locale,
       run,
+      cite: (found) => addCitations(state.citations, found),
     }).tools,
   )
 

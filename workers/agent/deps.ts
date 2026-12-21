@@ -135,6 +135,7 @@ export function createWorkerDeps(): SendMessageDeps &
           p_tool_calls: row.toolCalls,
           p_sends: row.sends,
           p_cost_micros: row.costMicros ?? undefined,
+          p_citations: row.citations,
         }),
       )
     },

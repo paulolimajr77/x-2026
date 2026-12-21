@@ -5644,6 +5644,10 @@
     "ai": "IA",
     "automation": "Automática",
     "transcript": "Transcrição",
+    "sources": "Fontes ({n})",
+    "sourcesTitle": "De onde veio a resposta",
+    "sourcesHelp": "Os materiais da clínica que a IA consultou para responder esta mensagem. Aparece só nas respostas em que a IA fez uma busca; a equipe vê, o paciente não.",
+    "sourcesIntro": "Materiais e trechos que a IA leu antes de escrever esta resposta.",
     "retry": "Tentar de novo",
     "status": {
       "queued": "Enviando",

@@ -9,7 +9,7 @@ import {
   type KnowledgeScope,
   type KnowledgeTurnContext,
 } from '@/lib/knowledge/mode'
-import type { AgentCandidate, TurnDeps } from './contract'
+import type { AgentCandidate, Citation, TurnDeps } from './contract'
 import { turnTexts } from './prompt'
 import { SEARCH_THRESHOLD } from '@/lib/knowledge/search-test'
 import type { Outcome, Run } from './tools'
@@ -18,6 +18,33 @@ import type { Outcome, Run } from './tools'
 export const KNOWLEDGE_INDEX_BUDGET_TOKENS = 600
 const SEARCH_TOP_K = 5
 const QUERY_MAX_CHARS = 1000
+/** O traço guarda até 16 KB: com folga, 8 trechos de 500 caracteres e no máximo 12 KB juntos. */
+const MAX_CITATIONS = 8
+const CITATION_TEXT_CHARS = 500
+const CITATIONS_MAX_BYTES = 12_000
+
+/** Corta por caractere (nunca no meio de um emoji): meio par faz o Postgres recusar o JSON. */
+const clip = (text: string, max: number) => Array.from(text.toWellFormed()).slice(0, max).join('')
+
+/** Soma as fontes novas à lista do turno: sem repetir e no teto (as primeiras valem mais). */
+export function addCitations(list: Citation[], found: Citation[]): void {
+  for (const item of found) {
+    if (list.length >= MAX_CITATIONS) return
+    const next = {
+      ...item,
+      material: clip(item.material, 120),
+      text: clip(item.text, CITATION_TEXT_CHARS),
+    }
+    if (
+      !next.text.trim() ||
+      list.some((c) => c.material === next.material && c.text === next.text)
+    ) {
+      continue
+    }
+    if (Buffer.byteLength(JSON.stringify([...list, next])) > CITATIONS_MAX_BYTES) continue
+    list.push(next)
+  }
+}
 
 const SCOPES: readonly KnowledgeScope[] = ['off', 'all', 'selected']
 
@@ -43,8 +70,9 @@ export function knowledgeTools(input: {
   agent: AgentCandidate
   locale: string
   run: Run
+  cite: (found: Citation[]) => void
 }): { tools: ToolSet } {
-  const { deps, jobId, agent, run } = input
+  const { deps, jobId, agent, run, cite } = input
   const ctx = knowledgeOf(agent)
   const t = turnTexts(input.locale)
   const sources = sourcesOf(ctx)
@@ -77,6 +105,13 @@ export function knowledgeTools(input: {
               agentId: agent.agentId,
             })
             if (!found.ok) return found
+            cite(
+              found.results.map((hit) => ({
+                material: hit.sourceName,
+                text: hit.content,
+                similarity: hit.similarity,
+              })),
+            )
             // Sem id interno: nenhuma ferramenta os aceita de volta.
             return {
               ok: true,
@@ -106,6 +141,7 @@ export function knowledgeTools(input: {
             sourceId: String(sourceId ?? ''),
             allowedIds: sources,
           })
+          if (out.ok) cite([{ material: out.name, text: out.content }])
           return out.ok ? { ...out, dataNote: t.knowledgeData } : out
         }),
     }),
