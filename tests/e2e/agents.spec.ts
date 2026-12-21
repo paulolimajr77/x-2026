@@ -482,14 +482,14 @@ test('editor Completo: configura, guarda, publica, troca de editor sem perder te
   expect(published!.trigger_config).toEqual(saved!.trigger_config)
   expect(published!.tool_ids.sort()).toEqual(saved!.tool_ids.sort())
 
-  // Chaves da clínica: o administrador liga na hora, com registro de quem e quando.
+  // Chaves da clínica (2.0r): nenhum código lê a cobrança ao marcar ainda; a chave aparece "Em breve",
+  // desabilitada até para o administrador, e nada é gravado. A gravação com registro de quem e quando
+  // segue coberta no banco (pgTAP) e volta à tela quando a tarefa que agenda pela IA publicar.
   const charge = page.getByRole('switch', { name: 'Lançar a cobrança do serviço ao marcar' })
-  await expect(charge).toBeEnabled()
-  await charge.click()
-  // Dinheiro (lei 5): pede confirmação, e cancelar não grava.
-  await expect(confirmModal(page)).toContainText('lançar a cobrança')
-  await confirmModal(page).getByRole('button', { name: 'Cancelar' }).click()
-  await expect(confirmModal(page)).toHaveCount(0)
+  await expect(charge).toBeDisabled()
+  await expect(
+    charge.locator('xpath=ancestor::div[contains(@class,"justify-between")][1]'),
+  ).toContainText('Em breve')
   await expect(charge).not.toBeChecked()
   expect(
     await db(
@@ -498,19 +498,6 @@ test('editor Completo: configura, guarda, publica, troca de editor sem perder te
       [agentId],
     ),
   ).toHaveLength(0)
-  await charge.click()
-  await confirmModal(page).getByRole('button', { name: 'Ligar', exact: true }).click()
-  await expect
-    .poll(async () => {
-      const [row] = await db<{ on: boolean; by: string | null }>(
-        `select v.charge_on_booking as on, v.charge_on_booking_by::text as by
-           from public.ai_agents g join public.ai_agent_versions v
-             on v.agent_id = g.id and v.status = 'draft' where g.id = $1`,
-        [agentId],
-      )
-      return row?.on === true && row.by === A.userId
-    })
-    .toBe(true)
 })
 
 test('editor Completo: quem edita sem ser administrador vê as chaves da clínica desligadas', async ({

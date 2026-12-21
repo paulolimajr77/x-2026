@@ -5507,7 +5507,7 @@
         "confirmOffTitle": "Desligar esta chave?",
         "turnOn": "Ligar",
         "turnOff": "Desligar",
-        "intakeHelp": "Depois de marcar, o sistema envia ao paciente o link da ficha de cadastro para completar. Quem envia é o sistema, não a IA.",
+        "intakeHelp": "Depois de marcar, o sistema envia ao paciente o link da ficha de registo para completar. Quem envia é o sistema, não a IA.",
         "whenHelp": "Escolha se o envio acontece só na primeira consulta do paciente ou em toda marcação.",
         "paymentHelp": "Depois de marcar, o sistema envia os dados de pagamento da clínica (IBAN, MB Way ou Pix, de Formas de pagamento).",
         "contractHelp": "Enviará o contrato do atendimento ao paciente depois de marcar."
