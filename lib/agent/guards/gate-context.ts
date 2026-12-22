@@ -95,6 +95,8 @@ export type GateTurn = {
   citedTexts: readonly string[]
   /** Agente Contido sem preços: valor e negociação vão à equipe. */
   commercialRestricted: boolean
+  /** Agenda do turno (2.11b-A PR B): se o agente a consulta e o que as ferramentas devolveram. */
+  agenda?: { consulta: boolean; livres: readonly string[]; doContato: readonly string[] }
 }
 
 /** Tabela de promessa do banco; formato inválido lança (o envio é recusado, nunca solto). */
@@ -136,6 +138,7 @@ export function buildGateContext(
     lastroComercial: lastroOf(raw, input.turn),
     commercialRestricted: input.turn.commercialRestricted,
     turnToolCalls: input.turn.toolCalls,
+    ...(input.turn.agenda ? { horariosDaAgenda: input.turn.agenda } : {}),
     now: input.now,
     body: input.body,
     stop: raw.stop,

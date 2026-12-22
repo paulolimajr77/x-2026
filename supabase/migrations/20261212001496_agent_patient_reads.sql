@@ -483,3 +483,64 @@ $$;
 revoke all on function public.agent_send_gate_context(bigint)
   from public, anon, authenticated, service_role;
 grant execute on function public.agent_send_gate_context(bigint) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- agent_services: sem o preço por profissional (a 1.33 o aboliu; a trava acima impede gravar). Igual à de
+-- 20261212001495, só `professionals` perde `singlePriceCents` e `packs`. Dado antigo não se apaga: só deixa de chegar à IA.
+-- ---------------------------------------------------------------------------
+create or replace function public.agent_services(p_job_id bigint)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_job record;
+begin
+  select * into v_job from app.agent_turn_job(p_job_id);
+  return coalesce((
+    select jsonb_agg(x.j order by x.name, x.id)
+      from (
+        select s.id, s.name, jsonb_build_object(
+          'id', s.id,
+          'name', s.name,
+          'description', s.description,
+          'durationMinutes', s.duration_min,
+          'isGroupClass', s.is_group_class,
+          'sellsSingle', s.sells_single,
+          'singlePriceCents', case when s.sells_single then s.single_price_cents end,
+          'packs', coalesce((
+            select jsonb_agg(jsonb_build_object('sessions', p.sessions, 'totalCents', p.total_cents)
+                             order by p.sessions)
+              from public.service_packs p
+             where p.organization_id = s.organization_id and p.service_id = s.id and p.active), '[]'),
+          'plans', coalesce((
+            select jsonb_agg(jsonb_build_object('months', t.months,
+                                                'monthlyPriceCents', t.monthly_price_cents)
+                             order by t.months)
+              from public.service_plan_terms t
+             where t.organization_id = s.organization_id and t.service_id = s.id), '[]'),
+          -- Quem faz: a lista do serviço; sem lista, todos os profissionais ativos (como a agenda).
+          'professionals', coalesce((
+            select jsonb_agg(jsonb_build_object('id', m.user_id, 'name', up.full_name)
+                   order by up.full_name, m.user_id)
+              from public.memberships m
+              join public.user_profiles up on up.user_id = m.user_id
+              left join public.service_professionals sp
+                on sp.organization_id = s.organization_id and sp.service_id = s.id
+               and sp.user_id = m.user_id
+             where m.organization_id = s.organization_id and m.status = 'active'
+               and m.collaborator_type = 'health_professional'
+               and (sp.user_id is not null
+                    or not exists (select 1 from public.service_professionals q
+                                    where q.organization_id = s.organization_id
+                                      and q.service_id = s.id))), '[]')) as j
+          from public.services s
+         where s.organization_id = v_job.org and s.status = 'active'
+         order by s.name, s.id
+         limit 60) x), '[]'::jsonb);
+end;
+$$;
+revoke all on function public.agent_services(bigint) from public, anon, authenticated, service_role;
+grant execute on function public.agent_services(bigint) to service_role;

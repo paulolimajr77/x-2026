@@ -10,7 +10,6 @@ import {
   MAX_DAYS,
   MAX_SLOTS,
   partOf,
-  type PartOfDay,
 } from '@/lib/agenda/free-slots'
 import { groupSummary } from '@/lib/agenda/groups'
 import { localParts } from '@/lib/agenda/range'
@@ -40,8 +39,11 @@ const IDENTIFY_DESCRIPTION =
   'depois disso os dados dele podem ser lidos. Se não confirmar, não diga qual dado errou; depois de ' +
   'três tentativas a conversa passa a uma pessoa da equipe.'
 
-const realDay = (day: string) =>
-  DAY.test(day) && new Date(`${day}T00:00:00Z`).toISOString().startsWith(day)
+// Mês ou dia impossível dá Invalid Date (toISOString lançaria): é data falsa, não erro.
+const realDay = (day: string) => {
+  const at = new Date(`${day}T00:00:00Z`)
+  return DAY.test(day) && !Number.isNaN(at.getTime()) && at.toISOString().startsWith(day)
+}
 
 export function agendaTools(input: {
   deps: TurnDeps
@@ -49,6 +51,8 @@ export function agendaTools(input: {
   agent: AgentCandidate
   locale: string
   run: Run
+  /** Os instantes devolvidos ao modelo: a trava de horário só deixa citar o que a agenda mostrou. */
+  onSeen: (seen: { livres?: string[]; doContato?: string[] }) => void
   /** Passa a conversa a uma pessoa (a identificação falhou 3 vezes). */
   onHandoff: (code: string) => void
 }): ToolSet {
@@ -64,7 +68,7 @@ export function agendaTools(input: {
     when: when(a.startsAt, tz),
     service: a.service,
     ...(a.professional ? { professional: a.professional } : {}),
-    status: a.status,
+    status: statusLabel(a.status, locale),
     ...(a.room ? { room: a.room } : {}),
   })
 
@@ -123,6 +127,7 @@ export function agendaTools(input: {
                 })
                 .sort((a, b) => a.at.getTime() - b.at.getTime())
               const shown = open.slice(0, max)
+              input.onSeen({ livres: shown.map((s) => s.startsAt) })
               return {
                 ok: true,
                 groupClass: true,
@@ -157,7 +162,7 @@ export function agendaTools(input: {
                 professionalIds: who.map((p) => p.id),
                 fromDay,
                 days,
-                partOfDay: args.partOfDay as PartOfDay | undefined,
+                partOfDay: args.partOfDay,
                 max,
                 now,
                 locale,
@@ -165,6 +170,7 @@ export function agendaTools(input: {
               },
               ctx,
             )
+            input.onSeen({ livres: found.slots.map((s) => s.startsAt) })
             return {
               ok: true,
               slots: found.slots.map((s) => ({
@@ -199,9 +205,10 @@ export function agendaTools(input: {
           if (result === 'set') return { ok: true }
           identityFailures += 1
           if (result === 'too_many_attempts') {
-            // Marca antes de chamar o banco: se a chamada falhar, o turno ainda fecha em passagem a uma pessoa.
+            // Sem engolir o erro: se a passagem falhar, o turno não fecha como "passou" (falha da ferramenta,
+            // e a próxima tentativa volta a esbarrar no limite e repete a passagem).
+            await deps.requestHandoff(jobId, 'identity_attempts')
             input.onHandoff('identity_attempts')
-            await deps.requestHandoff(jobId, 'identity_attempts').catch(() => undefined)
           }
           return refuse(
             result,
@@ -225,6 +232,9 @@ export function agendaTools(input: {
             deps.clinicInfo(jobId),
           ])
           if ('error' in read) return { ...refuse('not_identified'), ...needsPatient }
+          input.onSeen({
+            doContato: [...read.upcoming, ...read.recent].map((a) => a.startsAt),
+          })
           return {
             ok: true,
             patient: read.patient.firstName,
@@ -280,6 +290,17 @@ export function agendaTools(input: {
   }
   return tools
 }
+
+/** O estado como o paciente o entende (o código interno não sobe ao modelo). */
+const STATUS: Record<string, [string, string]> = {
+  scheduled: ['agendado', 'agendado'],
+  pending_payment: ['aguardando pagamento', 'a aguardar pagamento'],
+  done: ['realizado', 'realizado'],
+  cancelled: ['cancelado', 'desmarcado'],
+  no_show: ['faltou', 'faltou'],
+}
+const statusLabel = (status: string, locale: string) =>
+  STATUS[status]?.[locale === 'pt-PT' ? 1 : 0] ?? 'a confirmar com a equipe'
 
 const EMPTY_NOTE =
   'Nenhum horário livre nesta janela. Não invente horário nem diga que está lotado: diga que a equipe confirma.'

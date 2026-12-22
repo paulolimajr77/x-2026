@@ -147,3 +147,72 @@ describe('frases da revisão cega que não podem passar', () => {
     expect(gate(text)).toBe('ok')
   })
 })
+
+// 2.11b-A PR B: com find_free_slots / my_appointments o horário que a agenda devolveu passa; o que não veio, não.
+describe('horário com a agenda consultada neste turno', () => {
+  const livres = ['2026-12-15T10:00:00Z', '2026-12-15T10:15:00Z'] // terça, 10:00 e 10:15 em Lisboa
+  const agenda = (over: Partial<NonNullable<Turn['agenda']>> = {}) => ({
+    turn: { agenda: { consulta: true, livres, doContato: [], ...over } },
+  })
+
+  it('dia da semana e hora que a ferramenta devolveu: passa', () => {
+    expect(gate('Terça-feira, 15 de dezembro, às 10:00. Serve?', agenda())).toBe('ok')
+    expect(gate('Tenho terça às 10h e às 10h15.', agenda())).toBe('ok')
+  })
+
+  it('com data DD/MM: a que a agenda devolveu passa, outra hora é vetada', () => {
+    expect(gate('Tenho vaga no dia 15/12 às 10h, posso reservar?', agenda())).toBe('ok')
+    expect(gate('Tenho vaga no dia 15/12 às 11h, posso reservar?', agenda())).toBe(
+      'horario_da_agenda:horario_sem_fonte',
+    )
+  })
+
+  it('hora inventada (que a agenda não devolveu), com ou sem dia da semana: vetada', () => {
+    expect(gate('Terça às 11:00 serve?', agenda())).toBe('horario_da_agenda:horario_sem_fonte')
+    expect(gate('Amanhã às 9h serve?', agenda())).toBe('horario_da_agenda:horario_sem_fonte')
+  })
+
+  it('o horário de funcionamento na mesma mensagem não atrapalha', () => {
+    expect(gate('Abrimos de segunda a sexta, das 8h às 18h. Terça às 10:00 serve?', agenda())).toBe(
+      'ok',
+    )
+  })
+
+  it('a consulta que o paciente já tem (my_appointments) pode ser citada', () => {
+    expect(
+      gate('A sua consulta é terça às 10:00.', agenda({ livres: [], doContato: livres })),
+    ).toBe('ok')
+  })
+
+  it('a agenda consultada mas vazia: qualquer dia+hora segue vetado', () => {
+    expect(gate('Terça às 10:00 serve?', agenda({ livres: [], doContato: [] }))).toBe(
+      'horario_da_agenda:horario_sem_fonte',
+    )
+  })
+
+  it('sem a agenda no agente, o veto de antes continua igual', () => {
+    expect(gate('Terça às 10:00 serve?')).toBe('horario_da_agenda:horario_sem_fonte')
+    expect(
+      gate('Terça às 10:00 serve?', {
+        turn: { agenda: { consulta: false, livres: [], doContato: [] } },
+      }),
+    ).toBe('horario_da_agenda:horario_sem_fonte')
+  })
+
+  it('"vou verificar a agenda" com a ferramenta ligada manda consultar, não passar a equipe', () => {
+    const r = evaluateBeforeSend(
+      buildGateContext(RAW, {
+        now: NOW,
+        body: 'Vou verificar a agenda e já te digo.',
+        config: CONFIG,
+        turn: { ...NO_TURN, ...agenda().turn },
+      }),
+    )
+    expect(r.status).toBe('vetoed')
+    expect(r.status === 'vetoed' && r.message).toMatch(/find_free_slots/)
+  })
+
+  it('"está agendada" continua vetado (a IA não marca)', () => {
+    expect(gate('A sua consulta está agendada para terça às 10:00.', agenda())).not.toBe('ok')
+  })
+})

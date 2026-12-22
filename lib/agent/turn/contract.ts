@@ -108,12 +108,8 @@ export type AgentService = {
   singlePriceCents: number | null
   packs: { sessions: number; totalCents: number }[]
   plans: { months: number; monthlyPriceCents: number }[]
-  professionals: {
-    id: string
-    name: string
-    singlePriceCents: number | null
-    packs: { sessions: number; totalCents: number }[]
-  }[]
+  /** Quem faz; só id e nome (o preço por profissional deixou de existir na 1.33). */
+  professionals: { id: string; name: string }[]
 }
 
 export type GroupSession = {

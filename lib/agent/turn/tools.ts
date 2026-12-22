@@ -66,6 +66,8 @@ export type TurnState = {
   handoffCode: string | null
   /** Uma resposta enviada prometeu passar a conversa a uma pessoa: o fim do turno cumpre (2.13). */
   humanPromised: boolean
+  /** Instantes que as ferramentas de agenda devolveram neste turno: a trava de horário confere o texto contra eles. */
+  agendaSeen: { livres: string[]; doContato: string[] }
 }
 
 export type Outcome = {
@@ -129,6 +131,7 @@ export function turnTools(input: {
     vetoStop: null,
     handoffCode: null,
     humanPromised: false,
+    agendaSeen: { livres: [], doContato: [] },
   }
   const vetoCounts: Record<string, number> = {}
   const trava = criarTravaDeDuplicata()
@@ -166,6 +169,13 @@ export function turnTools(input: {
         toolCalls: state.toolCalls,
         citedTexts: state.citations.map((c) => c.text),
         commercialRestricted: restrictsCommerce(agent.config.tool_ids),
+        agenda: {
+          consulta: ['find_free_slots', 'my_appointments'].some((id) =>
+            agent.config.tool_ids.includes(id),
+          ),
+          livres: state.agendaSeen.livres,
+          doContato: state.agendaSeen.doContato,
+        },
       }
       conversation = raw.history.map((h) => ({ direction: h.direction, body: h.text }))
       result = evaluateBeforeSend(
@@ -296,6 +306,10 @@ export function turnTools(input: {
       agent,
       locale: input.locale,
       run,
+      onSeen: (seen) => {
+        state.agendaSeen.livres.push(...(seen.livres ?? []))
+        state.agendaSeen.doContato.push(...(seen.doContato ?? []))
+      },
       onHandoff: (code) => {
         state.handoff = true
         state.handoffCode = code

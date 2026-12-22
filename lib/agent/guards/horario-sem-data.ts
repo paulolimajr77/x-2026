@@ -11,14 +11,19 @@ const HORA_POR_EXTENSO =
 const FUNCIONAMENTO =
   /\b(?:atendemos|abrimos|funcionamos|fechamos|funcionamento|aberto|horario\s+de\s+(?:atendimento|funcionamento)|todos\s+os\s+dias|dias\s+uteis)\b|\b(?:segunda|terca|quarta|quinta|sexta|sabado)(?:-?\s*feira)?\s+a\s+(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)/
 
-/** True quando alguma frase cita dia e hora do relógio que não são o horário de funcionamento. */
-export function citaDiaEHoraSemData(corpo: string): boolean {
+/** As frases (sem acento, minúsculas) que citam dia e hora do relógio e não são o horário de funcionamento. */
+export function frasesComDiaEHora(corpo: string): string[] {
   return sem(corpo)
     .split(/(?<=[.!?\n])\s+/u)
-    .some(
+    .filter(
       (f) =>
         DIA.test(f) &&
         (HORA_DO_RELOGIO.test(f) || HORA_POR_EXTENSO.test(f)) &&
         !FUNCIONAMENTO.test(f),
     )
+}
+
+/** True quando alguma frase cita dia e hora do relógio que não são o horário de funcionamento. */
+export function citaDiaEHoraSemData(corpo: string): boolean {
+  return frasesComDiaEHora(corpo).length > 0
 }

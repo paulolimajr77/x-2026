@@ -62,6 +62,8 @@ export interface GateContext {
   lastroComercial?: LastroComercial
   /** Agente Contido, sem preços: valor e negociação são da equipe. */
   commercialRestricted?: boolean
+  /** A IA consulta agenda neste turno: os instantes que as ferramentas devolveram (find_free_slots, my_appointments). */
+  horariosDaAgenda?: { consulta: boolean; livres: readonly string[]; doContato: readonly string[] }
   /** Ferramentas chamadas neste turno (o "já registrei" só vale com escrita que teve efeito). */
   turnToolCalls?: readonly { name: string; ok: boolean }[]
 }

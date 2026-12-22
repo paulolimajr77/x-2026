@@ -19,8 +19,8 @@ const SERVICE: AgentService = {
   packs: [],
   plans: [],
   professionals: [
-    { id: ANA, name: 'Ana Dias', singlePriceCents: null, packs: [] },
-    { id: RUI, name: 'Rui Costa', singlePriceCents: null, packs: [] },
+    { id: ANA, name: 'Ana Dias' },
+    { id: RUI, name: 'Rui Costa' },
   ],
 }
 const TURMA: AgentService = {
@@ -28,7 +28,7 @@ const TURMA: AgentService = {
   id: 'f2',
   name: 'Pilates em grupo',
   isGroupClass: true,
-  professionals: [{ id: ANA, name: 'Ana Dias', singlePriceCents: null, packs: [] }],
+  professionals: [{ id: ANA, name: 'Ana Dias' }],
 }
 const week = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
   weekday,
@@ -184,12 +184,12 @@ describe('find_free_slots', () => {
       ok: false,
       error: { code: 'invalid_day' },
     })
-    expect(
-      await call(FIND, 'find_free_slots', { serviceId: 'f1', day: '2027-02-30' }),
-    ).toMatchObject({
-      ok: false,
-      error: { code: 'invalid_day' },
-    })
+    for (const day of ['2027-02-30', '2026-13-45']) {
+      expect(await call(FIND, 'find_free_slots', { serviceId: 'f1', day })).toMatchObject({
+        ok: false,
+        error: { code: 'invalid_day' },
+      })
+    }
     const past = await call(FIND, 'find_free_slots', { serviceId: 'f1', day: '2020-01-01' })
     expect(past.ok).toBe(true)
   })
@@ -282,7 +282,7 @@ describe('set_subject_patient', () => {
   it('data inválida ou nome vazio é recusado sem ir ao banco e sem contar como tentativa', async () => {
     const outs: unknown[] = []
     const t = await turn({ subject: ['set'] }, async (use) => {
-      outs.push(await use('set_subject_patient', { fullName: 'Maria', birthDate: '10/05/1990' }))
+      outs.push(await use('set_subject_patient', { fullName: 'Maria', birthDate: '1990-13-45' }))
       outs.push(await use('set_subject_patient', { fullName: '  ', birthDate: '1990-05-10' }))
       await use('set_subject_patient', { fullName: 'Maria', birthDate: '1990-05-10' })
     })
@@ -292,6 +292,23 @@ describe('set_subject_patient', () => {
     expect(t.deps.setSubjectPatient).toHaveBeenCalledTimes(1)
     expect(t.deps.setSubjectPatient.mock.calls[0][3]).toBe(0)
     expect(t.deps.requestHandoff).not.toHaveBeenCalledWith(JOB_ID, 'identity_attempts')
+  })
+
+  it('se a passagem a uma pessoa falha na 3.ª tentativa, o turno não fecha como "passou"', async () => {
+    const t = setup({
+      subject: ['too_many_attempts'],
+      context: { agents: [agent('ag-1', { config: { tool_ids: PATIENT } })] },
+      scripts: [
+        async (use) => {
+          await use('set_subject_patient', { fullName: 'Maria', birthDate: '1990-05-10' })
+        },
+      ],
+    })
+    t.deps.requestHandoff.mockImplementation(async (_job, reason) => {
+      if (reason === 'identity_attempts') throw new Error('db')
+    })
+    await t.run()
+    expect(t.finished()?.outcomeCode).not.toBe('identity_attempts')
   })
 
   it('falha do banco é recusa (não conta tentativa nem derruba o turno)', async () => {
@@ -341,6 +358,9 @@ describe('my_appointments, package_balance e open_balance', () => {
     expect(out.upcoming[0]).toMatchObject({ service: 'Fisioterapia', professional: 'Ana Dias' })
     expect(out.upcoming[0].when).toMatch(/10:00/)
     expect(JSON.stringify(out)).not.toMatch(/startsAt|price|cents/i)
+    // O estado vem traduzido, nunca o código interno.
+    expect(out.upcoming[0].status).toBe('agendado')
+    expect(JSON.stringify(out)).not.toMatch(/pending_payment|no_show|scheduled/)
   })
 
   it('package_balance: sessões restantes e validade; open_balance: total e contagem, nunca a lista', async () => {
@@ -409,5 +429,38 @@ describe('classificação', () => {
       expect(READ_ONLY_TOOLS).toContain(id)
     }
     expect(READ_ONLY_TOOLS).not.toContain('set_subject_patient')
+  })
+})
+
+describe('a cadeia de envio com os horários oferecidos (turno inteiro)', () => {
+  const TOOLS = [...FIND, 'my_appointments']
+  async function offer(text: (slot: { label: string; hour: string }) => string) {
+    const turn = setup({
+      services: [SERVICE],
+      slotContext: RAW,
+      context: { agents: [agent('ag-1', { config: { tool_ids: TOOLS } })] },
+      scripts: [
+        async (use) => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any -- formato da ferramenta
+          const found = (await use('find_free_slots', { serviceId: 'f1', days: 3 })) as any
+          const first = found.slots[0]
+          const hour = new Date(first.startsAt).toISOString().slice(11, 16) // Lisboa = UTC no inverno
+          await use('send_message', { text: text({ label: first.label, hour }) })
+        },
+      ],
+    })
+    await turn.run()
+    return turn
+  }
+
+  it('o horário que find_free_slots devolveu sai para o paciente (sem passar a equipe)', async () => {
+    const turn = await offer(({ label }) => `Tenho ${label}. Serve?`)
+    expect(turn.deps.queueReply).toHaveBeenCalledTimes(1)
+    expect(turn.deps.requestHandoff).not.toHaveBeenCalledWith(JOB_ID, expect.stringMatching(/veto/))
+  })
+
+  it('um horário que a agenda não devolveu é vetado antes do envio', async () => {
+    const turn = await offer(() => 'Tenho terça às 17:45. Serve?')
+    expect(turn.deps.queueReply).not.toHaveBeenCalled()
   })
 })

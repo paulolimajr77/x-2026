@@ -6,7 +6,7 @@ import { citaDiaEHoraSemData } from './horario-sem-data'
 import { afirmaConfirmacaoDeAgenda, anunciaVerificacaoDeAgenda } from './agenda-stall'
 import { detectarAfirmacaoClinica, renderVetoDeAfirmacaoClinica } from './afirmacao-clinica'
 import { renderVetoDeDadoDeSaude, detectHealthData } from './dado-de-saude'
-import { avaliarHorarios } from './horario-da-agenda'
+import { avaliarHorarios, horaCitadaSemFonte } from './horario-da-agenda'
 import { contemAssuntoComercialNaSaida } from './assunto-comercial'
 import { detectarPromessaDeRetornoDoAssistente } from './retorno-do-assistente'
 import { detectHumanPromise } from './human-promise'
@@ -119,6 +119,15 @@ export const agendaStallGate: Gate = {
   evaluate: (ctx) => {
     const confirmou = afirmaConfirmacaoDeAgenda(ctx.body)
     if (!confirmou && !anunciaVerificacaoDeAgenda(ctx.body)) return { pass: true }
+    if (!confirmou && ctx.horariosDaAgenda?.consulta) {
+      return {
+        pass: false,
+        code: 'agenda_stall_sem_ferramenta',
+        reason:
+          'Você prometeu verificar a agenda em vez de verificar. Chame find_free_slots agora e responda ' +
+          'com os horários que vierem; se a consulta falhar, diga que a equipe confirma os horários.',
+      }
+    }
     return {
       pass: false,
       code: 'agenda_stall_sem_ferramenta',
@@ -136,19 +145,37 @@ export const agendaStallGate: Gate = {
  * Dia+hora que nenhuma agenda devolveu e "está agendada" sem marcação: sem ferramenta de agenda,
  * todo dia+hora é vetado (o horário de funcionamento não traz dia do mês e passa). A saída é a equipe.
  */
+const semFonteComConsulta = () => ({
+  pass: false as const,
+  code: 'horario_sem_fonte',
+  reason:
+    'Você citou um dia ou uma hora que find_free_slots e my_appointments não devolveram neste turno: ' +
+    'esse horário pode não existir. Chame find_free_slots, copie o `label` dos horários que vierem e ' +
+    'escreva só esses. Sem horário na resposta, diga que a equipe confirma.',
+})
+
 export const horarioDaAgendaGate: Gate = {
   name: 'horario_da_agenda',
   evaluate: (ctx) => {
+    const agenda = ctx.horariosDaAgenda
+    const fuso = ctx.timezone ?? 'UTC'
     const v = avaliarHorarios(ctx.body, ctx.now, {
       ativo: true,
-      fuso: ctx.timezone ?? 'UTC',
-      livres: [],
-      doContato: [],
+      fuso,
+      livres: agenda?.livres ?? [],
+      doContato: agenda?.doContato ?? [],
       marcouNesteTurno: false,
       // 2 = a saída é sempre a equipe (não há ferramenta de agenda para a correção do 1.º veto).
       vetosAnteriores: 2,
     })
-    if (!v.pass) return { pass: false, code: v.code, reason: v.reason }
+    if (!v.pass) {
+      if (agenda?.consulta && v.code === 'horario_sem_fonte') return semFonteComConsulta()
+      return { pass: false, code: v.code, reason: v.reason }
+    }
+    if (agenda?.consulta) {
+      const vistos = [...agenda.livres, ...agenda.doContato]
+      return horaCitadaSemFonte(ctx.body, fuso, vistos) ? semFonteComConsulta() : { pass: true }
+    }
     if (!citaDiaEHoraSemData(ctx.body)) return { pass: true }
     return {
       pass: false,

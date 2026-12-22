@@ -112,6 +112,17 @@ describe('freeSlots', () => {
     expect(times(r).at(-1)).toBe(11 * 60)
   })
 
+  it('horário próprio MAIOR que o da clínica: hoje a regra da tela avisa e a IA não oferece fora do da clínica', () => {
+    // A 1.48 (ORDENS 43) muda slotIssues; o motor herda sem mexer. Até lá: nunca além do horário da clínica.
+    const ctx = ctxOf({
+      professionalHours: { [PRO]: [{ weekday: 1, opens_at: '07:00', closes_at: '20:00' }] },
+    })
+    const r = freeSlots(base(), ctx)
+    expect(times(r)[0]).toBe(9 * 60)
+    expect(times(r).at(-1)).toBe(17 * 60)
+    expect(times(freeSlots(base({ professionalIds: [OTHER] }), ctx))[0]).toBe(9 * 60)
+  })
+
   it('horário próprio vazio = não atende; sem horário próprio = o da clínica', () => {
     expect(freeSlots(base(), ctxOf({ professionalHours: { [PRO]: [] } })).slots).toEqual([])
     expect(
@@ -172,6 +183,7 @@ describe('freeSlots', () => {
       base({ fromDay: '2027-03-28', now: new Date('2027-03-20T00:00:00Z'), durationMin: 30 }),
       ctx,
     )
+    expect(r.slots.length).toBeGreaterThan(0)
     for (const s of r.slots) {
       const p = localParts(new Date(s.startsAt), TZ)
       expect(p.day).toBe('2027-03-28')

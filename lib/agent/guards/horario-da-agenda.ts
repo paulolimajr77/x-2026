@@ -41,7 +41,9 @@ export interface HorarioCitado {
 }
 
 import { todayIn } from '@/lib/dates'
+import { localParts } from '@/lib/agenda/range'
 import { toUtc } from '@/lib/agenda/time'
+import { frasesComDiaEHora } from './horario-sem-data'
 
 const DATA_DM = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g
 // "9h", "9h15", "09:15", "11:00" — não casa "1/2", "R$ 10,00" nem o "15" de "15/11".
@@ -172,6 +174,30 @@ export function horariosCitados(corpo: string, agora: Date, fuso: string): Horar
     })
   }
   return out
+}
+
+/**
+ * Dia + hora SEM data DD/MM, com a agenda consultada neste turno: a hora citada tem de ser a de algum
+ * horário que as ferramentas devolveram (a data o paciente leu no `label`). Hora fora delas, ou dia + hora
+ * por extenso (não se confere), é invenção.
+ * shortcut: sem DD/MM o dia da semana não é cruzado com o instante, só a hora; subir quando houver data no `label` em texto fixo.
+ */
+export function horaCitadaSemFonte(
+  corpo: string,
+  fuso: string,
+  devolvidos: readonly string[],
+): boolean {
+  const horas = new Set(
+    devolvidos
+      .map((iso) => Date.parse(iso))
+      .filter((t) => !Number.isNaN(t))
+      .map((t) => localParts(new Date(t), fuso).minutes),
+  )
+  return frasesComDiaEHora(corpo).some((frase) => {
+    const citadas = [...frase.matchAll(HORA)].filter((h) => !eDuracao(h, frase))
+    if (citadas.length === 0) return true
+    return citadas.some((h) => !horas.has(Number(h[1]) * 60 + Number(h[2] ?? h[3] ?? 0)))
+  })
 }
 
 export function afirmaQueMarcou(corpo: string): boolean {
