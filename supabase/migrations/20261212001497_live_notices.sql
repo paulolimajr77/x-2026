@@ -68,7 +68,8 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- Extração 2: os agentes automáticos e publicados (antes dentro de agent_turn_context).
--- p_slim = só a regra de quando entra (sem prompt nem ferramentas): é o que o aviso lê.
+-- p_slim = só os 5 campos da regra de quando o agente entra (sem prompt, ferramentas, aviso de fora
+-- do horário nem credencial): é o que o aviso lê, e quem vê conversas não vê a configuração do agente.
 -- ---------------------------------------------------------------------------
 create function app.turn_agents(p_org uuid, p_slim boolean default false)
 returns jsonb
@@ -85,7 +86,13 @@ as $$
                                          from public.ai_agent_version_channels l
                                         where l.agent_version_id = v.id
                                           and l.organization_id = p_org), '[]'),
-               'config', case when p_slim then jsonb_build_object('trigger_config', to_jsonb(v) -> 'trigger_config') else to_jsonb(v) end) order by a.priority desc, a.created_at, a.id)
+               'config', case when p_slim then jsonb_build_object('trigger_config', jsonb_strip_nulls(jsonb_build_object(
+                 'audience', v.trigger_config -> 'audience',
+                 'origin_channel_ids', v.trigger_config -> 'origin_channel_ids',
+                 'exclude_origin_channel_ids', v.trigger_config -> 'exclude_origin_channel_ids',
+                 'business_hours_only', v.trigger_config -> 'business_hours_only',
+                 'use_holidays', v.trigger_config -> 'use_holidays')))
+               else to_jsonb(v) end) order by a.priority desc, a.created_at, a.id)
         from public.ai_agents a
         join public.ai_agent_versions v
           on v.id = a.published_version_id and v.organization_id = a.organization_id

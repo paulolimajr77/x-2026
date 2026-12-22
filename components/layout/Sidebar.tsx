@@ -71,7 +71,7 @@ const GROUP_TITLE = cn(
  * gaveta. Os itens já chegam filtrados por permissão e módulo (servidor).
  */
 /** O selo ao lado do nome: ao vivo em Conversas (LiveAlerts), o valor do servidor nos outros. */
-function NavBadge({ item }: { item: SidebarItem }) {
+export function NavBadge({ item }: { item: SidebarItem }) {
   const t = useTranslations('notices')
   const live = useLiveConversationsBadge()
   const conversations = item.key === 'conversations'

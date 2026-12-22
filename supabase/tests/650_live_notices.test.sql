@@ -4,7 +4,7 @@
 -- o agente sem prompt, e que turn_snapshot continua devolvendo os mesmos fatos ao worker.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(30);
+select plan(32);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone) values
   ('a6500000-0000-4000-8000-00000000000a', 'Aviso A', 'teste-650-a', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon'),
@@ -156,9 +156,11 @@ reset role;
 -- Agente: os fatos trazem só a regra de quando entra, nunca o prompt.
 insert into public.ai_agents (id, organization_id, name, priority, operation_mode)
 values ('a6500000-0000-4000-8000-0000000000a1', 'a6500000-0000-4000-8000-00000000000a', 'Agente', 1, 'automatic');
-insert into public.ai_agent_versions (id, organization_id, agent_id, version_number, display_name, system_prompt)
+insert into public.ai_agent_versions (id, organization_id, agent_id, version_number, display_name, system_prompt,
+                                      trigger_config)
 values ('a6500000-0000-4000-8000-0000000000e1', 'a6500000-0000-4000-8000-00000000000a',
-        'a6500000-0000-4000-8000-0000000000a1', 1, 'Agente', 'PROMPT-SECRETO-650');
+        'a6500000-0000-4000-8000-0000000000a1', 1, 'Agente', 'PROMPT-SECRETO-650',
+        '{"business_hours_only": true, "after_hours_notice": "AVISO-SECRETO-650"}');
 update public.ai_agent_versions set status = 'published', published_at = now()
  where id = 'a6500000-0000-4000-8000-0000000000e1';
 update public.ai_agents set published_version_id = 'a6500000-0000-4000-8000-0000000000e1'
@@ -167,8 +169,12 @@ set local role authenticated;
 select pg_temp.act_as('02');
 select is(jsonb_array_length(public.conversation_notice_facts(pg_temp.a(), pg_temp.c('1')) -> 'agents'), 1,
           'o agente automático publicado aparece');
+select is(public.conversation_notice_facts(pg_temp.a(), pg_temp.c('1')) #> '{agents,0,config}', '{"trigger_config": {"business_hours_only": true}}'::jsonb,
+          'do agente sai só a regra de quando entra: sem aviso de fora do horário nem o resto da configuração');
 select ok(position('PROMPT-SECRETO-650' in public.conversation_notice_facts(pg_temp.a(), pg_temp.c('1'))::text) = 0,
           'o prompt do agente nunca sai nos fatos do aviso');
+select ok(position('AVISO-SECRETO-650' in public.conversation_notice_facts(pg_temp.a(), pg_temp.c('1'))::text) = 0,
+          'nem o texto do aviso de fora do horário');
 reset role;
 select is(
   (select jsonb_array_length(public.turn_snapshot(pg_temp.a(), pg_temp.c('1')) -> 'hours')),
