@@ -402,3 +402,40 @@ describe('trava do retorno: a oferta não serve de passagem', () => {
     expect(r.pass).toBe(false)
   })
 })
+
+// 4.ª revisão: só o trecho da oferta sai; a passagem real na mesma frase continua vista.
+const OFERTAS = [
+  'Se precisar, chamo um colega',
+  'Se precisar, chamo uma pessoa da equipa',
+  'Se for preciso, chamo alguém',
+]
+const PASSAGENS = [
+  'já vou passar a conversa a uma pessoa',
+  'vou passar o seu pedido para a recepção',
+  'encaminhei o seu pedido para a equipe',
+]
+const LIGACOES = [', ', ' e ', ' e já ', '… ', ' - ', ' – ', ' — ', ' (', ' 🙂 ', '\n', ' ']
+
+describe('oferta seguida de passagem real', () => {
+  it.each(OFERTAS.flatMap((o) => LIGACOES.map((l) => [o, l] as const)))(
+    '"%s" + %j + passagem continua promessa',
+    (oferta, ligacao) => {
+      for (const passagem of PASSAGENS)
+        expect(prometeuHumano(`${oferta}${ligacao}${passagem}`), passagem).toBe(true)
+    },
+  )
+
+  it.each([
+    'Já vou passar a conversa a uma pessoa e, se precisar, chamo um colega.',
+    'Se precisar, chamo um colega e, se for preciso, chamo uma pessoa, mas já vou passar a conversa a uma pessoa.',
+    'Se precisar remarcar, vou passar a um colega.',
+    'Se precisar, chamo já um colega e encaminhei o seu pedido para a equipa.',
+  ])('continua promessa: %s', (t) => expect(prometeuHumano(t)).toBe(true))
+
+  it.each([
+    'Se precisar, chamo um colega.',
+    'Se precisar, chamo um colega e, se for preciso, chamo uma pessoa da equipe.',
+    'Olá! Sou o assistente virtual da clínica. Vou ajudá-lo por aqui e, se precisar, chamo um elemento da equipa.',
+    'Olá! Sou o assistente virtual da clínica. Vou ajudar você por aqui e, se precisar, chamo uma pessoa da equipe.',
+  ])('só a oferta não é promessa: %s', (t) => expect(prometeuHumano(t)).toBe(false))
+})

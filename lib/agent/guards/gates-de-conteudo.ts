@@ -26,9 +26,12 @@ export function prometeuHumano(body: string): boolean {
   return detectHumanPromise(body.replace(OFERTA_CONDICIONAL, ''))
 }
 
-/** "Se precisar, chamo uma pessoa" (a apresentação obrigatória) é oferta, não passagem feita. */
+/**
+ * "Se precisar, chamo uma pessoa" (a apresentação obrigatória) é oferta, não passagem feita. Sai só a
+ * oferta: o resto da frase continua a contar e, na dúvida, é promessa.
+ */
 const OFERTA_CONDICIONAL =
-  /(?<!\p{L})se (?:precisar|for preciso|for necess[áa]rio),? (?:eu )?chamo [^.!?,;:\n–—]*/giu
+  /(?<!\p{L})se (?:precisar|for preciso|for necess[áa]rio),? (?:eu )?chamo (?:uma pessoa|um colega|um elemento|algu[ée]m)(?: da (?:equipa|equipe))?(?!\p{L})/giu
 
 /**
  * Promessa de retorno do PRÓPRIO assistente ("retomamos daqui a 2 h", "te retorno amanhã"). Quem
