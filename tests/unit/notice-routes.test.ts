@@ -11,6 +11,7 @@ import { GET as badge } from '@/app/api/v1/inbox/badge/route'
 import { GET as notice } from '@/app/api/v1/conversations/[id]/notice/route'
 
 const ID = '5b1d2a0e-1111-4222-8333-444455556666'
+const SOUND_ID = '22222222-2222-4222-8222-222222222222'
 const NOW = '2026-12-22T10:00:00Z'
 const FACTS = {
   me: 'eu',
@@ -115,8 +116,33 @@ describe('GET /api/v1/conversations/[id]/notice', () => {
     expect(data.notify).toBe(true)
     expect(data.title).toBe('912 345 678')
     expect(Array.from(data.content)).toHaveLength(140)
-    // O padrão fora do app é não mostrar nada.
+    // Sem opções gravadas, o padrão fora do app é não mostrar nada, com a cor do canal e sem som próprio.
     expect(data.lockScreen).toBe('hidden')
+    expect(data.color).toBe(true)
+    expect(data.soundUrl).toBeNull()
+  })
+  it('as opções da clínica vêm do banco: o que aparece fora do app, a cor e o som próprio', async () => {
+    mock.rpc.mockResolvedValue({
+      data: {
+        ...FACTS,
+        options: { lockScreen: 'name_and_text', channelColor: false, soundId: SOUND_ID },
+      },
+      error: null,
+    })
+    const { data } = await (await callNotice()).json()
+    expect(data.lockScreen).toBe('name_and_text')
+    expect(data.color).toBe(false)
+    expect(data.soundUrl).toBe(`/api/v1/settings/sounds/handoff?v=${SOUND_ID}`)
+  })
+  it('opção desconhecida cai no padrão de fábrica (nada fora do app)', async () => {
+    mock.rpc.mockResolvedValue({
+      data: { ...FACTS, options: { lockScreen: 'tudo', channelColor: 'sim', soundId: '../x' } },
+      error: null,
+    })
+    const { data } = await (await callNotice()).json()
+    expect(data.lockScreen).toBe('hidden')
+    expect(data.color).toBe(true)
+    expect(data.soundUrl).toBeNull()
   })
   it('conversa que a pessoa não vê (null do banco): 404', async () => {
     mock.rpc.mockResolvedValue({ data: null, error: null })

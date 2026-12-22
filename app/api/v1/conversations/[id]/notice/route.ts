@@ -8,11 +8,23 @@ import { decideNotice, type NoticeFacts } from '@/lib/notifications/recipients'
 import { isFreshNotice } from '@/lib/notifications/policy'
 import { truncateNoticeBody } from '@/lib/notifications/notice-body'
 import { guardNoticeRoute, NO_STORE, refuse } from '@/lib/notifications/route-guard'
+import { parseLockScreen } from '@/lib/notifications/lock-screen'
 import { formatPhone } from '@/lib/patients/phone'
 
 export const dynamic = 'force-dynamic'
 
 const params = z.object({ id: z.uuid() })
+const soundId = z.uuid()
+
+/** As opções da clínica; valor estranho cai no padrão de fábrica (nada fora do app, cor ligada). */
+function readOptions(options: NoticeFacts['options']) {
+  const sound = soundId.safeParse(options?.soundId)
+  return {
+    lockScreen: parseLockScreen(options?.lockScreen),
+    color: options?.channelColor !== false,
+    soundUrl: sound.success ? `/api/v1/settings/sounds/handoff?v=${sound.data}` : null,
+  }
+}
 
 export async function GET(
   request: Request,
@@ -41,6 +53,7 @@ export async function GET(
   const at = new URL(request.url).searchParams.get('at')
   const fresh = at === null || isFreshNotice(at, facts.now)
   const name = facts.shownName?.trim() ?? ''
+  const options = readOptions(facts.options)
   const body: NoticeData = {
     notify: fresh && decideNotice(facts, new Date(facts.now)),
     me: facts.me,
@@ -48,8 +61,7 @@ export async function GET(
     content: facts.preview ? truncateNoticeBody(facts.preview) : null,
     kind: facts.previewKind,
     channel: 'whatsapp',
-    color: true,
-    lockScreen: 'hidden',
+    ...options,
     assignedBy: facts.assignedBy,
     assignedAt: facts.assignedAt,
     handoffAt: facts.snapshot?.handoffAt ?? null,

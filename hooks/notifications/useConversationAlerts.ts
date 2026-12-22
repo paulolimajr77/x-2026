@@ -7,6 +7,7 @@ import { useCallback, useRef } from 'react'
 import { deliverNotice } from '@/lib/notifications/deliver'
 import { fetchNotice } from '@/lib/notifications/notice'
 import { isFreshNotice } from '@/lib/notifications/policy'
+import { kindPrefs } from '@/lib/notifications/prefs'
 import { useNoticeLabels } from './useInboundAlerts'
 
 type Seen = { handoffAt: string | null; assignedTo: string | null }
@@ -60,12 +61,14 @@ export function useConversationAlerts(orgId: string): (payload: unknown) => void
           lockScreen: notice?.lockScreen ?? ('hidden' as const),
           channelName: null,
           colored: notice?.color ?? false,
+          soundUrl: notice?.soundUrl ? `${notice.soundUrl}&org=${orgId}` : null,
         }
         if (handoffChanged) {
           if (notice && (!notice.notify || !isFreshNotice(notice.handoffAt, notice.now))) return
           deliverNotice({
             ...common,
             kind: 'handoff',
+            prefs: kindPrefs(notice?.me ?? null, orgId, 'handoff'),
             title: t('waitingPerson'),
             body: notice?.title ?? '',
           })
@@ -77,6 +80,7 @@ export function useConversationAlerts(orgId: string): (payload: unknown) => void
         deliverNotice({
           ...common,
           kind: 'conversation_assigned',
+          prefs: kindPrefs(notice.me, orgId, 'conversation_assigned'),
           title: t('assignedToYou'),
           body: notice.title,
         })

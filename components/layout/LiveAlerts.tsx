@@ -6,6 +6,7 @@
 import { createContext, useContext, useEffect, type ReactNode } from 'react'
 import { Toaster } from '@/components/ui/sonner'
 import { useConversationAlerts } from '@/hooks/notifications/useConversationAlerts'
+import { useAudioUnlock } from '@/hooks/notifications/useAudioUnlock'
 import { useInboundAlerts } from '@/hooks/notifications/useInboundAlerts'
 import { useLiveBadge } from '@/hooks/notifications/useLiveBadge'
 import { useTitleCount } from '@/hooks/notifications/useTitleCount'
@@ -35,6 +36,7 @@ function Live({
   const onConversation = useConversationAlerts(orgId)
   const counts = useLiveBadge(orgId, initial, onConversation)
   useInboundAlerts(orgId)
+  useAudioUnlock()
   useTitleCount(counts.unread)
   useNotifyOpenFromServiceWorker()
   useEffect(() => {

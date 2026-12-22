@@ -2126,6 +2126,9 @@ export type Database = {
           import_skipped_at: string | null
           knowledge_embedding_family: string | null
           late_cancel_forfeit: string
+          notice_channel_color: boolean
+          notice_lock_screen: string
+          notice_sound_path: string | null
           organization_id: string
           sign_team_messages: boolean
           team_send_wait_minutes: number
@@ -2141,6 +2144,9 @@ export type Database = {
           import_skipped_at?: string | null
           knowledge_embedding_family?: string | null
           late_cancel_forfeit?: string
+          notice_channel_color?: boolean
+          notice_lock_screen?: string
+          notice_sound_path?: string | null
           organization_id: string
           sign_team_messages?: boolean
           team_send_wait_minutes?: number
@@ -2155,6 +2161,9 @@ export type Database = {
           import_skipped_at?: string | null
           knowledge_embedding_family?: string | null
           late_cancel_forfeit?: string
+          notice_channel_color?: boolean
+          notice_lock_screen?: string
+          notice_sound_path?: string | null
           organization_id?: string
           sign_team_messages?: boolean
           team_send_wait_minutes?: number
@@ -4908,6 +4917,10 @@ export type Database = {
         Returns: string
       }
       save_business_hours: { Args: { p_days: Json; p_org: string }; Returns: undefined }
+      save_notice_settings: {
+        Args: { p_channel_color: boolean; p_lock_screen: string; p_org: string }
+        Returns: undefined
+      }
       save_professional_hours: {
         Args: { p_org: string; p_periods: Json; p_user: string }
         Returns: undefined
@@ -5074,6 +5087,7 @@ export type Database = {
         Args: { p_agenda_color: string; p_agenda_default_view: string; p_org: string }
         Returns: undefined
       }
+      set_notice_sound: { Args: { p_org: string; p_path?: string }; Returns: string }
       set_patient_next_contact: {
         Args: { p_day: string; p_org: string; p_patient_id: string }
         Returns: undefined
