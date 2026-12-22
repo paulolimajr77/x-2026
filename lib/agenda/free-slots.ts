@@ -72,7 +72,7 @@ function windowsOf(ctx: SlotContext, professionalId: string, day: string): [numb
   return merge([[toMinutes(clinic.opens_at), toMinutes(clinic.closes_at)]])
 }
 
-const partOf = (minutes: number): PartOfDay =>
+export const partOf = (minutes: number): PartOfDay =>
   minutes < 12 * 60 ? 'morning' : minutes < 18 * 60 ? 'afternoon' : 'evening'
 
 /** Pega um por dia, rodada após rodada, até o teto: a lista cobre vários dias em vez de esgotar o primeiro. */

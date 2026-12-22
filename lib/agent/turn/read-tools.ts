@@ -3,9 +3,9 @@
 // da clínica: nada calculado (preço por sessão, desconto), porque a trava de preço só conhece o gravado.
 import { tool, type ToolSet } from '@/lib/ai/turn-tool'
 import { z } from 'zod'
-import { levelOfTools } from '@/lib/ai/agents/tools'
 import { formatMoney, type Currency } from '@/lib/money'
 import type { AgentCandidate, AgentService, TurnDeps } from './contract'
+import { showsPrices } from './commerce'
 import { clip } from './knowledge'
 import type { Run } from './tools'
 
@@ -35,8 +35,7 @@ export function readTools(input: {
 }): ToolSet {
   const { deps, jobId, agent, run } = input
   const ids = agent.config.tool_ids
-  // A mesma regra de `clinicFacts`: o Contido só mostra valor se `service_prices` estiver ligada.
-  const withPrices = ids.includes('service_prices') || levelOfTools(ids) !== 'contained'
+  const withPrices = showsPrices(ids)
 
   async function money() {
     const { currency } = await deps.clinicInfo(jobId)

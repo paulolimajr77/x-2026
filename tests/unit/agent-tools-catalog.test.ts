@@ -16,17 +16,41 @@ describe('ferramentas de serviço e preço', () => {
     expect(items.service_prices.hint).toMatch(/não calcula/)
   })
 
-  it('as outras ferramentas da 2.11b seguem "Em breve", só estas duas executam', () => {
-    expect(EXECUTED_TOOL_IDS).toEqual(expect.arrayContaining(['list_services', 'service_prices']))
-    for (const id of [
-      'find_free_slots',
-      'my_appointments',
-      'set_subject_patient',
-      'package_balance',
-      'open_balance',
-      'book_appointment',
-      'propose_sale',
-    ]) {
+  it.each([
+    ['pt-BR', ptBR],
+    ['pt-PT', ptPT],
+  ])(
+    '%s: o "?" das leituras da agenda e do paciente diz o que fazem e o que não fazem',
+    (_l, m) => {
+      const items = m.agents.full.tools.items
+      expect(items.find_free_slots.hint).toMatch(/não marca/)
+      expect(items.set_subject_patient.hint).toMatch(/nascimento/)
+      expect(items.my_appointments.hint).toMatch(/sem notas nem valores/)
+      for (const id of [
+        'find_free_slots',
+        'my_appointments',
+        'set_subject_patient',
+        'package_balance',
+        'open_balance',
+      ] as const) {
+        expect(items[id].hint.length).toBeGreaterThan(60)
+      }
+    },
+  )
+
+  it('as leituras executam; as de escrita seguem "Em breve"', () => {
+    expect(EXECUTED_TOOL_IDS).toEqual(
+      expect.arrayContaining([
+        'list_services',
+        'service_prices',
+        'find_free_slots',
+        'my_appointments',
+        'set_subject_patient',
+        'package_balance',
+        'open_balance',
+      ]),
+    )
+    for (const id of ['book_appointment', 'propose_sale']) {
       expect(EXECUTED_TOOL_IDS).not.toContain(id)
     }
   })
