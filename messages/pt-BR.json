@@ -5898,6 +5898,8 @@
   },
   "notices": {
     "newMessage": "Nova mensagem",
+    "close": "Fechar aviso",
+    "region": "Avisos",
     "open": "Abrir conversa",
     "waitingPerson": "Aguarda uma pessoa",
     "assignedToYou": "Conversa atribuída a você",

@@ -28,7 +28,7 @@ function readRow(
 }
 
 /** Devolve o tratador dos eventos de `conversations` (o canal é o do número do menu). */
-export function useConversationAlerts(): (payload: unknown) => void {
+export function useConversationAlerts(orgId: string): (payload: unknown) => void {
   const { t } = useNoticeLabels()
   const seen = useRef(new Map<string, Seen>())
 
@@ -47,7 +47,9 @@ export function useConversationAlerts(): (payload: unknown) => void {
       if (!handoffChanged && !assignedChanged) return
 
       void (async () => {
-        const notice = await fetchNotice(row.id, null)
+        const fetched = await fetchNotice(orgId, row.id, null)
+        if (fetched === 'skip') return
+        const notice = fetched
         // Falha da rota: avisa só o pedido de pessoa (a atribuição precisa saber se é comigo).
         const iAmTheOne = notice ? row.assignedTo === notice.me : false
         const neutral = { title: t('newMessage'), body: '' }
@@ -80,6 +82,6 @@ export function useConversationAlerts(): (payload: unknown) => void {
         })
       })()
     },
-    [t],
+    [t, orgId],
   )
 }

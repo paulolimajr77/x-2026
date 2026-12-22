@@ -4,7 +4,7 @@
 -- o agente sem prompt, e que turn_snapshot continua devolvendo os mesmos fatos ao worker.
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(32);
+select plan(33);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone) values
   ('a6500000-0000-4000-8000-00000000000a', 'Aviso A', 'teste-650-a', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon'),
@@ -180,6 +180,17 @@ select is(
   (select jsonb_array_length(public.turn_snapshot(pg_temp.a(), pg_temp.c('1')) -> 'hours')),
   (select jsonb_array_length(app.conversation_facts(pg_temp.a(), pg_temp.c('1')) -> 'hours')),
   'turn_snapshot (worker) devolve os mesmos fatos que o aviso lê');
+
+-- A equipe respondeu depois do pedido (sem assumir): deixa de esperar, como em "Aguardam pessoa".
+insert into public.messages (organization_id, conversation_id, direction, author_kind, author_user_id,
+                             status, message_text, created_at)
+values ('a6500000-0000-4000-8000-00000000000a', 'f6500000-0000-4000-8000-000000000002', 'out', 'user',
+        '65000000-0000-4000-8000-000000000001', 'sent', 'Já vamos ver', now() + interval '1 minute');
+set local role authenticated;
+select pg_temp.act_as('01');
+select is((public.inbox_badge_counts(pg_temp.a()) ->> 'waiting')::int, 0,
+          'resposta da equipe depois do pedido tira a conversa do "à espera"');
+reset role;
 
 select * from finish();
 rollback;

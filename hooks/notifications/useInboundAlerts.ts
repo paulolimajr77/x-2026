@@ -69,7 +69,8 @@ export function useInboundAlerts(orgId: string): void {
       asking.current.add(conversationId)
       void (async () => {
         try {
-          const notice = await fetchNotice(conversationId, row.created_at)
+          const notice = await fetchNotice(orgId, conversationId, row.created_at)
+          if (notice === 'skip') return
           // Só `notify === false` cala: rota fora do ar avisa, com texto neutro.
           if (notice && !notice.notify) return
           const neutral = { title: t('newMessage'), body: '' }
@@ -89,7 +90,7 @@ export function useInboundAlerts(orgId: string): void {
         }
       })()
     },
-    [t, mediaLabel],
+    [t, mediaLabel, orgId],
   )
 
   useRealtimeChannel({

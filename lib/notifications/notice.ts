@@ -19,15 +19,19 @@ export type NoticeData = {
   now: string
 }
 
+/** `null` = rota fora do ar (avisa neutro); `'skip'` = resposta definitiva (outra clínica, sem permissão, sumiu): não avisa. */
 export async function fetchNotice(
+  orgId: string,
   conversationId: string,
   at: string | null,
-): Promise<NoticeData | null> {
+): Promise<NoticeData | null | 'skip'> {
   try {
-    const query = at ? `?at=${encodeURIComponent(at)}` : ''
+    const query = `?org=${orgId}${at ? `&at=${encodeURIComponent(at)}` : ''}`
     const res = await fetch(`/api/v1/conversations/${conversationId}/notice${query}`, {
       credentials: 'include',
+      signal: AbortSignal.timeout(8_000),
     })
+    if ([403, 404, 409].includes(res.status)) return 'skip'
     if (!res.ok) return null
     const body = (await res.json()) as { data?: NoticeData }
     return body.data ?? null
@@ -39,9 +43,12 @@ export async function fetchNotice(
 export type BadgeCounts = { unread: number; waiting: number }
 
 /** `null` = não deu para ler (o número fica como está); 403 = sem permissão (o número some). */
-export async function fetchBadge(): Promise<BadgeCounts | null | 'forbidden'> {
+export async function fetchBadge(orgId: string): Promise<BadgeCounts | null | 'forbidden'> {
   try {
-    const res = await fetch('/api/v1/inbox/badge', { credentials: 'include' })
+    const res = await fetch(`/api/v1/inbox/badge?org=${orgId}`, {
+      credentials: 'include',
+      signal: AbortSignal.timeout(8_000),
+    })
     if (res.status === 403) return 'forbidden'
     if (!res.ok) return null
     const body = (await res.json()) as { data?: BadgeCounts }

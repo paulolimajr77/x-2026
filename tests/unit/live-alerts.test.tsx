@@ -89,7 +89,7 @@ describe('useInboundAlerts', () => {
     const send = run()
     send(message('m1'))
     await settle()
-    expect(mock.fetchNotice).toHaveBeenCalledWith('c1', '2026-12-22T10:00:00Z')
+    expect(mock.fetchNotice).toHaveBeenCalledWith('org', 'c1', '2026-12-22T10:00:00Z')
     expect(mock.deliver).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: 'message_inbound',
@@ -120,6 +120,12 @@ describe('useInboundAlerts', () => {
     mock.fetchNotice.mockResolvedValue({ ...NOTICE, notify: false })
     run()('x')
     mock.onChange['alerts-messages']!(message('m5'))
+    await settle()
+    expect(mock.deliver).not.toHaveBeenCalled()
+  })
+  it('resposta definitiva (outra clínica, sem permissão, conversa sumiu): cala, não avisa neutro', async () => {
+    mock.fetchNotice.mockResolvedValue('skip')
+    run()(message('m5b'))
     await settle()
     expect(mock.deliver).not.toHaveBeenCalled()
   })
@@ -155,7 +161,7 @@ describe('useInboundAlerts', () => {
 })
 
 describe('useConversationAlerts', () => {
-  const handler = () => renderHook(() => useConversationAlerts()).result.current
+  const handler = () => renderHook(() => useConversationAlerts('org')).result.current
   const update = (over: Record<string, unknown>) => ({
     eventType: 'UPDATE',
     new: { id: 'c1', handoff_at: null, assigned_user_id: null, ...over },

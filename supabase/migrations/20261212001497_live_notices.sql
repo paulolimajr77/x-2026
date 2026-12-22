@@ -203,7 +203,14 @@ begin
   return (select jsonb_build_object(
             'unread', count(*) filter (where v.unread_count > 0),
             'waiting', count(*) filter (where v.handoff_at is not null
-                                          and v.assigned_user_id is null))
+                                          and v.assigned_user_id is null
+                                          and not exists (
+                                            select 1 from public.messages h
+                                             where h.organization_id = v.organization_id
+                                               and h.conversation_id = v.id
+                                               and h.direction = 'out' and h.author_kind = 'user'
+                                               and h.status not in ('draft', 'failed')
+                                               and h.created_at > v.handoff_at)))
             from public.conversations v
            where v.organization_id = p_org and v.status = 'open');
 end;

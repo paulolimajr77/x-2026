@@ -26,7 +26,7 @@ export function useLiveBadge(
   }, [counts])
 
   const reread = useCallback(async () => {
-    const next = await fetchBadge()
+    const next = await fetchBadge(orgId)
     if (next === null) return { changed: false, failed: true }
     const value = next === 'forbidden' ? { unread: 0, waiting: 0 } : next
     const changed =
@@ -34,7 +34,7 @@ export function useLiveBadge(
     latest.current = value
     setState((s) => ({ ...s, counts: value }))
     return { changed, failed: false }
-  }, [])
+  }, [orgId])
 
   const reloader = useReloader(reread, BADGE_BURST_MS)
   const { lastDelivery } = useRealtimeChannel({

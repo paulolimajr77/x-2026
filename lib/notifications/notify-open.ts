@@ -9,7 +9,11 @@ export function useNotifyOpenFromServiceWorker(): void {
       const data = event.data as { type?: unknown; href?: unknown } | null
       if (data?.type !== 'notify-open' || typeof data.href !== 'string') return
       // Só o próprio site: um endereço de fora nunca é aberto por aqui.
-      if (!data.href.startsWith(window.location.origin)) return
+      try {
+        if (new URL(data.href, window.location.origin).origin !== window.location.origin) return
+      } catch {
+        return
+      }
       window.location.assign(data.href)
     }
     navigator.serviceWorker.addEventListener('message', onMessage)

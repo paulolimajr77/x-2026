@@ -23,5 +23,8 @@ export async function guardNoticeRoute(
   if (error || !user) return refuse('unauthenticated', 401)
   const org = await getActiveOrg()
   if (!org) return refuse('no_clinic', 404)
+  // A clínica com que a aba foi desenhada: o cookie é de todas as abas, e outra aba pode ter trocado.
+  const rendered = new URL(request.url).searchParams.get('org')
+  if (rendered && rendered !== org.id) return refuse('clinic_changed', 409)
   return { db, orgId: org.id }
 }

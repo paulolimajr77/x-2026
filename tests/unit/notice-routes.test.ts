@@ -67,6 +67,23 @@ describe.each([
   })
 })
 
+describe('aba velha: a clínica desenhada difere da ativa', () => {
+  it('badge e notice respondem 409 sem chamar o banco', async () => {
+    const b = await badge(new Request('https://c.pt/api/v1/inbox/badge?org=outra'))
+    const n = await notice(
+      new Request(`https://c.pt/api/v1/conversations/${ID}/notice?org=outra`),
+      { params: Promise.resolve({ id: ID }) },
+    )
+    expect([b.status, n.status]).toEqual([409, 409])
+    expect(mock.rpc).not.toHaveBeenCalled()
+  })
+  it('a mesma clínica passa', async () => {
+    mock.rpc.mockResolvedValue({ data: { unread: 1, waiting: 0 }, error: null })
+    const b = await badge(new Request('https://c.pt/api/v1/inbox/badge?org=org-da-sessao'))
+    expect(b.status).toBe(200)
+  })
+})
+
 describe('GET /api/v1/inbox/badge', () => {
   it('devolve não lidas e à espera, da clínica da SESSÃO', async () => {
     mock.rpc.mockResolvedValue({ data: { unread: 11, waiting: 2 }, error: null })

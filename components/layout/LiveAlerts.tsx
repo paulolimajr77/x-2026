@@ -32,7 +32,7 @@ function Live({
   menuWidth: string
   children: ReactNode
 }) {
-  const onConversation = useConversationAlerts()
+  const onConversation = useConversationAlerts(orgId)
   const counts = useLiveBadge(orgId, initial, onConversation)
   useInboundAlerts(orgId)
   useTitleCount(counts.unread)
