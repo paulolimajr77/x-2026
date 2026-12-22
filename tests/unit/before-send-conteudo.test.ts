@@ -234,6 +234,22 @@ describe('horário com a agenda consultada neste turno', () => {
     expect(gate('Sua consulta de sexta às 9h30 está agendada.', ag)).toBe('ok')
   })
 
+  it('"está agendada": dia e hora da consulta que o paciente já tem, não a hora de um horário livre em outro dia', () => {
+    // Livre: quinta 10:00. Consulta existente: sexta 10:00. Mesma hora, dias diferentes.
+    const ag = agenda({ livres: ['2026-12-17T10:00:00Z'], doContato: ['2026-12-18T10:00:00Z'] })
+    expect(gate('Sua consulta de quinta às 10:00 está agendada.', ag)).not.toBe('ok')
+    expect(gate('Sua consulta de sexta às 10:00 está agendada.', ag)).toBe('ok')
+  })
+
+  it('"11:00 de quarta" liga a hora ao dia que vem depois, não ao anterior', () => {
+    const duas = ['2026-12-15T10:00:00Z', '2026-12-16T11:00:00Z']
+    const ag = { turn: { agenda: { consulta: true, livres: duas, doContato: [] } } }
+    expect(gate('Tenho terça às 10:00 e 11:00 de quarta.', ag)).toBe('ok')
+    expect(gate('Tenho terça às 10:00 e 10:00 de quarta.', ag)).toBe(
+      'horario_da_agenda:horario_sem_fonte',
+    )
+  })
+
   it('horário que já passou não autoriza "terça" nem "amanhã" (só a consulta antiga, com data)', () => {
     const passado = ['2026-12-08T10:00:00Z'] // terça passada
     expect(gate('Terça às 10:00 serve?', agenda({ livres: [], doContato: passado }))).toBe(

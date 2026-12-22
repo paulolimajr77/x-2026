@@ -292,17 +292,25 @@ export function horaCitadaSemFonte(
     if (POR_EXTENSO.test(frase)) return true
     const horas = [...frase.matchAll(HORA)]
       .filter((h) => !eDuracao(h, frase))
-      .map((h) => ({ pos: h.index ?? 0, min: Number(h[1]) * 60 + Number(h[2] ?? h[3] ?? 0) }))
+      .map((h) => ({
+        pos: h.index ?? 0,
+        fim: (h.index ?? 0) + h[0].length,
+        min: Number(h[1]) * 60 + Number(h[2] ?? h[3] ?? 0),
+      }))
     for (const h of frase.matchAll(N_HORAS)) {
       const antes = frase.slice(Math.max(0, (h.index ?? 0) - 16), h.index ?? 0)
       if (HORA_DO_DIA_ANTES_DE_HORAS.test(antes) || !DURACAO_DE_HORAS.test(antes)) {
-        horas.push({ pos: h.index ?? 0, min: Number(h[1]) * 60 })
+        horas.push({ pos: h.index ?? 0, fim: (h.index ?? 0) + h[0].length, min: Number(h[1]) * 60 })
       }
     }
     const dias = diasDaFrase(frase, hoje)
     if (horas.length === 0 || dias.length === 0) return true
     const semFonte = horas.some((h) => {
-      const alvo = [...dias].reverse().find((d) => d.pos < h.pos) ?? dias[0]!
+      // "11:00 de quarta": o dia que vem logo depois, ligado por de/da/do/na/no; senão o mais perto antes.
+      const seguinte = dias.find((d) =>
+        /^\s*(?:de|da|do|na|no)\s+$/.test(frase.slice(h.fim, d.pos)),
+      )
+      const alvo = seguinte ?? [...dias].reverse().find((d) => d.pos < h.pos) ?? dias[0]!
       return !vistos.some((v) => v.minutes === h.min && alvo.casa(v.day, v.futuro))
     })
     // Todo dia citado tem de aparecer em algum horário devolvido.
@@ -371,7 +379,9 @@ export function avaliarHorarios(
       citados.length > 0
         ? citados.every((c) => doContato.has(Math.floor(c.instante / 60_000)))
         : horasDoDia(corpo).length > 0 &&
-          horasDoDia(corpo).every((m) => minutosDoDia(h.doContato, h.fuso).has(m))
+          (frasesComDiaEHora(corpo).length > 0
+            ? !horaCitadaSemFonte(corpo, h.fuso, agora, h.doContato)
+            : horasDoDia(corpo).every((m) => minutosDoDia(h.doContato, h.fuso).has(m)))
     if (!sobreExistente) {
       return {
         pass: false,
