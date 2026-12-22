@@ -5895,7 +5895,7 @@
     },
     "table": {
       "kind": "Aviso",
-      "screen": "Na tela",
+      "screen": "No ecrã",
       "browser": "No navegador",
       "sound": "Som",
       "cell": "{kind}: {channel}"
