@@ -174,7 +174,9 @@ export const horarioDaAgendaGate: Gate = {
     }
     if (agenda?.consulta) {
       const vistos = [...agenda.livres, ...agenda.doContato]
-      return horaCitadaSemFonte(ctx.body, fuso, vistos) ? semFonteComConsulta() : { pass: true }
+      return horaCitadaSemFonte(ctx.body, fuso, ctx.now, vistos)
+        ? semFonteComConsulta()
+        : { pass: true }
     }
     if (!citaDiaEHoraSemData(ctx.body)) return { pass: true }
     return {

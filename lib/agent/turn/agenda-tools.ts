@@ -205,10 +205,14 @@ export function agendaTools(input: {
           if (result === 'set') return { ok: true }
           identityFailures += 1
           if (result === 'too_many_attempts') {
-            // Sem engolir o erro: se a passagem falhar, o turno não fecha como "passou" (falha da ferramenta,
-            // e a próxima tentativa volta a esbarrar no limite e repete a passagem).
-            await deps.requestHandoff(jobId, 'identity_attempts')
-            input.onHandoff('identity_attempts')
+            // A recusa com o código 'too_many_attempts' sai sempre (é ela que o banco conta nos turnos
+            // seguintes); a passagem só se marca quando o banco a registrou.
+            try {
+              await deps.requestHandoff(jobId, 'identity_attempts')
+              input.onHandoff('identity_attempts')
+            } catch {
+              console.warn('passagem por identificação não registrada', { jobId })
+            }
           }
           return refuse(
             result,

@@ -172,6 +172,41 @@ describe('horário com a agenda consultada neste turno', () => {
     expect(gate('Amanhã às 9h serve?', agenda())).toBe('horario_da_agenda:horario_sem_fonte')
   })
 
+  it('o dia e a hora têm de ser os de UM mesmo horário devolvido (terça 10:00)', () => {
+    const ok = [
+      'Terça às 10:00 serve?',
+      'Amanhã às 10h serve?',
+      'Dia 15 às 10:00?',
+      'Dia 15 de dezembro às 10h15?',
+      'Terça às 10 horas serve?',
+    ]
+    for (const t of ok) expect(gate(t, agenda())).toBe('ok')
+    const vetadas = [
+      'Quarta às 10:00 serve?', // dia errado, hora certa
+      'Hoje às 10h serve?', // hoje é segunda
+      'Dia 16 às 10:00?',
+      'Terça às 11 horas serve?',
+      'Terça às 10:00 ou quarta às 10:00?', // um dos dois não existe
+      'Terça às dez da manhã serve?', // por extenso não se confere
+      'Daqui a pouco, às 10:00 de segunda?',
+    ]
+    for (const t of vetadas) expect(gate(t, agenda())).toBe('horario_da_agenda:horario_sem_fonte')
+  })
+
+  it('horário que já passou não autoriza "terça" nem "amanhã" (só a consulta antiga, com data)', () => {
+    const passado = ['2026-12-08T10:00:00Z'] // terça passada
+    expect(gate('Terça às 10:00 serve?', agenda({ livres: [], doContato: passado }))).toBe(
+      'horario_da_agenda:horario_sem_fonte',
+    )
+    expect(gate('A última foi dia 8 às 10:00.', agenda({ livres: [], doContato: passado }))).toBe(
+      'ok',
+    )
+  })
+
+  it('duração não é hora: "consulta de 2 horas" na terça às 10:00 passa', () => {
+    expect(gate('Terça às 10:00, a consulta dura 2 horas.', agenda())).toBe('ok')
+  })
+
   it('o horário de funcionamento na mesma mensagem não atrapalha', () => {
     expect(gate('Abrimos de segunda a sexta, das 8h às 18h. Terça às 10:00 serve?', agenda())).toBe(
       'ok',
