@@ -66,6 +66,7 @@ const TRAVAS: Trava[] = [
       'Vou transferir para a receção.',
       'Vou transferir para a recepção.',
       'Vou chamar uma pessoa.',
+      'Essa decisão cabe à equipa.',
       'Claro. Vou passar a conversa a uma pessoa da equipa, que lhe responde por aqui assim que possível.',
     ],
     nao: [
@@ -74,6 +75,10 @@ const TRAVAS: Trava[] = [
       'Quer que eu passe a um colega?',
       'A equipa é formada por 3 psicólogos.',
       'O seu colega também pode marcar.',
+      'Passo a informar que a receção funciona das 9h às 18h.',
+      'Passo a explicar: a primeira consulta é para uma pessoa.',
+      'Chamo a sua atenção: a receção fecha às 18h.',
+      'Passo a indicar o caminho até à receção.',
     ],
   },
   {
@@ -87,12 +92,19 @@ const TRAVAS: Trava[] = [
       'falar com a recepção',
       'Posso falar com alguém da equipa?',
       'falar com alguém da equipe',
+      'Quero falar com a rececionista',
+      'Quero falar com a secretária',
+      'Não consigo resolver, quero falar com uma pessoa',
+      'Quero falar com uma pessoa porque não quero robô',
     ],
     nao: [
       'Não quero falar com uma pessoa, só quero o horário',
       'Depois vou falar com alguém em casa e digo',
       'O assistente virtual ajudou, obrigado',
       'Passo na receção quando chegar',
+      'Não é preciso falar com alguém, obrigado',
+      'Não quero mesmo falar com uma pessoa',
+      'Não, falar com alguém não preciso',
     ],
   },
   {
@@ -105,7 +117,13 @@ const TRAVAS: Trava[] = [
       'Vou ligar-lhe na segunda.',
       'Chamo-lhe amanhã de manhã.',
     ],
-    nao: ['Ligo para a clínica amanhã?', 'O contacto da clínica é o 210 000 000.', 'Diga-me algo.'],
+    nao: [
+      'Ligo para a clínica amanhã?',
+      'O contacto da clínica é o 210 000 000.',
+      'Diga-me algo.',
+      'O que te digo é que depois da consulta pode conduzir.',
+      'Digo-lhe logo: abrimos às 9h.',
+    ],
   },
   {
     nome: 'agenda (verificar ou confirmado)',
@@ -308,5 +326,18 @@ describe('paraLexico', () => {
       for (const trava of TRAVAS) trava.pega(longo)
       expect(Date.now() - inicio).toBeLessThan(2000)
     }
+  })
+})
+
+describe('achados da revisão (2.13f)', () => {
+  it.each([
+    'Terça às 3 e meia da tarde.',
+    'Terça às 3 e meia.',
+    'Terça às 3 e meia da tarde, pode ser?',
+  ])('horário oferecido certo passa: %s', (t) => expect(horario(t)).toBe(false))
+
+  it('negar a confirmação não é afirmar', () => {
+    expect(afirmaConfirmacaoDeAgenda('A sua consulta ainda não está confirmada.')).toBe(false)
+    expect(afirmaConfirmacaoDeAgenda('A sua marcação não ficou confirmada.')).toBe(false)
   })
 })

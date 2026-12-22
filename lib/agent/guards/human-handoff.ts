@@ -42,18 +42,21 @@ const HUMAN_HANDOFF_PATTERNS: readonly RegExp[] = [
   /\b(?:atendente|humano|pessoa)\s+de\s+verdade\b/,
   // 2.13f (o Deskcomm não tem): alguém, receção, colega, assistente, equipe. Só com intenção ou
   // abrindo a frase: "depois vou falar com alguém em casa" não é pedido.
-  /(?:^|[.!?,]\s*|\b(?:quero|queria|gostaria\s+de|gostava\s+de|preciso(?:\s+de)?|posso|pode|podia|prefiro|solicito)\s+)(?:falar|conversar)\s+com\s+(?:(?:um|uma|o|a)\s+)?(?:(?:alguem|pessoa)\s+da\s+equipe|alguem|recepcao|colega|assistente(?!\s+virtual)|equipe|atendente)\b/,
-  /\bme\s+(?:passa|passe|transfere|transfira|encaminha|encaminhe)\s+(?:a|ao|para|pra|pro)\s+(?:(?:um|uma|o|a)\s+)?(?:assistente(?!\s+virtual)|colega|alguem|recepcao|equipe|pessoa)\b/,
+  /(?:^|[.!?,]\s*|\b(?:quero|queria|gostaria\s+de|gostava\s+de|preciso(?:\s+de)?|posso|pode|podia|prefiro|solicito)\s+)(?:falar|conversar)\s+com\s+(?:(?:um|uma|o|a)\s+)?(?:(?:alguem|pessoa)\s+da\s+equipe|alguem|recepcao|recep?cionista|secretaria|colega|assistente(?!\s+virtual)|equipe|atendente)\b/,
+  /\bme\s+(?:passa|passe|transfere|transfira|encaminha|encaminhe)\s+(?:a|ao|para|pra|pro)\s+(?:(?:um|uma|o|a)\s+)?(?:assistente(?!\s+virtual)|colega|alguem|recepcao|recep?cionista|secretaria|equipe|pessoa)\b/,
 ]
 
-/** "Não quero falar com…": a negação colada no pedido o desfaz (o modelo trata). */
+/** "Não (é preciso | quero mesmo) falar com…": a negação antes ou depois desfaz (o modelo trata). */
 const NEGADO =
-  /\b(?:nao|nem)\s+(?:(?:quero|queria|preciso|precisa|desejo|necessito)\s+(?:de\s+)?)?(?:me\s+)?$/
+  /\b(?:nao|nem)\s+(?:e\s+)?(?:(?:quero|queria|preciso|precisa|desejo|necessito)\s+(?:(?:mesmo|de)\s+)*)?(?:me\s+)?$/
+const RECUSADO_DEPOIS = /^[^.!?,]{0,25}?\bnao\s+(?:e\s+)?(?:preciso|precisa|quero)\s*(?=[.!?,]|$)/
 
 const pede = (texto: string): boolean =>
   HUMAN_HANDOFF_PATTERNS.some((re) =>
     [...texto.matchAll(new RegExp(re.source, 'g'))].some(
-      (m) => !NEGADO.test(texto.slice(0, m.index).slice(-30)),
+      (m) =>
+        !NEGADO.test(texto.slice(0, m.index).slice(-30)) &&
+        !RECUSADO_DEPOIS.test(texto.slice(m.index + m[0].length)),
     ),
   )
 

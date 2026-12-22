@@ -255,7 +255,7 @@ export function turnTools(input: {
     const candidate = formatarParaWhatsApp(raw)
     if (semConteudoVisivel(candidate)) return refuse('empty_text')
     if (candidate.length > agent.config.max_reply_chars) return refuse('reply_too_long')
-    if (trava.checar(candidate)) return refuse('duplicate_reply')
+    if (!factory && trava.checar(candidate)) return refuse('duplicate_reply')
     const gated = await runGates(candidate, attempt, factory)
     if (!gated.ok) {
       await afterVeto(gated.code, candidate)

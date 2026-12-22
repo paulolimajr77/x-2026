@@ -118,3 +118,25 @@ describe('turno: parada depois do envio final', () => {
     expect(JSON.stringify(t.finished())).not.toContain('Abrimos')
   })
 })
+
+describe('stopAfterFinalSend: achados da revisão', () => {
+  it('na volta de correção o cursor começa no que o turno já fez', () => {
+    const state = {
+      toolCalls: [{ name: 'send_message', ok: false }],
+      outbound: [],
+      handoff: false,
+    } as unknown as TurnState
+    const stop = stopAfterFinalSend(state)
+    state.toolCalls.push({ name: 'send_message', ok: true })
+    state.outbound.push({ text: NEUTRO, final: true })
+    expect(stop(1)).toBe(true)
+  })
+
+  it('chamada do passo que não chegou a executar (argumento inválido) não para', () => {
+    const state = { toolCalls: [], outbound: [], handoff: false } as unknown as TurnState
+    const stop = stopAfterFinalSend(state)
+    state.toolCalls.push({ name: 'send_message', ok: true })
+    state.outbound.push({ text: NEUTRO, final: true })
+    expect(stop(2)).toBe(false)
+  })
+})

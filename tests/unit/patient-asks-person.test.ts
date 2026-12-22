@@ -110,6 +110,14 @@ describe('turno: o paciente pede uma pessoa', () => {
     expect(t.deps.queueReply).toHaveBeenCalledTimes(1)
   })
 
+  it('pedir de novo minutos depois ainda recebe o aviso', async () => {
+    const t = setup({
+      context: { messages: PEDIDO, agentReplies: [{ text: AVISO_PT, at: ago(5) }] },
+    })
+    await t.run()
+    expect(t.deps.queueReply).toHaveBeenCalledTimes(1)
+  })
+
   it('aviso vetado pelo teto ou falha no envio não impede a passagem', async () => {
     const falha = setup({ context: { messages: PEDIDO } })
     falha.deps.queueReply.mockRejectedValue(new Error('fora do ar'))

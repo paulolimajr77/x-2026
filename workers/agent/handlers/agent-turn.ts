@@ -141,8 +141,8 @@ async function answer(turn: Turn): Promise<JobResult> {
       tools,
       readOnlyTools: READ_ONLY_TOOLS,
       maxSteps: correction ? Math.min(config.max_steps, PASSOS_DA_CORRECAO) : config.max_steps,
-      stopWhen: () =>
-        finalSend() ||
+      stopWhen: (made) =>
+        finalSend(made) ||
         state.handoff ||
         state.stopped !== null ||
         state.broken ||

@@ -127,10 +127,10 @@ const AGENDA_CONFIRMED_PATTERN =
  * `horario_da_agenda`.
  */
 const CONSULTA_CONFIRMADA_PATTERN = new RegExp(
-  AGENDA_CONFIRMED_PATTERN.source.replace(
-    '(agendamento|hor[aá]rio|encaixe|vaga|visita)',
-    '(marca[çc][aã]o|consulta)',
-  ),
+  AGENDA_CONFIRMED_PATTERN.source
+    .replace('(agendamento|hor[aá]rio|encaixe|vaga|visita)', '(marca[çc][aã]o|consulta)')
+    // "ainda não está confirmada" é o contrário de afirmar.
+    .replace('(esta|está|', '(?<!\\bnao\\s)(esta|está|'),
   'i',
 )
 

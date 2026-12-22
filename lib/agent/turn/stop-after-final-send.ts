@@ -6,14 +6,16 @@ import { detectHumanPromise } from '@/lib/agent/guards/human-promise'
 import { detectarPromessaDeRetornoDoAssistente } from '@/lib/agent/guards/retorno-do-assistente'
 import type { TurnState } from './tools'
 
-export function stopAfterFinalSend(state: TurnState): () => boolean {
-  let calls = 0
-  let sent = 0
-  return () => {
+/** `made`: chamadas que o modelo fez no passo; a que não executou (argumento inválido) não se perde. */
+export function stopAfterFinalSend(state: TurnState): (made?: number) => boolean {
+  let calls = state.toolCalls.length
+  let sent = state.outbound.length
+  return (made) => {
     const step = state.toolCalls.slice(calls)
     const sends = state.outbound.slice(sent)
     calls = state.toolCalls.length
     sent = state.outbound.length
+    if (made !== undefined && made !== step.length) return false
     if (step.length === 0 || !step.every((c) => c.name === 'send_message' && c.ok)) return false
     if (!sends.some((s) => s.final)) return false
     return !state.outbound.some(

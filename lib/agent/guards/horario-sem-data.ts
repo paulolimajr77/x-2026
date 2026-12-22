@@ -5,21 +5,20 @@ const sem = (t: string): string => t.normalize('NFD').replace(/\p{M}/gu, '').toL
 
 const MINUTOS: Record<string, string> = { meia: '30', quinze: '15', 'um quarto': '15' }
 
-/** "às 15 e meia" → "às 15h30"; "às 3 da tarde" → "às 15h": a trava confere o instante. */
+/**
+ * "às 15 e meia" → "às 15h30"; "às 3 da tarde" → "às 15h": a trava confere o instante. Minutos e
+ * período juntos ("3 e meia da tarde" → 15h30); "3 e meia" sem período é ambíguo e fica como está.
+ */
 export function horasEmNumero(texto: string): string {
-  return texto
-    .replace(
-      /(?<!\p{L})([àa]s)\s+(\d{1,2})\s+e\s+(meia|um quarto|quinze|[0-5]\d)(?!\p{L}|\d)/giu,
-      (_m, as: string, h: string, min: string) => `${as} ${h}h${MINUTOS[min.toLowerCase()] ?? min}`,
-    )
-    .replace(
-      /(?<!\p{L})([àa]s)\s+(\d{1,2})\s+(?=d[ae]\s+(tarde|noite|manh[ãa])(?!\p{L}))/giu,
-      (_m, as: string, h: string, periodo: string) => {
-        const n = Number(h)
-        const hora = periodo.toLowerCase().startsWith('manh') || n >= 12 ? n : n + 12
-        return `${as} ${hora}h `
-      },
-    )
+  return texto.replace(
+    /(?<!\p{L})([àa]s)\s+(\d{1,2})(?:\s+e\s+(meia|um quarto|quinze|[0-5]\d)(?![\p{L}\d]))?(?=(\s+d[ae]\s+(?:tarde|noite|manh[ãa])(?!\p{L}))?)/giu,
+    (tudo, as: string, h: string, min?: string, periodo?: string) => {
+      const n = Number(h)
+      if (!periodo && (!min || n < 7)) return tudo
+      const tarde = periodo && !/manh/i.test(periodo) && n < 12
+      return `${as} ${tarde ? n + 12 : n}h${min ? (MINUTOS[min.toLowerCase()] ?? min) : ''}`
+    },
+  )
 }
 
 const DIA =

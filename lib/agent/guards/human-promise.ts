@@ -58,8 +58,10 @@ const gap = (n: number): string => `[^.!?\\n]{0,${n}}?`
 
 const INFINITIVO = '(?:encaminhar|transferir|passar|chamar|acionar|direcionar)(?:-(?:lhe|te|o|a))?'
 const COM_PRONOME = '(?:passa-l[oa]|transferi-l[oa]|encaminha-l[oa])'
+// "Passo a informar…" e "chamo a sua atenção" são redação, não passagem.
 const AGORA =
-  '(?:encaminho|transfiro|passo|chamo|encaminhei|transferi|passei|chamei)(?:-(?:lhe|te|o|a))?'
+  '(?:encaminho|transfiro|passo|chamo|encaminhei|transferi|passei|chamei)(?:-(?:lhe|te|o|a))?' +
+  '(?!\\s+a\\s+(?:(?:sua\\s+)?atencao|[a-z]+(?:ar|er|ir)(?![a-z])))'
 const PASSAGEM_DO_ASSISTENTE = `\\b(?:(?:vou|vamos|irei|iremos)\\s+(?:${INFINITIVO}|${COM_PRONOME})|(?:ja\\s+)?${AGORA})`
 
 /**
