@@ -39,6 +39,8 @@
  * coberto, e só isso mais as paráfrases diretas do mesmo tempo verbal.
  */
 
+import { paraLexico } from './pt-pt'
+
 /**
  * As escritas que REGISTRAM o interesse do cliente — a família que o gate consulta no
  * predicado único. Lista curta e explícita DE PROPÓSITO: cada nome aqui é uma ferramenta cujo
@@ -56,7 +58,7 @@ export const ESCRITAS_QUE_REGISTRAM_O_INTERESSE: readonly string[] = ['handoff_t
 
 /** Normaliza como `human-promise.ts`/`retorno-do-assistente.ts`: minúsculas + sem diacríticos. */
 function normalize(body: string): string {
-  return body
+  return paraLexico(body)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
@@ -109,6 +111,8 @@ const PATTERNS: readonly Padrao[] = [
   { re: /\bacabei de (?:registrar|cadastrar)\b/ },
   // (6) "deixei registrado/anotado".
   { re: /\bdeixei\s+(?:tudo\s+|ja\s+)?(?:registrad|anotad)/ },
+  // pt-PT (2.13f): "anotei os seus dados", "tomei nota dos seus dados".
+  { re: new RegExp(`\\b(?:anotei|tomei nota)\\b[^.!?\\n]{0,60}\\b${OBJETO}\\b`) },
   // (7) "cadastrei seu interesse", "cadastrei você no sistema".
   { re: /\bcadastrei\b[^.!?\n]{0,40}\b(?:interesse|solicita|pedido|voce|vc|seu|sua)\b/ },
 ]

@@ -2,7 +2,7 @@
 // a IA escreve ao paciente. Posições e códigos como no Deskcomm; adaptado ao que o Clinic-AI tem
 // hoje: sem ferramenta de agenda (2.11b), sem retorno agendado (2.20) e a passagem a uma pessoa
 // como "caso aberto" (a promessa de humano se cumpre: o fim do turno abre a passagem, ver `tools.ts`).
-import { citaDiaEHoraSemData } from './horario-sem-data'
+import { citaDiaEHoraSemData, horasEmNumero } from './horario-sem-data'
 import { afirmaConfirmacaoDeAgenda, anunciaVerificacaoDeAgenda } from './agenda-stall'
 import { detectarAfirmacaoClinica, renderVetoDeAfirmacaoClinica } from './afirmacao-clinica'
 import { renderVetoDeDadoDeSaude, detectHealthData } from './dado-de-saude'
@@ -159,7 +159,8 @@ export const horarioDaAgendaGate: Gate = {
   evaluate: (ctx) => {
     const agenda = ctx.horariosDaAgenda
     const fuso = ctx.timezone ?? 'UTC'
-    const v = avaliarHorarios(ctx.body, ctx.now, {
+    const corpo = horasEmNumero(ctx.body)
+    const v = avaliarHorarios(corpo, ctx.now, {
       ativo: true,
       fuso,
       livres: agenda?.livres ?? [],
@@ -174,11 +175,11 @@ export const horarioDaAgendaGate: Gate = {
     }
     if (agenda?.consulta) {
       const vistos = [...agenda.livres, ...agenda.doContato]
-      return horaCitadaSemFonte(ctx.body, fuso, ctx.now, vistos)
+      return horaCitadaSemFonte(corpo, fuso, ctx.now, vistos)
         ? semFonteComConsulta()
         : { pass: true }
     }
-    if (!citaDiaEHoraSemData(ctx.body)) return { pass: true }
+    if (!citaDiaEHoraSemData(corpo)) return { pass: true }
     return {
       pass: false,
       code: 'horario_sem_fonte',

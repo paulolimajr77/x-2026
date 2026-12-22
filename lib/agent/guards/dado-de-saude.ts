@@ -43,6 +43,10 @@ const RESULTADO = [
     String.raw`\b${POSSESSIVO}\s+(?:exames?|analises?|teste|biopsia|ecografia|ressonancia|tomografia|hemograma)\s+(?:\w+\s+){0,2}(?:esta|estao|ficou|ficaram|e|foi)\s+(?:\w+\s+)?(?:normal|normais|alterad\w+|bom|boa|bons|boas|ruim|ruins)`,
   ),
   /\b(?:deu|veio|testou|ficou)\s+(?:positivo|negativo|alterado|reagente)\b/,
+  // "o seu raio-x está pronto": marcar o exame ("a sua radiografia é às 10h") não entra.
+  new RegExp(
+    String.raw`\b${POSSESSIVO}\s+(?:raio[\s-]?x|radiografia|tomografia|ressonancia|ecografia|ultrassom)\s+(?:ja\s+)?(?:esta|ficou)\s+(?:pront[oa]|disponivel)`,
+  ),
 ]
 
 const COMO_CONDICAO = [

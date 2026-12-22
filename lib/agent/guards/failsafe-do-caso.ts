@@ -48,6 +48,7 @@
 import { detectHumanHandoffRequest } from './human-handoff'
 
 import { detectHumanHandoffPromise } from './human-promise'
+import { paraLexico } from './pt-pt'
 
 /** O que a régua lê de cada mensagem da conversa — estrutural, sem o tipo do turno. */
 export interface MensagemDaConversaParaFailsafe {
@@ -71,11 +72,11 @@ export interface EntradaDoFailsafeDoCaso {
  * Acentuação e caixa não importam: o texto é normalizado antes de casar.
  */
 const SINAL_DE_PESSOA =
-  /\b(?:humano|humana|humanos|humanas|pessoa|pessoas|gente|alguem|ninguem|atendente|atendentes|gerente|gerentes|supervisor|supervisora|responsavel|responsaveis|setor|setores|departamento|equipe|equipes|time|times|consultor|consultora|vendedor|vendedora|representante|representantes|especialista|especialistas|operador|operadora|chefe|dono|dona|procon|advogado|advogada)\b/
+  /\b(?:humano|humana|humanos|humanas|pessoa|pessoas|gente|alguem|ninguem|atendente|atendentes|gerente|gerentes|supervisor|supervisora|responsavel|responsaveis|setor|setores|departamento|equipe|equipes|time|times|consultor|consultora|colega|colegas|recepcao|vendedor|vendedora|representante|representantes|especialista|especialistas|operador|operadora|chefe|dono|dona|procon|advogado|advogada)\b/
 
 /** Minúsculas + sem diacríticos (NFD), como os demais detetores determinísticos. */
 function normalize(text: string): string {
-  return text
+  return paraLexico(text)
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/gu, '')

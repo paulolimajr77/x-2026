@@ -11,6 +11,9 @@ const normalizar = (texto: string): string =>
 
 const PRECO_NA_ENTRADA: readonly RegExp[] = [
   /\b(?:precos?|prec[io]+s?|custa\w*|custos?|quanto (?:fica|sai|e|seria)|descont\w*|negoci\w*|parcel\w*|pagamento\w*|pagar|pag[ao]s?|pix|boleto\w*|credito|debito|promoc\w*|oferta\w*|orcamento\w*|reais|gratis|gratuit\w*|barat\w*|caro|cobran\w*|cobra(?:m|r|mos)?|reembolso\w*|estorno\w*|investimentos?|mensalidades?|anuidades?|sem juros)\b/u,
+  // Portugal (2.13f).
+  /\b(?:mb\s?way|multibanco)\b/u,
+  /\bquanto\s+lev(?:a|am)\s+(?:por|pel[ao]s?)\b/u,
   // "valor" só quando é o do produto: "qual o valor?", "valor da consulta" — não "valor nutricional".
   /\bvalor(?:es)?(?=\s*(?:$|[?!.,;]|d[aeo]s?\b|total\b|final\b|a vista\b|pra\b|para\b|com desconto\b))/u,
   /(?:r\$|us\$|\$|€|£)\s*\d/u,
