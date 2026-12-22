@@ -28,6 +28,7 @@ describe('menu de Configurações', () => {
       'service',
       'payments',
       'appearance',
+      'notifications',
       'import',
     ])
   })
@@ -80,9 +81,10 @@ describe('menu de Configurações', () => {
   })
 
   it('"Meu perfil" entra em Conta, depois de Aparência, para quem vê o submenu', () => {
-    expect(flat(settingsMenuGroups(all, true)).slice(-3)).toEqual([
+    expect(flat(settingsMenuGroups(all, true)).slice(-4)).toEqual([
       'appearance',
       'myProfile',
+      'notifications',
       'import',
     ])
     const only = settingsMenuGroups((k) => k === 'clinic_settings.team_view')

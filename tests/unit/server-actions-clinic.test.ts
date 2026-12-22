@@ -35,6 +35,7 @@ import * as home from '@/lib/home/actions'
 import * as importing from '@/lib/import/actions'
 import * as inbox from '@/lib/inbox/actions'
 import * as knowledge from '@/lib/knowledge/actions'
+import * as notifications from '@/lib/notifications/actions'
 import * as patients from '@/lib/patients/actions'
 import * as intake from '@/lib/patients/intake-actions'
 import * as returns from '@/lib/patients/return-actions'
@@ -330,6 +331,9 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     reviewImport: (o) => importing.reviewImport(o, form()),
     runImport: (o) => importing.runImport(o, form()),
   },
+  'lib/notifications/actions.ts': {
+    saveNoticeSettings: (o) => notifications.saveNoticeSettings(o, 'name', false),
+  },
   'lib/patients/actions.ts': {
     createPatient: (o) => patients.createPatient(o, ANY, form()),
     createResponsible: (o) =>
@@ -557,6 +561,7 @@ describe('texto do aviso', () => {
     'finance',
     'hours',
     'myProfile',
+    'noticeSettings',
     'patientImport',
     'patients',
     'paymentSettings',

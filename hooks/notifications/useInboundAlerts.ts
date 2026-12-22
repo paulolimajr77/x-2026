@@ -11,6 +11,7 @@ import { deliverNotice } from '@/lib/notifications/deliver'
 import { fetchNotice } from '@/lib/notifications/notice'
 import { noticeBody } from '@/lib/notifications/notice-body'
 import { shouldNotifyInbound } from '@/lib/notifications/policy'
+import { kindPrefs } from '@/lib/notifications/prefs'
 import { getOpenConversationId } from './OpenConversationContext'
 
 const SEEN_MAX = 500
@@ -84,6 +85,7 @@ export function useInboundAlerts(orgId: string): void {
             lockScreen: notice?.lockScreen ?? 'hidden',
             channelName: null,
             colored: notice?.color ?? false,
+            prefs: kindPrefs(notice?.me ?? null, orgId, 'message_inbound'),
           })
         } finally {
           asking.current.delete(conversationId)

@@ -11,8 +11,10 @@ export type NoticeData = {
   kind: string | null
   channel: string
   color: boolean
-  /** O que aparece fora do app. A opção da clínica entra no PR B; o padrão é não mostrar nada. */
+  /** O que aparece fora do app, pela opção da clínica; o padrão é não mostrar nada. */
   lockScreen: LockScreenMode
+  /** O som da clínica para o pedido de pessoa; nulo = o do produto. */
+  soundUrl: string | null
   assignedBy: string | null
   assignedAt: string | null
   handoffAt: string | null
