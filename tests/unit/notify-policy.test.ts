@@ -68,6 +68,11 @@ describe('tela bloqueada', () => {
       title: 'Maria Santos',
       body: '',
     }))
+  it('só o nome: pedido de pessoa e atribuição mantêm o título e levam o nome do paciente no corpo', () => {
+    const handoff = { title: 'Aguarda uma pessoa', body: 'Maria Santos' }
+    expect(redactForLockScreen(handoff, 'name', neutral, true)).toEqual(handoff)
+    expect(redactForLockScreen(handoff, 'hidden', neutral, true)).toEqual(neutral)
+  })
   it('nome e texto', () =>
     expect(redactForLockScreen(notice, 'name_and_text', neutral)).toEqual(notice))
   it('valor desconhecido cai no oculto e não leva campo extra', () => {
