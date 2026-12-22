@@ -162,7 +162,7 @@ describe('POST: trocar o som', () => {
     spies.upload.mockResolvedValue(true)
     spies.rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'forbidden' } })
     expect((await post({ name: 's.mp3', bytes: MP3 })).status).toBe(403)
-    expect(spies.remove).toHaveBeenCalledWith('org-sounds', spies.upload.mock.calls[0]![1])
+    expect(spies.remove).toHaveBeenCalledWith('org-sounds', spies.upload.mock.calls.at(-1)![1])
   })
 })
 
@@ -170,7 +170,7 @@ describe('DELETE: voltar ao som do produto', () => {
   it('registra o caminho nulo e apaga o arquivo que valia', async () => {
     const res = await del()
     expect(res.status).toBe(200)
-    expect(spies.rpc).toHaveBeenCalledWith('set_notice_sound', { p_org: ORG, p_path: null })
+    expect(spies.rpc).toHaveBeenCalledWith('set_notice_sound', { p_org: ORG, p_path: undefined })
     expect(spies.remove).toHaveBeenCalledWith('org-sounds', OLD)
   })
   it('sem permissão 403, outra origem 403, e nada é apagado', async () => {

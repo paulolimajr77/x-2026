@@ -5087,7 +5087,7 @@ export type Database = {
         Args: { p_agenda_color: string; p_agenda_default_view: string; p_org: string }
         Returns: undefined
       }
-      set_notice_sound: { Args: { p_org: string; p_path: string }; Returns: string }
+      set_notice_sound: { Args: { p_org: string; p_path?: string }; Returns: string }
       set_patient_next_contact: {
         Args: { p_day: string; p_org: string; p_patient_id: string }
         Returns: undefined

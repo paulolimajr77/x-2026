@@ -50,7 +50,7 @@ describe('detectSoundType', () => {
     expect(
       detectSoundType(pad(bytes('OggS', 0, 2, ...new Array(22).fill(0), 1, 'theora'), 128)),
     ).toBeNull()
-    expect(detectSoundType(pad(bytes(0xff, 0xff, 0x00)))).toBeNull()
+    expect(detectSoundType(pad(bytes(0xff, 0xe9, 0x00)))).toBeNull()
     expect(detectSoundType(pad(bytes(0xff, 0xe1, 0x00)))).toBeNull()
   })
 })

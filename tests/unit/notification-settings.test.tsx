@@ -18,19 +18,22 @@ vi.mock('@/lib/notifications/sounds', async (original) => ({
   playCustomSound: mock.play,
 }))
 
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { NotificationSettingsView } from '@/components/settings/notifications/NotificationSettingsView'
 import { prefsKey, readPrefs } from '@/lib/notifications/prefs'
 
 const OPTIONS = { lockScreen: 'hidden', channelColor: true, soundId: null } as const
 const view = (props: Partial<React.ComponentProps<typeof NotificationSettingsView>> = {}) =>
   render(
-    <NotificationSettingsView
-      userId="u1"
-      canDevice
-      canClinic
-      options={{ ...OPTIONS }}
-      {...props}
-    />,
+    <TooltipProvider>
+      <NotificationSettingsView
+        userId="u1"
+        canDevice
+        canClinic
+        options={{ ...OPTIONS }}
+        {...props}
+      />
+    </TooltipProvider>,
   )
 const stubPermission = (permission: NotificationPermission | 'unsupported') => {
   if (permission === 'unsupported') return vi.stubGlobal('Notification', undefined)
@@ -189,6 +192,9 @@ describe('Da clínica', () => {
     expect(screen.getByTestId('lock-name').getAttribute('aria-checked')).toBe('true')
   })
   it('som próprio: envia o arquivo para a clínica da tela e mostra que há som próprio', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, soundId: 'novo' }), { status: 201 }),
+    )
     clinic()
     const file = new File([new Uint8Array([0x49, 0x44, 0x33])], 'campainha.mp3', {
       type: 'audio/mpeg',

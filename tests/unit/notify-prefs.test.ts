@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // 2.4n PR B: as preferências deste aparelho (por tipo de aviso: na tela, no navegador, som), guardadas
 // por pessoa e por clínica. Tudo que vier estranho do armazenamento cai no padrão (tudo ligado).
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_PREFS,
   kindPrefs,
@@ -15,6 +15,7 @@ const A = 'org-a'
 const B = 'org-b'
 
 beforeEach(() => window.localStorage.clear())
+afterEach(() => vi.restoreAllMocks())
 
 describe('preferências deste aparelho', () => {
   it('sem nada guardado: tudo ligado nos três avisos', () => {

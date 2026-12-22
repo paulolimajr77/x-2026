@@ -90,6 +90,14 @@ export const SETTINGS_NAV: readonly SettingsNavItem[] = [
     group: 'account',
   },
   {
+    key: 'notifications',
+    href: '/configuracoes/notificacoes',
+    labelKey: 'settingsNav.notifications',
+    // Cada aba confere a sua: "Neste aparelho" (ver conversas) e "Da clínica" (editar a clínica).
+    permission: ['ai_channels.conversations_view', 'clinic_settings.hours_edit'],
+    group: 'account',
+  },
+  {
     key: 'import',
     href: '/configuracoes/importar',
     labelKey: 'settingsNav.import',

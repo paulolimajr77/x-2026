@@ -77,7 +77,7 @@ grant execute on function public.save_notice_settings(uuid, text, boolean) to au
 
 -- O som próprio: grava o caminho (nulo = volta ao som do produto) e devolve o caminho que valia,
 -- para a rota apagar o arquivo antigo. O caminho tem de ser desta clínica (o CHECK confere de novo).
-create function public.set_notice_sound(p_org uuid, p_path text)
+create function public.set_notice_sound(p_org uuid, p_path text default null)
 returns text
 language plpgsql
 security definer

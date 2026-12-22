@@ -48,3 +48,18 @@ export function playSound(id: SoundId): void {
     // sem som
   }
 }
+
+/**
+ * O som que a clínica escolheu para "Aguarda uma pessoa" (a rota entrega o arquivo da sessão). Se o
+ * arquivo não carregar ou o navegador recusar, toca o do produto: o aviso nunca fica sem som por isso.
+ */
+export function playCustomSound(url: string, fallback: SoundId): void {
+  try {
+    const audio = new Audio(url)
+    audio.volume = 0.6
+    void audio.play().catch(() => playSound(fallback))
+    audio.addEventListener('error', () => playSound(fallback), { once: true })
+  } catch {
+    playSound(fallback)
+  }
+}

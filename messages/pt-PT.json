@@ -661,7 +661,8 @@
     "openMenu": "Menu de definições",
     "closeMenu": "Fechar menu de definições",
     "myProfile": "Meu perfil",
-    "service": "Atendimento"
+    "service": "Atendimento",
+    "notifications": "Notificações"
   },
   "clinicProfile": {
     "title": "Dados da clínica",
@@ -5873,6 +5874,123 @@
       "forbidden": "Não tem permissão para isto.",
       "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
       "generic": "Não foi possível guardar. Tente novamente."
+    }
+  },
+  "noticeSettings": {
+    "title": "Notificações",
+    "subtitle": "O que o avisa quando chega uma mensagem de um paciente ou alguém pede uma pessoa.",
+    "tabsLabel": "Secções de notificações",
+    "tabs": {
+      "device": "Neste aparelho",
+      "clinic": "Da clínica"
+    },
+    "deviceIntro": "Estas escolhas valem só para este navegador e para si, nesta clínica. Outro computador, outro telemóvel ou outra pessoa têm as suas.",
+    "clinicIntro": "Estas opções valem para a clínica inteira e mudam o que sai da app, como o aviso do navegador num ecrã bloqueado.",
+    "save": "Guardar",
+    "saved": "Guardado.",
+    "errors": {
+      "forbidden": "Não tem permissão para isto.",
+      "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+      "generic": "Não foi possível guardar. Tente novamente."
+    },
+    "table": {
+      "kind": "Aviso",
+      "screen": "Na tela",
+      "browser": "No navegador",
+      "sound": "Som",
+      "cell": "{kind}: {channel}"
+    },
+    "columns": {
+      "screen": "Mostra o aviso no canto inferior esquerdo da app, com o nome e o texto. Exemplo: «Maria Santos: Bom dia, queria remarcar». Predefinição: ligado.",
+      "browser": "Mostra o aviso do navegador quando o separador não está à frente. Precisa da permissão do navegador (acima), e o que aparece nele é escolhido pela clínica. Predefinição: ligado.",
+      "sound": "Toca um som quando o aviso chega. Se o navegador bloquear o som, o aviso aparece em silêncio. Predefinição: ligado."
+    },
+    "kinds": {
+      "message_inbound": {
+        "label": "Mensagem nova",
+        "help": "Um paciente escreveu e a conversa é sua ou da equipa do canal. Quando a IA está a conduzir a conversa, ninguém é avisado."
+      },
+      "conversation_assigned": {
+        "label": "Conversa atribuída a si",
+        "help": "Outra pessoa passou-lhe uma conversa. Quando assume a conversa, não há aviso."
+      },
+      "handoff": {
+        "label": "Aguarda uma pessoa",
+        "help": "A IA ou o paciente pediu uma pessoa e ninguém está a tratar da conversa. Toca o som de atenção da clínica."
+      }
+    },
+    "permission": {
+      "title": "Permissão do navegador",
+      "help": "O navegador só deixa a app avisar fora do separador se o permitir. Pedir só abre a pergunta do navegador. Se recusar, só o próprio navegador pode desfazer (veja o passo abaixo).",
+      "states": {
+        "default": "Ainda não foi pedida. Sem ela, os avisos aparecem só dentro da app.",
+        "granted": "Ligada: o navegador pode avisar mesmo com outro separador ou janela à frente.",
+        "denied": "Bloqueada neste navegador.",
+        "unsupported": "Este navegador não aceita avisos fora da app. Os avisos dentro da app continuam."
+      },
+      "ask": "Pedir permissão",
+      "unblock": "Para desbloquear: clique no cadeado ao lado do endereço do site, abra «Definições do site» (ou «Permissões»), mude «Notificações» para «Permitir» e recarregue a página.",
+      "alerts": {
+        "label": "Avisos do navegador neste aparelho",
+        "help": "Desliga só aqui o aviso do navegador, sem retirar a permissão. Exemplo: desligue num computador partilhado. Predefinição: ligado quando há permissão."
+      }
+    },
+    "push": {
+      "label": "Aviso com a app fechada (push)",
+      "soon": "Em breve",
+      "help": "Ainda não funciona: o aviso com a app fechada, no telemóvel ou no computador, chega numa próxima versão. Por enquanto os avisos chegam com a app aberta, em qualquer ecrã."
+    },
+    "lock": {
+      "label": "O que aparece fora da app",
+      "help": "Vale para o aviso do navegador, que pode aparecer num ecrã bloqueado ou por cima de outras janelas, à vista de quem estiver por perto. O texto de uma conversa pode ser dado de saúde. Predefinição: nada.",
+      "options": {
+        "hidden": {
+          "label": "Nada (predefinição)",
+          "example": "Aparece só «Nova mensagem»."
+        },
+        "name": {
+          "label": "Só o nome",
+          "example": "Aparece «Maria Santos». Em «Aguarda uma pessoa» e «Conversa atribuída a si» o título fica e o nome do paciente vai no corpo."
+        },
+        "name_and_text": {
+          "label": "Nome e texto",
+          "example": "Aparece «Maria Santos: Bom dia, queria remarcar»."
+        }
+      },
+      "confirm": {
+        "title": "Mostrar nome e texto fora da app?",
+        "description": "O texto da mensagem pode ter dado de saúde e aparecer num ecrã bloqueado, à vista de quem estiver por perto. Só escolha se a clínica aceitar esse risco. Depois de escolher, guarde.",
+        "action": "Mostrar nome e texto"
+      }
+    },
+    "color": {
+      "label": "Cor do canal no aviso",
+      "help": "Pinta a faixa do aviso no ecrã com a cor do canal. Desligado, a faixa fica neutra e só o ícone do canal aparece. Predefinição: ligado.",
+      "example": "Exemplo: o aviso de um paciente do WhatsApp aparece com a faixa verde."
+    },
+    "sound": {
+      "label": "Som de «Aguarda uma pessoa»",
+      "help": "O som que toca quando alguém pede uma pessoa. MP3, OGG ou WAV até 1 MB. A troca vale na hora, sem guardar. Sem ficheiro, toca o som do sistema. Cada pessoa pode ainda desligar o som no próprio aparelho.",
+      "current": "Som da clínica em utilização.",
+      "system": "Som do sistema (predefinição).",
+      "play": "Ouvir",
+      "upload": "Trocar o som",
+      "uploading": "A enviar…",
+      "reset": {
+        "label": "Voltar ao som do sistema",
+        "title": "Voltar ao som do sistema?",
+        "description": "O ficheiro da clínica deixa de ser usado e é apagado. Os avisos voltam a tocar o som do sistema.",
+        "action": "Voltar ao do sistema"
+      },
+      "errors": {
+        "tooBig": "O ficheiro passa de 1 MB.",
+        "unsupported": "Este ficheiro não é um áudio MP3, OGG ou WAV.",
+        "empty": "O ficheiro está vazio.",
+        "storage": "Não foi possível guardar o ficheiro agora. Tente de novo.",
+        "forbidden": "Não tem permissão para isto.",
+        "clinicChanged": "A clínica ativa mudou. Recarregue a página.",
+        "generic": "Não foi possível trocar o som. Tente novamente."
+      }
     }
   },
   "connectionHealth": {

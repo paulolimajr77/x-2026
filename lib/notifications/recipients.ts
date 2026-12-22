@@ -28,6 +28,8 @@ export type NoticeFacts = {
   previewKind: string | null
   assignedBy: string | null
   assignedAt: string | null
+  /** As opções da clínica (PR B); ausentes = o padrão de fábrica. */
+  options?: { lockScreen?: unknown; channelColor?: unknown; soundId?: unknown } | null
   now: string
 }
 
