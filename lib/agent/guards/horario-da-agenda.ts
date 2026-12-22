@@ -177,6 +177,20 @@ export function horariosCitados(corpo: string, agora: Date, fuso: string): Horar
   return out
 }
 
+const MESES_CURTOS = [
+  'jan',
+  'fev',
+  'mar',
+  'abr',
+  'mai',
+  'jun',
+  'jul',
+  'ago',
+  'set',
+  'out',
+  'nov',
+  'dez',
+]
 const MESES = [
   'janeiro',
   'fevereiro',
@@ -192,6 +206,13 @@ const MESES = [
   'dezembro',
 ]
 const SEMANA: Record<string, number> = {
+  seg: 1,
+  ter: 2,
+  qua: 3,
+  qui: 4,
+  sex: 5,
+  sab: 6,
+  dom: 7,
   segunda: 1,
   terca: 2,
   quarta: 3,
@@ -201,19 +222,25 @@ const SEMANA: Record<string, number> = {
   domingo: 7,
 }
 const N_HORAS = /\b(\d{1,2})\s+horas\b/g
-const DURACAO_DE_HORAS = /(?:de|com|por|durante|dura|duram|cerca\s+de)\s*$/
+// "consulta de 2 horas" é duração; "horário de 10 horas", "antes de 10 horas", "cerca de 10 horas" são hora do dia.
+const DURACAO_DE_HORAS = /\b(?:de|com|por|durante|dura|duram)\s*$/
+const HORA_DO_DIA_ANTES_DE_HORAS =
+  /\b(?:horarios?|hora|vagas?|partir|antes|depois|apos|volta|cerca|ate|as|das|para)\s+(?:de\s*)?$/
 const POR_EXTENSO =
   /\bas\s+(?:um|uma|duas|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze)(?:\s+horas?)?\s+(?:da|de)\s+(?:manha|tarde|noite)\b/
 
 type Dia = (dia: string, futuro: boolean) => boolean
 
-/** Os dias que a frase cita (sem acento), cada um como um teste sobre o dia local de um horário. */
-function diasDaFrase(frase: string, hoje: string): Dia[] {
-  const dias: Dia[] = []
+/** Os dias que a frase cita (sem acento), com a posição, cada um como um teste sobre o dia local de um horário. */
+function diasDaFrase(frase: string, hoje: string): { pos: number; casa: Dia }[] {
+  const dias: { pos: number; casa: Dia }[] = []
   let resto = frase
-  const tira = (re: RegExp, ao: (m: RegExpExecArray) => void) => {
-    for (const m of [...resto.matchAll(new RegExp(re.source, 'g'))]) ao(m as RegExpExecArray)
-    resto = resto.replace(new RegExp(re.source, 'g'), ' ')
+  const tira = (re: RegExp, ao: (m: RegExpExecArray) => Dia) => {
+    const g = new RegExp(re.source, 'g')
+    for (const m of [...resto.matchAll(g)])
+      dias.push({ pos: m.index ?? 0, casa: ao(m as RegExpExecArray) })
+    // Mesmo tamanho: as posições seguem as da frase.
+    resto = resto.replace(g, (m) => ' '.repeat(m.length))
   }
   const relativo = (n: number): Dia => {
     const alvo = new Date(Date.parse(`${hoje}T00:00:00Z`) + n * 86_400_000)
@@ -221,31 +248,34 @@ function diasDaFrase(frase: string, hoje: string): Dia[] {
       .slice(0, 10)
     return (dia) => dia === alvo
   }
-  tira(/\bdepois\s+de\s+amanha\b/, () => dias.push(relativo(2)))
-  tira(/\bamanha\b/, () => dias.push(relativo(1)))
-  tira(/\bhoje\b/, () => dias.push(relativo(0)))
-  tira(/\b(segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:-?\s*feira)?\b/, (m) => {
-    const n = SEMANA[m[1]!]!
-    dias.push((dia, futuro) => futuro && isoWeekday(dia) === n)
-  })
+  tira(/\bdepois\s+de\s+amanha\b/, () => relativo(2))
+  tira(/\bamanha\b/, () => relativo(1))
+  tira(/\bhoje\b/, () => relativo(0))
   tira(
-    /\b(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b/,
+    /\b(?:(segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:-?\s*feira)?\b|(seg|ter|qua|qui|sex|sab|dom)\.)/,
     (m) => {
-      const d = Number(m[1])
-      const mes = MESES.indexOf(m[2]!) + 1
-      dias.push((dia) => Number(dia.slice(8)) === d && Number(dia.slice(5, 7)) === mes)
+      const n = SEMANA[(m[1] ?? m[2])!]!
+      return (dia, futuro) => futuro && isoWeekday(dia) === n
     },
   )
-  tira(/\b(\d{4}-\d{2}-\d{2})\b/, (m) => dias.push((dia) => dia === m[1]))
-  tira(/\bdia\s+(\d{1,2})\b/, (m) => dias.push((dia) => Number(dia.slice(8)) === Number(m[1])))
-  return dias
+  tira(
+    /\b(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\b/,
+    (m) => {
+      const d = Number(m[1])
+      const mes = MESES.indexOf(m[2]!) + 1 || MESES_CURTOS.indexOf(m[2]!) + 1
+      return (dia) => Number(dia.slice(8)) === d && Number(dia.slice(5, 7)) === mes
+    },
+  )
+  tira(/\b(\d{4}-\d{2}-\d{2})\b/, (m) => (dia) => dia === m[1])
+  tira(/\bdia\s+(\d{1,2})\b/, (m) => (dia) => Number(dia.slice(8)) === Number(m[1]))
+  return dias.sort((a, b) => a.pos - b.pos)
 }
 
 /**
- * Dia + hora SEM data DD/MM, com a agenda consultada neste turno: o dia e a hora citados, JUNTOS, têm de ser
- * os de algum horário que as ferramentas devolveram. Dia que não se resolve (nenhum dos reconhecidos),
- * hora fora das devolvidas e hora por extenso (não se confere) são invenção. Dia da semana, "hoje" e
- * "amanhã" só valem para horários de agora em diante.
+ * Dia + hora SEM data DD/MM, com a agenda consultada neste turno: cada hora citada, ligada ao dia citado mais
+ * perto antes dela (ou, se não há, ao primeiro depois), tem de ser a de um horário que as ferramentas devolveram
+ * naquele dia. Dia que não se resolve, hora fora das devolvidas e hora por extenso (não se confere) são
+ * invenção. Dia da semana, "hoje" e "amanhã" só valem para horários de agora em diante.
  */
 export function horaCitadaSemFonte(
   corpo: string,
@@ -262,21 +292,44 @@ export function horaCitadaSemFonte(
     if (POR_EXTENSO.test(frase)) return true
     const horas = [...frase.matchAll(HORA)]
       .filter((h) => !eDuracao(h, frase))
-      .map((h) => Number(h[1]) * 60 + Number(h[2] ?? h[3] ?? 0))
+      .map((h) => ({ pos: h.index ?? 0, min: Number(h[1]) * 60 + Number(h[2] ?? h[3] ?? 0) }))
     for (const h of frase.matchAll(N_HORAS)) {
-      if (!DURACAO_DE_HORAS.test(frase.slice(Math.max(0, (h.index ?? 0) - 14), h.index ?? 0))) {
-        horas.push(Number(h[1]) * 60)
+      const antes = frase.slice(Math.max(0, (h.index ?? 0) - 16), h.index ?? 0)
+      if (HORA_DO_DIA_ANTES_DE_HORAS.test(antes) || !DURACAO_DE_HORAS.test(antes)) {
+        horas.push({ pos: h.index ?? 0, min: Number(h[1]) * 60 })
       }
     }
     const dias = diasDaFrase(frase, hoje)
     if (horas.length === 0 || dias.length === 0) return true
-    const casa = (v: (typeof vistos)[number], h: number, d?: Dia) =>
-      v.minutes === h && (!d || d(v.day, v.futuro))
+    const semFonte = horas.some((h) => {
+      const alvo = [...dias].reverse().find((d) => d.pos < h.pos) ?? dias[0]!
+      return !vistos.some((v) => v.minutes === h.min && alvo.casa(v.day, v.futuro))
+    })
+    // Todo dia citado tem de aparecer em algum horário devolvido.
     return (
-      horas.some((h) => !vistos.some((v) => casa(v, h) && dias.some((d) => d(v.day, v.futuro)))) ||
-      dias.some((d) => !vistos.some((v) => horas.some((h) => casa(v, h, d))))
+      semFonte ||
+      dias.some(
+        (d) =>
+          !vistos.some((v) => d.casa(v.day, v.futuro) && horas.some((h) => h.min === v.minutes)),
+      )
     )
   })
+}
+
+/** As horas do dia (em minutos) que o texto cita, sem as durações. */
+function horasDoDia(corpo: string): number[] {
+  return [...corpo.matchAll(HORA)]
+    .filter((m) => !eDuracao(m, corpo))
+    .map((m) => Number(m[1]) * 60 + Number(m[2] ?? m[3] ?? 0))
+}
+
+function minutosDoDia(instantes: readonly string[], fuso: string): Set<number> {
+  return new Set(
+    instantes
+      .map((i) => Date.parse(i))
+      .filter((t) => !Number.isNaN(t))
+      .map((t) => localParts(new Date(t), fuso).minutes),
+  )
 }
 
 export function afirmaQueMarcou(corpo: string): boolean {
@@ -317,7 +370,8 @@ export function avaliarHorarios(
     const sobreExistente =
       citados.length > 0
         ? citados.every((c) => doContato.has(Math.floor(c.instante / 60_000)))
-        : doContato.size > 0
+        : horasDoDia(corpo).length > 0 &&
+          horasDoDia(corpo).every((m) => minutosDoDia(h.doContato, h.fuso).has(m))
     if (!sobreExistente) {
       return {
         pass: false,

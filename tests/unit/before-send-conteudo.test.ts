@@ -193,6 +193,47 @@ describe('horário com a agenda consultada neste turno', () => {
     for (const t of vetadas) expect(gate(t, agenda())).toBe('horario_da_agenda:horario_sem_fonte')
   })
 
+  it('os pares dia+hora não se trocam: terça 10:00 e quarta 11:00 existem, terça 11:00 não', () => {
+    const duas = ['2026-12-15T10:00:00Z', '2026-12-16T11:00:00Z']
+    const ag = { turn: { agenda: { consulta: true, livres: duas, doContato: [] } } }
+    expect(gate('Tenho terça às 10:00 e quarta às 11:00.', ag)).toBe('ok')
+    expect(gate('Tenho terça às 11:00 e quarta às 10:00.', ag)).toBe(
+      'horario_da_agenda:horario_sem_fonte',
+    )
+    expect(gate('Às 10:00 de terça serve?', ag)).toBe('ok')
+  })
+
+  it('"N horas": horário de 10 horas na quarta é hora do dia (não duração); duração fica de fora', () => {
+    expect(gate('No horário de 10 horas de terça serve?', agenda())).toBe('ok')
+    expect(gate('No horário de 9 horas de terça serve?', agenda())).toBe(
+      'horario_da_agenda:horario_sem_fonte',
+    )
+    expect(gate('Terça às 10:00, a consulta dura 2 horas.', agenda())).toBe('ok')
+  })
+
+  it('label real do pt-BR (abreviado, sem DD/MM): oferecido passa, inventado é vetado', () => {
+    const sp = { raw: { timezone: 'America/Sao_Paulo' } }
+    const ag = { agenda: { consulta: true, livres: ['2026-12-15T13:00:00Z'], doContato: [] } } // terça 10:00 em SP
+    expect(gate('Tenho ter., 15 de dez., 10:00. Serve?', { ...sp, turn: ag })).toBe('ok')
+    expect(gate('Tenho qui., 24 de dez., 14:00. Serve?', { ...sp, turn: ag })).toBe(
+      'horario_da_agenda:horario_sem_fonte',
+    )
+    // O dia certo com a hora certa mas o dia da semana errado (sex. 10:00; o oferecido é terça).
+    expect(gate('Tenho sex., 15 de dez., 10:00. Serve?', { ...sp, turn: ag })).toBe(
+      'horario_da_agenda:horario_sem_fonte',
+    )
+    expect(gate('Posso ter., 15 de dez., 11:00?', { ...sp, turn: ag })).toBe(
+      'horario_da_agenda:horario_sem_fonte',
+    )
+  })
+
+  it('"a sua consulta de quinta às 14h está agendada" com um horário LIVRE nessa hora: vetado', () => {
+    const ag = agenda({ livres: ['2026-12-17T14:00:00Z'], doContato: ['2026-12-18T09:30:00Z'] })
+    expect(gate('Sua consulta de quinta às 14h está agendada.', ag)).not.toBe('ok')
+    // A que o paciente já tem (09:30) pode ser citada.
+    expect(gate('Sua consulta de sexta às 9h30 está agendada.', ag)).toBe('ok')
+  })
+
   it('horário que já passou não autoriza "terça" nem "amanhã" (só a consulta antiga, com data)', () => {
     const passado = ['2026-12-08T10:00:00Z'] // terça passada
     expect(gate('Terça às 10:00 serve?', agenda({ livres: [], doContato: passado }))).toBe(
