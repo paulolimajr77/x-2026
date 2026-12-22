@@ -57,8 +57,13 @@ export function playCustomSound(url: string, fallback: SoundId): void {
   try {
     const audio = new Audio(url)
     audio.volume = 0.6
-    void audio.play().catch(() => playSound(fallback))
-    audio.addEventListener('error', () => playSound(fallback), { once: true })
+    let fell = false // play() recusado e o evento 'error' podem vir juntos: a reserva toca uma vez
+    const fall = () => {
+      if (!fell) playSound(fallback)
+      fell = true
+    }
+    void audio.play().catch(fall)
+    audio.addEventListener('error', fall, { once: true })
   } catch {
     playSound(fallback)
   }

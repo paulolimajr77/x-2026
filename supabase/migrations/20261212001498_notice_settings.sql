@@ -95,7 +95,8 @@ begin
     raise exception using errcode = '22023', message = 'invalid_sound_path';
   end if;
 
-  select s.notice_sound_path into v_old from public.org_settings s where s.organization_id = p_org;
+  -- for update: duas trocas ao mesmo tempo não leem o mesmo som antigo (um arquivo ficaria órfão).
+  select s.notice_sound_path into v_old from public.org_settings s where s.organization_id = p_org for update;
   insert into public.org_settings (organization_id, notice_sound_path)
   values (p_org, p_path)
   on conflict (organization_id) do update set notice_sound_path = excluded.notice_sound_path;
