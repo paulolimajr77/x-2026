@@ -3325,6 +3325,13 @@ export type Database = {
         }[]
       }
       agent_clinic_info: { Args: { p_job_id: number }; Returns: Json }
+      agent_group_sessions: {
+        Args: { p_from: string; p_job_id: number; p_service_id: string; p_to: string }
+        Returns: Json
+      }
+      agent_open_balance: { Args: { p_job_id: number }; Returns: Json }
+      agent_package_balance: { Args: { p_job_id: number }; Returns: Json }
+      agent_patient_appointments: { Args: { p_job_id: number }; Returns: Json }
       agent_pause_for_reply_cap: { Args: { p_job_id: number; p_minutes: number }; Returns: boolean }
       agent_queue_reply: {
         Args: { p_bubble_index: number; p_job_id: number; p_key?: string; p_text: string }
@@ -3343,6 +3350,25 @@ export type Database = {
       agent_request_handoff: { Args: { p_job_id: number; p_reason: string }; Returns: undefined }
       agent_send_gate_context: { Args: { p_job_id: number }; Returns: Json }
       agent_services: { Args: { p_job_id: number }; Returns: Json }
+      agent_set_subject_patient: {
+        Args: {
+          p_birth_date: string
+          p_full_name: string
+          p_job_id: number
+          p_turn_failures?: number
+        }
+        Returns: string
+      }
+      agent_slot_context: {
+        Args: {
+          p_from: string
+          p_job_id: number
+          p_professional_ids: string[]
+          p_service_id: string
+          p_to: string
+        }
+        Returns: Json
+      }
       agent_turn_begin: {
         Args: {
           p_agent_id?: string

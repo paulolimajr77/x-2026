@@ -235,8 +235,8 @@ select is(pg_temp.val($$ select jsonb_array_length(public.agent_services(current
 -- ---------------------------------------------------------------------------
 select is(pg_temp.val($$ select (public.agent_send_gate_context(current_setting('t.a')::bigint)
     -> 'catalogCents')::text $$),
-  '[100, 5500, 6000, 25000, 27000, 28000, 48000, 50000]',
-  'catalogCents de A: avulso, packs ativos, plano e os dois preços do Rui (55,00 e 250,00)');
+  '[100, 6000, 27000, 28000, 48000, 50000]',
+  'catalogCents de A: avulso, packs ativos e plano; o preço por profissional (55,00 e 250,00) deixou de provar (PR B)');
 select is(pg_temp.val($$ select (public.agent_send_gate_context(current_setting('t.a')::bigint)
     -> 'catalogCents')::text !~ '(9900|33333|90000)' $$), 'true',
   'sem o preço de B nem o do pack inativo');
