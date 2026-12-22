@@ -6,10 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 class FakeAudio {
   static made = 0
+  static last: FakeAudio | null = null
   state: 'suspended' | 'running' = 'suspended'
   onstatechange: (() => void) | null = null
   constructor() {
     FakeAudio.made += 1
+    FakeAudio.last = this
   }
   resume() {
     this.state = 'running'
@@ -50,11 +52,24 @@ describe('destravar o som', () => {
     window.dispatchEvent(new Event('pointerdown'))
     await vi.waitFor(() => expect(sounds.audioState()).toBe('running'))
     expect(seen).toHaveBeenCalled()
-    // Liberado: outro gesto não faz nada; se o áudio voltar a suspender, o gesto seguinte libera de novo.
+    // Liberado: outro gesto não cria outro contexto.
     window.dispatchEvent(new Event('keydown'))
     expect(FakeAudio.made).toBe(1)
-    const ctx = sounds as unknown as { audioState: () => string }
-    expect(ctx.audioState()).toBe('running')
+  })
+
+  it('se o navegador suspender o áudio de novo, o gesto seguinte libera outra vez', async () => {
+    const { sounds, useAudioUnlock } = await load()
+    const Probe = () => {
+      useAudioUnlock()
+      return null
+    }
+    render(<Probe />)
+    window.dispatchEvent(new Event('keydown'))
+    await vi.waitFor(() => expect(sounds.audioState()).toBe('running'))
+    FakeAudio.last!.state = 'suspended'
+    expect(sounds.audioState()).toBe('suspended')
+    window.dispatchEvent(new Event('keydown'))
+    await vi.waitFor(() => expect(sounds.audioState()).toBe('running'))
   })
 
   it('o teclado também libera', async () => {
