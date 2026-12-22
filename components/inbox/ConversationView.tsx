@@ -7,6 +7,7 @@ import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Button } from '@/components/ui/button'
 import { useConversationRowRealtime } from '@/hooks/inbox/useConversationRowRealtime'
 import { useMessagesRealtime } from '@/hooks/inbox/useMessagesRealtime'
+import { usePublishOpenConversation } from '@/hooks/notifications/OpenConversationContext'
 import { usePauseClock } from '@/hooks/inbox/usePauseClock'
 import { useReloader } from '@/hooks/inbox/useReloader'
 import { formatInstant, todayIn } from '@/lib/dates'
@@ -157,6 +158,8 @@ export function ConversationView({
     void live.reload()
   }
   useConversationRowRealtime(row, refresh)
+  // A conversa na tela não avisa (com a aba em foco).
+  usePublishOpenConversation(row.id)
   const now = usePauseClock([row.ai_paused_until])
   // Os eventos da IA só existem para quem tem o módulo.
   const visible = ai ? messages : messages.filter((m) => !m.event_kind?.startsWith('ai_'))

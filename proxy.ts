@@ -17,17 +17,26 @@ import {
 import { sessionCookieOptions, withSessionCookieOptions } from '@/lib/supabase/cookie-options'
 import { supabasePublicEnv } from '@/lib/supabase/env'
 
-// /api/v1/auth/realtime-token confere a sessão sozinha e responde 401 (sem desviar para /login).
+// /api/v1/auth/realtime-token e /api/v1/inbox/ e /api/v1/conversations/ (avisos ao vivo, 2.4n) conferem a sessão sozinhas e respondem
+// 401 (sem desviar para /login). /notify-sw.js é o arquivo do aviso do navegador: o navegador o busca
+// sem a página e ele não tem dado de ninguém.
 const PUBLIC_EXACT = new Set([
   '/login',
   '/login/recuperar',
   '/api/health',
   '/api/v1/auth/realtime-token',
+  '/notify-sw.js',
   CSP_REPORT_PATH,
 ])
 // /c/<token>: o paciente completa o cadastro sem login (1.12); o que vale é o token.
 // /api/webhooks/: webhook de canal, sem login; quem vale é o token da URL (2.1).
-const PUBLIC_PREFIXES = ['/auth/', '/c/', '/api/webhooks/']
+const PUBLIC_PREFIXES = [
+  '/auth/',
+  '/c/',
+  '/api/webhooks/',
+  '/api/v1/inbox/',
+  '/api/v1/conversations/',
+]
 
 function isPublic(pathname: string): boolean {
   return PUBLIC_EXACT.has(pathname) || PUBLIC_PREFIXES.some((p) => pathname.startsWith(p))

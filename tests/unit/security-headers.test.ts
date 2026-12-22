@@ -28,13 +28,15 @@ describe('CSP (só relatório)', () => {
     expect(d.get('style-src')).toBe("'self' 'unsafe-inline'")
     expect(d.get('img-src')).toBe("'self' data: blob:")
     expect(d.get('font-src')).toBe("'self'")
+    expect(d.get('worker-src')).toBe("'self'")
+    expect(d.get('media-src')).toBe("'self' blob:")
     expect(d.get('connect-src')).toBe("'self'")
     expect(d.get('frame-ancestors')).toBe("'none'")
     expect(d.get('base-uri')).toBe("'self'")
     expect(d.get('form-action')).toBe("'self'")
     expect(d.get('object-src')).toBe("'none'")
     expect(d.get('report-uri')).toBe('/api/csp-report')
-    expect(d.size).toBe(11)
+    expect(d.size).toBe(13)
   })
 
   it("'unsafe-eval' só em desenvolvimento (o React usa eval só lá)", () => {

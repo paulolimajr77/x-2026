@@ -6,6 +6,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { Button } from '@/components/ui/button'
 import { Sidebar, SidebarProvider, useSidebar } from '@/components/ui/sidebar'
 import { useViewport } from '@/hooks/use-viewport'
+import { LiveAlerts } from './LiveAlerts'
 import type { Theme } from '@/lib/appearance/color'
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import type { ShellOrg } from './ClinicCard'
@@ -91,8 +92,22 @@ function Shell({ items, org, orgs, user, theme, children }: ShellProps) {
   }
   const menu = { items, org, orgs, user }
 
+  const conversations = items.find((i) => i.key === 'conversations')
+  // Largura do menu que o aviso desvia: aberto, de ícones ou (celular) nenhuma.
+  const menuWidth =
+    viewport === 'mobile'
+      ? '0px'
+      : viewport === 'desktop' && state === 'expanded'
+        ? '17.5em'
+        : '72px'
+
   return (
-    <>
+    <LiveAlerts
+      orgId={org.id}
+      canView={conversations !== undefined}
+      initial={{ unread: conversations?.badge ?? 0, waiting: conversations?.waiting ?? 0 }}
+      menuWidth={menuWidth}
+    >
       <Sidebar
         collapsible="icon"
         data-testid="sidebar-desktop"
@@ -139,6 +154,6 @@ function Shell({ items, org, orgs, user, theme, children }: ShellProps) {
         </div>
         <div className="flex flex-1 flex-col">{children}</div>
       </div>
-    </>
+    </LiveAlerts>
   )
 }

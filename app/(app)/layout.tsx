@@ -76,7 +76,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     href: i.href,
     label: t(i.labelKey as Parameters<typeof t>[0]),
     group: i.group ?? 'main',
-    badge: i.key === 'conversations' ? unread : undefined,
+    badge: i.key === 'conversations' ? unread.unread : undefined,
+    waiting: i.key === 'conversations' ? unread.waiting : undefined,
     health: i.key === 'channels' ? health : undefined,
   }))
 
