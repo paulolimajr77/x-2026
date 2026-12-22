@@ -20,13 +20,8 @@ const FISIO: AgentService = {
   ],
   plans: [{ months: 3, monthlyPriceCents: 48000 }],
   professionals: [
-    { id: 'p-ana', name: 'Ana Dias', singlePriceCents: null, packs: [] },
-    {
-      id: 'p-rui',
-      name: 'Rui Costa',
-      singlePriceCents: 5500,
-      packs: [{ sessions: 5, totalCents: 25000 }],
-    },
+    { id: 'p-ana', name: 'Ana Dias' },
+    { id: 'p-rui', name: 'Rui Costa' },
   ],
 }
 const PILATES: AgentService = {
@@ -172,7 +167,7 @@ describe('list_services', () => {
 })
 
 describe('service_prices', () => {
-  it('um serviço: avulso, packs, plano e o preço próprio de cada profissional, como gravado', async () => {
+  it('um serviço: avulso, packs e plano, como gravado; sem preço por profissional', async () => {
     const out = await call(INTERMEDIARIA, 'service_prices', { serviceId: 'f1' })
     expect(out.ok).toBe(true)
     expect(out.services).toHaveLength(1)
@@ -180,10 +175,8 @@ describe('service_prices', () => {
     expect(s.price).toMatch(/60,00/)
     expect(s.packs.map((p: { sessions: number }) => p.sessions)).toEqual([5, 10])
     expect(s.plans[0].perMonth).toMatch(/480,00/)
-    expect(s.professionals).toEqual([
-      { name: 'Rui Costa', price: expect.stringMatching(/55,00/), packs: [expect.anything()] },
-    ])
-    expect(s.professionals[0].packs[0].total).toMatch(/250,00/)
+    expect(s.professionals).toBeUndefined()
+    expect(JSON.stringify(out)).not.toMatch(/55,00|250,00/)
   })
 
   it('nenhum valor calculado: nem preço por sessão do pack, nem desconto', async () => {
@@ -213,9 +206,9 @@ describe('service_prices', () => {
   })
 })
 
-describe('a trava de preço × o que a ferramenta leu (catalogCents por profissional)', () => {
-  // Como o banco devolve para o cadastro acima: avulso 60, 55, packs 270, 500, 250, 280 e plano 480.
-  const catalogCents = [5500, 6000, 25000, 27000, 28000, 48000, 50000]
+describe('a trava de preço × o que a ferramenta leu (catalogCents)', () => {
+  // Como o banco devolve para o cadastro acima: avulso 60, packs 270, 500, 280 e plano 480.
+  const catalogCents = [6000, 27000, 28000, 48000, 50000]
   const gate = (body: string, over: { catalogCents?: number[] } = {}) => {
     const r = evaluateBeforeSend(
       buildGateContext(
@@ -231,15 +224,15 @@ describe('a trava de preço × o que a ferramenta leu (catalogCents por profissi
     return r.status === 'vetoed' ? `${r.gate}:${r.code}` : 'ok'
   }
 
-  it('o preço do pack do profissional que a ferramenta devolveu passa', () => {
-    expect(gate('O pack de 5 sessões com o Rui custa 250,00 euros.')).toBe('ok')
-    expect(gate('A sessão avulsa com o Rui custa 55,00 euros.')).toBe('ok')
+  it('o preço do cadastro que a ferramenta devolveu passa', () => {
+    expect(gate('O pack de 5 sessões custa 270,00 euros.')).toBe('ok')
+    expect(gate('A sessão avulsa custa 60,00 euros.')).toBe('ok')
   })
 
-  it('sem o preço por profissional no catálogo, o mesmo texto seria vetado', () => {
-    expect(
-      gate('O pack de 5 sessões com o Rui custa 250,00 euros.', { catalogCents: [6000] }),
-    ).toBe('concessao_sem_lastro:preco_sem_lastro')
+  it('preço por profissional não tem lastro (a 1.33 o aboliu): valor antigo é vetado', () => {
+    expect(gate('A sessão avulsa com o Rui custa 55,00 euros.')).toBe(
+      'concessao_sem_lastro:preco_sem_lastro',
+    )
   })
 
   it('valor calculado (total ÷ sessões) é vetado: a ferramenta não o dá e a trava não o conhece', () => {

@@ -3,9 +3,9 @@
 // da clínica: nada calculado (preço por sessão, desconto), porque a trava de preço só conhece o gravado.
 import { tool, type ToolSet } from '@/lib/ai/turn-tool'
 import { z } from 'zod'
-import { levelOfTools } from '@/lib/ai/agents/tools'
 import { formatMoney, type Currency } from '@/lib/money'
 import type { AgentCandidate, AgentService, TurnDeps } from './contract'
+import { showsPrices } from './commerce'
 import { clip } from './knowledge'
 import type { Run } from './tools'
 
@@ -20,10 +20,9 @@ const LIST_DESCRIPTION =
   'diz "botox" e o serviço pode ter outro nome, é você quem faz a ponte olhando esta lista. Lista vazia ' +
   'ou cortada não é "não temos": não invente, diga que a equipe confirma.'
 const PRICES_DESCRIPTION =
-  'Os valores gravados de um serviço (ou de todos): avulso, packs com o total, plano mensal e o preço ' +
-  'próprio de cada profissional que o tenha. Copie os valores como vêm: NUNCA calcule (preço por ' +
-  'sessão, desconto, soma) nem arredonde. O valor de um profissional vale só para ele. Sem valor ' +
-  'gravado, não invente: diga que a equipe confirma.'
+  'Os valores gravados de um serviço (ou de todos): avulso, packs com o total, plano mensal. ' +
+  'Copie os valores como vêm: NUNCA calcule (preço por sessão, desconto, soma) nem arredonde. O preço ' +
+  'é o mesmo para todos os profissionais. Sem valor gravado, não invente: diga que a equipe confirma.'
 const CONFIRMS = 'Não invente: diga ao paciente que a equipe confirma.'
 
 export function readTools(input: {
@@ -35,8 +34,7 @@ export function readTools(input: {
 }): ToolSet {
   const { deps, jobId, agent, run } = input
   const ids = agent.config.tool_ids
-  // A mesma regra de `clinicFacts`: o Contido só mostra valor se `service_prices` estiver ligada.
-  const withPrices = ids.includes('service_prices') || levelOfTools(ids) !== 'contained'
+  const withPrices = showsPrices(ids)
 
   async function money() {
     const { currency } = await deps.clinicInfo(jobId)
@@ -96,21 +94,6 @@ export function readTools(input: {
                   serviceId: s.id,
                   name: s.name,
                   ...priceBlock(s, fmt),
-                  // Só quem tem valor próprio; o resto segue o do serviço.
-                  professionals: s.professionals
-                    .filter((p) => p.singlePriceCents !== null || p.packs.length > 0)
-                    .map((p) => ({
-                      name: p.name,
-                      ...(p.singlePriceCents !== null ? { price: fmt(p.singlePriceCents) } : {}),
-                      ...(p.packs.length
-                        ? {
-                            packs: p.packs.map((k) => ({
-                              sessions: k.sessions,
-                              total: fmt(k.totalCents),
-                            })),
-                          }
-                        : {}),
-                    })),
                 }))
               : [],
             ...(picked.length === 0 ? { note: `Nenhum serviço cadastrado. ${CONFIRMS}` } : {}),

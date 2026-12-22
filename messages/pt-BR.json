@@ -5352,7 +5352,7 @@
           },
           "find_free_slots": {
             "name": "Procurar horários livres",
-            "hint": "Só horários reais da agenda."
+            "hint": "Procura os horários livres de um serviço na agenda de verdade: respeita horário da clínica, feriado, bloqueio, horário de cada profissional e o que já está marcado. A IA só oferece o que sai daqui e não marca: quem confirma é a equipe."
           },
           "book": {
             "name": "Marcar",
@@ -5372,11 +5372,11 @@
           },
           "my_appointments": {
             "name": "Ver as marcações do paciente",
-            "hint": "As próximas sessões."
+            "hint": "Mostra ao paciente as próximas sessões e as dos últimos 30 dias. Só funciona depois que a IA identificou a pessoa por nome e data de nascimento; mostra data, serviço e profissional, sem notas nem valores."
           },
           "set_subject_patient": {
             "name": "Perguntar para quem é",
-            "hint": "Quando há dependentes no número."
+            "hint": "A IA pede nome completo e data de nascimento antes de falar de dados do paciente (marcações, pacotes, valores). Se errar 3 vezes em 24 horas, a conversa passa a uma pessoa da equipe. Sem esta ferramenta, a IA não consulta dado de paciente."
           },
           "set_contact_name": {
             "name": "Salvar o nome do contato",
@@ -5400,11 +5400,11 @@
           },
           "package_balance": {
             "name": "Ver saldo do pacote",
-            "hint": "Sessões que restam."
+            "hint": "Informa quantas sessões restam em cada pacote do paciente identificado e até quando valem. Não calcula nem altera nada."
           },
           "open_balance": {
             "name": "Ver o que está em aberto",
-            "hint": "Valores por pagar."
+            "hint": "Informa o total em aberto do paciente identificado e quantas cobranças estão vencidas, sem listar cada uma. Não cobra nem negocia valor."
           },
           "propose_sale": {
             "name": "Propor uma venda",

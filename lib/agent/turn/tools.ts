@@ -2,7 +2,6 @@
 import { tool, type ToolSet } from '@/lib/ai/turn-tool'
 import { z } from 'zod'
 import { addDaysISO } from '@/lib/agenda/view'
-import { levelOfTools } from '@/lib/ai/agents/tools'
 import {
   BEFORE_SEND_CHAIN_VERSION,
   evaluateBeforeSend,
@@ -20,6 +19,8 @@ import type { AgentCandidate, Citation, TurnDeps } from './contract'
 import { formatarParaWhatsApp } from './formato-whatsapp'
 import { addCitations, knowledgeTools } from './knowledge'
 import { criarTravaDeDuplicata } from './near-dup'
+import { agendaTools } from './agenda-tools'
+import { restrictsCommerce, showsPrices } from './commerce'
 import { readTools } from './read-tools'
 import { wrapToolsWithBreaker } from './tool-breaker'
 
@@ -38,10 +39,12 @@ export const READ_ONLY_TOOLS = [
   'read_source',
   'list_services',
   'service_prices',
+  'find_free_slots',
+  'my_appointments',
+  'package_balance',
+  'open_balance',
 ]
-/** Contido sem a ferramenta de preços: valor e negociação são da equipe (a trava comercial). */
-export const restrictsCommerce = (toolIds: readonly string[]) =>
-  levelOfTools(toolIds) === 'contained' && !toolIds.includes('service_prices')
+export { restrictsCommerce }
 const HOLIDAY_DAYS = 30
 const MAX_SERVICES = 60
 
@@ -63,6 +66,8 @@ export type TurnState = {
   handoffCode: string | null
   /** Uma resposta enviada prometeu passar a conversa a uma pessoa: o fim do turno cumpre (2.13). */
   humanPromised: boolean
+  /** Instantes que as ferramentas de agenda devolveram neste turno: a trava de horário confere o texto contra eles. */
+  agendaSeen: { livres: string[]; doContato: string[] }
 }
 
 export type Outcome = {
@@ -76,7 +81,7 @@ const refuse = (code: string) => ({ ok: false, error: { code } })
 async function clinicFacts(deps: TurnDeps, jobId: number, agent: AgentCandidate, locale: string) {
   const info = await deps.clinicInfo(jobId)
   const { tool_ids: ids } = agent.config
-  const withPrices = ids.includes('service_prices') || levelOfTools(ids) !== 'contained'
+  const withPrices = showsPrices(ids)
   const today = todayIn(info.timezone, deps.now())
   const until = addDaysISO(today, HOLIDAY_DAYS)
   const year = Number(today.slice(0, 4))
@@ -126,6 +131,7 @@ export function turnTools(input: {
     vetoStop: null,
     handoffCode: null,
     humanPromised: false,
+    agendaSeen: { livres: [], doContato: [] },
   }
   const vetoCounts: Record<string, number> = {}
   const trava = criarTravaDeDuplicata()
@@ -163,6 +169,13 @@ export function turnTools(input: {
         toolCalls: state.toolCalls,
         citedTexts: state.citations.map((c) => c.text),
         commercialRestricted: restrictsCommerce(agent.config.tool_ids),
+        agenda: {
+          consulta: ['find_free_slots', 'my_appointments'].some((id) =>
+            agent.config.tool_ids.includes(id),
+          ),
+          livres: state.agendaSeen.livres,
+          doContato: state.agendaSeen.doContato,
+        },
       }
       conversation = raw.history.map((h) => ({ direction: h.direction, body: h.text }))
       result = evaluateBeforeSend(
@@ -284,6 +297,25 @@ export function turnTools(input: {
 
   // Serviços e preços sob consulta (2.11b-A).
   Object.assign(all, readTools({ deps, jobId, agent, locale: input.locale, run }))
+  // Horários livres e o que é do paciente já identificado (2.11b-A PR B).
+  Object.assign(
+    all,
+    agendaTools({
+      deps,
+      jobId,
+      agent,
+      locale: input.locale,
+      run,
+      onSeen: (seen) => {
+        state.agendaSeen.livres.push(...(seen.livres ?? []))
+        state.agendaSeen.doContato.push(...(seen.doContato ?? []))
+      },
+      onHandoff: (code) => {
+        state.handoff = true
+        state.handoffCode = code
+      },
+    }),
+  )
 
   // Conhecimento (2.12e): a mesma decisão do turno monta as ferramentas e o índice do prompt.
   Object.assign(

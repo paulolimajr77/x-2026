@@ -2,6 +2,7 @@
 import type { TurnSnapshot } from '@/lib/agent/eligibility'
 import type { GateTraceEntry } from '@/lib/agent/guards/before-send'
 import type { SendGateRaw } from '@/lib/agent/guards/gate-context'
+import type { SlotContextRaw } from '@/lib/agenda/slot-context-map'
 import type { CallRequest, CallResult } from '@/lib/ai/call'
 import type { KnowledgeMode, KnowledgeScope } from '@/lib/knowledge/mode'
 import type { ReadSourceResult } from '@/lib/knowledge/read'
@@ -107,13 +108,48 @@ export type AgentService = {
   singlePriceCents: number | null
   packs: { sessions: number; totalCents: number }[]
   plans: { months: number; monthlyPriceCents: number }[]
-  professionals: {
-    id: string
-    name: string
-    singlePriceCents: number | null
-    packs: { sessions: number; totalCents: number }[]
-  }[]
+  /** Quem faz; só id e nome (o preço por profissional deixou de existir na 1.33). */
+  professionals: { id: string; name: string }[]
 }
+
+export type GroupSession = {
+  startsAt: string
+  professionalId: string | null
+  roomId: string | null
+  capacity: number | null
+  enrolled: number
+}
+
+export type SubjectPatientResult = 'set' | 'not_matched' | 'ambiguous' | 'too_many_attempts'
+
+export type PatientAppointment = {
+  startsAt: string
+  endsAt: string
+  service: string
+  professional: string | null
+  status: string
+  room: string | null
+}
+export type PatientAppointments =
+  | { error: 'not_identified' }
+  | {
+      patient: { firstName: string | null }
+      upcoming: PatientAppointment[]
+      recent: PatientAppointment[]
+    }
+export type PackageBalance =
+  | { error: 'not_identified' }
+  | {
+      packages: {
+        service: string
+        quantity: number
+        remaining: number
+        validUntil: string | null
+      }[]
+    }
+export type OpenBalance =
+  | { error: 'not_identified' }
+  | { totalCents: number; count: number; overdueCount: number; currency: string }
 
 export type QueueReplyResult =
   | { ok: true; messageId: string }
@@ -196,6 +232,26 @@ export type TurnDeps = {
   clinicInfo(jobId: number): Promise<ClinicInfo>
   /** Os serviços ativos da clínica do job, com preços (2.11b-A); falha lança. */
   services(jobId: number): Promise<AgentService[]>
+  /** A agenda do serviço na janela [from, to] (no máximo 62 dias); nulo = serviço de outra clínica. Falha lança. */
+  slotContext(
+    jobId: number,
+    serviceId: string,
+    professionalIds: string[],
+    from: Date,
+    to: Date,
+  ): Promise<SlotContextRaw | null>
+  /** Sessões de turma na janela, com a lotação. */
+  groupSessions(jobId: number, serviceId: string, from: Date, to: Date): Promise<GroupSession[]>
+  /** Fixa o paciente da conversa por nome + nascimento; `turnFailures` = falhas já feitas neste turno. */
+  setSubjectPatient(
+    jobId: number,
+    fullName: string,
+    birthDate: string,
+    turnFailures: number,
+  ): Promise<SubjectPatientResult>
+  patientAppointments(jobId: number): Promise<PatientAppointments>
+  packageBalance(jobId: number): Promise<PackageBalance>
+  openBalance(jobId: number): Promise<OpenBalance>
   /** lib/ai/call.ts › callModel, já com o banco do worker. */
   callModel(request: CallRequest): Promise<CallResult>
   turnKnowledge: TurnKnowledge

@@ -8,6 +8,11 @@ export const EXECUTED_TOOL_IDS: readonly string[] = [
   'handoff_to_human',
   'list_services',
   'service_prices',
+  'find_free_slots',
+  'set_subject_patient',
+  'my_appointments',
+  'package_balance',
+  'open_balance',
 ]
 
 // Chaves que não são ferramenta do modelo mas mudam o turno, e por isso a tela mostra ligáveis. Vazia desde a

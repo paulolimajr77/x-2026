@@ -182,16 +182,14 @@ select is(pg_temp.val($$ select (select string_agg(p ->> 'name', ',' order by p 
       from jsonb_array_elements(s -> 'professionals') p)
     from jsonb_array_elements(public.agent_services(current_setting('t.a')::bigint)) s
     where s ->> 'name' = 'Fisioterapia' $$), 'Ana Dias,Rui Costa', 'profissionais da lista do serviço');
-select is(pg_temp.val($$ select (p ->> 'singlePriceCents') || '|' || (p -> 'packs')::text
-    from jsonb_array_elements(public.agent_services(current_setting('t.a')::bigint)) s,
-         jsonb_array_elements(s -> 'professionals') p
-    where s ->> 'name' = 'Fisioterapia' and p ->> 'name' = 'Rui Costa' $$),
-  '5500|[{"sessions": 5, "totalCents": 25000}]', 'preço avulso e de pack próprios do profissional');
-select is(pg_temp.val($$ select (p ->> 'singlePriceCents') is null and (p -> 'packs')::text = '[]'
-    from jsonb_array_elements(public.agent_services(current_setting('t.a')::bigint)) s,
-         jsonb_array_elements(s -> 'professionals') p
-    where s ->> 'name' = 'Fisioterapia' and p ->> 'name' = 'Ana Dias' $$), 'true',
-  'sem preço próprio, o profissional não mostra preço');
+-- 2.11b-A PR B: a 1.33 aboliu o preço por profissional. Rui tem valor antigo gravado (5500 e pack de 25000),
+-- mas ele não chega à IA: a lista de pessoas traz só id e nome.
+select is(pg_temp.val($$ select (select count(*) from jsonb_array_elements(s -> 'professionals') p
+       where p ?| array['singlePriceCents', 'packs'])::text
+    from jsonb_array_elements(public.agent_services(current_setting('t.a')::bigint)) s
+    where s ->> 'name' = 'Fisioterapia' $$), '0', 'o profissional não traz campo de preço');
+select is(pg_temp.val($$ select (public.agent_services(current_setting('t.a')::bigint))::text ~ '(5500|25000)' $$),
+  'false', 'valor antigo por profissional (semeado) não aparece na leitura');
 select is(pg_temp.val($$ select (select string_agg(p ->> 'name', ',' order by p ->> 'name')
       from jsonb_array_elements(s -> 'professionals') p)
     from jsonb_array_elements(public.agent_services(current_setting('t.a')::bigint)) s
@@ -213,7 +211,7 @@ select is(pg_temp.val($$ select (public.agent_services(current_setting('t.b')::b
     !~ '(Pilates|: 27000|: 48000|Ana|Rui)' $$), 'true', 'e nenhum preço nem pessoa de A');
 select is(pg_temp.val($$ select (s -> 'professionals')::text from
     jsonb_array_elements(public.agent_services(current_setting('t.b')::bigint)) s $$),
-  '[{"id": "64800000-0000-4000-8000-000000000005", "name": "Bruno de B", "packs": [], "singlePriceCents": null}]',
+  '[{"id": "64800000-0000-4000-8000-000000000005", "name": "Bruno de B"}]',
   'o profissional de B (sem lista: todos os ativos de B)');
 select matches(pg_temp.val($$ select public.agent_services(0)::text $$), '^ERRO 22023',
   'job que não existe: recusa');
@@ -235,8 +233,8 @@ select is(pg_temp.val($$ select jsonb_array_length(public.agent_services(current
 -- ---------------------------------------------------------------------------
 select is(pg_temp.val($$ select (public.agent_send_gate_context(current_setting('t.a')::bigint)
     -> 'catalogCents')::text $$),
-  '[100, 5500, 6000, 25000, 27000, 28000, 48000, 50000]',
-  'catalogCents de A: avulso, packs ativos, plano e os dois preços do Rui (55,00 e 250,00)');
+  '[100, 6000, 27000, 28000, 48000, 50000]',
+  'catalogCents de A: avulso, packs ativos e plano; o preço por profissional (55,00 e 250,00) deixou de provar (PR B)');
 select is(pg_temp.val($$ select (public.agent_send_gate_context(current_setting('t.a')::bigint)
     -> 'catalogCents')::text !~ '(9900|33333|90000)' $$), 'true',
   'sem o preço de B nem o do pack inativo');

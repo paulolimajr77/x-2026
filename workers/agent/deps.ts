@@ -189,6 +189,52 @@ export function createWorkerDeps(): SendMessageDeps &
     async services(jobId) {
       return check(await client.rpc('agent_services', { p_job_id: jobId })) as AgentService[]
     },
+    async slotContext(jobId, serviceId, professionalIds, from, to) {
+      return check(
+        await client.rpc('agent_slot_context', {
+          p_job_id: jobId,
+          p_service_id: serviceId,
+          p_professional_ids: professionalIds,
+          p_from: from.toISOString(),
+          p_to: to.toISOString(),
+        }),
+      ) as Awaited<ReturnType<TurnDeps['slotContext']>>
+    },
+    async groupSessions(jobId, serviceId, from, to) {
+      return (check(
+        await client.rpc('agent_group_sessions', {
+          p_job_id: jobId,
+          p_service_id: serviceId,
+          p_from: from.toISOString(),
+          p_to: to.toISOString(),
+        }),
+      ) ?? []) as Awaited<ReturnType<TurnDeps['groupSessions']>>
+    },
+    async setSubjectPatient(jobId, fullName, birthDate, turnFailures) {
+      return check(
+        await client.rpc('agent_set_subject_patient', {
+          p_job_id: jobId,
+          p_full_name: fullName,
+          p_birth_date: birthDate,
+          p_turn_failures: turnFailures,
+        }),
+      ) as Awaited<ReturnType<TurnDeps['setSubjectPatient']>>
+    },
+    async patientAppointments(jobId) {
+      return check(await client.rpc('agent_patient_appointments', { p_job_id: jobId })) as Awaited<
+        ReturnType<TurnDeps['patientAppointments']>
+      >
+    },
+    async packageBalance(jobId) {
+      return check(await client.rpc('agent_package_balance', { p_job_id: jobId })) as Awaited<
+        ReturnType<TurnDeps['packageBalance']>
+      >
+    },
+    async openBalance(jobId) {
+      return check(await client.rpc('agent_open_balance', { p_job_id: jobId })) as Awaited<
+        ReturnType<TurnDeps['openBalance']>
+      >
+    },
     async clinicInfo(jobId) {
       return check(await client.rpc('agent_clinic_info', { p_job_id: jobId })) as ClinicInfo
     },

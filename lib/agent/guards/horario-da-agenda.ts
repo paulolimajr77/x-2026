@@ -41,7 +41,10 @@ export interface HorarioCitado {
 }
 
 import { todayIn } from '@/lib/dates'
+import { localParts } from '@/lib/agenda/range'
 import { toUtc } from '@/lib/agenda/time'
+import { isoWeekday } from '@/lib/clinic/holidays'
+import { frasesComDiaEHora } from './horario-sem-data'
 
 const DATA_DM = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g
 // "9h", "9h15", "09:15", "11:00" — não casa "1/2", "R$ 10,00" nem o "15" de "15/11".
@@ -174,6 +177,169 @@ export function horariosCitados(corpo: string, agora: Date, fuso: string): Horar
   return out
 }
 
+const MESES_CURTOS = [
+  'jan',
+  'fev',
+  'mar',
+  'abr',
+  'mai',
+  'jun',
+  'jul',
+  'ago',
+  'set',
+  'out',
+  'nov',
+  'dez',
+]
+const MESES = [
+  'janeiro',
+  'fevereiro',
+  'marco',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+]
+const SEMANA: Record<string, number> = {
+  seg: 1,
+  ter: 2,
+  qua: 3,
+  qui: 4,
+  sex: 5,
+  sab: 6,
+  dom: 7,
+  segunda: 1,
+  terca: 2,
+  quarta: 3,
+  quinta: 4,
+  sexta: 5,
+  sabado: 6,
+  domingo: 7,
+}
+const N_HORAS = /\b(\d{1,2})\s+horas\b/g
+// "consulta de 2 horas" é duração; "horário de 10 horas", "antes de 10 horas", "cerca de 10 horas" são hora do dia.
+const DURACAO_DE_HORAS = /\b(?:de|com|por|durante|dura|duram)\s*$/
+const HORA_DO_DIA_ANTES_DE_HORAS =
+  /\b(?:horarios?|hora|vagas?|partir|antes|depois|apos|volta|cerca|ate|as|das|para)\s+(?:de\s*)?$/
+const POR_EXTENSO =
+  /\bas\s+(?:um|uma|duas|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze)(?:\s+horas?)?\s+(?:da|de)\s+(?:manha|tarde|noite)\b/
+
+type Dia = (dia: string, futuro: boolean) => boolean
+
+/** Os dias que a frase cita (sem acento), com a posição, cada um como um teste sobre o dia local de um horário. */
+function diasDaFrase(frase: string, hoje: string): { pos: number; casa: Dia }[] {
+  const dias: { pos: number; casa: Dia }[] = []
+  let resto = frase
+  const tira = (re: RegExp, ao: (m: RegExpExecArray) => Dia) => {
+    const g = new RegExp(re.source, 'g')
+    for (const m of [...resto.matchAll(g)])
+      dias.push({ pos: m.index ?? 0, casa: ao(m as RegExpExecArray) })
+    // Mesmo tamanho: as posições seguem as da frase.
+    resto = resto.replace(g, (m) => ' '.repeat(m.length))
+  }
+  const relativo = (n: number): Dia => {
+    const alvo = new Date(Date.parse(`${hoje}T00:00:00Z`) + n * 86_400_000)
+      .toISOString()
+      .slice(0, 10)
+    return (dia) => dia === alvo
+  }
+  tira(/\bdepois\s+de\s+amanha\b/, () => relativo(2))
+  tira(/\bamanha\b/, () => relativo(1))
+  tira(/\bhoje\b/, () => relativo(0))
+  tira(
+    /\b(?:(segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:-?\s*feira)?\b|(seg|ter|qua|qui|sex|sab|dom)\.)/,
+    (m) => {
+      const n = SEMANA[(m[1] ?? m[2])!]!
+      return (dia, futuro) => futuro && isoWeekday(dia) === n
+    },
+  )
+  tira(
+    /\b(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\b/,
+    (m) => {
+      const d = Number(m[1])
+      const mes = MESES.indexOf(m[2]!) + 1 || MESES_CURTOS.indexOf(m[2]!) + 1
+      return (dia) => Number(dia.slice(8)) === d && Number(dia.slice(5, 7)) === mes
+    },
+  )
+  tira(/\b(\d{4}-\d{2}-\d{2})\b/, (m) => (dia) => dia === m[1])
+  tira(/\bdia\s+(\d{1,2})\b/, (m) => (dia) => Number(dia.slice(8)) === Number(m[1]))
+  return dias.sort((a, b) => a.pos - b.pos)
+}
+
+/**
+ * Dia + hora SEM data DD/MM, com a agenda consultada neste turno: cada hora citada, ligada ao dia citado mais
+ * perto antes dela (ou, se não há, ao primeiro depois), tem de ser a de um horário que as ferramentas devolveram
+ * naquele dia. Dia que não se resolve, hora fora das devolvidas e hora por extenso (não se confere) são
+ * invenção. Dia da semana, "hoje" e "amanhã" só valem para horários de agora em diante.
+ */
+export function horaCitadaSemFonte(
+  corpo: string,
+  fuso: string,
+  agora: Date,
+  devolvidos: readonly string[],
+): boolean {
+  const hoje = todayIn(fuso, agora)
+  const vistos = devolvidos
+    .map((iso) => Date.parse(iso))
+    .filter((t) => !Number.isNaN(t))
+    .map((t) => ({ ...localParts(new Date(t), fuso), futuro: t >= agora.getTime() }))
+  return frasesComDiaEHora(corpo).some((frase) => {
+    if (POR_EXTENSO.test(frase)) return true
+    const horas = [...frase.matchAll(HORA)]
+      .filter((h) => !eDuracao(h, frase))
+      .map((h) => ({
+        pos: h.index ?? 0,
+        fim: (h.index ?? 0) + h[0].length,
+        min: Number(h[1]) * 60 + Number(h[2] ?? h[3] ?? 0),
+      }))
+    for (const h of frase.matchAll(N_HORAS)) {
+      const antes = frase.slice(Math.max(0, (h.index ?? 0) - 16), h.index ?? 0)
+      if (HORA_DO_DIA_ANTES_DE_HORAS.test(antes) || !DURACAO_DE_HORAS.test(antes)) {
+        horas.push({ pos: h.index ?? 0, fim: (h.index ?? 0) + h[0].length, min: Number(h[1]) * 60 })
+      }
+    }
+    const dias = diasDaFrase(frase, hoje)
+    if (horas.length === 0 || dias.length === 0) return true
+    const semFonte = horas.some((h) => {
+      // "11:00 de quarta": o dia que vem logo depois, ligado por de/da/do/na/no; senão o mais perto antes.
+      const seguinte = dias.find((d) =>
+        /^\s*(?:de|da|do|na|no)\s+$/.test(frase.slice(h.fim, d.pos)),
+      )
+      const alvo = seguinte ?? [...dias].reverse().find((d) => d.pos < h.pos) ?? dias[0]!
+      return !vistos.some((v) => v.minutes === h.min && alvo.casa(v.day, v.futuro))
+    })
+    // Todo dia citado tem de aparecer em algum horário devolvido.
+    return (
+      semFonte ||
+      dias.some(
+        (d) =>
+          !vistos.some((v) => d.casa(v.day, v.futuro) && horas.some((h) => h.min === v.minutes)),
+      )
+    )
+  })
+}
+
+/** As horas do dia (em minutos) que o texto cita, sem as durações. */
+function horasDoDia(corpo: string): number[] {
+  return [...corpo.matchAll(HORA)]
+    .filter((m) => !eDuracao(m, corpo))
+    .map((m) => Number(m[1]) * 60 + Number(m[2] ?? m[3] ?? 0))
+}
+
+function minutosDoDia(instantes: readonly string[], fuso: string): Set<number> {
+  return new Set(
+    instantes
+      .map((i) => Date.parse(i))
+      .filter((t) => !Number.isNaN(t))
+      .map((t) => localParts(new Date(t), fuso).minutes),
+  )
+}
+
 export function afirmaQueMarcou(corpo: string): boolean {
   const b = semAcento(corpo)
   return CONFIRMACAO.some((re) => {
@@ -212,7 +378,10 @@ export function avaliarHorarios(
     const sobreExistente =
       citados.length > 0
         ? citados.every((c) => doContato.has(Math.floor(c.instante / 60_000)))
-        : doContato.size > 0
+        : horasDoDia(corpo).length > 0 &&
+          (frasesComDiaEHora(corpo).length > 0
+            ? !horaCitadaSemFonte(corpo, h.fuso, agora, h.doContato)
+            : horasDoDia(corpo).every((m) => minutosDoDia(h.doContato, h.fuso).has(m)))
     if (!sobreExistente) {
       return {
         pass: false,

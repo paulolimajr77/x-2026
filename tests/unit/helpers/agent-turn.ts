@@ -2,7 +2,18 @@
 import { vi } from 'vitest'
 import type { TurnSnapshot } from '@/lib/agent/eligibility'
 import type { SendGateRaw } from '@/lib/agent/guards/gate-context'
-import type { AgentCandidate, AgentService, TurnContext, TurnDeps } from '@/lib/agent/turn/contract'
+import type {
+  AgentCandidate,
+  AgentService,
+  GroupSession,
+  OpenBalance,
+  PackageBalance,
+  PatientAppointments,
+  SubjectPatientResult,
+  TurnContext,
+  TurnDeps,
+} from '@/lib/agent/turn/contract'
+import type { SlotContextRaw } from '@/lib/agenda/slot-context-map'
 import type { CallRequest, CallResult } from '@/lib/ai/call'
 import type { ReadSourceResult } from '@/lib/knowledge/read'
 import type { SearchKnowledgeResult } from '@/lib/knowledge/search'
@@ -161,6 +172,14 @@ export type Setup = {
   gate?: Partial<SendGateRaw>
   /** Os serviços que a ferramenta lê (2.11b-A); erro = o banco falhou. */
   services?: AgentService[] | Error
+  /** A agenda, a turma, a identificação e as leituras do paciente (2.11b-A, PR B); erro = o banco falhou. */
+  slotContext?: SlotContextRaw | null | Error
+  groupSessions?: GroupSession[] | Error
+  /** Um resultado por chamada; o último se repete. */
+  subject?: SubjectPatientResult[]
+  appointments?: PatientAppointments | Error
+  packages?: PackageBalance | Error
+  balance?: OpenBalance | Error
 }
 
 export function setup(over: Setup = {}) {
@@ -168,6 +187,7 @@ export function setup(over: Setup = {}) {
   const results: unknown[] = []
   let calls = 0
   let sent = 0
+  let subjectCalls = 0
   const deps = {
     turnSnapshot: vi.fn<TurnDeps['turnSnapshot']>(async () => ({
       ...SNAPSHOT,
@@ -203,6 +223,30 @@ export function setup(over: Setup = {}) {
     services: vi.fn<TurnDeps['services']>(async () => {
       if (over.services instanceof Error) throw over.services
       return over.services ?? []
+    }),
+    slotContext: vi.fn<TurnDeps['slotContext']>(async () => {
+      if (over.slotContext instanceof Error) throw over.slotContext
+      return over.slotContext === undefined ? null : over.slotContext
+    }),
+    groupSessions: vi.fn<TurnDeps['groupSessions']>(async () => {
+      if (over.groupSessions instanceof Error) throw over.groupSessions
+      return over.groupSessions ?? []
+    }),
+    setSubjectPatient: vi.fn<TurnDeps['setSubjectPatient']>(async () => {
+      const list = over.subject ?? ['set']
+      return list[Math.min(subjectCalls++, list.length - 1)]
+    }),
+    patientAppointments: vi.fn<TurnDeps['patientAppointments']>(async () => {
+      if (over.appointments instanceof Error) throw over.appointments
+      return over.appointments ?? { error: 'not_identified' }
+    }),
+    packageBalance: vi.fn<TurnDeps['packageBalance']>(async () => {
+      if (over.packages instanceof Error) throw over.packages
+      return over.packages ?? { error: 'not_identified' }
+    }),
+    openBalance: vi.fn<TurnDeps['openBalance']>(async () => {
+      if (over.balance instanceof Error) throw over.balance
+      return over.balance ?? { error: 'not_identified' }
     }),
     callModel: vi.fn<TurnDeps['callModel']>(async (request) => {
       const script = scripts[Math.min(calls++, scripts.length - 1)]
