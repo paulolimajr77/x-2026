@@ -3746,6 +3746,10 @@ export type Database = {
         }[]
       }
       conversation_candidates: { Args: { p_conversation_id: string; p_org: string }; Returns: Json }
+      conversation_notice_facts: {
+        Args: { p_conversation_id: string; p_org: string }
+        Returns: Json
+      }
       create_agenda_blocks: { Args: { p_blocks: Json; p_org: string }; Returns: number }
       create_ai_agent: {
         Args: {
@@ -3894,7 +3898,7 @@ export type Database = {
       home_overview: { Args: { p_org: string; p_scope: string }; Returns: Json }
       import_existing_patients: { Args: { p_org: string; p_rows: Json }; Returns: Json }
       import_patients: { Args: { p_job: Json; p_org: string; p_rows: Json }; Returns: string }
-      inbox_badge: { Args: { p_org: string }; Returns: number }
+      inbox_badge_counts: { Args: { p_org: string }; Returns: Json }
       inbox_changes: {
         Args: { p_org: string; p_since: string }
         Returns: {

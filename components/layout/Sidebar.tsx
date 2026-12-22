@@ -20,6 +20,7 @@ import { NAV_GROUPS, type NavGroup } from '@/lib/nav'
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
 import { cn } from '@/lib/utils'
 import { ClinicCard, type ShellOrg } from './ClinicCard'
+import { useLiveConversationsBadge } from './LiveAlerts'
 import { NAV_ICONS } from './nav-icons'
 import type { SupportContacts } from '@/lib/account/support'
 import type { ConnectionHealth } from '@/lib/channels/connection-health'
@@ -32,6 +33,8 @@ export type SidebarItem = {
   group: NavGroup
   /** Selo com número (ex.: conversas com mensagem nova). */
   badge?: number
+  /** Conversas esperando uma pessoa (deixa o selo em cor de alerta). */
+  waiting?: number
   /** Ponto de saúde das conexões (item Canais). */
   health?: ConnectionHealth
 }
@@ -67,6 +70,32 @@ const GROUP_TITLE = cn(
  * Conteúdo do menu: o mesmo na coluna fixa (que no tablet, ou recolhida, mostra só ícones) e na
  * gaveta. Os itens já chegam filtrados por permissão e módulo (servidor).
  */
+/** O selo ao lado do nome: ao vivo em Conversas (LiveAlerts), o valor do servidor nos outros. */
+export function NavBadge({ item }: { item: SidebarItem }) {
+  const t = useTranslations('notices')
+  const live = useLiveConversationsBadge()
+  const conversations = item.key === 'conversations'
+  const unread = (conversations ? live?.unread : undefined) ?? item.badge ?? 0
+  const waiting = (conversations ? live?.waiting : undefined) ?? item.waiting ?? 0
+  if (!unread && !waiting) return null
+  const label = waiting > 0 ? t('badgeWaiting', { unread, waiting }) : t('badge', { unread })
+  return (
+    <span
+      data-testid={`nav-badge-${item.key}`}
+      data-waiting={waiting > 0 ? 'true' : undefined}
+      role="img"
+      aria-label={label}
+      title={label}
+      className={cn(
+        'min-w-5 rounded-full px-1.5 text-center text-xs font-bold rail:absolute rail:-top-0.5 rail:-right-1 rail:min-w-4 rail:px-1 rail:text-[0.65rem]',
+        waiting > 0 ? 'bg-danger text-white' : 'bg-primary text-primary-foreground',
+      )}
+    >
+      {unread > 99 ? '99+' : unread}
+    </span>
+  )
+}
+
 export function MenuContent({
   items,
   org,
@@ -172,14 +201,7 @@ export function MenuContent({
                           {item.health ? (
                             <ConnectionHealthDot orgId={org.id} health={item.health} />
                           ) : null}
-                          {item.badge ? (
-                            <span
-                              data-testid={`nav-badge-${item.key}`}
-                              className="min-w-5 rounded-full bg-primary px-1.5 text-center text-xs font-bold text-primary-foreground rail:absolute rail:-top-0.5 rail:-right-1 rail:min-w-4 rail:px-1 rail:text-[0.65rem]"
-                            >
-                              {item.badge}
-                            </span>
-                          ) : null}
+                          <NavBadge item={item} />
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>

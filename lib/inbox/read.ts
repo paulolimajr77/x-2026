@@ -67,10 +67,11 @@ export async function loadList(
   return withHandoff(db, orgId, rows)
 }
 
-/** Conversas abertas com mensagem nova. Sem permissão (ou com falha) o menu fica sem selo. */
-export async function loadInboxBadge(db: AppSupabaseClient, orgId: string): Promise<number> {
-  const { data } = await db.rpc('inbox_badge', { p_org: orgId })
-  return data ?? 0
+/** Não lidas e à espera de uma pessoa. Sem permissão (ou com falha) o menu fica sem selo. */
+export async function loadInboxBadge(db: AppSupabaseClient, orgId: string) {
+  const { data } = await db.rpc('inbox_badge_counts', { p_org: orgId })
+  const counts = data as { unread?: number; waiting?: number } | null
+  return { unread: counts?.unread ?? 0, waiting: counts?.waiting ?? 0 }
 }
 
 export async function loadCounts(

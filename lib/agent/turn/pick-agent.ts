@@ -1,7 +1,20 @@
 // Que agente responde esta conversa: número, público e origem; o do último turno tem preferência.
-import type { AgentCandidate, TurnContext } from './contract'
+import type { AgentCandidate } from './contract'
 
-export function pickAgent(context: TurnContext): AgentCandidate | null {
+type Pickable = {
+  agentId: string
+  priority: number
+  channelIds: string[]
+  config: { trigger_config: AgentCandidate['config']['trigger_config'] }
+}
+
+// Serve ao worker e ao aviso (que só tem a regra do agente, não o prompt).
+export function pickAgent<A extends Pickable>(context: {
+  channelId: string
+  contact: { candidates: readonly unknown[]; originChannelId: string | null }
+  lastAgentId: string | null
+  agents: A[]
+}): A | null {
   const { candidates, originChannelId } = context.contact
   const fits = context.agents.filter(({ channelIds, config }) => {
     if (channelIds.length > 0 && !channelIds.includes(context.channelId)) return false

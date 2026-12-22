@@ -48,6 +48,9 @@ export function buildCsp(
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
+    // O aviso do navegador (service worker, 2.4n) e o som da clínica (blob, PR B).
+    "worker-src 'self'",
+    "media-src 'self' blob:",
     `connect-src 'self'${realtimeOrigin(options.supabaseUrl, options.appUrl)}`,
     "frame-ancestors 'none'",
     "base-uri 'self'",

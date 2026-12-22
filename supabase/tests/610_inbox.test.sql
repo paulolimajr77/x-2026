@@ -1,6 +1,6 @@
 -- Tarefa 2.4a (Onda 2): caixa de entrada, ver e responder.
 -- inbox_list/counts/changes/thread/conversation, reply_in_conversation, retry_message,
--- mark_conversation_read, inbox_badge e a espera do canal fora do ar em send_context.
+-- mark_conversation_read, inbox_badge_counts e a espera do canal fora do ar em send_context.
 -- Cobre: isolamento entre duas clínicas em TODAS as funções, quem só lê não responde, nome de
 -- paciente só para quem o pode ver, filtros, busca, idempotência, fila. Tudo em begin/rollback.
 begin;
@@ -193,7 +193,7 @@ select is(pg_temp.code($$ select public.retry_message(pg_temp.a(), pg_temp.id('e
   '42501:forbidden', 'B não reenvia em A');
 select is(pg_temp.code($$ select public.mark_conversation_read(pg_temp.a(), pg_temp.id('11')) $$),
   '42501:forbidden', 'B não marca lida em A');
-select is(pg_temp.code($$ select public.inbox_badge(pg_temp.a()) $$), '42501:forbidden',
+select is(pg_temp.code($$ select public.inbox_badge_counts(pg_temp.a()) $$), '42501:forbidden',
   'B não lê o selo de A');
 select is(pg_temp.code($$ select * from public.inbox_thread(pg_temp.b(), pg_temp.id('11'), null, 50) $$),
   '22023:conversation_not_found', 'conversa de A pedida como B: não existe');
@@ -328,13 +328,13 @@ select is((select count(*)::int from app.jobs where organization_id = pg_temp.a(
 -- Mudanças, lida e selo.
 set local role authenticated;
 select pg_temp.act_as('01');
-select is(public.inbox_badge(pg_temp.a()), 2, 'selo: abertas com não lidas (11 e 13)');
+select is((public.inbox_badge_counts(pg_temp.a()) ->> 'unread')::int, 2, 'selo: abertas com não lidas (11 e 13)');
 -- Chegou mensagem depois da última que a tela mostrou: continua não lida.
 select public.mark_conversation_read(pg_temp.a(), pg_temp.id('11'), now() - interval '90 seconds');
-select is(public.inbox_badge(pg_temp.a()), 2, 'mensagem que a tela não mostrou não vira lida');
+select is((public.inbox_badge_counts(pg_temp.a()) ->> 'unread')::int, 2, 'mensagem que a tela não mostrou não vira lida');
 select is(pg_temp.code($$ select public.mark_conversation_read(pg_temp.a(), pg_temp.id('11'), now()) $$),
   'ok', 'marca lida até a mais nova exibida');
-select is(public.inbox_badge(pg_temp.a()), 1, 'selo diminui');
+select is((public.inbox_badge_counts(pg_temp.a()) ->> 'unread')::int, 1, 'selo diminui');
 select ok((select conversation_id from public.inbox_changes(pg_temp.a(), now() - interval '1 hour')
   where conversation_id = pg_temp.id('11')) is not null, 'mudança aparece');
 select is((select count(*)::int from public.inbox_changes(pg_temp.a(), now() + interval '1 hour')

@@ -19,7 +19,6 @@ import {
   type InboxQuery,
   type InboxRow,
 } from '@/lib/inbox/types'
-import { closeRealtime } from '@/lib/supabase/browser'
 import { cn } from '@/lib/utils'
 import { ConversationList } from './ConversationList'
 
@@ -171,8 +170,8 @@ export function InboxShell({
       if (queryRef.current.filter === 'ai_paused') reloadShown()
     },
   )
-  // Depois do canal: ao sair ou trocar de clínica, o token guardado não serve ao próximo.
-  useEffect(() => () => closeRealtime(), [clinic])
+  // Os canais ao vivo são da casca (LiveAlerts): ela os derruba ao sair ou trocar de clínica; aqui só
+  // saem os desta tela, quando ela desmonta.
 
   const loadMore = async () => {
     const mine = version.current

@@ -1,0 +1,50 @@
+// Sons do produto, feitos na hora (porte de lib/notifications/sounds.ts do Deskcomm): sem arquivo.
+export const SOUND_IDS = ['message', 'attention', 'silent'] as const
+export type SoundId = (typeof SOUND_IDS)[number]
+
+const PEAK = 0.08
+let ctx: AudioContext | null = null
+
+function audioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null
+  const Ctor =
+    globalThis.AudioContext ??
+    (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!Ctor) return null
+  ctx ??= new Ctor()
+  return ctx
+}
+
+function beep(audio: AudioContext, freq: number, duration: number, type: OscillatorType, at = 0) {
+  const osc = audio.createOscillator()
+  const gain = audio.createGain()
+  const t = audio.currentTime + at
+  osc.type = type
+  osc.frequency.setValueAtTime(freq, t)
+  gain.gain.setValueAtTime(0.0001, t)
+  gain.gain.exponentialRampToValueAtTime(PEAK, t + 0.012)
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + duration)
+  osc.connect(gain)
+  gain.connect(audio.destination)
+  osc.start(t)
+  osc.stop(t + duration + 0.02)
+}
+
+/** O navegador pode recusar o som (aba nunca clicada): o aviso aparece sem som, nunca falha. */
+export function playSound(id: SoundId): void {
+  if (id === 'silent') return
+  try {
+    const audio = audioContext()
+    if (!audio) return
+    void audio.resume().catch(() => undefined)
+    if (id === 'message') {
+      beep(audio, 880, 0.09, 'sine')
+      beep(audio, 1174, 0.11, 'sine', 0.1)
+    } else {
+      beep(audio, 740, 0.12, 'triangle')
+      beep(audio, 740, 0.12, 'triangle', 0.16)
+    }
+  } catch {
+    // sem som
+  }
+}

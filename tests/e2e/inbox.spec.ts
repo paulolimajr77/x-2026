@@ -488,7 +488,7 @@ test('sem WebSocket: ao voltar à aba a tela se acerta, sem erro', async ({ page
   await expect(page.getByTestId('conversation').getByRole('alert')).toHaveCount(0)
 })
 
-test('sair da caixa descarta o token do canal', async ({ page }) => {
+test('sair do app descarta o token do canal', async ({ page }) => {
   test.setTimeout(120_000)
   let asked = 0
   page.on('request', (r) => {
@@ -498,14 +498,24 @@ test('sair da caixa descarta o token do canal', async ({ page }) => {
   await page.goto('/conversas')
   await live(page)
   expect(asked).toBeGreaterThan(0)
-  const before = asked
-  // Navegação sem recarregar: a memória da página é a mesma.
+  // Navegação sem recarregar: a casca (2.4n) mantém os canais e o token entre as telas.
   const menu = page.getByTestId('sidebar-desktop')
   await menu.getByRole('link', { name: pt.nav.home, exact: true }).click()
   await expect(page.locator('main[data-realtime-status]')).toHaveCount(0)
-  await menu.getByRole('link', { name: pt.nav.conversations }).click()
+  // Sair do app derruba os canais e o token; sem isso, o token de 1 h da pessoa anterior serviria ao
+  // próximo que entrasse nesta aba (a página não recarrega: a memória é a mesma).
+  await menu.getByRole('button', { name: pt.header.logout }).click()
+  await page.waitForURL(/\/login/, { timeout: 30_000 })
+  const before = asked
+  await page.locator('input[type="email"]').fill(A.email)
+  await page.locator('input[type="password"]').fill(A.password)
+  await page.locator('button[type="submit"]').first().click()
+  await expect(page.getByTestId('active-clinic-name')).toHaveText(A.orgName, { timeout: 60_000 })
+  await page
+    .getByTestId('sidebar-desktop')
+    .getByRole('link', { name: pt.nav.conversations })
+    .click()
   await live(page)
-  // Sem descartar, o token de 1 h da pessoa anterior serviria ao próximo que entrasse nesta aba.
   expect(asked).toBeGreaterThan(before)
 })
 
