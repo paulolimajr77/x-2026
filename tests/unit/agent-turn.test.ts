@@ -29,8 +29,8 @@ describe('contrato do job', () => {
 })
 
 describe('o que o modelo vê', () => {
-  it('só as ferramentas ligadas entre as três do turno', async () => {
-    const tool_ids = ['send_message', 'clinic_info', 'handoff_to_human', 'find_free_slots']
+  it('só as ferramentas ligadas e executadas entre as do turno', async () => {
+    const tool_ids = ['send_message', 'clinic_info', 'handoff_to_human', 'book_appointment']
     const turn = setup({ context: { agents: [agent('ag-1', { config: { tool_ids } })] } })
     await turn.run()
     expect(toolNames(turn)).toEqual(['clinic_info', 'handoff_to_human', 'send_message'])

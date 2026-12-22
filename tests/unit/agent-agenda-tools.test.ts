@@ -169,6 +169,16 @@ describe('find_free_slots', () => {
     }
   })
 
+  it('linha da agenda ilegível (data inválida): recusa, nunca oferece horário (na dúvida, ocupa)', async () => {
+    const bad = {
+      ...RAW,
+      blocks: [{ starts_at: 'lixo', ends_at: 'lixo', professional_user_id: ANA }],
+    }
+    const out = await call(FIND, 'find_free_slots', { serviceId: 'f1' }, { slotContext: bad })
+    expect(out).toMatchObject({ ok: false, error: { code: 'slot_unavailable' } })
+    expect(out.slots).toBeUndefined()
+  })
+
   it('dia inválido (texto, 30 de fevereiro) é recusado; dia no passado vira hoje', async () => {
     expect(await call(FIND, 'find_free_slots', { serviceId: 'f1', day: 'amanhã' })).toMatchObject({
       ok: false,

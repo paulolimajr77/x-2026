@@ -149,7 +149,7 @@ export function agendaTools(input: {
             )
             if (!raw) return refuse('service_not_found')
             const years = [from, to].map((d) => Number(todayIn(info.timezone, d).slice(0, 4)))
-            const ctx = toSlotContext(raw, years)
+            const ctx = toSlotContext(raw, years, true)
             const found = freeSlots(
               {
                 serviceId: service.id,
@@ -199,8 +199,9 @@ export function agendaTools(input: {
           if (result === 'set') return { ok: true }
           identityFailures += 1
           if (result === 'too_many_attempts') {
-            await deps.requestHandoff(jobId, 'identity_attempts')
+            // Marca antes de chamar o banco: se a chamada falhar, o turno ainda fecha em passagem a uma pessoa.
             input.onHandoff('identity_attempts')
+            await deps.requestHandoff(jobId, 'identity_attempts').catch(() => undefined)
           }
           return refuse(
             result,

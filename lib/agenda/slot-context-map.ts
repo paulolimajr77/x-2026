@@ -31,14 +31,19 @@ export type SlotContextRaw = {
   ownHours: { user_id: string; weekday: number; opens_at: string; closes_at: string }[]
 }
 
-function readDate(value: string): Date {
+/** `strict` (a IA): data ilegível lança. A tela segue como sempre foi (Invalid Date não entra na conta). */
+function readDate(value: string, strict: boolean): Date {
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) throw new Error('unreadable_agenda_row')
+  if (strict && Number.isNaN(date.getTime())) throw new Error('unreadable_agenda_row')
   return date
 }
 
 /** `years`: os anos dos horários pedidos; entram também o anterior e o seguinte (virada de ano). */
-export function toSlotContext(raw: SlotContextRaw, years: Iterable<number>): SlotContext {
+export function toSlotContext(
+  raw: SlotContextRaw,
+  years: Iterable<number>,
+  strict = false,
+): SlotContext {
   const wanted = new Set(years)
   for (const year of [...wanted]) wanted.add(year - 1).add(year + 1)
   const holidays: EffectiveHoliday[] = [...wanted].flatMap((year) =>
@@ -59,15 +64,15 @@ export function toSlotContext(raw: SlotContextRaw, years: Iterable<number>): Slo
     hours: raw.hours,
     holidays,
     existing: raw.existing.map((a) => ({
-      startsAt: readDate(a.starts_at),
-      endsAt: readDate(a.ends_at),
+      startsAt: readDate(a.starts_at, strict),
+      endsAt: readDate(a.ends_at, strict),
       professionalId: a.professional_user_id,
       serviceId: a.service_id,
       status: a.status as AppointmentStatus,
     })),
     blocks: raw.blocks.map((b) => ({
-      startsAt: readDate(b.starts_at),
-      endsAt: readDate(b.ends_at),
+      startsAt: readDate(b.starts_at, strict),
+      endsAt: readDate(b.ends_at, strict),
       professionalId: b.professional_user_id,
     })),
     groupServiceIds: new Set(raw.service.isGroupClass ? [raw.service.id] : []),
