@@ -7,15 +7,15 @@ const MINUTOS: Record<string, string> = { meia: '30', quinze: '15', 'um quarto':
 
 /**
  * "às 15 e meia" → "às 15h30"; "às 3 da tarde" → "às 15h": a trava confere o instante. Minutos e
- * período juntos ("3 e meia da tarde" → 15h30); "3 e meia" sem período é ambíguo e fica como está.
+ * período juntos ("3 e meia da tarde" → 15h30). Sem período, 1 a 5 é de tarde (clínica).
  */
 export function horasEmNumero(texto: string): string {
   return texto.replace(
     /(?<!\p{L})([àa]s)\s+(\d{1,2})(?:\s+e\s+(meia|um quarto|quinze|[0-5]\d)(?![\p{L}\d]))?(?=(\s+d[ae]\s+(?:tarde|noite|manh[ãa])(?!\p{L}))?)/giu,
     (tudo, as: string, h: string, min?: string, periodo?: string) => {
       const n = Number(h)
-      if (!periodo && (!min || n < 7)) return tudo
-      const tarde = periodo && !/manh/i.test(periodo) && n < 12
+      if (!periodo && !min) return tudo
+      const tarde = periodo ? !/manh/i.test(periodo) && n < 12 : n >= 1 && n <= 5
       return `${as} ${tarde ? n + 12 : n}h${min ? (MINUTOS[min.toLowerCase()] ?? min) : ''}`
     },
   )

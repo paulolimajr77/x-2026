@@ -68,7 +68,7 @@ function normalize(body: string): string {
  */
 const PATTERNS: readonly RegExp[] = [
   // pt-PT (2.13f): "digo-lhe depois" (já virou "te digo") e "vou ligar-lhe".
-  /\bte\s+(?:digo|direi)\s+(?:(?:algo|isso|alguma coisa|qualquer coisa)\s+)?(?:depois|amanha|mais tarde|em breve|assim que|logo(?!\s*[:,]))\b/,
+  /\bte\s+(?:digo|direi)\s+(?:(?:algo|isso|alguma coisa|qualquer coisa|[oa]s?\s+[a-z]+)\s+)?(?:depois|amanha|mais tarde|em breve|assim que|logo(?!\s*[:,]))\b/,
   /\b(?:vou|irei|vamos)\s+(?:ligar|telefonar)-lhe\b/,
   // (1) RETOMAR no FUTURO do indicativo: "retomarei", "retomaremos". A forma já é a promessa.
   /\bretomar(?:ei|emos)\b/,

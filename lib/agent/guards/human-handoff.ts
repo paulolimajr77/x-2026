@@ -49,7 +49,7 @@ const HUMAN_HANDOFF_PATTERNS: readonly RegExp[] = [
 /** "Não (é preciso | quero mesmo) falar com…": a negação antes ou depois desfaz (o modelo trata). */
 const NEGADO =
   /\b(?:nao|nem)\s+(?:e\s+)?(?:(?:quero|queria|preciso|precisa|desejo|necessito)\s+(?:(?:mesmo|de)\s+)*)?(?:me\s+)?$/
-const RECUSADO_DEPOIS = /^[^.!?,]{0,25}?\bnao\s+(?:e\s+)?(?:preciso|precisa|quero)\s*(?=[.!?,]|$)/
+const RECUSADO_DEPOIS = /^\s+nao\s+(?:e\s+)?(?:preciso|precisa|quero)\s*(?=[.!?,]|$)/
 
 const pede = (texto: string): boolean =>
   HUMAN_HANDOFF_PATTERNS.some((re) =>

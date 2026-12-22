@@ -341,3 +341,38 @@ describe('achados da revisão (2.13f)', () => {
     expect(afirmaConfirmacaoDeAgenda('A sua marcação não ficou confirmada.')).toBe(false)
   })
 })
+
+describe('hora sem período (achado da revisão de commit)', () => {
+  it('"às 4 e meia" que a agenda não devolveu é vetada (lida como 16h30)', () => {
+    expect(horario('Terça às 4 e meia.')).toBe(true)
+  })
+})
+
+describe('achados da 2.ª revisão', () => {
+  it.each([
+    'Passo-lhe a informar que a receção funciona das 9h às 18h.',
+    'Passo-lhe o contacto da receção: 210 000 000.',
+  ])('redação com pronome não é passagem: %s', (t) => expect(detectHumanPromise(t)).toBe(false))
+
+  it.each([
+    'Passo a transferir a conversa para um colega.',
+    'Passo a encaminhar o seu pedido para a receção.',
+    'Passo a encaminhar o seu pedido a um colega.',
+    'Passo a passar a conversa a uma pessoa.',
+    'Passo a chamar um colega.',
+    'Passo-lhe a conversa a um colega.',
+  ])('passagem anunciada continua vista: %s', (t) => expect(detectHumanPromise(t)).toBe(true))
+
+  it.each([
+    'Digo-lhe o resultado amanhã.',
+    'Digo-lhe o valor mais tarde.',
+    'Digo-lhe o horário assim que souber.',
+  ])('retorno prometido: %s', (t) => expect(detectarPromessaDeRetornoDoAssistente(t)).toBe(true))
+
+  it.each([
+    'Quero falar com uma pessoa porque robô não quero',
+    'quero falar com alguem bot nao quero',
+  ])('pedido com queixa do robô continua pedido: %s', (t) =>
+    expect(detectHumanHandoffRequest(t)).toBe(true),
+  )
+})

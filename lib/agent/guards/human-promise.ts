@@ -58,10 +58,12 @@ const gap = (n: number): string => `[^.!?\\n]{0,${n}}?`
 
 const INFINITIVO = '(?:encaminhar|transferir|passar|chamar|acionar|direcionar)(?:-(?:lhe|te|o|a))?'
 const COM_PRONOME = '(?:passa-l[oa]|transferi-l[oa]|encaminha-l[oa])'
-// "Passo a informar…" e "chamo a sua atenção" são redação, não passagem.
-const AGORA =
-  '(?:encaminho|transfiro|passo|chamo|encaminhei|transferi|passei|chamei)(?:-(?:lhe|te|o|a))?' +
-  '(?!\\s+a\\s+(?:(?:sua\\s+)?atencao|[a-z]+(?:ar|er|ir)(?![a-z])))'
+// "Passo a informar…", "passo-lhe o contacto" e "chamo a sua atenção" são redação, não passagem. A
+// exclusão leva o pronome dentro: fora dela a regex o largaria para escapar.
+const REDACAO =
+  '(?!(?:-(?:lhe|te|o|a))?\\s+(?:a\\s+(?:(?:sua\\s+)?atencao|(?:informar|explicar|indicar|esclarecer|detalhar)\\b)' +
+  '|o\\s+(?:contato|numero|telefone|e-?mail|endereco|horario)\\b))'
+const AGORA = `(?:encaminho|transfiro|passo|chamo|encaminhei|transferi|passei|chamei)${REDACAO}(?:-(?:lhe|te|o|a))?`
 const PASSAGEM_DO_ASSISTENTE = `\\b(?:(?:vou|vamos|irei|iremos)\\s+(?:${INFINITIVO}|${COM_PRONOME})|(?:ja\\s+)?${AGORA})`
 
 /**
