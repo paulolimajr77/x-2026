@@ -20,7 +20,7 @@ export const DEFAULT_PREFS: DevicePrefs = Object.fromEntries(
 
 export const prefsKey = (userId: string, orgId: string) => `notify.prefs.${userId}.${orgId}`
 
-function parse(raw: string | null): DevicePrefs {
+export function parsePrefs(raw: string | null): DevicePrefs {
   const out = structuredClone(DEFAULT_PREFS)
   if (!raw) return out
   try {
@@ -43,7 +43,7 @@ function parse(raw: string | null): DevicePrefs {
 export function readPrefs(userId: string, orgId: string): DevicePrefs {
   if (typeof window === 'undefined') return structuredClone(DEFAULT_PREFS)
   try {
-    return parse(window.localStorage.getItem(prefsKey(userId, orgId)))
+    return parsePrefs(window.localStorage.getItem(prefsKey(userId, orgId)))
   } catch {
     return structuredClone(DEFAULT_PREFS)
   }

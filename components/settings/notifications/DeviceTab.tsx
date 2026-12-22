@@ -15,7 +15,7 @@ import {
   PREFS_EVENT,
   PREF_CHANNELS,
   prefsKey,
-  readPrefs,
+  parsePrefs,
   writePrefs,
   type PrefChannel,
 } from '@/lib/notifications/prefs'
@@ -95,9 +95,7 @@ export function DeviceTab({ userId }: { userId: string }) {
   const orgId = useRenderedClinic()
   const { enabled } = useNotificationPermission()
   const raw = usePrefsRaw(userId, orgId)
-  // `raw` entra só para refazer a leitura quando o armazenamento muda.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const prefs = useMemo(() => readPrefs(userId, orgId), [userId, orgId, raw])
+  const prefs = useMemo(() => parsePrefs(raw), [raw])
 
   const change = (kind: NotifyKind, channel: PrefChannel, value: boolean) => {
     const next = structuredClone(prefs)
