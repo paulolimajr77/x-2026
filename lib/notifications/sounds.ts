@@ -16,7 +16,10 @@ function audioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null
   const Ctor = audioContextCtor()
   if (!Ctor) return null
-  ctx ??= new Ctor()
+  if (!ctx) {
+    ctx = new Ctor()
+    ctx.onstatechange = notifyAudio // o navegador libera sozinho no gesto: a tela precisa saber
+  }
   return ctx
 }
 
@@ -44,7 +47,6 @@ export function audioState(): AudioState {
 export async function unlockAudio(): Promise<void> {
   const audio = audioContext()
   if (!audio) return
-  audio.onstatechange = notifyAudio
   try {
     await audio.resume()
   } catch {

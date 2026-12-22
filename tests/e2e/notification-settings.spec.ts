@@ -6,8 +6,6 @@ import { db } from './helpers/db'
 import { createTempMember, removeTempMember, type TempMember } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
-// Política de som de um navegador de verdade: sem gesto na página, o áudio fica suspenso.
-test.use({ launchOptions: { args: ['--autoplay-policy=document-user-activation-required'] } })
 
 const RUN = randomUUID().slice(0, 8)
 const clinic = (name: string, role = 'admin'): TempMember => ({
@@ -109,16 +107,50 @@ test('"Neste aparelho": a escolha vale para esta pessoa e esta clínica e volta 
   await expect(page.getByTestId('pref-handoff-screen')).toHaveAttribute('aria-checked', after ?? '')
 })
 
-test('som mudo em produção: sem gesto o áudio está bloqueado; o 1.º clique libera e o aviso chega com o som liberado', async ({
+// A política de som do Chrome, medida num Chromium de verdade: um AudioContext criado sem gesto nasce
+// 'suspended' e um resume() fora de gesto fica pendente para sempre; dentro de um clique ou tecla libera.
+// O Playwright deixa a página "ativada" sozinho, então aqui a política é simulada e o código do app é o real.
+const AUTOPLAY_POLICY = () => {
+  const GESTURES = ['click', 'pointerup', 'mousedown', 'keydown', 'touchend']
+  class PolicyAudioContext extends EventTarget {
+    state = 'suspended'
+    currentTime = 0
+    destination = {}
+    onstatechange: (() => void) | null = null
+    resume() {
+      const type = (window.event as Event | undefined)?.type
+      if (type && GESTURES.includes(type)) {
+        this.state = 'running'
+        this.onstatechange?.()
+      }
+      return Promise.resolve()
+    }
+    createOscillator() {
+      return {
+        type: '',
+        frequency: { setValueAtTime() {} },
+        connect() {},
+        start() {},
+        stop() {},
+      }
+    }
+    createGain() {
+      return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }
+    }
+  }
+  Object.assign(window, { AudioContext: PolicyAudioContext })
+}
+
+test('som mudo em produção: sem gesto o áudio fica bloqueado; o 1.º clique libera e o aviso chega com o som liberado', async ({
   page,
 }) => {
+  await page.addInitScript(AUTOPLAY_POLICY)
   await login(page, A)
-  await page.goto(PATH)
-  await page.waitForLoadState('networkidle')
+  await openSettings(page)
   const state = page.getByTestId('audio-state')
   await expect(state).toHaveAttribute('data-state', 'suspended')
 
-  // A mensagem chega SEM gesto: o aviso aparece, o som é tentado de verdade e o navegador o recusa.
+  // A mensagem chega SEM gesto: o aviso aparece, o som é tentado e o navegador o recusa.
   await page.waitForTimeout(2500)
   const arrive = (phone: string, name: string) =>
     db(

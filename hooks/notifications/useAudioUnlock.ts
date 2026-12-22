@@ -5,7 +5,8 @@
 import { useEffect } from 'react'
 import { audioState, unlockAudio } from '@/lib/notifications/sounds'
 
-const GESTURES = ['pointerdown', 'keydown', 'touchend'] as const
+// pointerdown de mouse não conta como gesto no Chrome; pointerup, click, tecla e toque contam.
+const GESTURES = ['pointerdown', 'pointerup', 'click', 'keydown', 'touchend'] as const
 
 export function useAudioUnlock(): void {
   useEffect(() => {
