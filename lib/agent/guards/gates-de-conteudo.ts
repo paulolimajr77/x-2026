@@ -117,7 +117,8 @@ export const commercialRestrictionGate: Gate = {
 export const agendaStallGate: Gate = {
   name: 'agenda_stall',
   evaluate: (ctx) => {
-    const confirmou = afirmaConfirmacaoDeAgenda(ctx.body)
+    const temConsulta = (ctx.horariosDaAgenda?.doContato.length ?? 0) > 0
+    const confirmou = afirmaConfirmacaoDeAgenda(ctx.body, temConsulta)
     if (!confirmou && !anunciaVerificacaoDeAgenda(ctx.body)) return { pass: true }
     if (!confirmou && ctx.horariosDaAgenda?.consulta) {
       return {

@@ -3,7 +3,7 @@
 const TROCAS: readonly [RegExp, string][] = [
   [/(?<!\p{L})equipa(s?)(?!\p{L})/giu, 'equipe$1'],
   [/(?<!\p{L})((?:re)?)contact(?=\p{L})/giu, '$1contat'],
-  [/(?<!\p{L})regist(?!r)/giu, 'registr'],
+  [/(?<!\p{L})(r)egist(?!r)/giu, '$1egistr'],
   [/(?<!\p{L})rece([çc])([ãa])o(?!\p{L})/giu, 'recep$1$2o'],
   [/(?<!\p{L})reencaminh/giu, 'encaminh'],
   // Ênclise: "ligo-lhe" → "te ligo"; "passe-me" → "me passe".

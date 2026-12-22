@@ -119,7 +119,20 @@ const AGENDA_STALL_VER_PATTERN = new RegExp(
  * gramática geral (evita falso positivo em "o agendamento está uma bagunça", por ex.).
  */
 const AGENDA_CONFIRMED_PATTERN =
-  /\b(agendamento|hor[aá]rio|encaixe|vaga|visita|marca[çc][aã]o|consulta)\b[^.!?\n]{0,30}\b(esta|está|ficou|fica|segue)\b[^.!?\n]{0,20}\b(confirmad[oa]|agendad[oa]|marcad[oa]|certinh[oa])\b/i
+  /\b(agendamento|hor[aá]rio|encaixe|vaga|visita)\b[^.!?\n]{0,30}\b(esta|está|ficou|fica|segue)\b[^.!?\n]{0,20}\b(confirmad[oa]|agendad[oa]|marcad[oa]|certinh[oa])\b/i
+
+/**
+ * pt-PT (2.13f): "a sua marcação/consulta está confirmada". À parte porque é verdade quando o
+ * paciente já tem a consulta (`my_appointments` neste turno); o dia e a hora quem confere é
+ * `horario_da_agenda`.
+ */
+const CONSULTA_CONFIRMADA_PATTERN = new RegExp(
+  AGENDA_CONFIRMED_PATTERN.source.replace(
+    '(agendamento|hor[aá]rio|encaixe|vaga|visita)',
+    '(marca[çc][aã]o|consulta)',
+  ),
+  'i',
+)
 
 /**
  * A MESMA afirmação consumada com o particípio ABRENDO a frase — a ordem invertida do
@@ -182,7 +195,11 @@ export function anunciaVerificacaoDeAgenda(body: string): boolean {
 /**
 
 /** "O horário está confirmado/agendado" (ou "agendado, quinta às 9h") sem marcação gravada. */
-export function afirmaConfirmacaoDeAgenda(body: string): boolean {
+export function afirmaConfirmacaoDeAgenda(body: string, temConsulta = false): boolean {
   const b = semAcento(body)
-  return AGENDA_CONFIRMED_PATTERN.test(b) || AGENDA_CONFIRMADO_INVERTIDO_PATTERN.test(b)
+  return (
+    AGENDA_CONFIRMED_PATTERN.test(b) ||
+    AGENDA_CONFIRMADO_INVERTIDO_PATTERN.test(b) ||
+    (!temConsulta && CONSULTA_CONFIRMADA_PATTERN.test(b))
+  )
 }

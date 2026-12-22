@@ -50,6 +50,8 @@ const MAX_SERVICES = 60
 
 export type TurnState = {
   sends: { messageId: string; index: number }[]
+  /** Texto e marca de envio final: decide a parada do laço; não vai ao traço. */
+  outbound: { text: string; final: boolean }[]
   toolCalls: { name: string; ok: boolean; code?: string }[]
   handoff: boolean
   /** A equipe assumiu ou o paciente escreveu de novo: nada mais sai. */
@@ -118,10 +120,16 @@ export function turnTools(input: {
   locale: string
   /** Textos já enviados há pouco: repetição quase igual é recusada. */
   recentReplies: string[]
-}): { tools: ToolSet; state: TurnState } {
+}): {
+  tools: ToolSet
+  state: TurnState
+  /** Texto de fábrica do motor pela mesma cadeia de envio, sem o modelo. */
+  say: (text: string) => Promise<Outcome>
+} {
   const { deps, jobId, agent } = input
   const state: TurnState = {
     sends: [],
+    outbound: [],
     toolCalls: [],
     handoff: false,
     stopped: null,
@@ -157,7 +165,7 @@ export function turnTools(input: {
   let conversation: { direction: 'in' | 'out'; body: string }[] = []
 
   /** Roda a cadeia antes de enviar sobre o que o banco diz AGORA; qualquer falha recusa o envio. */
-  async function runGates(text: string, attempt: number) {
+  async function runGates(text: string, attempt: number, factory = false) {
     let result: ReturnType<typeof evaluateBeforeSend>
     try {
       const raw = sendGateRawSchema.parse(await deps.sendGateContext(jobId))
@@ -169,6 +177,7 @@ export function turnTools(input: {
         toolCalls: state.toolCalls,
         citedTexts: state.citations.map((c) => c.text),
         commercialRestricted: restrictsCommerce(agent.config.tool_ids),
+        factoryNotice: factory,
         agenda: {
           consulta: ['find_free_slots', 'my_appointments'].some((id) =>
             agent.config.tool_ids.includes(id),
@@ -240,14 +249,14 @@ export function turnTools(input: {
     }
   }
 
-  async function send(raw: string, attempt: number) {
+  async function send(raw: string, attempt: number, final = false, factory = false) {
     if (state.stopped || state.handoff || state.vetoStop) return refuse('turn_closed')
     if (state.sends.length >= agent.config.max_actions) return refuse('max_actions')
     const candidate = formatarParaWhatsApp(raw)
     if (semConteudoVisivel(candidate)) return refuse('empty_text')
     if (candidate.length > agent.config.max_reply_chars) return refuse('reply_too_long')
     if (trava.checar(candidate)) return refuse('duplicate_reply')
-    const gated = await runGates(candidate, attempt)
+    const gated = await runGates(candidate, attempt, factory)
     if (!gated.ok) {
       await afterVeto(gated.code, candidate)
       return { ok: false, error: { code: gated.code, message: gated.message } }
@@ -262,17 +271,27 @@ export function turnTools(input: {
     trava.promover(text)
     if (prometeuHumano(text)) state.humanPromised = true
     state.sends.push({ messageId: queued.messageId, index })
+    state.outbound.push({ text, final })
     return { ok: true }
   }
 
   const all: ToolSet = {
     send_message: tool({
       description: 'Envia a resposta ao paciente. É a única forma de falar com ele.',
-      inputSchema: z.object({ text: z.string() }),
-      execute: ({ text }) => {
+      inputSchema: z.object({
+        text: z.string(),
+        final: z
+          .boolean()
+          .optional()
+          .describe(
+            'true SÓ se esta é sua última ação neste turno. Se depois dela ainda vai chamar ' +
+              'qualquer ferramenta (outra mensagem, passar a uma pessoa), não marque.',
+          ),
+      }),
+      execute: ({ text, final }) => {
         state.attempts += 1
         const attempt = state.attempts
-        return run('send_message', () => send(String(text ?? ''), attempt))
+        return run('send_message', () => send(String(text ?? ''), attempt, final === true))
       },
     }),
     handoff_to_human: tool({
@@ -340,5 +359,10 @@ export function turnTools(input: {
       state.broken = true
     },
   })
-  return { tools, state }
+  const say = (text: string) => {
+    state.attempts += 1
+    const attempt = state.attempts
+    return run('send_message', () => send(text, attempt, true, true))
+  }
+  return { tools, state, say }
 }
