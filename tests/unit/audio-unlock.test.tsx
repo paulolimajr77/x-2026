@@ -50,9 +50,11 @@ describe('destravar o som', () => {
     window.dispatchEvent(new Event('pointerdown'))
     await vi.waitFor(() => expect(sounds.audioState()).toBe('running'))
     expect(seen).toHaveBeenCalled()
-    // Liberado: os ouvintes saem e um segundo gesto não cria outro contexto.
+    // Liberado: outro gesto não faz nada; se o áudio voltar a suspender, o gesto seguinte libera de novo.
     window.dispatchEvent(new Event('keydown'))
     expect(FakeAudio.made).toBe(1)
+    const ctx = sounds as unknown as { audioState: () => string }
+    expect(ctx.audioState()).toBe('running')
   })
 
   it('o teclado também libera', async () => {
