@@ -5901,7 +5901,7 @@
       "cell": "{kind}: {channel}"
     },
     "columns": {
-      "screen": "Mostra o aviso no canto inferior esquerdo do app, com o nome e o texto. Exemplo: «Maria Santos: Bom dia, queria remarcar». Padrão: ligado.",
+      "screen": "Mostra o aviso no canto inferior esquerdo do app, com o nome e o texto. Exemplo: «Ana Reis: Bom dia, queria remarcar». Padrão: ligado.",
       "browser": "Mostra o aviso do navegador quando a aba não está à frente. Precisa da permissão do navegador (acima), e o que aparece nele é escolhido pela clínica. Padrão: ligado.",
       "sound": "Toca um som quando o aviso chega. Se o navegador bloquear o som, o aviso aparece em silêncio. Padrão: ligado."
     },
@@ -5960,11 +5960,11 @@
         },
         "name": {
           "label": "Só o nome",
-          "example": "Aparece «Maria Santos». Em «Aguarda uma pessoa» e «Conversa atribuída a você» o título fica e o nome do paciente vai no corpo."
+          "example": "Aparece «Ana Reis». Em «Aguarda uma pessoa» e «Conversa atribuída a você» o título fica e o nome do paciente vai no corpo."
         },
         "name_and_text": {
           "label": "Nome e texto",
-          "example": "Aparece «Maria Santos: Bom dia, queria remarcar»."
+          "example": "Aparece «Ana Reis: Bom dia, queria remarcar»."
         }
       },
       "confirm": {
