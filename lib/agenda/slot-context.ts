@@ -4,14 +4,10 @@
 import 'server-only'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { collectPages } from './view'
-import {
-  effectiveHolidays,
-  type BusinessHours,
-  type ClinicHolidayRow,
-  type EffectiveHoliday,
-} from '@/lib/clinic/holidays'
+import type { BusinessHours, ClinicHolidayRow } from '@/lib/clinic/holidays'
 import type { ActiveOrg } from '@/lib/tenancy/active-org'
-import type { AppointmentStatus, ProfessionalPeriod, SlotContext } from './slots'
+import { toSlotContext } from './slot-context-map'
+import type { SlotContext } from './slots'
 
 type DbError = { message: string; code?: string }
 
@@ -131,42 +127,22 @@ export async function loadSlotContext(
   const svc = service.data as { duration_min: number; is_group_class: boolean } | null
   if (!svc) return { ok: false, error: null }
 
-  const years = new Set(times.map((time) => new Date(time).getUTCFullYear()))
-  for (const year of [...years]) years.add(year - 1).add(year + 1)
-  const effective: EffectiveHoliday[] = [...years].flatMap((year) =>
-    effectiveHolidays(org.country, year, (holidays.data ?? []) as ClinicHolidayRow[]),
-  )
-  // Quem tem linha em schedules segue o horário próprio (mesmo sem períodos = não atende); sem linha, o da clínica.
-  const professionalHours: Record<string, ProfessionalPeriod[]> = {}
-  for (const row of schedules.data ?? []) professionalHours[row.user_id] = []
-  for (const row of ownHours.data ?? []) {
-    professionalHours[row.user_id]?.push({
-      weekday: row.weekday,
-      opens_at: row.opens_at,
-      closes_at: row.closes_at,
-    })
-  }
   return {
     ok: true,
     durationMin: svc.duration_min,
-    context: {
-      tz: org.timezone,
-      hours: (hours.data ?? []) as BusinessHours[],
-      holidays: effective,
-      existing: existing.data.map((a) => ({
-        startsAt: new Date(a.starts_at),
-        endsAt: new Date(a.ends_at),
-        professionalId: a.professional_user_id,
-        serviceId: a.service_id,
-        status: a.status as AppointmentStatus,
-      })),
-      blocks: blocks.data.map((b) => ({
-        startsAt: new Date(b.starts_at),
-        endsAt: new Date(b.ends_at),
-        professionalId: b.professional_user_id,
-      })),
-      groupServiceIds: new Set(svc.is_group_class ? [serviceId] : []),
-      professionalHours,
-    },
+    context: toSlotContext(
+      {
+        timezone: org.timezone,
+        country: org.country,
+        service: { id: serviceId, isGroupClass: svc.is_group_class },
+        hours: (hours.data ?? []) as BusinessHours[],
+        holidays: (holidays.data ?? []) as ClinicHolidayRow[],
+        existing: existing.data,
+        blocks: blocks.data,
+        scheduleUserIds: (schedules.data ?? []).map((row) => row.user_id),
+        ownHours: ownHours.data ?? [],
+      },
+      times.map((time) => new Date(time).getUTCFullYear()),
+    ),
   }
 }

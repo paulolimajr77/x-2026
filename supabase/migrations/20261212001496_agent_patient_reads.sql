@@ -208,7 +208,7 @@ begin
    where t.organization_id = v_job.org and t.conversation_id = v_job.conversation
      and t.started_at > now() - interval '24 hours'
      and c ->> 'name' = 'set_subject_patient' and c ->> 'ok' = 'false'
-     and c ->> 'code' in ('not_matched', 'ambiguous');
+     and c ->> 'code' in ('not_matched', 'ambiguous', 'too_many_attempts');
   if v_prior >= 3 then
     return 'too_many_attempts';
   end if;

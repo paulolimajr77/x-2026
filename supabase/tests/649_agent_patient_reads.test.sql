@@ -3,7 +3,7 @@
 -- agent_open_balance) e o preço por profissional deixa de ser escrito e de provar preço (1.33).
 -- Só service_role; a clínica sai SEMPRE da linha do job. Tudo em begin/rollback; UUIDs a649…/b649….
 begin;
-select plan(81);
+select plan(82);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6490000-0000-4000-8000-00000000000a', 'Clínica A649', 'teste-649-a', 'PT', 'EUR', 'pt-PT',
@@ -376,6 +376,15 @@ select is(pg_temp.val($$ select public.agent_set_subject_patient(current_setting
   'too_many_attempts', 'duas no turno + esta falha = a 3.ª');
 select is(pg_temp.val($$ select public.agent_set_subject_patient(current_setting('t.a')::bigint, 'Carla', date '1985-07-07', 1) $$),
   'not_matched', 'uma no turno + esta = a 2.ª, ainda não_matched');
+-- Achado da revisão de segurança: o traço da 3.ª falha (too_many_attempts) também conta, senão um palpite certo passaria nos turnos seguintes.
+insert into app.agent_turn_traces (organization_id, job_id, conversation_id, status, tool_calls, started_at)
+values
+  (pg_temp.a(), 900001, 'e6490000-0000-4000-8000-0000000000ca', 'replied', '[{"name":"set_subject_patient","ok":false,"code":"not_matched"}]', now() - interval '3 hours'),
+  (pg_temp.a(), 900002, 'e6490000-0000-4000-8000-0000000000ca', 'replied', '[{"name":"set_subject_patient","ok":false,"code":"not_matched"}]', now() - interval '2 hours'),
+  (pg_temp.a(), 900004, 'e6490000-0000-4000-8000-0000000000ca', 'replied', '[{"name":"set_subject_patient","ok":false,"code":"too_many_attempts"}]', now() - interval '1 hour');
+select is(pg_temp.val($$ select public.agent_set_subject_patient(current_setting('t.a')::bigint, 'Maria', date '1990-05-10') $$),
+  'too_many_attempts', '2 não_encontradas + o traço da 3.ª (too_many_attempts): nem o dado certo passa');
+delete from app.agent_turn_traces where job_id in (900001, 900002, 900004);
 
 -- ---------------------------------------------------------------------------
 -- 6. agent_patient_appointments (do paciente fixado, sem notas, preço nem motivo)
