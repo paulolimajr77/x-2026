@@ -23,8 +23,11 @@ export const CODIGO_DA_PROMESSA_DE_RETORNO = 'followup_promise_without_followup'
 
 /** Há promessa de passar a conversa a uma pessoa (ou de a equipe responder): o turno tem de passá-la. */
 export function prometeuHumano(body: string): boolean {
-  return detectHumanPromise(body)
+  return detectHumanPromise(body.replace(OFERTA_CONDICIONAL, ''))
 }
+
+/** "Se precisar, chamo uma pessoa" (a apresentação obrigatória) é oferta, não passagem feita. */
+const OFERTA_CONDICIONAL = /(?<!\p{L})se (?:precisar|for preciso|for necess[áa]rio)[^.!?\n]*/giu
 
 /**
  * Promessa de retorno do PRÓPRIO assistente ("retomamos daqui a 2 h", "te retorno amanhã"). Quem

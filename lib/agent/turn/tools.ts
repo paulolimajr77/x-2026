@@ -269,9 +269,10 @@ export function turnTools(input: {
       return refuse('turn_closed')
     }
     trava.promover(text)
-    if (prometeuHumano(text)) state.humanPromised = true
+    // O texto do modelo, não o `text` já com a apresentação obrigatória que a cadeia prefixa.
+    if (prometeuHumano(candidate)) state.humanPromised = true
     state.sends.push({ messageId: queued.messageId, index })
-    state.outbound.push({ text, final })
+    state.outbound.push({ text: candidate, final })
     return { ok: true }
   }
 

@@ -185,3 +185,48 @@ describe('turno: o paciente pede uma pessoa', () => {
     expect(t.deps.requestHandoff).not.toHaveBeenCalled()
   })
 })
+
+// Achado do E2E: a apresentação obrigatória ("se precisar, chamo…") não é promessa do assistente.
+describe.each([
+  'Olá! Sou o assistente virtual da clínica. Vou ajudá-lo por aqui e, se precisar, chamo um elemento da equipa.',
+  'Olá! Sou o assistente virtual da clínica. Vou ajudar você por aqui e, se precisar, chamo uma pessoa da equipe.',
+  'Sou o assistente virtual. Chamo uma pessoa da equipa quando quiser.',
+])('turno: primeira resposta com a apresentação "%s"', (apresentacao) => {
+  it('responde e a conversa continua com a IA', async () => {
+    const t = setup({
+      scripts: [say('Rua das Flores 12.')],
+      gate: { disclosure: { text: apresentacao, isFirstOutbound: true } },
+    })
+    await t.run()
+    expect(t.deps.queueReply.mock.calls[0]?.[1]).toContain(apresentacao)
+    expect(t.deps.requestHandoff).not.toHaveBeenCalled()
+    expect(t.finished()).toMatchObject({ status: 'replied' })
+  })
+})
+
+describe('oferta condicional de pessoa', () => {
+  it('a repetição do job não passa a conversa por causa da apresentação de fábrica', async () => {
+    const t = setup({
+      context: {
+        answered: true,
+        agentReplies: [
+          {
+            text: 'Vou ajudá-lo por aqui e, se precisar, chamo um elemento da equipa.\n\nRua das Flores 12.',
+            at: ago(1),
+          },
+        ],
+      },
+    })
+    await t.handler.run({
+      id: 7,
+      organizationId: 'org-a',
+      payload: {
+        conversationId: CONTEXT.conversationId,
+        triggerMessageId: 'a0000000-0000-4000-8000-000000000002',
+      },
+      attempts: 2,
+      createdAt: ago(60),
+    })
+    expect(t.deps.requestHandoff).not.toHaveBeenCalled()
+  })
+})
