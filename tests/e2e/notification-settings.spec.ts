@@ -6,6 +6,8 @@ import { db } from './helpers/db'
 import { createTempMember, removeTempMember, type TempMember } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
+// Política de som de um navegador de verdade: sem gesto na página, o áudio fica suspenso.
+test.use({ launchOptions: { args: ['--autoplay-policy=document-user-activation-required'] } })
 
 const RUN = randomUUID().slice(0, 8)
 const clinic = (name: string, role = 'admin'): TempMember => ({
@@ -105,6 +107,36 @@ test('"Neste aparelho": a escolha vale para esta pessoa e esta clínica e volta 
   const after = await box.getAttribute('aria-checked')
   await page.reload()
   await expect(page.getByTestId('pref-handoff-screen')).toHaveAttribute('aria-checked', after ?? '')
+})
+
+test('som mudo em produção: sem gesto o áudio está bloqueado; o 1.º clique libera e o aviso chega com o som liberado', async ({
+  page,
+}) => {
+  await login(page, A)
+  await page.goto(PATH)
+  await page.waitForLoadState('networkidle')
+  const state = page.getByTestId('audio-state')
+  await expect(state).toHaveAttribute('data-state', 'suspended')
+
+  // A mensagem chega SEM gesto: o aviso aparece, o som é tentado de verdade e o navegador o recusa.
+  await page.waitForTimeout(2500)
+  const arrive = (phone: string, name: string) =>
+    db(
+      `select conversation_id from public.ingest_inbound_message(
+         $1, 'phone', $2, $3, $4, 'Bom dia', 'none', null, now(), false)`,
+      [CHANNEL_A, phone, name, randomUUID()],
+    )
+  const toast = (name: string) => page.locator('[data-sonner-toast]').filter({ hasText: name })
+  await arrive('+351910077002', 'Pessoa sem gesto')
+  await expect(toast('Pessoa sem gesto')).toBeVisible({ timeout: 30_000 })
+  await expect(state).toHaveAttribute('data-state', 'suspended')
+
+  // Qualquer clique na casca libera, sem apertar "Ouvir"; a mensagem seguinte chega com o som liberado.
+  await page.getByRole('heading', { level: 1 }).click()
+  await expect(state).toHaveAttribute('data-state', 'running')
+  await arrive('+351910077003', 'Pessoa com gesto')
+  await expect(toast('Pessoa com gesto')).toBeVisible({ timeout: 30_000 })
+  await expect(state).toHaveAttribute('data-state', 'running')
 })
 
 test('"Da clínica": "Nome e texto" pede confirmação; cancelar não grava, confirmar grava e a rota do aviso devolve', async ({

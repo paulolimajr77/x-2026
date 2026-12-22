@@ -5935,6 +5935,16 @@
         "help": "Desliga só aqui o aviso do navegador, sem tirar a permissão. Exemplo: desligue num computador compartilhado. Padrão: ligado quando há permissão."
       }
     },
+    "audio": {
+      "title": "Som neste aparelho",
+      "help": "O navegador só deixa o app tocar som depois que você clica, toca ou digita na página aberta. Sem isso o aviso aparece mudo. Exemplo: você abre o app e deixa a aba parada; a primeira mensagem chega sem som. Um clique em qualquer lugar libera.",
+      "states": {
+        "running": "Liberado: os avisos podem tocar.",
+        "suspended": "Bloqueado pelo navegador até você clicar ou digitar nesta página. Clique em «Ouvir» (ou em qualquer lugar) para liberar.",
+        "unsupported": "Este navegador não toca os sons do app. Os avisos continuam na tela."
+      },
+      "play": "Ouvir"
+    },
     "push": {
       "label": "Aviso com o app fechado (push)",
       "soon": "Em breve",

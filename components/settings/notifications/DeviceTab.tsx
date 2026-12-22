@@ -20,6 +20,7 @@ import {
   type PrefChannel,
 } from '@/lib/notifications/prefs'
 import type { NotifyKind } from '@/lib/notifications/kinds'
+import { audioState, playSound, subscribeAudio, unlockAudio } from '@/lib/notifications/sounds'
 
 /** O texto guardado, como valor estável para o React (o objeto lido muda a cada leitura). */
 function usePrefsRaw(userId: string, orgId: string): string | null {
@@ -42,6 +43,40 @@ function usePrefsRaw(userId: string, orgId: string): string | null {
       }
     },
     () => null,
+  )
+}
+
+function AudioCard() {
+  const t = useTranslations('noticeSettings')
+  const state = useSyncExternalStore(subscribeAudio, audioState, () => 'suspended' as const)
+  const listen = () => {
+    void unlockAudio().then(() => playSound('message'))
+  }
+  return (
+    <Card className="max-w-3xl min-w-0" data-testid="audio-card">
+      <CardContent className="flex flex-col gap-3">
+        <div className="flex items-center gap-1.5">
+          <h2 className="text-base font-semibold text-ink">{t('audio.title')}</h2>
+          <HelpTip label={t('audio.title')}>{t('audio.help')}</HelpTip>
+        </div>
+        {state === 'suspended' ? (
+          <Alert variant="warn" data-testid="audio-state" data-state={state}>
+            {t(`audio.states.${state}`)}
+          </Alert>
+        ) : (
+          <p data-testid="audio-state" data-state={state} className="text-sm">
+            {t(`audio.states.${state}`)}
+          </p>
+        )}
+        {state !== 'unsupported' ? (
+          <div>
+            <Button type="button" variant="outline" data-testid="audio-play" onClick={listen}>
+              {t('audio.play')}
+            </Button>
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
   )
 }
 
@@ -107,6 +142,7 @@ export function DeviceTab({ userId }: { userId: string }) {
     <div className="flex flex-col gap-4">
       <p className="max-w-3xl text-muted-foreground">{t('deviceIntro')}</p>
       <PermissionCard />
+      <AudioCard />
       <Card className="max-w-3xl min-w-0" data-testid="device-prefs">
         <CardContent className="flex flex-col gap-1">
           <div
