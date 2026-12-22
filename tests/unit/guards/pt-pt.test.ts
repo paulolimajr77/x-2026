@@ -14,7 +14,11 @@ import {
 } from '@/lib/agent/guards/assunto-comercial'
 import { detectHealthData } from '@/lib/agent/guards/dado-de-saude'
 import { deveAbrirCasoDoFailsafe } from '@/lib/agent/guards/failsafe-do-caso'
-import { horarioDaAgendaGate } from '@/lib/agent/guards/gates-de-conteudo'
+import {
+  casePromiseGate,
+  horarioDaAgendaGate,
+  prometeuHumano,
+} from '@/lib/agent/guards/gates-de-conteudo'
 import { detectHumanHandoffRequest } from '@/lib/agent/guards/human-handoff'
 import { detectHumanPromise } from '@/lib/agent/guards/human-promise'
 import { ehMenuNumerado } from '@/lib/agent/guards/interlocutor-automatico'
@@ -375,4 +379,26 @@ describe('achados da 2.ª revisão', () => {
   ])('pedido com queixa do robô continua pedido: %s', (t) =>
     expect(detectHumanHandoffRequest(t)).toBe(true),
   )
+})
+
+describe('oferta condicional: só o "se precisar, chamo…" é oferta', () => {
+  it.each([
+    'Se precisar remarcar, vou passar a um colega.',
+    'Se precisar, chamo um colega, mas já vou passar a conversa a uma pessoa.',
+    'Se for preciso, vou encaminhar o seu pedido para a receção.',
+  ])('continua promessa: %s', (t) => expect(prometeuHumano(t)).toBe(true))
+
+  it.each([
+    'Vou ajudá-lo por aqui e, se precisar, chamo um elemento da equipa.',
+    'Vou ajudar você por aqui e, se precisar, chamo uma pessoa da equipe.',
+  ])('a apresentação de fábrica não é: %s', (t) => expect(prometeuHumano(t)).toBe(false))
+})
+
+describe('trava do retorno: a oferta não serve de passagem', () => {
+  it('"se precisar, chamo um colega" com promessa de voltar é vetada', () => {
+    const r = casePromiseGate.evaluate({
+      body: 'Se precisar, chamo um colega. Volto a falar amanhã.',
+    } as unknown as GateContext)
+    expect(r.pass).toBe(false)
+  })
 })

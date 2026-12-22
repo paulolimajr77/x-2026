@@ -27,7 +27,8 @@ export function prometeuHumano(body: string): boolean {
 }
 
 /** "Se precisar, chamo uma pessoa" (a apresentação obrigatória) é oferta, não passagem feita. */
-const OFERTA_CONDICIONAL = /(?<!\p{L})se (?:precisar|for preciso|for necess[áa]rio)[^.!?\n]*/giu
+const OFERTA_CONDICIONAL =
+  /(?<!\p{L})se (?:precisar|for preciso|for necess[áa]rio),? (?:eu )?chamo [^.!?,;:\n–—]*/giu
 
 /**
  * Promessa de retorno do PRÓPRIO assistente ("retomamos daqui a 2 h", "te retorno amanhã"). Quem
@@ -37,7 +38,7 @@ const OFERTA_CONDICIONAL = /(?<!\p{L})se (?:precisar|for preciso|for necess[áa]
 export const casePromiseGate: Gate = {
   name: 'case_promise',
   evaluate: (ctx) => {
-    if (detectHumanPromise(ctx.body) || !detectarPromessaDeRetornoDoAssistente(ctx.body)) {
+    if (prometeuHumano(ctx.body) || !detectarPromessaDeRetornoDoAssistente(ctx.body)) {
       return { pass: true }
     }
     return {
