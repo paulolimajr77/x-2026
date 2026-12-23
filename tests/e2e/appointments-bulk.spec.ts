@@ -156,7 +156,7 @@ test.beforeAll(async () => {
   await addTempPerson(RECEPTION)
   await db(
     `insert into public.business_hours (organization_id, weekday, is_open, opens_at, closes_at)
-     select $1, d, d <= 5, case when d <= 5 then '08:00'::time end, case when d <= 5 then '19:00'::time end
+     select $1, d, true, '08:00'::time, '19:00'::time
        from generate_series(1, 7) d
      on conflict (organization_id, weekday) do update
        set is_open = excluded.is_open, opens_at = excluded.opens_at, closes_at = excluded.closes_at`,
