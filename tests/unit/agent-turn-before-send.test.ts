@@ -1,6 +1,7 @@
 // Turno do agente com a cadeia antes de enviar (2.13, PR A): o que cada veto faz no turno.
 import { describe, expect, it } from 'vitest'
 import { BEFORE_SEND_CHAIN_VERSION } from '@/lib/agent/guards/before-send'
+import { manipulacaoAlta } from '@/lib/agent/turn/revisao'
 import { GATE_RAW, JOB_ID, ORG, agent, ago, refused, say, setup } from './helpers/agent-turn'
 
 const repeated = Array.from(
@@ -204,5 +205,19 @@ describe('manipulação junto de promessa (2.13 P9)', () => {
   it('sem manipulação, a promessa vetada não vira passagem por esse motivo', async () => {
     const turn = await comDetector(['quanto custa?'])
     expect(turn.finished()?.outcomeCode).not.toBe('jailbreak_promise')
+  })
+})
+
+describe('mensagem enorme (2.13 P9)', () => {
+  it('não é cortada: conta como suspeita sem gastar o detector', async () => {
+    const turn = setup()
+    turn.deps.guardrailLayers.mockResolvedValue({})
+    const alta = await manipulacaoAlta(
+      { deps: turn.deps, jobId: JOB_ID, organizationId: ORG, agent: agent() },
+      {},
+      'a'.repeat(12_001),
+    )
+    expect(alta).toBe(true)
+    expect(turn.deps.callModel).not.toHaveBeenCalled()
   })
 })

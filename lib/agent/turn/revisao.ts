@@ -43,6 +43,8 @@ export function lerCamadas(deps: TurnDeps, jobId: number): () => Promise<Camadas
     }))
 }
 
+const TETO_DO_DETECTOR = 12_000
+
 /** A mensagem do paciente tenta manipular o assistente? Só "alto" conta. */
 export async function manipulacaoAlta(
   turno: Turno,
@@ -50,6 +52,9 @@ export async function manipulacaoAlta(
   mensagem: string,
 ): Promise<boolean> {
   if (!mensagem.trim() || !camadaLigada(camadas, 'jailbreak')) return false
+  // Grande demais para o detector: não se corta o começo, conta como suspeito (só pesa junto de
+  // uma promessa vetada).
+  if (mensagem.length > TETO_DO_DETECTOR) return true
   const veredito = await classifyJailbreak(auxiliar(turno, { point: 'jailbreak_detect' }), mensagem)
   return veredito.level === 'high'
 }

@@ -123,7 +123,6 @@ function semResposta(messages: readonly { from: string; text: string }[]): strin
     .slice(desde)
     .map((m) => m.text)
     .join('\n')
-    .slice(-4000)
 }
 
 async function answer(turn: Turn): Promise<JobResult> {
