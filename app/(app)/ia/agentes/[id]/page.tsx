@@ -20,21 +20,27 @@ export default async function AgentDetailPage({ params }: { params: Promise<{ id
   if (!grants.has('ai_channels.agents_view') || !moduleOn) notFound()
 
   const db = await createSupabaseServerClient()
-  const [agent, isAdmin, credentials, catalog, materials, disclosure, promise] = await Promise.all([
-    readAgent(db, org.id, id),
-    isClinicAdmin(db, org.id),
-    db.rpc('ai_selectable_credentials', { p_org: org.id }),
-    db.rpc('ai_catalog_list'),
-    readKnowledge(db, org, false),
-    db.rpc('disclosure_text', { p_org: org.id }),
-    db.rpc('promise_limits', { p_org: org.id }),
-  ])
+  const [agent, isAdmin, credentials, catalog, materials, disclosure, promise, layers, points] =
+    await Promise.all([
+      readAgent(db, org.id, id),
+      isClinicAdmin(db, org.id),
+      db.rpc('ai_selectable_credentials', { p_org: org.id }),
+      db.rpc('ai_catalog_list'),
+      readKnowledge(db, org, false),
+      db.rpc('disclosure_text', { p_org: org.id }),
+      db.rpc('promise_limits', { p_org: org.id }),
+      db.from('org_guardrail_layers').select('layer, enabled').eq('organization_id', org.id),
+      db.rpc('ai_point_overview', { p_org: org.id }),
+    ])
   if (!agent) notFound()
   if (disclosure.error) {
     throw new Error(`Agente: falha ao ler a apresentação: ${disclosure.error.message}`)
   }
   if (promise.error) {
     throw new Error(`Agente: falha ao ler os limites de preço: ${promise.error.message}`)
+  }
+  if (layers.error || points.error) {
+    throw new Error(`Agente: falha ao ler as camadas: ${(layers.error ?? points.error)?.message}`)
   }
   if (credentials.error || catalog.error) {
     throw new Error(
@@ -63,6 +69,11 @@ export default async function AgentDetailPage({ params }: { params: Promise<{ id
           disclosureText={disclosure.data ?? ''}
           promiseLimits={promiseLimitsOf(promise.data)}
           currency={org.currency}
+          guardrails={{
+            layers: Object.fromEntries(layers.data.map((row) => [row.layer, row.enabled])),
+            // Há alguma fonte de IA para o juiz desta camada (incluída ou chave própria).
+            aiReady: points.data.some((row) => row.point === 'promise_semantic' && row.source),
+          }}
           sources={materials.rows
             .filter((m) => m.status === 'ready')
             .map((m) => ({ id: m.id, name: m.name }))}

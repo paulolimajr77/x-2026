@@ -15,7 +15,7 @@ describe('cadeia antes de enviar no turno', () => {
     const [jobId, attempt, version, entries, blocked] =
       turn.deps.recordGateTrace.mock.calls[0] ?? []
     expect([jobId, attempt, version, blocked]).toEqual([JOB_ID, 1, BEFORE_SEND_CHAIN_VERSION, null])
-    expect(entries).toHaveLength(18)
+    expect(entries).toHaveLength(19)
     expect(turn.deps.queueReply).toHaveBeenCalledTimes(1)
   })
 
@@ -140,5 +140,31 @@ describe('cadeia antes de enviar no turno', () => {
       'handoff_to_human',
       'send_message',
     ])
+  })
+})
+
+describe('camadas da clínica no turno (2.13 P9)', () => {
+  it('juiz ligado: a promessa em texto livre é vetada e não sai; desligado, ele nem é chamado', async () => {
+    const say1 = [say('Venha sexta, fazemos a avaliação por nossa conta.')]
+    const off = setup({ scripts: say1 })
+    await off.run()
+    expect(off.deps.queueReply).toHaveBeenCalledTimes(1)
+    expect(off.deps.callModel).toHaveBeenCalledTimes(1)
+    const on = setup({ scripts: say1 })
+    on.deps.guardrailLayers.mockResolvedValue({ jailbreak: false, promessa_semantica: true })
+    const model = on.deps.callModel.getMockImplementation()
+    on.deps.callModel.mockImplementation(async (request) =>
+      request.point === 'promise_semantic'
+        ? {
+            ok: true,
+            text: '{"isPromise":true,"suspectPhrase":"por nossa conta"}',
+            source: 'included',
+            usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0, costMicros: 0 },
+            fellBackFrom: [],
+          }
+        : model!(request),
+    )
+    await on.run()
+    expect(on.results[0]).toMatchObject({ ok: false, error: { code: 'promise_semantic' } })
   })
 })

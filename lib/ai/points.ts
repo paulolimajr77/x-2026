@@ -57,6 +57,8 @@ export const POINTS: Record<AiPoint, Point> = {
   agent_preview: point('attend'),
   followup_turn: point('attend'),
   conversation_classify: point('understand'),
+  promise_semantic: point('understand'),
+  jailbreak_detect: point('understand'),
   memory_summarize: point('understand'),
   kb_index: point('memory', 'ai_agent', 'embedding'),
   kb_search: point('memory', 'ai_agent', 'embedding'),

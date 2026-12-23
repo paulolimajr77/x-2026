@@ -147,6 +147,26 @@ export function SimpleEditor({
               />
             </div>
           </Field>
+          {values.useKnowledge ? (
+            <Field orientation="horizontal" className="justify-between border-t pt-4">
+              <div className="flex min-w-0 flex-wrap items-center gap-1">
+                <FieldLabel htmlFor={`${FORM}-knowledge-required`}>
+                  {t('requireKnowledge')}
+                </FieldLabel>
+                <Help
+                  label={t('requireKnowledge')}
+                  text={t('requireKnowledgeHelp')}
+                  soon={semEfeito('knowledge_required')}
+                />
+              </div>
+              <Switch
+                id={`${FORM}-knowledge-required`}
+                checked={values.knowledgeRequired}
+                disabled={locked || semEfeito('knowledge_required')}
+                onCheckedChange={(on) => set({ knowledgeRequired: on })}
+              />
+            </Field>
+          ) : null}
         </Card>
       </div>
       {canEdit ? (

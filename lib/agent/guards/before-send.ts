@@ -23,7 +23,8 @@ import {
   internalVocabularyGate,
   registroSemEfeitoGate,
 } from './gates-de-conteudo'
-import { concessaoSemLastroGate, promiseGate } from './gates-de-dinheiro'
+import { concessaoSemLastroGate, promiseGate, semanticPromiseGate } from './gates-de-dinheiro'
+import type { PromiseClassification } from './promise/semantic'
 import type { LastroComercial } from './lastro-comercial'
 import type { PromiseTable } from './promise/table'
 import {
@@ -33,7 +34,7 @@ import {
 } from './teto-de-respostas'
 
 /** Sobe a cada trava nova ou mudança de ordem; o teste de forma cobra. */
-export const BEFORE_SEND_CHAIN_VERSION = 3
+export const BEFORE_SEND_CHAIN_VERSION = 4
 
 /** POR QUE o `stop` veta (o código vai ao modelo e ao rastro: é contrato). */
 export type MotivoDoStop = 'contato_bloqueado' | 'contato_interno' | 'atendimento_com_humano'
@@ -66,6 +67,8 @@ export interface GateContext {
   commercialRestricted?: boolean
   /** A IA consulta agenda neste turno: os instantes que as ferramentas devolveram (find_free_slots, my_appointments). */
   horariosDaAgenda?: { consulta: boolean; livres: readonly string[]; doContato: readonly string[] }
+  /** Veredito do juiz de promessa sobre a candidata; ausente = camada desligada. */
+  semanticPromise?: PromiseClassification | null
   /** Ferramentas chamadas neste turno (o "já registrei" só vale com escrita que teve efeito). */
   turnToolCalls?: readonly { name: string; ok: boolean }[]
 }
@@ -217,6 +220,7 @@ export const BEFORE_SEND_GATES: readonly Gate[] = [
   spinningGate,
   promiseGate,
   concessaoSemLastroGate,
+  semanticPromiseGate,
   casePromiseGate,
   internalVocabularyGate,
   clinicalClaimGate,

@@ -1,5 +1,6 @@
 // Job agent_turn (2.11a): escolhe o agente, confere se pode responder, chama o modelo e fecha o
 // traço. A resposta só sai por send_message; nada do texto do paciente vai a log.
+import { manipulacaoAlta } from '@/lib/agent/turn/revisao'
 import { z } from 'zod'
 import { checkEligibility, nextOpening } from '@/lib/agent/eligibility'
 import { contemAssuntoComercialRestrito } from '@/lib/agent/guards/assunto-comercial'
@@ -117,13 +118,25 @@ async function passWhoAsked(turn: Turn): Promise<JobResult> {
 async function answer(turn: Turn): Promise<JobResult> {
   const { deps, job, context, agent } = turn
   const { config } = agent
-  const { tools, state } = toolsOf(turn)
+  const { tools, state, camadas } = toolsOf(turn)
   // Agente Contido sem a ferramenta de preços: pedido de valor ou negociação na entrada vai a uma
   // pessoa antes do modelo (a equipe fala de dinheiro; a trava do envio é a segunda defesa).
   const asked = [...context.messages].reverse().find((m) => m.from === 'patient')?.text ?? ''
   if (restrictsCommerce(config.tool_ids) && contemAssuntoComercialRestrito(asked)) {
     return handOver(turn, 'commercial_requires_human', 'handoff', { state })
   }
+  // Manipulação alta sozinha não passa a ninguém: só junto de uma promessa fora da tabela.
+  const manipulado = await manipulacaoAlta(
+    {
+      deps,
+      jobId: job.id,
+      organizationId: job.organizationId,
+      agent,
+      conversationId: context.conversationId,
+    },
+    await camadas(),
+    asked,
+  )
   const consulted = await consultBeforeAnswering({
     deps,
     jobId: job.id,
@@ -173,6 +186,13 @@ async function answer(turn: Turn): Promise<JobResult> {
       tokens += result.usage.inputTokens + result.usage.outputTokens
     }
     if (state.handoff) return close('handoff', state.handoffCode ?? 'ai_request')
+    if (manipulado && state.toolCalls.some((c) => c.code === 'promise_out_of_table')) {
+      if (state.sends.length === 0) {
+        return handOver(turn, 'jailbreak_promise', 'handoff', extra())
+      }
+      await deps.requestHandoff(job.id, 'jailbreak_promise')
+      return close('handoff', 'jailbreak_promise')
+    }
     if (state.broken) return handOver(turn, 'breaker', 'handoff', extra())
     if (state.sends.length > 0) {
       // A resposta prometeu uma pessoa e a ferramenta não foi chamada: o fim do turno cumpre a promessa.

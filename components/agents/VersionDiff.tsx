@@ -44,6 +44,17 @@ export function VersionDiff({
           ),
         }
       : null,
+    from.knowledgeRequired !== to.knowledgeRequired
+      ? {
+          label: tEditor('requireKnowledge'),
+          body: (
+            <p>
+              {tEditor(`requiredState.${from.knowledgeRequired ? 'on' : 'off'}`)} →{' '}
+              <strong>{tEditor(`requiredState.${to.knowledgeRequired ? 'on' : 'off'}`)}</strong>
+            </p>
+          ),
+        }
+      : null,
     lines.length > 0 ? { label: tEditor('instructions'), body: <Lines lines={lines} /> } : null,
     links.added.length + links.removed.length > 0
       ? {

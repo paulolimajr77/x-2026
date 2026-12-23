@@ -184,6 +184,7 @@ export async function saveAgentDraft(
         model: draft.model?.model ?? null,
         knowledge_scope: draft.knowledgeScope,
         knowledge_source_ids: draft.knowledgeSourceIds,
+        knowledge_required: draft.knowledgeRequired,
         tool_ids: draft.toolIds,
         trigger_config: draft.triggerConfig,
         ...draft.settings,
@@ -257,6 +258,27 @@ export async function setPromiseLimits(
       p_org: orgId,
       p_max_discount_percent: data.percent,
       p_min_price_cents: data.minCents ?? undefined,
+    })
+    return finish(error, orgId)
+  })
+}
+
+/** Liga ou desliga uma camada de segurança da clínica (2.13): só o administrador que publica. */
+export async function setGuardrailLayer(renderedOrgId: string, layer: string, enabled: boolean) {
+  const input = z
+    .object({
+      layer: z.enum(
+        ['jailbreak', 'promessa_semantica', 'estilo:sem_travessao_longo'],
+        'invalidKey',
+      ),
+      enabled: z.boolean('generic'),
+    })
+    .safeParse({ layer, enabled })
+  return asClinic(renderedOrgId, 'ai_channels.agents_publish', input, async (data, db, orgId) => {
+    const { error } = await db.rpc('set_guardrail_layer', {
+      p_org: orgId,
+      p_layer: data.layer,
+      p_enabled: data.enabled,
     })
     return finish(error, orgId)
   })

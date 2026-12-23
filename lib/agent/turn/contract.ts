@@ -256,5 +256,13 @@ export type TurnDeps = {
   /** lib/ai/call.ts › callModel, já com o banco do worker. */
   callModel(request: CallRequest): Promise<CallResult>
   turnKnowledge: TurnKnowledge
+  /** O que a clínica ligou ou desligou nas camadas de segurança (2.13). */
+  guardrailLayers(jobId: number): Promise<Record<string, boolean>>
+  /** Busca por texto no material, para a revisão da resposta; `sourceIds` nulo = todos. */
+  knowledgeEvidence(
+    jobId: number,
+    sourceIds: string[] | null,
+    query: string,
+  ): Promise<{ material: string; text: string }[]>
   now(): Date
 }

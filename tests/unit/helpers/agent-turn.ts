@@ -266,6 +266,8 @@ export function setup(over: Setup = {}) {
       await script?.(use, request)
       return over.result ?? ANSWER
     }),
+    guardrailLayers: vi.fn<TurnDeps['guardrailLayers']>(async () => ({ jailbreak: false })),
+    knowledgeEvidence: vi.fn<TurnDeps['knowledgeEvidence']>(async () => []),
     turnKnowledge: {
       search: vi.fn<TurnDeps['turnKnowledge']['search']>(async () => {
         if (over.search instanceof Error) throw over.search
