@@ -2694,7 +2694,7 @@
         "professional_off": "{name} não atende neste dia e horário.",
         "professional_busy": "O profissional já tem marcação nesse horário.",
         "blocked": "O profissional tem a agenda bloqueada nesse horário. Escolha outro horário ou tire o bloqueio na agenda.",
-        "hours_unset": "A clínica não tem horário de funcionamento cadastrado."
+        "hours_unset": "A clínica não tem horário de funcionamento definido."
       },
       "submit": "Marcar",
       "submitAnyway": "Marcar mesmo assim",
@@ -3589,7 +3589,7 @@
         "professional_off": "{name} não atende neste dia e horário.",
         "professional_busy": "O profissional já tem marcação nesse horário.",
         "blocked": "O profissional tem a agenda bloqueada nesse horário. Escolha outro horário ou tire o bloqueio na agenda.",
-        "hours_unset": "A clínica não tem horário de funcionamento cadastrado."
+        "hours_unset": "A clínica não tem horário de funcionamento definido."
       },
       "issuesNote": "Feriado e profissional ocupado não impedem a venda. Bloqueio, dia fechado e fora do horário impedem: troque a data ou a hora.",
       "payment": "Pagamento",
