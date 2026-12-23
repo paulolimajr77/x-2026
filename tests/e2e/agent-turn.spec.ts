@@ -59,6 +59,7 @@ test.beforeAll(async () => {
      values ($1, 'ai_agent', true)`,
     [MEMBER.orgId],
   )
+  await db(`update public.organizations set locale = 'pt-PT' where id = $1`, [MEMBER.orgId])
   // IA incluída (openai/modelo-a) com preço: cada resposta do modelo falso custa centavos.
   await db(
     `insert into app.org_platform_ai_credentials
@@ -193,6 +194,57 @@ test('duas bolhas seguidas do paciente viram um turno só', async () => {
     conversation,
   ])
   expect(traces).toHaveLength(1)
+})
+
+const conversationState = async (conversation: string) =>
+  (
+    await db<{ handoff_at: string | null; handoff_reason: string | null }>(
+      `select handoff_at, handoff_reason from public.conversations where id = $1`,
+      [conversation],
+    )
+  )[0]!
+
+const traceOf = (conversation: string) =>
+  db<{ status: string; outcome_code: string | null; steps: number; cost_micros: string | null }>(
+    `select status, outcome_code, steps, cost_micros from app.agent_turn_traces
+      where conversation_id = $1`,
+    [conversation],
+  )
+
+test('"Quero falar com uma pessoa": um aviso, passa sem chamar o modelo e a IA fica quieta', async () => {
+  test.setTimeout(120_000)
+  const phone = '+351910055104'
+  const conversation = await receive(phone, `${RUN}-h1`, 'Quero falar com uma pessoa')
+  await expect
+    .poll(async () => (await conversationState(conversation)).handoff_at, { timeout: 90_000 })
+    .not.toBeNull()
+  expect((await conversationState(conversation)).handoff_reason).toBe('patient_request')
+  const [trace] = await traceOf(conversation)
+  expect(trace).toMatchObject({ status: 'handoff', steps: 0, cost_micros: null })
+  // A conversa passada não responde de novo.
+  await receive(phone, `${RUN}-h2`, 'Quero falar com uma pessoa')
+  await new Promise((resolve) => setTimeout(resolve, 8_000))
+  const sent = await agentMessages(conversation)
+  expect(sent).toHaveLength(1)
+  expect(sent[0]!.message_text).toContain('uma pessoa da equipa')
+})
+
+test('promessa de pessoa sem a ferramenta: o fim do turno passa a conversa', async () => {
+  test.setTimeout(120_000)
+  const conversation = await receive('+351910055105', `${RUN}-p1`, 'confirmem lá a hora, por favor')
+  await expect
+    .poll(async () => (await conversationState(conversation)).handoff_at, { timeout: 90_000 })
+    .not.toBeNull()
+  expect((await conversationState(conversation)).handoff_reason).toBe('promised_handoff')
+})
+
+test('resposta comum com envio final: uma chamada só ao modelo', async () => {
+  test.setTimeout(120_000)
+  const conversation = await receive('+351910055106', `${RUN}-f1`, 'Bom dia')
+  await expect
+    .poll(async () => (await traceOf(conversation))[0]?.status, { timeout: 90_000 })
+    .toBe('replied')
+  expect((await traceOf(conversation))[0]!.steps).toBe(1)
 })
 
 test('fora do horário: aviso uma vez, nenhuma resposta e o turno fica adiado', async () => {

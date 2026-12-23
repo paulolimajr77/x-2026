@@ -33,7 +33,7 @@ import {
 } from './teto-de-respostas'
 
 /** Sobe a cada trava nova ou mudança de ordem; o teste de forma cobra. */
-export const BEFORE_SEND_CHAIN_VERSION = 2
+export const BEFORE_SEND_CHAIN_VERSION = 3
 
 /** POR QUE o `stop` veta (o código vai ao modelo e ao rastro: é contrato). */
 export type MotivoDoStop = 'contato_bloqueado' | 'contato_interno' | 'atendimento_com_humano'
@@ -60,6 +60,8 @@ export interface GateContext {
   promise?: { table: PromiseTable; moeda?: string }
   /** Quem escreveu cada valor primeiro (clínica ou paciente), para a condição sem lastro. */
   lastroComercial?: LastroComercial
+  /** Aviso de fábrica do motor (passagem a uma pessoa): é igual para todos, a repetição não vale. */
+  factoryNotice?: boolean
   /** Agente Contido, sem preços: valor e negociação são da equipe. */
   commercialRestricted?: boolean
   /** A IA consulta agenda neste turno: os instantes que as ferramentas devolveram (find_free_slots, my_appointments). */
@@ -174,15 +176,17 @@ export const messagingWindowGate: Gate = {
 const spinningGate: Gate = {
   name: 'spinning',
   evaluate: (ctx) =>
-    isRepeated(ctx.body, [...ctx.channelTexts], ctx.protection)
-      ? {
-          pass: false,
-          code: 'spinning',
-          reason:
-            'esta mensagem é igual (ou quase) a outras que este número já enviou; varie o texto ' +
-            'com as palavras desta conversa, sem repetir o molde.',
-        }
-      : { pass: true },
+    ctx.factoryNotice === true
+      ? { pass: true, skipped: 'not_applicable' }
+      : isRepeated(ctx.body, [...ctx.channelTexts], ctx.protection)
+        ? {
+            pass: false,
+            code: 'spinning',
+            reason:
+              'esta mensagem é igual (ou quase) a outras que este número já enviou; varie o texto ' +
+              'com as palavras desta conversa, sem repetir o molde.',
+          }
+        : { pass: true },
 }
 
 /** Gate último: a 1.ª mensagem a um contato se apresenta como assistente virtual. */

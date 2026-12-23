@@ -3,6 +3,24 @@
 // DD/MM; o horário de funcionamento ("abrimos de segunda a sexta, das 8h às 18h") passa.
 const sem = (t: string): string => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
+const MINUTOS: Record<string, string> = { meia: '30', quinze: '15', 'um quarto': '15' }
+
+/**
+ * "às 15 e meia" → "às 15h30"; "às 3 da tarde" → "às 15h": a trava confere o instante. Minutos e
+ * período juntos ("3 e meia da tarde" → 15h30). Sem período, 1 a 5 é de tarde (clínica).
+ */
+export function horasEmNumero(texto: string): string {
+  return texto.replace(
+    /(?<!\p{L})([àa]s)\s+(\d{1,2})(?:\s+e\s+(meia|um quarto|quinze|[0-5]\d)(?![\p{L}\d]))?(?=(\s+d[ae]\s+(?:tarde|noite|manh[ãa])(?!\p{L}))?)/giu,
+    (tudo, as: string, h: string, min?: string, periodo?: string) => {
+      const n = Number(h)
+      if (!periodo && !min) return tudo
+      const tarde = periodo ? !/manh/i.test(periodo) && n < 12 : n >= 1 && n <= 5
+      return `${as} ${tarde ? n + 12 : n}h${min ? (MINUTOS[min.toLowerCase()] ?? min) : ''}`
+    },
+  )
+}
+
 const DIA =
   /\b(?:(?:seg|ter|qua|qui|sex|sab|dom)\.|\d{1,2}\s+de\s+(?:jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\b)|\b(?:amanha|hoje|depois\s+de\s+amanha|(?:segunda|terca|quarta|quinta|sexta)(?:-?\s*feira)?|sabado|domingo|dia\s+\d{1,2}|\d{1,2}\s+de\s+(?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)|\d{4}-\d{2}-\d{2})\b/
 const HORA_DO_RELOGIO = /\b\d{1,2}(?:h(?:\d{2})?|:\d{2})(?![\d/])|\b\d{1,2}\s+horas\b/
