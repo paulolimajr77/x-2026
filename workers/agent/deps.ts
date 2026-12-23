@@ -239,6 +239,7 @@ export function createWorkerDeps(): SendMessageDeps &
       return check(await client.rpc('agent_clinic_info', { p_job_id: jobId })) as ClinicInfo
     },
 
+    // A RPC devolve jsonb (camada → ligada), que o gerador de tipos só conhece como Json.
     guardrailLayers: async (jobId) =>
       check(await client.rpc('agent_turn_guardrails', { p_job_id: jobId })) as Record<
         string,
@@ -249,6 +250,7 @@ export function createWorkerDeps(): SendMessageDeps &
         check(
           await client.rpc('agent_knowledge_evidence', {
             p_job_id: jobId,
+            // Nulo = todos os materiais; o tipo gerado não aceita nulo no parâmetro.
             p_source_ids: sourceIds as string[],
             p_query: query,
           }),

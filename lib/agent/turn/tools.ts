@@ -18,7 +18,7 @@ import { formatMoney, type Currency } from '@/lib/money'
 import { semConteudoVisivel } from './conteudo-visivel'
 import type { AgentCandidate, Citation, TurnDeps } from './contract'
 import { formatarParaWhatsApp } from './formato-whatsapp'
-import { addCitations, knowledgeTools } from './knowledge'
+import { citeInto, knowledgeTools } from './knowledge'
 import { criarTravaDeDuplicata } from './near-dup'
 import { criarRevisaoDaResposta, lerCamadas } from './revisao'
 import { agendaTools } from './agenda-tools'
@@ -64,6 +64,8 @@ export type TurnState = {
   attempts: number
   /** O que a busca e a leitura de materiais devolveram ao modelo neste turno. */
   citations: Citation[]
+  /** Os mesmos trechos sem corte, para o juiz e a trava de preço. */
+  evidence: Citation[]
   /** Veto irrevogável da cadeia antes de enviar (opt-out, teto, robô do outro lado): o turno cala. */
   vetoStop: string | null
   /** Motivo da passagem a uma pessoa pedida pelo motor (o mesmo veto duas vezes); nulo = pedida pelo modelo. */
@@ -118,6 +120,7 @@ export function turnTools(input: {
   deps: TurnDeps
   jobId: number
   organizationId: string
+  conversationId: string
   agent: AgentCandidate
   locale: string
   /** Textos já enviados há pouco: repetição quase igual é recusada. */
@@ -139,6 +142,7 @@ export function turnTools(input: {
     broken: false,
     attempts: 0,
     citations: [],
+    evidence: [],
     vetoStop: null,
     handoffCode: null,
     humanPromised: false,
@@ -152,8 +156,14 @@ export function turnTools(input: {
   let chain: Promise<unknown> = Promise.resolve()
   const camadas = lerCamadas(deps, jobId)
   const revisao = criarRevisaoDaResposta(
-    { deps, jobId, agent, organizationId: input.organizationId },
-    state.citations,
+    {
+      deps,
+      jobId,
+      agent,
+      organizationId: input.organizationId,
+      conversationId: input.conversationId,
+    },
+    state.evidence,
   )
   const run = (name: string, action: () => Promise<Outcome>) => {
     const next = chain.then(async () => {
@@ -375,7 +385,7 @@ export function turnTools(input: {
       agent,
       locale: input.locale,
       run,
-      cite: (found) => addCitations(state.citations, found),
+      cite: (found) => citeInto(state, found),
     }).tools,
   )
 

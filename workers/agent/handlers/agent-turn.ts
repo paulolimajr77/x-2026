@@ -13,7 +13,7 @@ import { pickAgent } from '@/lib/agent/turn/pick-agent'
 import { planKnowledgeForTurn } from '@/lib/knowledge/mode'
 import { history, systemPrompt, turnTexts } from '@/lib/agent/turn/prompt'
 import {
-  addCitations,
+  citeInto,
   consultBeforeAnswering,
   KNOWLEDGE_INDEX_BUDGET_TOKENS,
   knowledgeOf,
@@ -97,6 +97,7 @@ const toolsOf = (turn: Turn) =>
     deps: turn.deps,
     jobId: turn.job.id,
     organizationId: turn.job.organizationId,
+    conversationId: turn.context.conversationId,
     agent: turn.agent,
     locale: turn.context.clinic.locale,
     recentReplies: since(turn, REPEAT_WINDOW_MS).map((r) => r.text),
@@ -153,7 +154,7 @@ async function answer(turn: Turn): Promise<JobResult> {
     organizationId: job.organizationId,
     agent,
     question: asked,
-    cite: (found) => addCitations(state.citations, found),
+    cite: (found) => citeInto(state, found),
   })
   const system = [systemPrompt(context, agent, deps.now(), await knowledgeIndex(turn)), consulted]
     .filter(Boolean)

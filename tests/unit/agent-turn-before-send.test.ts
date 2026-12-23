@@ -221,3 +221,31 @@ describe('mensagem enorme (2.13 P9)', () => {
     expect(turn.deps.callModel).not.toHaveBeenCalled()
   })
 })
+
+describe('evidências do juiz (2.13 P9)', () => {
+  it('o trecho vai inteiro: a ressalva depois do caractere 500 chega ao juiz', async () => {
+    const content = `Primeira avaliação gratuita. ${'Detalhe. '.repeat(70)}Só no plano anual.`
+    const turn = setup({
+      scripts: [say('A primeira avaliação é gratuita.')],
+      context: {
+        messages: [{ from: 'patient', text: 'como é a primeira avaliação?', at: ago(1) }],
+        agents: [
+          agent('ag-1', {
+            config: { knowledge_scope: 'all', knowledge_mode: 'search', knowledge_required: true },
+          }),
+        ],
+      },
+    })
+    turn.deps.guardrailLayers.mockResolvedValue({ promessa_semantica: true, jailbreak: false })
+    turn.deps.turnKnowledge.search.mockResolvedValue({
+      ok: true,
+      results: [{ sourceName: 'Preços', content, similarity: 0.9 }],
+    } as never)
+    await turn.run()
+    const judged = turn.deps.callModel.mock.calls
+      .map(([r]) => r)
+      .find((r) => r.point === 'promise_semantic')
+    expect(String(judged?.messages[0]?.content)).toContain('Só no plano anual.')
+    expect(judged?.refs).toMatchObject({ conversationId: expect.any(String) })
+  })
+})

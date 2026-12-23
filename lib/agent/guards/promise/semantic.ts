@@ -2,7 +2,7 @@
 // cadeia (a trava é síncrona) sobre a mensagem que a IA quer enviar. Porte do Deskcomm; saem a
 // evidência de agenda (chega com a 2.11b) e o banco: a chamada ao modelo é recebida de fora.
 // Nada daqui vai a log: a frase suspeita volta só ao modelo, no veto.
-import { detectHumanPromise } from '../human-promise'
+import { prometeuHumano } from '../gates-de-conteudo'
 import { extrairObjetoJsonDoTexto } from '../extrair-json-do-texto'
 import type { EvidenciaComercial } from './evidencias-comerciais'
 import type { ContextoDaRevisao } from './contexto-da-revisao'
@@ -253,7 +253,7 @@ export function parsePromiseClassification(text: string, candidata: string): Pro
   //
   // Por isto o parser precisa da CANDIDATA (assinatura mudou): o veredito de
   // degrade não sai do vazio, sai do detector barato que já existe.
-  const fallbackLexico = detectHumanPromise(candidata)
+  const fallbackLexico = prometeuHumano(candidata)
 
   // O parser robusto devolve o PRIMEIRO objeto parseável (prosa, cerca de código e
   // JSON REPETIDO — o recorte antigo abria no primeiro `{` e fechava no último `}`,

@@ -4,6 +4,7 @@
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
+import { ConfirmDialog } from '@/components/layout/ConfirmDialog'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
 import { Card } from '@/components/ui/card'
@@ -15,7 +16,8 @@ import { SwitchRow } from './parts'
 /** As camadas que dependem de modelo ficam desabilitadas sem IA disponível para o ponto delas. */
 export type Guardrails = { layers: CamadasDaOrg; aiReady: boolean }
 
-const LAYERS: { layer: Camada; key: 'jailbreak' | 'semantic' | 'dash'; model: boolean }[] = [
+type Key = 'jailbreak' | 'semantic' | 'dash'
+const LAYERS: { layer: Camada; key: Key; model: boolean }[] = [
   { layer: 'jailbreak', key: 'jailbreak', model: true },
   { layer: 'promessa_semantica', key: 'semantic', model: true },
   { layer: 'estilo:sem_travessao_longo', key: 'dash', model: false },
@@ -28,11 +30,13 @@ export function LayersCard({ guardrails, canEdit }: { guardrails: Guardrails; ca
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  const [asking, setAsking] = useState<{ layer: Camada; key: Key; on: boolean } | null>(null)
 
-  const toggle = (layer: Camada, on: boolean) => {
+  const flip = (layer: Camada, on: boolean) => {
     setError(null)
     startTransition(async () => {
       const result = await setGuardrailLayer(clinic, layer, on)
+      setAsking(null)
       if (!result.ok) return setError(message(result.error))
       startTransition(() => router.refresh())
     })
@@ -56,11 +60,24 @@ export function LayersCard({ guardrails, canEdit }: { guardrails: Guardrails; ca
             hint={hint}
             checked={camadaLigada(guardrails.layers, layer) && !noAi}
             disabled={!canEdit || noAi || pending}
-            onChange={(on) => toggle(layer, on)}
+            onChange={(on) => setAsking({ layer, key, on })}
           />
         )
       })}
       {error ? <Alert variant="danger">{error}</Alert> : null}
+      {asking ? (
+        <ConfirmDialog
+          title={t(asking.on ? 'confirmOnTitle' : 'confirmOffTitle', {
+            name: t(`${asking.key}.name`),
+          })}
+          description={t(asking.on ? 'confirmOn' : 'confirmOff')}
+          confirmLabel={t(asking.on ? 'turnOn' : 'turnOff')}
+          onConfirm={() => flip(asking.layer, asking.on)}
+          onClose={() => setAsking(null)}
+          pending={pending}
+          error={null}
+        />
+      ) : null}
     </Card>
   )
 }

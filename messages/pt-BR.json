@@ -5648,6 +5648,12 @@
         "promiseSave": "Salvar limites",
         "layers": {
           "title": "Camadas de segurança",
+          "confirmOnTitle": "Ligar “{name}”?",
+          "confirmOffTitle": "Desligar “{name}”?",
+          "confirmOn": "Passa a valer na hora para todos os agentes da clínica.",
+          "confirmOff": "Todos os agentes da clínica deixam de usar esta camada na hora.",
+          "turnOn": "Ligar",
+          "turnOff": "Desligar",
           "adminOnly": "Só o administrador altera estas camadas.",
           "noAi": "Sem IA configurada para a clínica: esta camada não roda.",
           "jailbreak": {

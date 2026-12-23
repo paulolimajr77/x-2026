@@ -616,6 +616,8 @@ test('2.13 PR C: camadas de segurança com "?" gravam, e a consulta ao material 
   const semantic = page.getByRole('switch', { name: /Revisão de promessa/ })
   await expect(semantic).not.toBeChecked()
   await semantic.click()
+  // Ligar e desligar camada pedem confirmação (regra do projeto).
+  await page.getByRole('dialog').getByRole('button', { name: 'Ligar', exact: true }).click()
   await expect
     .poll(async () => {
       const [row] = await db<{ enabled: boolean }>(

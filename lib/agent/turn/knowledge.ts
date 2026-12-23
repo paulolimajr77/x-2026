@@ -34,6 +34,15 @@ const CITATIONS_MAX_BYTES = 12_000
 export const clip = (text: string, max: number) =>
   Array.from(text.toWellFormed()).slice(0, max).join('')
 
+/** Fontes para a tela (cortadas) e evidência para as travas (inteira: a ressalva do fim conta). */
+export function citeInto(
+  state: { citations: Citation[]; evidence: Citation[] },
+  found: Citation[],
+): void {
+  addCitations(state.citations, found)
+  state.evidence.push(...found)
+}
+
 /** Soma as fontes novas à lista do turno: sem repetir e no teto (as primeiras valem mais). */
 export function addCitations(list: Citation[], found: Citation[]): void {
   for (const item of found) {

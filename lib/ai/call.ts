@@ -235,7 +235,8 @@ async function attempt(
   try {
     const result = await generateText({
       model: model(),
-      instructions: req.system,
+      // Vazio não vira bloco de sistema: a API da Anthropic recusa texto vazio.
+      instructions: req.system || undefined,
       messages: req.messages,
       tools: req.tools && watchWrites(req.tools, req.readOnlyTools ?? [], onWrite),
       stopWhen: [
