@@ -1,7 +1,10 @@
 // As camadas de revisão do turno (2.13 P9): o que roda com modelo, FORA da cadeia síncrona. Falha
 // de leitura, de busca ou de modelo nunca derruba o atendimento; as travas em código seguem valendo.
 import { camadaLigada, type CamadasDaOrg } from '@/lib/agent/guards/camadas-da-org'
-import { classifyJailbreak } from '@/lib/agent/guards/jailbreak/classifier'
+import {
+  classifyJailbreak,
+  JAILBREAK_ESCALATION_LEVEL,
+} from '@/lib/agent/guards/jailbreak/classifier'
 import { montarContextoDaRevisao } from '@/lib/agent/guards/promise/contexto-da-revisao'
 import { criarEvidenciasComerciaisDoTurno } from '@/lib/agent/guards/promise/evidencias-comerciais'
 import { criarRecuperadorDeEvidencias } from '@/lib/agent/guards/promise/recuperar-evidencias'
@@ -56,7 +59,7 @@ export async function manipulacaoAlta(
   // uma promessa vetada).
   if (mensagem.length > TETO_DO_DETECTOR) return true
   const veredito = await classifyJailbreak(auxiliar(turno, { point: 'jailbreak_detect' }), mensagem)
-  return veredito.level === 'high'
+  return veredito.level === JAILBREAK_ESCALATION_LEVEL
 }
 
 /** Evidências do turno e o juiz da mensagem que a IA quer enviar. */

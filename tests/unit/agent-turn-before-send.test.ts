@@ -213,7 +213,7 @@ describe('mensagem enorme (2.13 P9)', () => {
     const turn = setup()
     turn.deps.guardrailLayers.mockResolvedValue({})
     const alta = await manipulacaoAlta(
-      { deps: turn.deps, jobId: JOB_ID, organizationId: ORG, agent: agent() },
+      { deps: turn.deps, jobId: JOB_ID, organizationId: ORG, agent: agent('a1') },
       {},
       'a'.repeat(12_001),
     )
