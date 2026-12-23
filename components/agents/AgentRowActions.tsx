@@ -1,5 +1,6 @@
 'use client'
 // Ações de uma linha: pausar/retomar (PauseToggle) e o menu "…" (renomear, duplicar, arquivar).
+import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 import { CenterDialog } from '@/components/layout/CenterDialog'
@@ -50,6 +51,9 @@ export function AgentRowActions({ agent }: { agent: AgentListItem }) {
     <div className="flex flex-wrap items-center gap-2">
       <PauseToggle agent={agent} />
       <RowMenu label={menuLabel} testId="agent-menu" open={menu} onOpenChange={setMenu}>
+        <DropdownMenuItem asChild>
+          <Link href={`/ia/agentes/${agent.id}`}>{t('menu.edit')}</Link>
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => open('rename')}>{t('menu.rename')}</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => run(() => duplicateAgent(clinic, agent.id))}>
           {t('menu.duplicate')}

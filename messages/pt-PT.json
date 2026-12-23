@@ -5103,6 +5103,7 @@
     "save": "Guardar",
     "menu": {
       "label": "Mais ações de {name}",
+      "edit": "Editar",
       "rename": "Renomear",
       "duplicate": "Duplicar",
       "archive": "Arquivar"
