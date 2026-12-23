@@ -112,14 +112,13 @@ describe('freeSlots', () => {
     expect(times(r).at(-1)).toBe(11 * 60)
   })
 
-  it('horário próprio MAIOR que o da clínica: hoje a regra da tela avisa e a IA não oferece fora do da clínica', () => {
-    // A 1.48 (ORDENS 43) muda slotIssues; o motor herda sem mexer. Até lá: nunca além do horário da clínica.
+  it('horário próprio MAIOR que o da clínica: em dia aberto vale o do profissional (1.48)', () => {
     const ctx = ctxOf({
       professionalHours: { [PRO]: [{ weekday: 1, opens_at: '07:00', closes_at: '20:00' }] },
     })
     const r = freeSlots(base(), ctx)
-    expect(times(r)[0]).toBe(9 * 60)
-    expect(times(r).at(-1)).toBe(17 * 60)
+    expect(times(r)[0]).toBe(7 * 60)
+    expect(times(r).at(-1)).toBe(19 * 60)
     expect(times(freeSlots(base({ professionalIds: [OTHER] }), ctx))[0]).toBe(9 * 60)
   })
 
