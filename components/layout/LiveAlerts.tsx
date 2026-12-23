@@ -25,12 +25,10 @@ export function useLiveConversationsBadge(): BadgeCounts | null {
 function Live({
   orgId,
   initial,
-  menuWidth,
   children,
 }: {
   orgId: string
   initial: BadgeCounts
-  menuWidth: string
   children: ReactNode
 }) {
   const onConversation = useConversationAlerts(orgId)
@@ -48,7 +46,7 @@ function Live({
   return (
     <LiveBadgeContext.Provider value={counts}>
       {children}
-      <Toaster left={menuWidth} />
+      <Toaster />
     </LiveBadgeContext.Provider>
   )
 }
@@ -57,19 +55,17 @@ export function LiveAlerts({
   orgId,
   canView,
   initial,
-  menuWidth,
   children,
 }: {
   orgId: string
   /** Tem ai_channels.conversations_view: sem ela não há canal, número nem aviso. */
   canView: boolean
   initial: BadgeCounts
-  menuWidth: string
   children: ReactNode
 }) {
   if (!canView) return <>{children}</>
   return (
-    <Live key={orgId} orgId={orgId} initial={initial} menuWidth={menuWidth}>
+    <Live key={orgId} orgId={orgId} initial={initial}>
       {children}
     </Live>
   )

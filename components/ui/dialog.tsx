@@ -5,6 +5,7 @@ import { cn } from 'cn'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 
 import { Button } from '@/components/ui/button'
+import { keepOpenOnToast } from '@/components/ui/keep-toast'
 import { XIcon } from 'lucide-react'
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -43,6 +44,7 @@ function DialogContent({
   className,
   children,
   closeLabel,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   /** Nome acessível (traduzido) do botão de fechar; sem ele o botão não é desenhado. */
@@ -58,6 +60,7 @@ function DialogContent({
           className,
         )}
         {...props}
+        onInteractOutside={keepOpenOnToast(onInteractOutside)}
       >
         {children}
         {closeLabel ? (
