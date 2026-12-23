@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
-import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
+import { addTempPerson, createTempMember, removeTempMember, atAnyHour } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(120_000)
@@ -73,14 +73,16 @@ test.beforeAll(async () => {
     [PATIENT_PAULO, PATIENT_ANA, ORG],
   )
   // Hoje às 12:00 e às 15:00 (hora da clínica), um de cada profissional.
-  await db(
-    `insert into public.appointments (organization_id, patient_id, service_id,
+  await atAnyHour(ORG, () =>
+    db(
+      `insert into public.appointments (organization_id, patient_id, service_id,
        professional_user_id, starts_at, duration_min, charge_kind, price_cents, status) values
        ($1, $2, $3, $4, ((now() at time zone 'Europe/Lisbon')::date + time '12:00')
           at time zone 'Europe/Lisbon', 60, 'single', 6000, 'scheduled'),
        ($1, $5, $3, $6, ((now() at time zone 'Europe/Lisbon')::date + time '15:00')
           at time zone 'Europe/Lisbon', 60, 'single', 6000, 'scheduled')`,
-    [ORG, PATIENT_PAULO, SERVICE, PAULO.userId, PATIENT_ANA, ANA.userId],
+      [ORG, PATIENT_PAULO, SERVICE, PAULO.userId, PATIENT_ANA, ANA.userId],
+    ),
   )
 })
 test.afterAll(cleanup)

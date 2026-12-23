@@ -298,7 +298,7 @@ export function NewSalePanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkKey, scheduling, service, clinic, slotsComplete])
   const issues = checked?.key === checkKey ? checked.issues : null
-  // Fora do horário do profissional não se força: a venda só segue com outro horário.
+  // Recusa (bloqueio, fora do horário, dia fechado) não se força: a venda só segue com outro horário.
   const refused = issues?.some(refuses) ?? false
 
   // ---- Envio ---------------------------------------------------------------------------------

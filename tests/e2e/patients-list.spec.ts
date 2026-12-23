@@ -6,7 +6,7 @@ import { createTranslator } from 'next-intl'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
 import { addPack } from './helpers/pack'
-import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
+import { addTempPerson, createTempMember, removeTempMember, atAnyHour } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -86,15 +86,17 @@ test.beforeAll(async () => {
        (now() at time zone 'Europe/Lisbon')::date, gen_random_uuid(), $5)`,
     [SALE, ORG, EVA, SERVICE, await addPack(ORG, SERVICE, 5, 65000)],
   )
-  await db(
-    `insert into public.appointments (organization_id, patient_id, service_id,
+  await atAnyHour(ORG, () =>
+    db(
+      `insert into public.appointments (organization_id, patient_id, service_id,
        professional_user_id, starts_at, duration_min, charge_kind, status, sale_id)
      values
        ($1, $2, $3, $4, now() - interval '61 days', 30, 'courtesy', 'done', null),
        ($1, $5, $3, $4, now() - interval '10 days', 30, 'package', 'done', $6),
        ($1, $5, $3, $4, now() - interval '3 days', 30, 'package', 'done', $6),
        ($1, $7, $3, $4, now() + interval '7 days', 30, 'courtesy', 'scheduled', null)`,
-    [ORG, CARLA, SERVICE, PROF.userId, EVA, SALE, FABIO],
+      [ORG, CARLA, SERVICE, PROF.userId, EVA, SALE, FABIO],
+    ),
   )
 })
 

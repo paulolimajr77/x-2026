@@ -257,6 +257,8 @@ export async function updateAppointment(
     )
     if (result.error) return refuse(dbKey(result.error, org.id))
     targetId = result.data
+    // shortcut: o banco confere a hora nova com a duração antiga (o RPC não leva duração); encurtar e
+    // mover para o fim do expediente de uma vez é recusado. Levar a duração no RPC se acontecer.
     // shortcut: duas gravações; se a de baixo falhar, a hora já mudou. Juntar no banco se acontecer.
     revalidateAppointments()
   }

@@ -8,7 +8,7 @@ import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { accept, confirmModal, expectConfirm } from './helpers/confirm'
 import { db } from './helpers/db'
 import { addPack } from './helpers/pack'
-import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
+import { addTempPerson, createTempMember, removeTempMember, atAnyHour } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(120_000)
@@ -90,20 +90,22 @@ async function book(
   service: string,
 ) {
   for (let i = 0; i < count; i++) {
-    await db(
-      `insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
+    await atAnyHour(ORG, () =>
+      db(
+        `insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
          starts_at, duration_min, charge_kind, price_cents, price_note, sale_id, created_at)
        values ($1, $2, $3, $4, ${LOCAL_9H(7 * (i + 1))}, 60, $5, $6, $7, $8, now() - interval '3 days')`,
-      [
-        ORG,
-        patient(who.n),
-        service,
-        PAULO.userId,
-        kind,
-        kind === 'single' ? 6000 : null,
-        kind === 'single' ? 'Teste de preço' : null,
-        sale,
-      ],
+        [
+          ORG,
+          patient(who.n),
+          service,
+          PAULO.userId,
+          kind,
+          kind === 'single' ? 6000 : null,
+          kind === 'single' ? 'Teste de preço' : null,
+          sale,
+        ],
+      ),
     )
   }
 }
@@ -190,12 +192,14 @@ test.beforeAll(async () => {
   await book(P_NODELETE, 2, 'single', null, SINGLE)
   await book(P_PLAIN, 1, 'single', null, SINGLE)
   // Uma Realizada no passado (sem caixa de seleção na ficha).
-  await db(
-    `insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
+  await atAnyHour(ORG, () =>
+    db(
+      `insert into public.appointments (organization_id, patient_id, service_id, professional_user_id,
        starts_at, duration_min, status, charge_kind, price_cents, price_note, created_at)
      values ($1, $2, $3, $4, now() - interval '10 days', 60, 'done', 'single', 6000, 'Teste de preço',
        now() - interval '20 days')`,
-    [ORG, patient(P_SELECT.n), SINGLE, PAULO.userId],
+      [ORG, patient(P_SELECT.n), SINGLE, PAULO.userId],
+    ),
   )
 })
 test.afterAll(cleanup)
