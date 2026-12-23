@@ -48,8 +48,7 @@ export function AgentRowActions({ agent }: { agent: AgentListItem }) {
   }
 
   return (
-    // Por cima do link esticado da linha; com o menu aberto, acima dos cartões de baixo.
-    <div className="relative z-[1] flex flex-wrap items-center gap-2 has-data-[state=open]:z-[3]">
+    <div className="flex flex-wrap items-center gap-2">
       <PauseToggle agent={agent} />
       <RowMenu label={menuLabel} testId="agent-menu" open={menu} onOpenChange={setMenu}>
         <DropdownMenuItem asChild>

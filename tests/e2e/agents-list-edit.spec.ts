@@ -31,6 +31,11 @@ test.beforeEach(async () => {
     [A.orgId, LONG],
   )
   id = agent!.id
+  // Segundo agente: o clique numa linha não pode abrir o outro.
+  await db(
+    `insert into public.ai_agents (organization_id, name, purpose) values ($1, 'Zulmira', 'reception')`,
+    [A.orgId],
+  )
 })
 
 test.afterAll(async () => {
@@ -78,16 +83,22 @@ test('a linha e "Editar" abrem o agente; "Pausar" e o menu não; 390 px sem rola
     await edit.click()
     await expect(page).toHaveURL(agentUrl, { timeout: 60_000 })
 
-    // Clique fora do nome (na coluna/linha do estado) também abre: é o link esticado.
-    await openList(page)
-    const state = (await row.getByRole('cell').nth(1).boundingBox())!
-    await page.mouse.click(state.x + state.width / 2, state.y + state.height / 2)
-    await expect(page).toHaveURL(agentUrl, { timeout: 60_000 })
+    // Clique fora do nome (estado e canais) também abre o agente daquela linha.
+    for (const n of [1, 4]) {
+      await openList(page)
+      const cell = (await row.getByRole('cell').nth(n).boundingBox())!
+      await page.mouse.click(cell.x + cell.width / 2, cell.y + cell.height / 2)
+      await expect(page, `célula ${n}`).toHaveURL(agentUrl, { timeout: 60_000 })
+    }
   }
 
   // "Pausar" (agente nunca publicado também tem o botão) confirma sem sair da lista.
   await openList(page)
-  await page.getByRole('button', { name: 'Pausar', exact: true }).click()
+  await page
+    .getByRole('row')
+    .filter({ hasText: LONG })
+    .getByRole('button', { name: 'Pausar', exact: true })
+    .click()
   await expect(page.getByRole('alertdialog').or(page.getByRole('dialog'))).toBeVisible()
   await expect(page).toHaveURL(new RegExp(`${PATH}$`))
 })

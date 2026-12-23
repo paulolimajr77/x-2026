@@ -30,6 +30,19 @@ const STATES: Record<AgentState, 'ok' | 'warn' | 'neutral'> = {
   unpublished: 'neutral',
 }
 
+// A linha abre o agente sem onClick: cada célula leva o seu link invisível (fora do leitor de tela e
+// do Tab). Um link só esticado pela linha pede `relative` no <tr>, que o Safari < 27 ignora.
+function CellLink({ id }: { id: string }) {
+  return (
+    <Link
+      href={`/ia/agentes/${id}`}
+      aria-hidden="true"
+      tabIndex={-1}
+      className="absolute inset-0 size-full max-tab:!col-[1/-1]"
+    />
+  )
+}
+
 export function AgentsList({ agents, canEdit }: { agents: AgentListItem[]; canEdit: boolean }) {
   const t = useTranslations('agents')
   const [creating, setCreating] = useState(false)
@@ -100,12 +113,14 @@ export function AgentsList({ agents, canEdit }: { agents: AgentListItem[]; canEd
                 </TableHeader>
                 <TableBody>
                   {shown.map((agent) => (
-                    // O link do nome cobre a linha (o cartão): sem onClick, um link só para o leitor de tela.
-                    <TableRow key={agent.id} className="relative">
-                      <TableCell className="whitespace-normal max-tab:!block">
+                    <TableRow
+                      key={agent.id}
+                      className="has-[a:focus-visible]:outline-3 has-[a:focus-visible]:-outline-offset-3 has-[a:focus-visible]:outline-(--p)"
+                    >
+                      <TableCell className="relative whitespace-normal max-tab:!block">
                         <Link
                           href={`/ia/agentes/${agent.id}`}
-                          className="font-bold break-words text-ink after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:-outline-offset-3 focus-visible:after:outline-(--p)"
+                          className="font-bold break-words text-ink after:absolute after:inset-0 hover:underline"
                         >
                           {agent.name}
                         </Link>
@@ -113,16 +128,19 @@ export function AgentsList({ agents, canEdit }: { agents: AgentListItem[]; canEd
                           {t(`purpose.${agent.purpose}`)}
                         </p>
                       </TableCell>
-                      <TableCell data-label={t('table.state')}>
+                      <TableCell data-label={t('table.state')} className="relative">
+                        <CellLink id={agent.id} />
                         <Badge variant={STATES[agent.state]}>
                           {agent.state === 'active' ? <Check aria-hidden="true" /> : null}
                           {t(`state.${agent.state}`)}
                         </Badge>
                       </TableCell>
-                      <TableCell data-label={t('table.mode')}>
+                      <TableCell data-label={t('table.mode')} className="relative">
+                        <CellLink id={agent.id} />
                         <span>{t(`mode.${agent.mode}`)}</span>
                       </TableCell>
-                      <TableCell data-label={t('table.version')}>
+                      <TableCell data-label={t('table.version')} className="relative">
+                        <CellLink id={agent.id} />
                         <div className="flex flex-col items-start gap-1">
                           {agent.liveVersion === null
                             ? t('neverPublished')
@@ -132,7 +150,11 @@ export function AgentsList({ agents, canEdit }: { agents: AgentListItem[]; canEd
                           ) : null}
                         </div>
                       </TableCell>
-                      <TableCell data-label={t('table.channels')} className="whitespace-normal">
+                      <TableCell
+                        data-label={t('table.channels')}
+                        className="relative whitespace-normal"
+                      >
+                        <CellLink id={agent.id} />
                         {agent.channels.length === 0 ? (
                           <span className="text-muted-foreground">{t('noChannels')}</span>
                         ) : (

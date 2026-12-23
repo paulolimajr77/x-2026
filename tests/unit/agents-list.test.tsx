@@ -47,7 +47,7 @@ function mount(canEdit: boolean) {
 }
 
 const hrefs = (el: HTMLElement) =>
-  [...el.querySelectorAll('tbody a')].map((a) => a.getAttribute('href'))
+  [...el.querySelectorAll('tbody a:not([aria-hidden])')].map((a) => a.getAttribute('href'))
 
 function openMenu(el: HTMLElement) {
   const trigger = el.querySelector('button[aria-haspopup="menu"]')!
@@ -75,7 +75,7 @@ it('sem permissão de editar: não há menu nem "Editar", e a linha segue abrind
   expect(hrefs(el)).toEqual(['/ia/agentes/a1', '/ia/agentes/a2'])
 })
 
-it('a linha achada pela busca tem um link só, esticado sobre ela', () => {
+it('a linha achada pela busca abre pela célula toda, com um link só para o leitor de tela', () => {
   const el = mount(true)
   const input = el.querySelector('input[type="search"]') as HTMLInputElement
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
@@ -84,6 +84,11 @@ it('a linha achada pela busca tem um link só, esticado sobre ela', () => {
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
   expect(hrefs(el)).toEqual(['/ia/agentes/a2'])
-  expect(el.querySelector('tbody a')!.classList).toContain('after:inset-0')
-  expect(el.querySelector('tbody tr')!.classList).toContain('relative')
+  // Sem o <tr> como referência (Safari < 27): cada célula, menos a de ações, tem o seu link.
+  for (const cell of el.querySelectorAll('tbody td:not([data-actions])')) {
+    expect(cell.classList).toContain('relative')
+    expect(cell.querySelector('a')!.getAttribute('href')).toBe('/ia/agentes/a2')
+  }
+  const covers = [...el.querySelectorAll('tbody a[aria-hidden]')]
+  expect(covers.map((a) => a.getAttribute('tabindex'))).toEqual(['-1', '-1', '-1', '-1'])
 })
