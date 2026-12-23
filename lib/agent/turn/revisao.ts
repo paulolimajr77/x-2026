@@ -19,7 +19,7 @@ type Turno = {
 }
 
 /** O classificador pelo medidor de IA da clínica; `null` = não respondeu. */
-function auxiliar(turno: Turno, point: AiPoint): ClassifierCall {
+function auxiliar(turno: Turno, { point }: { point: AiPoint }): ClassifierCall {
   return async (pedido) => {
     const result = await turno.deps.callModel({
       organizationId: turno.organizationId,
@@ -50,7 +50,7 @@ export async function manipulacaoAlta(
   mensagem: string,
 ): Promise<boolean> {
   if (!mensagem.trim() || !camadaLigada(camadas, 'jailbreak')) return false
-  const veredito = await classifyJailbreak(auxiliar(turno, 'jailbreak_detect'), mensagem)
+  const veredito = await classifyJailbreak(auxiliar(turno, { point: 'jailbreak_detect' }), mensagem)
   return veredito.level === 'high'
 }
 
@@ -84,7 +84,7 @@ export function criarRevisaoDaResposta(turno: Turno, citations: readonly Citatio
       if (materiais) await recuperar(input.candidata)
       if (!camadaLigada(input.camadas, 'promessa_semantica')) return null
       evidencias.registrarConhecimento([...citations, ...recuperados])
-      return classifyPromise(auxiliar(turno, 'promise_semantic'), {
+      return classifyPromise(auxiliar(turno, { point: 'promise_semantic' }), {
         candidate: input.candidata,
         commercialEvidence: evidencias.ler(input.candidata),
         conversationContext: montarContextoDaRevisao(

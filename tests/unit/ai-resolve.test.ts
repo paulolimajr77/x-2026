@@ -115,6 +115,8 @@ describe('registro de usos (points)', () => {
     agent_preview: ['attend', 'ai_agent', null],
     followup_turn: ['attend', 'ai_agent', null],
     conversation_classify: ['understand', 'ai_agent', null],
+    promise_semantic: ['understand', 'ai_agent', null],
+    jailbreak_detect: ['understand', 'ai_agent', null],
     memory_summarize: ['understand', 'ai_agent', null],
     kb_index: ['memory', 'ai_agent', 'embedding'],
     kb_search: ['memory', 'ai_agent', 'embedding'],
