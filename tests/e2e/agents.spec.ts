@@ -591,3 +591,42 @@ test('2.13 PR B: Assistido e ferramentas sem execução ficam "Em breve", Desemp
     })
     .toBe('10/8000')
 })
+
+test('2.13 PR C: camadas de segurança com "?" gravam, e a consulta ao material nasce ligada', async ({
+  page,
+}) => {
+  test.setTimeout(300_000)
+  const agentId = await seedAgent(A.orgId, `${NAME} camadas`)
+  await seedTurnKey(A.orgId)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await login(page, A)
+  await page.goto(`${PATH}/${agentId}`)
+  await page.getByRole('button', { name: 'Completo', exact: true }).click()
+
+  await expect(page.getByRole('switch', { name: /Consultar o material antes/ })).toBeChecked()
+  await expect(page.getByRole('heading', { name: 'Camadas de segurança' })).toBeVisible()
+  // A clínica do teste pode ser pt-BR ou pt-PT: "Detector"/"Detetor", "Revisão de promessa(s)".
+  for (const nome of [
+    /Ajuda: Dete(c)?tor de manipulação/,
+    /Ajuda: Revisão de promessa/,
+    /Ajuda: Sem travessão/,
+  ]) {
+    await expect(page.getByRole('button', { name: nome })).toBeVisible()
+  }
+  const semantic = page.getByRole('switch', { name: /Revisão de promessa/ })
+  await expect(semantic).not.toBeChecked()
+  await semantic.click()
+  await expect
+    .poll(async () => {
+      const [row] = await db<{ enabled: boolean }>(
+        `select enabled from public.org_guardrail_layers
+          where organization_id = $1 and layer = 'promessa_semantica'`,
+        [A.orgId],
+      )
+      return row?.enabled
+    })
+    .toBe(true)
+  await page.reload()
+  await page.getByRole('button', { name: 'Completo', exact: true }).click()
+  await expect(semantic).toBeChecked()
+})
