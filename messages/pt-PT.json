@@ -4163,6 +4163,8 @@
       "agent_preview": "Testar resposta",
       "followup_turn": "Escrever o acompanhamento",
       "conversation_classify": "Classificar a conversa",
+      "promise_semantic": "Rever promessas da IA",
+      "jailbreak_detect": "Detetar manipulação",
       "memory_summarize": "Resumir para a memória",
       "kb_index": "Indexar a base de conhecimento",
       "kb_search": "Pesquisar na base de conhecimento",
@@ -4220,6 +4222,8 @@
       "agent_preview": "Quando experimenta o agente antes de publicar.",
       "followup_turn": "A mensagem para quem deixou de responder.",
       "conversation_classify": "Ler o clima da conversa e a resposta ao acompanhamento.",
+      "promise_semantic": "Ler a resposta antes do envio e travar promessas que não estão no material.",
+      "jailbreak_detect": "Detetar mensagens que tentam levar a IA a ignorar as regras.",
       "memory_summarize": "O resumo que o agente guarda para a próxima conversa.",
       "kb_index": "Preparar os textos da clínica para a pesquisa.",
       "kb_search": "Encontrar a informação certa para responder.",
@@ -5202,7 +5206,13 @@
         "selected": "ligada (materiais escolhidos)"
       },
       "savedAt": "Rascunho guardado às {time}",
-      "useKnowledgeHelp": "Deixa a IA consultar os materiais da base de conhecimento (preços, preparos, regras da clínica) ao responder."
+      "useKnowledgeHelp": "Deixa a IA consultar os materiais da base de conhecimento (preços, preparos, regras da clínica) ao responder.",
+      "requiredState": {
+        "on": "Sim",
+        "off": "Não"
+      },
+      "requireKnowledge": "Consultar o material antes de responder",
+      "requireKnowledgeHelp": "Ligado, o sistema procura no material o assunto da mensagem do paciente antes de a IA escrever, e a resposta mostra as fontes. Desligado, a IA decide sozinha se consulta. Gasta mais uma pesquisa por mensagem."
     },
     "publish": {
       "title": "Publicar a v{number}?",
@@ -5501,6 +5511,8 @@
         "none": "Ainda não há materiais prontos.",
         "removed": "(removido)",
         "useHelp": "Deixa a IA consultar os materiais da base de conhecimento (preços, preparos, regras da clínica) ao responder.",
+        "required": "Consultar o material antes de responder",
+        "requiredHelp": "Ligado, o sistema procura no material o assunto da mensagem do paciente antes de a IA escrever, e a resposta mostra as fontes. Desligado, a IA decide sozinha se consulta. Gasta mais uma pesquisa por mensagem.",
         "whichHelp": "Escolha se a IA lê todos os materiais prontos ou só os que marcar.",
         "pickHelp": "Só os materiais marcados são consultados por este agente."
       },
@@ -5644,7 +5656,33 @@
         "promiseMin": "Menor preço que a IA pode citar ({currency})",
         "promiseMinHelp": "O menor valor que a IA pode dizer por um atendimento. Se ela escrever um preço abaixo disto, a mensagem não é enviada e uma pessoa assume. Deixe vazio para não ter piso.",
         "promiseHint": "Só o administrador altera. Cada alteração guarda uma versão nova.",
-        "promiseSave": "Guardar limites"
+        "promiseSave": "Guardar limites",
+        "layers": {
+          "title": "Camadas de segurança",
+          "confirmOnTitle": "Ligar “{name}”?",
+          "confirmOffTitle": "Desligar “{name}”?",
+          "confirmOn": "Passa a valer de imediato para todos os agentes da clínica.",
+          "confirmOff": "Todos os agentes da clínica deixam de usar esta camada de imediato.",
+          "turnOn": "Ligar",
+          "turnOff": "Desligar",
+          "adminOnly": "Só o administrador altera estas camadas.",
+          "noAi": "Sem IA configurada para a clínica: esta camada não é executada.",
+          "jailbreak": {
+            "name": "Detetor de manipulação",
+            "help": "Lê a mensagem do paciente e deteta tentativas de levar a IA a ignorar as regras. Junto de uma promessa de preço fora da tabela, a conversa passa para uma pessoa. Não bloqueia sozinho.",
+            "cost": "Custo estimado: cerca de 1 US$ por mil mensagens recebidas."
+          },
+          "semantic": {
+            "name": "Revisão de promessas em texto livre",
+            "help": "Antes de enviar, outra IA lê a resposta e trava promessas que não estão no seu material, como “faço de graça” ou “garanto para sexta”. Torna a resposta um pouco mais lenta.",
+            "cost": "Custo estimado: cerca de 3 US$ por mil respostas enviadas."
+          },
+          "dash": {
+            "name": "Sem travessão",
+            "help": "Troca o travessão das respostas por vírgula, para o texto parecer escrito por uma pessoa.",
+            "cost": "Sem custo."
+          }
+        }
       },
       "soon": "Em breve",
       "soonHelp": "Ainda não está ativo: a IA só passa a usar este ajuste numa próxima atualização. O valor guardado não muda."

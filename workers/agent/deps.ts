@@ -239,6 +239,23 @@ export function createWorkerDeps(): SendMessageDeps &
       return check(await client.rpc('agent_clinic_info', { p_job_id: jobId })) as ClinicInfo
     },
 
+    // A RPC devolve jsonb (camada → ligada), que o gerador de tipos só conhece como Json.
+    guardrailLayers: async (jobId) =>
+      check(await client.rpc('agent_turn_guardrails', { p_job_id: jobId })) as Record<
+        string,
+        boolean
+      >,
+    knowledgeEvidence: async (jobId, sourceIds, query) =>
+      (
+        check(
+          await client.rpc('agent_knowledge_evidence', {
+            p_job_id: jobId,
+            // Nulo = todos os materiais; o tipo gerado não aceita nulo no parâmetro.
+            p_source_ids: sourceIds as string[],
+            p_query: query,
+          }),
+        ) ?? []
+      ).map((row) => ({ material: row.source_name, text: row.content })),
     callModel: (request) => callModel(client, request),
 
     // Conhecimento no turno (2.12e): sempre a clínica da linha do job.

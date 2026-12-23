@@ -181,6 +181,7 @@ const PROTECTED: Record<string, Record<string, Call>> = {
           channelIds: [],
           knowledgeScope: 'off',
           knowledgeSourceIds: [],
+          knowledgeRequired: true,
           toolIds: ['handoff_to_human', 'send_message'],
           triggerConfig: {},
           settings: {},
@@ -193,6 +194,7 @@ const PROTECTED: Record<string, Record<string, Call>> = {
     setAgentClinicKey: (o) => agents.setAgentClinicKey(o, ID, 'charge_on_booking', true),
     setDisclosureText: (o) => agents.setDisclosureText(o, 'Sou a assistente virtual da clínica.'),
     setPromiseLimits: (o) => agents.setPromiseLimits(o, 10, 5000),
+    setGuardrailLayer: (o) => agents.setGuardrailLayer(o, 'jailbreak', false),
   },
   'lib/knowledge/actions.ts': {
     loadKnowledge: (o) => knowledge.loadKnowledge(o, false),

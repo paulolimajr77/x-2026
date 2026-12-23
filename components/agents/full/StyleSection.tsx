@@ -143,6 +143,17 @@ export function MaterialsSection({
           onChange={(useKnowledge) => set({ useKnowledge })}
         />
         {values.useKnowledge ? (
+          <SwitchRow
+            id="knowledgeRequired"
+            label={t('required')}
+            help={t('requiredHelp')}
+            soon={semEfeito('knowledge_required')}
+            checked={values.knowledgeRequired}
+            disabled={locked}
+            onChange={(knowledgeRequired) => set({ knowledgeRequired })}
+          />
+        ) : null}
+        {values.useKnowledge ? (
           <Segmented
             id="knowledgeChoice"
             label={t('which')}

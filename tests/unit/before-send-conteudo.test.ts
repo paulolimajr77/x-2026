@@ -26,6 +26,13 @@ const CONFIG = { replyCapCount: 30, replyCapMinutes: 10 }
 type Turn = Parameters<typeof buildGateContext>[1]['turn']
 const NO_TURN: Turn = { toolCalls: [], citedTexts: [], commercialRestricted: false }
 
+const JUDGE = {
+  isPromise: false,
+  suspectPhrase: null,
+  prometeuRetornoHumano: false,
+  retornoSoDoAssistente: true,
+}
+
 const gate = (body: string, over: { raw?: Partial<SendGateRaw>; turn?: Partial<Turn> } = {}) => {
   const r = evaluateBeforeSend(
     buildGateContext(
@@ -306,5 +313,15 @@ describe('horário com a agenda consultada neste turno', () => {
 
   it('"está agendada" continua vetado (a IA não marca)', () => {
     expect(gate('A sua consulta está agendada para terça às 10:00.', agenda())).not.toBe('ok')
+  })
+})
+
+describe('retorno do próprio assistente visto só pelo juiz', () => {
+  it('é vetado: não há retorno marcado nem passagem', () => {
+    const body = 'Fico com isso e amanhã digo alguma coisa.'
+    expect(gate(body)).toBe('ok')
+    expect(gate(body, { turn: { semanticPromise: JUDGE } })).toBe(
+      'case_promise:followup_promise_without_followup',
+    )
   })
 })

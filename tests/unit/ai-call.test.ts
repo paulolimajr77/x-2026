@@ -434,3 +434,14 @@ describe('chave própria fora de uso', () => {
     },
   )
 })
+
+describe('pedido sem instrução de sistema', () => {
+  // A API da Anthropic recusa (400) bloco de sistema com texto vazio.
+  it('system vazio não vira mensagem de sistema no provedor', async () => {
+    chain([step('included')])
+    const t = setup()
+    await callModel(fakeDb().client, { ...REQ, system: '' }, t.deps)
+    const [sent] = t.models.included.doGenerateCalls
+    expect(sent.prompt.map((m) => m.role)).toEqual(['user'])
+  })
+})

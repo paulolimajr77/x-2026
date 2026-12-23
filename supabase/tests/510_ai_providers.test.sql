@@ -311,8 +311,8 @@ select is(left(pg_temp.code($$ select public.reset_ai_point_model(pg_temp.a(), '
   'quem tem só agents_view não volta ao padrão');
 select is(pg_temp.val($$ select string_agg(point, ',' order by point) from
     (select distinct point from public.ai_point_overview(pg_temp.a())) t $$),
-  'agent_preview,agent_turn,assistant,audio_transcribe,conversation_classify,followup_turn,image_describe,improve_distill,improve_judge,kb_index,kb_search,memory_summarize,records_draft,records_transcribe',
-  'overview: os 14 usos');
+  'agent_preview,agent_turn,assistant,audio_transcribe,conversation_classify,followup_turn,image_describe,improve_distill,improve_judge,jailbreak_detect,kb_index,kb_search,memory_summarize,promise_semantic,records_draft,records_transcribe',
+  'overview: os 16 usos');
 select is(pg_temp.val($$ select concat_ws('|', module_on, source, origin, provider, model, enabled, validated)
     from public.ai_point_overview(pg_temp.a()) where point = 'agent_turn' $$),
   't|own|point|openai|modelo-a|t|f', 'overview: o candidato do uso com chave própria');

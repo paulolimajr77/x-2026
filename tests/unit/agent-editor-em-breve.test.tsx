@@ -40,6 +40,7 @@ const values: EditorValues = {
   useKnowledge: true,
   knowledgeChoice: 'selected',
   knowledgeSourceIds: ['src-1'],
+  knowledgeRequired: true,
 }
 const setS = vi.fn()
 const set = vi.fn()

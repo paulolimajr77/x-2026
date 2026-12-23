@@ -106,6 +106,7 @@ export const agentDraftSchema = z.object({
   // Ligar a base de conhecimento na tela = todos os materiais ("all"); "selected" é a escolha do Completo.
   knowledgeScope: z.enum(['off', 'all', 'selected'], 'generic'),
   knowledgeSourceIds: z.array(z.uuid('generic')).max(100, 'generic'),
+  knowledgeRequired: z.boolean('generic'),
   toolIds: z.array(z.enum(AGENT_TOOL_IDS, 'generic')).max(40, 'generic'),
   triggerConfig: triggerConfigSchema,
   settings: agentSettingsSchema,

@@ -90,6 +90,7 @@ export const LEITORES = {
   knowledge_source_ids: materiais,
   knowledge_mode: materiais,
   knowledge_threshold: materiais,
+  knowledge_required: materiais,
   // Depois de marcar.
   send_intake_form: depoisDeMarcar,
   send_intake_form_when: depoisDeMarcar,

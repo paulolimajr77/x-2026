@@ -16,6 +16,7 @@ import { AfterBookingSection } from './AfterBookingSection'
 import { sectionId } from './parts'
 import { HandoffSection } from './HandoffSection'
 import { DisclosureCard } from './DisclosureCard'
+import { LayersCard, type Guardrails } from './LayersCard'
 import { PromiseCard, type PromiseLimits } from './PromiseCard'
 import { SafetySection } from './SafetySection'
 import { MaterialsSection, StyleSection } from './StyleSection'
@@ -53,6 +54,7 @@ export function FullEditor({
   sources,
   disclosureText,
   promiseLimits,
+  guardrails,
   currency,
 }: {
   agent: AgentDetail
@@ -69,6 +71,7 @@ export function FullEditor({
   sources: { id: string; name: string }[]
   disclosureText: string
   promiseLimits: PromiseLimits
+  guardrails: Guardrails
   currency: string
 }) {
   const t = useTranslations('agents.full')
@@ -140,6 +143,7 @@ export function FullEditor({
       <SafetySection {...props}>
         <DisclosureCard text={disclosureText} canEdit={canKeys} />
         <PromiseCard limits={promiseLimits} currency={currency} canEdit={canKeys} />
+        <LayersCard guardrails={guardrails} canEdit={canKeys} />
       </SafetySection>
       {error ? <Alert variant="danger">{error}</Alert> : null}
       {canEdit ? (
