@@ -55,7 +55,7 @@ export function createMediaPersistDeps(client: AppSupabaseClient): MediaPersistD
             p_path: path,
             p_mime: mime,
             p_size: size,
-            p_filename: filename ?? undefined,
+            p_filename: filename,
           }),
         ) === true
       )

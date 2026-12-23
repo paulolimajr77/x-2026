@@ -20,6 +20,7 @@ type NullableArgs = {
   schedule_cron: 'p_contact_id' | 'p_interval_ms' | 'p_cron_expr' // 20261212001440 (conforme o tipo)
   ingest_inbound_message:
     'p_display_name' | 'p_media_meta' | 'p_media_url' | 'p_media_mime' | 'p_media_filename' // 20261212000100_channels_core.sql (nome e anexo são opcionais; a função trata o nulo)
+  message_media_stored: 'p_filename' // 20261212001530_media_inbound.sql (arquivo sem nome)
   knowledge_match: 'p_source_ids' | 'p_model' // 20261212001400_knowledge.sql (fontes nulas = todos os materiais; modelo nulo = qualquer)
   knowledge_record_search: 'p_agent' | 'p_job' | 'p_source_ids' | 'p_top_score' // 20261212001400_knowledge.sql (telemetria; busca sem agente, sem job ou sem nenhum trecho)
   log_auth_event: 'p_email' // 20261202000800_my_profile.sql:490

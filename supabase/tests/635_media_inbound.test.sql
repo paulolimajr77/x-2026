@@ -19,7 +19,7 @@ insert into public.roles (id, organization_id, name) values
   ('c6350000-0000-4000-8000-000000000003', 'a6350000-0000-4000-8000-00000000000a', 'Sem conversas');
 insert into public.role_permissions (role_id, organization_id, permission_key) values
   ('c6350000-0000-4000-8000-000000000001', 'a6350000-0000-4000-8000-00000000000a', 'ai_channels.conversations_view'),
-  ('c6350000-0000-4000-8000-000000000003', 'a6350000-0000-4000-8000-00000000000a', 'clinic_settings.profile_edit');
+  ('c6350000-0000-4000-8000-000000000003', 'a6350000-0000-4000-8000-00000000000a', 'clinic_settings.profile_view');
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id) values
   ('a6350000-0000-4000-8000-00000000000a', '63500000-0000-4000-8000-000000000001', 'administrative', 'active', 'c6350000-0000-4000-8000-000000000001'),
   ('a6350000-0000-4000-8000-00000000000a', '63500000-0000-4000-8000-000000000003', 'administrative', 'active', 'c6350000-0000-4000-8000-000000000003');
