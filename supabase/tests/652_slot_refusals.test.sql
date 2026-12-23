@@ -133,10 +133,13 @@ select lives_ok($$update public.appointments set starts_at = starts_at, duration
                    where id = 'aa652000-0000-4000-8000-0000000000a1'$$, 'regravar os mesmos valores vale');
 select throws_ok($$update public.appointments set duration_min = 30 where id = 'aa652000-0000-4000-8000-0000000000a1'$$,
   '23514', 'clinic_closed_day', 'mudar a duração de um antigo recusa');
-select lives_ok($$update public.appointments set status = 'cancelled', duration_min = 30,
-                     status_reason = 'x', status_reason_id = (select id from public.appointment_status_reasons
-                       where organization_id = 'a6520000-0000-4000-8000-00000000000a' and status = 'cancelled' limit 1)
-                   where id = 'aa652000-0000-4000-8000-0000000000a1'$$, 'desmarcado não ocupa: não se confere');
+update public.appointments set status = 'cancelled', status_reason = 'x',
+       status_reason_id = (select id from public.appointment_status_reasons
+         where organization_id = 'a6520000-0000-4000-8000-00000000000a' and status = 'cancelled' limit 1)
+ where id = 'aa652000-0000-4000-8000-0000000000a1';
+select throws_ok($$update public.appointments set starts_at = '2027-01-04 12:00+00'
+                    where id = 'aa652000-0000-4000-8000-0000000000a1'$$,
+  '23514', 'slot_blocked', 'desmarcado não se move para o bloqueio (reabrir depois furaria)');
 select throws_ok($$update public.appointments set starts_at = '2027-01-04 12:00+00'
                     where professional_user_id = '65200000-0000-4000-8000-000000000002' and starts_at = '2027-01-05 17:00+00'$$,
   '23514', 'slot_blocked', 'arrastar para o bloqueio recusa');

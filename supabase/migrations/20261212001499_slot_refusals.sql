@@ -40,8 +40,8 @@ begin
     return new;
   end if;
 
-  -- Desmarcado não ocupa horário.
-  if new.status = 'cancelled' or not app.appointment_write_covered(tg_op, old, new) then
+  -- Vale também para desmarcado: movê-lo e reabrir depois furaria a regra.
+  if not app.appointment_write_covered(tg_op, old, new) then
     return new;
   end if;
 
