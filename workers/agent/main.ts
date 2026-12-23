@@ -50,7 +50,6 @@ const handlers = [
   createSendMessageHandler(deps),
   createKbIndexHandler(deps.knowledge),
   createMediaPersistHandler(createMediaPersistDeps(deps.catalogDb)),
-  createMediaPersistHandler(createMediaPersistDeps(deps.catalogDb)),
 ].filter((h) => !onlyKinds?.length || onlyKinds.includes(h.kind))
 
 const controller = new AbortController()
