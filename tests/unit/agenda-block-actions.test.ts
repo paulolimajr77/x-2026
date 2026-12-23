@@ -408,13 +408,43 @@ describe('moveAppointment', () => {
     expect(saved().values).toEqual({ room_id: OTHER })
   })
 
-  it('cair num bloqueio avisa e não grava; confirmado, grava', async () => {
+  it('cair num bloqueio recusa e não grava, mesmo "confirmado" (1.48)', async () => {
     db.rows.agenda_blocks = [
       block({ starts_at: '2027-03-15T11:00:00+00:00', ends_at: '2027-03-15T12:00:00+00:00' }),
     ]
     expect(await move()).toEqual({ ok: false, error: null, issues: ['blocked'] })
     expect(saved()).toBeUndefined()
+    expect(await move({ confirmIssues: true })).toEqual({
+      ok: false,
+      error: null,
+      issues: ['blocked'],
+    })
+    expect(saved()).toBeUndefined()
+  })
+
+  it('profissional ocupado só avisa; confirmado, grava', async () => {
+    db.rows.appointments.push(
+      appointment({
+        id: OTHER,
+        starts_at: '2027-03-15T11:00:00+00:00',
+        ends_at: '2027-03-15T12:00:00+00:00',
+      }),
+    )
+    expect((await move()).issues).toEqual(['professional_busy'])
     expect((await move({ confirmIssues: true })).ok).toBe(true)
+  })
+
+  it.each([
+    ['slot_blocked', 'slotBlocked'],
+    ['outside_clinic_hours', 'outsideClinicHours'],
+    ['clinic_closed_day', 'clinicClosedDay'],
+  ])('recusa do banco %s vira texto', async (message, key) => {
+    db.writeError = { message, code: '23514' }
+    expect((await move()).error).toBe(key)
+    for (const messages of [ptBR, ptPT]) {
+      expect(messages.agenda.schedule.errors).toHaveProperty(key)
+      expect(messages.sales.errors).toHaveProperty(key)
+    }
   })
 
   it('tela velha não grava', async () => {
@@ -456,7 +486,6 @@ describe('moveAppointment', () => {
         starts_at: '2027-03-15T11:00:00.000Z',
         professional_user_id: OTHER,
       })
-      expect(queries('services')).toHaveLength(0)
     })
 
     it('serviço sem preço avulso: trocar o profissional grava igual, sem ler preço', async () => {

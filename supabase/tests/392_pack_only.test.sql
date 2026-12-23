@@ -16,6 +16,8 @@
 -- continuar o mesmo.
 begin;
 select plan(118);
+-- 1.48: este teste marca em datas e horas soltas; a recusa de horário tem o próprio teste (652).
+alter table public.appointments disable trigger appointments_slot;
 
 -- 1.27: este teste não é sobre o motivo. Quem muda para Falta ou Desmarcado sem um recebe "Outro".
 create function pg_temp.fill_reason() returns trigger

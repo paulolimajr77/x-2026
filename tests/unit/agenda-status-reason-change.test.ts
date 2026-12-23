@@ -236,6 +236,7 @@ describe('hora nova dentro do prazo sem remarcação possível (1.34)', () => {
         updated_at: SEEN,
       },
     ]
+    db.rows.services = [{ duration_min: 60, is_group_class: false }]
     db.writeError = { message: 'late_reschedule_needs_choice', code: '23514' }
   }
   const edit = (status: string) => {

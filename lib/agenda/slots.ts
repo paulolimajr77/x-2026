@@ -1,6 +1,6 @@
-// O que há de errado com um horário. Módulo puro. 'professional_off' (fora do horário do
-// profissional) bloqueia na tela; os outros são AVISO (a recepção pode "Agendar
-// mesmo assim"); para a IA (Onda 2) será trava. A lotação da sala não entra aqui: é do banco.
+// O que há de errado com um horário. Módulo puro. REFUSED_ISSUES se recusa sempre (1.48, ORDENS 43 e
+// 45; o banco também recusa); o resto é AVISO (a recepção pode "Agendar mesmo assim"); para a IA
+// tudo é trava. A lotação da sala não entra aqui: é do banco.
 import { localParts } from './range'
 import {
   isClinicClosed,
@@ -19,6 +19,18 @@ export type SlotIssue =
   | 'professional_off'
   | 'professional_busy'
   | 'blocked'
+  /** A clínica não tem nenhum horário cadastrado: não dá para recusar o que ninguém configurou. */
+  | 'hours_unset'
+
+const REFUSED_ISSUES: ReadonlySet<SlotIssue> = new Set<SlotIssue>([
+  'professional_off',
+  'outside_hours',
+  'clinic_closed',
+  'blocked',
+])
+
+export const isRefused = (issue: SlotIssue) => REFUSED_ISSUES.has(issue)
+export const refuses = (issues: SlotIssue[]) => issues.some(isRefused)
 
 export type ExistingAppt = {
   startsAt: Date
@@ -110,8 +122,11 @@ export function slotIssues(input: SlotInput, ctx: SlotContext): SlotIssue[] {
   const issues: SlotIssue[] = []
   if (ctx.holidays.some((h) => h.date === day)) issues.push('holiday')
   // Sem os feriados: aqui interessa só o dia da semana.
-  if (isClinicClosed(day, ctx.hours, []).closed) issues.push('clinic_closed')
-  if (outsideHours(startsAt, endsAt, ctx.tz, ctx.hours)) issues.push('outside_hours')
+  if (ctx.hours.length === 0) issues.push('hours_unset')
+  else if (isClinicClosed(day, ctx.hours, []).closed) issues.push('clinic_closed')
+  const periods = ctx.professionalHours?.[professionalId]
+  // Quem tem horário próprio segue só o dele nos dias em que a clínica abre (ORDENS 43).
+  if (!periods && outsideHours(startsAt, endsAt, ctx.tz, ctx.hours)) issues.push('outside_hours')
 
   const busy = ctx.existing.some(
     (a) =>
@@ -124,7 +139,6 @@ export function slotIssues(input: SlotInput, ctx: SlotContext): SlotIssue[] {
         a.startsAt.getTime() === startsAt.getTime()
       ),
   )
-  const periods = ctx.professionalHours?.[professionalId]
   if (periods && professionalOff(startsAt, endsAt, ctx.tz, periods)) issues.push('professional_off')
   if (busy) issues.push('professional_busy')
   if (ctx.blocks.some((b) => b.professionalId === professionalId && overlaps(b))) {

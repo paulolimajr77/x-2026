@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
-import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
+import { addTempPerson, createTempMember, removeTempMember, atAnyHour } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -87,8 +87,9 @@ test.beforeAll(async () => {
        ($8, $9, 'Helena Inativa', '+351912130008', 'inactive', null)`,
     [ANA, BRUNO, CELIA, DUARTE, ELISA, FABIO, GABI, HELENA, ORG],
   )
-  await db(
-    `insert into public.appointments (organization_id, patient_id, service_id,
+  await atAnyHour(ORG, () =>
+    db(
+      `insert into public.appointments (organization_id, patient_id, service_id,
        professional_user_id, starts_at, duration_min, charge_kind, status)
      values
        ($1, $2, $4, $6, now() - interval '75 days', 30, 'courtesy', 'done'),
@@ -99,7 +100,8 @@ test.beforeAll(async () => {
        ($1, $9, $4, $6, now() - interval '40 days', 30, 'courtesy', 'done'),
        ($1, $10, $4, $6, now() - interval '70 days', 30, 'courtesy', 'done'),
        ($1, $11, $4, $6, now() - interval '80 days', 30, 'courtesy', 'done')`,
-    [ORG, ANA, BRUNO, SERVICE, CELIA, RITA.userId, TIAGO.userId, DUARTE, ELISA, GABI, HELENA],
+      [ORG, ANA, BRUNO, SERVICE, CELIA, RITA.userId, TIAGO.userId, DUARTE, ELISA, GABI, HELENA],
+    ),
   )
 })
 

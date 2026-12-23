@@ -37,6 +37,7 @@ import {
   NOTES_MAX,
   type AppointmentState,
 } from '@/lib/agenda/schema'
+import { refuses } from '@/lib/agenda/slots'
 import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
 import { pickableServices } from '@/lib/agenda/service-options'
 import type { AppointmentStatus } from '@/lib/agenda/slots'
@@ -173,8 +174,8 @@ export function EditPanel({
   )
   const slot = [serviceId, professionalId, date, time, duration].join('|')
   const issues = state.slot === slot ? state.issues : []
-  // Fora do horário do profissional não se força.
-  const canForce = issues.length > 0 && !issues.includes('professional_off')
+  // O que se recusa não se força.
+  const canForce = issues.length > 0 && !refuses(issues)
   const fieldError = (name: string) => errorText(state.fieldErrors[name]) ?? undefined
   const reveal = useCallback((el: HTMLDivElement | null) => {
     el?.scrollIntoView({ block: 'nearest' })

@@ -8,7 +8,7 @@ import type { AppSupabaseClient } from '@/lib/supabase/types'
 import { dbKey, done, INSTANT, no, writing, type PanelResult } from './action-helpers'
 import { localParts } from './range'
 import { loadSlotContext } from './slot-context'
-import { slotIssues } from './slots'
+import { refuses, slotIssues } from './slots'
 import { cleanNote } from './status-reason'
 import { toUtc } from './time'
 
@@ -231,13 +231,16 @@ export async function shiftFollowingAppointments(
   return callBulk(ctx.client, ctx.org.id, { action: 'shift', items: lot.items, ...parsed.data })
 }
 
-/** Aviso da janela "Mudar desta e das seguintes": quantas ficam em horário ocupado ou fechado. */
+/**
+ * Janela "Mudar desta e das seguintes": as datas que não cabem (recusa, nenhuma muda) e quantas só
+ * têm aviso (feriado, profissional ocupado).
+ */
 export async function checkFollowingShift(
   renderedOrgId: string,
   appointmentId: string,
   change: { time?: string | null; professionalId?: string | null },
-): Promise<{ ok: boolean; error: string | null; busy: number }> {
-  const none = (error: string) => ({ ok: false, error, busy: 0 })
+): Promise<{ ok: boolean; error: string | null; busy: number; refused: string[] }> {
+  const none = (error: string) => ({ ok: false, error, busy: 0, refused: [] })
   const ctx = await writing(
     await getOrgForWrite(renderedOrgId),
     'agenda.edit',
@@ -250,7 +253,7 @@ export async function checkFollowingShift(
   const read = await readFollowing(ctx.client, ctx.org.id, appointmentId)
   if (read.error !== null) return none(read.error)
   const first = read.rows[0]
-  if (!first) return { ok: true, error: null, busy: 0 }
+  if (!first) return { ok: true, error: null, busy: 0, refused: [] }
   const tz = ctx.org.timezone
   const starts = read.rows.map((row) =>
     time ? toUtc(localParts(new Date(row.starts_at), tz).day, time, tz) : new Date(row.starts_at),
@@ -265,19 +268,26 @@ export async function checkFollowingShift(
     excludeAppointmentId: read.rows.map((row) => row.id),
   })
   if (!loaded.ok) return none(loaded.error ? dbKey(loaded.error, ctx.org.id) : 'invalidReference')
-  const busy = read.rows.filter(
-    (row, index) =>
-      slotIssues(
-        {
-          startsAt: starts[index],
-          durationMin: (Date.parse(row.ends_at) - Date.parse(row.starts_at)) / 60_000,
-          professionalId: professionalId ?? row.professional_user_id,
-          serviceId: row.service_id,
-        },
-        loaded.context,
-      ).length > 0,
-  ).length
-  return { ok: true, error: null, busy }
+  let busy = 0
+  const refused: string[] = []
+  read.rows.forEach((row, index) => {
+    const person = professionalId ?? row.professional_user_id
+    const issues = slotIssues(
+      {
+        startsAt: starts[index],
+        durationMin: (Date.parse(row.ends_at) - Date.parse(row.starts_at)) / 60_000,
+        professionalId: person,
+        serviceId: row.service_id,
+      },
+      loaded.context,
+    )
+    // Marcação que não muda de hora nem de profissional não é conferida pelo banco: só avisa.
+    const changes =
+      starts[index].getTime() !== Date.parse(row.starts_at) || person !== row.professional_user_id
+    if (changes && refuses(issues)) refused.push(localParts(starts[index], tz).day)
+    else if (issues.length > 0) busy++
+  })
+  return { ok: true, error: null, busy, refused }
 }
 
 /** As Agendadas futuras da venda, lidas do banco. */

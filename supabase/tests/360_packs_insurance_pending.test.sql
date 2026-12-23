@@ -4,6 +4,8 @@
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
 select plan(49);
+-- 1.48: este teste marca em datas e horas soltas; a recusa de horário tem o próprio teste (652).
+alter table public.appointments disable trigger appointments_slot;
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal (Lisboa), B = Brasil

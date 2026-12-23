@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
 import { addPack } from './helpers/pack'
-import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
+import { addTempPerson, createTempMember, removeTempMember, atAnyHour } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(120_000)
@@ -89,11 +89,13 @@ test.beforeAll(async () => {
        ($1, 'income', 'Fisio Ficha pago', 6000, ${today} - 5, ${category}, 'paid', now(), $2, $4, null, null)`,
     [ORG, PATIENT, SALE_OPEN, SALE_PAID],
   )
-  await db(
-    `insert into public.appointments (organization_id, patient_id, service_id,
+  await atAnyHour(ORG, () =>
+    db(
+      `insert into public.appointments (organization_id, patient_id, service_id,
        professional_user_id, starts_at, duration_min, charge_kind, status, sale_id)
      values ($1, $2, $3, $4, now() - interval '2 days', 30, 'package', 'done', $5)`,
-    [ORG, PATIENT, SERVICE, PROF.userId, SALE_OPEN],
+      [ORG, PATIENT, SERVICE, PROF.userId, SALE_OPEN],
+    ),
   )
 })
 test.afterAll(cleanup)

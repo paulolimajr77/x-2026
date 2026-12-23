@@ -14,6 +14,8 @@
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste. O relógio é o do banco (now() fixa na transação).
 begin;
 select plan(152);
+-- 1.48: este teste marca em datas e horas soltas; a recusa de horário tem o próprio teste (652).
+alter table public.appointments disable trigger appointments_slot;
 -- As vendas semeadas aqui são "vendas antigas" (sem pack); a regra do pack é do 392.
 alter table public.sales disable trigger sales_check_pack;
 

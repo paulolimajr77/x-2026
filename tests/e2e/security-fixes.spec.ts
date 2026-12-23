@@ -10,7 +10,7 @@ import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
 import { acceptLink, readOutbox, waitForOutbox } from './helpers/outbox'
 import { DEV_PASSWORD, ensurePlatformAdmin, platformLoginWithMfa } from './helpers/platform-admin'
-import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
+import { addTempPerson, createTempMember, removeTempMember, atAnyHour } from './helpers/temp-member'
 
 const SEVEN_DAYS = 7 * 24 * 60 * 60
 const ADMIN_ID = 'e1320000-0000-4000-8000-000000000001'
@@ -241,13 +241,15 @@ test.describe('1.32 PR 2: permissões cobradas no banco', () => {
       [PATIENT, ORG],
     )
     // Atendimento da colega hoje às 10:00 (hora da clínica).
-    await db(
-      `insert into public.appointments (id, organization_id, patient_id, service_id,
+    await atAnyHour(ORG, () =>
+      db(
+        `insert into public.appointments (id, organization_id, patient_id, service_id,
          professional_user_id, starts_at, duration_min, charge_kind)
        values ($1, $2, $3, $4, $5,
          (((now() at time zone 'Europe/Lisbon')::date + time '10:00') at time zone 'Europe/Lisbon'),
          60, 'courtesy')`,
-      [APPOINTMENT, ORG, PATIENT, SERVICE, COLLEAGUE.userId],
+        [APPOINTMENT, ORG, PATIENT, SERVICE, COLLEAGUE.userId],
+      ),
     )
   })
   test.afterAll(cleanup)

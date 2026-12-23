@@ -10,6 +10,8 @@
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
 select plan(70);
+-- 1.48: este teste marca em datas e horas soltas; a recusa de horário tem o próprio teste (652).
+alter table public.appointments disable trigger appointments_slot;
 -- As vendas semeadas aqui são "vendas antigas" (sem pack/plano); a regra do pack/plano é do 392/408.
 alter table public.sales disable trigger sales_check_pack;
 
