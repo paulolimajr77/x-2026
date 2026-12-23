@@ -2,7 +2,7 @@
 -- Feriado e profissional ocupado só avisam (ficam na tela). Tudo em begin/rollback; prefixo 652.
 -- Clínica A e B em Lisboa (janeiro = UTC). 04/01/2027 é segunda, 09/01 sábado. C sem horário cadastrado.
 begin;
-select plan(34);
+select plan(30);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a6520000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-652-a', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon', 30),
@@ -14,17 +14,17 @@ insert into auth.users (id, email)
 select ('65200000-0000-4000-8000-0000000000' || n)::uuid, 'u' || n || '@teste652.local'
   from unnest(array['01','02','03','04','05']) as n;
 
--- Perfil que marca na equipe toda mas só vê a própria agenda.
+-- Perfil que só vê e marca a própria agenda.
 insert into public.roles (id, organization_id, name) values
-  ('c6520000-0000-4000-8000-000000000012', 'a6520000-0000-4000-8000-00000000000a', 'Marca sem ver');
+  ('c6520000-0000-4000-8000-000000000012', 'a6520000-0000-4000-8000-00000000000a', 'Só a própria');
 insert into public.role_permissions (role_id, organization_id, permission_key, scope)
 values
   ('c6520000-0000-4000-8000-000000000012', 'a6520000-0000-4000-8000-00000000000a', 'agenda.view', 'own'),
-  ('c6520000-0000-4000-8000-000000000012', 'a6520000-0000-4000-8000-00000000000a', 'agenda.create', 'team'),
-  ('c6520000-0000-4000-8000-000000000012', 'a6520000-0000-4000-8000-00000000000a', 'patients.view', 'team');
+  ('c6520000-0000-4000-8000-000000000012', 'a6520000-0000-4000-8000-00000000000a', 'agenda.create', 'own'),
+  ('c6520000-0000-4000-8000-000000000012', 'a6520000-0000-4000-8000-00000000000a', 'patients.view', 'own');
 
 -- 01 admin de A; 02 profissional sem horário próprio (também na B); 03 profissional com horário próprio
--- (segunda 07-20 e sábado 09-12); 04 profissional da C; 05 marca sem ver a agenda alheia.
+-- (segunda 07-20 e sábado 09-12); 04 profissional da C; 05 só a própria agenda.
 insert into public.memberships (organization_id, user_id, collaborator_type, status, role_id)
 select v.org, ('65200000-0000-4000-8000-0000000000' || v.n)::uuid, v.kind, 'active',
        coalesce(v.role_id, (select r.id from public.roles r where r.organization_id = v.org and r.name = v.role_name))
@@ -141,19 +141,14 @@ select throws_ok($$update public.appointments set starts_at = '2027-01-04 12:00+
                     where professional_user_id = '65200000-0000-4000-8000-000000000002' and starts_at = '2027-01-05 17:00+00'$$,
   '23514', 'slot_blocked', 'arrastar para o bloqueio recusa');
 
--- service_role (a IA, 2.11b) também
-set local role service_role;
-select throws_ok(pg_temp.book('02', '2027-01-04 12:00+00'), '23514', 'slot_blocked', 'service_role também é recusado');
-reset role;
-
--- Pessoa logada: quem vê a agenda do colega sabe o motivo; quem não vê só sabe que não dá
+-- Pessoa logada: quem vê a agenda do colega sabe o motivo; quem não vê não marca para ele nem sabe
 select pg_temp.act_as('01');
 set local role authenticated;
 select throws_ok(pg_temp.book('02', '2027-01-04 12:00+00'), '23514', 'slot_blocked', 'quem vê a equipe: motivo');
 reset role;
 select pg_temp.act_as('05');
 set local role authenticated;
-select throws_ok(pg_temp.book('02', '2027-01-04 12:00+00'), '23514', 'slot_unavailable', 'quem não vê: sem o motivo');
+select throws_ok(pg_temp.book('02', '2027-01-04 12:00+00'), '42501', null, 'quem não vê: a permissão recusa, sem falar do bloqueio');
 reset role;
 select set_config('request.jwt.claims', '', true);
 

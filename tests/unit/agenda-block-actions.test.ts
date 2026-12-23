@@ -436,7 +436,6 @@ describe('moveAppointment', () => {
 
   it.each([
     ['slot_blocked', 'slotBlocked'],
-    ['slot_unavailable', 'slotUnavailable'],
     ['outside_clinic_hours', 'outsideClinicHours'],
     ['clinic_closed_day', 'clinicClosedDay'],
   ])('recusa do banco %s vira texto', async (message, key) => {
@@ -487,7 +486,6 @@ describe('moveAppointment', () => {
         starts_at: '2027-03-15T11:00:00.000Z',
         professional_user_id: OTHER,
       })
-      expect(queries('services')).toHaveLength(0)
     })
 
     it('serviço sem preço avulso: trocar o profissional grava igual, sem ler preço', async () => {

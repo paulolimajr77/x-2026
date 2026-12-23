@@ -26,7 +26,7 @@ import {
   type RescheduleChoice,
 } from './schema'
 import { loadSlotContext } from './slot-context'
-import { slotIssues, type SlotIssue } from './slots'
+import { isRefused, refuses, slotIssues, type SlotIssue } from './slots'
 import { needsReason } from './status-reason'
 import { toUtc } from './time'
 import { clockTime } from './view'
@@ -212,12 +212,12 @@ export async function updateAppointment(
     }
   }
 
-  const slotChanged =
+  // Só hora, duração ou profissional novos se recusam; atendimento antigo continua editável (1.48).
+  const timeChanged =
     moved ||
-    !sameService ||
     input.durationMin !== current.duration_min ||
     input.professionalId !== current.professional_user_id
-  if (slotChanged && input.status !== 'cancelled' && !input.confirmIssues) {
+  if ((timeChanged || !sameService) && input.status !== 'cancelled') {
     const loaded = await loadSlotContext(client, org, {
       serviceId: input.serviceId,
       professionalIds: [input.professionalId],
@@ -227,7 +227,7 @@ export async function updateAppointment(
     if (!loaded.ok) {
       return refuse(loaded.error ? dbKey(loaded.error, org.id) : 'invalidReference')
     }
-    const issues = slotIssues(
+    const found = slotIssues(
       {
         startsAt: new Date(startsAt),
         durationMin: input.durationMin,
@@ -236,7 +236,10 @@ export async function updateAppointment(
       },
       loaded.context,
     )
-    if (issues.length > 0) return refuse(null, { issues })
+    const issues = timeChanged ? found : found.filter((issue) => !isRefused(issue))
+    if (issues.length > 0 && (refuses(issues) || !input.confirmIssues)) {
+      return refuse(null, { issues })
+    }
   }
 
   // Com "Quem pediu?" respondido, a hora muda pela função do banco; o resto da edição vai para a
@@ -375,7 +378,7 @@ export async function moveAppointment(
   // Realizado não se arrasta: mover levaria o vencimento da cobrança junto (decisão 8, 1.44).
   if (current.status === 'done') return stop('doneNotMovable')
 
-  if ((moved || swapped) && current.status !== 'cancelled' && !input.confirmIssues) {
+  if ((moved || swapped) && current.status !== 'cancelled') {
     const loaded = await loadSlotContext(client, org, {
       serviceId: current.service_id,
       professionalIds: [professionalId],
@@ -394,7 +397,7 @@ export async function moveAppointment(
       },
       loaded.context,
     )
-    if (issues.length > 0) return stop(null, issues)
+    if (issues.length > 0 && (refuses(issues) || !input.confirmIssues)) return stop(null, issues)
   }
 
   if (input.reschedule && moved && current.status === 'scheduled') {

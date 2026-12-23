@@ -11,7 +11,7 @@ import { SidePanel } from '@/components/layout/SidePanel'
 import { PatientForm } from '@/components/patients/patient-form'
 import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Alert } from '@/components/ui/alert'
-import type { SlotIssue } from '@/lib/agenda/slots'
+import { refuses, type SlotIssue } from '@/lib/agenda/slots'
 import { centsToInput, parseMoneyInput } from '@/lib/money'
 import type { PatientLabel } from '@/lib/patients/schema'
 import { checkSaleSlots, registerSale } from '@/lib/sales/actions'
@@ -299,7 +299,7 @@ export function NewSalePanel({
   }, [checkKey, scheduling, service, clinic, slotsComplete])
   const issues = checked?.key === checkKey ? checked.issues : null
   // Fora do horário do profissional não se força: a venda só segue com outro horário.
-  const offHours = issues?.some((list) => list.includes('professional_off')) ?? false
+  const refused = issues?.some(refuses) ?? false
 
   // ---- Envio ---------------------------------------------------------------------------------
   const submit = () => {
@@ -401,7 +401,7 @@ export function NewSalePanel({
         subtitle={t(link ? 'linkHint' : 'subtitle')}
         actionLabel={title}
         actionFormId={formId}
-        actionDisabled={pending || noPack || offHours}
+        actionDisabled={pending || noPack || refused}
       >
         <form
           id={formId}
