@@ -5,6 +5,7 @@ import { useRenderedClinic } from '@/components/tenancy/ClinicScope'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useViewport } from '@/hooks/use-viewport'
+import { useOccupiedFooter } from '@/hooks/useOccupiedFooter'
 import { replyInConversation } from '@/lib/inbox/actions'
 
 /** Enter envia, Shift+Enter muda de linha. O texto só sai da caixa quando foi aceito. */
@@ -18,6 +19,7 @@ export function Composer({
   const t = useTranslations('inbox')
   const clinic = useRenderedClinic()
   const mobile = useViewport() === 'mobile'
+  const footer = useOccupiedFooter()
   const [text, setText] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -45,6 +47,7 @@ export function Composer({
 
   return (
     <form
+      ref={footer}
       className="flex flex-col gap-1.5 border-t bg-card px-4 py-3 max-tab:px-3"
       onSubmit={(e) => {
         e.preventDefault()

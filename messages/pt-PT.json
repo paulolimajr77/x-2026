@@ -5901,7 +5901,7 @@
       "cell": "{kind}: {channel}"
     },
     "columns": {
-      "screen": "Mostra o aviso no canto inferior esquerdo da app, com o nome e o texto. Exemplo: «Ana Reis: Bom dia, queria remarcar». Predefinição: ligado.",
+      "screen": "Mostra o aviso no canto inferior direito da app, com o nome e o texto. Exemplo: «Ana Reis: Bom dia, queria remarcar». Predefinição: ligado.",
       "browser": "Mostra o aviso do navegador quando o separador não está à frente. Precisa da permissão do navegador (acima), e o que aparece nele é escolhido pela clínica. Predefinição: ligado.",
       "sound": "Toca um som quando o aviso chega. Se o navegador bloquear o som, o aviso aparece em silêncio. Predefinição: ligado."
     },

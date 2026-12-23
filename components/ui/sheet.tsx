@@ -5,7 +5,9 @@ import { cn } from 'cn'
 import { Dialog as SheetPrimitive } from 'radix-ui'
 
 import { Button } from '@/components/ui/button'
+import { keepOpenOnToast } from '@/components/ui/keep-toast'
 import { XIcon } from 'lucide-react'
+import { useOccupiedFooter } from '@/hooks/useOccupiedFooter'
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
@@ -44,6 +46,7 @@ function SheetContent({
   children,
   side = 'right',
   closeLabel,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: 'top' | 'right' | 'bottom' | 'left'
@@ -61,6 +64,7 @@ function SheetContent({
           className,
         )}
         {...props}
+        onInteractOutside={keepOpenOnToast(onInteractOutside)}
       >
         {children}
         {closeLabel ? (
@@ -94,8 +98,10 @@ function SheetHeader({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 function SheetFooter({ className, ...props }: React.ComponentProps<'div'>) {
+  const footer = useOccupiedFooter()
   return (
     <div
+      ref={footer}
       data-slot="sheet-footer"
       className={cn(
         'mt-auto flex flex-none items-center justify-end gap-3 border-t px-[22px] py-[18px] max-tab:flex-wrap max-tab:px-3.5 max-tab:*:flex-1 max-tab:*:basis-[calc(50%-0.375rem)]',
