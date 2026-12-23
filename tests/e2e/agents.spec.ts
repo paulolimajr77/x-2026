@@ -598,11 +598,21 @@ test('2.13 PR C: camadas de segurança com "?" gravam, e a consulta ao material 
   test.setTimeout(300_000)
   const agentId = await seedAgent(A.orgId, `${NAME} camadas`)
   await seedTurnKey(A.orgId)
+  // Os dois pontos de IA das camadas: sem modelo neles a tela as desabilita com o motivo.
+  await db(
+    `insert into public.ai_point_models (organization_id, point, provider, model, credential_id)
+     select organization_id, extra.point, provider, model, credential_id
+       from public.ai_point_models, unnest($2::text[]) as extra(point)
+      where organization_id = $1 and ai_point_models.point = 'agent_turn'`,
+    [A.orgId, ['promise_semantic', 'jailbreak_detect']],
+  )
   await page.setViewportSize({ width: 1440, height: 900 })
   await login(page, A)
   await page.goto(`${PATH}/${agentId}`)
   await page.getByRole('button', { name: 'Completo', exact: true }).click()
 
+  // A chave da consulta só aparece com a base de conhecimento ligada no agente, e nasce ligada.
+  await page.getByRole('switch', { name: /Usar a base de conhecimento/ }).click()
   await expect(page.getByRole('switch', { name: /Consultar o material antes/ })).toBeChecked()
   await expect(page.getByRole('heading', { name: 'Camadas de segurança' })).toBeVisible()
   // A clínica do teste pode ser pt-BR ou pt-PT: "Detector"/"Detetor", "Revisão de promessa(s)".
