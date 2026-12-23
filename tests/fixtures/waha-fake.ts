@@ -84,6 +84,11 @@ export async function startWahaFake(apiKey: string) {
       })
       return reply(201, { id: `true_${String(body.chatId)}_FAKE${sent}` })
     }
+    // O arquivo de uma mídia recebida (2.1r): o app só segue o caminho, sobre este servidor.
+    if (req.method === 'GET' && /^\/api\/files\/[^/]+\/[^/]+$/.test(path)) {
+      res.writeHead(200, { 'content-type': 'image/png' })
+      return res.end(PNG)
+    }
     return reply(404)
   }
 
