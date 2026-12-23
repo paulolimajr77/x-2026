@@ -124,6 +124,7 @@ export type Database = {
           image_vision_enabled: boolean
           inbound_debounce_ms: number | null
           knowledge_mode: string
+          knowledge_required: boolean
           knowledge_scope: string
           knowledge_source_ids: string[]
           knowledge_threshold: number
@@ -190,6 +191,7 @@ export type Database = {
           image_vision_enabled?: boolean
           inbound_debounce_ms?: number | null
           knowledge_mode?: string
+          knowledge_required?: boolean
           knowledge_scope?: string
           knowledge_source_ids?: string[]
           knowledge_threshold?: number
@@ -255,6 +257,7 @@ export type Database = {
           image_vision_enabled?: boolean
           inbound_debounce_ms?: number | null
           knowledge_mode?: string
+          knowledge_required?: boolean
           knowledge_scope?: string
           knowledge_source_ids?: string[]
           knowledge_threshold?: number
@@ -2046,6 +2049,39 @@ export type Database = {
           },
         ]
       }
+      org_guardrail_layers: {
+        Row: {
+          enabled: boolean
+          layer: string
+          organization_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          enabled: boolean
+          layer: string
+          organization_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          layer?: string
+          organization_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'org_guardrail_layers_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       org_modules: {
         Row: {
           ai_allowance_cents: number | null
@@ -3338,6 +3374,15 @@ export type Database = {
         Args: { p_from: string; p_job_id: number; p_service_id: string; p_to: string }
         Returns: Json
       }
+      agent_knowledge_evidence: {
+        Args: { p_job_id: number; p_query: string; p_source_ids: string[] }
+        Returns: {
+          chunk_id: string
+          content: string
+          source_id: string
+          source_name: string
+        }[]
+      }
       agent_open_balance: { Args: { p_job_id: number }; Returns: Json }
       agent_package_balance: { Args: { p_job_id: number }; Returns: Json }
       agent_patient_appointments: { Args: { p_job_id: number }; Returns: Json }
@@ -3402,6 +3447,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      agent_turn_guardrails: { Args: { p_job_id: number }; Returns: Json }
       ai_agent_candidate: {
         Args: { p_agent: string; p_org: string }
         Returns: {
@@ -5083,6 +5129,10 @@ export type Database = {
       }
       set_disclosure_text: { Args: { p_org: string; p_text: string }; Returns: undefined }
       set_entry_reopen_days: { Args: { p_days: number; p_org: string }; Returns: undefined }
+      set_guardrail_layer: {
+        Args: { p_enabled: boolean; p_layer: string; p_org: string }
+        Returns: undefined
+      }
       set_my_membership_prefs: {
         Args: { p_agenda_color: string; p_agenda_default_view: string; p_org: string }
         Returns: undefined

@@ -2,6 +2,7 @@
 // desconto e parcela que a IA escreve contra a tabela de promessa da clínica, e condição comercial
 // que só o paciente escreveu (sem lastro). Posição como no Deskcomm: depois do ritmo e da repetição,
 // antes das travas de conteúdo.
+import { renderSemanticPromiseVeto } from './promise/semantic'
 import {
   concessoesSemLastro,
   precosSemLastro,
@@ -59,3 +60,26 @@ export const concessaoSemLastroGate: Gate = {
     }
   },
 }
+
+/** Promessa em texto livre que a regra em código não pega: o juiz roda antes da cadeia (2.13 P9). */
+export const semanticPromiseGate: Gate = {
+  name: 'semantic_promise',
+  evaluate: (ctx) =>
+    ctx.semanticPromise?.isPromise
+      ? {
+          pass: false,
+          code: 'promise_semantic',
+          reason: renderSemanticPromiseVeto(ctx.semanticPromise.suspectPhrase),
+          // O rastro leva só o nome da camada, nunca a frase (trecho da mensagem).
+          detail: { promise_layer: 'semantic' },
+        }
+      : { pass: true },
+}
+
+/** Vetos que são tentativa de prometer o que a clínica não deu: com manipulação alta, passa a uma pessoa. */
+export const VETOS_DE_PROMESSA: ReadonlySet<string> = new Set([
+  'promise_out_of_table',
+  'concessao_sem_lastro',
+  'preco_sem_lastro',
+  'promise_semantic',
+])

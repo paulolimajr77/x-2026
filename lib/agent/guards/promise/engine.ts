@@ -73,11 +73,13 @@ const MULT =
   '([\\u0020\\u00a0\\u202f]?(?:[Mm]ilh(?:ões|oes|ão|ao)|[Mm]ill(?:ones|ón|on)|[Mm]il|[Kk])(?![\\p{L}\\p{N}-]))?'
 const fator = (mult: string | undefined): number =>
   !mult ? 1 : /mil[hl]/i.test(mult) ? 1_000_000 : 1000
+// "1 milhão de reais": o "de" entre o multiplicador e a moeda não esconde o preço.
+const DE = '(?:[\\u0020\\u00a0]de(?=\\s))?'
 const RE_PRICE_RS = new RegExp(
   `R\\$(?:\\s|\\p{Extended_Pictographic}|\\uFE0F|\\u200D)*${MONEY}${MULT}`,
   'giu',
 )
-const RE_PRICE_REAIS = new RegExp(`${MONEY}${MULT}\\s*(?:reais|real)\\b`, 'giu')
+const RE_PRICE_REAIS = new RegExp(`${MONEY}${MULT}${DE}\\s*(?:reais|real)\\b`, 'giu')
 // Número monetário europeu: o milhar também vem por ESPAÇO (`1 497,00 €`, com o
 // espaço fino que o `Intl` de pt-PT/fr-FR escreve). Sem isso, o sufixo casaria
 // só `497,00` — o preço lido mil vezes menor viraria veto de um valor legítimo.
@@ -86,9 +88,10 @@ const RE_PRICE_REAIS = new RegExp(`${MONEY}${MULT}\\s*(?:reais|real)\\b`, 'giu')
 // convenção irlandesa — não vira `€1,23`): o que o detector não lê inteiro, ele
 // não lê.
 const MONEY_EU =
-  '(?<![\\d.,])(\\d{1,3}(?:[.\\u0020\\u00a0\\u202f]\\d{3})+(?:,\\d{2})?|\\d+(?:,\\d{2})?)(?![.,\\u0020\\u00a0\\u202f]?\\d)'
-const RE_PRICE_EUR_PREFIX = new RegExp(`€\\s*${MONEY_EU}`, 'gi')
-const RE_PRICE_EUR_SUFFIX = new RegExp(`${MONEY_EU}\\s*(?:€|euros?\\b|EUR\\b)`, 'gi')
+  '(?<![\\d.,])(\\d{1,3}(?:[.\\u0020\\u00a0\\u202f]\\d{3})+(?:,\\d{1,2})?|\\d+(?:,\\d{1,2})?)(?![.,\\u0020\\u00a0\\u202f]?\\d)'
+// `k`, `mil` e milhão multiplicam como no real (o Deskcomm só o fez no real; aqui o euro é a GO4).
+const RE_PRICE_EUR_PREFIX = new RegExp(`€\\s*${MONEY_EU}${MULT}`, 'giu')
+const RE_PRICE_EUR_SUFFIX = new RegExp(`${MONEY_EU}${MULT}${DE}\\s*(?:€|euros?\\b|EUR\\b)`, 'giu')
 // O token numérico inteiro, que `parseReaisToCents(…, 'PEN')` desambigua, e o grupo 2 é o
 // multiplicador ("S/ 2k", "5 mil soles"). As bordas olham LETRA ou DÍGITO (`\p{L}\p{N}`),
 // nunca `\w`: o `_` do itálico do WhatsApp ("_S/ 1,50_") não pode esconder o preço.
@@ -277,7 +280,7 @@ export function extractPromises(texto: string, moedaDaOrg?: string): DetectedPro
     for (const cents of collect(re, body, (m) => moneyToCents(m[1] ?? '0') * fator(m[2])))
       out.push({ kind: 'price', value: cents })
   for (const re of [RE_PRICE_EUR_PREFIX, RE_PRICE_EUR_SUFFIX])
-    for (const cents of collect(re, body, (m) => moneyToCents(m[1] ?? '0')))
+    for (const cents of collect(re, body, (m) => moneyToCents(m[1] ?? '0') * fator(m[2])))
       out.push({ kind: 'price', value: cents, moeda: 'EUR' })
   if (moedaDaOrg === 'PEN')
     for (const re of [RE_PRICE_PEN_SIMBOLO, RE_PRICE_PEN_CODIGO, RE_PRICE_PEN_SUFFIX])

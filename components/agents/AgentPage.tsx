@@ -17,6 +17,7 @@ import { AgentHeaderActions } from './AgentHeaderActions'
 import { AssistedBanner } from './AssistedBanner'
 import { PerformanceSoon } from './PerformanceSoon'
 import { FullEditor } from './full/FullEditor'
+import type { Guardrails } from './full/LayersCard'
 import type { PromiseLimits } from './full/PromiseCard'
 import { PublishDialog } from './PublishDialog'
 import { editorValues, hasAdvanced, type EditorValues } from '@/lib/ai/agents/form'
@@ -58,6 +59,7 @@ export function AgentPage({
   sources,
   disclosureText,
   promiseLimits,
+  guardrails,
   currency,
 }: {
   agent: AgentDetail
@@ -72,6 +74,7 @@ export function AgentPage({
   disclosureText: string
   /** Desconto máximo e menor preço que a IA pode citar, da clínica (2.13). */
   promiseLimits: PromiseLimits
+  guardrails: Guardrails
   currency: string
 }) {
   const t = useTranslations('agents')
@@ -217,6 +220,7 @@ export function AgentPage({
               sources={sources}
               disclosureText={disclosureText}
               promiseLimits={promiseLimits}
+              guardrails={guardrails}
               currency={currency}
             />
           ) : (

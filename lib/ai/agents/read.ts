@@ -127,6 +127,7 @@ export type AgentVersion = {
   /** Quais materiais de Conhecimento o agente lê: nenhum, todos ou os escolhidos. */
   knowledgeScope: 'off' | 'all' | 'selected'
   knowledgeSourceIds: string[]
+  knowledgeRequired: boolean
   toolIds: string[]
   /** Forma de app.ai_trigger_config_valid; chave ausente = padrão. */
   triggerConfig: Record<string, unknown>
@@ -191,7 +192,7 @@ export async function readAgent(
          versions:ai_agent_versions!ai_agent_versions_agent_id_organization_id_fkey(
            id, version_number, status, display_name, system_prompt, note, published_at,
            published_by, updated_at, credential_id, provider, model, knowledge_scope,
-           knowledge_source_ids, tool_ids, trigger_config,
+           knowledge_source_ids, knowledge_required, tool_ids, trigger_config,
            max_steps, inbound_debounce_ms, reply_min_interval_ms, typing_indicator, split_messages,
            split_max_messages, reply_rest_ms, audio_transcription_enabled, image_vision_enabled,
            handoff_keywords, handoff_sentiment_enabled, handoff_legal_enabled, handoff_notice,
@@ -241,6 +242,7 @@ export async function readAgent(
       channelIds: v.links.map((link) => link.channel_id),
       knowledgeScope: v.knowledge_scope as AgentVersion['knowledgeScope'],
       knowledgeSourceIds: v.knowledge_source_ids,
+      knowledgeRequired: v.knowledge_required,
       toolIds: v.tool_ids,
       // Cast: o banco guarda jsonb (Json); a forma é garantida pelo check ai_trigger_config_valid.
       triggerConfig: (v.trigger_config ?? {}) as Record<string, unknown>,

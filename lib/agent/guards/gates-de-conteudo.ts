@@ -41,7 +41,10 @@ const OFERTA_CONDICIONAL =
 export const casePromiseGate: Gate = {
   name: 'case_promise',
   evaluate: (ctx) => {
-    if (prometeuHumano(ctx.body) || !detectarPromessaDeRetornoDoAssistente(ctx.body)) {
+    const retorno =
+      detectarPromessaDeRetornoDoAssistente(ctx.body) ||
+      ctx.semanticPromise?.retornoSoDoAssistente === true
+    if (prometeuHumano(ctx.body) || !retorno) {
       return { pass: true }
     }
     return {

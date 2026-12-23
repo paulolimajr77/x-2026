@@ -1,5 +1,7 @@
 // Job agent_turn (2.11a): escolhe o agente, confere se pode responder, chama o modelo e fecha o
 // traço. A resposta só sai por send_message; nada do texto do paciente vai a log.
+import { VETOS_DE_PROMESSA } from '@/lib/agent/guards/gates-de-dinheiro'
+import { manipulacaoAlta } from '@/lib/agent/turn/revisao'
 import { z } from 'zod'
 import { checkEligibility, nextOpening } from '@/lib/agent/eligibility'
 import { contemAssuntoComercialRestrito } from '@/lib/agent/guards/assunto-comercial'
@@ -10,7 +12,13 @@ import { stopAfterFinalSend } from '@/lib/agent/turn/stop-after-final-send'
 import { pickAgent } from '@/lib/agent/turn/pick-agent'
 import { planKnowledgeForTurn } from '@/lib/knowledge/mode'
 import { history, systemPrompt, turnTexts } from '@/lib/agent/turn/prompt'
-import { KNOWLEDGE_INDEX_BUDGET_TOKENS, knowledgeOf, sourcesOf } from '@/lib/agent/turn/knowledge'
+import {
+  citeInto,
+  consultBeforeAnswering,
+  KNOWLEDGE_INDEX_BUDGET_TOKENS,
+  knowledgeOf,
+  sourcesOf,
+} from '@/lib/agent/turn/knowledge'
 import {
   READ_ONLY_TOOLS,
   restrictsCommerce,
@@ -89,6 +97,7 @@ const toolsOf = (turn: Turn) =>
     deps: turn.deps,
     jobId: turn.job.id,
     organizationId: turn.job.organizationId,
+    conversationId: turn.context.conversationId,
     agent: turn.agent,
     locale: turn.context.clinic.locale,
     recentReplies: since(turn, REPEAT_WINDOW_MS).map((r) => r.text),
@@ -108,17 +117,48 @@ async function passWhoAsked(turn: Turn): Promise<JobResult> {
   return handOver(turn, 'patient_request', 'handoff', { state })
 }
 
+/** Tudo o que o paciente disse desde a última resposta: a ordem escondida pode não ser a última. */
+function semResposta(messages: readonly { from: string; text: string }[]): string {
+  const desde = messages.findLastIndex((m) => m.from !== 'patient') + 1
+  return messages
+    .slice(desde)
+    .map((m) => m.text)
+    .join('\n')
+}
+
 async function answer(turn: Turn): Promise<JobResult> {
   const { deps, job, context, agent } = turn
   const { config } = agent
-  const { tools, state } = toolsOf(turn)
+  const { tools, state, camadas } = toolsOf(turn)
   // Agente Contido sem a ferramenta de preços: pedido de valor ou negociação na entrada vai a uma
   // pessoa antes do modelo (a equipe fala de dinheiro; a trava do envio é a segunda defesa).
   const asked = [...context.messages].reverse().find((m) => m.from === 'patient')?.text ?? ''
   if (restrictsCommerce(config.tool_ids) && contemAssuntoComercialRestrito(asked)) {
     return handOver(turn, 'commercial_requires_human', 'handoff', { state })
   }
-  const system = systemPrompt(context, agent, deps.now(), await knowledgeIndex(turn))
+  // Manipulação alta sozinha não passa a ninguém: só junto de uma promessa fora da tabela.
+  const manipulado = await manipulacaoAlta(
+    {
+      deps,
+      jobId: job.id,
+      organizationId: job.organizationId,
+      agent,
+      conversationId: context.conversationId,
+    },
+    await camadas(),
+    semResposta(context.messages),
+  )
+  const consulted = await consultBeforeAnswering({
+    deps,
+    jobId: job.id,
+    organizationId: job.organizationId,
+    agent,
+    question: asked,
+    cite: (found) => citeInto(state, found),
+  })
+  const system = [systemPrompt(context, agent, deps.now(), await knowledgeIndex(turn)), consulted]
+    .filter(Boolean)
+    .join('\n\n')
   const messages = history(context, agent)
   let cost: number | null = null
   let tokens = 0
@@ -157,6 +197,13 @@ async function answer(turn: Turn): Promise<JobResult> {
       tokens += result.usage.inputTokens + result.usage.outputTokens
     }
     if (state.handoff) return close('handoff', state.handoffCode ?? 'ai_request')
+    if (manipulado && state.toolCalls.some((c) => VETOS_DE_PROMESSA.has(c.code ?? ''))) {
+      if (state.sends.length === 0) {
+        return handOver(turn, 'jailbreak_promise', 'handoff', extra())
+      }
+      await deps.requestHandoff(job.id, 'jailbreak_promise')
+      return close('handoff', 'jailbreak_promise')
+    }
     if (state.broken) return handOver(turn, 'breaker', 'handoff', extra())
     if (state.sends.length > 0) {
       // A resposta prometeu uma pessoa e a ferramenta não foi chamada: o fim do turno cumpre a promessa.

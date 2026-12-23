@@ -8,6 +8,7 @@ const draft = {
   channelIds: [],
   knowledgeScope: 'off',
   knowledgeSourceIds: [],
+  knowledgeRequired: true,
   toolIds: ['handoff_to_human', 'send_message'],
   triggerConfig: {},
   settings: {},

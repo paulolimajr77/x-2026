@@ -9,6 +9,7 @@ import {
 } from '@/lib/agent/guards/before-send'
 import { buildGateContext, sendGateRawSchema } from '@/lib/agent/guards/gate-context'
 import { CODIGO_DA_PROMESSA_DE_RETORNO, prometeuHumano } from '@/lib/agent/guards/gates-de-conteudo'
+import { aplicarAjustesDeEstilo, type CamadasDaOrg } from '@/lib/agent/guards/camadas-da-org'
 import { deveAbrirCasoDoFailsafe } from '@/lib/agent/guards/failsafe-do-caso'
 import { effectiveHolidays } from '@/lib/clinic/holidays'
 import type { CountryCode } from '@/lib/country'
@@ -17,8 +18,9 @@ import { formatMoney, type Currency } from '@/lib/money'
 import { semConteudoVisivel } from './conteudo-visivel'
 import type { AgentCandidate, Citation, TurnDeps } from './contract'
 import { formatarParaWhatsApp } from './formato-whatsapp'
-import { addCitations, knowledgeTools } from './knowledge'
+import { citeInto, knowledgeTools } from './knowledge'
 import { criarTravaDeDuplicata } from './near-dup'
+import { criarRevisaoDaResposta, lerCamadas } from './revisao'
 import { agendaTools } from './agenda-tools'
 import { restrictsCommerce, showsPrices } from './commerce'
 import { readTools } from './read-tools'
@@ -62,6 +64,8 @@ export type TurnState = {
   attempts: number
   /** O que a busca e a leitura de materiais devolveram ao modelo neste turno. */
   citations: Citation[]
+  /** Os mesmos trechos sem corte, para o juiz e a trava de preço. */
+  evidence: Citation[]
   /** Veto irrevogável da cadeia antes de enviar (opt-out, teto, robô do outro lado): o turno cala. */
   vetoStop: string | null
   /** Motivo da passagem a uma pessoa pedida pelo motor (o mesmo veto duas vezes); nulo = pedida pelo modelo. */
@@ -116,6 +120,7 @@ export function turnTools(input: {
   deps: TurnDeps
   jobId: number
   organizationId: string
+  conversationId: string
   agent: AgentCandidate
   locale: string
   /** Textos já enviados há pouco: repetição quase igual é recusada. */
@@ -125,6 +130,7 @@ export function turnTools(input: {
   state: TurnState
   /** Texto de fábrica do motor pela mesma cadeia de envio, sem o modelo. */
   say: (text: string) => Promise<Outcome>
+  camadas: () => Promise<CamadasDaOrg>
 } {
   const { deps, jobId, agent } = input
   const state: TurnState = {
@@ -136,6 +142,7 @@ export function turnTools(input: {
     broken: false,
     attempts: 0,
     citations: [],
+    evidence: [],
     vetoStop: null,
     handoffCode: null,
     humanPromised: false,
@@ -147,9 +154,21 @@ export function turnTools(input: {
 
   // Uma de cada vez: chamadas do mesmo passo rodam em paralelo e trocariam a ordem.
   let chain: Promise<unknown> = Promise.resolve()
+  const camadas = lerCamadas(deps, jobId)
+  const revisao = criarRevisaoDaResposta(
+    {
+      deps,
+      jobId,
+      agent,
+      organizationId: input.organizationId,
+      conversationId: input.conversationId,
+    },
+    state.evidence,
+  )
   const run = (name: string, action: () => Promise<Outcome>) => {
     const next = chain.then(async () => {
       const result = await action().catch((): Outcome => refuse('tool_failed'))
+      revisao.registrarConsulta(name, result)
       state.toolCalls.push({
         name,
         ok: result.ok,
@@ -167,15 +186,27 @@ export function turnTools(input: {
   /** Roda a cadeia antes de enviar sobre o que o banco diz AGORA; qualquer falha recusa o envio. */
   async function runGates(text: string, attempt: number, factory = false) {
     let result: ReturnType<typeof evaluateBeforeSend>
+    let semanticPromise: Awaited<ReturnType<typeof revisao.julgar>> = null
     try {
       const raw = sendGateRawSchema.parse(await deps.sendGateContext(jobId))
       const config = {
         replyCapCount: agent.config.reply_cap_count,
         replyCapMinutes: agent.config.reply_cap_minutes,
       }
+      // Aviso de fábrica é texto do sistema: o juiz não o lê.
+      if (!factory) {
+        semanticPromise = await revisao.julgar({
+          candidata: text,
+          camadas: await camadas(),
+          historico: raw.history,
+          agora: deps.now(),
+          fuso: raw.timezone,
+        })
+      }
       const turn = {
+        semanticPromise,
         toolCalls: state.toolCalls,
-        citedTexts: state.citations.map((c) => c.text),
+        citedTexts: revisao.textos(),
         commercialRestricted: restrictsCommerce(agent.config.tool_ids),
         factoryNotice: factory,
         agenda: {
@@ -207,7 +238,13 @@ export function turnTools(input: {
         result.status === 'vetoed' ? text : null,
       )
       .catch(() => console.warn('rastro das travas não gravado', { jobId }))
-    if (result.status === 'ok') return { ok: true as const, body: result.body }
+    if (result.status === 'ok') {
+      // A promessa que o léxico não viu também é cumprida no fim do turno.
+      if (semanticPromise?.prometeuRetornoHumano && !semanticPromise.retornoSoDoAssistente) {
+        return { ok: true as const, body: result.body, prometeu: true }
+      }
+      return { ok: true as const, body: result.body }
+    }
     return { ok: false as const, code: result.code, message: result.message }
   }
 
@@ -256,9 +293,10 @@ export function turnTools(input: {
     if (semConteudoVisivel(candidate)) return refuse('empty_text')
     if (candidate.length > agent.config.max_reply_chars) return refuse('reply_too_long')
     if (!factory && trava.checar(candidate)) return refuse('duplicate_reply')
-    const gated = await runGates(candidate, attempt, factory)
+    const styled = factory ? candidate : aplicarAjustesDeEstilo(candidate, await camadas())
+    const gated = await runGates(styled, attempt, factory)
     if (!gated.ok) {
-      await afterVeto(gated.code, candidate)
+      await afterVeto(gated.code, styled)
       return { ok: false, error: { code: gated.code, message: gated.message } }
     }
     const text = gated.body
@@ -270,9 +308,9 @@ export function turnTools(input: {
     }
     trava.promover(text)
     // O texto do modelo, não o `text` já com a apresentação obrigatória que a cadeia prefixa.
-    if (prometeuHumano(candidate)) state.humanPromised = true
+    if (gated.prometeu || prometeuHumano(styled)) state.humanPromised = true
     state.sends.push({ messageId: queued.messageId, index })
-    state.outbound.push({ text: candidate, final })
+    state.outbound.push({ text: styled, final })
     return { ok: true }
   }
 
@@ -347,7 +385,7 @@ export function turnTools(input: {
       agent,
       locale: input.locale,
       run,
-      cite: (found) => addCitations(state.citations, found),
+      cite: (found) => citeInto(state, found),
     }).tools,
   )
 
@@ -365,5 +403,5 @@ export function turnTools(input: {
     const attempt = state.attempts
     return run('send_message', () => send(text, attempt, true, true))
   }
-  return { tools, state, say }
+  return { tools, state, say, camadas }
 }

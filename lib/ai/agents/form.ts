@@ -53,6 +53,8 @@ export type EditorValues = {
   /** Com a base ligada: todos os materiais prontos ou só os escolhidos (Completo). */
   knowledgeChoice: 'all' | 'selected'
   knowledgeSourceIds: string[]
+  /** O código consulta o material antes de a IA responder (2.13). */
+  knowledgeRequired: boolean
   model: ModelChoice | null
   toolIds: string[]
   audience: 'all' | 'patients' | 'unknown'
@@ -211,6 +213,7 @@ export const editorValues = (
     useKnowledge: scope !== 'off',
     knowledgeChoice: scope === 'selected' ? 'selected' : 'all',
     knowledgeSourceIds: version?.knowledgeSourceIds ?? [],
+    knowledgeRequired: version?.knowledgeRequired ?? true,
     model: version?.model ?? null,
     toolIds: version?.toolIds ?? [],
     audience: (trigger.audience as EditorValues['audience'] | undefined) ?? 'all',
@@ -234,6 +237,7 @@ export const draftOf = (values: EditorValues) => ({
   channelIds: values.channelIds,
   knowledgeScope: values.useKnowledge ? values.knowledgeChoice : ('off' as const),
   knowledgeSourceIds: values.knowledgeSourceIds,
+  knowledgeRequired: values.knowledgeRequired,
   // Passar para uma pessoa e responder ao paciente nunca saem.
   toolIds: [...new Set([...values.toolIds, ...ALWAYS_ON_TOOLS])],
   triggerConfig: {
