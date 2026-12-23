@@ -12,6 +12,8 @@ export const AI_POINTS = [
   'agent_preview',
   'followup_turn',
   'conversation_classify',
+  'promise_semantic',
+  'jailbreak_detect',
   'memory_summarize',
   'kb_index',
   'kb_search',

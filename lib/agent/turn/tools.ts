@@ -9,7 +9,7 @@ import {
 } from '@/lib/agent/guards/before-send'
 import { buildGateContext, sendGateRawSchema } from '@/lib/agent/guards/gate-context'
 import { CODIGO_DA_PROMESSA_DE_RETORNO, prometeuHumano } from '@/lib/agent/guards/gates-de-conteudo'
-import { aplicarAjustesDeEstilo } from '@/lib/agent/guards/camadas-da-org'
+import { aplicarAjustesDeEstilo, type CamadasDaOrg } from '@/lib/agent/guards/camadas-da-org'
 import { deveAbrirCasoDoFailsafe } from '@/lib/agent/guards/failsafe-do-caso'
 import { effectiveHolidays } from '@/lib/clinic/holidays'
 import type { CountryCode } from '@/lib/country'
@@ -127,6 +127,7 @@ export function turnTools(input: {
   state: TurnState
   /** Texto de fábrica do motor pela mesma cadeia de envio, sem o modelo. */
   say: (text: string) => Promise<Outcome>
+  camadas: () => Promise<CamadasDaOrg>
 } {
   const { deps, jobId, agent } = input
   const state: TurnState = {

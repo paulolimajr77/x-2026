@@ -7,8 +7,8 @@ import { criarEvidenciasComerciaisDoTurno } from '@/lib/agent/guards/promise/evi
 import { criarRecuperadorDeEvidencias } from '@/lib/agent/guards/promise/recuperar-evidencias'
 import { classifyPromise, type ClassifierCall } from '@/lib/agent/guards/promise/semantic'
 import type { AiPoint } from '@/lib/ai/points'
-import type { AgentCandidate, TurnDeps } from './contract'
-import { knowledgeOf, sourcesOf, type Citation } from './knowledge'
+import type { AgentCandidate, Citation, TurnDeps } from './contract'
+import { knowledgeOf, sourcesOf } from './knowledge'
 
 type Turno = {
   deps: TurnDeps
@@ -68,7 +68,11 @@ export function criarRevisaoDaResposta(turno: Turno, citations: readonly Citatio
 
   return {
     registrarConsulta: evidencias.registrarConsulta,
-    /** Trechos que provam preço e condição: os consultados e os achados para a candidata. */
+    /**
+     * Trechos que provam preço e condição: os consultados e os achados para a candidata. Como no
+     * Deskcomm, a busca complementar vale também para a trava em código: é texto da própria clínica,
+     * dentro do escopo de materiais do agente.
+     */
     textos: () => [...citations, ...recuperados].map((c) => c.text),
     async julgar(input: {
       candidata: string

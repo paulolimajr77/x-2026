@@ -75,3 +75,11 @@ export const semanticPromiseGate: Gate = {
         }
       : { pass: true },
 }
+
+/** Vetos que são tentativa de prometer o que a clínica não deu: com manipulação alta, passa a uma pessoa. */
+export const VETOS_DE_PROMESSA: ReadonlySet<string> = new Set([
+  'promise_out_of_table',
+  'concessao_sem_lastro',
+  'preco_sem_lastro',
+  'promise_semantic',
+])

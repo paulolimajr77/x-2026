@@ -89,7 +89,8 @@ select col_default_is('public', 'ai_agent_versions', 'knowledge_required', 'true
 select pg_temp.act_as('01');
 set local role authenticated;
 create temp table ag as
-  select public.create_ai_agent(pg_temp.a(), 'Ana 632', 'reception', 'Ana', 'Atende.') as id;
+  select public.create_ai_agent(pg_temp.a(), 'Ana 632', 'reception', 'Ana', 'Atenda os pacientes da clínica com educação e clareza.',
+    array['send_message', 'handoff_to_human']) as id;
 reset role;
 grant select on ag to authenticated;
 set local role authenticated;
@@ -146,8 +147,8 @@ set local role anon;
 select is(pg_temp.code($$ select public.set_guardrail_layer(pg_temp.a(), 'jailbreak', true) $$), '42501',
   'anônimo não grava');
 reset role;
-select cmp_ok((select count(*)::int from public.audit_log
-    where organization_id = pg_temp.a() and entity_type = 'org_guardrail_layers'), '>=', 2,
+select cmp_ok((select count(*)::int from app.audit_log
+    where organization_id = pg_temp.a() and entity = 'public.org_guardrail_layers'), '>=', 2,
   'a troca fica registrada');
 
 -- ---------------------------------------------------------------------------
@@ -174,8 +175,8 @@ declare
   v_source uuid := ('a6320000-0000-4000-8000-0000000000' || p_id)::uuid;
   v_version uuid := gen_random_uuid();
 begin
-  insert into public.knowledge_sources (id, organization_id, name, kind, file_ext, file_size, blob_path)
-  values (v_source, p_org, p_name, 'file', 'txt', 10, p_org || '/' || gen_random_uuid() || '.txt');
+  insert into public.knowledge_sources (id, organization_id, name, kind, file_name, file_ext, file_size, blob_path)
+  values (v_source, p_org, p_name, 'file', 'a.txt', 'txt', 10, p_org || '/' || gen_random_uuid() || '.txt');
   insert into app.knowledge_versions (id, organization_id, source_id, embedding_model, status)
   values (v_version, p_org, v_source, 'm', 'ready');
   insert into app.knowledge_chunks
@@ -184,7 +185,8 @@ begin
           ('[' || repeat('0.1,', 1535) || '0.1]')::extensions.vector);
   update public.knowledge_sources
      set active_version_id = v_version,
-         archived_at = case when p_archived then now() end
+         archived_at = case when p_archived then now() end,
+         status = case when p_archived then 'archived' else status end
    where id = v_source;
 end $$;
 select pg_temp.material(pg_temp.a(), '01', 'Tabela A', 'A massagem custa 37 euros.');

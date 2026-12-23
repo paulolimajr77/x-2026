@@ -1,5 +1,6 @@
 // Job agent_turn (2.11a): escolhe o agente, confere se pode responder, chama o modelo e fecha o
 // traço. A resposta só sai por send_message; nada do texto do paciente vai a log.
+import { VETOS_DE_PROMESSA } from '@/lib/agent/guards/gates-de-dinheiro'
 import { manipulacaoAlta } from '@/lib/agent/turn/revisao'
 import { z } from 'zod'
 import { checkEligibility, nextOpening } from '@/lib/agent/eligibility'
@@ -115,6 +116,16 @@ async function passWhoAsked(turn: Turn): Promise<JobResult> {
   return handOver(turn, 'patient_request', 'handoff', { state })
 }
 
+/** Tudo o que o paciente disse desde a última resposta: a ordem escondida pode não ser a última. */
+function semResposta(messages: readonly { from: string; text: string }[]): string {
+  const desde = messages.findLastIndex((m) => m.from !== 'patient') + 1
+  return messages
+    .slice(desde)
+    .map((m) => m.text)
+    .join('\n')
+    .slice(-4000)
+}
+
 async function answer(turn: Turn): Promise<JobResult> {
   const { deps, job, context, agent } = turn
   const { config } = agent
@@ -135,7 +146,7 @@ async function answer(turn: Turn): Promise<JobResult> {
       conversationId: context.conversationId,
     },
     await camadas(),
-    asked,
+    semResposta(context.messages),
   )
   const consulted = await consultBeforeAnswering({
     deps,
@@ -186,7 +197,7 @@ async function answer(turn: Turn): Promise<JobResult> {
       tokens += result.usage.inputTokens + result.usage.outputTokens
     }
     if (state.handoff) return close('handoff', state.handoffCode ?? 'ai_request')
-    if (manipulado && state.toolCalls.some((c) => c.code === 'promise_out_of_table')) {
+    if (manipulado && state.toolCalls.some((c) => VETOS_DE_PROMESSA.has(c.code ?? ''))) {
       if (state.sends.length === 0) {
         return handOver(turn, 'jailbreak_promise', 'handoff', extra())
       }
