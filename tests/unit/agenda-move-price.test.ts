@@ -154,14 +154,12 @@ describe('arrastar (moveAppointment)', () => {
     expect((await move({ professionalId: OTHER })).ok).toBe(true)
     expect(db.updates).toEqual([{ professional_user_id: OTHER }])
     // Nem lê a tabela de preços: não há o que recalcular.
-    expect(db.read.has('services')).toBe(false)
     expect(db.read.has('service_price_list')).toBe(false)
   })
 
   it('avulso mudando só o horário: o preço também não é tocado', async () => {
     expect((await move({ time: '11:00' })).ok).toBe(true)
     expect(db.updates).toEqual([{ starts_at: '2027-03-15T11:00:00.000Z' }])
-    expect(db.read.has('services')).toBe(false)
     expect(db.read.has('service_price_list')).toBe(false)
   })
 

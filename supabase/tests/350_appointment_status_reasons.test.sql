@@ -3,6 +3,8 @@
 -- e o isolamento entre as clínicas A e B. Tudo dentro de begin/rollback.
 begin;
 select plan(39);
+-- 1.48: este teste marca em datas e horas soltas; a recusa de horário tem o próprio teste (652).
+alter table public.appointments disable trigger appointments_slot;
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone, max_users) values
   ('a3500000-0000-4000-8000-00000000000a', 'Clínica A', 'teste-350-a', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon', 10),

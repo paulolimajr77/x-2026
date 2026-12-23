@@ -5,7 +5,7 @@ import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { confirmModal, accept } from './helpers/confirm'
 import { db } from './helpers/db'
 import { addPack } from './helpers/pack'
-import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
+import { addTempPerson, createTempMember, removeTempMember, atAnyHour } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -112,12 +112,14 @@ test.beforeAll(async () => {
      values ($1, $2, $3, $4, 'package', 2, 30000, 0, 30000, 15000, 'upfront', gen_random_uuid(), $5)`,
     [SALE, ORG, PACOTE, SERVICE, await addPack(ORG, SERVICE, 2, 30000)],
   )
-  await db(
-    `insert into public.appointments (organization_id, patient_id, service_id,
+  await atAnyHour(ORG, () =>
+    db(
+      `insert into public.appointments (organization_id, patient_id, service_id,
        professional_user_id, starts_at, duration_min, charge_kind, status, sale_id)
      values ($1, $2, $3, $4, now() - interval '200 days', 60, 'package', 'done', $5),
             ($1, $2, $3, $4, now() - interval '207 days', 60, 'package', 'done', $5)`,
-    [ORG, PACOTE, SERVICE, PAULO.userId, SALE],
+      [ORG, PACOTE, SERVICE, PAULO.userId, SALE],
+    ),
   )
   // Mais 55 pessoas na fila, para haver segunda página.
   await db(
@@ -127,13 +129,15 @@ test.beforeAll(async () => {
        from generate_series(1, 55) n`,
     [ORG],
   )
-  await db(
-    `insert into public.appointments (organization_id, patient_id, service_id,
+  await atAnyHour(ORG, () =>
+    db(
+      `insert into public.appointments (organization_id, patient_id, service_id,
        professional_user_id, starts_at, duration_min, charge_kind, status)
      select $1, ('13000000-0000-4000-8000-000000002' || lpad(n::text, 3, '0'))::uuid, $2, $3,
             now() - interval '100 days' - n * interval '1 hour', 30, 'courtesy', 'done'
        from generate_series(1, 55) n`,
-    [ORG, SERVICE, PAULO.userId],
+      [ORG, SERVICE, PAULO.userId],
+    ),
   )
 })
 

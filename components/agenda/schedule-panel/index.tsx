@@ -39,6 +39,7 @@ import {
   PICKABLE_STATUSES,
   type AppointmentState,
 } from '@/lib/agenda/schema'
+import { refuses } from '@/lib/agenda/slots'
 import type { ScheduleOptions } from '@/lib/agenda/schedule-options'
 import { needsReason, type ReasonStatus } from '@/lib/agenda/status-reason'
 import { clockTime } from '@/lib/agenda/view'
@@ -269,8 +270,8 @@ export function SchedulePanel({
   )
   const slot = [serviceId, effectiveProfessionalId, date, time, duration].join('|')
   const issues = state.slot === slot ? state.issues : []
-  // Fora do horário do profissional não se força: o botão não vira "Agendar mesmo assim".
-  const canForce = issues.length > 0 && !issues.includes('professional_off')
+  // O que se recusa não se força: o botão não vira "Agendar mesmo assim".
+  const canForce = issues.length > 0 && !refuses(issues)
   const errorText = (key: string | undefined | null) =>
     key
       ? t.has(`errors.${key}` as never)
@@ -310,7 +311,7 @@ export function SchedulePanel({
         actionDisabled={
           pending ||
           loadingCharges ||
-          issues.includes('professional_off') ||
+          refuses(issues) ||
           bookingBlocks(options.booking, chargeKind, bookingChoice)
         }
       >

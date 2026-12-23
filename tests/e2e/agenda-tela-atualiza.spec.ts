@@ -6,7 +6,7 @@ import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { accept, confirmModal } from './helpers/confirm'
 import { addPack } from './helpers/pack'
 import { db } from './helpers/db'
-import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
+import { addTempPerson, createTempMember, removeTempMember, atAnyHour } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(120_000)
@@ -235,12 +235,21 @@ test('ficha: marcar sessão de pacote pelo botão da ficha aparece na lista sem 
 test('ficha: desmarcar sessão de pacote fora do prazo atualiza o selo e a linha sem recarregar', async ({
   page,
 }) => {
-  await db(
-    `insert into public.appointments (id, organization_id, patient_id, service_id,
+  await atAnyHour(ORG, () =>
+    db(
+      `insert into public.appointments (id, organization_id, patient_id, service_id,
        professional_user_id, starts_at, duration_min, status, charge_kind, sale_id, created_at)
      values ($1, $2, $3, $4, $5, now() + interval '3 hours', 60, 'scheduled', 'package', $6,
        now() - interval '2 hours')`,
-    ['1a47c300-0000-4000-8000-0000000000b9', ORG, PACK_PAT, PACK_SERVICE, PAULO.userId, PACK_SALE],
+      [
+        '1a47c300-0000-4000-8000-0000000000b9',
+        ORG,
+        PACK_PAT,
+        PACK_SERVICE,
+        PAULO.userId,
+        PACK_SALE,
+      ],
+    ),
   )
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto(`/pacientes/${PACK_PAT}`)

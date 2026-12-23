@@ -196,9 +196,16 @@ describe('createAppointment', () => {
   })
 
   it('com "Agendar mesmo assim" grava apesar dos avisos', async () => {
-    const result = await create(form({ date: '2027-03-14', confirm_issues: '1' }))
+    // 10/06/2027: quinta, feriado em Portugal (só avisa).
+    const result = await create(form({ date: '2027-06-10', confirm_issues: '1' }))
     expect(result.ok).toBe(true)
     expect(rpcCalls('create_appointment')).toHaveLength(1)
+  })
+
+  it('o que se recusa não passa nem "confirmado" (1.48)', async () => {
+    const result = await create(form({ date: '2027-03-14', confirm_issues: '1' }))
+    expect(result).toMatchObject({ ok: false, issues: ['clinic_closed'] })
+    expect(rpcCalls('create_appointment')).toHaveLength(0)
   })
 
   it('pedido já gravado: responde sucesso sem avisos nem segunda gravação', async () => {

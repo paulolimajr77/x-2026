@@ -102,6 +102,7 @@ describe('checkFollowingShift', () => {
       ok: true,
       error: null,
       busy: 1,
+      refused: [],
     })
   })
 
@@ -117,8 +118,34 @@ describe('checkFollowingShift', () => {
     ])
   })
 
-  it('fora do expediente conta (aviso de horário fechado)', async () => {
-    expect((await checkFollowingShift(ORG, uid(1), { time: '19:00' })).busy).toBe(3)
+  it('fora do expediente recusa: devolve as datas (1.48)', async () => {
+    expect(await checkFollowingShift(ORG, uid(1), { time: '19:00' })).toMatchObject({
+      busy: 0,
+      refused: ['2027-01-11', '2027-01-12', '2027-01-13'],
+    })
+  })
+
+  it('só uma data bloqueada: é ela que volta', async () => {
+    const loaded = context()
+    loaded.context.blocks = [
+      {
+        startsAt: new Date('2027-01-12T14:00:00Z'),
+        endsAt: new Date('2027-01-12T15:00:00Z'),
+        professionalId: PRO,
+      },
+    ] as never
+    db.load.mockResolvedValue(loaded)
+    expect((await checkFollowingShift(ORG, uid(1), { time: '14:00' })).refused).toEqual([
+      '2027-01-12',
+    ])
+  })
+
+  it('marcação antiga fora do horário que não muda não é recusada', async () => {
+    db.load.mockResolvedValue(context())
+    db.rows = [
+      { ...row(1), starts_at: '2027-01-11T20:00:00+00:00', ends_at: '2027-01-11T21:00:00+00:00' },
+    ]
+    expect((await checkFollowingShift(ORG, uid(1), { time: '20:00' })).refused).toEqual([])
   })
 
   it('exige agenda.edit; entrada inválida não chega ao banco', async () => {

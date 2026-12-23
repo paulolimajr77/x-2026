@@ -185,7 +185,7 @@ test('remarcar pelo teclado de 09:00 para 11:00 continua lá depois de recarrega
   expect(await startOf(appt(3))).toBe('2027-03-03T11:00:00.000Z')
 })
 
-test('mover para dentro de um bloqueio pede confirmação', async ({ page }) => {
+test('mover para dentro de um bloqueio é recusado', async ({ page }) => {
   await db(
     `insert into public.agenda_blocks (organization_id, professional_user_id, starts_at, ends_at)
      values ($1, $2, '2027-03-17T12:00:00Z', '2027-03-17T13:00:00Z')`,
@@ -196,9 +196,7 @@ test('mover para dentro de um bloqueio pede confirmação', async ({ page }) => 
   await moveCard(page, 6)
   await expect(page.getByTestId('agenda-move-issues')).toContainText(s.issues.blocked)
   expect(await startOf(appt(17))).toBe('2027-03-17T09:00:00.000Z')
-  await page.getByRole('button', { name: a.move.confirm, exact: true }).click()
-  await expect(page.getByTestId('agenda-notice')).toHaveText(a.move.moved)
-  expect(await startOf(appt(17))).toBe('2027-03-17T12:00:00.000Z')
+  await expect(page.getByRole('button', { name: a.move.confirm, exact: true })).toHaveCount(0)
 })
 
 test('editar "só este" e depois a série inteira diz quantos mudaram', async ({ page }) => {
@@ -349,12 +347,13 @@ test('agendar pelo mouse não deixa o quadro do teclado; o aviso antigo some', a
 })
 
 test('atendimento em cima de um bloqueio não o esconde', async ({ page }) => {
+  // Só existe quando o bloqueio veio depois do atendimento (marcar em cima é recusado, 1.48).
+  await book(21, '2027-03-19', '12:00', null)
   await db(
     `insert into public.agenda_blocks (organization_id, professional_user_id, starts_at, ends_at)
      values ($1, $2, '2027-03-19T12:00:00Z', '2027-03-19T13:00:00Z')`,
     [ORG, PAULO.userId],
   )
-  await book(21, '2027-03-19', '12:00', null)
   await login(page)
   await page.goto('/agenda?v=day&d=2027-03-19')
   await gridReady(page)

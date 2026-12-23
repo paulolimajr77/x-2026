@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
-import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
+import { addTempPerson, createTempMember, removeTempMember, atAnyHour } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -62,11 +62,13 @@ async function appointment(
   startsAt: string,
   status: 'scheduled' | 'done' | 'cancelled' | 'no_show' = 'scheduled',
 ) {
-  await db(
-    `insert into public.appointments (organization_id, patient_id, service_id,
+  await atAnyHour(ORG, () =>
+    db(
+      `insert into public.appointments (organization_id, patient_id, service_id,
        professional_user_id, starts_at, duration_min, charge_kind, price_cents, status)
      values ($1, $2, $3, $4, $5, 60, 'single', 5000, $6)`,
-    [ORG, patientId, SERVICE, professional, startsAt, status],
+      [ORG, patientId, SERVICE, professional, startsAt, status],
+    ),
   )
 }
 

@@ -109,6 +109,9 @@ const DB_ERRORS: [needle: string, key: string][] = [
   ['invalid_sales_owner', 'invalidOwner'],
   ['invalid_professional', 'invalidProfessional'],
   ['outside_professional_hours', 'outsideProfessionalHours'],
+  ['slot_blocked', 'slotBlocked'],
+  ['outside_clinic_hours', 'outsideClinicHours'],
+  ['clinic_closed_day', 'clinicClosedDay'],
   ['room_full', 'roomFull'],
   ['group_requires_room', 'groupRequiresRoom'],
   ['sale_not_found', 'notFound'],
@@ -376,7 +379,7 @@ export async function getPlanRenewal(
 export type SlotCheckState = {
   ok: boolean
   error: string | null
-  /** Os avisos de cada horário pedido, na mesma ordem. Avisos não impedem a venda. */
+  /** Os avisos de cada horário pedido, na mesma ordem. Os de `refuses` impedem a venda (1.48). */
   issues: SlotIssue[][]
 }
 

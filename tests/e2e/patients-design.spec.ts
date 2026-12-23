@@ -7,7 +7,7 @@ import { createTranslator } from 'next-intl'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
 import { addPack } from './helpers/pack'
-import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
+import { addTempPerson, createTempMember, removeTempMember, atAnyHour } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(120_000)
@@ -122,8 +122,9 @@ test.beforeAll(async () => {
     [SALE, ORG, MARINA, SERVICE, await addPack(ORG, SERVICE, 10, 50000)],
   )
   // A avulsa de Marina é futura: cobrança por vencer, para ela não virar "Vencido".
-  await db(
-    `insert into public.appointments (organization_id, patient_id, service_id,
+  await atAnyHour(ORG, () =>
+    db(
+      `insert into public.appointments (organization_id, patient_id, service_id,
        professional_user_id, starts_at, duration_min, charge_kind, price_cents, status, sale_id)
      values
        ($1, $2, $7, $8, now() - interval '6 days', 60, 'package', null, 'done', $9),
@@ -133,7 +134,8 @@ test.beforeAll(async () => {
        ($1, $4, $7, $8, now() - interval '74 days', 60, 'courtesy', null, 'done', null),
        ($1, $5, $7, $8, now() - interval '75 days', 60, 'courtesy', null, 'done', null),
        ($1, $6, $7, $8, now() - interval '150 days', 60, 'courtesy', null, 'done', null)`,
-    [ORG, MARINA, PEDRO, CARLOS, SOFIA, JOAO, SERVICE, PROF.userId, SALE],
+      [ORG, MARINA, PEDRO, CARLOS, SOFIA, JOAO, SERVICE, PROF.userId, SALE],
+    ),
   )
   await db(
     `insert into public.finance_entries (organization_id, kind, description, amount_cents,

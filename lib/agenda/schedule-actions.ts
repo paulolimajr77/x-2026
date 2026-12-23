@@ -26,7 +26,7 @@ import {
 import { courtesyRefused, type ChargeOption } from './charge'
 import { DURATION_MAX, DURATION_MIN, readAppointmentForm, type AppointmentState } from './schema'
 import { loadSlotContext } from './slot-context'
-import { slotIssues } from './slots'
+import { refuses, slotIssues } from './slots'
 import { toUtc } from './time'
 
 /** Agenda o atendimento com a cobrança escolhida. Com avisos no horário, devolve-os sem gravar. */
@@ -86,25 +86,26 @@ export async function createAppointment(
   const expired = await client.rpc('expire_payment_holds_for', { p_org: org.id })
   if (expired.error) return refuse(dbKey(expired.error, org.id))
 
-  if (!input.confirmIssues) {
-    const loaded = await loadSlotContext(client, org, {
+  // Confirmar só vale para aviso: o horário é sempre lido de novo (1.48).
+  const loaded = await loadSlotContext(client, org, {
+    serviceId: input.serviceId,
+    professionalIds: [input.professionalId],
+    starts: [startsAt],
+  })
+  if (!loaded.ok) {
+    return refuse(loaded.error ? dbKey(loaded.error, org.id) : 'invalidReference')
+  }
+  const issues = slotIssues(
+    {
+      startsAt,
+      durationMin: input.durationMin,
+      professionalId: input.professionalId,
       serviceId: input.serviceId,
-      professionalIds: [input.professionalId],
-      starts: [startsAt],
-    })
-    if (!loaded.ok) {
-      return refuse(loaded.error ? dbKey(loaded.error, org.id) : 'invalidReference')
-    }
-    const issues = slotIssues(
-      {
-        startsAt,
-        durationMin: input.durationMin,
-        professionalId: input.professionalId,
-        serviceId: input.serviceId,
-      },
-      loaded.context,
-    )
-    if (issues.length > 0) return refuse(null, { issues })
+    },
+    loaded.context,
+  )
+  if (issues.length > 0 && (refuses(issues) || !input.confirmIssues)) {
+    return refuse(null, { issues })
   }
 
   // Sem venda ligada, o responsável é o pedido ou quem está logado (1.46).
