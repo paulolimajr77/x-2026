@@ -46,6 +46,6 @@ describe('forma da cadeia antes de enviar', () => {
   })
 
   it('a versão da cadeia é a esperada (muda junto com a ordem)', () => {
-    expect(BEFORE_SEND_CHAIN_VERSION).toBe(2)
+    expect(BEFORE_SEND_CHAIN_VERSION).toBe(3)
   })
 })

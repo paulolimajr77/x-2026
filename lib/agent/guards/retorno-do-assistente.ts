@@ -47,6 +47,7 @@
  * eu te chame?", "Te chamei ontem", "Retomando o que conversamos…", "O sistema retoma
  * automaticamente", "Vou chamar o responsável" (tem alvo humano — o léxico o pega).
  */
+import { paraLexico } from './pt-pt'
 
 /**
  * Normaliza como o `human-promise.ts`: minúsculas + sem diacríticos (NFD). Casa acento e
@@ -54,7 +55,7 @@
  * que "volto a falar" case tanto "falar" quanto "falávamos".
  */
 function normalize(body: string): string {
-  return body
+  return paraLexico(body)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
@@ -66,6 +67,9 @@ function normalize(body: string): string {
  * que conversamos…") ou de uma 3ª pessoa de sistema ("o sistema retoma automaticamente").
  */
 const PATTERNS: readonly RegExp[] = [
+  // pt-PT (2.13f): "digo-lhe depois" (já virou "te digo") e "vou ligar-lhe".
+  /\bte\s+(?:digo|direi)\s+(?:(?:algo|isso|alguma coisa|qualquer coisa|[oa]s?\s+[a-z]+)\s+)?(?:depois|amanha|mais tarde|em breve|assim que|logo(?!\s*[:,]))\b/,
+  /\b(?:vou|irei|vamos)\s+(?:ligar|telefonar)-lhe\b/,
   // (1) RETOMAR no FUTURO do indicativo: "retomarei", "retomaremos". A forma já é a promessa.
   /\bretomar(?:ei|emos)\b/,
   // (2) VOLTAR a falar/conversar/contatar: "volto a falar", "volto a te conversar",

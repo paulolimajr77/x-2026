@@ -2,7 +2,7 @@
 // a IA escreve ao paciente. Posições e códigos como no Deskcomm; adaptado ao que o Clinic-AI tem
 // hoje: sem ferramenta de agenda (2.11b), sem retorno agendado (2.20) e a passagem a uma pessoa
 // como "caso aberto" (a promessa de humano se cumpre: o fim do turno abre a passagem, ver `tools.ts`).
-import { citaDiaEHoraSemData } from './horario-sem-data'
+import { citaDiaEHoraSemData, horasEmNumero } from './horario-sem-data'
 import { afirmaConfirmacaoDeAgenda, anunciaVerificacaoDeAgenda } from './agenda-stall'
 import { detectarAfirmacaoClinica, renderVetoDeAfirmacaoClinica } from './afirmacao-clinica'
 import { renderVetoDeDadoDeSaude, detectHealthData } from './dado-de-saude'
@@ -23,8 +23,15 @@ export const CODIGO_DA_PROMESSA_DE_RETORNO = 'followup_promise_without_followup'
 
 /** Há promessa de passar a conversa a uma pessoa (ou de a equipe responder): o turno tem de passá-la. */
 export function prometeuHumano(body: string): boolean {
-  return detectHumanPromise(body)
+  return detectHumanPromise(body.replace(OFERTA_CONDICIONAL, ''))
 }
+
+/**
+ * "Se precisar, chamo uma pessoa" (a apresentação obrigatória) é oferta, não passagem feita. Sai só a
+ * oferta: o resto da frase continua a contar e, na dúvida, é promessa.
+ */
+const OFERTA_CONDICIONAL =
+  /(?<!\p{L})se (?:precisar|for preciso|for necess[áa]rio),? (?:eu )?chamo (?:uma pessoa|um colega|um elemento|algu[ée]m)(?: da (?:equipa|equipe))?(?!\p{L})/giu
 
 /**
  * Promessa de retorno do PRÓPRIO assistente ("retomamos daqui a 2 h", "te retorno amanhã"). Quem
@@ -34,7 +41,7 @@ export function prometeuHumano(body: string): boolean {
 export const casePromiseGate: Gate = {
   name: 'case_promise',
   evaluate: (ctx) => {
-    if (detectHumanPromise(ctx.body) || !detectarPromessaDeRetornoDoAssistente(ctx.body)) {
+    if (prometeuHumano(ctx.body) || !detectarPromessaDeRetornoDoAssistente(ctx.body)) {
       return { pass: true }
     }
     return {
@@ -117,7 +124,8 @@ export const commercialRestrictionGate: Gate = {
 export const agendaStallGate: Gate = {
   name: 'agenda_stall',
   evaluate: (ctx) => {
-    const confirmou = afirmaConfirmacaoDeAgenda(ctx.body)
+    const temConsulta = (ctx.horariosDaAgenda?.doContato.length ?? 0) > 0
+    const confirmou = afirmaConfirmacaoDeAgenda(ctx.body, temConsulta)
     if (!confirmou && !anunciaVerificacaoDeAgenda(ctx.body)) return { pass: true }
     if (!confirmou && ctx.horariosDaAgenda?.consulta) {
       return {
@@ -159,7 +167,8 @@ export const horarioDaAgendaGate: Gate = {
   evaluate: (ctx) => {
     const agenda = ctx.horariosDaAgenda
     const fuso = ctx.timezone ?? 'UTC'
-    const v = avaliarHorarios(ctx.body, ctx.now, {
+    const corpo = horasEmNumero(ctx.body)
+    const v = avaliarHorarios(corpo, ctx.now, {
       ativo: true,
       fuso,
       livres: agenda?.livres ?? [],
@@ -174,11 +183,11 @@ export const horarioDaAgendaGate: Gate = {
     }
     if (agenda?.consulta) {
       const vistos = [...agenda.livres, ...agenda.doContato]
-      return horaCitadaSemFonte(ctx.body, fuso, ctx.now, vistos)
+      return horaCitadaSemFonte(corpo, fuso, ctx.now, vistos)
         ? semFonteComConsulta()
         : { pass: true }
     }
-    if (!citaDiaEHoraSemData(ctx.body)) return { pass: true }
+    if (!citaDiaEHoraSemData(corpo)) return { pass: true }
     return {
       pass: false,
       code: 'horario_sem_fonte',

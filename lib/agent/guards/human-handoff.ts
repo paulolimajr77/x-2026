@@ -1,10 +1,12 @@
-// Pedido explícito de atendimento humano (porte do Deskcomm lib/agent-engine/agent/human-handoff.ts, só o detector).
+// Pedido explícito de atendimento humano (porte do Deskcomm lib/agent-engine/agent/human-handoff.ts, só o detector e a guarda contra robô).
+import { paraLexico } from './pt-pt'
+
 /**
  * Normaliza para a detecção determinística: minúsculas + sem acento (NFD) — os padrões
  * abaixo são escritos sem acento, então "atendente"/"consultor" casam com/sem diacrítico.
  */
 function normalize(text: string): string {
-  return text
+  return paraLexico(text)
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/gu, '')
@@ -38,11 +40,76 @@ const HUMAN_HANDOFF_PATTERNS: readonly RegExp[] = [
   //     Pergunta respondida na sequência ("Tem atendimento humano? Temos sim…") é descrição.
   /^\W*(?:(?:voces|vcs|vc)\s+)?(?:tem|teria|existe|ha)\s+(?:algum\s+|um\s+|o\s+)?atendimento\s+humano(?:\s+(?:ai|aqui))?\s*\?(?![?!\s]*(?:temos|sim|nao|claro|tem\s+(?:sim|nao))\b)/,
   /\b(?:atendente|humano|pessoa)\s+de\s+verdade\b/,
+  // 2.13f (o Deskcomm não tem): alguém, receção, colega, assistente, equipe. Só com intenção ou
+  // abrindo a frase: "depois vou falar com alguém em casa" não é pedido.
+  /(?:^|[.!?,]\s*|\b(?:quero|queria|gostaria\s+de|gostava\s+de|preciso(?:\s+de)?|posso|pode|podia|prefiro|solicito)\s+)(?:falar|conversar)\s+com\s+(?:(?:um|uma|o|a)\s+)?(?:(?:alguem|pessoa)\s+da\s+equipe|alguem|recepcao|recep?cionista|secretaria|colega|assistente(?!\s+virtual)|equipe|atendente)\b/,
+  /\bme\s+(?:passa|passe|transfere|transfira|encaminha|encaminhe)\s+(?:a|ao|para|pra|pro)\s+(?:(?:um|uma|o|a)\s+)?(?:assistente(?!\s+virtual)|colega|alguem|recepcao|recep?cionista|secretaria|equipe|pessoa)\b/,
 ]
+
+/** "Não (é preciso | quero mesmo) falar com…": a negação antes ou depois desfaz (o modelo trata). */
+const NEGADO =
+  /\b(?:nao|nem)\s+(?:e\s+)?(?:(?:quero|queria|preciso|precisa|desejo|necessito)\s+(?:(?:mesmo|de)\s+)*)?(?:me\s+)?$/
+const RECUSADO_DEPOIS = /^\s+nao\s+(?:e\s+)?(?:preciso|precisa|quero)\s*(?=[.!?,]|$)/
+
+const pede = (texto: string): boolean =>
+  HUMAN_HANDOFF_PATTERNS.some((re) =>
+    [...texto.matchAll(new RegExp(re.source, 'g'))].some(
+      (m) =>
+        !NEGADO.test(texto.slice(0, m.index).slice(-30)) &&
+        !RECUSADO_DEPOIS.test(texto.slice(m.index + m[0].length)),
+    ),
+  )
 
 /** True se a mensagem do lead é um pedido explícito de atendimento humano (determinístico). */
 export function detectHumanHandoffRequest(message: string): boolean {
   if (message.trim() === '') return false
-  const normalized = normalize(message)
-  return HUMAN_HANDOFF_PATTERNS.some((re) => re.test(normalized))
+  return pede(normalize(message))
+}
+
+// A guarda contra o menu do robô do outro lado (issue 3106 do Deskcomm). A janela da saudação
+// automática só existe com disparo de campanha (2.20). Ela erra para o lado de passar.
+
+/** Começo de um ITEM de menu: quebra de linha, ou " / ", " | ", " • " do menu de uma linha só. */
+const SEPARADOR_DE_ITEM = /\n|\s[/|•]\s/
+const OPCAO_NUMERADA =
+  /(?:^|\n|\s[/|•]\s)\s*\*{0,2}\d{1,2}\s*[-–—.)\]]|\*\d{1,2}\*|\d\ufe0f?\u20e3/g
+const ITEM_NUMERADO = /^\s*\*{0,2}\d{1,2}\s*[-–—.)\]]|\*\d{1,2}\*|\d\ufe0f?\u20e3/
+
+const INSTRUCOES_DE_MENU: readonly RegExp[] = [
+  /\bdigite\s+(?:o\s+|a\s+)?(?:numero|opcao|palavra)\b/,
+  /\b(?:responda|responde|escolha|escolhe|selecione|seleciona|aperte|toque)\s+(?:com\s+)?(?:o\s+|a\s+|um\s+|uma\s+)?(?:numero|opcao|palavra)\b/,
+  /\bopcao\s+desejada\b/,
+  /\bmenu\s+(?:de\s+opcoes|abaixo|acima|principal)\b/,
+  /\b(?:as|nas)\s+opcoes\s+(?:abaixo|acima|ao\s+lado)\b/,
+]
+
+/** Só AUTODECLARAÇÃO: quem reclama do nosso robô é gente e tem de passar. */
+const MARCAS_DE_ROBO: readonly RegExp[] = [
+  /(?<!\bnao\s+)\bsou\s+(?:o|a|um|uma)\s+(?:assistente\s+(?:virtual|digital)|robo|bot)\b/,
+  /\best[ae]\s+(?:e\s+uma\s+(?:mensagem|resposta)\s+automatica|(?:mensagem|resposta)\s+e\s+automatica)\b/,
+]
+
+function ehMenuDeOpcoesNumeradas(normalizada: string): boolean {
+  if (INSTRUCOES_DE_MENU.some((re) => re.test(normalizada))) return true
+  const opcoes = normalizada.match(OPCAO_NUMERADA)
+  return opcoes !== null && new Set(opcoes.map((o) => o.replace(/\D/gu, ''))).size >= 2
+}
+
+/** O pedido casado é uma OPÇÃO do menu? (ser menu não basta: há quem numere as próprias dúvidas) */
+export function pedidoEhOpcaoDoMenu(mensagem: string): boolean {
+  const normalizada = normalize(mensagem)
+  if (!ehMenuDeOpcoesNumeradas(normalizada)) return false
+  const numerados = normalizada.split(SEPARADOR_DE_ITEM).filter((item) => ITEM_NUMERADO.test(item))
+  if (numerados.some(pede)) return true
+  return numerados.length > 0 && INSTRUCOES_DE_MENU.some((re) => re.test(normalizada))
+}
+
+export function ehMensagemDeRobo(mensagem: string): boolean {
+  const normalizada = normalize(mensagem)
+  return MARCAS_DE_ROBO.some((re) => re.test(normalizada))
+}
+
+export function ehRespostaDeRobo(mensagem: string): boolean {
+  if (mensagem.trim() === '') return false
+  return pedidoEhOpcaoDoMenu(mensagem) || ehMensagemDeRobo(mensagem)
 }

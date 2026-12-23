@@ -57,7 +57,8 @@ export type CallRequest = {
   maxSteps?: number
   maxOutputTokens?: number
   /** Perguntado depois de cada passo: verdadeiro encerra sem chamar o modelo de novo. */
-  stopWhen?: () => boolean
+  /** `made`: quantas ferramentas o modelo pediu no passo que acabou. */
+  stopWhen?: (made?: number) => boolean
   /** Teto de custo do pedido: ao alcançar, não há passo seguinte (sem preço não há como contar). */
   costBudgetMicros?: number
   /** Teto de tokens (entrada + saída) do pedido: ao alcançar, não há passo seguinte. */
@@ -239,8 +240,8 @@ async function attempt(
       tools: req.tools && watchWrites(req.tools, req.readOnlyTools ?? [], onWrite),
       stopWhen: [
         isStepCount(maxStepsOf(req)),
-        () =>
-          req.stopWhen?.() === true ||
+        ({ steps: done }) =>
+          req.stopWhen?.(done.at(-1)?.toolCalls.length) === true ||
           (req.costBudgetMicros !== undefined &&
             price !== null &&
             costMicros(price, steps) >= req.costBudgetMicros) ||

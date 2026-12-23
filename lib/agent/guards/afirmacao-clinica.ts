@@ -87,7 +87,9 @@ const REMEDIOS =
   'isotretino[ií]na|minoxidil|ivermectina|cetoconazol|terbinafina|dexametasona|prednisona|amoxicilina|' +
   'dipirona|paracetamol|ibuprofeno|diclofenaco|aspirina|omeprazol|cetoprofeno|naproxeno|tramadol|' +
   'rivotril|clonazepam|fluoxetina|sertralina|diazepam|insulina|metformina|losartana|' +
-  'relaxante(?:\\s+muscular)?|analg[eé]sico|antit[eé]rmico|descongestionante'
+  'relaxante(?:\\s+muscular)?|analg[eé]sico|antit[eé]rmico|descongestionante|' +
+  // Marcas de Portugal (2.13f).
+  'ben-?u-?ron|brufen|nimed|voltaren|aspegic|trifene|dol-?u-?ron|panadol'
 
 /**
  * Limites de palavra que entendem acento. O `\b` do JavaScript só conhece `[A-Za-z0-9_]`,

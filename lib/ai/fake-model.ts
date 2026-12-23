@@ -59,8 +59,11 @@ function agentScript(prompt: Generate['prompt'], tools: NonNullable<Generate['to
   }
   const value = info?.output.type === 'json' ? info.output.value : null
   const address = (value as { address?: string | null } | null)?.address
-  const text = address || 'Resposta de teste.'
-  return { toolName: 'send_message', input: JSON.stringify({ text }) }
+  // "confirmem": promete consultar a equipa sem chamar a ferramenta (o fim do turno passa).
+  const text = /confirmem/i.test(asked)
+    ? 'Vou pedir à equipa que confirme.'
+    : address || 'Resposta de teste.'
+  return { toolName: 'send_message', input: JSON.stringify({ text, final: true }) }
 }
 
 const FAKE_EMBEDDING_DIMENSIONS = 1536

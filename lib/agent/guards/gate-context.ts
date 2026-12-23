@@ -95,6 +95,7 @@ export type GateTurn = {
   citedTexts: readonly string[]
   /** Agente Contido sem preços: valor e negociação vão à equipe. */
   commercialRestricted: boolean
+  factoryNotice?: boolean
   /** Agenda do turno (2.11b-A PR B): se o agente a consulta e o que as ferramentas devolveram. */
   agenda?: { consulta: boolean; livres: readonly string[]; doContato: readonly string[] }
 }
@@ -137,6 +138,7 @@ export function buildGateContext(
     ...(promise ? { promise } : {}),
     lastroComercial: lastroOf(raw, input.turn),
     commercialRestricted: input.turn.commercialRestricted,
+    factoryNotice: input.turn.factoryNotice,
     turnToolCalls: input.turn.toolCalls,
     ...(input.turn.agenda ? { horariosDaAgenda: input.turn.agenda } : {}),
     now: input.now,

@@ -20,6 +20,8 @@
  * NUNCA deixa a promessa passar sem caso.
  */
 
+import { paraLexico } from './pt-pt'
+
 /** Alvo humano/retaguarda genérico (já sem acento — o texto é normalizado antes de casar). */
 const TARGET_WORDS = [
   'equipe',
@@ -54,6 +56,16 @@ const TARGET = `(?:${TARGET_WORDS.join('|')})`
  */
 const gap = (n: number): string => `[^.!?\\n]{0,${n}}?`
 
+const INFINITIVO = '(?:encaminhar|transferir|passar|chamar|acionar|direcionar)(?:-(?:lhe|te|o|a))?'
+const COM_PRONOME = '(?:passa-l[oa]|transferi-l[oa]|encaminha-l[oa])'
+// "Passo a informar…", "passo-lhe o contacto" e "chamo a sua atenção" são redação, não passagem. A
+// exclusão leva o pronome dentro: fora dela a regex o largaria para escapar.
+const REDACAO =
+  '(?!(?:-(?:lhe|te|o|a))?\\s+(?:a\\s+(?:(?:sua\\s+)?atencao|(?:informar|explicar|indicar|esclarecer|detalhar)\\b)' +
+  '|o\\s+(?:contato|numero|telefone|e-?mail|endereco|horario)\\b))'
+const AGORA = `(?:encaminho|transfiro|passo|chamo|encaminhei|transferi|passei|chamei)${REDACAO}(?:-(?:lhe|te|o|a))?`
+const PASSAGEM_DO_ASSISTENTE = `\\b(?:(?:vou|vamos|irei|iremos)\\s+(?:${INFINITIVO}|${COM_PRONOME})|(?:ja\\s+)?${AGORA})`
+
 /**
  * AS FAMÍLIAS, SEPARADAS PELO QUE A PROMESSA PROMETE (issue #3725).
  *
@@ -77,6 +89,15 @@ const gap = (n: number): string => `[^.!?\\n]{0,${n}}?`
  */
 function buildPatternsDaAcao(target: string): RegExp[] {
   return [
+    // 2.13f (o Deskcomm não tem): "uma pessoa", "colega", "alguém", "receção" só com verbo de passar
+    // a conversa dito pelo assistente ("passe na receção" é orientação, não promessa).
+    new RegExp(
+      `${PASSAGEM_DO_ASSISTENTE}\\b${gap(40)}\\b(?:colega|uma\\s+pessoa|alguem|recepcao)\\b`,
+    ),
+    // O mesmo para a equipe, com preposição: a folga de 20 letras de (1a) perde frases longas.
+    new RegExp(
+      `${PASSAGEM_DO_ASSISTENTE}\\b${gap(40)}\\b(?:para|pra|pro|ao)\\s+(?:(?:a|o)\\s+)?(?:(?:nossa|nosso)\\s+)?equipe\\b`,
+    ),
     // (1a) encaminhar/passar/acionar/... → alvo humano: "encaminhar pro setor", "acionar o responsavel".
     new RegExp(
       `\\b(?:encaminh|repass|transfer|acion|escal|direcion|pass|cham)\\w*${gap(20)}\\b${target}\\b`,
@@ -265,7 +286,7 @@ const PATTERNS_DA_ACAO: readonly RegExp[] = buildPatternsDaAcao(TARGET)
 
 /** Minúsculas + remove diacríticos (NFD) — casa acento/caixa uniformemente. */
 function normalize(body: string): string {
-  return body.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  return paraLexico(body).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
 
 /** Escapa metacaracteres de regex — nome próprio vira literal, nunca sintaxe. */

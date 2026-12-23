@@ -1,5 +1,7 @@
 // Prometer verificar a agenda sem checar e dizer "está confirmado" sem marcação (porte do Deskcomm
 // lib/agent-engine/guardrails/before-send.ts › agendaStallGate; padrões iguais, trava em gates-de-conteudo.ts).
+import { paraLexico } from './pt-pt'
+
 /**
  * Padrão determinístico de "prometi verificar/confirmar agenda sem checar" — verbo de
  * intenção (vou/estou/iremos) + verbo de checagem (verificar/confirmar/consultar) perto
@@ -120,6 +122,19 @@ const AGENDA_CONFIRMED_PATTERN =
   /\b(agendamento|hor[aá]rio|encaixe|vaga|visita)\b[^.!?\n]{0,30}\b(esta|está|ficou|fica|segue)\b[^.!?\n]{0,20}\b(confirmad[oa]|agendad[oa]|marcad[oa]|certinh[oa])\b/i
 
 /**
+ * pt-PT (2.13f): "a sua marcação/consulta está confirmada". À parte porque é verdade quando o
+ * paciente já tem a consulta (`my_appointments` neste turno); o dia e a hora quem confere é
+ * `horario_da_agenda`.
+ */
+const CONSULTA_CONFIRMADA_PATTERN = new RegExp(
+  AGENDA_CONFIRMED_PATTERN.source
+    .replace('(agendamento|hor[aá]rio|encaixe|vaga|visita)', '(marca[çc][aã]o|consulta)')
+    // "ainda não está confirmada" é o contrário de afirmar.
+    .replace('(esta|está|', '(?<!\\bnao\\s)(esta|está|'),
+  'i',
+)
+
+/**
  * A MESMA afirmação consumada com o particípio ABRENDO a frase — a ordem invertida do
  * `AGENDA_CONFIRMED_PATTERN` acima ("Confirmado: manicure dia 29/10 às 9h", "Confirmado,
  * a 9h está livre pra manicure na quinta, dia 29/10"). Medido no rig de aceite 2026-10-25:
@@ -158,8 +173,12 @@ const AGENDA_CONFIRMADO_INVERTIDO_PATTERN = new RegExp(
  * porque não são o ÚLTIMO caractere antes de um `\b`.
  */
 function semAcento(texto: string): string {
-  return texto.normalize('NFD').replace(/[̀-ͯ]/g, '')
+  return paraLexico(texto).normalize('NFD').replace(/[̀-ͯ]/g, '')
 }
+
+/** pt-PT (2.13f): "deixe-me verificar os horários", "já verifico a agenda". */
+const AGENDA_STALL_SEM_VOU =
+  /\b(?:deix[ae](?:-me)?\s+(?:me\s+)?(?:verificar|confirmar|consultar|ver)|ja\s+(?:verifico|confirmo|consulto))\b[^.!?\n]{0,40}\b(?:horarios?|agenda|disponibilidade|vagas?|marcacao)\b/i
 
 /**
  * O corpo promete VERIFICAR a agenda ("vou verificar os horários e já te aviso")?
@@ -168,13 +187,19 @@ function semAcento(texto: string): string {
  */
 export function anunciaVerificacaoDeAgenda(body: string): boolean {
   const b = semAcento(body)
-  return AGENDA_STALL_PATTERN.test(b) || AGENDA_STALL_VER_PATTERN.test(b)
+  return (
+    AGENDA_STALL_PATTERN.test(b) || AGENDA_STALL_VER_PATTERN.test(b) || AGENDA_STALL_SEM_VOU.test(b)
+  )
 }
 
 /**
 
 /** "O horário está confirmado/agendado" (ou "agendado, quinta às 9h") sem marcação gravada. */
-export function afirmaConfirmacaoDeAgenda(body: string): boolean {
+export function afirmaConfirmacaoDeAgenda(body: string, temConsulta = false): boolean {
   const b = semAcento(body)
-  return AGENDA_CONFIRMED_PATTERN.test(b) || AGENDA_CONFIRMADO_INVERTIDO_PATTERN.test(b)
+  return (
+    AGENDA_CONFIRMED_PATTERN.test(b) ||
+    AGENDA_CONFIRMADO_INVERTIDO_PATTERN.test(b) ||
+    (!temConsulta && CONSULTA_CONFIRMADA_PATTERN.test(b))
+  )
 }
