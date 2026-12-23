@@ -52,6 +52,7 @@ export type AgentCandidate = {
     knowledge_source_ids: string[]
     knowledge_mode: KnowledgeMode
     knowledge_threshold: number
+    knowledge_required: boolean
   }
 }
 

@@ -6,9 +6,16 @@ import { z } from 'zod'
 import {
   applyKnowledgeGate,
   parseKnowledgeMode,
+  planKnowledgeForTurn,
   type KnowledgeScope,
   type KnowledgeTurnContext,
 } from '@/lib/knowledge/mode'
+import {
+  blocoDaConsultaAntesDeResponder,
+  CONSULTA_MINIMA,
+  deveConsultarAntesDeResponder,
+} from '@/lib/knowledge/consulta-obrigatoria'
+import type { SearchKnowledgeResult } from '@/lib/knowledge/search'
 import type { AgentCandidate, Citation, TurnDeps } from './contract'
 import { turnTexts } from './prompt'
 import { SEARCH_THRESHOLD } from '@/lib/knowledge/search-test'
@@ -63,6 +70,59 @@ export function knowledgeOf(agent: AgentCandidate): KnowledgeTurnContext {
 export const sourcesOf = (ctx: KnowledgeTurnContext): string[] | null =>
   ctx.scope === 'all' ? null : [...ctx.sourceIds]
 
+/** A mesma busca (fontes, limiar, teto) para a ferramenta do modelo e para a consulta do código. */
+function searchInput(
+  input: { jobId: number; organizationId: string; agent: AgentCandidate },
+  query: string,
+) {
+  const { agent } = input
+  const threshold = agent.config.knowledge_threshold
+  return {
+    organizationId: input.organizationId,
+    sourceIds: sourcesOf(knowledgeOf(agent)),
+    query: query.trim().slice(0, QUERY_MAX_CHARS),
+    topK: SEARCH_TOP_K,
+    threshold: Number.isFinite(threshold) ? threshold : SEARCH_THRESHOLD,
+    jobId: input.jobId,
+    agentId: agent.agentId,
+  }
+}
+
+const citationsOfHits = (
+  results: { sourceName: string; content: string; similarity: number }[],
+): Citation[] =>
+  results.map((hit) => ({
+    material: hit.sourceName,
+    text: hit.content,
+    similarity: hit.similarity,
+  }))
+
+/**
+ * Consulta obrigatória (2.13 P8): com a chave do agente ligada, o código busca antes do modelo e
+ * devolve o bloco do prompt; o que veio entra nas citações (fontes da resposta e lastro de preço).
+ * Vazio = o turno segue como sempre.
+ */
+export async function consultBeforeAnswering(input: {
+  deps: TurnDeps
+  jobId: number
+  organizationId: string
+  agent: AgentCandidate
+  question: string
+  cite: (found: Citation[]) => void
+}): Promise<string> {
+  const { agent, question } = input
+  const plano = planKnowledgeForTurn(knowledgeOf(agent))
+  if (!deveConsultarAntesDeResponder({ required: agent.config.knowledge_required, plano }))
+    return ''
+  if (question.trim().length < CONSULTA_MINIMA) return ''
+  const search = searchInput(input, question)
+  const found: SearchKnowledgeResult = await input.deps.turnKnowledge
+    .search(search)
+    .catch(() => ({ ok: false, error: { code: 'knowledge_unavailable', message: '' } }))
+  if (found.ok) input.cite(citationsOfHits(found.results))
+  return blocoDaConsultaAntesDeResponder(found, search.query)
+}
+
 /** Monta as duas ferramentas e remove a que o plano do turno não quer. */
 export function knowledgeTools(input: {
   deps: TurnDeps
@@ -73,13 +133,10 @@ export function knowledgeTools(input: {
   run: Run
   cite: (found: Citation[]) => void
 }): { tools: ToolSet } {
-  const { deps, jobId, agent, run, cite } = input
+  const { deps, agent, run, cite } = input
   const ctx = knowledgeOf(agent)
   const t = turnTexts(input.locale)
   const sources = sourcesOf(ctx)
-  const threshold = Number.isFinite(agent.config.knowledge_threshold)
-    ? agent.config.knowledge_threshold
-    : SEARCH_THRESHOLD
   // A mesma pergunta duas vezes no turno gasta um embedding só.
   const seen = new Map<string, Promise<Outcome>>()
 
@@ -96,23 +153,9 @@ export function knowledgeTools(input: {
           seen.get(key) ??
           run('search_knowledge', async () => {
             if (!text) return { ok: false, error: { code: 'empty_query', message: t.emptyQuery } }
-            const found = await deps.turnKnowledge.search({
-              organizationId: input.organizationId,
-              sourceIds: sources,
-              query: text,
-              topK: SEARCH_TOP_K,
-              threshold,
-              jobId,
-              agentId: agent.agentId,
-            })
+            const found = await deps.turnKnowledge.search(searchInput(input, text))
             if (!found.ok) return found
-            cite(
-              found.results.map((hit) => ({
-                material: hit.sourceName,
-                text: hit.content,
-                similarity: hit.similarity,
-              })),
-            )
+            cite(citationsOfHits(found.results))
             // Sem id interno: nenhuma ferramenta os aceita de volta.
             return {
               ok: true,

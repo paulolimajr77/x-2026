@@ -724,3 +724,81 @@ describe('assunto comercial na entrada (2.13 P6)', () => {
     expect(turn.deps.requestHandoff).not.toHaveBeenCalled()
   })
 })
+
+describe('consulta obrigatória ao material (2.13 P8)', () => {
+  const HEADER = '## Base de conhecimento consultada neste turno'
+  const hit = {
+    chunkId: 'c-1',
+    sourceId: SOURCE_A,
+    sourceName: 'Tabela',
+    content: 'Consulta de fisioterapia: 40 euros.',
+    similarity: 0.82,
+  }
+  const messages = [{ from: 'patient' as const, text: 'Quanto custa a consulta?', at: ago(10) }]
+  const withRequired = (config: Record<string, unknown>, over: Parameters<typeof setup>[0] = {}) =>
+    setup({
+      ...over,
+      context: {
+        messages,
+        agents: [
+          agent('ag-1', {
+            config: {
+              knowledge_scope: 'all',
+              knowledge_required: true,
+              tool_ids: ['send_message', 'handoff_to_human', 'service_prices'],
+              ...config,
+            },
+          }),
+        ],
+      },
+    })
+
+  it('busca antes do modelo, com a pergunta do paciente, e o trecho vai no prompt e nas fontes', async () => {
+    const turn = withRequired({}, { search: { ok: true, results: [hit] } })
+    await turn.run()
+    expect(turn.deps.turnKnowledge.search).toHaveBeenCalledTimes(1)
+    expect(turn.deps.turnKnowledge.search.mock.calls[0]?.[0]).toMatchObject({
+      organizationId: ORG,
+      query: 'Quanto custa a consulta?',
+    })
+    expect(turn.deps.turnKnowledge.search.mock.invocationCallOrder[0]).toBeLessThan(
+      turn.deps.callModel.mock.invocationCallOrder[0]!,
+    )
+    expect(turn.request().system).toContain(HEADER)
+    expect(turn.request().system).toContain('40 euros')
+    expect(turn.finished()?.citations).toEqual([
+      { material: 'Tabela', text: hit.content, similarity: 0.82 },
+    ])
+  })
+
+  it('o preço do material consultado tem lastro: o envio passa', async () => {
+    const turn = withRequired(
+      {},
+      {
+        search: { ok: true, results: [{ ...hit, content: 'Massagem: 37 euros.' }] },
+        scripts: [say('A massagem custa 37 euros.')],
+      },
+    )
+    await turn.run()
+    expect(turn.deps.queueReply).toHaveBeenCalled()
+  })
+
+  it.each([
+    ['chave desligada', { knowledge_required: false }],
+    ['modo leitura direta', { knowledge_mode: 'direct' }],
+    ['conhecimento desligado', { knowledge_scope: 'off' }],
+  ])('%s: não busca antes do modelo', async (_name, config) => {
+    const turn = withRequired(config)
+    await turn.run()
+    expect(turn.deps.turnKnowledge.search).not.toHaveBeenCalled()
+    expect(turn.request().system).not.toContain(HEADER)
+  })
+
+  it('busca fora do ar não derruba o turno e não cita nada', async () => {
+    const turn = withRequired({}, { search: new Error('rede') })
+    await turn.run()
+    expect(turn.request().system).toContain('A consulta à base não pôde ser feita agora')
+    expect(turn.deps.queueReply).toHaveBeenCalled()
+    expect(turn.finished()?.citations ?? []).toEqual([])
+  })
+})

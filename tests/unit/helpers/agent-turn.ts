@@ -91,6 +91,7 @@ export function agent(
       knowledge_source_ids: [],
       knowledge_mode: 'search',
       knowledge_threshold: 0.4,
+      knowledge_required: false,
       ...over.config,
     },
   }

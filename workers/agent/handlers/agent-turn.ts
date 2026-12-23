@@ -10,7 +10,13 @@ import { stopAfterFinalSend } from '@/lib/agent/turn/stop-after-final-send'
 import { pickAgent } from '@/lib/agent/turn/pick-agent'
 import { planKnowledgeForTurn } from '@/lib/knowledge/mode'
 import { history, systemPrompt, turnTexts } from '@/lib/agent/turn/prompt'
-import { KNOWLEDGE_INDEX_BUDGET_TOKENS, knowledgeOf, sourcesOf } from '@/lib/agent/turn/knowledge'
+import {
+  addCitations,
+  consultBeforeAnswering,
+  KNOWLEDGE_INDEX_BUDGET_TOKENS,
+  knowledgeOf,
+  sourcesOf,
+} from '@/lib/agent/turn/knowledge'
 import {
   READ_ONLY_TOOLS,
   restrictsCommerce,
@@ -118,7 +124,17 @@ async function answer(turn: Turn): Promise<JobResult> {
   if (restrictsCommerce(config.tool_ids) && contemAssuntoComercialRestrito(asked)) {
     return handOver(turn, 'commercial_requires_human', 'handoff', { state })
   }
-  const system = systemPrompt(context, agent, deps.now(), await knowledgeIndex(turn))
+  const consulted = await consultBeforeAnswering({
+    deps,
+    jobId: job.id,
+    organizationId: job.organizationId,
+    agent,
+    question: asked,
+    cite: (found) => addCitations(state.citations, found),
+  })
+  const system = [systemPrompt(context, agent, deps.now(), await knowledgeIndex(turn)), consulted]
+    .filter(Boolean)
+    .join('\n\n')
   const messages = history(context, agent)
   let cost: number | null = null
   let tokens = 0
