@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
 import { addPack } from './helpers/pack'
-import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
+import { addTempPerson, createTempMember, removeTempMember, atAnyHour } from './helpers/temp-member'
 import { accept, dismiss, expectConfirm, confirmModal } from './helpers/confirm'
 
 test.describe.configure({ mode: 'serial' })
@@ -76,11 +76,13 @@ test.beforeAll(async () => {
     [18, MARIA],
     [19, RUI],
   ] as const) {
-    await db(
-      `insert into public.appointments (id, organization_id, patient_id, service_id,
+    await atAnyHour(ORG, () =>
+      db(
+        `insert into public.appointments (id, organization_id, patient_id, service_id,
          professional_user_id, starts_at, duration_min, charge_kind, price_cents)
        values ($1, $2, $3, $4, $5, $6, 60, 'single', 15000)`,
-      [appt(n), ORG, patient, SERVICE, PAULO.userId, `2027-03-${n}T10:00:00Z`],
+        [appt(n), ORG, patient, SERVICE, PAULO.userId, `2027-03-${n}T10:00:00Z`],
+      ),
     )
   }
   // 1.47 B: dia 20 Realizada (pede motivo ao eliminar), dia 21 Agendada (não pede).
@@ -88,11 +90,13 @@ test.beforeAll(async () => {
     [20, 'done'],
     [21, 'scheduled'],
   ] as const) {
-    await db(
-      `insert into public.appointments (id, organization_id, patient_id, service_id,
+    await atAnyHour(ORG, () =>
+      db(
+        `insert into public.appointments (id, organization_id, patient_id, service_id,
          professional_user_id, starts_at, duration_min, charge_kind, price_cents, status)
        values ($1, $2, $3, $4, $5, $6, 60, 'single', 15000, $7)`,
-      [appt(n), ORG, RUI, SERVICE, PAULO.userId, `2027-03-${n}T10:00:00Z`, status],
+        [appt(n), ORG, RUI, SERVICE, PAULO.userId, `2027-03-${n}T10:00:00Z`, status],
+      ),
     )
   }
 })

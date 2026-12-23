@@ -2688,12 +2688,13 @@
       "notesHint": "Opcional.",
       "issuesTitle": "Confira antes de marcar:",
       "issues": {
-        "clinic_closed": "A clínica não abre nesse dia.",
+        "clinic_closed": "A clínica não abre nesse dia. Para atender, abra o dia em Horários e feriados.",
         "holiday": "É feriado.",
-        "outside_hours": "Fora do horário de atendimento.",
+        "outside_hours": "Fora do horário de atendimento da clínica. Escolha outro horário.",
         "professional_off": "{name} não atende neste dia e horário.",
         "professional_busy": "O profissional já tem marcação nesse horário.",
-        "blocked": "O profissional tem a agenda bloqueada nesse horário."
+        "blocked": "O profissional tem a agenda bloqueada nesse horário. Escolha outro horário ou tire o bloqueio na agenda.",
+        "hours_unset": "A clínica não tem horário de funcionamento definido."
       },
       "submit": "Marcar",
       "submitAnyway": "Marcar mesmo assim",
@@ -2715,6 +2716,9 @@
         "generic": "Não foi possível concluir agora. Tente novamente.",
         "invalidReference": "Um dos itens escolhidos já não existe. Recarregue a página.",
         "roomFull": "A sala está cheia nesse horário.",
+        "slotBlocked": "O profissional está com a agenda bloqueada nesse horário. Escolha outro horário ou tire o bloqueio na agenda.",
+        "outsideClinicHours": "Fora do horário de atendimento da clínica. Escolha outro horário.",
+        "clinicClosedDay": "A clínica não abre nesse dia. Para atender, abra o dia em Horários e feriados.",
         "groupRequiresRoom": "Aula em grupo precisa de uma sala. Escolha a sala.",
         "saleExhausted": "Este pacote já não tem atendimentos disponíveis.",
         "saleExpired": "Este pacote já expirou nessa data.",
@@ -3002,6 +3006,7 @@
     },
     "move": {
       "confirmTitle": "Mover mesmo assim?",
+      "refusedTitle": "Não dá para mover",
       "confirm": "Mover mesmo assim",
       "cancel": "Manter onde estava",
       "moved": "Marcação reagendada."
@@ -3077,6 +3082,7 @@
       "cancelAction": "Desmarcar",
       "shiftConfirm": "Mudar {count} marcações, de {from} a {to}?",
       "shiftBusy": "{busy} ficam em horário ocupado ou fechado.",
+      "shiftRefused": "Não cabe em: {dates}. Nenhuma marcação será mudada: escolha outra hora ou profissional.",
       "shiftAction": "Mudar",
       "loading": "Contando as marcações…",
       "none": "Não há marcações agendadas a partir desta.",
@@ -3577,14 +3583,15 @@
       "ruleLimit": "Este plano é de {count} por semana: não cabem mais horários fixos.",
       "noProfessionals": "Nenhum profissional de saúde ativo. Registe na equipa.",
       "issues": {
-        "clinic_closed": "A clínica não abre nesse dia.",
+        "clinic_closed": "A clínica não abre nesse dia. Para atender, abra o dia em Horários e feriados.",
         "holiday": "É feriado.",
-        "outside_hours": "Fora do horário de atendimento.",
+        "outside_hours": "Fora do horário de atendimento da clínica. Escolha outro horário.",
         "professional_off": "{name} não atende neste dia e horário.",
         "professional_busy": "O profissional já tem marcação nesse horário.",
-        "blocked": "O profissional tem a agenda bloqueada nesse horário."
+        "blocked": "O profissional tem a agenda bloqueada nesse horário. Escolha outro horário ou tire o bloqueio na agenda.",
+        "hours_unset": "A clínica não tem horário de funcionamento definido."
       },
-      "issuesNote": "Os avisos não impedem a venda.",
+      "issuesNote": "Feriado e profissional ocupado não impedem a venda. Bloqueio, dia fechado e fora do horário impedem: troque a data ou a hora.",
       "payment": "Pagamento",
       "fullPrice": "Valor cheio",
       "discount": "Desconto",
@@ -3682,6 +3689,9 @@
       "invalidProfessional": "O profissional escolhido não atende nesta clínica.",
       "professionalNotInService": "Esse profissional não faz este serviço. Escolha outro ou ajuste o serviço em Configurações › Serviços.",
       "roomFull": "A sala está cheia nesse horário.",
+      "slotBlocked": "O profissional está com a agenda bloqueada nesse horário. Escolha outro horário ou tire o bloqueio na agenda.",
+      "outsideClinicHours": "Fora do horário de atendimento da clínica. Escolha outro horário.",
+      "clinicClosedDay": "A clínica não abre nesse dia. Para atender, abra o dia em Horários e feriados.",
       "groupRequiresRoom": "Aula em grupo precisa de uma sala. Escolha a sala.",
       "patientLocked": "Este paciente está bloqueado e não pode receber vendas ou marcações.",
       "categoryArchived": "A categoria de receitas de vendas está arquivada. Reative-a no financeiro.",

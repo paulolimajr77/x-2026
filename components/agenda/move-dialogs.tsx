@@ -7,6 +7,7 @@ import type { MoveResult } from '@/lib/agenda/edit-actions'
 import type { MoveTarget } from '@/lib/agenda/grid-move'
 import type { AgendaAppointment } from '@/lib/agenda/read'
 import type { RescheduleChoice } from '@/lib/agenda/schema'
+import { refuses } from '@/lib/agenda/slots'
 import { RescheduleDialog } from './reschedule-dialog'
 
 export type PendingMove = {
@@ -36,13 +37,13 @@ export function MoveDialogs({
   ) => void
 }) {
   const t = useTranslations('agenda')
-  // Fora do horário do profissional não se força: sem o botão de confirmar.
-  const refused = confirming?.issues.includes('professional_off') ?? false
+  // O que se recusa não se força: sem o botão de confirmar.
+  const refused = refuses(confirming?.issues ?? [])
   return (
     <>
       {confirming ? (
         <CenterDialog
-          title={t('move.confirmTitle')}
+          title={t(refused ? 'move.refusedTitle' : 'move.confirmTitle')}
           onClose={onCloseConfirm}
           footer={
             <>

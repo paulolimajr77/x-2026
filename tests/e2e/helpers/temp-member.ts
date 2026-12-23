@@ -74,3 +74,20 @@ export async function addTempPerson(m: TempPerson) {
     ],
   )
 }
+
+/**
+ * Grava atendimento em data relativa a hoje, que pode cair em dia fechado ou fora do expediente
+ * (recusado desde a 1.48): a clínica fica sem horário só durante a gravação.
+ */
+export async function atAnyHour(orgId: string, write: () => Promise<unknown>) {
+  const hours = await db(
+    'delete from public.business_hours where organization_id = $1 returning *',
+    [orgId],
+  )
+  await write()
+  await db(
+    `insert into public.business_hours
+     select * from json_populate_recordset(null::public.business_hours, $1::json)`,
+    [JSON.stringify(hours)],
+  )
+}

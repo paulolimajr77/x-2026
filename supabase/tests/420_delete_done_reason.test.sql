@@ -8,6 +8,8 @@
 -- Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
 select plan(30);
+-- 1.48: este teste marca em datas e horas soltas; a recusa de horário tem o próprio teste (652).
+alter table public.appointments disable trigger appointments_slot;
 alter table public.sales disable trigger sales_check_pack;
 
 -- Quem muda para Falta ou Desmarcado sem motivo recebe "Outro" (não é o assunto deste teste).

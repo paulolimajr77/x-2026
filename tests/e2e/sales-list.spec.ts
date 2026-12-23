@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 import ptPT from '../../messages/pt-PT.json' with { type: 'json' }
 import { db } from './helpers/db'
 import { addPack } from './helpers/pack'
-import { addTempPerson, createTempMember, removeTempMember } from './helpers/temp-member'
+import { addTempPerson, createTempMember, removeTempMember, atAnyHour } from './helpers/temp-member'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -170,11 +170,13 @@ test.beforeAll(async () => {
     [ORG, ANA, SALE_PACKAGE, SALE_PLAN40],
   )
   // Uma sessão já realizada no pacote: sobram 4 de 5.
-  await db(
-    `insert into public.appointments (organization_id, patient_id, service_id,
+  await atAnyHour(ORG, () =>
+    db(
+      `insert into public.appointments (organization_id, patient_id, service_id,
        professional_user_id, starts_at, duration_min, charge_kind, status, sale_id)
      values ($1, $2, $3, $4, now() - interval '2 days', 30, 'package', 'done', $5)`,
-    [ORG, ANA, PACKAGE, PROF.userId, SALE_PACKAGE],
+      [ORG, ANA, PACKAGE, PROF.userId, SALE_PACKAGE],
+    ),
   )
 })
 

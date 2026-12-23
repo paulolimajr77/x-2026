@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { slotIssues, type ExistingAppt, type SlotContext } from '@/lib/agenda/slots'
+import { refuses, slotIssues, type ExistingAppt, type SlotContext } from '@/lib/agenda/slots'
 import { effectiveHolidays, type BusinessHours } from '@/lib/clinic/holidays'
 
 const hours: BusinessHours[] = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
@@ -133,5 +133,48 @@ describe('slotIssues', () => {
       'professional_busy',
       'blocked',
     ])
+  })
+})
+
+// 1.48 (ORDENS 43 a 46): o que se recusa e o que só avisa.
+describe('refuses', () => {
+  it('bloqueio, fora do horário, dia fechado e horário do profissional recusam', () => {
+    for (const issue of [
+      'blocked',
+      'outside_hours',
+      'clinic_closed',
+      'professional_off',
+    ] as const) {
+      expect(refuses([issue])).toBe(true)
+      expect(refuses(['holiday', issue])).toBe(true)
+    }
+  })
+
+  it('feriado, profissional ocupado e clínica sem horário cadastrado só avisam', () => {
+    expect(refuses(['holiday', 'professional_busy', 'hours_unset'])).toBe(false)
+    expect(refuses([])).toBe(false)
+  })
+
+  const saturday = { ana: [{ weekday: 6, opens_at: '09:00', closes_at: '12:00' }] }
+
+  it('clínica fechada ao sábado recusa também quem tem horário próprio de sábado', () => {
+    const issues = slotIssues(input('2027-03-13T09:00:00Z'), ctx({ professionalHours: saturday }))
+    expect(issues).toEqual(['clinic_closed'])
+    expect(refuses(issues)).toBe(true)
+  })
+
+  it('com horário próprio, em dia aberto, o horário da clínica não conta', () => {
+    const own = { ana: [{ weekday: 3, opens_at: '07:00', closes_at: '20:00' }] }
+    expect(slotIssues(input('2027-03-10T19:00:00Z'), ctx({ professionalHours: own }))).toEqual([])
+  })
+
+  it('clínica sem horário nenhum cadastrado avisa e não recusa', () => {
+    const issues = slotIssues(input('2027-03-13T09:00:00Z'), ctx({ hours: [] }))
+    expect(issues).toEqual(['hours_unset'])
+    expect(refuses(issues)).toBe(false)
+  })
+
+  it('atravessar a meia-noite é fora do horário', () => {
+    expect(slotIssues(input('2027-03-10T23:30:00Z'), ctx())).toContain('outside_hours')
   })
 })

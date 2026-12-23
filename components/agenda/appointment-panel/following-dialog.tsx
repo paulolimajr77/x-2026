@@ -42,7 +42,9 @@ export function FollowingDialog({
   const [time, setTime] = useState('')
   const [professionalId, setProfessionalId] = useState('')
   // O aviso vale só para a hora/profissional com que foi contado; mudou ou esvaziou, some.
-  const [busy, setBusy] = useState({ key: '', count: 0 })
+  const [busy, setBusy] = useState({ key: '', count: 0, refused: [] as string[] })
+  // Recusa do banco (tela velha): conta de novo para dizer as datas.
+  const [attempt, setAttempt] = useState(0)
   const busyKey = `${time}|${professionalId}`
   const [found, setFound] = useState<Count | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -70,18 +72,19 @@ export function FollowingDialog({
       time: time || null,
       professionalId: professionalId || null,
     })
-      .then((r) => (r.ok ? r.busy : 0))
-      .catch(() => 0)
+      .then((r) => ({ count: r.busy, refused: r.refused }))
+      .catch(() => ({ count: 0, refused: [] as string[] }))
       .then((next) => {
-        if (!stale) setBusy({ key, count: next })
+        if (!stale) setBusy({ key, ...next })
       })
     return () => {
       stale = true
     }
-  }, [cancelling, clinic, detail.id, time, professionalId])
+  }, [cancelling, clinic, detail.id, time, professionalId, attempt])
 
   const ready = found !== null && found.error === null && found.count > 0
   const filled = cancelling ? reasonId !== '' : time !== '' || professionalId !== ''
+  const refused = !cancelling && busy.key === busyKey ? busy.refused : []
 
   const run = () =>
     start(async () => {
@@ -97,7 +100,10 @@ export function FollowingDialog({
         result = { ok: false, error: 'generic' }
       }
       if (result.ok) onDone()
-      else setError(errorText(result.error))
+      else {
+        setError(errorText(result.error))
+        setAttempt((n) => n + 1)
+      }
     })
 
   const values = found
@@ -118,7 +124,7 @@ export function FollowingDialog({
             : (errorText(found.error) ?? t('none'))
       }
       confirmLabel={t(cancelling ? 'cancelAction' : 'shiftAction')}
-      confirmDisabled={!ready || !filled}
+      confirmDisabled={!ready || !filled || refused.length > 0}
       pending={pending}
       error={error}
       onConfirm={run}
@@ -154,6 +160,15 @@ export function FollowingDialog({
               ))}
             </NativeSelect>
           </Field>
+          {refused.length > 0 && (
+            <p role="alert" className="text-sm text-amber-700" data-testid="follow-refused">
+              {t('shiftRefused', {
+                dates: refused
+                  .map((day) => formatCivilDate(day, locale, 'dayMonthYear'))
+                  .join(', '),
+              })}
+            </p>
+          )}
           {busy.key === busyKey && busy.count > 0 && (
             <p role="status" className="text-sm text-amber-700" data-testid="follow-busy">
               {t('shiftBusy', { busy: busy.count })}

@@ -6,6 +6,8 @@
 -- Dívida: o teste do horário de verão usa 26/10/2027 (terça, Lisboa em UTC+1); datas fixas, não dependem de "hoje".
 begin;
 select plan(105);
+-- 1.48: este teste marca em datas e horas soltas; a recusa de horário tem o próprio teste (652).
+alter table public.appointments disable trigger appointments_slot;
 
 -- ---------------------------------------------------------------------------
 -- Preparação (como postgres): A = Portugal (Europe/Lisbon), B = Brasil, C = só para o perfil de fábrica
