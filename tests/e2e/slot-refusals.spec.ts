@@ -145,8 +145,9 @@ test('marcar: bloqueio criado depois de a tela abrir recusa e mostra o motivo', 
 })
 
 test('marcar no celular (390 px): sábado fechado recusa, sem rolagem lateral', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
+  // Entra no computador (no celular o nome da clínica fica fora da tela) e só então estreita.
   await login(page)
+  await page.setViewportSize({ width: 390, height: 844 })
   await openSchedule(page, '2027-03-20', '10:00')
   await button(page, s.submit).click()
   await expect(panel(page).getByTestId('schedule-issues')).toContainText(s.issues.clinic_closed)
@@ -165,9 +166,9 @@ test('editar: mudar a hora para o bloqueio recusa, sem "Guardar mesmo assim"', a
   await page.getByTestId('appointment-card').filter({ hasText: NAME }).getByRole('button').click()
   await page.getByRole('button', { name: ptPT.agenda.panel.edit, exact: true }).click()
   await panel(page).getByLabel(s.when.start, { exact: true }).fill('14:30')
-  await button(page, ptPT.agenda.edit.save).click()
+  await button(page, ptPT.agenda.panel.editForm.save).click()
   await expect(panel(page).getByTestId('schedule-issues')).toContainText(s.issues.blocked)
-  await expect(button(page, ptPT.agenda.edit.saveAnyway)).toHaveCount(0)
+  await expect(button(page, ptPT.agenda.panel.editForm.saveAnyway)).toHaveCount(0)
   expect(await startsOn('2027-03-15')).toEqual(['09:00'])
 })
 
