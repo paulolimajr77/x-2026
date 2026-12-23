@@ -8,6 +8,8 @@ import { formatInstant } from '@/lib/dates'
 import { mediaLabelKey, noRetryReason } from '@/lib/inbox/merge'
 import type { ThreadMessage } from '@/lib/inbox/types'
 import { CitationsButton } from './CitationsButton'
+import { MessageMedia } from './media/MessageMedia'
+import { mediaStateOf } from './media/media-utils'
 import { cn } from '@/lib/utils'
 
 /** Balão: paciente à esquerda; equipe, IA e automáticas à direita. */
@@ -31,7 +33,10 @@ export function MessageBubble({
   const failed = out && message.status === 'failed'
   const noRetry = noRetryReason(message.error_code, message.message_text)
   const ai = message.author_kind === 'agent'
-  const media = mediaLabelKey(message.media_kind)
+  // O relógio lido na montagem: a mensagem nova chega por evento e desenha de novo.
+  const [now] = useState(() => Date.now())
+  const mediaState = mediaStateOf(message, now)
+  const media = mediaState === 'none' ? mediaLabelKey(message.media_kind) : null
   const author = !out
     ? contactName
     : ai
@@ -58,6 +63,7 @@ export function MessageBubble({
           </span>
         ) : null}
         {media ? <span className="text-sm font-semibold">{t(media as never)}</span> : null}
+        {mediaState !== 'none' ? <MessageMedia message={message} state={mediaState} /> : null}
         {message.message_text ? (
           <p className="text-sm break-words whitespace-pre-wrap">{message.message_text}</p>
         ) : null}

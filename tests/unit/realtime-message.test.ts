@@ -177,3 +177,28 @@ describe('o fio', () => {
     )
   })
 })
+
+describe('mídia guardada chega pelo canal (2.1r)', () => {
+  it('o UPDATE que grava o caminho troca o balão sem releitura', () => {
+    const before = [msg('a', { media_kind: 'image' })]
+    const r = apply(before, 'UPDATE', {
+      ...row('a', { media_kind: 'image' }),
+      media_storage_path: 'o/c/a.jpg',
+      media_mime: 'image/jpeg',
+      media_filename: 'foto.jpg',
+      media_expired_at: null,
+    })
+    expect(r.thread[0]).toMatchObject({
+      media_storage_path: 'o/c/a.jpg',
+      media_mime: 'image/jpeg',
+      media_filename: 'foto.jpg',
+    })
+  })
+  it('a retenção apagar a mídia também chega', () => {
+    const r = apply([msg('a', { media_storage_path: 'o/c/a.jpg' })], 'UPDATE', {
+      ...row('a'),
+      media_expired_at: at(30),
+    })
+    expect(r.thread[0].media_expired_at).toBe(at(30))
+  })
+})
