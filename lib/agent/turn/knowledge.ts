@@ -120,7 +120,7 @@ export async function consultBeforeAnswering(input: {
     .search(search)
     .catch(() => ({ ok: false, error: { code: 'knowledge_unavailable', message: '' } }))
   if (found.ok) input.cite(citationsOfHits(found.results))
-  return blocoDaConsultaAntesDeResponder(found, search.query)
+  return blocoDaConsultaAntesDeResponder(found)
 }
 
 /** Monta as duas ferramentas e remove a que o plano do turno não quer. */

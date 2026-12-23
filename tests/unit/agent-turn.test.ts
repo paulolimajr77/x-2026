@@ -766,6 +766,7 @@ describe('consulta obrigatória ao material (2.13 P8)', () => {
     )
     expect(turn.request().system).toContain(HEADER)
     expect(turn.request().system).toContain('40 euros')
+    expect(turn.request().system).not.toContain('Quanto custa a consulta?')
     expect(turn.finished()?.citations).toEqual([
       { material: 'Tabela', text: hit.content, similarity: 0.82 },
     ])

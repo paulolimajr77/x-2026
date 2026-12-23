@@ -43,14 +43,11 @@ function trechoDoBloco(texto: string): string {
     : `${limpo.slice(0, LIMITE_DE_CHARS_POR_TRECHO).toWellFormed().trimEnd()}…`
 }
 
-export function blocoDaConsultaAntesDeResponder(
-  resultado: SearchKnowledgeResult,
-  consulta: string,
-): string {
+// O texto do paciente fica fora do bloco: aqui ele ganharia autoridade de instrução de sistema.
+export function blocoDaConsultaAntesDeResponder(resultado: SearchKnowledgeResult): string {
   const linhas = [
     CABECALHO_DA_CONSULTA_ANTES_DE_RESPONDER,
     INSTRUCAO_DA_CONSULTA_ANTES_DE_RESPONDER,
-    `Pergunta consultada: "${consulta.trim()}"`,
   ]
   if (!resultado.ok) return [...linhas, FRASE_BASE_INDISPONIVEL].join('\n')
   if (resultado.results.length === 0) return [...linhas, FRASE_DA_CONSULTA_SEM_TRECHOS].join('\n')
