@@ -2,6 +2,7 @@
 import { Download, FileText, ImageOff } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import type { ThreadMessage } from '@/lib/inbox/types'
 import { mediaDownloadSrc, mediaSrc, type MediaState } from './media-utils'
@@ -37,20 +38,21 @@ export function MessageMedia({ message, state }: { message: ThreadMessage; state
     case 'image':
       return (
         <div className="flex flex-col items-start gap-1">
-          <button
+          <Button
             type="button"
+            variant="ghost"
             aria-label={t('mediaState.enlarge')}
             onClick={() => setOpen(true)}
-            className="cursor-zoom-in overflow-hidden rounded-lg"
+            className="h-auto cursor-zoom-in overflow-hidden rounded-lg p-0"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element -- a rota autenticada do app, não um arquivo estático */}
+            {/* eslint-disable-next-line @next/next/no-img-element -- rota autenticada do app */}
             <img src={src} alt={t('media.image')} loading="lazy" className="max-h-72 max-w-full" />
-          </button>
+          </Button>
           {download}
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent className="max-w-4xl">
               <DialogTitle className="sr-only">{t('media.image')}</DialogTitle>
-              {/* eslint-disable-next-line @next/next/no-img-element -- idem */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- rota autenticada do app */}
               <img
                 src={src}
                 alt={t('media.image')}
@@ -61,7 +63,7 @@ export function MessageMedia({ message, state }: { message: ThreadMessage; state
         </div>
       )
     case 'sticker':
-      // eslint-disable-next-line @next/next/no-img-element -- idem
+      // eslint-disable-next-line @next/next/no-img-element -- rota autenticada do app, não arquivo estático
       return <img src={src} alt={t('media.sticker')} loading="lazy" className="size-32" />
     case 'audio':
       return <audio controls preload="none" src={src} className="w-64 max-w-full" />
