@@ -100,11 +100,12 @@ export function AgentsList({ agents, canEdit }: { agents: AgentListItem[]; canEd
                 </TableHeader>
                 <TableBody>
                   {shown.map((agent) => (
-                    <TableRow key={agent.id}>
+                    // O link do nome cobre a linha (o cartão): sem onClick, um link só para o leitor de tela.
+                    <TableRow key={agent.id} className="relative">
                       <TableCell className="whitespace-normal max-tab:!block">
                         <Link
                           href={`/ia/agentes/${agent.id}`}
-                          className="font-bold break-words text-ink hover:underline"
+                          className="font-bold break-words text-ink after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:-outline-offset-3 focus-visible:after:outline-(--p)"
                         >
                           {agent.name}
                         </Link>
