@@ -55,6 +55,10 @@ export type IngestInput = {
   text: string
   mediaKind: MediaKind
   mediaMeta?: Record<string, unknown> | null
+  /** Pede a guarda do arquivo na mesma gravação da mensagem (job media_persist). */
+  mediaUrl?: string | null
+  mediaMime?: string | null
+  mediaFilename?: string | null
   sentAt: Date
   optOutMarketing: boolean
 }
@@ -180,6 +184,9 @@ export function createChannelDb(client: AppSupabaseClient): ChannelDb {
           p_media_meta: (i.mediaMeta as Json | null | undefined) ?? null,
           p_sent_at: i.sentAt.toISOString(),
           p_opt_out_marketing: i.optOutMarketing,
+          p_media_url: i.mediaUrl ?? null,
+          p_media_mime: i.mediaMime ?? null,
+          p_media_filename: i.mediaFilename ?? null,
         }),
       )
       // A função devolve uma linha de nulos quando o canal não existe ou está desligado.

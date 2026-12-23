@@ -6,7 +6,12 @@ import 'server-only'
 
 const TIMEOUT_MS = 30_000
 
-export type StorageDeps = { fetchImpl?: typeof fetch; env?: Record<string, string | undefined> }
+export type StorageDeps = {
+  fetchImpl?: typeof fetch
+  env?: Record<string, string | undefined>
+  /** Regrava o objeto do mesmo caminho (o caminho da mídia é fixo por mensagem: a nova tentativa é segura). */
+  upsert?: boolean
+}
 
 export type ObjectDownload =
   | { ok: true; bytes: Uint8Array }
@@ -49,7 +54,7 @@ export async function downloadObject(
   }
 }
 
-/** Grava o arquivo; nunca sobrescreve (`x-upsert: false`). */
+/** Grava o arquivo; por padrão nunca sobrescreve (`x-upsert: false`). */
 export async function uploadObject(
   bucket: string,
   path: string,
@@ -66,7 +71,7 @@ export async function uploadObject(
         Authorization: `Bearer ${at.key}`,
         apikey: at.key,
         'content-type': mime,
-        'x-upsert': 'false',
+        'x-upsert': deps.upsert ? 'true' : 'false',
       },
       body: bytes as BodyInit,
       redirect: 'error',
@@ -96,5 +101,39 @@ export async function deleteObject(
     return response.ok || response.status === 404 || response.status === 400
   } catch {
     return false
+  }
+}
+
+/**
+ * Abre o objeto para ser entregue em fluxo (sem carregar tudo na memória), com `Range` se o navegador
+ * pediu (áudio e vídeo precisam para avançar). Devolve a resposta do Storage; quem chama escolhe
+ * os cabeçalhos que vão ao navegador, nunca os do Storage.
+ */
+export async function openObject(
+  bucket: string,
+  path: string,
+  range: string | null,
+  deps: StorageDeps = {},
+): Promise<
+  { ok: true; response: Response } | { ok: false; error: 'file_missing' | 'storage_unavailable' }
+> {
+  const at = target(bucket, path, deps)
+  if (!at) return { ok: false, error: 'storage_unavailable' }
+  try {
+    const response = await (deps.fetchImpl ?? fetch)(at.url, {
+      headers: {
+        Authorization: `Bearer ${at.key}`,
+        apikey: at.key,
+        ...(range && /^bytes=\d*-\d*$/.test(range) ? { range } : {}),
+      },
+      redirect: 'error',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    if (response.status === 404 || response.status === 400)
+      return { ok: false, error: 'file_missing' }
+    if (!response.ok) return { ok: false, error: 'storage_unavailable' }
+    return { ok: true, response }
+  } catch {
+    return { ok: false, error: 'storage_unavailable' }
   }
 }

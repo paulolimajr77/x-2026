@@ -135,6 +135,25 @@ describe('leitura do que o WAHA manda', () => {
     expect(parse(body)[0]).toMatchObject({ type: 'message', mediaKind })
   })
 
+  it('mídia leva a URL, o tipo e o nome (limpo) do arquivo; texto não leva nada', () => {
+    const body = withPayload('message-text', {
+      body: 'legenda',
+      hasMedia: true,
+      media: {
+        url: 'http://localhost:3000/api/files/s/a.pdf',
+        mimetype: 'application/pdf',
+        filename: ' a\u202E.pdf ',
+      },
+    })
+    expect(parse(body)[0]).toMatchObject({
+      mediaUrl: 'http://localhost:3000/api/files/s/a.pdf',
+      mediaMime: 'application/pdf',
+      mediaFilename: 'a.pdf',
+    })
+    const texto = parse(withPayload('message-text', {}))[0] as Record<string, unknown>
+    expect(texto.mediaUrl ?? null).toBeNull()
+  })
+
   it.each([
     [{ location: { latitude: '38.7', longitude: '-9.1' } }, 'location'],
     [{ vCards: ['BEGIN:VCARD\nEND:VCARD'] }, 'contact'],
