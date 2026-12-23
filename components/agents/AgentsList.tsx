@@ -120,7 +120,7 @@ export function AgentsList({ agents, canEdit }: { agents: AgentListItem[]; canEd
                       <TableCell className="relative whitespace-normal max-tab:!block">
                         <Link
                           href={`/ia/agentes/${agent.id}`}
-                          className="font-bold break-words text-ink after:absolute after:inset-0 hover:underline"
+                          className="font-bold wrap-anywhere text-ink after:absolute after:inset-0 hover:underline"
                         >
                           {agent.name}
                         </Link>
