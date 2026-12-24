@@ -6,11 +6,10 @@
 import { cabecalhoDeDownload } from '@/lib/messaging/media/download-com-nome'
 import { cabecalhosDoArquivo } from '@/lib/messaging/media/midia-no-navegador'
 import { nomeParaBaixar } from '@/lib/messaging/media/nome-para-baixar'
+import { MEDIA_BUCKET } from '@/lib/messaging/media/types'
 import { isMediaPathInOrganization } from '@/lib/messaging/media/upload-validation'
 import type { openObject } from '@/lib/storage/objects'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
-
-export const MEDIA_BUCKET = 'conversation-media'
 
 type Reply = { status: number; error: string }
 const refuse = (status: number, error: string): Reply => ({ status, error })
@@ -67,6 +66,6 @@ export async function serveMedia(i: ServeInput): Promise<Response | Reply> {
     if (value) headers.set(h, value)
   }
   headers.set('x-content-type-options', 'nosniff')
-  headers.set('cache-control', 'private, max-age=300')
+  headers.set('cache-control', 'private, no-cache')
   return new Response(upstream.body, { status: upstream.status === 206 ? 206 : 200, headers })
 }

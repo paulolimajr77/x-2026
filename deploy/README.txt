@@ -146,8 +146,10 @@ STORAGE (clinic-ai-storage, tarefa 2.12a)
     curl -s -o /dev/null -w '%{http_code}\n' https://<dominio>/storage/v1/bucket    (404: sem rota pública)
 - Mídia do WhatsApp (tarefa 2.1r): a migration 20261212001530 cria o bucket PRIVADO "conversation-media" (50 MB) e o
   Storage passa a aceitar 50 MB por arquivo (FILE_SIZE_LIMIT): recriar o contêiner (docker compose ... up -d storage)
-  antes do app e do worker novos. Sem o Storage no ar a migration só avisa: criar o bucket como o do acervo, com
-  file_size_limit 52428800 e sem allowed_mime_types.
+  antes do app e do worker novos. Sem o Storage no ar a migration só avisa: criar o bucket à mão:
+    docker exec -i clinic-ai-db psql -U supabase_admin -d postgres -c "insert into storage.buckets
+      (id, name, public, file_size_limit) values ('conversation-media', 'conversation-media', false,
+      52428800) on conflict (id) do nothing"
 - Voltar atrás: docker compose ... stop storage (o acervo continua no banco, só sem baixar arquivos).
   Os arquivos NÃO estão no dump do banco: o backup.sh copia o volume storage-data num .storage.tar.gz ao lado
   do dump (tarefa 2.12s; como voltar: "VOLTAR O STORAGE DE VERDADE" acima). Sem esse backup, perdido o

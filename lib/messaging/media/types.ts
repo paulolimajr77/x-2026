@@ -51,12 +51,5 @@ export function extFromMime(mime: string): string {
   return MIME_EXT[base] ?? 'bin'
 }
 
-/** Path canônico no bucket whatsapp-media: {org}/{conversa}/{mensagem}.{ext} */
-export function storagePathFor(
-  orgId: string,
-  conversationId: string,
-  messageId: string,
-  mime: string,
-): string {
-  return `${orgId}/${conversationId}/${messageId}.${extFromMime(mime)}`
-}
+/** O bucket privado da mídia da conversa (o da migration 001530). */
+export const MEDIA_BUCKET = 'conversation-media'

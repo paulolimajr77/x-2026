@@ -2,9 +2,8 @@
  * O nome do arquivo no DOWNLOAD (#2613).
  *
  * O cartão do Inbox já mostrava o nome original, mas o arquivo salvo chegava
- * como `{uuid}.xlsx`: quando a mídia está persistida a rota responde 302 para a
- * URL assinada do Storage, e o nome só sobrevive se viajar no
- * `Content-Disposition`. É esse cabeçalho que este arquivo monta.
+ * como `{uuid}.xlsx`: a rota entrega os bytes do Storage, e o nome só sobrevive
+ * se viajar no `Content-Disposition`. É esse cabeçalho que este arquivo monta.
  *
  * Duas formas do MESMO nome, porque nenhuma sozinha serve:
  *

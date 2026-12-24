@@ -119,6 +119,9 @@ export async function openObject(
 > {
   const at = target(bucket, path, deps)
   if (!at) return { ok: false, error: 'storage_unavailable' }
+  // O prazo vale até o cabeçalho chegar: o corpo vai em fluxo e um arquivo grande não pode ser cortado.
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(), TIMEOUT_MS)
   try {
     const response = await (deps.fetchImpl ?? fetch)(at.url, {
       headers: {
@@ -127,13 +130,15 @@ export async function openObject(
         ...(range && /^bytes=\d*-\d*$/.test(range) ? { range } : {}),
       },
       redirect: 'error',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: abort.signal,
     })
+    clearTimeout(timer)
     if (response.status === 404 || response.status === 400)
       return { ok: false, error: 'file_missing' }
     if (!response.ok) return { ok: false, error: 'storage_unavailable' }
     return { ok: true, response }
   } catch {
+    clearTimeout(timer)
     return { ok: false, error: 'storage_unavailable' }
   }
 }

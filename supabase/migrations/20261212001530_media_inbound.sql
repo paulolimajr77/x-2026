@@ -40,7 +40,7 @@ comment on column public.messages.media_expired_at is
 do $$
 begin
   if to_regclass('storage.buckets') is null then
-    raise notice 'conversation-media: storage.buckets ainda não existe (suba o contêiner storage e crie o bucket "conversation-media" pelo insert do README.txt: a migration não roda de novo)';
+    raise notice 'conversation-media: storage.buckets ainda não existe (suba o contêiner storage e crie o bucket "conversation-media" como diz o README.txt (seção Mídia do WhatsApp): a migration não roda de novo)';
   else
     insert into storage.buckets (id, name, public, file_size_limit)
     values ('conversation-media', 'conversation-media', false, 52428800)

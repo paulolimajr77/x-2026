@@ -2,11 +2,10 @@
 // de deps.ts para não crescer o arquivo comum; usa o mesmo cliente de serviço.
 import { loadWahaRuntime } from '@/lib/supabase/waha-admin'
 import { type MediaPersistDeps } from '@/lib/messaging/media/persist'
+import { MEDIA_BUCKET } from '@/lib/messaging/media/types'
 import { fetchWahaMedia } from '@/lib/messaging/media/waha-source'
 import { deleteObject, uploadObject } from '@/lib/storage/objects'
 import type { AppSupabaseClient } from '@/lib/supabase/types'
-
-export const MEDIA_BUCKET = 'conversation-media'
 
 function check<T>(res: { data: T; error: unknown }): T {
   if (res.error) throw new Error('worker_db_error')

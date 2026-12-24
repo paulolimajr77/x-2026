@@ -3,7 +3,7 @@
 -- service_role, escreve uma vez, só no caminho da própria mensagem), o isolamento entre duas clínicas
 -- e o bucket privado conversation-media. Tudo dentro de begin/rollback; UUIDs fixos deste teste.
 begin;
-select plan(32);
+select plan(33);
 
 insert into public.organizations (id, name, slug, country, currency, locale, timezone) values
   ('a6350000-0000-4000-8000-00000000000a', 'Mídia A', 'teste-635-a', 'PT', 'EUR', 'pt-PT', 'Europe/Lisbon'),
@@ -67,6 +67,9 @@ select ok(not exists (select 1 from app.jobs where kind = 'media_persist' and pa
           'a clínica nunca vai no payload do job');
 select is((select m.media_meta::text from public.messages m where m.id = :'m1'::uuid), null,
           'a URL do WAHA não vai para a mensagem (o navegador lê a tabela)');
+select ok(not exists (select 1 from public.messages m where m.id = :'m1'::uuid
+                        and row_to_json(m)::text like '%ext-img-1.jpg%'),
+          'a URL do WAHA não está em nenhuma coluna da mensagem');
 select pg_temp.ing('a', 'ext-img-1', 'image', 'http://waha:3000/api/files/sess/ext-img-1.jpg') as dup \gset
 select is(pg_temp.jobs(:'m1'), 1::bigint, 'o mesmo evento chegando de novo não cria segundo job');
 select pg_temp.ing('a', 'ext-txt-1', 'none', null) as m2 \gset

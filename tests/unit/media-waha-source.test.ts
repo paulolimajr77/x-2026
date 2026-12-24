@@ -25,10 +25,10 @@ describe('caminhoDoArquivo', () => {
 
 describe('fetchWahaMedia', () => {
   it('baixa do servidor cadastrado, nunca do host anunciado', async () => {
-    const f = vi.fn(async () => ok())
+    const f = vi.fn<typeof fetch>(async () => ok())
     await fetchWahaMedia(server, 'http://169.254.169.254/api/files/sess1/a.png', null, f as never)
     expect(f.mock.calls[0]![0]).toBe('http://waha.interno:3000/api/files/sess1/a.png')
-    expect((f.mock.calls[0]![1] as RequestInit).redirect).toBe('manual')
+    expect(f.mock.calls[0]![1]!.redirect).toBe('manual')
   })
   it('recusa sem chamar a rede quando o caminho não é da sessão', async () => {
     const f = vi.fn(async () => ok())
