@@ -224,6 +224,9 @@ async function applyEvent(
     mediaKind: unknown ? 'other' : ev.mediaKind,
     mediaMeta: unknown ? { ...ev.mediaMeta, unknown: true } : (ev.mediaMeta ?? null),
     sentAt: normalizeSentAt(ev.sentAt, deps.now()),
+    mediaUrl: ev.mediaUrl ?? null,
+    mediaMime: ev.mediaMime ?? null,
+    mediaFilename: ev.mediaFilename ?? null,
     optOutMarketing: detectOptOutMarketing(ev.text),
   })
   if (!res.messageId || !res.conversationId || !res.contactId) {

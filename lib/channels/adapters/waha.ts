@@ -1,6 +1,7 @@
 // Adaptador do WhatsApp por QR code (WAHA): assinatura, leitura do webhook e envio de texto.
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
+import { nomeDeArquivoLimpo } from '@/lib/messaging/media/nome-de-arquivo'
 import { phoneVariants } from '../address'
 import { normalizeSentAt } from '../normalize'
 import type { Address, ChannelAdapter, InboundEvent, MediaKind } from '../types'
@@ -20,7 +21,14 @@ const messageSchema = z.looseObject({
   fromMe: z.boolean().nullish(),
   body: z.string().nullish(),
   hasMedia: z.boolean().nullish(),
-  media: z.looseObject({ mimetype: z.string().nullish() }).nullish(),
+  media: z
+    .looseObject({
+      mimetype: z.string().nullish(),
+      url: z.string().nullish(),
+      filename: z.string().nullish(),
+    })
+    .nullish(),
+  mediaUrl: z.string().nullish(),
   location: z.unknown().optional(),
   vCards: z.array(z.unknown()).nullish(),
   _data: z
@@ -55,6 +63,9 @@ const ignored = (externalId: string | null, errorCode: string) => ({
   externalId,
   errorCode,
 })
+
+const shorter = (value: string | null | undefined, max: number) =>
+  value && value.length <= max ? value : null
 
 function mediaKind(p: Message): MediaKind {
   if (p._data?.message?.stickerMessage) return 'sticker'
@@ -102,6 +113,11 @@ function parseMessage(id: string | null, payload: Record<string, unknown>): unkn
     ...base,
     displayName: p._data?.pushName?.slice(0, 200) ?? null,
     mediaKind: kind,
+    // WAHA novo: payload.media.url; legado: payload.mediaUrl.
+    // Acima do teto do evento a mídia fica sem guarda, mas a mensagem entra.
+    mediaUrl: shorter(p.mediaUrl ?? p.media?.url, 2000),
+    mediaMime: shorter(p.media?.mimetype, 150),
+    mediaFilename: nomeDeArquivoLimpo(p.media?.filename),
     ...(!base.text && kind === 'none' ? { unknownFormat: true } : {}),
   }
 }

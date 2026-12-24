@@ -44,6 +44,10 @@ export const inboundEventSchema = z.discriminatedUnion('type', [
     text: z.string(),
     mediaKind: z.enum(MEDIA_KINDS),
     mediaMeta: z.record(z.string(), z.unknown()).nullish(),
+    // Onde baixar e como se chama o arquivo (só o WAHA do canal pode ser consultado; ver waha-source).
+    mediaUrl: z.string().max(2000).nullish(),
+    mediaMime: z.string().max(150).nullish(),
+    mediaFilename: z.string().max(255).nullish(),
     sentAt: z.coerce.date(),
     fromMe: z.boolean().optional(),
     // O adaptador não entendeu o formato: entra como "other", sem texto, e gera aviso.

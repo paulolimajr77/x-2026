@@ -5741,6 +5741,13 @@
       "read": "Lida",
       "failed": "Não enviada"
     },
+    "mediaState": {
+      "loading": "A carregar o ficheiro…",
+      "unavailable": "Ficheiro indisponível",
+      "expired": "Ficheiro apagado pela política de retenção",
+      "download": "Transferir",
+      "enlarge": "Ampliar"
+    },
     "media": {
       "image": "Imagem",
       "audio": "Áudio",

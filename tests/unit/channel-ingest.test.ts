@@ -215,6 +215,30 @@ describe('handleWebhook: eventos', () => {
     expect(events(t)).toEqual([expect.objectContaining({ outcome: 'ignored' })])
   })
 
+  it('mídia: a URL, o tipo e o nome seguem para a ingestão (que pede a guarda); texto não leva nada', async () => {
+    const t = setup({
+      events: [
+        msg({
+          mediaKind: 'image',
+          mediaUrl: 'http://waha:3000/api/files/s/a.jpg',
+          mediaMime: 'image/jpeg',
+          mediaFilename: 'a.jpg',
+        } as Partial<InboundEvent>),
+      ],
+    })
+    await t.call()
+    expect(t.db.ingestInbound).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mediaUrl: 'http://waha:3000/api/files/s/a.jpg',
+        mediaMime: 'image/jpeg',
+        mediaFilename: 'a.jpg',
+      }),
+    )
+    const texto = setup()
+    await texto.call()
+    expect(texto.db.ingestInbound).toHaveBeenCalledWith(expect.objectContaining({ mediaUrl: null }))
+  })
+
   it('mensagem do paciente: ingere com o canal, registra accepted e roda o pós-ingestão', async () => {
     const t = setup()
     const out = await t.call()
@@ -314,6 +338,9 @@ describe('handleWebhook: eventos', () => {
       'text',
       'mediaKind',
       'mediaMeta',
+      'mediaUrl',
+      'mediaMime',
+      'mediaFilename',
       'sentAt',
       'optOutMarketing',
     ]

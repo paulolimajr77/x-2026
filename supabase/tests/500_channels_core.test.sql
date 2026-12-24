@@ -245,7 +245,7 @@ select is(pg_temp.val($$ select (
       and not has_table_privilege('service_role', 'public.channel_events', 'INSERT, UPDATE'))::text $$),
   'true', 'service_role não apaga (nem grava direto) em messages e channel_events: só pelas funções');
 select is(pg_temp.val($$ select count(*)::text from unnest(array[
-      'public.ingest_inbound_message(uuid, text, text, text, text, text, text, jsonb, timestamptz, boolean)',
+      'public.ingest_inbound_message(uuid, text, text, text, text, text, text, jsonb, timestamptz, boolean, text, text, text)',
       'app.queue_outbound_message(uuid, uuid, text, text, uuid, uuid, text, text)',
       'public.mark_outbound_result(uuid, text, text, text)',
       'public.mark_outbound_result_by_external(uuid, text, text, text)',
@@ -257,7 +257,7 @@ select is(pg_temp.val($$ select count(*)::text from unnest(array[
   '6',
   'as 6 funções: só service_role executa');
 select is(pg_temp.val($$ select count(*)::text from pg_proc p
-    where p.oid in ('public.ingest_inbound_message(uuid, text, text, text, text, text, text, jsonb, timestamptz, boolean)'::regprocedure,
+    where p.oid in ('public.ingest_inbound_message(uuid, text, text, text, text, text, text, jsonb, timestamptz, boolean, text, text, text)'::regprocedure,
                     'app.queue_outbound_message(uuid, uuid, text, text, uuid, uuid, text, text)'::regprocedure,
                     'public.mark_outbound_result(uuid, text, text, text)'::regprocedure,
                     'public.mark_outbound_result_by_external(uuid, text, text, text)'::regprocedure,
@@ -305,7 +305,7 @@ select throws_ok(
 reset role;
 -- Segunda camada: mesmo com o EXECUTE concedido por engano, o corpo da função recusa quem não é
 -- service_role (a transação é desfeita no fim).
-grant execute on function public.ingest_inbound_message(uuid, text, text, text, text, text, text, jsonb, timestamptz, boolean) to authenticated;
+grant execute on function public.ingest_inbound_message(uuid, text, text, text, text, text, text, jsonb, timestamptz, boolean, text, text, text) to authenticated;
 grant execute on function public.get_channel_secret(uuid) to authenticated;
 set local role authenticated;
 select throws_ok(

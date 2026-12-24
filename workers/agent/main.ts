@@ -11,9 +11,11 @@ import { runCatalogSync } from './catalog'
 import { runTracePurge } from './trace-purge'
 import { runChannelWatch } from './channels'
 import { createWorkerDeps } from './deps'
+import { createMediaPersistDeps } from './media-deps'
 import { createAgentTurnHandler } from './handlers/agent-turn'
 import { createAgentTurnHandler as createTurnCheckHandler } from './handlers/agent-turn-stub'
 import { createKbIndexHandler } from './handlers/kb-index'
+import { createMediaPersistHandler } from './handlers/media-persist'
 import { createSendMessageHandler } from './handlers/send-message'
 import { createHealth } from './health'
 import { LEASE_MAX_MS, runWorker } from './loop'
@@ -47,6 +49,7 @@ const handlers = [
     : createTurnCheckHandler(deps),
   createSendMessageHandler(deps),
   createKbIndexHandler(deps.knowledge),
+  createMediaPersistHandler(createMediaPersistDeps(deps.catalogDb)),
 ].filter((h) => !onlyKinds?.length || onlyKinds.includes(h.kind))
 
 const controller = new AbortController()

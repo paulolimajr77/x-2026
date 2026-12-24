@@ -32,6 +32,8 @@ const ALLOWED: Record<string, string> = {
   'lib/team/actions.ts': 'convite de equipe no Auth',
   'workers/agent/channels.ts': 'vigia dos números (2.2r): funções do worker, por canal; sem sessão',
   'workers/agent/deps.ts': 'worker da fila: não há sessão; a clínica vem da linha do job',
+  'workers/agent/media-deps.ts':
+    'worker da fila (media_persist): grava o caminho da mídia pela função do banco; a clínica vem da linha do job',
 }
 
 const ROOT = resolve(__dirname, '../..')

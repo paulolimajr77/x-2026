@@ -1969,16 +1969,27 @@ export type Database = {
           created_at: string
           delivered_at: string | null
           direction: string
+          edited_at: string | null
+          edited_text: string | null
           error_code: string | null
           external_id: string | null
           id: string
           idempotency_key: string | null
+          media_derived_status: string | null
+          media_derived_text: string | null
+          media_expired_at: string | null
+          media_filename: string | null
           media_kind: string
           media_meta: Json | null
+          media_mime: string | null
+          media_size_bytes: number | null
+          media_storage_path: string | null
           message_text: string | null
           organization_id: string
           reply_to_message_id: string | null
           resend_count: number
+          revoked_at: string | null
+          revoked_by: string | null
           sent_at: string | null
           status: string
         }
@@ -1991,16 +2002,27 @@ export type Database = {
           created_at?: string
           delivered_at?: string | null
           direction: string
+          edited_at?: string | null
+          edited_text?: string | null
           error_code?: string | null
           external_id?: string | null
           id?: string
           idempotency_key?: string | null
+          media_derived_status?: string | null
+          media_derived_text?: string | null
+          media_expired_at?: string | null
+          media_filename?: string | null
           media_kind?: string
           media_meta?: Json | null
+          media_mime?: string | null
+          media_size_bytes?: number | null
+          media_storage_path?: string | null
           message_text?: string | null
           organization_id: string
           reply_to_message_id?: string | null
           resend_count?: number
+          revoked_at?: string | null
+          revoked_by?: string | null
           sent_at?: string | null
           status: string
         }
@@ -2012,16 +2034,27 @@ export type Database = {
           created_at?: string
           delivered_at?: string | null
           direction?: string
+          edited_at?: string | null
+          edited_text?: string | null
           error_code?: string | null
           external_id?: string | null
           id?: string
           idempotency_key?: string | null
+          media_derived_status?: string | null
+          media_derived_text?: string | null
+          media_expired_at?: string | null
+          media_filename?: string | null
           media_kind?: string
           media_meta?: Json | null
+          media_mime?: string | null
+          media_size_bytes?: number | null
+          media_storage_path?: string | null
           message_text?: string | null
           organization_id?: string
           reply_to_message_id?: string | null
           resend_count?: number
+          revoked_at?: string | null
+          revoked_by?: string | null
           sent_at?: string | null
           status?: string
         }
@@ -4038,7 +4071,11 @@ export type Database = {
           event_detail: Json
           event_kind: string
           id: string
+          media_expired_at: string
+          media_filename: string
           media_kind: string
+          media_mime: string
+          media_storage_path: string
           message_text: string
           status: string
           target_name: string
@@ -4052,8 +4089,11 @@ export type Database = {
           p_channel_id: string
           p_display_name: string
           p_external_id: string
+          p_media_filename?: string
           p_media_kind: string
           p_media_meta: Json
+          p_media_mime?: string
+          p_media_url?: string
           p_opt_out_marketing: boolean
           p_sent_at: string
           p_text: string
@@ -4237,6 +4277,17 @@ export type Database = {
           name: string
           user_id: string
         }[]
+      }
+      message_media_stored: {
+        Args: {
+          p_filename: string
+          p_message: string
+          p_mime: string
+          p_org: string
+          p_path: string
+          p_size: number
+        }
+        Returns: boolean
       }
       move_appointment_to_sale: {
         Args: {

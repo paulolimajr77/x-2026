@@ -16,8 +16,17 @@ export type InboxRow = Fn['inbox_list']['Returns'][number] & {
 export type VetoDetail = { gate: string; text: string }
 
 /** `event_detail` chega como json do banco; lib/inbox/read.ts o valida e o estreita. */
-export type ThreadMessage = Omit<Fn['inbox_thread']['Returns'][number], 'event_detail'> & {
+export type ThreadMessage = Omit<
+  Fn['inbox_thread']['Returns'][number],
+  'event_detail' | 'media_storage_path' | 'media_mime' | 'media_filename' | 'media_expired_at'
+> & {
   event_detail: VetoDetail | null
+  /** A mídia guardada (2.1r); nulos até o arquivo chegar ao bucket. Opcionais: eventos de IA e linhas
+   *  do Realtime não os trazem. */
+  media_storage_path?: string | null
+  media_mime?: string | null
+  media_filename?: string | null
+  media_expired_at?: string | null
 }
 
 export const vetoDetailOf = (v: unknown): VetoDetail | null => {
